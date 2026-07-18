@@ -1,3 +1,4 @@
+import { EditorActions } from "editor_actions.slint";
 // Custom Acacia editor controls: no styled toolkit chrome, one dense grid, and
 // the compact World Hierarchy square as the general checkbox primitive.
 
@@ -191,7 +192,7 @@ export component FlatField inherits Rectangle {
                         // (the Escape path) leaves window focus on nothing, so the
                         // shortcuts would otherwise go dead until the next click.
                         EditorBridge.set-text-focus(false);
-                        EditorBridge.restore-root-focus();
+                        EditorActions.restore-root-focus();
                         // After any commit-on-blur commit, let inline-rename callers
                         // tear down their edit mode (the click-away cancel/commit).
                         root.edit-finished();

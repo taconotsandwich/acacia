@@ -5,12 +5,12 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::service::EditorCommandResult;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::super::command_helpers::run_command;
 
 pub(super) fn wire_timeline_edit_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_timeline_add_track({
         let host = Rc::clone(host);

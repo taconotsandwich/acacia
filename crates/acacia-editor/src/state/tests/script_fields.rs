@@ -1,0 +1,578 @@
+use super::*;
+
+#[test]
+fn attach_script_seeds_descriptor_defaults_and_omits_defaultless_fields() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![
+            field_with_default("speed", FieldType::F32, 3.5_f64),
+            field_with_default("loops", FieldType::I32, 2_i64),
+            // No default: the key must be omitted from the seeded table.
+            FieldDescriptor::new("target", "target", FieldType::String),
+        ],
+    );
+
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let table = attached_script_table(&state, &node_id, "Game.Mover");
+    assert_eq!(table.get("speed"), Some(&toml::Value::Float(3.5)));
+    assert_eq!(table.get("loops"), Some(&toml::Value::Integer(2)));
+    assert!(!table.contains_key("target"), "default-less key is omitted");
+}
+
+#[test]
+fn attach_script_undo_reverts_seeded_table() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default("speed", FieldType::F32, 3.5_f64)],
+    );
+
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    assert!(state.nodes[0].scripts.contains_key("Game.Mover"));
+
+    state.undo();
+    assert!(
+        !state.nodes[0].scripts.contains_key("Game.Mover"),
+        "undo removes the attach including its seeded values"
+    );
+}
+
+#[test]
+fn script_inspector_fields_are_descriptor_driven_with_default_fallback() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![
+            field_with_default("speed", FieldType::F32, 3.5_f64),
+            // No default: renders as the field-type default, editable.
+            FieldDescriptor::new("target", "target", FieldType::String),
+        ],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+
+    let speed = rows.iter().find(|f| f.name == "speed").expect("speed row");
+    assert_eq!(speed.value, "3.500");
+    assert!(speed.editable);
+    assert_eq!(speed.editor_kind, "text");
+
+    // The default-less field still renders an editable row (the descriptor
+    // drives it even though the key is absent from the seeded table).
+    let target = rows
+        .iter()
+        .find(|f| f.name == "target")
+        .expect("target row");
+    assert_eq!(target.value, "");
+    assert!(target.editable);
+}
+
+#[test]
+fn script_component_reference_row_keeps_component_type_filter() {
+    let component_type = acacia_api_desc::DescriptorRef::new(
+        DescriptorKey::new("script://GameAssembly/Game.Target").unwrap(),
+    );
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![FieldDescriptor::new(
+            "target",
+            "Target",
+            FieldType::ComponentRef { component_type },
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|node| node.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+    let target = rows
+        .iter()
+        .find(|field| field.name == "Target")
+        .expect("target component reference row");
+
+    assert_eq!(target.editor_kind, "node");
+    assert!(target.editable);
+    assert_eq!(
+        target.asset_type.as_deref(),
+        Some("script://GameAssembly/Game.Target")
+    );
+}
+
+#[test]
+fn set_script_field_writes_defaultless_field_and_is_undoable() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![FieldDescriptor::new("target", "target", FieldType::String)],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    // Pre-condition: the default-less field is absent from the seeded table,
+    // so the write path must add it from the descriptor type rather than
+    // erroring with UnknownScriptField.
+    assert!(!attached_script_table(&state, &node_id, "Game.Mover").contains_key("target"));
+
+    state
+        .set_node_script_field(&node_id, "Game.Mover", "target", "Enemy")
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("target"),
+        Some(&toml::Value::String("Enemy".to_string()))
+    );
+
+    state.undo();
+    assert!(!attached_script_table(&state, &node_id, "Game.Mover").contains_key("target"));
+}
+
+#[test]
+fn set_script_field_parses_typed_enum_through_descriptor() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "mode",
+            FieldType::Enum {
+                variants: vec!["Idle".to_string(), "Run".to_string()],
+            },
+            "Idle",
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    state
+        .set_node_script_field(&node_id, "Game.Mover", "mode", "Run")
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("mode"),
+        Some(&toml::Value::String("Run".to_string()))
+    );
+}
+
+/// An array script field of an editable element type with a seeded default
+/// expands into an `array-header` row plus one editable element row per
+/// stored value, keyed `name[i]`, exactly like a component array — and the
+/// seeded defaults round-trip into the element rows.
+#[test]
+fn script_array_field_expands_into_header_and_element_rows() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "tags",
+            FieldType::Array {
+                element: Box::new(FieldType::String),
+            },
+            serde_json::json!(["alpha", "beta"]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+    let row = |label: &str| {
+        rows.iter()
+            .find(|f| f.group == "Game.Mover" && f.name == label)
+            .unwrap_or_else(|| panic!("missing Game.Mover/{label} row"))
+    };
+
+    let header = row("tags");
+    assert_eq!(header.editor_kind, "array-header");
+    assert!(header.editable);
+    assert!(header.is_script);
+    assert_eq!(header.field_key, "tags");
+    assert_eq!(header.value, "2");
+    assert_eq!(header.array_index, -1);
+
+    for (index, expected) in ["alpha", "beta"].iter().enumerate() {
+        let element = row(&format!("[{index}]"));
+        assert_eq!(element.editor_kind, "text");
+        assert!(element.editable);
+        assert!(element.is_script);
+        assert_eq!(element.field_key, format!("tags[{index}]"));
+        assert_eq!(element.value, *expected);
+        assert_eq!(element.array_index, index as i32);
+    }
+}
+
+/// A typed element kind (Vec3) drives the element row's widget through the
+/// shared descriptor plumbing, so script element rows render the same widget
+/// as a top-level field of that type.
+#[test]
+fn script_array_element_row_uses_the_element_kind_widget() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "waypoints",
+            FieldType::Array {
+                element: Box::new(FieldType::Vec3),
+            },
+            serde_json::json!([[1.0, 2.0, 3.0]]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+    let element = rows
+        .iter()
+        .find(|f| f.field_key == "waypoints[0]")
+        .expect("waypoints[0] row");
+    assert_eq!(element.editor_kind, "vec3");
+    assert_eq!(element.value, "1.000, 2.000, 3.000");
+    assert!(element.is_script);
+}
+
+/// Editing a script array element through the `name[i]` path writes the typed
+/// value through the same descriptor-driven parse component fields use, and
+/// the edit is undoable.
+#[test]
+fn set_script_array_element_writes_through_path_and_is_undoable() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([1, 2, 3]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    state
+        .set_node_script_field(&node_id, "Game.Mover", "scores[1]", "42")
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![
+            toml::Value::Integer(1),
+            toml::Value::Integer(42),
+            toml::Value::Integer(3),
+        ]))
+    );
+
+    state.undo();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![
+            toml::Value::Integer(1),
+            toml::Value::Integer(2),
+            toml::Value::Integer(3),
+        ]))
+    );
+}
+
+/// Inserting appends the element type's default; an absent (default-less)
+/// array field is materialized empty on the first insert.
+#[test]
+fn script_array_insert_appends_element_default_and_materializes_absent_field() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        // No default: the array key is omitted from the seeded table.
+        vec![FieldDescriptor::new(
+            "scores",
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    assert!(
+        !attached_script_table(&state, &node_id, "Game.Mover").contains_key("scores"),
+        "default-less array field is omitted from the seeded table"
+    );
+
+    state
+        .mutate_node_script_array(&node_id, "Game.Mover", "scores", ComponentArrayOp::Insert)
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![toml::Value::Integer(0)])),
+        "insert materializes the array and appends the I32 default"
+    );
+
+    state.undo();
+    assert!(
+        !attached_script_table(&state, &node_id, "Game.Mover").contains_key("scores"),
+        "undo reverts the materialized array entirely"
+    );
+}
+
+/// Removing deletes the addressed index; an out-of-range index is rejected
+/// cleanly without mutating.
+#[test]
+fn script_array_remove_deletes_index_and_rejects_out_of_range() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([10, 20, 30]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    state
+        .mutate_node_script_array(
+            &node_id,
+            "Game.Mover",
+            "scores",
+            ComponentArrayOp::Remove(1),
+        )
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![
+            toml::Value::Integer(10),
+            toml::Value::Integer(30),
+        ]))
+    );
+
+    let err = state
+        .mutate_node_script_array(
+            &node_id,
+            "Game.Mover",
+            "scores",
+            ComponentArrayOp::Remove(9),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, EditorStateError::InvalidComponentInput { .. }),
+        "out-of-range remove is rejected cleanly, got {err:?}"
+    );
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![
+            toml::Value::Integer(10),
+            toml::Value::Integer(30),
+        ])),
+        "the rejected remove left the array unchanged"
+    );
+}
+
+/// The selected-node convenience wrapper edits the current selection's script
+/// array, matching the component wrapper's behaviour.
+#[test]
+fn mutate_selected_node_script_array_targets_the_selection() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([7]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    state.select_node(&node_id);
+
+    state
+        .mutate_selected_node_script_array("Game.Mover", "scores", ComponentArrayOp::Insert)
+        .unwrap();
+    assert_eq!(
+        attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
+        Some(&toml::Value::Array(vec![
+            toml::Value::Integer(7),
+            toml::Value::Integer(0),
+        ]))
+    );
+}
+
+/// A seeded array default and the subsequent element edits round-trip
+/// through `to_node_file`, so the node-file TOML written for a save carries
+/// the edited array.
+#[test]
+fn script_array_edit_round_trips_to_node_file() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([1, 2]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    state
+        .set_node_script_field(&node_id, "Game.Mover", "scores[0]", "9")
+        .unwrap();
+    state
+        .mutate_node_script_array(&node_id, "Game.Mover", "scores", ComponentArrayOp::Insert)
+        .unwrap();
+
+    let node_file = state.to_node_file().unwrap();
+    let stored = node_file.nodes[0]
+        .scripts
+        .get("Game.Mover")
+        .and_then(toml::Value::as_table)
+        .and_then(|table| table.get("scores"))
+        .and_then(toml::Value::as_array)
+        .unwrap();
+    assert_eq!(
+        stored,
+        &vec![
+            toml::Value::Integer(9),
+            toml::Value::Integer(2),
+            toml::Value::Integer(0),
+        ]
+    );
+}
+
+/// An array of an element kind the inspector cannot edit inline (here a
+/// nested array) degrades to the single read-only summary row and emits no
+/// element rows — it never expands and never crashes.
+#[test]
+fn script_array_of_unsupported_element_kind_degrades_to_read_only_row() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![FieldDescriptor::new(
+            "grid",
+            "grid",
+            FieldType::Array {
+                element: Box::new(FieldType::Array {
+                    element: Box::new(FieldType::I32),
+                }),
+            },
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+    let grid = rows
+        .iter()
+        .find(|f| f.field_key == "grid")
+        .expect("grid row present");
+    assert_eq!(grid.editor_kind, "none");
+    assert!(!grid.editable);
+    assert!(
+        !rows
+            .iter()
+            .any(|f| f.field_key == "grid[0]" || f.name == "[0]"),
+        "unsupported-element arrays emit no element rows"
+    );
+}
+
+/// A script-array mutation against a script that is not in the manifest is
+/// rejected cleanly (the element type cannot be resolved).
+#[test]
+fn script_array_mutation_without_manifest_is_rejected() {
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default(
+            "scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+            serde_json::json!([1]),
+        )],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    // Drop the manifest so the script no longer resolves to a descriptor.
+    state.set_script_behavior_manifest(Vec::new(), None);
+
+    let err = state
+        .mutate_node_script_array(&node_id, "Game.Mover", "scores", ComponentArrayOp::Insert)
+        .unwrap_err();
+    assert!(
+        matches!(err, EditorStateError::InvalidComponentInput { .. }),
+        "manifest-less array mutation is rejected cleanly, got {err:?}"
+    );
+}
+
+#[test]
+fn script_without_manifest_entry_shows_non_blocking_notice() {
+    // Attach a manifest-backed script, then drop the manifest so the attached
+    // script no longer resolves (mirrors a renamed/not-yet-rebuilt script).
+    let (mut state, node_id) = world_with_field_script(
+        "Game.Mover",
+        vec![field_with_default("speed", FieldType::F32, 1.0_f64)],
+    );
+    state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    state.set_script_behavior_manifest(Vec::new(), None);
+
+    let node = state
+        .expanded_nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .unwrap();
+    let rows = state.script_inspector_fields(node);
+
+    // The section still renders (header present) plus a read-only notice row,
+    // and the previously seeded value survives as a raw fallback row.
+    assert!(rows.iter().any(|f| f.name == "Script"));
+    assert!(
+        rows.iter()
+            .any(|f| f.name.contains("not in manifest") && !f.editable),
+        "missing-manifest notice row is present and read-only"
+    );
+    assert!(
+        rows.iter().any(|f| f.name == "speed"),
+        "raw stored value still shows as a fallback row"
+    );
+}
+
+/// Regression: attaching a native component must seed its real defaults. A
+/// bool field carrying `default_value = true` (harvested from the
+/// registry's `default_fn`) writes `Boolean(true)` into the node's
+/// component table; a bool field WITHOUT a `default_value` still falls back
+/// to `field_type_default_toml` (`Boolean(false)`).
+#[test]
+fn attach_component_seeds_bool_defaults_from_descriptor() {
+    let mut descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("acacia.test.DefaultedSample").unwrap(),
+        "DefaultedSample",
+        "Defaulted Sample",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
+    enabled.default_value = Some(DescriptorValue::new(true));
+    descriptor.fields.push(enabled);
+    // No default_value: must fall back to field_type_default_toml -> false.
+    descriptor
+        .fields
+        .push(FieldDescriptor::new("Hidden", "Hidden", FieldType::Bool));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(manifest);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+
+    state
+        .attach_component_to_node(&node_id, "DefaultedSample")
+        .unwrap();
+
+    let node_file = state.to_node_file().unwrap();
+    let table = node_file.nodes[0]
+        .components
+        .get("DefaultedSample")
+        .and_then(toml::Value::as_table)
+        .expect("component table");
+    assert_eq!(table.get("Enabled"), Some(&toml::Value::Boolean(true)));
+    assert_eq!(table.get("Hidden"), Some(&toml::Value::Boolean(false)));
+}

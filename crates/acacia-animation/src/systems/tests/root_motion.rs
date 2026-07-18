@@ -1,0 +1,433 @@
+#[test]
+fn test_evaluate_single_entity_writes_root_motion_delta() {
+    let skeleton = make_test_skeleton(1);
+    let clip_id = AssetId::new();
+    let clip = make_root_motion_clip(clip_id, 4.0);
+    let server = server_with_clips(&[clip]);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 1,
+        state_size: 4,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+    let mut root_motion = RootMotionDelta::default();
+
+    evaluate_single_entity_with_outputs(
+        &skeleton,
+        &graph,
+        &mut animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose_output,
+            skinning: &mut skinning,
+            root_motion: Some(&mut root_motion),
+            morph_weights: None,
+        },
+        AnimationEvalOptions {
+            dt: 0.5,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((root_motion.translation.x - 2.0).abs() < 1e-5);
+    assert_eq!(root_motion.rotation, Quat::IDENTITY);
+    assert_eq!(pose_output.local_transforms[0].translation, Vec3::ZERO);
+}
+
+#[test]
+fn test_evaluate_single_entity_writes_full_loop_root_motion_delta() {
+    let skeleton = make_test_skeleton(1);
+    let clip_id = AssetId::new();
+    let mut clip = make_root_motion_clip(clip_id, 1.0);
+    clip.loop_mode = LoopMode::Loop;
+    let server = server_with_clips(&[clip]);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 1,
+        state_size: 4,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+    let mut root_motion = RootMotionDelta::default();
+
+    evaluate_single_entity_with_outputs(
+        &skeleton,
+        &graph,
+        &mut animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose_output,
+            skinning: &mut skinning,
+            root_motion: Some(&mut root_motion),
+            morph_weights: None,
+        },
+        AnimationEvalOptions {
+            dt: 1.0,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((root_motion.translation.x - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
+    let skeleton = make_test_skeleton(1);
+    let slow_id = AssetId::new();
+    let fast_id = AssetId::new();
+    let slow = make_root_motion_clip(slow_id, 2.0);
+    let fast = make_root_motion_clip(fast_id, 6.0);
+    let server = server_with_clips(&[slow, fast]);
+
+    let mut layout = ParameterLayout::default();
+    layout.float_names.insert("speed".into(), 0);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::BlendSpace1D {
+                entries: vec![
+                    crate::graph::node::BlendEntry1D {
+                        position: 0.0,
+                        clip_id: slow_id,
+                        cursor_offset: 0,
+                    },
+                    crate::graph::node::BlendEntry1D {
+                        position: 1.0,
+                        clip_id: fast_id,
+                        cursor_offset: 4,
+                    },
+                ],
+                param: 0,
+                sync: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: layout.clone(),
+        clip_references: vec![slow_id, fast_id],
+        max_concurrent_poses: 1,
+        state_size: 8,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
+    assert!(animator.set_float(&layout, "speed", 0.5));
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+    let mut root_motion = RootMotionDelta::default();
+
+    evaluate_single_entity_with_outputs(
+        &skeleton,
+        &graph,
+        &mut animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose_output,
+            skinning: &mut skinning,
+            root_motion: Some(&mut root_motion),
+            morph_weights: None,
+        },
+        AnimationEvalOptions {
+            dt: 0.5,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((root_motion.translation.x - 2.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
+    let skeleton = make_test_skeleton(1);
+    let left_id = AssetId::new();
+    let right_id = AssetId::new();
+    let left = make_root_motion_clip(left_id, 2.0);
+    let right = make_root_motion_clip(right_id, 6.0);
+    let server = server_with_clips(&[left, right]);
+
+    let mut layout = ParameterLayout::default();
+    layout.float_names.insert("x".into(), 0);
+    layout.float_names.insert("y".into(), 1);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::BlendSpace2D {
+                entries: vec![
+                    crate::graph::node::BlendEntry2D {
+                        position: [0.0, 0.0],
+                        clip_id: left_id,
+                        cursor_offset: 0,
+                    },
+                    crate::graph::node::BlendEntry2D {
+                        position: [1.0, 0.0],
+                        clip_id: right_id,
+                        cursor_offset: 4,
+                    },
+                ],
+                param_x: 0,
+                param_y: 1,
+                sync: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: layout.clone(),
+        clip_references: vec![left_id, right_id],
+        max_concurrent_poses: 1,
+        state_size: 8,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
+    assert!(animator.set_float(&layout, "x", 0.5));
+    assert!(animator.set_float(&layout, "y", 0.0));
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+    let mut root_motion = RootMotionDelta::default();
+
+    evaluate_single_entity_with_outputs(
+        &skeleton,
+        &graph,
+        &mut animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose_output,
+            skinning: &mut skinning,
+            root_motion: Some(&mut root_motion),
+            morph_weights: None,
+        },
+        AnimationEvalOptions {
+            dt: 0.5,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((root_motion.translation.x - 2.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
+    let skeleton = make_test_skeleton(1);
+    let a_id = AssetId::new();
+    let b_id = AssetId::new();
+    let a = make_root_motion_clip(a_id, 2.0);
+    let b = make_root_motion_clip(b_id, 10.0);
+    let server = server_with_clips(&[a, b]);
+
+    let mut layout = ParameterLayout::default();
+    layout.int_names.insert("choice".into(), 0);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id: a_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::SampleClip {
+                clip_id: b_id,
+                cursor_offset: 4,
+                speed_param: None,
+                out: 1,
+            },
+            GraphNode::Select {
+                condition_param: 0,
+                branches: vec![0, 1],
+                out: 2,
+            },
+            GraphNode::Output { input: 2 },
+        ],
+        parameter_layout: layout.clone(),
+        clip_references: vec![a_id, b_id],
+        max_concurrent_poses: 3,
+        state_size: 8,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
+    assert!(animator.set_int(&layout, "choice", 0));
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+    let mut root_motion = RootMotionDelta::default();
+
+    evaluate_single_entity_with_outputs(
+        &skeleton,
+        &graph,
+        &mut animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose_output,
+            skinning: &mut skinning,
+            root_motion: Some(&mut root_motion),
+            morph_weights: None,
+        },
+        AnimationEvalOptions {
+            dt: 0.5,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((root_motion.translation.x - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_apply_root_motion_to_transform_mode() {
+    let delta = RootMotionDelta {
+        translation: Vec3::new(0.0, 0.0, 2.0),
+        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+    };
+    let mut transform = LocalTransform3D {
+        position: Vec3::new(1.0, 0.0, 0.0),
+        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        scale: Vec3::ONE,
+    };
+
+    apply_root_motion_to_transform(RootMotionMode::Transform, &delta, &mut transform);
+
+    assert!((transform.position.x - 3.0).abs() < 1e-5);
+    assert!((transform.position.z - 0.0).abs() < 1e-5);
+    let forward = transform.rotation * Vec3::Z;
+    assert!((forward.x - 0.0).abs() < 1e-5);
+    assert!((forward.z + 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_apply_root_motion_ignores_non_transform_modes() {
+    let delta = RootMotionDelta {
+        translation: Vec3::new(1.0, 0.0, 0.0),
+        rotation: Quat::from_rotation_y(1.0),
+    };
+    let mut transform = LocalTransform3D::identity();
+
+    apply_root_motion_to_transform(RootMotionMode::None, &delta, &mut transform);
+
+    assert_eq!(transform, LocalTransform3D::identity());
+}
+
+#[test]
+fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
+    let delta = RootMotionDelta {
+        translation: Vec3::new(3.0, 0.0, 0.0),
+        rotation: Quat::IDENTITY,
+    };
+    let mut global = GlobalTransform3D {
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+
+    apply_root_motion_to_global(RootMotionMode::Transform, &delta, &mut global);
+
+    assert!((global.position.x - 3.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
+    let mut world = World::new();
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<RootMotionDelta>("RootMotionDelta");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<SocketAttachment>("SocketAttachment");
+
+    let parent = world.spawn();
+    world.add_component(
+        parent,
+        LocalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(2.0),
+        },
+    );
+    world.add_component(parent, GlobalTransform3D::identity());
+
+    let animated = world.spawn();
+    let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.root_motion_mode = RootMotionMode::Transform;
+    world.add_component(animated, animator);
+    world.add_component(
+        animated,
+        RootMotionDelta {
+            translation: Vec3::new(1.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+        },
+    );
+    world.add_component(
+        animated,
+        LocalTransform3D {
+            position: Vec3::new(1.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(animated, GlobalTransform3D::identity());
+    world.add_component(animated, Parent(parent));
+
+    let child = world.spawn();
+    world.add_component(
+        child,
+        LocalTransform3D {
+            position: Vec3::new(0.0, 0.0, 1.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(child, GlobalTransform3D::identity());
+    world.add_component(child, Parent(animated));
+
+    let mut apply_root_motion = root_motion_apply.into_system();
+    apply_root_motion.initialize(&mut world);
+    apply_root_motion.run(&mut world);
+
+    let mut propagate = animation_transform_propagate.into_system();
+    propagate.initialize(&mut world);
+    propagate.run(&mut world);
+
+    let animated_global = world
+        .get_component::<GlobalTransform3D>(animated)
+        .expect("animated global should be propagated");
+    assert!((animated_global.position.x - 4.0).abs() < 1e-5);
+
+    let child_global = world
+        .get_component::<GlobalTransform3D>(child)
+        .expect("child global should be propagated");
+    assert!((child_global.position.x - 4.0).abs() < 1e-5);
+    assert!((child_global.position.z - 2.0).abs() < 1e-5);
+}
+

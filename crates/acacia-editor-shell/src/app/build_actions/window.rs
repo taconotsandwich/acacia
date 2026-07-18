@@ -18,9 +18,9 @@ pub(super) fn wire_build_window_actions(
     project_root: &Rc<PathBuf>,
     dock: &Rc<RefCell<DockState>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_open_build_window({
+    actions.on_open_build_window({
         let dock = Rc::clone(dock);
         let project_root = Rc::clone(project_root);
         let weak = window.as_weak();
@@ -46,7 +46,7 @@ pub(super) fn wire_build_window_actions(
         }
     });
 
-    bridge.on_set_build_target({
+    actions.on_set_build_target({
         let project_root = Rc::clone(project_root);
         let weak = window.as_weak();
         move |index| {

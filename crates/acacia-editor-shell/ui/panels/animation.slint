@@ -1,3 +1,4 @@
+import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { FlatButton, FlatField, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
@@ -93,7 +94,7 @@ export component AnimationPanel inherits Rectangle {
                 alignment: right;
                 commit-stamp: EditorBridge.animation-asset-name + ":fps";
                 accepted(value) => {
-                    EditorBridge.animation-set-sample-rate(value);
+                    EditorActions.animation-set-sample-rate(value);
                 }
             }
         }
@@ -484,7 +485,7 @@ export component AnimationPanel inherits Rectangle {
                         + ":key:"
                         + "\{EditorBridge.animation-selected-key-index}";
                     accepted(value) => {
-                        EditorBridge.animation-set-key-duration(
+                        EditorActions.animation-set-key-duration(
                             EditorBridge.animation-selected-key-index,
                             value);
                     }

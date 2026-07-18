@@ -1,0 +1,317 @@
+/// Importing the same PNG with desktop vs mobile profiles must produce
+/// distinct textures and reflect the platform override.
+#[test]
+fn platform_override_changes_texture_format_and_size() {
+    let asset_dir = temp_dir("platover");
+    let cache_dir = temp_dir("platover-cache");
+    let source = asset_dir.join("hero.png");
+    // 8x8 -> within both desktop (4096) and mobile (1024) caps.
+    write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
+    fs::write(
+        asset_dir.join("hero.png.spriteimport"),
+        r#"
+[texture]
+max_size = 4096
+compression = "auto"
+
+[platform.mobile]
+texture.max_size = 1024
+texture.compression = "astc4x4"
+"#,
+    )
+    .expect("sidecar");
+
+    let desktop_importer = ImageImporter::default();
+    let mobile_importer = ImageImporter {
+        max_texture_size: 4096,
+        texture_format: acacia_asset::TextureFormatOverride::Original,
+        premultiply: true,
+        input_color_space: acacia_import::compression::InputColorSpace::Srgb,
+    };
+    let mut ctx_desktop = ImportContext::new(
+        AssetId::new(),
+        source.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    ctx_desktop.active_profile = PlatformProfile::default();
+    let result_desktop = desktop_importer.import(&mut ctx_desktop).expect("desktop");
+
+    let mut ctx_mobile = ImportContext::new(
+        AssetId::new(),
+        source.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    ctx_mobile.active_profile = PlatformProfile {
+        name: "mobile".to_string(),
+        ..PlatformProfile::default()
+    };
+    let result_mobile = mobile_importer.import(&mut ctx_mobile).expect("mobile");
+
+    let desktop_tex = fs::read(&result_desktop.output_path).expect("desktop tex");
+    let mobile_tex = fs::read(&result_mobile.output_path).expect("mobile tex");
+    // Pixel format identifier sits at offset 16..20 in the ATEX header.
+    let desktop_format = u32::from_le_bytes(desktop_tex[16..20].try_into().expect("desktop fmt"));
+    let mobile_format = u32::from_le_bytes(mobile_tex[16..20].try_into().expect("mobile fmt"));
+    assert_ne!(
+        desktop_format, mobile_format,
+        "[platform.mobile] override must select a different texture format"
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+/// `.spriteatlas` packs four PNGs without overlap; assert atlas dimensions
+/// and rects.
+#[test]
+fn spriteatlas_packs_multiple_pngs() {
+    let project = temp_dir("atlas-project");
+    let cache = temp_dir("atlas-cache");
+    let sources = project.join("ui");
+    fs::create_dir_all(&sources).expect("ui dir");
+    write_solid_png(&sources.join("a.png"), 16, 16, [255, 0, 0, 255]);
+    write_solid_png(&sources.join("b.png"), 16, 16, [0, 255, 0, 255]);
+    write_solid_png(&sources.join("c.png"), 16, 16, [0, 0, 255, 255]);
+    write_solid_png(&sources.join("d.png"), 16, 16, [255, 255, 0, 255]);
+
+    let atlas_path = project.join("buttons.spriteatlas");
+    fs::write(
+        &atlas_path,
+        r#"
+[atlas]
+name = "ui_buttons"
+max_size = 128
+padding = 0
+trim = false
+
+[[atlas.sources]]
+path = "ui/*.png"
+"#,
+    )
+    .expect("atlas file");
+
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        atlas_path.to_string_lossy().to_string(),
+        cache.to_string_lossy().to_string(),
+    );
+    ctx.asset_dir = Some(project.to_string_lossy().to_string());
+
+    let result = SpriteAtlasImporter.import(&mut ctx).expect("atlas");
+    let atlas_path = result
+        .outputs
+        .iter()
+        .find(|o| o.type_name == "TextureAtlas")
+        .expect("atlas output")
+        .output_path
+        .clone();
+    let atlas_toml = fs::read_to_string(&atlas_path).expect("read atlas");
+    let stored: StoredTextureAtlas = toml::from_str(&atlas_toml).expect("parse");
+    assert_eq!(stored.sprites.len(), 4);
+    assert!(stored.width <= 128 && stored.height <= 128);
+    for (i, a) in stored.sprites.iter().enumerate() {
+        for b in stored.sprites.iter().skip(i + 1) {
+            assert!(
+                !a.rect.intersects(&b.rect),
+                "atlas rects must not overlap: {:?} vs {:?}",
+                a.rect,
+                b.rect
+            );
+        }
+    }
+    assert!(
+        !ctx.input_files.is_empty(),
+        "atlas importer must register packed source files as input files"
+    );
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}
+
+/// `AnimationClip2D` `.acaciadata` resolves frame URIs to AssetIds + records dependencies.
+#[test]
+fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
+    let project = temp_dir("anim-project");
+    let cache = temp_dir("anim-cache");
+    let asset_dir = project.join("assets");
+    fs::create_dir_all(asset_dir.join("textures")).expect("textures dir");
+    fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
+    let sheet = asset_dir.join("textures/hero.png");
+    write_solid_png(&sheet, 32, 16, [255, 255, 255, 255]);
+    fs::write(
+        asset_dir.join("textures/hero.png.spriteimport"),
+        r#"
+[sprite]
+mode = "manual"
+
+[[sprite.frames]]
+id = "idle0"
+name = "idle_0"
+rect = [0, 0, 16, 16]
+
+[[sprite.frames]]
+id = "idle1"
+name = "idle_1"
+rect = [16, 0, 16, 16]
+"#,
+    )
+    .expect("hero sidecar");
+
+    let anim_path = asset_dir.join("anims/hero_walk.acaciadata");
+    fs::write(
+        &anim_path,
+        r#"
+type = "AnimationClip2D"
+schema = "acacia.animation_clip_2d.v1"
+frame_duration = 0.125
+loop_mode = "Loop"
+direction = "forward"
+
+[[frames]]
+sprite = "textures/hero.png#sprite/idle0"
+
+[[frames]]
+sprite = "textures/hero.png#sprite/idle1"
+"#,
+    )
+    .expect("anim file");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline.import_all().expect("pipeline import");
+
+    // Find the hero sprite ids.
+    let idle0_id = pipeline
+        .registry()
+        .lookup_by_path("assets/textures/hero.png#sprite/idle0")
+        .expect("idle0 entry")
+        .id;
+    let idle1_id = pipeline
+        .registry()
+        .lookup_by_path("assets/textures/hero.png#sprite/idle1")
+        .expect("idle1 entry")
+        .id;
+
+    // Animation should resolve to those ids and record them as dependencies.
+    let anim_id = pipeline
+        .registry()
+        .lookup_by_path("assets/anims/hero_walk.acaciadata")
+        .expect("anim entry")
+        .id;
+    let manifest_entry = pipeline.manifest().get(anim_id).expect("anim manifest");
+    assert!(manifest_entry.dependencies.contains(&idle0_id));
+    assert!(manifest_entry.dependencies.contains(&idle1_id));
+
+    // Cache file content must list the same frame ids.
+    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
+        .expect("cache dir")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("sprite-anim"))
+        .collect();
+    assert_eq!(cache_entries.len(), 1, "exactly one cached animation file");
+    let anim_toml =
+        fs::read_to_string(cache_entries.pop().expect("anim cache file")).expect("read anim toml");
+    let stored: StoredAnimationClip2D = toml::from_str(&anim_toml).expect("parse anim");
+    assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}
+
+/// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
+/// the runtime `.animclip` cache format.
+#[test]
+fn animation_clip3d_acaciadata_bakes_curve_tracks() {
+    let project = temp_dir("anim3d-project");
+    let cache = temp_dir("anim3d-cache");
+    let asset_dir = project.join("assets");
+    fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
+
+    fs::write(
+        asset_dir.join("anims/move.acaciadata"),
+        r#"
+type = "AnimationClip3D"
+schema = "acacia.animation_clip_3d.v1"
+duration = 1.0
+sample_rate = 30.0
+loop_mode = "Loop"
+
+[[tracks]]
+bone_index = 0
+
+[tracks.translations]
+interpolation = "Linear"
+
+[[tracks.translations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0]
+
+[[tracks.translations.keyframes]]
+time = 1.0
+value = [2.0, 0.0, 0.0]
+
+[tracks.rotations]
+interpolation = "Linear"
+
+[[tracks.rotations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0, 1.0]
+
+[[tracks.rotations.keyframes]]
+time = 1.0
+value = [0.0, 0.0, 0.7071068, 0.7071068]
+
+[tracks.scales]
+interpolation = "Step"
+
+[[tracks.scales.keyframes]]
+time = 0.0
+value = [1.0, 1.0, 1.0]
+
+[[tracks.scales.keyframes]]
+time = 1.0
+value = [1.25, 1.25, 1.25]
+
+[[morph_tracks]]
+target_name = "Smile"
+
+[morph_tracks.weights]
+interpolation = "Linear"
+
+[[morph_tracks.weights.keyframes]]
+time = 0.0
+value = 0.0
+
+[[morph_tracks.weights.keyframes]]
+time = 1.0
+value = 1.0
+"#,
+    )
+    .expect("anim3d file");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline.import_all().expect("pipeline import");
+
+    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
+        .expect("cache dir")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("animclip"))
+        .collect();
+    assert_eq!(cache_entries.len(), 1, "exactly one cached 3D animation");
+    let bytes = fs::read(cache_entries.pop().expect("animclip cache file")).expect("read animclip");
+    let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
+
+    assert_eq!(clip.duration, 1.0);
+    assert_eq!(clip.sample_rate, 30.0);
+    assert_eq!(clip.tracks.len(), 1);
+    assert_eq!(clip.tracks[0].bone_index, 0);
+    assert_eq!(clip.tracks[0].translations.keyframes.len(), 2);
+    assert_eq!(clip.tracks[0].translations.sample(1.0).x, 2.0);
+    assert_eq!(clip.morph_tracks.len(), 1);
+    assert_eq!(clip.morph_tracks[0].target_name, "Smile");
+    assert_eq!(clip.morph_tracks[0].weights.sample(1.0), 1.0);
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}

@@ -12,9 +12,9 @@ pub(super) fn wire_component_inspector_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_attach_component({
+    actions.on_attach_component({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |kind, value| {
@@ -41,7 +41,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    bridge.on_detach_script({
+    actions.on_detach_script({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |script| {
@@ -62,7 +62,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    bridge.on_remove_component({
+    actions.on_remove_component({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |component| {
@@ -83,7 +83,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    bridge.on_reset_component({
+    actions.on_reset_component({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |component| {
@@ -104,7 +104,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    bridge.on_set_script_enabled({
+    actions.on_set_script_enabled({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |script, enabled| {

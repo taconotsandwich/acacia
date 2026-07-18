@@ -1,0 +1,159 @@
+use super::*;
+
+#[test]
+fn attach_script_uses_full_manifest_name_and_serializes_world_key() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.set_script_behavior_manifest(
+        vec![script_behavior("SampleProject.Scripts.PlayerController")],
+        None,
+    );
+    state.select_node(&node_id);
+
+    let short = state.attach_script_to_selected_node("PlayerController");
+    assert!(matches!(
+        short,
+        Err(EditorStateError::MissingScriptBehavior(name)) if name == "PlayerController"
+    ));
+
+    state
+        .attach_script_to_selected_node("SampleProject.Scripts.PlayerController")
+        .unwrap();
+    let node_file = state.to_node_file().unwrap();
+
+    assert_eq!(node_file.nodes[0].scripts.len(), 1);
+    assert!(node_file.nodes[0]
+        .scripts
+        .contains_key("SampleProject.Scripts.PlayerController"));
+}
+
+#[test]
+fn attach_script_rejects_invalid_names() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.set_assets(vec![AssetEntry::new(
+        "script-1",
+        "PlayerController.cs",
+        "Script",
+        "assets/scripts/PlayerController.cs",
+    )]);
+    state.select_node(&node_id);
+
+    let result = state.attach_script_to_selected_node("bad/name");
+
+    assert!(matches!(
+        result,
+        Err(EditorStateError::InvalidScriptName(_))
+    ));
+}
+
+#[test]
+fn attach_script_rejects_missing_compiled_behavior() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.select_node(&node_id);
+
+    let result = state.attach_script_to_selected_node("PlayerController");
+
+    assert!(matches!(
+        result,
+        Err(EditorStateError::MissingScriptBehavior(name)) if name == "PlayerController"
+    ));
+}
+
+#[test]
+fn attach_script_rejects_unavailable_behavior_discovery() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.set_script_behavior_manifest(
+        Vec::new(),
+        Some("compiled script manifest was not found".to_string()),
+    );
+    state.select_node(&node_id);
+
+    let result = state.attach_script_to_selected_node("PlayerController");
+
+    assert!(matches!(
+        result,
+        Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(reason))
+            if reason.contains("compiled script manifest")
+    ));
+}
+
+#[test]
+fn attach_script_rejects_short_name_alias() {
+    let (mut state, node_id) =
+        world_with_script_behaviors(&["Game.PlayerController", "Tools.PlayerController"]);
+
+    let result = state.attach_script_to_node(&node_id, "PlayerController");
+
+    assert!(matches!(
+        result,
+        Err(EditorStateError::MissingScriptBehavior(name)) if name == "PlayerController"
+    ));
+}
+
+#[test]
+fn attach_rule_general_is_anywhere() {
+    assert_eq!(
+        behavior_with_dimension(ScriptDimension::General).attach_rule(),
+        ScriptAttachRule::Anywhere
+    );
+}
+
+#[test]
+fn attach_rule_dimensional_requires_match() {
+    assert_eq!(
+        behavior_with_dimension(ScriptDimension::D2).attach_rule(),
+        ScriptAttachRule::Requires2D
+    );
+    assert_eq!(
+        behavior_with_dimension(ScriptDimension::D3).attach_rule(),
+        ScriptAttachRule::Requires3D
+    );
+}
+
+#[test]
+fn script_dimension_wire_key_round_trips() {
+    for dimension in [
+        ScriptDimension::General,
+        ScriptDimension::D2,
+        ScriptDimension::D3,
+    ] {
+        assert_eq!(
+            ScriptDimension::from_wire_key(dimension.as_wire_key()),
+            Some(dimension)
+        );
+    }
+    assert_eq!(ScriptDimension::from_wire_key("invalid"), None);
+    assert_eq!(ScriptDimension::from_wire_key(""), None);
+}
+
+#[test]
+fn attach_script_to_node_writes_and_detach_removes() {
+    let (mut state, node_id) = world_with_script_behaviors(&["Game.SampleBehaviour"]);
+
+    state
+        .attach_script_to_node(&node_id, "Game.SampleBehaviour")
+        .unwrap();
+    let node_file = state.to_node_file().unwrap();
+    assert!(node_file.nodes[0]
+        .scripts
+        .contains_key("Game.SampleBehaviour"));
+
+    state
+        .detach_script_from_node(&node_id, "Game.SampleBehaviour")
+        .unwrap();
+    let node_file = state.to_node_file().unwrap();
+    assert!(!node_file.nodes[0]
+        .scripts
+        .contains_key("Game.SampleBehaviour"));
+}

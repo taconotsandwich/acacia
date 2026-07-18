@@ -1,0 +1,226 @@
+use super::*;
+
+fn unit_square_at(cx: f32, cy: f32, half: f32) -> Vec<Vec2> {
+    vec![
+        Vec2::new(cx - half, cy - half),
+        Vec2::new(cx + half, cy - half),
+        Vec2::new(cx + half, cy + half),
+        Vec2::new(cx - half, cy + half),
+    ]
+}
+
+/// Wrap an XZ polygon as an [`ObstacleVolume`] with an unbounded Y
+/// extent. Used by the carve tests so the existing flat-grid scenarios
+/// continue to overlap on Y trivially.
+fn full_height_obstacle(footprint: Vec<Vec2>) -> ObstacleVolume {
+    ObstacleVolume {
+        footprint_xz: footprint,
+        y_min: f32::NEG_INFINITY,
+        y_max: f32::INFINITY,
+    }
+}
+
+#[test]
+fn polygon_overlap_detects_axis_aligned_overlap() {
+    let a = unit_square_at(0.0, 0.0, 1.0);
+    let b = unit_square_at(1.0, 1.0, 1.0);
+    assert!(polygon_overlaps_2d(&a, &b));
+}
+
+#[test]
+fn polygon_overlap_rejects_separated_polygons() {
+    let a = unit_square_at(0.0, 0.0, 1.0);
+    let b = unit_square_at(5.0, 5.0, 1.0);
+    assert!(!polygon_overlaps_2d(&a, &b));
+}
+
+#[test]
+fn polygon_overlap_detects_rotated_overlap() {
+    let a = unit_square_at(0.0, 0.0, 1.0);
+    // Diamond rotated 45 degrees, centered at (1.0, 0.0).
+    let b = vec![
+        Vec2::new(1.0, 1.0),
+        Vec2::new(2.0, 0.0),
+        Vec2::new(1.0, -1.0),
+        Vec2::new(0.0, 0.0),
+    ];
+    assert!(polygon_overlaps_2d(&a, &b));
+}
+
+#[test]
+fn polygon_overlap_rejects_close_but_separated_diamonds() {
+    let a = unit_square_at(0.0, 0.0, 1.0);
+    let b = vec![
+        Vec2::new(3.0, 1.0),
+        Vec2::new(4.0, 0.0),
+        Vec2::new(3.0, -1.0),
+        Vec2::new(2.0, 0.0),
+    ];
+    assert!(!polygon_overlaps_2d(&a, &b));
+}
+
+#[test]
+fn polygon_aabb_matches_bounds() {
+    let p = vec![
+        Vec2::new(-2.0, 3.0),
+        Vec2::new(5.0, -1.0),
+        Vec2::new(0.0, 7.0),
+    ];
+    let (mn, mx) = polygon_aabb_2d(&p);
+    assert_eq!(mn, Vec2::new(-2.0, -1.0));
+    assert_eq!(mx, Vec2::new(5.0, 7.0));
+}
+
+/// Build a flat NxN grid of quads on the XZ plane, each cell 1m square.
+/// Used by carving tests for predictable removal patterns.
+fn flat_quad_grid(n: usize) -> NavMesh {
+    // Vertices: (n+1) x (n+1) grid.
+    let cols = n + 1;
+    let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
+    for r in 0..cols {
+        for c in 0..cols {
+            vertices.push(Vec3::new(c as f32, 0.0, r as f32));
+        }
+    }
+    let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
+    let mut polys: Vec<NavMeshPolygon> = Vec::with_capacity(n * n);
+    let poly_idx = |c: usize, r: usize| -> u32 { (r * n + c) as u32 };
+    for r in 0..n {
+        for c in 0..n {
+            let mut neighbors = [NavMeshPolygon::SENTINEL; 6];
+            // Edge 0: (idx(c, r) -> idx(c+1, r)) bottom -> south neighbor.
+            if r > 0 {
+                neighbors[0] = poly_idx(c, r - 1);
+            }
+            // Edge 1: (idx(c+1, r) -> idx(c+1, r+1)) right -> east neighbor.
+            if c + 1 < n {
+                neighbors[1] = poly_idx(c + 1, r);
+            }
+            // Edge 2: (idx(c+1, r+1) -> idx(c, r+1)) top -> north neighbor.
+            if r + 1 < n {
+                neighbors[2] = poly_idx(c, r + 1);
+            }
+            // Edge 3: (idx(c, r+1) -> idx(c, r)) left -> west neighbor.
+            if c > 0 {
+                neighbors[3] = poly_idx(c - 1, r);
+            }
+            let mut vertex_indices = [NavMeshPolygon::SENTINEL; 6];
+            vertex_indices[0] = idx(c, r);
+            vertex_indices[1] = idx(c + 1, r);
+            vertex_indices[2] = idx(c + 1, r + 1);
+            vertex_indices[3] = idx(c, r + 1);
+            polys.push(NavMeshPolygon {
+                vertex_indices,
+                neighbors,
+                vertex_count: 4,
+                area: crate::area::AREA_WALKABLE,
+            });
+        }
+    }
+    let area_ids = vec![crate::area::AREA_WALKABLE; n * n];
+    let mut mesh = NavMesh::new(0);
+    let bvh = NavBvh::build(&polys, &vertices);
+    mesh.set_for_test(vertices, polys, area_ids, bvh);
+    mesh
+}
+
+#[test]
+fn carve_with_no_obstacles_returns_equivalent_mesh() {
+    let base = flat_quad_grid(5);
+    let carved = carve_navmesh(&base, &[], 6);
+    assert_eq!(carved.polygons().len(), base.polygons().len());
+    for (a, b) in carved.polygons().iter().zip(base.polygons().iter()) {
+        assert_eq!(a.vertex_indices, b.vertex_indices);
+        assert_eq!(a.neighbors, b.neighbors);
+        assert_eq!(a.vertex_count, b.vertex_count);
+        assert_eq!(a.area, b.area);
+    }
+}
+
+#[test]
+fn carve_removes_polygons_inside_obstacle() {
+    // 5x5 grid; obstacle centered at (2.5, 2.5) with half-extent 0.5 =>
+    // exactly covers the middle quad (c=2, r=2). With boundary
+    // retriangulation the center quad is consumed (polygon == obstacle
+    // footprint up to the SAT epsilon), so the carved mesh has one
+    // fewer polygon and no kept polygon's XZ projection contains the
+    // obstacle interior.
+    let base = flat_quad_grid(5);
+    let obstacle = unit_square_at(2.5, 2.5, 0.5);
+    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle.clone())], 6);
+    let pt = Vec2::new(2.5, 2.5);
+    for poly in carved.polygons() {
+        let xz = polygon_xz(poly, carved.vertices());
+        assert!(
+            !point_in_polygon_2d(&xz, pt),
+            "kept polygon should not contain obstacle center; verts={:?}",
+            xz
+        );
+    }
+    // The carved polygon list must differ from the base in some way:
+    // either a polygon was dropped (full-containment case) or the
+    // center polygon was replaced by ring slabs (obstacle-inside-
+    // polygon case). Both manifest as a polygon count != base.
+    assert_ne!(
+        carved.polygons().len(),
+        base.polygons().len(),
+        "carve must perturb the polygon set"
+    );
+}
+
+#[test]
+fn carve_repairs_neighbor_indices() {
+    // Carve the center quad with a sub-cell obstacle; the center quad
+    // is replaced by a ring of retriangulated slabs (boundary
+    // retriangulation) while the four cardinal neighbors stay
+    // unchanged. Every adjacency index must point to a valid polygon.
+    let base = flat_quad_grid(3);
+    let obstacle = unit_square_at(1.5, 1.5, 0.4);
+    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle)], 6);
+    // Carved set is non-empty and differs from base.
+    assert!(!carved.polygons().is_empty());
+    assert_ne!(carved.polygons().len(), base.polygons().len());
+    for poly in carved.polygons() {
+        for slot in 0..poly.vertex_count.min(6) as usize {
+            let nb = poly.neighbors[slot];
+            if nb == NavMeshPolygon::SENTINEL {
+                continue;
+            }
+            assert!(
+                (nb as usize) < carved.polygons().len(),
+                "neighbor index {} dangling, kept polygon count {}",
+                nb,
+                carved.polygons().len()
+            );
+        }
+    }
+}
+
+#[test]
+fn carve_far_away_obstacle_keeps_all_polygons() {
+    let base = flat_quad_grid(3);
+    let obstacle = unit_square_at(100.0, 100.0, 1.0);
+    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle)], 6);
+    assert_eq!(carved.polygons().len(), base.polygons().len());
+}
+
+fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
+    let n = verts.len();
+    if n < 3 {
+        return false;
+    }
+    let (px, py) = (p.x, p.y);
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (xi, yi) = (verts[i].x, verts[i].y);
+        let (xj, yj) = (verts[j].x, verts[j].y);
+        let intersects =
+            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
+        if intersects {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}

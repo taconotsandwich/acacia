@@ -1,0 +1,231 @@
+use super::*;
+
+#[test]
+fn apply_node_updates_live_transform_and_active_state() {
+    let world = falling_body_world(4.0);
+    let node_id = world.nodes[0].id;
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, Path::new(".")).unwrap();
+
+    let mut edit = world.nodes[0].clone();
+    let transform = edit.transform_3d.as_mut().unwrap();
+    transform.position = [1.0, 2.0, 3.0];
+    edit.components.insert(
+        "acacia.core.Disabled".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+    backend.apply_node(&edit).unwrap();
+
+    {
+        let session = backend.session.as_ref().unwrap();
+        let entity = session.app.world.lookup_by_id(node_id).unwrap();
+        let live_transform = session
+            .app
+            .world
+            .get_component::<LocalTransform3D>(entity)
+            .unwrap();
+        assert_eq!(live_transform.position.to_array(), [1.0, 2.0, 3.0]);
+        assert!(!session.app.world.is_active_in_hierarchy(entity));
+    }
+
+    edit.components.remove("acacia.core.Disabled");
+    backend.apply_node(&edit).unwrap();
+
+    let session = backend.session.as_ref().unwrap();
+    let entity = session.app.world.lookup_by_id(node_id).unwrap();
+    assert!(session.app.world.is_active_in_hierarchy(entity));
+}
+
+#[test]
+fn apply_node_rejects_short_disabled_component_key() {
+    let world = falling_body_world(4.0);
+    let node_id = world.nodes[0].id;
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, Path::new(".")).unwrap();
+
+    let mut edit = world.nodes[0].clone();
+    edit.components.insert(
+        "Disabled".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+
+    let err = backend
+        .apply_node(&edit)
+        .expect_err("short Disabled component key must be rejected");
+    assert!(matches!(err, PlayError::Backend(message) if message.contains("acacia.core.Disabled")));
+
+    let session = backend.session.as_ref().unwrap();
+    let entity = session.app.world.lookup_by_id(node_id).unwrap();
+    assert!(session.app.world.is_active_in_hierarchy(entity));
+}
+
+#[test]
+fn authoring_world_drops_unknown_components_with_warnings() {
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+
+    let mut components = toml::Table::new();
+    components.insert(
+        "MadeUpComponent".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+    let world = NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "AuthoringWorld".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::new_v4(),
+            name: "Lonely".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components,
+            scripts: toml::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+
+    let mut backend = RuntimePlayBackend::new();
+    let result = backend.enter(&world, Path::new(".")).unwrap();
+
+    assert!(result
+        .logs
+        .iter()
+        .any(|log| log.message.contains("MadeUpComponent")));
+
+    // Despite the dropped component, the node still loads and reads back.
+    let snapshot = backend.snapshot().unwrap();
+    assert_eq!(snapshot.nodes.len(), 1);
+}
+
+#[test]
+fn enter_errors_after_app_construction_shutdown_once() {
+    let world = falling_body_world(4.0);
+    let malformed_project = tempfile::tempdir().unwrap();
+    std::fs::write(malformed_project.path().join("acacia.toml"), "not = [valid").unwrap();
+
+    OwnedApp::reset_shutdown_count_for_tests();
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&world, malformed_project.path())
+        .expect_err("invalid project config should fail after App construction");
+    assert!(error
+        .to_string()
+        .contains("failed to load project manifest"));
+    assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
+    assert!(!backend.is_active());
+
+    let mut duplicate_world = two_root_world();
+    duplicate_world.nodes[1].id = duplicate_world.nodes[0].id;
+    OwnedApp::reset_shutdown_count_for_tests();
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&duplicate_world, Path::new("."))
+        .expect_err("duplicate node ids should fail during live-world load");
+    assert!(error.to_string().contains("world load failed"));
+    assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
+    assert!(!backend.is_active());
+}
+
+#[test]
+fn authored_scripts_require_compiled_script_output() {
+    let world = authored_script_world();
+
+    let mut backend = RuntimePlayBackend::new();
+    let err = backend
+        .enter(&world, Path::new("."))
+        .expect_err("scripted worlds must not enter play without compiled scripts");
+
+    assert!(
+        err.to_string()
+            .contains("compiled scripts are not available"),
+        "unexpected error: {err}"
+    );
+    assert!(!backend.is_active());
+}
+
+#[test]
+fn authored_scripts_reject_incomplete_compiled_metadata() {
+    let project = tempfile::tempdir().unwrap();
+    let scripts_dir = project.path().join(SCRIPTS_DIR);
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(scripts_dir.join("Game.runtimeconfig.json"), "{}").unwrap();
+
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&authored_script_world(), project.path())
+        .expect_err("play must reject a managed payload without strict field metadata");
+    assert!(
+        error.to_string().contains("compiled script metadata")
+            && error.to_string().contains("missing script field map"),
+        "unexpected error: {error}"
+    );
+    assert!(!backend.is_active());
+}
+
+#[test]
+fn scripts_in_nested_node_assets_require_compiled_output() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets/node-assets");
+    std::fs::create_dir_all(&asset_dir).unwrap();
+    std::fs::write(
+        asset_dir.join("scripted.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "ScriptedAsset"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "ScriptedChild"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts."Game.NestedScript"]
+"#,
+    )
+    .unwrap();
+    let world: NodeFile = toml::from_str(
+        r#"[node_file]
+id = "30000000-0000-0000-0000-000000000001"
+name = "InstanceWorld"
+format_version = 1
+
+[[node]]
+id = "40000000-0000-0000-0000-000000000001"
+name = "Instance"
+order = 0
+dimension = "3d"
+instance = "assets/node-assets/scripted.acacia"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#,
+    )
+    .unwrap();
+
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&world, project.path())
+        .expect_err("nested authored scripts must not be dropped into physics-only play");
+    assert!(
+        error
+            .to_string()
+            .contains("compiled scripts are not available"),
+        "unexpected error: {error}"
+    );
+    assert!(!backend.is_active());
+}

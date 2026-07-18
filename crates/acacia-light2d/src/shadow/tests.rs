@@ -1,0 +1,348 @@
+use super::*;
+use glam::Vec2;
+
+fn caster_square(half: f32) -> ShadowCaster2D {
+    ShadowCaster2D {
+        shape: vec![
+            Vec2::new(-half, -half),
+            Vec2::new(half, -half),
+            Vec2::new(half, half),
+            Vec2::new(-half, half),
+        ],
+    }
+}
+
+#[test]
+fn collect_world_edges_skips_empty_shape() {
+    let mut out = Vec::new();
+    collect_world_edges(
+        &GlobalTransform2D::identity(),
+        &ShadowCaster2D { shape: Vec::new() },
+        &mut out,
+    );
+    assert!(out.is_empty());
+}
+
+#[test]
+fn collect_world_edges_emits_closed_loop() {
+    let mut out = Vec::new();
+    collect_world_edges(
+        &GlobalTransform2D::identity(),
+        &caster_square(1.0),
+        &mut out,
+    );
+    assert_eq!(out.len(), 4, "square emits 4 closed edges");
+    // Final edge wraps back to vertex 0.
+    let last = out.last().unwrap();
+    assert_eq!(last.end(), Vec2::new(-1.0, -1.0));
+}
+
+#[test]
+fn collect_world_edges_applies_world_transform() {
+    let mut out = Vec::new();
+    let transform = GlobalTransform2D {
+        position: Vec2::new(10.0, 5.0),
+        rotation: 0.0,
+        scale: Vec2::ONE,
+    };
+    collect_world_edges(&transform, &caster_square(1.0), &mut out);
+    // First vertex (-1,-1) moved to world (9,4).
+    assert_eq!(out[0].start(), Vec2::new(9.0, 4.0));
+}
+
+#[test]
+fn edge_aabb_test_accepts_close_edge() {
+    let edge = ShadowCasterEdge::new(Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0));
+    assert!(edge_intersects_light_aabb(&edge, Vec2::new(1.0, 0.0), 3.0));
+}
+
+#[test]
+fn edge_aabb_test_rejects_far_edge() {
+    let edge = ShadowCasterEdge::new(Vec2::new(50.0, 50.0), Vec2::new(60.0, 60.0));
+    assert!(!edge_intersects_light_aabb(&edge, Vec2::new(0.0, 0.0), 5.0,));
+}
+
+#[test]
+fn shadow_prepared_frame_slot_lookup() {
+    let mut frame = ShadowPreparedFrame::default();
+    frame.light_entities.push(Entity::new(5, 1));
+    frame.light_entities.push(Entity::new(9, 1));
+    assert_eq!(frame.slot_index_for(Entity::new(5, 1)), 0.0);
+    assert_eq!(frame.slot_index_for(Entity::new(9, 1)), 1.0);
+    assert_eq!(frame.slot_index_for(Entity::new(99, 1)), -1.0);
+}
+
+#[test]
+fn shadow_light_range_packs_to_vec4_u32() {
+    let r = ShadowLightRange::new(7, 3);
+    assert_eq!(r.data, [7, 3, 0, 0]);
+    assert_eq!(r.start(), 7);
+    assert_eq!(r.count(), 3);
+}
+
+#[test]
+fn shadow_light_slot_packs_pos_and_radius() {
+    let s = ShadowLightSlot::new(Vec2::new(1.5, -2.0), 4.0);
+    assert_eq!(s.data, [1.5, -2.0, 0.0, 4.0]);
+}
+
+#[test]
+fn shadow_caster_edge_is_pod_16_bytes() {
+    assert_eq!(std::mem::size_of::<ShadowCasterEdge>(), 16);
+}
+
+// -- Driven through a World so we can prove the full pipeline ----------
+
+use acacia_ecs::world::World;
+use acacia_ecs::{IntoSystem, System};
+
+fn run_prepare(world: &mut World) {
+    let mut system = prepare_shadow_frame.into_system();
+    system.initialize(world);
+    system.run(world);
+}
+
+fn world_with_components() -> World {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    world.insert_resource(ShadowPreparedFrame::default());
+    world
+}
+
+#[test]
+fn prepare_no_op_without_resource() {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    // ShadowPreparedFrame deliberately absent.
+    run_prepare(&mut world);
+    assert!(world.get_resource::<ShadowPreparedFrame>().is_none());
+}
+
+#[test]
+fn prepare_skips_empty_polygon() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, ShadowCaster2D { shape: Vec::new() });
+
+    let light = world.spawn();
+    world.add_component(
+        light,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            ..Default::default()
+        },
+    );
+    world.add_component(light, PointLight2D::default());
+
+    run_prepare(&mut world);
+
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert!(frame.edges.is_empty(), "empty polygon should emit no edges");
+    // No edges => no slot used.
+    assert!(frame.light_entities.is_empty());
+}
+
+#[test]
+fn prepare_collects_world_space_edges_for_one_light() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(
+        occluder,
+        GlobalTransform2D {
+            position: Vec2::new(2.0, 0.0),
+            ..Default::default()
+        },
+    );
+    world.add_component(occluder, caster_square(1.0));
+
+    let light = world.spawn();
+    world.add_component(
+        light,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        light,
+        PointLight2D {
+            radius: 10.0,
+            ..Default::default()
+        },
+    );
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert_eq!(frame.edges.len(), 4, "square has 4 edges");
+    assert_eq!(frame.light_entities.len(), 1);
+    assert_eq!(frame.light_ranges.len(), 1);
+    assert_eq!(frame.light_ranges[0].start(), 0);
+    assert_eq!(frame.light_ranges[0].count(), 4);
+    // First edge's start moved by the +2 world offset.
+    assert_eq!(frame.edges[0].start(), Vec2::new(1.0, -1.0));
+}
+
+#[test]
+fn prepare_caps_at_16_lights() {
+    let mut world = world_with_components();
+
+    // Add one occluder near origin so every light's AABB intersects.
+    let occluder = world.spawn();
+    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    for _ in 0..20 {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            GlobalTransform2D {
+                position: Vec2::ZERO,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            light,
+            PointLight2D {
+                radius: 100.0,
+                ..Default::default()
+            },
+        );
+    }
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert_eq!(
+        frame.light_entities.len(),
+        SHADOW_LIGHT_SOFT_CAP,
+        "exactly 16 of the 20 lights kept after the cap"
+    );
+    assert_eq!(frame.light_ranges.len(), SHADOW_LIGHT_SOFT_CAP);
+    assert_eq!(frame.light_slots.len(), SHADOW_LIGHT_SOFT_CAP);
+}
+
+#[test]
+fn prepare_caps_edges_at_max_shadow_edges_2d() {
+    // 1024-edge cap divided across many lights: every light's range must
+    // stay valid against `prepared.edges.len()`. Construct a scene whose
+    // raw edge demand exceeds the cap and assert the cap is enforced.
+    let mut world = world_with_components();
+
+    // 8 occluders of 256 edges each (using high-vertex-count polygons via
+    // a stretched ring) -> ~2048 raw edges, double the cap.
+    for i in 0..8 {
+        let occluder = world.spawn();
+        world.add_component(
+            occluder,
+            GlobalTransform2D {
+                position: Vec2::new(i as f32 * 0.1, 0.0),
+                ..Default::default()
+            },
+        );
+        let mut shape = Vec::with_capacity(256);
+        for k in 0..256 {
+            let theta = k as f32 / 256.0 * std::f32::consts::TAU;
+            shape.push(Vec2::new(theta.cos() * 0.1, theta.sin() * 0.1));
+        }
+        world.add_component(occluder, ShadowCaster2D { shape });
+    }
+
+    // 4 wide-radius lights so every edge passes AABB cull.
+    for _ in 0..4 {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            GlobalTransform2D {
+                position: Vec2::ZERO,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            light,
+            PointLight2D {
+                radius: 1000.0,
+                ..Default::default()
+            },
+        );
+    }
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert!(
+        frame.edges.len() <= MAX_SHADOW_EDGES_2D,
+        "edge buffer must stay within MAX_SHADOW_EDGES_2D ({}); got {}",
+        MAX_SHADOW_EDGES_2D,
+        frame.edges.len()
+    );
+    // Every range must point into the (truncated) edge buffer.
+    let n = frame.edges.len() as u32;
+    for r in &frame.light_ranges {
+        assert!(
+            r.start() + r.count() <= n,
+            "range [{}, {}) exceeds edges.len() = {}",
+            r.start(),
+            r.start() + r.count(),
+            n
+        );
+    }
+}
+
+#[test]
+fn prepare_skips_lights_with_no_relevant_edges() {
+    let mut world = world_with_components();
+
+    // Occluder near origin.
+    let occluder = world.spawn();
+    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    // Light near origin: should get a slot.
+    let near = world.spawn();
+    world.add_component(
+        near,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        near,
+        PointLight2D {
+            radius: 5.0,
+            ..Default::default()
+        },
+    );
+
+    // Light far away with a small radius: AABB shouldn't intersect the
+    // occluder's edges, so this light gets no slot.
+    let far = world.spawn();
+    world.add_component(
+        far,
+        GlobalTransform2D {
+            position: Vec2::new(1000.0, 1000.0),
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        far,
+        PointLight2D {
+            radius: 1.0,
+            ..Default::default()
+        },
+    );
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert_eq!(frame.light_entities.len(), 1, "only the near light kept");
+    assert_eq!(frame.light_entities[0], near);
+}

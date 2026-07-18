@@ -141,7 +141,7 @@ pub(crate) fn build_node_file(
         header: NodeHeader {
             id: stable_node_uuid(asset_id, "file"),
             name: source_name.to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT_V1,
             settings: NodeSettings::default(),
         },
         nodes,
@@ -154,7 +154,7 @@ pub(crate) fn build_node_file(
 pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegistryError> {
     let text = std::str::from_utf8(bytes)
         .map_err(|err| AssetRegistryError::Import(format!("node utf8 error: {err}")))?;
-    let file: NodeFile = toml::from_str(text)
+    let file = acacia_node::parse_node_file(text)
         .map_err(|err| AssetRegistryError::Import(format!("node dependency scan failed: {err}")))?;
     let mut dependencies = Vec::new();
     for node in file.nodes {

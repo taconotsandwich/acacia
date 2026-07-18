@@ -1,0 +1,455 @@
+    #[test]
+    fn ffi_camera_layout_matches_generated_contract() {
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, near), 12);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, far), 16);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_r), 20);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_g), 24);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_b), 28);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_a), 32);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_x), 36);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_y), 40);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_width), 44);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_height), 48);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 52);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 56);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, enabled), 68);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 69);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 70);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 71);
+    }
+
+    #[test]
+    fn camera_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+
+        let cam = FfiCamera3D {
+            fov: 1.047,
+            aspect: 4.0 / 3.0,
+            orthographic_size: 20.0,
+            near: 0.1,
+            far: 1000.0,
+            priority: 5,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            clear_mode: FfiCameraClearMode::SOLID_COLOR,
+            render_type: FfiCameraRenderType::OVERLAY,
+            clear_color_r: 0.1,
+            clear_color_g: 0.2,
+            clear_color_b: 0.3,
+            clear_color_a: 1.0,
+            viewport_x: 0.25,
+            viewport_y: 0.0,
+            viewport_width: 0.5,
+            viewport_height: 1.0,
+            target_texture: 99,
+            culling_mask: 0b101,
+        };
+
+        let status = unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = FfiCamera3D::default();
+        let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.fov, 1.047);
+        assert_eq!(out.aspect, 4.0 / 3.0);
+        assert_eq!(out.orthographic_size, 20.0);
+        assert_eq!(out.near, 0.1);
+        assert_eq!(out.far, 1000.0);
+        assert_eq!(out.priority, 5);
+        assert_eq!(out.enabled, 1);
+        assert_eq!(out.projection_type, FfiProjectionType::PERSPECTIVE);
+        assert_eq!(out.clear_mode, FfiCameraClearMode::SOLID_COLOR);
+        assert_eq!(out.render_type, FfiCameraRenderType::OVERLAY);
+        assert_eq!(out.clear_color_r, 0.1);
+        assert_eq!(out.clear_color_g, 0.2);
+        assert_eq!(out.clear_color_b, 0.3);
+        assert_eq!(out.clear_color_a, 1.0);
+        assert_eq!(out.viewport_x, 0.25);
+        assert_eq!(out.viewport_y, 0.0);
+        assert_eq!(out.viewport_width, 0.5);
+        assert_eq!(out.viewport_height, 1.0);
+        assert_eq!(out.target_texture, 99);
+        assert_eq!(out.culling_mask, 0b101);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_set_rejects_invalid_ffi_values() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut cam = FfiCamera3D::default();
+        cam.projection_type = FfiProjectionType(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.clear_mode = FfiCameraClearMode(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.render_type = FfiCameraRenderType(255);
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.aspect = 0.0;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.far = cam.near;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.clear_color_a = f32::NAN;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.viewport_x = 0.75;
+        cam.viewport_width = 0.5;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.enabled = 2;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_no_component() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut out = FfiCamera3D::default();
+        let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn culling_mask_accessors_round_trip() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = unsafe { acacia_camera3d_set_culling_mask(entity, 0b1010) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mask = unsafe { acacia_camera3d_get_culling_mask(entity) };
+        assert_eq!(mask, 0b1010);
+
+        let camera = world
+            .get_component::<acacia_render::Camera3D>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(camera.culling_mask, 0b1010);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_overlay_stack_round_trips() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let base = acacia_entity_create();
+        let base_cam = FfiCamera3D {
+            render_type: FfiCameraRenderType::BASE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(base, &base_cam) };
+
+        let overlay = acacia_entity_create();
+        let overlay_cam = FfiCamera3D {
+            render_type: FfiCameraRenderType::OVERLAY,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(overlay, &overlay_cam) };
+
+        let status = acacia_camera3d_add_overlay(base, overlay);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_camera3d_get_overlay_count(base), 1);
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_overlay(base, 0, &mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, overlay);
+
+        let status = acacia_camera3d_remove_overlay(base, overlay);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_camera3d_get_overlay_count(base), 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_overlay_stack_rejects_non_overlay_camera() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let base = acacia_entity_create();
+        let base_cam = FfiCamera3D {
+            render_type: FfiCameraRenderType::BASE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(base, &base_cam) };
+
+        let invalid_overlay = acacia_entity_create();
+        unsafe { acacia_camera3d_set(invalid_overlay, &base_cam) };
+
+        let status = acacia_camera3d_add_overlay(base, invalid_overlay);
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_null_ptr() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let status = unsafe { acacia_camera3d_get(entity, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_dead_entity() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
+
+        let mut out = FfiCamera3D::default();
+        let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+        assert_eq!(status, StatusCode::EntityDead);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_get_no_world() {
+        clear_world_ptr();
+        let mut out = FfiCamera3D::default();
+        let status = unsafe { acacia_camera3d_get(FfiEntity(1), &mut out as *mut FfiCamera3D) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn get_main_null_ptr() {
+        let status = unsafe { acacia_camera3d_get_main(std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn get_main_no_world() {
+        clear_world_ptr();
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn get_main_no_cameras() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_main_picks_highest_priority() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let e1 = acacia_entity_create();
+        let cam1 = FfiCamera3D {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 1,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(e1, &cam1) };
+
+        let e2 = acacia_entity_create();
+        let cam2 = FfiCamera3D {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 10,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(e2, &cam2) };
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, e2);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_main_skips_disabled() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let e1 = acacia_entity_create();
+        let cam1 = FfiCamera3D {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 100,
+            enabled: 0,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(e1, &cam1) };
+
+        let e2 = acacia_entity_create();
+        let cam2 = FfiCamera3D {
+            fov: 1.0,
+            near: 0.1,
+            far: 100.0,
+            priority: 1,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        };
+        unsafe { acacia_camera3d_set(e2, &cam2) };
+
+        let mut out = FfiEntity(0);
+        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, e2);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn world_to_screen_null_ptrs() {
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                FfiEntity(1),
+                std::ptr::null(),
+                800.0,
+                600.0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn world_to_screen_no_world() {
+        clear_world_ptr();
+        let wp = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                FfiEntity(1),
+                &wp as *const FfiVec3,
+                800.0,
+                600.0,
+                &mut out as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn screen_to_world_null_ptrs() {
+        let status = unsafe {
+            acacia_camera3d_screen_to_world(
+                FfiEntity(1),
+                std::ptr::null(),
+                800.0,
+                600.0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn screen_to_world_no_world() {
+        clear_world_ptr();
+        let sp = FfiVec3 {
+            x: 400.0,
+            y: 300.0,
+            z: 0.5,
+        };
+        let mut out = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_to_world(
+                FfiEntity(1),
+                &sp as *const FfiVec3,
+                800.0,
+                600.0,
+                &mut out as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    // --- Picking ray + world-units depth semantics ---
+

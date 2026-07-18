@@ -129,11 +129,8 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
 #[test]
 fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     let canonical_name = "Game.TestScript";
-    let historical_name = "Legacy.Gameplay.TestScript";
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map_with_aliases(vec![
-        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
-    ]));
+    world.insert_resource(speed_field_map());
     set_world_ptr(&mut world as *mut World);
     PendingScriptFields::register(&mut world);
     assert_eq!(
@@ -155,7 +152,6 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     let mut lingering = PendingScriptFields::default();
     lingering.insert_materialized(canonical_name.to_string(), 0.5f32.to_le_bytes().to_vec());
     lingering.insert_materialized("TestScript".to_string(), 1.0f32.to_le_bytes().to_vec());
-    lingering.insert_authored(historical_name.to_string(), b"speed = 1.5\n".to_vec());
     lingering.insert_authored("OtherScript".to_string(), b"hp = 10\n".to_vec());
     world.add_component(source_entity, lingering);
 
@@ -183,7 +179,6 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     );
     assert_eq!(clone_pending.is_enabled(canonical_name), Some(false));
     assert!(!clone_pending.scripts.contains_key("TestScript"));
-    assert!(!clone_pending.scripts.contains_key(historical_name));
 
     assert!(world
         .resource::<ManagedScriptStore>()
@@ -193,19 +188,16 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
         .expect("source pending scripts remain unchanged");
     assert!(source_pending.scripts.contains_key(canonical_name));
     assert!(source_pending.scripts.contains_key("TestScript"));
-    assert!(source_pending.scripts.contains_key(historical_name));
     assert!(source_pending.scripts.contains_key("OtherScript"));
 
     clear_world_ptr();
 }
 
 #[test]
-fn clone_during_registration_gap_preserves_store_state_and_pending_alias() {
-    let historical_name = "Legacy.Gameplay.TestScript";
+fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
+    let pending_name = "Legacy.Gameplay.TestScript";
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map_with_aliases(vec![
-        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
-    ]));
+    world.insert_resource(speed_field_map());
     PendingScriptFields::register(&mut world);
     set_world_ptr(&mut world as *mut World);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -222,7 +214,7 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_alias() {
             acacia_scripting_core::DynamicFieldValue::binary(b"source-label".to_vec()),
         );
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored(historical_name.to_string(), b"speed = 1.0\n".to_vec());
+    pending.insert_authored(pending_name.to_string(), b"speed = 1.0\n".to_vec());
     pending.insert_authored("Other.Script".to_string(), b"value = 7\n".to_vec());
     world.add_component(source_entity, pending);
     world.remove_resource::<ScriptTypeMap>();
@@ -247,12 +239,9 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_alias() {
     );
     let clone_pending = world
         .get_component::<PendingScriptFields>(clone)
-        .expect("pending aliases survive the registration gap");
+        .expect("pending scripts survive the registration gap");
     assert_eq!(
-        clone_pending
-            .scripts
-            .get(historical_name)
-            .map(Vec::as_slice),
+        clone_pending.scripts.get(pending_name).map(Vec::as_slice),
         Some(b"speed = 1.0\n".as_slice())
     );
     assert_eq!(

@@ -1,3 +1,4 @@
+import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
@@ -132,12 +133,12 @@ export component ViewportPanel inherits Rectangle {
                 height: 100%;
                 enabled: !EditorBridge.is-playing;
                 can-drop(event) => {
-                    EditorBridge.asset-drag-id(event.data) != ""
+                    EditorActions.asset-drag-id(event.data) != ""
                         ? DragAction.copy : DragAction.none
                 }
                 dropped(event) => {
-                    EditorBridge.drop-asset-onto-viewport(
-                        EditorBridge.asset-drag-id(event.data),
+                    EditorActions.drop-asset-onto-viewport(
+                        EditorActions.asset-drag-id(event.data),
                         event.position.x, event.position.y);
                     DragAction.copy
                 }
@@ -167,7 +168,7 @@ export component ViewportPanel inherits Rectangle {
                         enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 0;
                         clicked => {
-                            EditorBridge.set-tool(0);
+                            EditorActions.set-tool(0);
                         }
                     }
                     ToolButton {
@@ -176,7 +177,7 @@ export component ViewportPanel inherits Rectangle {
                         enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 1;
                         clicked => {
-                            EditorBridge.set-tool(1);
+                            EditorActions.set-tool(1);
                         }
                     }
                     ToolButton {
@@ -185,7 +186,7 @@ export component ViewportPanel inherits Rectangle {
                         enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 2;
                         clicked => {
-                            EditorBridge.set-tool(2);
+                            EditorActions.set-tool(2);
                         }
                     }
                     ToolButton {
@@ -194,7 +195,7 @@ export component ViewportPanel inherits Rectangle {
                         enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 3;
                         clicked => {
-                            EditorBridge.set-tool(3);
+                            EditorActions.set-tool(3);
                         }
                     }
                 }

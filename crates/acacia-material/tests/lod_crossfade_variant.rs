@@ -1,12 +1,9 @@
 //! Variant-compile coverage for the `LOD_CROSSFADE` shader feature.
 //!
-//! Commit 2.4 (this commit) makes PBR / Lit / Stylized compile two render
-//! pipelines per (alpha-mode, ...) slot: one baseline variant and one with
-//! `LOD_CROSSFADE` defined. Per-draw selection wires up in commit 2.6 (the
-//! crossfade variants are intentionally unused today). The shader body that
-//! actually consumes the flag lands in commit 2.5; an `#ifdef` over an empty
-//! body is still a meaningful variant — the preprocessor cache key differs
-//! even if the produced WGSL is byte-identical.
+//! PBR / Lit / Stylized compile two render pipelines per (alpha-mode, ...)
+//! slot: one baseline variant and one with `LOD_CROSSFADE` defined. Per-draw
+//! dispatch selects the appropriate variant from the instance crossfade state,
+//! and the shader consumes the flag to apply the dithered transition.
 //!
 //! This test exercises two things:
 //!
@@ -17,9 +14,9 @@
 //!    `*PipelineRes` types produce distinct baseline and crossfade pipelines.
 //!
 //! The Lit pipeline construction is conditional on adapter `max_bind_groups`
-//! support because the existing forward-plus path consumes six bind groups
+//! support because the forward-plus path consumes six bind groups
 //! (groups 0..5), exceeding the engine's default request of five. That is
-//! tracked as a separate fix and is unrelated to the LOD crossfade feature.
+//! an adapter-limit concern unrelated to the LOD crossfade feature.
 
 use std::collections::BTreeSet;
 

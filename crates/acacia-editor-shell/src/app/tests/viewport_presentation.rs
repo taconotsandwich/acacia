@@ -23,7 +23,7 @@ fn slint_and_viewport_renderers_share_the_manual_wgpu_context() {
 
 #[test]
 fn viewport_and_asset_preview_compose_authoring_overlays_separately() {
-    let bridge = include_str!("../../../ui/bridge.slint");
+    let bridge = super::bridge_ui_source();
     let viewport = include_str!("../../../ui/panels/viewport.slint");
     let asset_preview = include_str!("../../../ui/panels/asset_preview.slint");
 

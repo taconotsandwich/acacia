@@ -15,7 +15,7 @@ pub(super) fn wire_layer_mask_actions(
     host: &Rc<RefCell<EditorHost>>,
     playing: &Rc<RefCell<bool>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
 

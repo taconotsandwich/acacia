@@ -1,0 +1,266 @@
+use super::*;
+
+fn asset(_name: &str) -> AssetId {
+    AssetId::new()
+}
+
+fn write_u8(bytes: &mut Vec<u8>, value: u8) {
+    bytes.push(value);
+}
+
+fn write_u16(bytes: &mut Vec<u8>, value: u16) {
+    bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+fn write_u32(bytes: &mut Vec<u8>, value: u32) {
+    bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+fn write_f32(bytes: &mut Vec<u8>, value: f32) {
+    bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+fn write_string(bytes: &mut Vec<u8>, value: &str) {
+    write_u32(bytes, value.len() as u32);
+    bytes.extend_from_slice(value.as_bytes());
+}
+
+fn write_asset(bytes: &mut Vec<u8>, asset: AssetId) {
+    bytes.extend_from_slice(asset.uuid().as_bytes());
+}
+
+#[test]
+fn animation_graph_loader_decodes_runtime_binary_shape() {
+    let graph_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
+    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V1);
+    write_u16(&mut bytes, 0);
+    write_asset(&mut bytes, AssetId::NIL);
+
+    write_u32(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+    write_string(&mut bytes, "speed");
+    write_u8(&mut bytes, 0);
+    write_f32(&mut bytes, 1.0);
+
+    write_u32(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+    write_string(&mut bytes, "UpperBody");
+
+    write_u32(&mut bytes, 2);
+    write_u8(&mut bytes, 0);
+    write_u32(&mut bytes, 1);
+    write_asset(&mut bytes, clip_id);
+    write_u8(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+
+    write_u8(&mut bytes, 16);
+    write_u32(&mut bytes, 2);
+    write_u32(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+    write_u8(&mut bytes, 1);
+    write_u32(&mut bytes, 1);
+    write_f32(&mut bytes, 1.0);
+
+    write_u32(&mut bytes, 2);
+
+    let loader = AnimationGraphLoader;
+    let mut ctx = LoadContext::new(graph_id);
+    let compiled = loader.load(&bytes, &mut ctx).expect("load graph");
+
+    assert_eq!(compiled.parameter_layout.float_index("speed"), Some(0));
+    assert_eq!(compiled.clip_references, vec![clip_id]);
+    assert_eq!(ctx.dependencies, vec![clip_id]);
+    assert!(matches!(
+        compiled.nodes.last(),
+        Some(GraphNode::Output { .. })
+    ));
+    assert!(compiled.nodes.iter().any(|node| {
+        matches!(
+            node,
+            GraphNode::MontageSlot {
+                slot_name,
+                mask: Some(_),
+                ..
+            } if slot_name == "UpperBody"
+        )
+    }));
+}
+
+#[test]
+fn encode_clip_graph_descriptor_loads_single_clip_graph() {
+    let graph_id = AssetId::new();
+    let skeleton_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let bytes = encode_clip_graph_descriptor(skeleton_id, clip_id);
+
+    let loader = AnimationGraphLoader;
+    let mut ctx = LoadContext::new(graph_id);
+    let compiled = loader.load(&bytes, &mut ctx).expect("load graph");
+
+    assert_eq!(compiled.clip_references, vec![clip_id]);
+    assert_eq!(ctx.dependencies, vec![skeleton_id, clip_id]);
+}
+
+#[test]
+fn compile_descriptor_builds_typed_graph() {
+    let speed = AnimationParameterId(1);
+    let grounded = AnimationParameterId(2);
+    let jump = AnimationParameterId(3);
+    let idle = AnimationNodeId(1);
+    let walk = AnimationNodeId(2);
+    let blend = AnimationNodeId(3);
+    let air = AnimationNodeId(4);
+    let state_machine = AnimationNodeId(5);
+
+    let descriptor = AnimationGraphDescriptor {
+        skeleton_id: asset("skeleton:hero"),
+        parameters: vec![
+            AnimationParameterDescriptor {
+                id: speed,
+                name: "speed".to_string(),
+                default_value: AnimationParameterDefault::Float(0.0),
+            },
+            AnimationParameterDescriptor {
+                id: grounded,
+                name: "grounded".to_string(),
+                default_value: AnimationParameterDefault::Bool(true),
+            },
+            AnimationParameterDescriptor {
+                id: jump,
+                name: "jump".to_string(),
+                default_value: AnimationParameterDefault::Trigger,
+            },
+        ],
+        slots: Vec::new(),
+        nodes: vec![
+            AnimationNodeDescriptor::Clip {
+                id: idle,
+                clip_id: asset("clip:idle"),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::Clip {
+                id: walk,
+                clip_id: asset("clip:walk"),
+                speed_parameter: Some(speed),
+            },
+            AnimationNodeDescriptor::Blend {
+                id: blend,
+                a: idle,
+                b: walk,
+                alpha_parameter: speed,
+            },
+            AnimationNodeDescriptor::Clip {
+                id: air,
+                clip_id: asset("clip:air"),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::StateMachine {
+                id: state_machine,
+                states: vec![
+                    AnimationStateDescriptor {
+                        name: "Grounded".to_string(),
+                        pose: blend,
+                        tags: vec!["Locomotion".to_string()],
+                    },
+                    AnimationStateDescriptor {
+                        name: "Air".to_string(),
+                        pose: air,
+                        tags: Vec::new(),
+                    },
+                ],
+                transitions: vec![
+                    AnimationTransitionDescriptor {
+                        source: AnimationTransitionSourceDescriptor::State("Grounded".to_string()),
+                        target: "Air".to_string(),
+                        condition: AnimationConditionDescriptor::Trigger { parameter: jump },
+                        duration: 0.1,
+                        priority: 0,
+                        interruptible: true,
+                    },
+                    AnimationTransitionDescriptor {
+                        source: AnimationTransitionSourceDescriptor::State("Air".to_string()),
+                        target: "Grounded".to_string(),
+                        condition: AnimationConditionDescriptor::Bool {
+                            parameter: grounded,
+                            expected: true,
+                        },
+                        duration: 0.2,
+                        priority: 0,
+                        interruptible: true,
+                    },
+                ],
+            },
+        ],
+        output: state_machine,
+    };
+
+    let compiled = compile_descriptor(&descriptor).expect("compile descriptor");
+
+    assert_eq!(compiled.parameter_layout.float_index("speed"), Some(0));
+    assert_eq!(compiled.parameter_layout.bool_index("grounded"), Some(0));
+    assert_eq!(compiled.parameter_layout.trigger_index("jump"), Some(0));
+    assert_eq!(compiled.max_concurrent_poses, 5);
+    assert_eq!(compiled.clip_references.len(), 3);
+    assert!(matches!(
+        compiled.nodes.last(),
+        Some(GraphNode::Output { .. })
+    ));
+    let state_node = compiled
+        .nodes
+        .iter()
+        .find_map(|node| match node {
+            GraphNode::StateMachine {
+                states,
+                transitions,
+                ..
+            } => Some((states, transitions)),
+            _ => None,
+        })
+        .expect("state machine node");
+    assert_eq!(state_node.0[0].sub_graph_range, 2..3);
+    assert_eq!(state_node.1.len(), 2);
+}
+
+#[test]
+fn compile_descriptor_rejects_parameter_kind_mismatch() {
+    let speed = AnimationParameterId(1);
+    let a = AnimationNodeId(1);
+    let b = AnimationNodeId(2);
+    let blend = AnimationNodeId(3);
+    let descriptor = AnimationGraphDescriptor {
+        skeleton_id: AssetId::NIL,
+        parameters: vec![AnimationParameterDescriptor {
+            id: speed,
+            name: "speed".to_string(),
+            default_value: AnimationParameterDefault::Bool(false),
+        }],
+        slots: Vec::new(),
+        nodes: vec![
+            AnimationNodeDescriptor::Clip {
+                id: a,
+                clip_id: asset("clip:a"),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::Clip {
+                id: b,
+                clip_id: asset("clip:b"),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::Blend {
+                id: blend,
+                a,
+                b,
+                alpha_parameter: speed,
+            },
+        ],
+        output: blend,
+    };
+
+    assert!(matches!(
+        compile_descriptor(&descriptor),
+        Err(DescriptorCompileError::ParameterKindMismatch { .. })
+    ));
+}

@@ -1,3 +1,4 @@
+import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, PanelScopeHeader } from "../widgets.slint";
@@ -65,7 +66,7 @@ export component ProfilerPanel inherits Rectangle {
                     control-height: Theme.field-height;
                     active: EditorBridge.profiler-enabled;
                     clicked => {
-                        EditorBridge.toggle-profiling(!EditorBridge.profiler-enabled);
+                        EditorActions.toggle-profiling(!EditorBridge.profiler-enabled);
                     }
                 }
                 FlatButton {
@@ -74,7 +75,7 @@ export component ProfilerPanel inherits Rectangle {
                     control-height: Theme.field-height;
                     active: EditorBridge.profiler-follow-live;
                     clicked => {
-                        EditorBridge.toggle-follow-live(!EditorBridge.profiler-follow-live);
+                        EditorActions.toggle-follow-live(!EditorBridge.profiler-follow-live);
                     }
                 }
                 FlatButton {
@@ -82,7 +83,7 @@ export component ProfilerPanel inherits Rectangle {
                     tooltip: "Export profiler trace";
                     control-height: Theme.field-height;
                     clicked => {
-                        EditorBridge.export-trace();
+                        EditorActions.export-trace();
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -114,7 +115,7 @@ export component ProfilerPanel inherits Rectangle {
                 }
                 TouchArea {
                     clicked => {
-                        EditorBridge.select-frame(row.frame);
+                        EditorActions.select-frame(row.frame);
                     }
                 }
             }

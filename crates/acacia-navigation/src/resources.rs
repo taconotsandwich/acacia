@@ -1,12 +1,11 @@
 //! Runtime navigation world resource. Holds all loaded navmeshes keyed by
-//! agent type, the shared RVO simulation, agent type definitions, and area
-//! cost overrides.
+//! agent type, agent type definitions, and area cost overrides.
 
 use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::agent_type::AgentType;
@@ -17,7 +16,6 @@ use crate::obstacle::ObstacleVolume;
 use crate::path::NavPath;
 use crate::pathfind;
 use crate::query::{NavMeshHit, NavMeshQuery};
-use crate::rvo::RvoSimulation;
 use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
@@ -25,7 +23,6 @@ use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
 pub struct NavigationWorld {
     pub(crate) navmeshes: HashMap<u32, Arc<NavMesh>>,
     pub(crate) queries: HashMap<u32, NavMeshQuery>,
-    pub(crate) rvo: RvoSimulation,
     pub(crate) agent_types: Vec<AgentType>,
     pub(crate) area_definitions: Vec<NavMeshArea>,
     /// Runtime carved navmesh variants (lazily created when obstacles move).
@@ -64,7 +61,6 @@ impl NavigationWorld {
         Self {
             navmeshes: HashMap::new(),
             queries: HashMap::new(),
-            rvo: RvoSimulation::new(),
             agent_types: vec![AgentType::default()],
             area_definitions: NavMeshArea::built_in().to_vec(),
             carved_meshes: HashMap::new(),
@@ -251,36 +247,6 @@ impl NavigationWorld {
     }
 
     /// Re-carve the base navmesh for `agent_type_id` using the supplied
-    /// obstacle footprints (CCW polygons on the XZ plane, already expanded
-    /// by the relevant agent radius). The resulting carved variant is
-    /// stored in `carved_meshes` and used to back [`Self::get_query`].
-    ///
-    /// Calling with an empty `obstacles` slice is equivalent to
-    /// [`Self::clear_carved`] -- the carved variant is dropped and the base
-    /// mesh is restored.
-    ///
-    /// This overload preserves the v1 carving behavior: every obstacle is
-    /// treated as having unbounded vertical extent, so polygons at any
-    /// floor whose XZ projection overlaps the footprint will be removed.
-    /// Per-floor carving for multi-storey navmeshes uses
-    /// [`Self::recarve_with_volumes`].
-    pub fn recarve(&mut self, agent_type_id: u32, obstacles: &[Vec<Vec2>]) {
-        if obstacles.is_empty() {
-            self.clear_carved(agent_type_id);
-            return;
-        }
-        let volumes: Vec<ObstacleVolume> = obstacles
-            .iter()
-            .map(|f| ObstacleVolume {
-                footprint_xz: f.clone(),
-                y_min: f32::NEG_INFINITY,
-                y_max: f32::INFINITY,
-            })
-            .collect();
-        self.recarve_with_volumes(agent_type_id, &volumes);
-    }
-
-    /// Re-carve the base navmesh for `agent_type_id` using the supplied
     /// 3D obstacle volumes. Each [`ObstacleVolume`] contains both a
     /// conservative XZ footprint (already expanded by `agent_radius`) and a
     /// world-space Y extent. The carve algorithm filters polygons by Y
@@ -290,7 +256,7 @@ impl NavigationWorld {
     ///
     /// Calling with an empty `obstacles` slice is equivalent to
     /// [`Self::clear_carved`].
-    pub fn recarve_with_volumes(&mut self, agent_type_id: u32, obstacles: &[ObstacleVolume]) {
+    pub fn recarve(&mut self, agent_type_id: u32, obstacles: &[ObstacleVolume]) {
         if obstacles.is_empty() {
             self.clear_carved(agent_type_id);
             return;
@@ -467,18 +433,6 @@ impl NavigationWorld {
     /// Registered area definitions.
     pub fn area_definitions(&self) -> &[NavMeshArea] {
         &self.area_definitions
-    }
-
-    /// Borrow the contained RVO simulation. The standalone [`RvoSimulation`]
-    /// resource is the canonical instance used by systems; this accessor is
-    /// retained for spec compatibility.
-    pub fn rvo(&self) -> &RvoSimulation {
-        &self.rvo
-    }
-
-    /// Mutable accessor for the contained RVO simulation.
-    pub fn rvo_mut(&mut self) -> &mut RvoSimulation {
-        &mut self.rvo
     }
 }
 

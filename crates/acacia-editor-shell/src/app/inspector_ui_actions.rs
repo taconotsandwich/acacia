@@ -16,9 +16,9 @@ pub(super) fn wire_ui_document_inspector_actions(
     host: &Rc<RefCell<EditorHost>>,
     asset_preview_frame_requests: &Rc<RefCell<u8>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_select_ui_element({
+    actions.on_select_ui_element({
         let host = Rc::clone(host);
         let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
         let weak = window.as_weak();
@@ -38,7 +38,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_edit_ui_element_field({
+    actions.on_edit_ui_element_field({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, element, field, value| {
@@ -60,7 +60,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_edit_ui_stylesheet_field({
+    actions.on_edit_ui_stylesheet_field({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, href, field, value| {
@@ -80,7 +80,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_edit_ui_style_property({
+    actions.on_edit_ui_style_property({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, element, property, value| {
@@ -102,7 +102,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_edit_css_stylesheet_field({
+    actions.on_edit_css_stylesheet_field({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, field, value| {
@@ -121,7 +121,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_insert_ui_template({
+    actions.on_insert_ui_template({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, parent, template| {
@@ -154,7 +154,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_drop_ui_element({
+    actions.on_drop_ui_element({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |source_id, target_index, zone| {
@@ -186,7 +186,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_delete_ui_element({
+    actions.on_delete_ui_element({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, element| {
@@ -204,7 +204,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_duplicate_ui_element({
+    actions.on_duplicate_ui_element({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, element| {
@@ -236,7 +236,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_rename_ui_element({
+    actions.on_rename_ui_element({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |value| {
@@ -256,7 +256,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_prepare_ui_document_authoring({
+    actions.on_prepare_ui_document_authoring({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset| {
@@ -270,7 +270,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    bridge.on_toggle_ui_document_section({
+    actions.on_toggle_ui_document_section({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move || {

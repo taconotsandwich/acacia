@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld};
+use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld, ObstacleVolume};
 use glam::{Quat, Vec2, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -131,7 +131,7 @@ fn navmesh_generation_bumps_on_recarve_and_clear() {
         Vec2::new(5.0, 5.0),
         Vec2::new(3.0, 5.0),
     ];
-    nav.recarve(0, &[footprint]);
+    nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     let g_after_recarve = nav.navmesh_generation(0);
     assert!(
         g_after_recarve > g_initial,
@@ -192,7 +192,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
             Vec2::new(12.0, 3.0),
             Vec2::new(8.0, 3.0),
         ];
-        nav.recarve(0, &[footprint]);
+        nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     }
 
     // One tick is enough to observe the cached path was cleared and replanned.

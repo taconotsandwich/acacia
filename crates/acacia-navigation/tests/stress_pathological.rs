@@ -9,7 +9,7 @@ use acacia_core::Entity;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::query::NavMeshQuery;
-use acacia_navigation::{NavBvh, NavigationWorld, RvoAgentParams, RvoSimulation};
+use acacia_navigation::{NavBvh, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation};
 use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ fn obstacle_bisecting_navmesh_disconnects_regions() {
         Vec2::new(5.5, 10.5),
         Vec2::new(4.5, 10.5),
     ];
-    world.recarve(0, &[obstacle]);
+    world.recarve(0, &[ObstacleVolume::unbounded(obstacle)]);
     let reachable = world.is_reachable(Vec3::new(1.0, 0.0, 5.0), Vec3::new(9.0, 0.0, 5.0), 0);
     assert!(!reachable, "bisecting obstacle should disconnect the mesh");
 }
@@ -234,7 +234,14 @@ fn multiple_overlapping_obstacles_carve_correctly() {
         Vec2::new(8.0, 4.5),
         Vec2::new(5.0, 4.5),
     ];
-    world.recarve(0, &[a, b, c]);
+    world.recarve(
+        0,
+        &[
+            ObstacleVolume::unbounded(a),
+            ObstacleVolume::unbounded(b),
+            ObstacleVolume::unbounded(c),
+        ],
+    );
     let query = world.get_query(0).expect("query");
     // Any point strictly inside the union (use 5.5, 0, 4.5 -- inside both a
     // and c) must not be reachable from a clearly-outside point.
@@ -262,7 +269,7 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
         Vec2::new(2.0, 2.0),
         Vec2::new(1.0, 2.0),
     ];
-    world.recarve(0, &[footprint]);
+    world.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     let carved_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
     assert!(
         carved_poly_count <= base_poly_count,
@@ -342,7 +349,7 @@ fn recarve_with_no_loaded_navmesh_is_noop() {
         Vec2::new(1.0, 1.0),
         Vec2::new(0.0, 1.0),
     ];
-    world.recarve(0, &[footprint]);
+    world.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     // World still has no navmesh.
     assert!(world.get_query(0).is_none());
 }

@@ -1,13 +1,13 @@
 use acacia_node::{
-    node_instance::OverrideDelta, script_table_enabled, NodeData, NodeDimension,
-    SerializedReferenceTable, Transform2DData, Transform3DData,
+    script_table_enabled, NodeData, NodeDimension, SerializedReferenceTable, Transform2DData,
+    Transform3DData,
 };
 use uuid::Uuid;
 
 use super::component_tables::{node_components_active, normalize_active_components};
 use super::node_validation::transform_3d_from_transform_2d;
 use super::value_format::{format_euler_degrees, format_f32, format_vec2, format_vec3};
-use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE_FORMAT_V1};
+use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE_FORMAT_VERSION};
 
 /// Resolve a `NodeData`'s authoritative kind under the strict v1 node-file rule:
 /// the `dimension` key is required and authoritative, including `"general"`.
@@ -15,8 +15,8 @@ use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE
 /// malformed data reaches editor state, fail loudly instead of inferring a kind.
 pub(super) fn resolve_node_data_dimension(node: &NodeData, format_version: u32) -> NodeDimension {
     assert_eq!(
-        format_version, NODE_FILE_FORMAT_V1,
-        "unsupported node-file format_version {format_version}; expected v1"
+        format_version, NODE_FILE_FORMAT_VERSION,
+        "unsupported node-file format_version {format_version}"
     );
     node.dimension
         .as_deref()
@@ -187,12 +187,6 @@ impl Node {
     }
 
     pub fn to_node_data(&self) -> Result<NodeData, EditorStateError> {
-        OverrideDelta::new(self.overrides.as_ref()).map_err(|source| {
-            EditorStateError::InvalidNodeInstanceOverrides {
-                node_id: self.id.clone(),
-                source,
-            }
-        })?;
         let id = self
             .id
             .parse::<Uuid>()
@@ -249,7 +243,8 @@ impl Node {
             InspectorField::new("Node", "Parent", parent),
             InspectorField::new("Node", "Order", self.order.to_string()),
         ];
-        // The Transform section's shape follows the node's kind:
+        // The Transform section's shape follows the node's kind (see
+        // `V1 node-dimensionality invariant`):
         // - General: no Transform section at all (no transform of any kind).
         // - 2D: a native 2D section — `vec2` Position/Scale and a scalar Rotation
         //   row (radians, matching the engine's planar convention and the wire),
@@ -277,8 +272,8 @@ impl Node {
                 fields.extend([
                     InspectorField::new(group, "Position", format_vec3(self.position))
                         .editable_with_key("position"),
-                    // Rotation is stored as a quaternion but edited as Euler degrees;
-                    // "euler" pins the 3-channel
+                    // Rotation is stored as a quaternion but edited as Euler degrees
+                    // (see `V1 node-dimensionality invariant`); "euler" pins the 3-channel
                     // widget so the shell never infers the raw 4-channel quat shape.
                     InspectorField::new(group, "Rotation", format_euler_degrees(self.rotation))
                         .editable_with_kind("rotation", "euler"),

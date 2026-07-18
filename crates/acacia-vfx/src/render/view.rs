@@ -1,0 +1,416 @@
+/// Create a 1x1 white texture + a bind group for it (the default particle
+/// texture). Returns `(view, bind_group)`. The view is kept alive by being
+/// owned in [`VfxRenderResources`]; the bind group references it.
+///
+/// `Rgba8UnormSrgb` so the sampled value decodes to linear `1.0` white — the
+/// shader multiplies it by the (linear) instance color, so colored billboards
+/// come out at their authored color.
+fn create_default_white_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture_bgl: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+) -> (wgpu::TextureView, wgpu::BindGroup) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("acacia.particles.default_white"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &[255u8, 255, 255, 255],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("acacia.particles.default_white_bg"),
+        layout: texture_bgl,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    });
+    (view, bind_group)
+}
+
+// ---------------------------------------------------------------------------
+// View buffer (per-frame uniform + bind group)
+// ---------------------------------------------------------------------------
+
+/// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
+/// view-projection and basis. Created once; contents rewritten each frame.
+pub struct VfxViewBuffer {
+    buffer_3d: wgpu::Buffer,
+    bind_group_3d: wgpu::BindGroup,
+    #[cfg(feature = "particles2d")]
+    buffer_2d: wgpu::Buffer,
+    #[cfg(feature = "particles2d")]
+    bind_group_2d: wgpu::BindGroup,
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxViewBuffer {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxViewBuffer {}
+
+impl Resource for VfxViewBuffer {}
+
+impl VfxViewBuffer {
+    fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
+        let buffer_3d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.particles.view_uniform"),
+            size: std::mem::size_of::<VfxViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group_3d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.particles.view_bg"),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer_3d.as_entire_binding(),
+            }],
+        });
+        #[cfg(feature = "particles2d")]
+        let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.particles.view_uniform_2d"),
+            size: std::mem::size_of::<VfxViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        #[cfg(feature = "particles2d")]
+        let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.particles.view_bg_2d"),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer_2d.as_entire_binding(),
+            }],
+        });
+        Self {
+            buffer_3d,
+            bind_group_3d,
+            #[cfg(feature = "particles2d")]
+            buffer_2d,
+            #[cfg(feature = "particles2d")]
+            bind_group_2d,
+        }
+    }
+
+    /// The underlying view-uniform GPU buffer (view-projection + camera basis,
+    /// rewritten each frame by [`prepare_vfx_view_uniform_system`]). Exposed so
+    /// the GPU indirect particle feature
+    /// ([`crate::render_gpu::VfxGpuRenderFeature`]) can bind the SAME buffer at
+    /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
+    /// basis (one buffer, written once per frame).
+    pub fn buffer(&self) -> &wgpu::Buffer {
+        &self.buffer_3d
+    }
+
+    /// The `@group(0)` bind group over the shared view uniform. The GPU indirect
+    /// particle feature ([`crate::render_gpu::VfxGpuRenderFeature`]) binds this
+    /// SAME bind group at draw time: its GPU billboard pipeline's `@group(0)`
+    /// layout is byte-identical to the CPU billboard's, so the two backends share
+    /// one camera buffer + bind group (written once per frame) and face the
+    /// camera identically.
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
+        &self.bind_group_3d
+    }
+
+    #[cfg(feature = "particles2d")]
+    pub(crate) fn bind_group_2d(&self) -> &wgpu::BindGroup {
+        &self.bind_group_2d
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Camera3D selection + view uniform math
+// ---------------------------------------------------------------------------
+
+/// Pick the camera to render particles against: the `CurrentRenderCamera` if
+/// the render pipeline set one, otherwise the highest-priority enabled
+/// `Camera3D` with a `GlobalTransform3D`. Returns `(Camera3D, GlobalTransform3D)`.
+fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
+    // Prefer the camera the pipeline is actively rendering (set by the
+    // material/render systems each frame), matching how decals resolve it.
+    if let Some(entity) = world
+        .get_resource::<CurrentRenderCamera>()
+        .and_then(|c| c.entity)
+    {
+        let cam = world.get_component::<Camera3D>(entity).cloned();
+        let xf = world.get_component::<GlobalTransform3D>(entity).copied();
+        if let (Some(cam), Some(xf)) = (cam, xf) {
+            return Some((cam, xf));
+        }
+    }
+
+    // Fallback: highest-priority enabled camera (used by standalone / test
+    // setups that haven't run the camera-stack systems).
+    let camera_tid = ComponentTypeId::of::<Camera3D>();
+    let transform_tid = ComponentTypeId::of::<GlobalTransform3D>();
+    let mut best: Option<(Camera3D, GlobalTransform3D)> = None;
+    for table in world.archetypes().tables_iter() {
+        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(cam) = world.get_component::<Camera3D>(entity).cloned() else {
+                continue;
+            };
+            if !cam.enabled {
+                continue;
+            }
+            let Some(xf) = world.get_component::<GlobalTransform3D>(entity).copied() else {
+                continue;
+            };
+            if best
+                .as_ref()
+                .map(|(c, _)| cam.priority > c.priority)
+                .unwrap_or(true)
+            {
+                best = Some((cam, xf));
+            }
+        }
+    }
+    best
+}
+
+/// Pick the active 2D camera using the same priority and entity-index rule as
+/// the sprite renderer.
+#[cfg(feature = "particles2d")]
+fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
+    active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
+}
+
+/// Build the [`VfxViewUniform`] for a camera. Extracts the camera's world-space
+/// `right`/`up` basis from its rotation (the proven billboard basis: the quad
+/// faces the camera by spanning these axes).
+pub fn build_view_uniform(
+    camera: &Camera3D,
+    transform: &GlobalTransform3D,
+    stretch: f32,
+) -> VfxViewUniform {
+    let vp = camera.projection_matrix() * camera.view_matrix(transform);
+    let right = (transform.rotation * Vec3::X).normalize_or_zero();
+    let up = (transform.rotation * Vec3::Y).normalize_or_zero();
+    VfxViewUniform {
+        view_projection: vp.to_cols_array_2d(),
+        camera_right: [right.x, right.y, right.z, 0.0],
+        camera_up: [up.x, up.y, up.z, 0.0],
+        params: [stretch.max(0.0), 0.0, 0.0, 0.0],
+    }
+}
+
+/// Build the VFX view uniform for the active 2D camera. 2D particles are
+/// widened onto the z=0 plane, so fixed +X/+Y billboard axes match sprite
+/// coordinates and the camera contributes only an orthographic VP matrix.
+#[cfg(feature = "particles2d")]
+pub fn build_view_uniform_2d(
+    camera: &Camera2D,
+    camera_pos: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+    stretch: f32,
+) -> VfxViewUniform {
+    let vp = build_view_projection(camera, camera_pos, screen, ppu);
+    VfxViewUniform {
+        view_projection: vp.to_cols_array_2d(),
+        camera_right: [1.0, 0.0, 0.0, 0.0],
+        camera_up: [0.0, 1.0, 0.0, 0.0],
+        params: [stretch.max(0.0), 0.0, 0.0, 0.0],
+    }
+}
+
+/// Extract the camera world-space position for back-to-front sorting.
+fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
+    transform.position
+}
+
+#[cfg(feature = "particles2d")]
+fn camera2d_world_position(position: Vec2) -> Vec3 {
+    Vec3::new(position.x, position.y, 0.0)
+}
+
+// ---------------------------------------------------------------------------
+// Effect resolution helpers
+// ---------------------------------------------------------------------------
+
+/// Resolve a [`ParticleEffect`] for an emitter's effect reference via the
+/// asset server, returning a default effect if unresolved (so the emitter
+/// still renders with sensible billboard defaults rather than vanishing).
+fn resolve_effect_ref(world: &World, effect_ref: AssetRef<ParticleEffect>) -> ParticleEffect {
+    let id = effect_ref.id();
+    if !effect_ref.is_nil() {
+        if let Some(server) = world.get_resource::<AssetServer>() {
+            let handle = server
+                .get_handle::<ParticleEffect>(id)
+                .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)));
+            if let Some(handle) = handle {
+                if let Some(effect) = handle.get() {
+                    return (*effect).clone();
+                }
+            }
+        }
+    }
+    ParticleEffect::default()
+}
+
+fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
+    resolve_effect_ref(world, emitter.effect)
+}
+
+#[cfg(feature = "particles2d")]
+fn resolve_effect_2d(world: &World, emitter: &ParticleEmitter2D) -> ParticleEffect {
+    resolve_effect_ref(world, emitter.effect)
+}
+
+/// Pull the `(columns, rows)` sprite-sheet grid out of an effect's
+/// `TextureSheetAnimation` modifier, if any.
+fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
+    effect.modifiers.iter().find_map(|m| match m {
+        crate::effect::ModifierDesc::TextureSheetAnimation { grid, .. } => Some((grid.x, grid.y)),
+        _ => None,
+    })
+}
+
+/// Stretch factor for the view uniform given an effect's render mode. Only
+/// `StretchedBillboard` enables the (uniform) stretch; everything else uses 0.0
+/// (plain billboard) — including `Mesh`/`Trail`, which fall back to billboard.
+fn stretch_for_mode(mode: RenderMode) -> f32 {
+    match mode {
+        RenderMode::StretchedBillboard => 2.0,
+        _ => 0.0,
+    }
+}
+
+/// Largest [`stretch_for_mode`] across all active 3D CPU emitters this frame.
+fn max_active_stretch_3d(world: &World) -> f32 {
+    let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+    let mut stretch = 0.0f32;
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+                continue;
+            };
+            if emitter.backend != ParticleBackend::Cpu
+                || emitter.state() == EmitterState::Stopped
+                || emitter.particle_count() == 0
+            {
+                continue;
+            }
+            let effect = resolve_effect(world, emitter);
+            stretch = stretch.max(stretch_for_mode(effect.render_mode));
+        }
+    }
+    stretch
+}
+
+/// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
+#[cfg(feature = "particles2d")]
+fn max_active_stretch_2d(world: &World) -> f32 {
+    let emitter_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+    let mut stretch = 0.0f32;
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                continue;
+            };
+            if emitter.backend != ParticleBackend::Cpu
+                || emitter.state() == EmitterState::Stopped
+                || emitter.particle_count() == 0
+            {
+                continue;
+            }
+            let effect = resolve_effect_2d(world, emitter);
+            stretch = stretch.max(stretch_for_mode(effect.render_mode));
+        }
+    }
+    stretch
+}
+
+/// Back-to-front sort of an instance list by squared distance to the camera
+/// (farthest first), for correct alpha blending. Used for `PerParticle`.
+///
+/// Ordering uses [`f32::total_cmp`], a *total* order over all `f32` values
+/// (including NaN and signed zeros), so the comparator is always well-defined.
+/// A `partial_cmp(...).unwrap_or(Equal)` comparator is non-total in the
+/// presence of NaN, which scrambles the result and can even panic under some
+/// `slice::sort` implementations; `total_cmp` makes the order deterministic and
+/// NaN-safe. NaN distances (e.g. an emitter that produced a non-finite
+/// position) sort as the largest magnitude under `total_cmp`, i.e. drawn first.
+pub fn sort_back_to_front(instances: &mut [ParticleInstance3D], camera_pos: Vec3) {
+    instances.sort_by(|a, b| {
+        let da = dist2(a.position, camera_pos);
+        let db = dist2(b.position, camera_pos);
+        // Farthest first: compare db vs da using the total order on f32.
+        db.total_cmp(&da)
+    });
+}
+
+#[inline]
+fn dist2(p: [f32; 3], c: Vec3) -> f32 {
+    let dx = p[0] - c.x;
+    let dy = p[1] - c.y;
+    let dz = p[2] - c.z;
+    dx * dx + dy * dy + dz * dz
+}
+
+// ---------------------------------------------------------------------------
+// Prepare systems (lazy init + per-frame uploads)
+// ---------------------------------------------------------------------------
+
+/// Selected color/depth/sample formats for the billboard pipeline. The color
+/// format follows the configured [`VfxBillboardTarget`] (default: the swapchain
+/// graph output) via [`billboard_color_format`], so the cached pipeline matches
+/// whatever attachment the pass writes; depth + sample count come from
+/// `RenderTargetSettings` (the pass always depth-tests the shared `"depth"`).
+fn target_formats(world: &World) -> (wgpu::TextureFormat, wgpu::TextureFormat, u32) {
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .copied()
+        .unwrap_or_default();
+    let target = world
+        .get_resource::<VfxBillboardTarget>()
+        .map(|t| t.target.clone())
+        .unwrap_or_else(|| VFX_COLOR_TARGET.into());
+    (
+        billboard_color_format(world, &target),
+        settings.depth_format,
+        settings.valid_sample_count(),
+    )
+}

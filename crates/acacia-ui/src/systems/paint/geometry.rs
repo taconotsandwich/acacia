@@ -1,0 +1,370 @@
+use super::*;
+
+/// Emit geometry for a single DOM node (not its children) and return it as a
+/// [`NodeGeometry`] suitable for caching.
+pub(super) fn emit_node_geometry(
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    shaped: Option<&ShapedText>,
+) -> NodeGeometry {
+    emit_node_geometry_with_opacity(style, layout, shaped, style.opacity)
+}
+
+/// Emit geometry for a single DOM node with an explicit opacity override.
+///
+/// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
+/// cache stores opacity-neutral instances that can be cheaply adjusted each
+/// frame.
+pub(super) fn emit_node_geometry_with_opacity(
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    shaped: Option<&ShapedText>,
+    opacity: f32,
+) -> NodeGeometry {
+    let mut geo = NodeGeometry::default();
+    // Per-corner radii (px), resolved and constrained by the CSS border-radius
+    // overlap rule against the border box. Shared by the background fill and the
+    // border stroke so both follow the same rounded contour.
+    let corner_radii = constrained_corner_radii(style, layout.width, layout.height);
+    // Box shadows keep a single uniform corner radius (the top-left corner),
+    // matching the pre-per-corner behaviour.
+    let shadow_corner_radius = corner_radii[0];
+
+    // Outset box shadows (rendered behind the element)
+    for shadow in &style.box_shadow {
+        if shadow.inset {
+            continue;
+        }
+        let sc = shadow.color;
+        let expand = shadow.spread_radius + shadow.blur_radius;
+        let sx = layout.x + shadow.offset_x - expand;
+        let sy = layout.y + shadow.offset_y - expand;
+        let sw = layout.width + 2.0 * expand;
+        let sh = layout.height + 2.0 * expand;
+        geo.shadows.push(UiShadowInstance {
+            position: [sx, sy],
+            size: [sw, sh],
+            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            corner_radius: shadow_corner_radius,
+            blur_radius: shadow.blur_radius,
+            inset: 0.0,
+            _padding: 0.0,
+        });
+    }
+
+    // Background
+    let bg = style.background_color;
+    if bg.a > 0.0 && layout.width > 0.0 && layout.height > 0.0 {
+        geo.rects.push(UiRectInstance::fill(
+            [layout.x, layout.y],
+            [layout.width, layout.height],
+            [bg.r, bg.g, bg.b, bg.a * opacity],
+            corner_radii,
+        ));
+    }
+
+    // Background image
+    if !style.background_image.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
+        geo.images.push(UiImageInstance {
+            key: style.background_image.clone(),
+            instance: UiTextInstance {
+                position: [layout.x, layout.y],
+                size: [layout.width, layout.height],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0, 1.0, 1.0, opacity],
+            },
+        });
+    }
+
+    // Borders
+    emit_borders_to_geo(
+        style,
+        layout.x,
+        layout.y,
+        layout.width,
+        layout.height,
+        opacity,
+        corner_radii,
+        &mut geo.rects,
+    );
+
+    // Border image (nine-slice). Painted over the background and border, matching
+    // CSS where a border image supplants the border-style border. The source UV
+    // sub-rects are finalized at GPU upload from the descriptor + resolved atlas
+    // rect, so the cached destination geometry stays load-independent.
+    if !style.border_image.source.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
+        let ns = build_nine_slice(
+            &style.border_image,
+            style,
+            layout.x,
+            layout.y,
+            layout.width,
+            layout.height,
+            opacity,
+        );
+        geo.nine_slices.push(ns);
+    }
+
+    // Inset box shadows (rendered inside the element, after background/borders)
+    for shadow in &style.box_shadow {
+        if !shadow.inset {
+            continue;
+        }
+        let sc = shadow.color;
+        let sx = layout.x + shadow.offset_x;
+        let sy = layout.y + shadow.offset_y;
+        let sw = layout.width;
+        let sh = layout.height;
+        geo.shadows.push(UiShadowInstance {
+            position: [sx, sy],
+            size: [sw, sh],
+            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            corner_radius: shadow_corner_radius,
+            blur_radius: shadow.blur_radius,
+            inset: 1.0,
+            _padding: 0.0,
+        });
+    }
+
+    // Text
+    if let Some(shaped) = shaped {
+        let c = style.color;
+        for line in &shaped.lines {
+            let text_offset_x =
+                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line));
+            for glyph in &line.glyphs {
+                if glyph.width > 0.0 && glyph.height > 0.0 {
+                    geo.text.push(UiTextInstance {
+                        position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
+                        size: [glyph.width, glyph.height],
+                        uv_min: glyph.uv_min,
+                        uv_max: glyph.uv_max,
+                        color: [c.r, c.g, c.b, c.a * opacity],
+                    });
+                }
+            }
+        }
+    }
+
+    geo
+}
+
+pub(super) fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
+    line.glyphs
+        .iter()
+        .map(|glyph| glyph.x + glyph.width)
+        .fold(0.0f32, f32::max)
+}
+
+pub(in crate::systems) fn line_text_offset_x(
+    text_align: TextAlign,
+    layout_width: f32,
+    line_width: f32,
+) -> f32 {
+    let remaining = (layout_width - line_width).max(0.0);
+    match text_align {
+        TextAlign::Center => remaining * 0.5,
+        TextAlign::Right => remaining,
+        TextAlign::Left | TextAlign::Justify => 0.0,
+    }
+}
+
+/// Push all instances from a [`NodeGeometry`] into the draw-list builder.
+pub(super) fn replay_geometry(geo: &NodeGeometry, builder: &mut DrawListBuilder) {
+    replay_geometry_with_opacity(geo, builder, 1.0);
+}
+
+/// Push all instances from a [`NodeGeometry`] into the draw-list builder,
+/// multiplying every instance's alpha channel by `opacity`. When `opacity`
+/// is 1.0 the multiplication is skipped, avoiding needless copies.
+pub(super) fn replay_geometry_with_opacity(
+    geo: &NodeGeometry,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
+    let apply = (opacity - 1.0).abs() > f32::EPSILON;
+    for s in &geo.shadows {
+        let mut s = *s;
+        if apply {
+            s.color[3] *= opacity;
+        }
+        builder.push_shadow(s);
+    }
+    for r in &geo.rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
+    for i in &geo.images {
+        let mut i = i.clone();
+        if apply {
+            i.instance.color[3] *= opacity;
+        }
+        builder.push_image(i);
+    }
+    for ns in &geo.nine_slices {
+        if apply {
+            let mut quads = ns.quads;
+            for q in &mut quads {
+                q.color[3] *= opacity;
+            }
+            builder.push_nine_slice(&ns.key, ns.source, &quads);
+        } else {
+            builder.push_nine_slice(&ns.key, ns.source, &ns.quads);
+        }
+    }
+    for r in &geo.control_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
+    for t in &geo.text {
+        let mut t = *t;
+        if apply {
+            t.color[3] *= opacity;
+        }
+        builder.push_text(t);
+    }
+}
+
+/// Resolve the four corner radii to pixels and apply the CSS border-radius
+/// overlap rule: if two corners sharing an edge have radii summing past that
+/// edge's length, every radius is scaled by one factor `f <= 1` so none
+/// overflow. Returns `[top_left, top_right, bottom_right, bottom_left]`.
+///
+/// Percentages resolve against the width (matching the historical single-radius
+/// behaviour); the overlap constraint then folds in the height for the vertical
+/// edges. The shader additionally clamps each radius to half the box, so the
+/// output is always paint-safe.
+pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
+    let tl = resolve_lp(&style.border_radius.top_left, w).max(0.0);
+    let tr = resolve_lp(&style.border_radius.top_right, w).max(0.0);
+    let br = resolve_lp(&style.border_radius.bottom_right, w).max(0.0);
+    let bl = resolve_lp(&style.border_radius.bottom_left, w).max(0.0);
+
+    let ratio = |sum: f32, len: f32| {
+        if sum > len && sum > 0.0 {
+            len / sum
+        } else {
+            1.0
+        }
+    };
+    let f = 1.0f32
+        .min(ratio(tl + tr, w)) // top edge
+        .min(ratio(bl + br, w)) // bottom edge
+        .min(ratio(tl + bl, h)) // left edge
+        .min(ratio(tr + br, h)); // right edge
+
+    [tl * f, tr * f, br * f, bl * f]
+}
+
+/// Emit border geometry into `rects`.
+///
+/// A rounded border (any non-zero corner radius) with a single colour across
+/// all painting sides is emitted as one SDF border ring, so the stroke follows
+/// the rounded contour with per-side widths honored. Everything else -- square
+/// borders, and rounded borders whose sides differ in colour -- is emitted as
+/// up to four per-side edge rects, each carrying its own colour. In the latter
+/// mixed case the corners render squared (a documented v1 approximation).
+///
+/// `border-style` is always treated as solid (dashed/dotted are not parsed and
+/// never reach here).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn emit_borders_to_geo(
+    style: &ComputedStyle,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    opacity: f32,
+    corner_radii: [f32; 4],
+    rects: &mut Vec<UiRectInstance>,
+) {
+    let top = resolve_lp(&style.border_width.top, h).max(0.0);
+    let right = resolve_lp(&style.border_width.right, w).max(0.0);
+    let bottom = resolve_lp(&style.border_width.bottom, h).max(0.0);
+    let left = resolve_lp(&style.border_width.left, w).max(0.0);
+    if top <= 0.0 && right <= 0.0 && bottom <= 0.0 && left <= 0.0 {
+        return;
+    }
+
+    let bc = &style.border_color;
+    let side_color = |c: acacia_ui_style::Color| [c.r, c.g, c.b, c.a * opacity];
+    let ct = side_color(bc.top);
+    let cr = side_color(bc.right);
+    let cb = side_color(bc.bottom);
+    let cl = side_color(bc.left);
+
+    let has_radius = corner_radii.iter().any(|&r| r > 0.0);
+
+    // Determine whether every painting side (visible width and colour) shares a
+    // single colour -- the condition under which the single-colour ring can
+    // represent the whole border.
+    let painting = [
+        (top > 0.0 && ct[3] > 0.0, ct),
+        (right > 0.0 && cr[3] > 0.0, cr),
+        (bottom > 0.0 && cb[3] > 0.0, cb),
+        (left > 0.0 && cl[3] > 0.0, cl),
+    ];
+    let mut uniform_color: Option<[f32; 4]> = None;
+    let mut uniform = true;
+    for (present, color) in painting.iter() {
+        if !present {
+            continue;
+        }
+        match uniform_color {
+            None => uniform_color = Some(*color),
+            Some(existing) if existing == *color => {}
+            Some(_) => {
+                uniform = false;
+                break;
+            }
+        }
+    }
+
+    if has_radius && uniform {
+        if let Some(color) = uniform_color {
+            let visible_widths = [
+                if ct[3] > 0.0 { top } else { 0.0 },
+                if cr[3] > 0.0 { right } else { 0.0 },
+                if cb[3] > 0.0 { bottom } else { 0.0 },
+                if cl[3] > 0.0 { left } else { 0.0 },
+            ];
+            rects.push(UiRectInstance::border_ring(
+                [x, y],
+                [w, h],
+                color,
+                corner_radii,
+                visible_widths,
+            ));
+        }
+        return;
+    }
+
+    // Square per-side path: top/bottom span the full width; left/right fill the
+    // gap between them, so no corner is double-blended (the historical geometry).
+    if top > 0.0 && ct[3] > 0.0 {
+        rects.push(UiRectInstance::solid([x, y], [w, top], ct));
+    }
+    if bottom > 0.0 && cb[3] > 0.0 {
+        rects.push(UiRectInstance::solid([x, y + h - bottom], [w, bottom], cb));
+    }
+    let inner_h = (h - top - bottom).max(0.0);
+    if inner_h > 0.0 {
+        if left > 0.0 && cl[3] > 0.0 {
+            rects.push(UiRectInstance::solid([x, y + top], [left, inner_h], cl));
+        }
+        if right > 0.0 && cr[3] > 0.0 {
+            rects.push(UiRectInstance::solid(
+                [x + w - right, y + top],
+                [right, inner_h],
+                cr,
+            ));
+        }
+    }
+}

@@ -1,0 +1,513 @@
+use super::*;
+
+pub(super) enum VoiceRenderResult {
+    Rendered(BusId),
+    Finished,
+    Skipped,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct VoiceBufferRequirements {
+    pub(super) decoded_samples: usize,
+    pub(super) resampled_samples: usize,
+    pub(super) channel_matched_samples: usize,
+    pub(super) processed_samples: usize,
+}
+
+impl VoiceBufferRequirements {
+    pub(super) fn include(&mut self, other: Self) {
+        self.decoded_samples = self.decoded_samples.max(other.decoded_samples);
+        self.resampled_samples = self.resampled_samples.max(other.resampled_samples);
+        self.channel_matched_samples = self
+            .channel_matched_samples
+            .max(other.channel_matched_samples);
+        self.processed_samples = self.processed_samples.max(other.processed_samples);
+    }
+}
+
+pub(super) struct ActiveVoiceParams {
+    pub(super) id: VoiceId,
+    pub(super) bus: BusId,
+    pub(super) clip_data: Arc<[f32]>,
+    pub(super) clip_sample_rate: u32,
+    pub(super) clip_channels: u16,
+    pub(super) start_frame: u64,
+    pub(super) fade_in_samples: u32,
+    pub(super) volume: f32,
+    pub(super) pitch: f32,
+    pub(super) pan: f32,
+    pub(super) looping: bool,
+    pub(super) spatial: Option<SpatialParams>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RenderCallbackShape {
+    pub(super) frames: usize,
+    pub(super) channels: usize,
+    pub(super) sample_rate: u32,
+    pub(super) sample_count: usize,
+}
+
+pub(super) fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
+    if vec.capacity() < capacity {
+        vec.reserve(capacity - vec.len());
+    }
+}
+
+pub(super) fn reserve_hash_map_capacity<K: Eq + Hash, V>(map: &mut HashMap<K, V>, capacity: usize) {
+    if map.capacity() < capacity {
+        map.reserve(capacity.saturating_sub(map.len()));
+    }
+}
+
+pub(super) fn pan_balance_gains(pan: f32) -> (f32, f32) {
+    let pan = pan.clamp(-1.0, 1.0);
+    if pan < 0.0 {
+        (1.0, 1.0 + pan)
+    } else {
+        (1.0 - pan, 1.0)
+    }
+}
+
+pub(super) fn new_active_voice(params: ActiveVoiceParams) -> ActiveVoice {
+    ActiveVoice {
+        id: params.id,
+        clip_data: params.clip_data,
+        clip_sample_rate: params.clip_sample_rate,
+        clip_channels: params.clip_channels,
+        playback_position: (params.start_frame as usize)
+            .saturating_mul(params.clip_channels as usize),
+        bus: params.bus,
+        volume: params.volume,
+        pitch: params.pitch,
+        pan: params.pan,
+        looping: params.looping,
+        state: VoiceState::Playing,
+        fade: FadeState::new_fade_in(params.fade_in_samples),
+        spatial: params.spatial,
+    }
+}
+
+pub(super) fn active_voice_from_scheduled(command: AudioCommand) -> Option<(VoiceId, ActiveVoice)> {
+    if let AudioCommand::PlayScheduled {
+        voice_id,
+        bus,
+        clip_data,
+        clip_sample_rate,
+        clip_channels,
+        start_frame,
+        fade_in_samples,
+        volume,
+        pitch,
+        pan,
+        looping,
+        spatial,
+        ..
+    } = command
+    {
+        let voice = new_active_voice(ActiveVoiceParams {
+            id: voice_id,
+            bus,
+            clip_data,
+            clip_sample_rate,
+            clip_channels,
+            start_frame,
+            fade_in_samples,
+            volume,
+            pitch,
+            pan,
+            looping,
+            spatial,
+        });
+        Some((voice_id, voice))
+    } else {
+        None
+    }
+}
+
+pub(super) fn render_voice_to_scratch(
+    voice: &mut ActiveVoice,
+    voice_id: VoiceId,
+    shape: RenderCallbackShape,
+    listener: &ListenerState,
+    speed_of_sound: f32,
+    scratch: &mut RenderScratch,
+) -> VoiceRenderResult {
+    if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
+        return VoiceRenderResult::Skipped;
+    }
+
+    let clip_channels = voice.clip_channels as usize;
+    if clip_channels == 0 {
+        return VoiceRenderResult::Skipped;
+    }
+    if voice.clip_data.len() / clip_channels == 0 {
+        return VoiceRenderResult::Finished;
+    }
+
+    // Determine how many source frames we need to decode.
+    // Account for pitch: higher pitch = consume more source frames.
+    // Spatial voices fold the doppler pitch shift in here so it feeds both the
+    // source-frame count and the effective resample rate in lockstep. The shift
+    // is clamped to [0.5, 2.0] by `doppler_pitch`.
+    let doppler = match &voice.spatial {
+        Some(sp) => doppler_pitch(
+            sp.position,
+            sp.velocity,
+            listener.position,
+            listener.velocity,
+            speed_of_sound,
+        ),
+        None => 1.0,
+    };
+    let pitch = (voice.pitch * doppler).max(0.01);
+    let source_frames_needed =
+        if voice.clip_sample_rate == shape.sample_rate && (pitch - 1.0).abs() < 0.001 {
+            shape.frames
+        } else {
+            let rate_ratio = voice.clip_sample_rate as f64 / shape.sample_rate as f64;
+            ((shape.frames as f64) * rate_ratio * pitch as f64).ceil() as usize
+        };
+    let effective_src_rate = effective_source_rate(voice.clip_sample_rate, pitch);
+    scratch.prepare_for_voice_samples(buffer_requirements_for_shape(
+        source_frames_needed,
+        clip_channels,
+        effective_src_rate,
+        shape.channels,
+        shape.sample_rate,
+        shape.sample_count,
+    ));
+
+    // Decode: read samples from the clip buffer at the current playback position.
+    let mut pos = voice.playback_position;
+    let mut frames_decoded = 0;
+
+    while frames_decoded < source_frames_needed {
+        if pos >= voice.clip_data.len() {
+            if voice.looping {
+                pos = 0;
+            } else {
+                break;
+            }
+        }
+        let remaining_in_clip = voice.clip_data.len() - pos;
+        let needed_samples = (source_frames_needed - frames_decoded) * clip_channels;
+        let to_copy = remaining_in_clip.min(needed_samples);
+        scratch
+            .decoded
+            .extend_from_slice(&voice.clip_data[pos..pos + to_copy]);
+        pos += to_copy;
+        frames_decoded += to_copy / clip_channels;
+    }
+
+    voice.playback_position = pos;
+
+    // If we decoded nothing and not looping, voice is finished.
+    if scratch.decoded.is_empty() {
+        return VoiceRenderResult::Finished;
+    }
+
+    // Resample if source sample rate differs from output or pitch != 1.0.
+    let channel_input = if effective_src_rate == shape.sample_rate {
+        &scratch.decoded
+    } else {
+        resample_into(
+            &scratch.decoded,
+            voice.clip_channels,
+            effective_src_rate,
+            shape.sample_rate,
+            &mut scratch.resampled,
+        );
+        &scratch.resampled
+    };
+
+    match_channels_into(
+        channel_input,
+        clip_channels,
+        shape.channels,
+        &mut scratch.channel_matched,
+    );
+
+    // Apply volume and spatial processing.
+    let voice_volume = voice.volume;
+    scratch.processed.resize(shape.sample_count, 0.0);
+
+    if shape.channels == 2 {
+        // Compute spatial gain and panning.
+        let (attenuation, mut left_gain, mut right_gain) = if let Some(sp) = &voice.spatial {
+            let distance = (sp.position - listener.position).length();
+            let atten = sp
+                .attenuation_model
+                .evaluate(distance, sp.min_distance, sp.max_distance);
+            let angle = compute_pan_angle(
+                sp.position,
+                listener.position,
+                listener.forward,
+                listener.up,
+            );
+            let (l, r) = constant_power_pan(angle);
+            (atten, l, r)
+        } else {
+            // Non-spatial: use manual pan value.
+            let angle = voice.pan * std::f32::consts::FRAC_PI_2;
+            let (l, r) = constant_power_pan(angle);
+            (1.0, l, r)
+        };
+        if voice.spatial.is_some() {
+            let (pan_left, pan_right) = pan_balance_gains(voice.pan);
+            left_gain *= pan_left;
+            right_gain *= pan_right;
+        }
+
+        let frames_available = scratch.channel_matched.len().min(shape.sample_count) / 2;
+        for i in 0..frames_available {
+            let fade_gain = voice.fade.advance();
+            let gain = voice_volume * attenuation * fade_gain;
+            let left = scratch.channel_matched[i * 2] * gain * left_gain;
+            let right = scratch.channel_matched[i * 2 + 1] * gain * right_gain;
+            scratch.processed[i * 2] = left;
+            scratch.processed[i * 2 + 1] = right;
+        }
+    } else {
+        // Mono output.
+        let attenuation = if let Some(sp) = &voice.spatial {
+            let distance = (sp.position - listener.position).length();
+            sp.attenuation_model
+                .evaluate(distance, sp.min_distance, sp.max_distance)
+        } else {
+            1.0
+        };
+
+        let samples_available = scratch.channel_matched.len().min(shape.sample_count);
+        let frames_available = samples_available / shape.channels;
+        for frame in 0..frames_available {
+            let fade_gain = voice.fade.advance();
+            let gain = voice_volume * attenuation * fade_gain;
+            let start = frame * shape.channels;
+            let end = start + shape.channels;
+            for sample_index in start..end {
+                scratch.processed[sample_index] = scratch.channel_matched[sample_index] * gain;
+            }
+        }
+    }
+
+    // Check if voice finished fading out.
+    if voice.state == VoiceState::Stopping && voice.fade.is_complete() {
+        scratch.finished_voices.push(voice_id);
+    }
+
+    VoiceRenderResult::Rendered(voice.bus)
+}
+
+pub(super) fn command_buffer_requirements(
+    command: &AudioCommand,
+    frames: usize,
+    channels: usize,
+    sample_rate: u32,
+    sample_count: usize,
+) -> VoiceBufferRequirements {
+    match command {
+        AudioCommand::PlayVoice {
+            clip_sample_rate,
+            clip_channels,
+            pitch,
+            spatial,
+            ..
+        }
+        | AudioCommand::PlayScheduled {
+            clip_sample_rate,
+            clip_channels,
+            pitch,
+            spatial,
+            ..
+        } => voice_buffer_requirements(
+            *clip_sample_rate,
+            *clip_channels,
+            *pitch,
+            spatial.is_some(),
+            frames,
+            channels,
+            sample_rate,
+            sample_count,
+        ),
+        _ => VoiceBufferRequirements::default(),
+    }
+}
+
+pub(super) fn voice_buffer_requirements(
+    clip_sample_rate: u32,
+    clip_channels: u16,
+    pitch: f32,
+    spatial: bool,
+    frames: usize,
+    channels: usize,
+    sample_rate: u32,
+    sample_count: usize,
+) -> VoiceBufferRequirements {
+    let clip_channels = clip_channels as usize;
+    if clip_channels == 0 || channels == 0 || frames == 0 {
+        return VoiceBufferRequirements::default();
+    }
+
+    // Spatial voices gain a runtime doppler pitch shift that `doppler_pitch`
+    // clamps to at most 2.0, so reserve exactly 2x pitch headroom for them.
+    let pitch = if spatial { pitch * 2.0 } else { pitch };
+    let pitch = pitch.max(0.01);
+    let source_frames_needed = if clip_sample_rate == sample_rate && (pitch - 1.0).abs() < 0.001 {
+        frames
+    } else {
+        let rate_ratio = clip_sample_rate as f64 / sample_rate as f64;
+        ((frames as f64) * rate_ratio * pitch as f64).ceil() as usize
+    };
+    buffer_requirements_for_shape(
+        source_frames_needed,
+        clip_channels,
+        effective_source_rate(clip_sample_rate, pitch),
+        channels,
+        sample_rate,
+        sample_count,
+    )
+}
+
+pub(super) fn buffer_requirements_for_shape(
+    source_frames: usize,
+    clip_channels: usize,
+    effective_src_rate: u32,
+    output_channels: usize,
+    output_sample_rate: u32,
+    output_samples: usize,
+) -> VoiceBufferRequirements {
+    let decoded_samples = source_frames.saturating_mul(clip_channels);
+    let resampled_frames = if effective_src_rate == output_sample_rate {
+        source_frames
+    } else {
+        resampled_frame_count(source_frames, effective_src_rate, output_sample_rate)
+    };
+    let resampled_samples = if effective_src_rate == output_sample_rate {
+        0
+    } else {
+        resampled_frames.saturating_mul(clip_channels)
+    };
+    let channel_input_frames = if effective_src_rate == output_sample_rate {
+        source_frames
+    } else {
+        resampled_frames
+    };
+
+    VoiceBufferRequirements {
+        decoded_samples,
+        resampled_samples,
+        channel_matched_samples: channel_input_frames.saturating_mul(output_channels),
+        processed_samples: output_samples,
+    }
+}
+
+pub(super) fn effective_source_rate(clip_sample_rate: u32, pitch: f32) -> u32 {
+    ((clip_sample_rate as f64 * pitch as f64) as u32).max(1)
+}
+
+pub(super) fn resampled_frame_count(src_frames: usize, src_rate: u32, dst_rate: u32) -> usize {
+    if src_frames == 0 || src_rate == 0 || dst_rate == 0 {
+        return 0;
+    }
+    ((src_frames as f64 * dst_rate as f64) / src_rate as f64).ceil() as usize
+}
+
+pub(super) fn resample_into(
+    input: &[f32],
+    channels: u16,
+    src_rate: u32,
+    dst_rate: u32,
+    output: &mut Vec<f32>,
+) {
+    output.clear();
+
+    if input.is_empty() || channels == 0 {
+        return;
+    }
+    if src_rate == dst_rate {
+        output.extend_from_slice(input);
+        return;
+    }
+
+    let ch = channels as usize;
+    let src_frames = input.len() / ch;
+    if src_frames == 0 {
+        return;
+    }
+
+    let dst_frames = resampled_frame_count(src_frames, src_rate, dst_rate);
+    output.resize(dst_frames * ch, 0.0);
+
+    let ratio = src_rate as f64 / dst_rate as f64;
+
+    for dst_frame in 0..dst_frames {
+        let src_pos = dst_frame as f64 * ratio;
+        let src_frame_0 = src_pos.floor() as usize;
+        let frac = (src_pos - src_frame_0 as f64) as f32;
+        let src_frame_1 = (src_frame_0 + 1).min(src_frames - 1);
+
+        for c in 0..ch {
+            let s0 = input[src_frame_0 * ch + c];
+            let s1 = input[src_frame_1 * ch + c];
+            output[dst_frame * ch + c] = s0 + frac * (s1 - s0);
+        }
+    }
+}
+
+pub(super) fn match_channels_into(
+    input: &[f32],
+    input_channels: usize,
+    output_channels: usize,
+    output: &mut Vec<f32>,
+) {
+    output.clear();
+
+    if input_channels == 0 || output_channels == 0 || input.is_empty() {
+        return;
+    }
+
+    if input_channels == output_channels {
+        output.extend_from_slice(input);
+        return;
+    }
+
+    let frames = input.len() / input_channels;
+    if frames == 0 {
+        return;
+    }
+
+    output.resize(frames * output_channels, 0.0);
+
+    if input_channels == 1 {
+        for frame in 0..frames {
+            let sample = input[frame];
+            let out_frame = &mut output[frame * output_channels..(frame + 1) * output_channels];
+            out_frame.fill(sample);
+        }
+        return;
+    }
+
+    if output_channels == 1 {
+        for (dst, input_frame) in output.iter_mut().zip(input.chunks_exact(input_channels)) {
+            let sum: f32 = input_frame.iter().copied().sum();
+            *dst = sum / input_channels as f32;
+        }
+        return;
+    }
+
+    let copied_channels = input_channels.min(output_channels);
+    for frame in 0..frames {
+        let input_start = frame * input_channels;
+        let output_start = frame * output_channels;
+        output[output_start..output_start + copied_channels]
+            .copy_from_slice(&input[input_start..input_start + copied_channels]);
+    }
+}
+
+pub(super) fn mix_add_to_len(destination: &mut [f32], source: &[f32], max_len: usize) {
+    let len = destination.len().min(source.len()).min(max_len);
+    for (dst, src) in destination[..len].iter_mut().zip(source[..len].iter()) {
+        *dst += *src;
+    }
+}

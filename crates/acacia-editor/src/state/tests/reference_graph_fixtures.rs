@@ -1,0 +1,270 @@
+use super::*;
+
+pub(super) fn direct_reference_component_state() -> (EditorState, String, u64, u64) {
+    let contract = direct_reference_contract();
+    let enemy_id = contract.implementers[0].type_id;
+    let friendly_id = contract.implementers[1].type_id;
+    let mut descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("script://GameAssembly/Game.Owner").unwrap(),
+        "Owner",
+        "Owner",
+        ComponentCategory::Scripting,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    for field in ["target", "shared_a", "shared_b"] {
+        descriptor.fields.push(FieldDescriptor::new(
+            field,
+            field,
+            FieldType::Reference {
+                contract: contract.clone(),
+            },
+        ));
+    }
+    descriptor.fields.push(FieldDescriptor::new(
+        "targets",
+        "Targets",
+        FieldType::Array {
+            element: Box::new(FieldType::Reference {
+                contract: contract.clone(),
+            }),
+        },
+    ));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let node_id = Uuid::new_v4().to_string();
+    let mut node = Node::new(&node_id, "Owner");
+    node.components.insert(
+        "Owner".to_string(),
+        toml::Value::Table(toml::Table::from_iter([
+            ("target".to_string(), toml::Value::Integer(0)),
+            ("shared_a".to_string(), toml::Value::Integer(1)),
+            ("shared_b".to_string(), toml::Value::Integer(1)),
+            (
+                "targets".to_string(),
+                toml::Value::Array(vec![toml::Value::Integer(0)]),
+            ),
+        ])),
+    );
+    node.refs
+        .insert(1, direct_reference_entry("Game.EnemyTarget", 10, 0))
+        .unwrap();
+
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(manifest);
+    state.set_reference_editor_metadata(direct_reference_metadata_for_fields(
+        "Game.Owner",
+        &["target", "shared_a", "shared_b"],
+        &[("targets", DynamicReferenceRole::Element, None)],
+    ));
+    state.set_nodes(vec![node]);
+    (state, node_id, enemy_id, friendly_id)
+}
+
+pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u64) {
+    let contract = direct_reference_contract();
+    let enemy_id = contract.implementers[0].type_id;
+    let friendly_id = contract.implementers[1].type_id;
+    let reference = || FieldType::Reference {
+        contract: contract.clone(),
+    };
+    let holder = || FieldType::Table {
+        fields: vec![FieldDescriptor::new("target", "Target", reference())],
+    };
+    let aggregate = FieldType::Table {
+        fields: vec![
+            FieldDescriptor::new(
+                "Holder",
+                "Holder",
+                FieldType::Table {
+                    fields: vec![FieldDescriptor::new("Target", "Target", reference())],
+                },
+            ),
+            FieldDescriptor::new("Weight", "Weight", FieldType::I32),
+        ],
+    };
+    let dictionary_row = FieldType::Table {
+        fields: vec![
+            FieldDescriptor::new("Key", "Key", FieldType::String),
+            FieldDescriptor::new("Value", "Value", reference()),
+        ],
+    };
+    let mut descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("script://GameAssembly/Game.Owner").unwrap(),
+        "Owner",
+        "Owner",
+        ComponentCategory::Scripting,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields = vec![
+        FieldDescriptor::new("target", "Target", reference()),
+        FieldDescriptor::new("shared_a", "Shared A", reference()),
+        FieldDescriptor::new("shared_b", "Shared B", reference()),
+        FieldDescriptor::new("holder", "Holder", holder()),
+        FieldDescriptor::new(
+            "targets",
+            "Targets",
+            FieldType::Array {
+                element: Box::new(reference()),
+            },
+        ),
+        FieldDescriptor::new(
+            "list_targets",
+            "List Targets",
+            FieldType::Array {
+                element: Box::new(reference()),
+            },
+        ),
+        FieldDescriptor::new(
+            "dictionary_targets",
+            "Dictionary Targets",
+            FieldType::Array {
+                element: Box::new(dictionary_row),
+            },
+        ),
+        FieldDescriptor::new(
+            "set_targets",
+            "Set Targets",
+            FieldType::Array {
+                element: Box::new(reference()),
+            },
+        ),
+        FieldDescriptor::new(
+            "aggregate_targets",
+            "Aggregate Targets",
+            FieldType::Array {
+                element: Box::new(aggregate),
+            },
+        ),
+    ];
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let row = |key: &str, value: toml::Value| {
+        toml::Value::Table(toml::Table::from_iter([
+            ("Key".to_string(), toml::Value::String(key.to_string())),
+            ("Value".to_string(), value),
+        ]))
+    };
+    let aggregate_value = |target: i64, weight: i64| {
+        toml::Value::Table(toml::Table::from_iter([
+            (
+                "Holder".to_string(),
+                toml::Value::Table(toml::Table::from_iter([(
+                    "Target".to_string(),
+                    toml::Value::Integer(target),
+                )])),
+            ),
+            ("Weight".to_string(), toml::Value::Integer(weight)),
+        ]))
+    };
+    let node_id = Uuid::new_v4().to_string();
+    let mut node = Node::new(&node_id, "Graph Owner");
+    node.components.insert(
+        "Owner".to_string(),
+        toml::Value::Table(toml::Table::from_iter([
+            ("target".to_string(), toml::Value::Integer(3)),
+            ("shared_a".to_string(), toml::Value::Integer(1)),
+            ("shared_b".to_string(), toml::Value::Integer(1)),
+            (
+                "holder".to_string(),
+                toml::Value::Table(toml::Table::from_iter([(
+                    "target".to_string(),
+                    toml::Value::Integer(0),
+                )])),
+            ),
+            (
+                "targets".to_string(),
+                toml::Value::Array(vec![toml::Value::Integer(0)]),
+            ),
+            (
+                "list_targets".to_string(),
+                toml::Value::Array(vec![toml::Value::Integer(0)]),
+            ),
+            (
+                "dictionary_targets".to_string(),
+                toml::Value::Array(vec![row("alpha", toml::Value::Integer(0))]),
+            ),
+            (
+                "set_targets".to_string(),
+                toml::Value::Array(vec![toml::Value::Integer(0)]),
+            ),
+            (
+                "aggregate_targets".to_string(),
+                toml::Value::Array(vec![aggregate_value(0, 7)]),
+            ),
+        ])),
+    );
+    node.refs
+        .insert(1, direct_reference_entry("Game.EnemyTarget", 10, 0))
+        .unwrap();
+    node.refs
+        .insert(3, direct_reference_entry("Game.FriendlyTarget", 20, 0))
+        .unwrap();
+
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(manifest);
+    state.set_reference_editor_metadata(direct_reference_metadata(&["Game.Owner"]));
+    state.set_nodes(vec![node]);
+    (state, node_id, enemy_id, friendly_id)
+}
+
+pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) {
+    let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
+    let fields = state
+        .find_component_descriptor("Owner")
+        .unwrap()
+        .fields
+        .clone();
+    let mut node = state.nodes.remove(0);
+    let owner = node.components.remove("Owner").unwrap();
+    node.scripts.insert("Game.OwnerScript".to_string(), owner);
+    state.set_script_behavior_manifest(
+        vec![ScriptBehaviorEntry {
+            full_name: "Game.OwnerScript".to_string(),
+            simple_name: "OwnerScript".to_string(),
+            type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
+            callback_mask: 0,
+            dimension: ScriptDimension::General,
+            fields,
+        }],
+        None,
+    );
+    state.set_reference_editor_metadata(direct_reference_metadata(&["Game.OwnerScript"]));
+    state.set_nodes(vec![node]);
+    (state, node_id, enemy_id, friendly_id)
+}
+
+pub(super) fn graph_reference_component_and_script_state() -> (EditorState, String, u64, u64) {
+    let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
+    let fields = state
+        .find_component_descriptor("Owner")
+        .unwrap()
+        .fields
+        .clone();
+    let owner = state.nodes[0].components["Owner"].clone();
+    state.nodes[0]
+        .scripts
+        .insert("Game.OwnerScript".to_string(), owner);
+    state.set_script_behavior_manifest(
+        vec![ScriptBehaviorEntry {
+            full_name: "Game.OwnerScript".to_string(),
+            simple_name: "OwnerScript".to_string(),
+            type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
+            callback_mask: 0,
+            dimension: ScriptDimension::General,
+            fields,
+        }],
+        None,
+    );
+    state.set_reference_editor_metadata(direct_reference_metadata(&[
+        "Game.Owner",
+        "Game.OwnerScript",
+    ]));
+    state.rebuild_expanded();
+    (state, node_id, enemy_id, friendly_id)
+}

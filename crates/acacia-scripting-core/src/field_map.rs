@@ -1,4 +1,4 @@
-//! Loader for the strict v8 `field_map.bin` metadata emitted from shipped woven
+//! Loader for the strict v1 `field_map.bin` metadata emitted from shipped woven
 //! IL. Each entry describes a script type's ECS-backed serialized field blob
 //! layout and its canonical layout fingerprint.
 //!
@@ -14,10 +14,10 @@
 //! - [`cursor`]: little-endian byte-cursor primitives.
 //! - [`resource`]: the ECS `FieldMapResource` world resource.
 
-#[path = "field_map/alias_normalization.rs"]
-mod alias_normalization;
 #[path = "field_map/array_element.rs"]
 mod array_element;
+#[path = "field_map/authored_normalization.rs"]
+mod authored_normalization;
 #[path = "field_map/container.rs"]
 mod container;
 #[path = "field_map/cursor.rs"]
@@ -45,13 +45,13 @@ pub use types::{
     DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
     DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
     DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
-    MAX_REFERENCE_RID, VERSION,
+    DYNAMIC_TAG_VECTOR4, FIELD_MAP_V1, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 pub use container::{load_field_map, parse_field_map};
 
-pub use alias_normalization::canonicalize_authored_script_table;
+pub use authored_normalization::canonicalize_authored_script_table;
 
 pub use fixed_blob::{apply_toml_to_blob, blob_to_toml, toml_to_blob, try_apply_toml_to_blob};
 
@@ -73,7 +73,7 @@ pub use array_element::{
 
 pub use resource::{load_named_field_map, parse_named_field_map, FieldMapResource};
 
-/// Recompute the canonical v8 script packet layout fingerprint for one entry.
+/// Recompute the canonical v1 script packet layout fingerprint for one entry.
 /// Writers and synthetic fixtures use this to seal metadata before shipping it;
 /// runtime readers still require and validate the shipped value.
 pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, String> {
@@ -340,14 +340,14 @@ fn push_network_string(output: &mut Vec<u8>, value: &str) -> Result<(), String> 
     Ok(())
 }
 
-/// Seal a newly constructed script entry with its canonical v8 identities.
+/// Seal a newly constructed script entry with its canonical v1 identities.
 pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<FieldBlobEntry, String> {
     entry.layout_fingerprint = canonical_script_layout_fingerprint(&entry)?;
     entry.network_schema_id = canonical_network_schema_id(&entry)?;
     Ok(entry)
 }
 
-/// Seal every script and reference owner in one complete v8 metadata document.
+/// Seal every script and reference owner in one complete v1 metadata document.
 /// Reference fingerprints require the document's normalized contracts and
 /// bindings, so they cannot be computed from an isolated field blob.
 pub fn seal_field_map_metadata_layout_fingerprints(

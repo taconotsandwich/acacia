@@ -51,7 +51,6 @@
 
 use glam::{Vec2, Vec3};
 
-use super::carve::polygon_aabb_2d;
 use super::clip::subtract_obstacle_from_polygon;
 use super::mesh::{build_adjacency, build_polygon_mesh, retriangulate_polygons};
 use super::progress::BakeStage;
@@ -61,6 +60,13 @@ use super::{
 };
 use crate::bvh::NavBvh;
 use crate::navmesh::{NavMesh, NavMeshPolygon};
+
+mod stitch_helpers;
+
+use stitch_helpers::{
+    bounds_from_vertices, clone_area_from_poly, intern_with_snap, polygon_centroid_y, polygon_xz,
+    polygon_xz_aabb, saturate_u8,
+};
 
 /// Axis-aligned bounding box used to describe the dirty region passed to
 /// [`rebake_region`]. Min/max corners are inclusive; an inverted box (`min`
@@ -572,103 +578,4 @@ fn stitch(
         bvh,
         (new_min, new_max),
     )
-}
-
-fn clone_area_from_poly(poly: &NavMeshPolygon) -> u8 {
-    poly.area
-}
-
-fn saturate_u8(v: u32) -> u8 {
-    if v > 255 {
-        255
-    } else {
-        v as u8
-    }
-}
-
-/// Intern `v` into `vertices`, snapping onto an existing entry whose XZ
-/// position is within [`SEAM_SNAP_EPS`]. Returns the resulting index.
-fn intern_with_snap(v: Vec3, vertices: &mut Vec<Vec3>) -> u32 {
-    for (i, existing) in vertices.iter().enumerate() {
-        let dx = existing.x - v.x;
-        let dz = existing.z - v.z;
-        if dx * dx + dz * dz < SEAM_SNAP_EPS_SQ {
-            return i as u32;
-        }
-    }
-    let idx = vertices.len() as u32;
-    vertices.push(v);
-    idx
-}
-
-/// XZ AABB of a polygon's active vertices. Returns a zero-volume box at the
-/// origin for degenerate polygons (the caller filters those out separately).
-fn polygon_xz_aabb(poly: &NavMeshPolygon, vertices: &[Vec3]) -> (glam::Vec2, glam::Vec2) {
-    let take = poly.vertex_count.min(6) as usize;
-    let xz: Vec<glam::Vec2> = poly
-        .vertex_indices
-        .iter()
-        .take(take)
-        .filter_map(|&vi| {
-            if vi == NavMeshPolygon::SENTINEL {
-                return None;
-            }
-            vertices.get(vi as usize).map(|v| glam::Vec2::new(v.x, v.z))
-        })
-        .collect();
-    polygon_aabb_2d(&xz)
-}
-
-/// Project a polygon onto the XZ plane, returning its active vertices in
-/// the original winding order. Sentinel slots and out-of-range indices are
-/// skipped. Mirrors the helper in [`crate::bake::carve`].
-fn polygon_xz(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec<Vec2> {
-    let take = poly.vertex_count.min(6) as usize;
-    let mut out = Vec::with_capacity(take);
-    for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
-            continue;
-        }
-        if let Some(v) = vertices.get(vi as usize) {
-            out.push(Vec2::new(v.x, v.z));
-        }
-    }
-    out
-}
-
-/// Centroid Y of the polygon's active vertices. Mirrors the helper in
-/// [`crate::bake::carve`]; we keep a local copy so the incremental path
-/// has no `pub(super)` leaks beyond `apply_area_modifiers` /
-/// `repair_t_junctions_pub`.
-fn polygon_centroid_y(poly: &NavMeshPolygon, vertices: &[Vec3]) -> f32 {
-    let take = poly.vertex_count.min(6) as usize;
-    let mut sum = 0.0_f32;
-    let mut count = 0_u32;
-    for &vi in poly.vertex_indices.iter().take(take) {
-        if vi == NavMeshPolygon::SENTINEL {
-            continue;
-        }
-        if let Some(v) = vertices.get(vi as usize) {
-            sum += v.y;
-            count += 1;
-        }
-    }
-    if count == 0 {
-        0.0
-    } else {
-        sum / count as f32
-    }
-}
-
-fn bounds_from_vertices(vertices: &[Vec3]) -> (Vec3, Vec3) {
-    if vertices.is_empty() {
-        return (Vec3::ZERO, Vec3::ZERO);
-    }
-    let mut min = vertices[0];
-    let mut max = vertices[0];
-    for v in &vertices[1..] {
-        min = min.min(*v);
-        max = max.max(*v);
-    }
-    (min, max)
 }

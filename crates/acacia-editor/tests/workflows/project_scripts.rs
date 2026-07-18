@@ -1,0 +1,33 @@
+use super::*;
+
+#[test]
+fn project_script_attach_save_reopen_workflow() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+
+    assert!(service.create_script_asset("PlayerController").is_success());
+    write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
+
+    let (mut service, _) = EditorService::open_project(&project_dir).unwrap();
+    let root_id = service.snapshot().nodes[0].id.clone();
+
+    service.select_node(&root_id);
+    assert!(service
+        .attach_script_to_selected_node("Game.PlayerController")
+        .is_success());
+    service.save_world();
+
+    let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
+    let root = &reopened.snapshot().nodes[0];
+
+    assert!(project_dir
+        .join("assets/scripts/PlayerController.cs")
+        .exists());
+    assert!(root.scripts.contains_key("Game.PlayerController"));
+    assert!(reopened
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
+}

@@ -29,9 +29,9 @@ pub(super) fn wire_play_control_actions(
     viewport_frame_requests: &Rc<RefCell<u8>>,
     game_view_frame_requests: &Rc<RefCell<u8>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_pause_play({
+    actions.on_pause_play({
         let play_state = Rc::clone(play_state);
         let playing = Rc::clone(playing);
         let paused = Rc::clone(paused);
@@ -51,7 +51,7 @@ pub(super) fn wire_play_control_actions(
         }
     });
 
-    bridge.on_step_frame({
+    actions.on_step_frame({
         let host = Rc::clone(host);
         let backend = Rc::clone(play_backend);
         let play_state = Rc::clone(play_state);

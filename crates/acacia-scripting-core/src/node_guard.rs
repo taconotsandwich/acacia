@@ -1,7 +1,7 @@
 //! Marker-based dimension guard for the runtime write paths.
 //!
 //! The node-dimension marker (`acacia_node::NodeDimension`) is the authoritative
-//! source of a node's kind. Several runtime
+//! source of a node's kind (see `V1 node-dimensionality invariant`). Several runtime
 //! write paths that live in this crate -- the deferred command flush and the
 //! immediate FFI transform/parent setters -- must consult that marker before
 //! inserting a transform component or wiring a parent edge, or they would

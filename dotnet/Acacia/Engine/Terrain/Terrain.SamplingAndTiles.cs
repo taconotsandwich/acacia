@@ -1,0 +1,439 @@
+// C# wrapper for the Rust `acacia_terrain::Terrain` ECS component.
+//
+// Spec the design notes §12 "C# API". Exposes the terrain root
+// component to scripts: read-only configuration (cached from the
+// underlying `TerrainData` asset) plus the CPU-side sampling
+// queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
+// `Raycast`) wired to the generated Rust FFI exports.
+//
+// ## Entity attachment
+//
+// `Entity` is set by the world loader when this component is
+// instantiated against a real entity. Scripts that construct a
+// `Terrain` standalone (rare; for tests or editor scratch work)
+// get an InvalidEntityException from sampling and editor APIs
+// instead of silently querying a dangling entity.
+#nullable enable
+using System;
+using System.Numerics;
+
+namespace Acacia.Engine.Terrain;
+
+public sealed partial class Terrain
+{
+
+    /// <summary>
+    /// Try to sample splatmap weights at a world-space XZ position.
+    /// Returns <c>false</c> when there is no terrain height at that
+    /// position.
+    /// </summary>
+    public bool TrySampleSplat(Vector3 worldPosition, out float[] weights)
+    {
+        if (!TrySampleHeight(worldPosition, out _))
+        {
+            weights = Array.Empty<float>();
+            return false;
+        }
+        // Probe to learn how many layers actually exist on the
+        // running terrain entity — the cached LayerCount may be
+        // stale during streaming, and querying the FFI is the
+        // authoritative source.
+        int count;
+        unsafe
+        {
+            count = NativeMethods.acacia_terrain_sample_splat(
+                Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+        }
+        if (count < 0)
+            throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+        if (count > MaxLayers)
+            throw new InvalidOperationException($"Terrain.TrySampleSplat returned {count} weights, exceeds maximum of {MaxLayers}.");
+        if (count == 0)
+        {
+            weights = Array.Empty<float>();
+            return true;
+        }
+        weights = new float[count];
+        unsafe
+        {
+            fixed (float* ptr = weights)
+            {
+                int written = NativeMethods.acacia_terrain_sample_splat(
+                    Entity.Inner, worldPosition.X, worldPosition.Z,
+                    (nint)ptr, count);
+                if (written < 0)
+                    throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+                if (written != count)
+                    throw new InvalidOperationException($"Terrain.TrySampleSplat wrote {written} weights, expected {count}.");
+            }
+        }
+        ValidateSplatWeights(weights);
+        return true;
+    }
+
+    /// <summary>
+    /// Check whether a world-space XZ position falls on a terrain
+    /// hole. Returns <c>false</c> for solid terrain and throws for
+    /// native error states.
+    /// </summary>
+    public bool IsHole(Vector3 worldPosition)
+    {
+        ValidateQueryPosition(worldPosition);
+        EnsureAttached();
+        int result = NativeMethods.acacia_terrain_is_hole(
+            Entity.Inner, worldPosition.X, worldPosition.Z);
+        return result switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException("Terrain.IsHole failed."),
+        };
+    }
+
+    /// <summary>
+    /// Raycast against the terrain heightmap (CPU-side, independent
+    /// of physics). Returns true if the ray hits the terrain, with
+    /// the hit point and normal written into the out parameters.
+    /// </summary>
+    public unsafe bool Raycast(
+        Vector3 origin,
+        Vector3 direction,
+        float maxDistance,
+        out Vector3 hitPoint,
+        out Vector3 hitNormal)
+    {
+        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
+        RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
+        EnsureAttached();
+        TerrainData data = GetTerrainDataOrThrow();
+
+        float hx = 0.0f, hy = 0.0f, hz = 0.0f;
+        float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+        float dist = 0.0f;
+        // Default `step_size` to the spec's per-vertex spacing
+        // suggestion (`tile_world_size / heightmap_resolution`).
+        // For a 256m tile at 1025 verts that's ~0.25m — fine for
+        // character physics; AI / long-range queries may want a
+        // larger value via a direct FFI call.
+        float stepSize = data.TileWorldSize / (float)(data.HeightmapResolution - 1);
+        int result = NativeMethods.acacia_terrain_raycast(
+            Entity.Inner,
+            origin.X, origin.Y, origin.Z,
+            direction.X, direction.Y, direction.Z,
+            maxDistance, stepSize,
+            (nint)(&hx), (nint)(&hy), (nint)(&hz),
+            (nint)(&nx), (nint)(&ny), (nint)(&nz),
+            (nint)(&dist));
+        if (result == 0)
+        {
+            hitPoint = default;
+            hitNormal = default;
+            return false;
+        }
+        if (result != 1)
+            throw new InvalidOperationException("Terrain.Raycast failed.");
+
+        hitPoint = new Vector3(hx, hy, hz);
+        hitNormal = new Vector3(nx, ny, nz);
+        RuntimeReferenceGuards.RequireFinite(hitPoint, nameof(hitPoint));
+        RequireTerrainNormal(hitNormal, nameof(hitNormal));
+        RequireTerrainHeight(hitPoint.Y, data, nameof(hitPoint));
+        RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
+        if (dist > maxDistance)
+            throw new InvalidOperationException("Terrain.Raycast returned a hit beyond maxDistance.");
+        return true;
+    }
+
+    internal void EnsureAttached() => EntityGuards.EnsureAlive(Entity.Inner);
+
+    private static void ValidateQueryPosition(Vector3 worldPosition) =>
+        RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
+
+    private static float RequireTerrainHeight(float height, TerrainData data, string name)
+    {
+        RuntimeReferenceGuards.RequireFinite(height, name);
+        if (height < data.MinHeight || height > data.MaxHeight)
+            throw new InvalidOperationException($"{name} returned height outside TerrainData height range.");
+        return height;
+    }
+
+    private static void RequireTerrainNormal(Vector3 normal, string name)
+    {
+        RuntimeReferenceGuards.RequireNonZero(normal, name);
+    }
+
+    private static void ValidateSplatWeights(float[] weights)
+    {
+        for (int i = 0; i < weights.Length; i++)
+        {
+            float weight = weights[i];
+            if (!float.IsFinite(weight) || weight < 0.0f || weight > 1.0f)
+                throw new InvalidOperationException($"Terrain.TrySampleSplat returned invalid weight at index {i}.");
+        }
+    }
+
+    private static void ThrowIfTerrainFailed(StatusCode status, string method)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException($"Terrain.{method} failed: {status}.");
+    }
+
+    // --- Terrain tile content API (FFI-backed) --------------------------
+    //
+    // Spec §6/§8: terrain STRUCTURE (grid size, tile size, height range,
+    // formats) stays authored in the TerrainData asset. These methods let
+    // a script supply tile CONTENT into that authored frame at run time.
+    // A script-created tile is caller-owned: it becomes resident
+    // immediately and the camera-distance streaming + GPU memory-budget
+    // systems never evict it. The only exit is ReleaseTile.
+
+    /// <summary>
+    /// Create a script-owned tile at grid cell <c>(x, y)</c>, filling it
+    /// with the caller-supplied content. The cell must currently be
+    /// empty; the new tile becomes immediately resident
+    /// (<see cref="TerrainTileState.Active"/>) regardless of camera
+    /// distance.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The cell is already occupied (no silent overwrite), or the FFI
+    /// rejected the request.
+    /// </exception>
+    public void CreateTile(int x, int y, in TerrainTileData data)
+    {
+        WriteTile(x, y, in data, isCreate: true, nameof(CreateTile));
+    }
+
+    /// <summary>
+    /// Replace the entire content of an already-resident tile at
+    /// <c>(x, y)</c>. The tile must be resident
+    /// (<see cref="TerrainTileState.Loaded"/> or
+    /// <see cref="TerrainTileState.Active"/>).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The tile is not resident, or the FFI rejected the request.
+    /// </exception>
+    public void UpdateTile(int x, int y, in TerrainTileData data)
+    {
+        WriteTile(x, y, in data, isCreate: false, nameof(UpdateTile));
+    }
+
+    /// <summary>
+    /// Write a sub-rectangle of world-space heights into a resident
+    /// tile's heightmap. <paramref name="heights"/> is row-major and
+    /// must have length <c>region.Width * region.Height</c>.
+    /// </summary>
+    public void WriteHeights(int x, int y, in TexelRect region, ReadOnlySpan<float> heights)
+    {
+        ValidateTileCoord(x, y, nameof(WriteHeights));
+        ValidateRegion(in region, nameof(WriteHeights));
+        long area = (long)region.Width * region.Height;
+        if (heights.Length != area)
+            throw new ArgumentException(
+                $"Terrain.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got {heights.Length}.",
+                nameof(heights));
+        ValidateFinite(heights, nameof(heights));
+        EnsureAttached();
+
+        StatusCode status;
+        unsafe
+        {
+            fixed (float* heightsPtr = heights)
+            {
+                status = NativeMethods.acacia_terrain_write_heights(
+                    Entity.Inner, (uint)x, (uint)y,
+                    (uint)region.X, (uint)region.Y, (uint)region.Width, (uint)region.Height,
+                    (nint)heightsPtr, (uint)heights.Length);
+            }
+        }
+        ThrowIfContentFailed(status, nameof(WriteHeights));
+    }
+
+    /// <summary>
+    /// Read a sub-rectangle of a resident tile's heightmap into
+    /// <paramref name="heights"/> as world-space values, row-major. The
+    /// destination span must have length
+    /// <c>region.Width * region.Height</c>.
+    /// </summary>
+    public void ReadHeights(int x, int y, in TexelRect region, Span<float> heights)
+    {
+        ValidateTileCoord(x, y, nameof(ReadHeights));
+        ValidateRegion(in region, nameof(ReadHeights));
+        long area = (long)region.Width * region.Height;
+        if (heights.Length != area)
+            throw new ArgumentException(
+                $"Terrain.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}), got {heights.Length}.",
+                nameof(heights));
+        EnsureAttached();
+
+        StatusCode status;
+        unsafe
+        {
+            fixed (float* heightsPtr = heights)
+            {
+                status = NativeMethods.acacia_terrain_read_heights(
+                    Entity.Inner, (uint)x, (uint)y,
+                    (uint)region.X, (uint)region.Y, (uint)region.Width, (uint)region.Height,
+                    (nint)heightsPtr, (uint)heights.Length);
+            }
+        }
+        ThrowIfContentFailed(status, nameof(ReadHeights));
+    }
+
+    /// <summary>
+    /// Evict a script-created tile at <c>(x, y)</c>: drop its CPU data,
+    /// release its GPU slot, and remove its collider. The tile
+    /// transitions to <see cref="TerrainTileState.Unloaded"/>. This is
+    /// the only exit for script-created tiles; streamed tiles are
+    /// managed by the camera-distance system and cannot be released.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// There is no script-created tile at the cell, or the FFI rejected
+    /// the request.
+    /// </exception>
+    public void ReleaseTile(int x, int y)
+    {
+        ValidateTileCoord(x, y, nameof(ReleaseTile));
+        EnsureAttached();
+        StatusCode status = NativeMethods.acacia_terrain_release_tile(
+            Entity.Inner, (uint)x, (uint)y);
+        ThrowIfContentFailed(status, nameof(ReleaseTile));
+    }
+
+    /// <summary>
+    /// Query the streaming state of the tile at grid cell <c>(x, y)</c>.
+    /// A cell with no spawned tile reports
+    /// <see cref="TerrainTileState.Unloaded"/>.
+    /// </summary>
+    public TerrainTileState GetTileState(int x, int y)
+    {
+        ValidateTileCoord(x, y, nameof(GetTileState));
+        EnsureAttached();
+        uint raw;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_tile_state(
+                Entity.Inner, (uint)x, (uint)y, (nint)(&raw));
+        }
+        ThrowIfContentFailed(status, nameof(GetTileState));
+        return raw switch
+        {
+            0 => TerrainTileState.Unloaded,
+            1 => TerrainTileState.Loading,
+            2 => TerrainTileState.Loaded,
+            3 => TerrainTileState.Active,
+            _ => throw new InvalidOperationException(
+                $"Terrain.GetTileState returned an unknown state code {raw}."),
+        };
+    }
+
+    private void WriteTile(int x, int y, in TerrainTileData data, bool isCreate, string method)
+    {
+        ValidateTileCoord(x, y, method);
+        TerrainData terrainData = GetTerrainDataOrThrow();
+        int resolution = terrainData.HeightmapResolution;
+        if (resolution <= 0)
+            throw new InvalidOperationException(
+                $"Terrain.{method} requires a loaded TerrainData with a positive heightmap resolution.");
+        long texels = (long)resolution * resolution;
+
+        if (data.Heights.Length != texels)
+            throw new ArgumentException(
+                $"Terrain.{method} requires {texels} heights ({resolution}x{resolution}), got {data.Heights.Length}.",
+                nameof(data));
+        ValidateFinite(data.Heights, $"{nameof(data)}.Heights");
+
+        // Optional splat channel: empty, or exactly one RGBA8 splatmap
+        // at the splat resolution.
+        if (!data.Splats.IsEmpty)
+        {
+            int splatRes = terrainData.SplatmapResolution;
+            long expectedSplats = (long)splatRes * splatRes * 4;
+            if (data.Splats.Length != expectedSplats)
+                throw new ArgumentException(
+                    $"Terrain.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatRes}x{splatRes}x4), got {data.Splats.Length}.",
+                    nameof(data));
+        }
+
+        // Optional hole channel: empty, or resolution^2 bools.
+        if (!data.Holes.IsEmpty && data.Holes.Length != texels)
+            throw new ArgumentException(
+                $"Terrain.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
+                nameof(data));
+
+        EnsureAttached();
+
+        StatusCode status;
+        unsafe
+        {
+            fixed (float* heightsPtr = data.Heights)
+            fixed (byte* splatsPtr = data.Splats)
+            fixed (bool* holesPtr = data.Holes)
+            {
+                if (isCreate)
+                {
+                    status = NativeMethods.acacia_terrain_create_tile(
+                        Entity.Inner, (uint)x, (uint)y,
+                        (nint)heightsPtr, (uint)data.Heights.Length,
+                        (nint)splatsPtr, (uint)data.Splats.Length,
+                        (nint)holesPtr, (uint)data.Holes.Length);
+                }
+                else
+                {
+                    status = NativeMethods.acacia_terrain_update_tile(
+                        Entity.Inner, (uint)x, (uint)y,
+                        (nint)heightsPtr, (uint)data.Heights.Length,
+                        (nint)splatsPtr, (uint)data.Splats.Length,
+                        (nint)holesPtr, (uint)data.Holes.Length);
+                }
+            }
+        }
+        ThrowIfContentFailed(status, method);
+    }
+
+    private void ValidateTileCoord(int x, int y, string method)
+    {
+        if (x < 0 || y < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(x), $"Terrain.{method} tile coordinate must be non-negative; got ({x}, {y}).");
+        int gw = GridWidth;
+        int gh = GridHeight;
+        if (gw > 0 && gh > 0 && (x >= gw || y >= gh))
+            throw new ArgumentOutOfRangeException(
+                nameof(x), $"Terrain.{method} tile coordinate ({x}, {y}) is outside the {gw}x{gh} grid.");
+    }
+
+    private void ValidateRegion(in TexelRect region, string method)
+    {
+        if (region.X < 0 || region.Y < 0 || region.Width <= 0 || region.Height <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(region),
+                $"Terrain.{method} region must have non-negative origin and positive size; got {region}.");
+        int resolution = HeightmapResolution;
+        if (resolution > 0)
+        {
+            long xEnd = (long)region.X + region.Width;
+            long yEnd = (long)region.Y + region.Height;
+            if (xEnd > resolution || yEnd > resolution)
+                throw new ArgumentOutOfRangeException(
+                    nameof(region),
+                    $"Terrain.{method} region {region} exceeds the {resolution}x{resolution} tile resolution.");
+        }
+    }
+
+    private static void ValidateFinite(ReadOnlySpan<float> values, string name)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!float.IsFinite(values[i]))
+                throw new ArgumentException($"{name} contains a non-finite value at index {i}.", name);
+        }
+    }
+
+    private static void ThrowIfContentFailed(StatusCode status, string method)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe($"Terrain.{method} failed", status));
+    }
+}

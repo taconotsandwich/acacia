@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// Runtime builds require source-generated metadata; no reflection fallback is provided.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public static class ScriptSerializer
+public static partial class ScriptSerializer
 {
     private static readonly List<WeakReference<AcaciaScript>> TrackedInstances = new();
     private static readonly List<GeneratedBinding> GeneratedBindings = new();
@@ -20,14 +20,12 @@ public static class ScriptSerializer
     public static void RegisterGeneratedModule(
         string moduleName,
         IReadOnlyList<string> ownedTypeNames,
-        IReadOnlyDictionary<string, string> acceptedTypeAliases,
         Action<AcaciaScript, BinaryWriter> serializePayload,
         Action<AcaciaScript, BinaryReader, int> deserialize,
         Func<AcaciaScript, string?> typeName)
     {
         RuntimeReferenceGuards.RequireName(moduleName, nameof(moduleName));
         ArgumentNullException.ThrowIfNull(ownedTypeNames);
-        ArgumentNullException.ThrowIfNull(acceptedTypeAliases);
         ArgumentNullException.ThrowIfNull(serializePayload);
         ArgumentNullException.ThrowIfNull(deserialize);
         ArgumentNullException.ThrowIfNull(typeName);
@@ -53,49 +51,10 @@ public static class ScriptSerializer
             }
         }
 
-        KeyValuePair<string, string>[] normalizedAliases = acceptedTypeAliases
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .ThenBy(pair => pair.Value, StringComparer.Ordinal)
-            .ToArray();
-        for (int i = 0; i < normalizedAliases.Length; i++)
-        {
-            KeyValuePair<string, string> alias = normalizedAliases[i];
-            RuntimeReferenceGuards.RequireName(alias.Key, nameof(acceptedTypeAliases));
-            RuntimeReferenceGuards.RequireName(alias.Value, nameof(acceptedTypeAliases));
-            if (Array.BinarySearch(
-                    normalizedTypeNames,
-                    alias.Value,
-                    StringComparer.Ordinal) < 0)
-            {
-                throw new InvalidOperationException(
-                    $"Generated script serializer module '{moduleName}' maps alias '{alias.Key}' " +
-                    $"to unowned canonical type '{alias.Value}'.");
-            }
-            if (Array.BinarySearch(
-                    normalizedTypeNames,
-                    alias.Key,
-                    StringComparer.Ordinal) >= 0)
-            {
-                throw new InvalidOperationException(
-                    $"Generated script serializer module '{moduleName}' claims '{alias.Key}' as both " +
-                    "a canonical type and a renamed alias.");
-            }
-            if (i > 0 && string.Equals(
-                    normalizedAliases[i - 1].Key,
-                    alias.Key,
-                    StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException(
-                    $"Generated script serializer module '{moduleName}' maps alias '{alias.Key}' " +
-                    "more than once.");
-            }
-        }
-
         if (GeneratedBindingsByModule.TryGetValue(moduleName, out GeneratedBinding? existing))
         {
             if (existing.Matches(
                     normalizedTypeNames,
-                    normalizedAliases,
                     serializePayload,
                     deserialize,
                     typeName))
@@ -117,20 +76,9 @@ public static class ScriptSerializer
                     $"module '{owner.Binding.ModuleName}' and cannot also be accepted by '{moduleName}'.");
             }
         }
-        foreach (KeyValuePair<string, string> alias in normalizedAliases)
-        {
-            if (GeneratedTypeOwnership.TryGetValue(alias.Key, out TypeOwnership? owner))
-            {
-                throw new InvalidOperationException(
-                    $"Generated script name '{alias.Key}' is already accepted by serializer module " +
-                    $"'{owner.Binding.ModuleName}' and cannot also be accepted by '{moduleName}'.");
-            }
-        }
-
         var binding = new GeneratedBinding(
             moduleName,
             normalizedTypeNames,
-            normalizedAliases,
             serializePayload,
             deserialize,
             typeName);
@@ -141,12 +89,6 @@ public static class ScriptSerializer
             GeneratedTypeOwnership.Add(
                 ownedTypeName,
                 new TypeOwnership(binding, ownedTypeName));
-        }
-        foreach (KeyValuePair<string, string> alias in normalizedAliases)
-        {
-            GeneratedTypeOwnership.Add(
-                alias.Key,
-                new TypeOwnership(binding, alias.Value));
         }
     }
 
@@ -637,112 +579,4 @@ public static class ScriptSerializer
         }
     }
 
-    private readonly record struct InstanceKey(
-        string CanonicalTypeName,
-        ulong EntityBits);
-
-    private sealed class SerializationTarget
-    {
-        internal SerializationTarget(
-            AcaciaScript instance,
-            GeneratedBinding binding,
-            InstanceKey key)
-        {
-            Instance = instance;
-            Binding = binding;
-            Key = key;
-        }
-
-        internal AcaciaScript Instance { get; }
-        internal GeneratedBinding Binding { get; }
-        internal InstanceKey Key { get; }
-    }
-
-    private sealed class SnapshotRecord
-    {
-        internal SnapshotRecord(
-            InstanceKey key,
-            GeneratedBinding binding,
-            int fieldCount,
-            byte[] fieldPayload)
-        {
-            Key = key;
-            Binding = binding;
-            FieldCount = fieldCount;
-            FieldPayload = fieldPayload;
-        }
-
-        internal InstanceKey Key { get; }
-        internal GeneratedBinding Binding { get; }
-        internal int FieldCount { get; }
-        internal byte[] FieldPayload { get; }
-    }
-
-    private sealed class TrackedTarget
-    {
-        internal TrackedTarget(
-            AcaciaScript instance,
-            GeneratedBinding binding)
-        {
-            Instance = instance;
-            Binding = binding;
-        }
-
-        internal AcaciaScript Instance { get; }
-        internal GeneratedBinding Binding { get; }
-    }
-
-    private sealed class GeneratedBinding
-    {
-        internal GeneratedBinding(
-            string moduleName,
-            string[] ownedTypeNames,
-            KeyValuePair<string, string>[] acceptedTypeAliases,
-            Action<AcaciaScript, BinaryWriter> serializePayload,
-            Action<AcaciaScript, BinaryReader, int> deserialize,
-            Func<AcaciaScript, string?> typeName)
-        {
-            ModuleName = moduleName;
-            OwnedTypeNames = ownedTypeNames;
-            AcceptedTypeAliases = acceptedTypeAliases;
-            SerializePayload = serializePayload;
-            Deserialize = deserialize;
-            TypeName = typeName;
-        }
-
-        internal string ModuleName { get; }
-        internal string[] OwnedTypeNames { get; }
-        internal KeyValuePair<string, string>[] AcceptedTypeAliases { get; }
-        internal Action<AcaciaScript, BinaryWriter> SerializePayload { get; }
-        internal Action<AcaciaScript, BinaryReader, int> Deserialize { get; }
-        internal Func<AcaciaScript, string?> TypeName { get; }
-
-        internal bool Matches(
-            IReadOnlyList<string> ownedTypeNames,
-            IReadOnlyList<KeyValuePair<string, string>> acceptedTypeAliases,
-            Action<AcaciaScript, BinaryWriter> serializePayload,
-            Action<AcaciaScript, BinaryReader, int> deserialize,
-            Func<AcaciaScript, string?> typeName)
-        {
-            return OwnedTypeNames.SequenceEqual(ownedTypeNames, StringComparer.Ordinal) &&
-                AcceptedTypeAliases.SequenceEqual(acceptedTypeAliases) &&
-                SerializePayload == serializePayload &&
-                Deserialize == deserialize &&
-                TypeName == typeName;
-        }
-    }
-
-    private sealed class TypeOwnership
-    {
-        internal TypeOwnership(
-            GeneratedBinding binding,
-            string canonicalTypeName)
-        {
-            Binding = binding;
-            CanonicalTypeName = canonicalTypeName;
-        }
-
-        internal GeneratedBinding Binding { get; }
-        internal string CanonicalTypeName { get; }
-    }
 }

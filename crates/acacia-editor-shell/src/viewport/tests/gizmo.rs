@@ -1,0 +1,295 @@
+use super::*;
+
+/// Register a selectable world node at `pos` with the given node id.
+pub(super) fn node_at(renderer: &mut ViewportRenderer, id: &str, pos: Vec3) -> Entity {
+    let entity = renderer.app.world.spawn();
+    renderer.app.world.add_component(entity, at(pos));
+    renderer.entity_to_node.insert(entity, id.to_string());
+    entity
+}
+
+pub(super) fn identity_transform() -> TransformValues {
+    TransformValues {
+        position: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [1.0; 3],
+    }
+}
+
+#[test]
+fn gizmo_drag_math_is_split_from_renderer_gizmo_module() {
+    let gizmo_src = include_str!("../gizmo.rs");
+    let drag_src = include_str!("../gizmo_drag.rs");
+
+    for token in [
+        "project_mouse_onto_axis",
+        "project_mouse_onto_plane",
+        "fn angle_in_plane",
+    ] {
+        assert!(drag_src.contains(token), "gizmo_drag must own `{token}`");
+        assert!(
+            !gizmo_src.contains(token),
+            "renderer gizmo module must not own `{token}`"
+        );
+    }
+    assert!(
+        gizmo_src.contains("GizmoDrag::begin"),
+        "renderer gizmo module should delegate drag creation"
+    );
+}
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[test]
+fn gizmo_2d_drawing_is_split_from_renderer_gizmo_module() {
+    let gizmo_src = include_str!("../gizmo.rs");
+    let gizmo_2d_src = include_str!("../gizmo_2d.rs");
+
+    assert!(
+        !gizmo_src.contains("pub(super) fn draw_2d_gizmo("),
+        "renderer gizmo module must not own 2D overlay drawing"
+    );
+    assert!(
+        gizmo_2d_src.contains("pub(super) fn draw_2d_gizmo("),
+        "2D gizmo module must own 2D overlay drawing"
+    );
+    assert!(
+        gizmo_2d_src.contains("EDITOR_GIZMO_2D_X"),
+        "2D gizmo module must own 2D overlay colors"
+    );
+}
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[test]
+fn picking2d_geometry_is_split_from_picker_orchestration() {
+    let picking_src = include_str!("../picking2d.rs");
+    let geometry_src = include_str!("../picking2d_geometry.rs");
+
+    assert!(
+        !picking_src.contains("pub(super) fn world_to_cell("),
+        "2D picker orchestration must not own tilemap world-to-cell geometry"
+    );
+    assert!(
+        geometry_src.contains("pub(super) fn world_to_cell("),
+        "2D picking geometry module must own tilemap world-to-cell geometry"
+    );
+    assert!(
+        geometry_src.contains("pub(super) fn sprite_world_hit("),
+        "2D picking geometry module must own sprite hit-test geometry"
+    );
+}
+
+#[test]
+fn gizmo_hidden_until_selection_then_follows_the_node() {
+    let mut r = ViewportRenderer::new(256, 256);
+    r.update_gizmo();
+    for &e in &r.gizmo_axes {
+        assert!(
+            !r.app
+                .world
+                .get_component::<MeshRenderer>(e)
+                .unwrap()
+                .enabled
+        );
+    }
+
+    node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
+    r.set_selection(Some("n".to_string()));
+    r.update_gizmo();
+    for &e in &r.gizmo_axes {
+        assert!(
+            r.app
+                .world
+                .get_component::<MeshRenderer>(e)
+                .unwrap()
+                .enabled
+        );
+    }
+    // The X handle extends out along +X from the node it follows.
+    let x_pos = r
+        .app
+        .world
+        .get_component::<GlobalTransform3D>(r.gizmo_axes[0])
+        .unwrap()
+        .position;
+    assert!(
+        x_pos.x > 2.0,
+        "X handle should sit past the node, got {x_pos:?}"
+    );
+}
+
+/// A selected general node carries no transform of any kind, so the gizmo
+/// draws nothing (no draw-at-origin), hit-tests/drags no-op, and frame-selected
+/// returns false — the signal the shell uses to fall back to a dimensional
+/// ancestor.
+#[test]
+fn general_node_draws_no_gizmo_and_frames_false() {
+    let mut r = ViewportRenderer::new(256, 256);
+    // A general-node entity is mapped for picking but has no transform.
+    let entity = r.app.world.spawn();
+    r.entity_to_node.insert(entity, "logic".to_string());
+    r.set_selection(Some("logic".to_string()));
+
+    r.update_gizmo();
+    for &e in &r.gizmo_axes {
+        assert!(
+            !r.app
+                .world
+                .get_component::<MeshRenderer>(e)
+                .unwrap()
+                .enabled,
+            "the gizmo must not draw for a transform-less general node"
+        );
+    }
+    assert_eq!(
+        r.gizmo_axis_at(128.0, 128.0),
+        GizmoAxis::None,
+        "no gizmo handle is hit-testable on a general node"
+    );
+    assert!(
+        !r.try_begin_gizmo_drag(128.0, 128.0, identity_transform()),
+        "a general node starts no gizmo drag"
+    );
+    assert!(
+        !r.frame_selected(),
+        "frame_selected returns false on a general node (no transform to frame)"
+    );
+}
+
+#[test]
+fn select_tool_hides_the_gizmo_and_refuses_grabs() {
+    let mut r = ViewportRenderer::new(256, 256);
+    node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
+    r.set_selection(Some("n".to_string()));
+
+    // Move tool (default): gizmo shows and the X handle is grabbable.
+    r.update_gizmo();
+    assert!(r.gizmo_visible);
+    for &e in &r.gizmo_axes {
+        assert!(
+            r.app
+                .world
+                .get_component::<MeshRenderer>(e)
+                .unwrap()
+                .enabled
+        );
+    }
+
+    // Select tool: gizmo hides even with a live selection, and a grab where
+    // the X handle was now misses (so the click falls through to picking).
+    r.set_gizmo_visible(false);
+    r.update_gizmo();
+    assert!(!r.gizmo_visible);
+    for &e in &r.gizmo_axes {
+        assert!(
+            !r.app
+                .world
+                .get_component::<MeshRenderer>(e)
+                .unwrap()
+                .enabled
+        );
+    }
+    assert!(
+        !r.try_begin_gizmo_drag(128.0, 128.0, identity_transform()),
+        "Select tool must not start a gizmo drag"
+    );
+}
+
+#[test]
+fn gizmo_move_drag_is_identity_at_start_and_axis_constrained() {
+    let mut r = ViewportRenderer::new(256, 256);
+    node_at(&mut r, "n", Vec3::ZERO);
+    r.set_selection(Some("n".to_string()));
+    r.set_gizmo_tool(GizmoTool::Move);
+
+    assert!(r.begin_gizmo_drag(GizmoAxis::X, 128.0, 128.0, identity_transform()));
+    // Dragging back to the start pixel reproduces the start transform.
+    let same = r.gizmo_drag_to(128.0, 128.0).unwrap();
+    assert!(same.position[0].abs() < 1e-3);
+    // Translation is constrained to the grabbed axis: Y and Z never move.
+    let moved = r.gizmo_drag_to(180.0, 110.0).unwrap();
+    assert_eq!(moved.position[1], 0.0);
+    assert_eq!(moved.position[2], 0.0);
+}
+
+#[test]
+fn gizmo_scale_and_rotate_are_identity_at_start() {
+    let mut r = ViewportRenderer::new(256, 256);
+    node_at(&mut r, "n", Vec3::ZERO);
+    r.set_selection(Some("n".to_string()));
+
+    r.set_gizmo_tool(GizmoTool::Scale);
+    assert!(r.begin_gizmo_drag(GizmoAxis::Y, 128.0, 128.0, identity_transform()));
+    let scaled = r.gizmo_drag_to(128.0, 128.0).unwrap();
+    assert!((scaled.scale[1] - 1.0).abs() < 1e-3);
+    r.end_gizmo_drag();
+
+    r.set_gizmo_tool(GizmoTool::Rotate);
+    assert!(r.begin_gizmo_drag(GizmoAxis::Z, 128.0, 128.0, identity_transform()));
+    let rotated = r.gizmo_drag_to(128.0, 128.0).unwrap();
+    assert!((rotated.rotation[3].abs() - 1.0).abs() < 1e-3);
+}
+
+#[test]
+fn gizmo_axis_is_none_without_a_selection() {
+    let r = ViewportRenderer::new(256, 256);
+    assert_eq!(r.gizmo_axis_at(128.0, 128.0), GizmoAxis::None);
+}
+
+#[test]
+fn ground_grid_is_built_and_always_visible() {
+    let grid = build_grid_mesh(
+        EDITOR_GRID_HALF_EXTENT,
+        EDITOR_GRID_LINE_COUNT,
+        EDITOR_GRID_LINE_THICKNESS,
+    );
+    let unit = cube_mesh();
+    let bar_count = (EDITOR_GRID_LINE_COUNT * 4 + 2) as usize;
+    let axis_thickness = EDITOR_GRID_LINE_THICKNESS * EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
+    assert_eq!(grid.positions.len(), bar_count * unit.positions.len());
+    assert_eq!(grid.colors.len(), grid.positions.len());
+    assert_eq!(grid.indices.len(), bar_count * unit.indices.len());
+    assert_eq!(
+        grid.bounds.min,
+        [
+            -EDITOR_GRID_HALF_EXTENT,
+            -axis_thickness,
+            -EDITOR_GRID_HALF_EXTENT
+        ]
+    );
+    assert_eq!(
+        grid.bounds.max,
+        [
+            EDITOR_GRID_HALF_EXTENT,
+            axis_thickness,
+            EDITOR_GRID_HALF_EXTENT
+        ]
+    );
+    assert!(grid.colors.contains(&EDITOR_GRID_MINOR_COLOR));
+    assert!(grid.colors.contains(&EDITOR_GRID_X_AXIS_COLOR));
+    assert!(grid.colors.contains(&EDITOR_GRID_Z_AXIS_COLOR));
+
+    let r = ViewportRenderer::new(64, 64);
+    let carries_grid = r
+        .app
+        .world
+        .get_component::<MeshFilter>(r.grid_entity)
+        .and_then(|filter| filter.mesh.get())
+        .is_some_and(|mesh| mesh.positions.len() == grid.positions.len());
+    assert!(carries_grid, "grid entity should carry the grid mesh");
+    assert!(
+        r.app
+            .world
+            .get_component::<MeshRenderer>(r.grid_entity)
+            .unwrap()
+            .enabled,
+        "grid is always visible"
+    );
+}
+
+#[test]
+fn grid_is_not_pickable() {
+    // With only the grid present (no selectable nodes), a center click hits
+    // nothing — the grid overlay is excluded from picking.
+    let r = ViewportRenderer::new(256, 256);
+    assert_eq!(r.pick_node_at(128.0, 128.0), None);
+}

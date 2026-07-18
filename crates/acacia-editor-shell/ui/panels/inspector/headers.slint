@@ -1,0 +1,425 @@
+import { EditorActions } from "../../editor_actions.slint";
+import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
+import { Tooltips, TooltipBubble } from "../../tooltip.slint";
+import { EditorBridge } from "../../bridge.slint";
+import { ListView } from "std-widgets.slint";
+import { InspectorBadge, InspectorText, ReadOnlyValue } from "primitives.slint";
+
+export component InspectorHeader inherits Rectangle {
+    property <bool> node-target: EditorBridge.inspector-target-type == "node";
+    property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
+    property <bool> has-target: EditorBridge.has-inspector-selection;
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    // Leading column: the leftmost element (checkbox for a node, icon otherwise)
+    // sits at the shared content inset; the icon and field columns add their
+    // fixed deltas on top so the inter-column spacing is preserved.
+    property <length> checkbox-x: Theme.content-inset;
+    property <length> icon-x: root.node-target ? Theme.content-inset + 24px : Theme.content-inset + 2px;
+    property <length> field-x: root.node-target ? Theme.content-inset + 52px : Theme.content-inset + 38px;
+    // Name-row controls are centered in the shared toolbar-height band the same
+    // way every other panel header pins its strip: (32 - 26) / 2 = 3px.
+    property <length> field-y: (Theme.toolbar-height - Theme.field-height) / 2;
+    property <bool> show-overrides-menu: root.node-target && root.has-target && EditorBridge.is-node-instance;
+    property <length> overrides-button-width: root.show-overrides-menu ? 92px : 0px;
+    property <length> overrides-gap: root.show-overrides-menu ? 6px : 0px;
+    property <length> header-action-width: root.has-target ? 66px + root.overrides-button-width + root.overrides-gap : 0px;
+    property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
+
+    // The node and no-selection headers are a single shared-height strip; only
+    // the asset header keeps a meta sub-row (Type / path) below the name row.
+    height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
+    background: Theme.header-bg;
+
+    overrides-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            MenuItem {
+                title: "Source: " + EditorBridge.node-asset-name;
+                enabled: false;
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Apply All to Asset";
+                activated => {
+                    EditorActions.apply-node-asset();
+                }
+            }
+            MenuItem {
+                title: "Revert All";
+                activated => {
+                    EditorActions.revert-all();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Unpack Instance";
+                activated => {
+                    EditorActions.unpack-node-instance();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+
+    if root.node-target: MonoCheck {
+        x: root.checkbox-x;
+        y: root.field-y;
+        width: 18px;
+        control-height: Theme.field-height;
+        checked: EditorBridge.inspector-target-enabled;
+        enabled: root.has-target && EditorBridge.inspector-target-id != "" && !root.multi-node-target;
+        tooltip: root.multi-node-target
+            ? "Multiple nodes selected"
+            : (EditorBridge.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
+        toggled(value) => {
+            EditorActions.set-node-active(EditorBridge.inspector-target-id, value);
+        }
+    }
+
+    if root.node-target: Rectangle {
+        x: root.icon-x;
+        y: root.field-y;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            source: Icons.grid;
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: Theme.icon-size;
+        }
+    }
+
+    if root.asset-target: Rectangle {
+        x: root.icon-x;
+        y: root.field-y;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            // Per-kind glyph (data = circle-stack, mesh = cube, ...) so the asset
+            // header reads as its type, mirroring the browser-row icons.
+            source: Icons.kind-icon(EditorBridge.inspector-target-icon);
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: Theme.icon-size;
+        }
+    }
+
+    if !root.node-target && !root.asset-target: AlignedIcon {
+        x: root.icon-x;
+        y: root.field-y;
+        source: Icons.info;
+        tint: Theme.dim-text;
+        width: 18px;
+        height: Theme.field-height;
+        icon-size: Theme.icon-size;
+    }
+
+    if root.has-target: FlatField {
+        x: root.field-x;
+        y: root.field-y;
+        width: root.field-width;
+        enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
+        control-height: Theme.field-height;
+        text-size: Theme.font-body;
+        placeholder: "";
+        text: root.has-target
+            ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
+            : "";
+        // rename-node resolves the inspector target at commit time, so a blur
+        // commit must be dropped when the target swapped under the focused field.
+        commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
+        accepted(value) => {
+            if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
+                EditorActions.rename-node(value);
+            }
+        }
+    }
+
+    if root.show-overrides-menu: FlatButton {
+        // Content-sized (no fixed width) and right-anchored 6px left of the lock
+        // button. `overrides-button-width` below stays a worst-case reservation
+        // slot so the name field never slides under this button; the button
+        // itself renders only as wide as its label + padding.
+        x: root.width - 66px - root.overrides-gap - self.width;
+        y: root.field-y;
+        control-height: Theme.field-height;
+        text: "Overrides";
+        tooltip: "Manage node asset overrides";
+        clicked => {
+            Tooltips.tooltip-text = "";
+            overrides-ctx.show({
+                x: self.absolute-position.x - overrides-ctx.absolute-position.x,
+                y: self.absolute-position.y - overrides-ctx.absolute-position.y + self.height,
+            });
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 66px;
+        y: root.field-y;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.lock;
+        active: EditorBridge.inspector-locked;
+        tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
+        clicked => {
+            EditorActions.set-inspector-locked(!EditorBridge.inspector-locked);
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 34px;
+        y: root.field-y;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.info;
+        active: EditorBridge.inspector-debug;
+        tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
+        clicked => {
+            EditorActions.set-inspector-debug(!EditorBridge.inspector-debug);
+        }
+    }
+
+    // The asset header keeps a Type / path meta block below the name-row band;
+    // both rows hang off the shared toolbar-height strip so they track it.
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: Theme.toolbar-height + 6px;
+        width: 34px;
+        height: 18px;
+        text: "Type";
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+
+    if root.asset-target: ReadOnlyValue {
+        x: root.field-x + 38px;
+        y: Theme.toolbar-height + 4px;
+        width: Math.max(0px, root.field-width - 38px);
+        control-height: 22px;
+        text-size: Theme.font-caption;
+        // A data asset reads as its concrete type with the registry kind in
+        // parentheses (Unity's ScriptableObject class line), e.g.
+        // "WeaponStatsData (Data)" — composed sink-side so the kind never
+        // repeats itself; every other asset shows its kind alone.
+        text: EditorBridge.inspector-target-data-type != ""
+            ? EditorBridge.inspector-target-data-type
+            : EditorBridge.inspector-target-kind;
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: Theme.toolbar-height + 28px;
+        width: root.field-width;
+        height: 18px;
+        text: EditorBridge.selected-asset-path;
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+}
+export component SectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> node-target: root.target-type == "node";
+    property <bool> asset-target: root.target-type == "asset";
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    property <bool> can-toggle-enabled: root.node-target && root.item.script;
+    // Leading column: the chevron sits at the shared content inset; the optional
+    // enable check and the title add their fixed deltas on top so the section
+    // header's columns line up with the inspector header above it.
+    property <length> chevron-x: Theme.content-inset;
+    property <length> check-x: Theme.content-inset + 24px;
+    property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
+    property <length> action-right: 6px;
+    // Reserved width for the component-actions button (below) so it never
+    // overlaps the Script badge or "Modified" text; 0 wherever the button
+    // itself is not shown (asset headers, or a non-removable/multi-selection
+    // section never shows it either).
+    property <length> action-button-width: root.node-target && root.item.is-removable && !root.multi-node-target ? 32px : 0px;
+
+    height: 34px;
+    background: Theme.header-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    Rectangle {
+        visible: root.item.is-modified;
+        x: 0;
+        y: 0;
+        width: 2px;
+        height: 100%;
+        background: Theme.accent;
+    }
+
+    DisclosureChevron {
+        x: root.chevron-x - 2px;
+        y: 0;
+        width: 20px;
+        height: 100%;
+        expanded: !root.item.collapsed;
+        tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
+        toggled => {
+            EditorActions.toggle-section-fold(root.item.field-key);
+        }
+    }
+
+    if root.can-toggle-enabled: MonoCheck {
+        x: root.check-x;
+        y: 0;
+        width: 18px;
+        control-height: 32px;
+        checked: root.item.enabled;
+        enabled: !root.multi-node-target;
+        tooltip: root.multi-node-target ? "Multiple nodes selected" : (root.item.enabled ? "Disable script" : "Enable script");
+        toggled(value) => {
+            EditorActions.set-script-enabled(root.item.component, value);
+        }
+    }
+
+    InspectorText {
+        x: root.title-x;
+        y: 0;
+        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - 72px);
+        height: 100%;
+        text: root.item.group;
+        content-color: root.item.enabled ? Theme.text : Theme.dim-text;
+        text-size: Theme.font-label;
+        weight: 700;
+    }
+
+    if root.item.script: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - 6px);
+        y: 8px;
+        text: "Script";
+        stroke: Theme.border;
+    }
+
+    if root.asset-target: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - 6px);
+        y: 8px;
+        text: root.item.group == "Import" ? "Import" : "";
+        stroke: Theme.border;
+    }
+
+    InspectorText {
+        visible: root.item.is-modified && !root.item.script && !root.asset-target;
+        x: Math.max(root.title-x + 80px, root.width - root.action-right - root.action-button-width - 76px);
+        y: 7px;
+        width: 68px;
+        height: 20px;
+        text: "Modified";
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+        align: right;
+    }
+
+    // Native right-click context menu for component sections that support removal.
+    // Auto-trigger is dead (`enabled: false`); both the visible affordance button
+    // below and the header TouchArea show the menu programmatically so `show()` is
+    // always the last statement (the native NSMenu blocks synchronously). Only
+    // node-target sections that are removable and not a multi-node selection
+    // expose the menu.
+    comp-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            // Only the actions that apply to this section's kind are built at
+            // all (not merely disabled): a non-script component never showed a
+            // reason for its permanently-greyed "Remove Script" entry, and vice
+            // versa (dogfood finding E14).
+            if !root.item.script: MenuItem {
+                title: "Reset Component";
+                activated => {
+                    EditorActions.reset-component(root.item.component);
+                }
+            }
+            if !root.item.script: MenuItem {
+                title: "Remove Component";
+                activated => {
+                    EditorActions.remove-component(root.item.component);
+                }
+            }
+            if root.item.script: MenuItem {
+                title: "Remove Script";
+                activated => {
+                    EditorActions.detach-script(root.item.component);
+                }
+            }
+        }
+    }
+
+    // Visible discoverability affordance for the context menu above: without
+    // this, right-clicking the header was the only way to discover component
+    // removal at all (dogfood finding E14). Only shown where the menu itself
+    // is meaningful, matching the TouchArea's right-click gate below exactly.
+    if root.node-target && root.item.is-removable && !root.multi-node-target: FlatButton {
+        x: root.width - self.width - root.action-right;
+        y: 4px;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.ellipsis-vertical;
+        tooltip: "Component actions";
+        clicked => {
+            Tooltips.tooltip-text = "";
+            comp-ctx.show({
+                x: self.absolute-position.x - comp-ctx.absolute-position.x,
+                y: self.absolute-position.y - comp-ctx.absolute-position.y + self.height,
+            });
+        }
+    }
+
+    // Right-click target: covers the title/action area and responds only to
+    // right-button-down. It intentionally starts after the fold/enable columns
+    // (so it cannot swallow the chevron or script enable checkbox) and stops
+    // before the component-actions button's reserved strip (so it cannot
+    // swallow that button's own clicks -- Slint resolves overlapping
+    // TouchAreas by declaration order and this one is declared after the
+    // button).
+    TouchArea {
+        x: root.title-x;
+        width: Math.max(0px, root.width - root.title-x - root.action-button-width);
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                EditorActions.toggle-section-fold(root.item.field-key);
+            } else if (root.node-target
+                && root.item.is-removable
+                && !root.multi-node-target
+                && event.button == PointerEventButton.right
+                && event.kind == PointerEventKind.down) {
+                // Clear the overlay tooltip so it does not linger over the native
+                // menu, then show the panel-local context menu. `show()` enters a
+                // nested AppKit tracking loop and blocks synchronously, so it is the
+                // LAST statement here. absolute-position is fresh inside a pointer
+                // callback (synchronous), so the local coords are safe to read.
+                Tooltips.tooltip-text = "";
+                comp-ctx.show({
+                    x: self.absolute-position.x - comp-ctx.absolute-position.x + self.mouse-x,
+                    y: self.absolute-position.y - comp-ctx.absolute-position.y + self.mouse-y,
+                });
+            }
+        }
+    }
+}

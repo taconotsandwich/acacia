@@ -5,7 +5,7 @@ use acacia_editor::host::EditorHost;
 use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::{with_dock, with_dock_save};
 use crate::app::viewport_surfaces::sync_viewport_context_from_dock;
@@ -16,7 +16,7 @@ pub(super) fn wire_dock_layout_actions(
     host: &Rc<RefCell<EditorHost>>,
     viewport_frame_requests: &Rc<RefCell<u8>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_dock_area_resized({
         let dock = Rc::clone(dock);

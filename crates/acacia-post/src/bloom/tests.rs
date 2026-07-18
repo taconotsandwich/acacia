@@ -1,0 +1,111 @@
+use super::*;
+use acacia_gpu::TextureHandle;
+use acacia_render::debug::compiled_pass_names;
+
+#[test]
+fn bloom_requires_hdr_and_produces_hdr_and_result() {
+    let feature = BloomFeature::new();
+    assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
+    assert!(feature
+        .produces()
+        .contains(&PipelineSlot::Color("bloomed_hdr".into())));
+    assert!(feature
+        .produces()
+        .contains(&PipelineSlot::Color("bloom_result".into())));
+}
+
+#[test]
+fn bloom_id_name_and_config_are_stable() {
+    let feature = BloomFeature::new();
+    assert_eq!(feature.id(), "acacia::bloom");
+    assert_eq!(feature.name(), "Bloom");
+    assert!(!feature.description().is_empty());
+    assert!(feature.config().enabled);
+    assert_eq!(feature.config().max_iterations, 4);
+}
+
+#[test]
+fn bloom_settings_are_bounded() {
+    let settings = BloomSettings::from_config(BloomConfig {
+        threshold: -1.0,
+        intensity: -2.0,
+        scatter: 2.0,
+        max_iterations: 64,
+        ..Default::default()
+    });
+    assert_eq!(settings.threshold, 0.0);
+    assert_eq!(settings.intensity, 0.0);
+    assert_eq!(settings.scatter, 1.0);
+    assert_eq!(settings.blur_radius, MAX_BLUR_RADIUS);
+}
+
+#[test]
+fn disabled_bloom_is_inactive() {
+    let feature = BloomFeature::with_config(BloomConfig {
+        enabled: false,
+        ..Default::default()
+    });
+    assert!(!feature.is_active());
+}
+
+#[test]
+fn bloom_builds_expected_pass_names() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    let world = World::new();
+
+    graph.add_pass("lighting", |b| {
+        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+    });
+    BloomFeature::new().build(&mut graph, &world);
+
+    let names = acacia_render::debug::pass_names(&graph);
+    assert!(names.contains(&"bloom_prefilter"));
+    assert!(names.contains(&"bloom_blur"));
+    assert!(names.contains(&"bloom_combine"));
+    assert!(!names.contains(&"bloom_resolve"));
+}
+
+#[test]
+fn bloom_passes_survive_when_hdr_is_consumed() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    let world = World::new();
+
+    graph.add_pass("lighting", |b| {
+        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+    });
+    BloomFeature::new().build(&mut graph, &world);
+    graph.add_pass("tonemap", |b| {
+        b.read("bloomed_hdr");
+        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+    });
+    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.add_pass("composite", |b| {
+        b.read("ldr");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+
+    let compiled = graph.compile().expect("graph should compile");
+    let names = compiled_pass_names(&graph, &compiled);
+    let prefilter = names
+        .iter()
+        .position(|&name| name == "bloom_prefilter")
+        .unwrap();
+    let blur = names.iter().position(|&name| name == "bloom_blur").unwrap();
+    let combine = names
+        .iter()
+        .position(|&name| name == "bloom_combine")
+        .unwrap();
+    let tonemap = names.iter().position(|&name| name == "tonemap").unwrap();
+
+    assert!(prefilter < blur);
+    assert!(blur < combine);
+    assert!(combine < tonemap);
+}
+
+#[test]
+fn bloom_gpu_param_layouts_are_uniform_aligned() {
+    assert_eq!(std::mem::size_of::<BloomPrefilterParamsGpu>(), 16);
+    assert_eq!(std::mem::size_of::<BloomBlurParamsGpu>(), 16);
+    assert_eq!(std::mem::size_of::<BloomCombineParamsGpu>(), 16);
+}

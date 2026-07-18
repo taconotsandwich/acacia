@@ -1,0 +1,436 @@
+use super::*;
+use crate::config::InputConfig;
+use crate::types::{custom_value_type_id, ActionValueType};
+
+#[test]
+fn null_provider_poll_returns_empty() {
+    let mut provider = NullProvider;
+    let mut events: Vec<RawInputEvent> = Vec::new();
+    provider.poll(&mut events);
+    assert!(events.is_empty());
+}
+
+#[test]
+fn null_provider_devices_returns_empty() {
+    let provider = NullProvider;
+    assert!(provider.devices().is_empty());
+}
+
+#[test]
+fn mock_provider_enqueue_and_poll_drains() {
+    let mut provider = MockProvider::new();
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(0),
+        control_path: "Keyboard/Space".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(0),
+        control_path: "Keyboard/Enter".to_string(),
+        value: ActionValue::Bool(false),
+    });
+
+    let mut events: Vec<RawInputEvent> = Vec::new();
+    provider.poll(&mut events);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].control_path, "Keyboard/Space");
+    assert_eq!(events[1].control_path, "Keyboard/Enter");
+
+    let mut second_drain: Vec<RawInputEvent> = Vec::new();
+    provider.poll(&mut second_drain);
+    assert!(second_drain.is_empty());
+}
+
+#[test]
+fn mock_provider_poll_appends_to_existing_vec() {
+    let mut provider = MockProvider::new();
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(0),
+        control_path: "Keyboard/Space".to_string(),
+        value: ActionValue::Bool(true),
+    });
+
+    let mut events: Vec<RawInputEvent> = vec![RawInputEvent {
+        device_id: DeviceId(1),
+        control_path: "Mouse/LeftButton".to_string(),
+        value: ActionValue::Bool(false),
+    }];
+    provider.poll(&mut events);
+    assert_eq!(events.len(), 2);
+}
+
+#[test]
+fn mock_provider_with_keyboard_and_mouse_has_two_devices() {
+    let provider = MockProvider::with_keyboard_and_mouse();
+    let devices = provider.devices();
+    assert_eq!(devices.len(), 2);
+}
+
+#[test]
+fn mock_provider_with_keyboard_and_mouse_keyboard_device() {
+    let provider = MockProvider::with_keyboard_and_mouse();
+    let keyboard = &provider.devices()[0];
+    assert_eq!(keyboard.id, DeviceId(0));
+    assert_eq!(keyboard.device_type, "Keyboard");
+    assert!(!keyboard.controls.is_empty());
+}
+
+#[test]
+fn mock_provider_with_keyboard_and_mouse_mouse_device() {
+    let provider = MockProvider::with_keyboard_and_mouse();
+    let mouse = &provider.devices()[1];
+    assert_eq!(mouse.id, DeviceId(1));
+    assert_eq!(mouse.device_type, "Mouse");
+    assert!(!mouse.controls.is_empty());
+}
+
+#[test]
+fn mock_provider_haptics_are_noops() {
+    let mut provider = MockProvider::new();
+    provider.set_haptics(DeviceId(0), 0.5, 0.8, 1.0);
+    provider.stop_haptics(DeviceId(0));
+}
+
+#[test]
+fn registry_skips_device_refresh_when_descriptors_are_unchanged() {
+    let mut registry = InputProviderRegistry::new();
+    registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
+    let cached_ptr = registry.devices.as_ptr();
+    let cached_capacity = registry.devices.capacity();
+
+    assert!(!registry.refresh_devices());
+
+    assert_eq!(registry.devices.as_ptr(), cached_ptr);
+    assert_eq!(registry.devices.capacity(), cached_capacity);
+    assert_eq!(registry.devices.len(), 2);
+}
+
+struct ChangingDeviceProvider {
+    devices: Vec<DeviceInfo>,
+    changed: bool,
+}
+
+impl ChangingDeviceProvider {
+    fn new() -> Self {
+        Self {
+            devices: vec![DeviceInfo {
+                id: DeviceId(10),
+                device_type: "Keyboard",
+                name: "Keyboard".to_string(),
+                controls: vec![ControlInfo::new("Space", ControlBindingKind::Button)],
+            }],
+            changed: false,
+        }
+    }
+}
+
+impl InputProvider for ChangingDeviceProvider {
+    fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {
+        if self.changed {
+            return;
+        }
+        self.changed = true;
+        self.devices.push(DeviceInfo {
+            id: DeviceId(11),
+            device_type: "Mouse",
+            name: "Mouse".to_string(),
+            controls: vec![ControlInfo::new("LeftButton", ControlBindingKind::Button)],
+        });
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+
+    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+}
+
+#[test]
+fn registry_refreshes_when_provider_descriptors_change() {
+    let mut registry = InputProviderRegistry::new();
+    registry.add(Box::new(ChangingDeviceProvider::new()));
+    assert_eq!(registry.devices().len(), 1);
+
+    let mut events = Vec::new();
+    registry.poll(&mut events);
+
+    assert_eq!(registry.devices().len(), 2);
+    assert_eq!(registry.devices()[1].device_type, "Mouse");
+}
+
+#[test]
+fn mock_provider_conforms_to_descriptor_contract() {
+    conformance::assert_provider_descriptors(
+        &MockProvider::with_keyboard_and_mouse(),
+        &[
+            conformance::ExpectedDevice {
+                id: DeviceId(0),
+                device_type: "Keyboard",
+                controls: vec![
+                    conformance::ExpectedControl::new("Space", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("Enter", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("Escape", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("W", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("A", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("S", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("D", ControlBindingKind::Button),
+                ],
+            },
+            conformance::ExpectedDevice {
+                id: DeviceId(1),
+                device_type: "Mouse",
+                controls: vec![
+                    conformance::ExpectedControl::new("LeftButton", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("RightButton", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("MiddleButton", ControlBindingKind::Button),
+                    conformance::ExpectedControl::new("Delta", ControlBindingKind::Vector2),
+                    conformance::ExpectedControl::new("ScrollDelta", ControlBindingKind::Vector2),
+                ],
+            },
+        ],
+        &[conformance::ExpectedScheme {
+            name: "KeyboardMouse",
+            devices: vec!["Keyboard", "Mouse"],
+        }],
+    );
+}
+
+#[test]
+fn mock_provider_polled_events_match_declared_controls() {
+    let mut provider = MockProvider::with_keyboard_and_mouse();
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(0),
+        control_path: "Keyboard/Space".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(1),
+        control_path: "Mouse/Delta".to_string(),
+        value: ActionValue::Vector2([2.0, -1.0]),
+    });
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(1),
+        control_path: "Mouse/ScrollDelta".to_string(),
+        value: ActionValue::Vector2([0.0, 1.0]),
+    });
+
+    let devices = provider.devices().to_vec();
+    let mut events = Vec::new();
+    provider.poll(&mut events);
+
+    conformance::assert_events_match_descriptors(&devices, &events, None);
+}
+
+#[test]
+fn custom_provider_event_conformance_checks_schema_hash_and_size() {
+    let config = InputConfig::from_toml(
+        r#"
+[input]
+
+[valueTypes.HandJoint]
+fields = [
+  { name = "Tracked", type = "Button" },
+  { name = "Pressure", type = "Axis" },
+]
+actuation = { field = "Tracked", equals = true }
+"#,
+    )
+    .unwrap();
+    let mut interner = crate::control_path::ControlPathInterner::new();
+    let (action_maps, _, _) = config.build(&mut interner).unwrap();
+    let type_id = custom_value_type_id("HandJoint");
+    let schema_hash = action_maps.custom_value_schema_hash(type_id);
+    let devices = vec![DeviceInfo {
+        id: DeviceId(7),
+        device_type: "XRController",
+        name: "XR Left".to_string(),
+        controls: vec![ControlInfo::typed(
+            "Left/Joint",
+            ControlBindingKind::None,
+            ActionValueType::Custom("HandJoint".to_string()),
+        )],
+    }];
+    let provider = MockProvider::with_devices(devices.clone());
+    conformance::assert_provider_descriptors(
+        &provider,
+        &[conformance::ExpectedDevice {
+            id: DeviceId(7),
+            device_type: "XRController",
+            controls: vec![conformance::ExpectedControl::typed(
+                "Left/Joint",
+                ControlBindingKind::None,
+                ActionValueType::Custom("HandJoint".to_string()),
+            )],
+        }],
+        &[conformance::ExpectedScheme {
+            name: "XR",
+            devices: vec!["XRController"],
+        }],
+    );
+    let valid = [RawInputEvent {
+        device_id: DeviceId(7),
+        control_path: "XRController/Left/Joint".to_string(),
+        value: ActionValue::custom(type_id, schema_hash, [1, 0, 0, 0, 0]),
+    }];
+    conformance::assert_events_match_descriptors(&devices, &valid, Some(&action_maps));
+
+    let invalid = [RawInputEvent {
+        device_id: DeviceId(7),
+        control_path: "XRController/Left/Joint".to_string(),
+        value: ActionValue::custom(type_id, schema_hash, [1, 0, 0, 0]),
+    }];
+    let errors = conformance::event_errors(&devices, &invalid, Some(&action_maps));
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].contains("does not match declared value type"));
+}
+
+#[test]
+fn custom_provider_actuation_modes_are_conformance_checked() {
+    let config = InputConfig::from_toml(
+        r#"
+[input]
+
+[valueTypes.Marker]
+actuation = "presence"
+
+[valueTypes.Disabled]
+actuation = "none"
+
+[valueTypes.Tracked]
+fields = [{ name = "Tracked", type = "Button" }]
+actuation = { field = "Tracked", equals = true }
+
+[valueTypes.Grip]
+fields = [{ name = "Pressure", type = "Axis" }]
+actuation = { field = "Pressure", mode = "threshold", threshold = 0.5 }
+
+[valueTypes.Velocity]
+fields = [{ name = "Value", type = "Vector3" }]
+actuation = { field = "Value", mode = "non_default" }
+"#,
+    )
+    .unwrap();
+    let mut interner = crate::control_path::ControlPathInterner::new();
+    let (action_maps, _, _) = config.build(&mut interner).unwrap();
+
+    let marker = action_maps
+        .custom_value_schema(custom_value_type_id("Marker"))
+        .unwrap();
+    assert!(marker.value([]).as_bool());
+    assert_eq!(marker.value([]).as_f32(), 1.0);
+
+    let disabled = action_maps
+        .custom_value_schema(custom_value_type_id("Disabled"))
+        .unwrap();
+    assert!(!disabled.value([]).as_bool());
+    assert_eq!(disabled.value([]).as_f32(), 0.0);
+
+    let tracked = action_maps
+        .custom_value_schema(custom_value_type_id("Tracked"))
+        .unwrap();
+    assert!(tracked.value([1]).as_bool());
+    assert!(!tracked.value([0]).as_bool());
+
+    let grip = action_maps
+        .custom_value_schema(custom_value_type_id("Grip"))
+        .unwrap();
+    assert!(!grip.value(0.49f32.to_le_bytes()).as_bool());
+    assert!(grip.value(0.5f32.to_le_bytes()).as_bool());
+    assert_eq!(grip.value(0.75f32.to_le_bytes()).as_f32(), 0.75);
+
+    let velocity = action_maps
+        .custom_value_schema(custom_value_type_id("Velocity"))
+        .unwrap();
+    let mut payload = Vec::new();
+    for value in [0.0f32, 0.0, 0.0] {
+        payload.extend_from_slice(&value.to_le_bytes());
+    }
+    assert!(!velocity.value(payload.clone()).as_bool());
+    payload.clear();
+    for value in [1.0f32, 0.0, 0.0] {
+        payload.extend_from_slice(&value.to_le_bytes());
+    }
+    assert!(velocity.value(payload).as_bool());
+}
+
+#[test]
+fn descriptor_conformance_reports_duplicate_controls_deterministically() {
+    let devices = vec![DeviceInfo {
+        id: DeviceId(3),
+        device_type: "Keyboard",
+        name: "Keyboard".to_string(),
+        controls: vec![
+            ControlInfo::new("Space", ControlBindingKind::Button),
+            ControlInfo::new("Space", ControlBindingKind::Button),
+        ],
+    }];
+
+    let errors = conformance::descriptor_errors(&devices, &[], &[]);
+    assert_eq!(
+        errors,
+        vec!["duplicate control path for device 3: Keyboard/Space".to_string()]
+    );
+}
+
+#[test]
+fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
+    let devices = vec![DeviceInfo {
+        id: DeviceId(4),
+        device_type: "",
+        name: "Broken".to_string(),
+        controls: vec![ControlInfo::new("Left//Trigger", ControlBindingKind::Axis)],
+    }];
+
+    let errors = conformance::descriptor_errors(
+        &devices,
+        &[],
+        &[conformance::ExpectedScheme {
+            name: "XR",
+            devices: vec!["XRController"],
+        }],
+    );
+
+    assert_eq!(
+        errors,
+        vec![
+            "invalid device type for device 4: ''".to_string(),
+            "invalid control name for device 4: 'Left//Trigger'".to_string(),
+            "scheme 'XR' references provider device type 'XRController' that is not declared"
+                .to_string(),
+        ]
+    );
+}
+
+#[test]
+fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
+    let devices = vec![DeviceInfo {
+        id: DeviceId(1),
+        device_type: "Mouse",
+        name: "Mouse".to_string(),
+        controls: vec![ControlInfo::new("Delta", ControlBindingKind::Vector2)],
+    }];
+    let events = vec![
+        RawInputEvent {
+            device_id: DeviceId(1),
+            control_path: "Mouse/Delta".to_string(),
+            value: ActionValue::Axis(1.0),
+        },
+        RawInputEvent {
+            device_id: DeviceId(1),
+            control_path: "Mouse/Wheel".to_string(),
+            value: ActionValue::Vector2([0.0, 1.0]),
+        },
+    ];
+
+    let errors = conformance::event_errors(&devices, &events, None);
+    assert_eq!(
+        errors,
+        vec![
+            "event path 'Mouse/Delta' value Axis(1.0) does not match declared value type Vector2"
+                .to_string(),
+            "event path 'Mouse/Wheel' references undeclared control".to_string(),
+        ]
+    );
+}

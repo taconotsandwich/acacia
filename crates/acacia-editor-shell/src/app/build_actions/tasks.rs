@@ -6,7 +6,7 @@ use acacia_editor::project::BuildCancelHandle;
 use acacia_editor::service::{EditorJobId, EditorRefreshHint, ScriptReloadState};
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::super::build_jobs::BuildScriptsCompletion;
 use super::super::command_helpers::run_command;
@@ -20,7 +20,7 @@ pub(super) fn wire_build_task_actions(
     active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
     build_tx: &std::sync::mpsc::Sender<BuildScriptsCompletion>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_build_scripts({
         let host = Rc::clone(host);

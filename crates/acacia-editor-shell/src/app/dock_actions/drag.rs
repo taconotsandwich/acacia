@@ -17,9 +17,9 @@ pub(super) fn wire_panel_drag_actions(
     dock: &Rc<RefCell<DockState>>,
     host: &Rc<RefCell<EditorHost>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_panel_drag_started({
+    actions.on_panel_drag_started({
         let weak = window.as_weak();
         move |panel| {
             let Some(window) = weak.upgrade() else {
@@ -36,7 +36,7 @@ pub(super) fn wire_panel_drag_actions(
         }
     });
 
-    bridge.on_panel_drag_moved({
+    actions.on_panel_drag_moved({
         let dock = Rc::clone(dock);
         let weak = window.as_weak();
         move |x, y| {
@@ -77,7 +77,7 @@ pub(super) fn wire_panel_drag_actions(
     // path into the one shared reset: without this, a cancelled drag left the
     // avatar/preview overlay painted and every tab tooltip suppressed until the
     // next successful drag cleared them.
-    bridge.on_panel_drag_cancelled({
+    actions.on_panel_drag_cancelled({
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -87,7 +87,7 @@ pub(super) fn wire_panel_drag_actions(
         }
     });
 
-    bridge.on_panel_drag_dropped({
+    actions.on_panel_drag_dropped({
         let dock = Rc::clone(dock);
         let host = Rc::clone(host);
         let weak = window.as_weak();

@@ -10,10 +10,10 @@ use super::super::command_helpers::run_command;
 use super::super::inspector_helpers::reparent_mark_status;
 
 pub(super) fn wire_inspector_reparent_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
     let reparent_source: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
 
-    bridge.on_mark_reparent_source({
+    actions.on_mark_reparent_source({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         let reparent_source = Rc::clone(&reparent_source);
@@ -42,7 +42,7 @@ pub(super) fn wire_inspector_reparent_actions(window: &MainWindow, host: &Rc<Ref
         }
     });
 
-    bridge.on_move_into_selected({
+    actions.on_move_into_selected({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         let reparent_source = Rc::clone(&reparent_source);

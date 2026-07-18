@@ -17,7 +17,7 @@ pub(super) fn wire_asset_browser_actions(
     host: &Rc<RefCell<EditorHost>>,
     project_root: &Rc<PathBuf>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_select_asset({
         let host = Rc::clone(host);

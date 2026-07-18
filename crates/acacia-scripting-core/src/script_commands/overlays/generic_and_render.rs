@@ -1,0 +1,166 @@
+/// Record an arbitrary FFI value into the current script's read-through
+/// overlay. The `key` must be unique for the logical value, for example
+/// `"acacia.collider3d.box"`.
+pub fn overlay_record_value<T: Copy>(entity: Entity, key: &'static str, value: T) {
+    let ptr = &value as *const T as *const u8;
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, size_of::<T>()) }.to_vec();
+    BYTE_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, key), bytes);
+    });
+}
+
+/// Record arbitrary bytes into the current script's read-through overlay.
+pub fn overlay_record_bytes(entity: Entity, key: &'static str, bytes: Vec<u8>) {
+    BYTE_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, key), bytes);
+    });
+}
+
+/// Return an arbitrary FFI value from the current script's read-through
+/// overlay, if present and size-compatible with `T`.
+pub fn overlay_get_value<T: Copy>(entity: Entity, key: &'static str) -> Option<T> {
+    BYTE_OVERLAY.with(|o| {
+        let map = o.borrow();
+        let bytes = map.get(&(entity, key))?;
+        if bytes.len() != size_of::<T>() {
+            return None;
+        }
+
+        let mut value = MaybeUninit::<T>::uninit();
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                value.as_mut_ptr() as *mut u8,
+                bytes.len(),
+            );
+            Some(value.assume_init())
+        }
+    })
+}
+
+/// Return arbitrary bytes from the current script's read-through overlay.
+pub fn overlay_get_bytes(entity: Entity, key: &'static str) -> Option<Vec<u8>> {
+    BYTE_OVERLAY.with(|o| o.borrow().get(&(entity, key)).cloned())
+}
+
+pub fn overlay_record_name(entity: Entity, name: String) {
+    NAME_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, name);
+    });
+}
+
+pub fn overlay_get_name(entity: Entity) -> Option<String> {
+    NAME_OVERLAY.with(|o| o.borrow().get(&entity).cloned())
+}
+
+pub fn overlay_record_active(entity: Entity, active: bool) {
+    ACTIVE_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, active);
+    });
+}
+
+pub fn overlay_get_active(entity: Entity) -> Option<bool> {
+    ACTIVE_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_parent(entity: Entity, parent: Option<Entity>) {
+    PARENT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, parent);
+    });
+}
+
+/// The outer `Option` distinguishes no pending parent write from a pending
+/// "remove parent" write.
+pub fn overlay_get_parent(entity: Entity) -> Option<Option<Entity>> {
+    PARENT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_joint(entity: Entity, joint: FfiJoint) {
+    JOINT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, Some(joint));
+    });
+}
+
+pub fn overlay_record_joint_removed(entity: Entity) {
+    JOINT_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, None);
+    });
+}
+
+/// The outer `Option` distinguishes no pending joint write from a pending
+/// remove.
+pub fn overlay_get_joint(entity: Entity) -> Option<Option<FfiJoint>> {
+    JOINT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_mesh_renderer(
+    entity: Entity,
+    material: [u8; 16],
+    sort_order: u16,
+    enabled: u8,
+    sort_layer: u8,
+    casts_shadows: u8,
+) {
+    MESH_RENDERER_OVERLAY.with(|o| {
+        let mut map = o.borrow_mut();
+        let entry = map.entry(entity).or_default();
+        entry.material = Some(material);
+        entry.sort_order = Some(sort_order);
+        entry.enabled = Some(enabled);
+        entry.sort_layer = Some(sort_layer);
+        entry.casts_shadows = Some(casts_shadows);
+    });
+}
+
+pub fn overlay_record_mesh_renderer_color(entity: Entity, color: [f32; 4]) {
+    MESH_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().color = Some(color);
+    });
+}
+
+pub fn overlay_get_mesh_renderer(entity: Entity) -> Option<PendingMeshRenderer> {
+    MESH_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_decal(entity: Entity, decal: PendingDecal) {
+    DECAL_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, decal);
+    });
+}
+
+pub fn overlay_get_decal(entity: Entity) -> Option<PendingDecal> {
+    DECAL_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_billboard_renderer(entity: Entity, renderer: PendingBillboardRenderer) {
+    BILLBOARD_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, renderer);
+    });
+}
+
+pub fn overlay_get_billboard_renderer(entity: Entity) -> Option<PendingBillboardRenderer> {
+    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_mesh_filter(entity: Entity, mesh: [u8; 16]) {
+    MESH_FILTER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, mesh);
+    });
+}
+
+pub fn overlay_get_mesh_filter(entity: Entity) -> Option<[u8; 16]> {
+    MESH_FILTER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32) {
+    BLEND_SHAPE_OVERLAY.with(|o| {
+        o.borrow_mut()
+            .entry(entity)
+            .or_default()
+            .insert(name.to_string(), weight);
+    });
+}
+
+pub fn overlay_get_blend_shape_weight(entity: Entity, name: &str) -> Option<f32> {
+    BLEND_SHAPE_OVERLAY.with(|o| o.borrow().get(&entity).and_then(|m| m.get(name).copied()))
+}

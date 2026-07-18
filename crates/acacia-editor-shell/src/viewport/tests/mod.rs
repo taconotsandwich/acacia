@@ -1,0 +1,111 @@
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::gizmo_2d::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
+#[cfg(all(
+    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-ui"
+))]
+use super::picking2d_geometry::canvas2d_world_hit;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::picking2d_geometry::{sprite_world_hit, world_to_cell};
+use super::*;
+use acacia_core::AssetId;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::{AssetEvent, Handle};
+use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_mesh::{cube_mesh, encode_mesh, plane_mesh, sphere_mesh, LodLevel, Mesh};
+use acacia_node::{NodeData, NodeFile, NodeHeader};
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render::light::{DirectionalLight, PointLight};
+use glam::{Quat, Vec3};
+use uuid::Uuid;
+
+use super::grid::{
+    build_grid_mesh, EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER, EDITOR_GRID_HALF_EXTENT,
+    EDITOR_GRID_LINE_COUNT, EDITOR_GRID_LINE_THICKNESS, EDITOR_GRID_MINOR_COLOR,
+    EDITOR_GRID_X_AXIS_COLOR, EDITOR_GRID_Z_AXIS_COLOR,
+};
+
+fn at(position: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    }
+}
+
+fn test_world(nodes: Vec<NodeData>) -> NodeFile {
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "World".to_string(),
+            format_version: 1,
+            settings: Default::default(),
+        },
+        nodes,
+    }
+}
+
+fn node_2d(id: Uuid, position: [f32; 2]) -> NodeData {
+    NodeData {
+        id,
+        name: "Node2D".to_string(),
+        order: 0,
+        parent: None,
+        dimension: Some("2d".to_string()),
+        transform_3d: None,
+        transform_2d: Some(Transform2DData {
+            position,
+            rotation: 0.0,
+            scale: [1.0, 1.0],
+        }),
+        components: toml::Table::new(),
+        scripts: toml::Table::new(),
+        refs: Default::default(),
+        instance: None,
+        overrides: None,
+    }
+}
+
+fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
+    NodeData {
+        id,
+        name: "Node3D".to_string(),
+        order: 0,
+        parent: None,
+        dimension: Some("3d".to_string()),
+        transform_3d: Some(Transform3DData {
+            position,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0, 1.0, 1.0],
+        }),
+        transform_2d: None,
+        components: toml::Table::new(),
+        scripts: toml::Table::new(),
+        refs: Default::default(),
+        instance: None,
+        overrides: None,
+    }
+}
+
+mod asset_hydration;
+mod canvas_picking;
+mod cell_geometry;
+mod display_and_camera;
+mod gizmo;
+mod navigation_and_guides;
+mod runtime_transforms;
+mod runtime_ui;
+mod sprite_picking;
+mod tile_picking;
+mod ui_selection;
+
+use canvas_picking::world_to_pixel;
+use gizmo::node_at;
+use runtime_ui::{
+    drive_preview_ui_systems, loaded_atlas_2d, loaded_sprite_2d, loaded_tileset_2d,
+    loaded_ui_document, preview_canvas_state, preview_dom_index, preview_normalized_center,
+    screen_camera_canvas, screen_space_canvas, spawn_sprite_node, unloaded_sprite_2d,
+    world_space_canvas, PREVIEW_PICK_FIXTURE,
+};

@@ -12,7 +12,6 @@ use acacia_build::{
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
-use acacia_cli::migrate::cmd_migrate_rename_materials;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 #[cfg(feature = "editor")]
@@ -124,7 +123,7 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        #[arg(long, default_value = "default", help = template_help())]
+        #[arg(long, default_value = "3d-minimal", help = template_help())]
         template: String,
 
         /// Skip the `git init` step the scaffold runs by default.
@@ -146,15 +145,6 @@ enum Commands {
         /// Path label for diagnostics.
         #[arg(long)]
         path_label: Option<String>,
-    },
-
-    /// Rewrite legacy material/morph asset files into the `.acaciadata`
-    /// envelope with the appropriate `type = "..."` header. Walks
-    /// `<project>/assets/` recursively. Idempotent.
-    MigrateRenameMaterials {
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
     },
 
     /// Import an external model file (.fbx, .gltf, .glb, .obj) into this
@@ -210,7 +200,7 @@ fn template_help() -> String {
                 .join(", ")
         })
         .unwrap_or_else(|_| "unavailable".to_string());
-    format!("Project template id, or 'default'. Valid template ids: {live_ids}.")
+    format!("Exact project template id. Valid template ids: {live_ids}.")
 }
 
 #[derive(Subcommand)]
@@ -463,8 +453,6 @@ fn main() {
             path_label,
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
-        Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
-
         #[cfg(feature = "import")]
         Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
 
@@ -526,130 +514,4 @@ fn main() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn package_override_path_subcommand_parses() {
-        let cli = Cli::try_parse_from(["acacia", "pkg", "override-path", "--create"])
-            .expect("package override path should parse");
-        assert!(matches!(
-            cli.command,
-            Commands::Pkg {
-                action: PkgAction::OverridePath { create: true, .. }
-            }
-        ));
-    }
-
-    #[cfg(feature = "import")]
-    #[test]
-    fn import_model_subcommand_parses() {
-        let cli = Cli::try_parse_from(["acacia", "import-model", "model.fbx"])
-            .expect("import-model should parse");
-        assert!(matches!(cli.command, Commands::ImportModel { .. }));
-    }
-
-    #[cfg(feature = "import")]
-    #[test]
-    fn import_fbx_subcommand_is_gone() {
-        // The old `import-fbx` name was folded into `import-model` (no alias), so
-        // it must no longer parse as a known subcommand.
-        assert!(Cli::try_parse_from(["acacia", "import-fbx", "model.fbx"]).is_err());
-    }
-
-    #[test]
-    #[cfg(all(feature = "build", feature = "run"))]
-    fn build_server_flag_replaces_headless_flag() {
-        let cli = Cli::try_parse_from(["acacia", "build", "--server"]).unwrap();
-        match cli.command {
-            Commands::Build { server, .. } => assert!(server),
-            _ => panic!("expected build command"),
-        }
-
-        assert!(Cli::try_parse_from(["acacia", "build", "--headless"]).is_err());
-    }
-
-    #[test]
-    #[cfg(all(feature = "build", feature = "run"))]
-    fn run_keeps_client_default_and_accepts_server_mode() {
-        let cli = Cli::try_parse_from(["acacia", "run"]).unwrap();
-        match cli.command {
-            Commands::Run { target, server, .. } => {
-                assert_eq!(target, None);
-                assert!(!server);
-            }
-            _ => panic!("expected run command"),
-        }
-
-        let cli = Cli::try_parse_from(["acacia", "run", "--server"]).unwrap();
-        match cli.command {
-            Commands::Run { target, server, .. } => {
-                assert_eq!(target, None);
-                assert!(server);
-            }
-            _ => panic!("expected run command"),
-        }
-    }
-
-    #[test]
-    #[cfg(all(feature = "build", feature = "run"))]
-    fn default_server_target_requires_the_host_architecture() {
-        let os_target = TargetPlatform::detect_host();
-        let resolved = default_server_target();
-        if os_target.is_native_host() {
-            assert_eq!(resolved.unwrap(), os_target);
-        } else {
-            let error = resolved.unwrap_err().to_string();
-            assert!(error.contains(os_target.architecture()));
-            assert!(error.contains(std::env::consts::ARCH));
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "build")]
-    fn build_defaults_to_no_managed_mode_override() {
-        let cli = Cli::try_parse_from(["acacia", "build"]).unwrap();
-        match cli.command {
-            Commands::Build { managed_mode, .. } => assert_eq!(managed_mode, None),
-            _ => panic!("expected build command"),
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "build")]
-    fn build_accepts_managed_mode_flag() {
-        for value in ["coreclr", "nativeaot"] {
-            let cli = Cli::try_parse_from(["acacia", "build", "--managed-mode", value]).unwrap();
-            match cli.command {
-                Commands::Build { managed_mode, .. } => {
-                    assert_eq!(managed_mode.as_deref(), Some(value))
-                }
-                _ => panic!("expected build command"),
-            }
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "build")]
-    fn build_managed_mode_help_names_both_runtimes() {
-        use clap::CommandFactory;
-        let command = Cli::command();
-        let build = command
-            .get_subcommands()
-            .find(|sub| sub.get_name() == "build")
-            .expect("build subcommand exists");
-        let arg = build
-            .get_arguments()
-            .find(|arg| arg.get_id() == "managed_mode")
-            .expect("build has a --managed-mode argument");
-        let help = arg
-            .get_help()
-            .map(|help| help.to_string())
-            .unwrap_or_default();
-        assert!(help.contains("coreclr"), "help should name coreclr: {help}");
-        assert!(
-            help.contains("nativeaot"),
-            "help should name nativeaot: {help}"
-        );
-    }
-}
+mod tests;

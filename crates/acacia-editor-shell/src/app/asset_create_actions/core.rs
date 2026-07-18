@@ -14,7 +14,7 @@ use super::super::command_helpers::{
 use super::super::project_paths::{unique_asset_stem, unique_folder_name};
 
 pub(super) fn wire_core_asset_create_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_folder({
         let host = Rc::clone(host);

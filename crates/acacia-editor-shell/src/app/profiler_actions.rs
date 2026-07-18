@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use crate::viewport_contract::ViewportRenderer;
 
@@ -14,7 +14,7 @@ pub(super) fn wire_profiler_actions(
     profiler_ui: &Rc<RefCell<ProfilerUiState>>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     // Pin the detail view to the clicked frame and stop following live.
     bridge.on_select_frame({

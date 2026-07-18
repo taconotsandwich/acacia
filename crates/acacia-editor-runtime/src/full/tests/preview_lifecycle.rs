@@ -1,0 +1,63 @@
+use super::*;
+
+#[test]
+fn unresolved_renderers_get_preview_placeholder_geometry() {
+    let mut app = RuntimePlayBackend::build_render_app();
+    let entity = app.world.spawn();
+    let material = MaterialId(AssetId::new());
+    app.world.add_component(
+        entity,
+        MeshRenderer {
+            material,
+            ..Default::default()
+        },
+    );
+
+    super::render_preview::inject_placeholder_geometry(&mut app.world);
+
+    let filter = app
+        .world
+        .get_component::<MeshFilter>(entity)
+        .expect("placeholder mesh filter should be added");
+    assert!(filter.mesh.get().is_some());
+    let store = app
+        .world
+        .get_resource::<MaterialStore>()
+        .expect("render app should register a material store");
+    assert!(store.contains(material));
+}
+
+#[test]
+fn double_enter_and_inactive_calls_error() {
+    let world = falling_body_world(5.0);
+    let mut backend = RuntimePlayBackend::new();
+
+    // step/snapshot before enter are errors.
+    assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
+    assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
+
+    backend.enter(&world, Path::new(".")).unwrap();
+    assert!(matches!(
+        backend.enter(&world, Path::new(".")),
+        Err(PlayError::AlreadyActive)
+    ));
+
+    let shutdown_calls = Arc::new(AtomicUsize::new(0));
+    {
+        let shutdown_calls = shutdown_calls.clone();
+        backend
+            .session
+            .as_mut()
+            .expect("session remains active")
+            .app
+            .add_shutdown_hook("double-exit-test-counter", move |_| {
+                shutdown_calls.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            });
+    }
+    backend.exit().unwrap();
+    backend.exit().unwrap();
+    assert!(!backend.is_active());
+    assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
+    assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
+}

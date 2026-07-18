@@ -10,7 +10,7 @@ use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
 use crate::viewport_contract::ViewportRenderer;
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::super::build_jobs::BuildScriptsCompletion;
 use super::super::console::{push_console_error, push_console_info};
@@ -36,7 +36,7 @@ pub(super) fn wire_play_session_actions(
     pending_play_after_build: &Rc<RefCell<Option<EditorJobId>>>,
     build_tx: &std::sync::mpsc::Sender<BuildScriptsCompletion>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_enter_play({
         let host = Rc::clone(host);

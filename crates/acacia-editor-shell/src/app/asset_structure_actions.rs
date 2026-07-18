@@ -20,8 +20,9 @@ pub(super) fn wire_asset_structure_actions(
     asset_preview_frame_requests: &Rc<RefCell<u8>>,
 ) {
     let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_asset_structure_filter_changed({
+    actions.on_asset_structure_filter_changed({
         let host = Rc::clone(host);
         let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
         let weak = window.as_weak();
@@ -38,7 +39,7 @@ pub(super) fn wire_asset_structure_actions(
         }
     });
 
-    bridge.on_toggle_asset_structure_expand({
+    actions.on_toggle_asset_structure_expand({
         let host = Rc::clone(host);
         let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
         let weak = window.as_weak();
@@ -61,7 +62,7 @@ pub(super) fn wire_asset_structure_actions(
         }
     });
 
-    bridge.on_select_asset_structure_row({
+    actions.on_select_asset_structure_row({
         let host = Rc::clone(host);
         let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
         let weak = window.as_weak();

@@ -21,14 +21,14 @@ pub(super) fn wire_project_file_actions(
     project_root: &Rc<PathBuf>,
     launcher: &Rc<LauncherService>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
     // File > Open Project. Picks a directory, validates+records it through the
     // launcher, then opens it in a NEW editor window (the shell is structurally
     // single-project, so this window stays open -- there is no save prompt, the
     // current document is untouched). A non-project pick is reported via a native
     // info dialog. Refreshes the Recent Projects rows on success.
-    bridge.on_file_open_project({
+    actions.on_file_open_project({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         let launcher = Rc::clone(launcher);
@@ -87,7 +87,7 @@ pub(super) fn wire_project_file_actions(
     // to the folder containing the current project (so a sibling project lands
     // next to it) and clears the name / error / template back to defaults, then
     // raises the dialog. The actual scaffolding happens on Confirm.
-    bridge.on_file_new_project({
+    actions.on_file_new_project({
         let weak = window.as_weak();
         let project_root = Rc::clone(project_root);
         move || {
@@ -111,7 +111,7 @@ pub(super) fn wire_project_file_actions(
     // parent location and writes the pick back into the dialog field. The dialog
     // is a root overlay (not a PopupWindow), so the native picker stealing focus
     // does not close it. A cancelled pick leaves the field untouched.
-    bridge.on_new_project_browse_location({
+    actions.on_new_project_browse_location({
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -131,7 +131,7 @@ pub(super) fn wire_project_file_actions(
     });
 
     // Cancel: dismiss the dialog without scaffolding.
-    bridge.on_new_project_cancel({
+    actions.on_new_project_cancel({
         let weak = window.as_weak();
         move || {
             if let Some(window) = weak.upgrade() {
@@ -147,7 +147,7 @@ pub(super) fn wire_project_file_actions(
     // thread), record it in recents, then open it in a new editor process exactly
     // like Open Project. A validation or scaffold failure sets the inline error
     // text and leaves the dialog open so the user can correct it.
-    bridge.on_new_project_confirm({
+    actions.on_new_project_confirm({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         let launcher = Rc::clone(launcher);
@@ -222,7 +222,7 @@ pub(super) fn wire_project_file_actions(
     // entry can go stale if the project moved); a now-invalid entry is reported
     // and pruned. Re-opening the project already open is a no-op info line.
     // Otherwise records the open and spawns a new editor window like Open Project.
-    bridge.on_file_open_recent_project({
+    actions.on_file_open_recent_project({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         let launcher = Rc::clone(launcher);
@@ -298,7 +298,7 @@ pub(super) fn wire_project_file_actions(
 
     // File > Clear Recent Projects. Empties the persisted list and refreshes the
     // menu rows.
-    bridge.on_file_clear_recent_projects({
+    actions.on_file_clear_recent_projects({
         let weak = window.as_weak();
         let launcher = Rc::clone(launcher);
         move || {

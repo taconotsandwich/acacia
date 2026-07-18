@@ -10,7 +10,7 @@ use super::super::command_helpers::run_command;
 use super::super::surface_sync::sync_inspector_surfaces;
 
 pub(super) fn wire_inspector_view_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_set_inspector_locked({
         let host = Rc::clone(host);

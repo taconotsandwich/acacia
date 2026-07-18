@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetRegistryError, ImportContext, ImportOutput};
 
 use crate::compression::{format_for_profile, resolve_texture_format, InputColorSpace};
-use crate::profile::TextureFormatOverride;
 use crate::sprite_settings::SpriteImportSettings;
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{
     emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
 };
+use acacia_asset::profile::TextureFormatOverride;
 
 use super::tile_layers::TilesetInfo;
 

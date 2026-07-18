@@ -10,7 +10,7 @@ use super::super::command_helpers::{asset_id_for_path, reveal_created_asset, run
 use super::super::project_paths::unique_asset_stem;
 
 pub(super) fn wire_timeline_create_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_timeline({
         let host = Rc::clone(host);

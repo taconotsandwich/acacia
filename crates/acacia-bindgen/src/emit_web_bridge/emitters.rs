@@ -30,7 +30,10 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
         emit_function_spec_js(model, func, &mut out);
     }
     out.push_str("};\n\n");
-    out.push_str(WEB_BRIDGE_JS_RUNTIME);
+    out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
+        "__ACACIA_MANAGED_ABI_V1__",
+        &crate::WEB_MANAGED_ABI_V1.to_string(),
+    ));
     out
 }
 

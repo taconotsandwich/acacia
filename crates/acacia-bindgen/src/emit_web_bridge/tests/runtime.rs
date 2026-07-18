@@ -201,7 +201,7 @@ const module = {
   _free(_ptr) {},
 };
 const managed = {
-  BrowserManagedVersion() { return 5; },
+  BrowserManagedVersion() { return 1; },
   BrowserInitializeForAcaciaHost() { return 0; },
   BrowserDispatchPacket(ptr, len) {
     calls++;
@@ -244,7 +244,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
     }
 
     #[test]
-    fn js_managed_contract_is_v5_without_direct_reverse_exports() {
+    fn js_managed_contract_uses_v1_abi_without_direct_reverse_exports() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -255,7 +255,10 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         .unwrap();
 
         let content = emit_web_bridge_js(&model);
-        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 5;"));
+        assert!(content.contains(&format!(
+            "const ACACIA_MANAGED_ABI_V1 = {};",
+            crate::WEB_MANAGED_ABI_V1
+        )));
         assert!(content.contains("this.exports.BrowserManagedVersion()"));
         assert!(content.contains("\"BrowserManagedVersion\""));
         assert!(content.contains("globalThis.__acaciaManagedDispatchPacket"));
@@ -295,7 +298,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         ] {
             assert!(
                 !content.contains(removed),
-                "managed ABI v5 must not contain direct reverse-dispatch symbol {removed}"
+                "managed ABI v1 must not contain direct reverse-dispatch symbol {removed}"
             );
         }
     }
@@ -328,7 +331,7 @@ const module = {
 const responsePtr = 4096;
 const response = Uint8Array.of(9, 8, 7, 6);
 const managed = {
-  BrowserManagedVersion() { return 5; },
+  BrowserManagedVersion() { return 1; },
   BrowserInitializeForAcaciaHost() { return 0; },
   BrowserDispatchPacket() { return 0; },
   BrowserPlayEnter(_bufPtr, _bufLen, outPtrPtr, outLenPtr) {

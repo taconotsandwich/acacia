@@ -1,6 +1,6 @@
 //! Per-draw LOD_CROSSFADE pipeline variant dispatch coverage.
 //!
-//! Commit 2.6 wires the per-entity LOD crossfade flag into the renderer:
+//! The renderer wires the per-entity LOD crossfade flag through two invariants:
 //!
 //! 1. `extract_instance_buffer_system` partitions the CPU-side
 //!    `InstanceBuffer` so every entry with `crossfade_factor == 0.0` comes
@@ -9,7 +9,7 @@
 //!    instances.
 //!
 //! 2. The PBR/Lit/Stylized draw loops pick `pipeline_for(...)` vs the
-//!    `_crossfade` variant per draw based on a new `DrawCommand::crossfade`
+//!    `_crossfade` variant per draw based on `DrawCommand::crossfade`
 //!    flag. When `crossfade_count == 0` only the baseline pipeline is ever
 //!    bound (the common case).
 //!

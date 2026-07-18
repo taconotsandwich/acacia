@@ -1,0 +1,212 @@
+    fn reset_dispatch_state() {
+        clear_world_ptr();
+        exit_deferred();
+        end_script_overlay();
+        let _ = crate::domain_commands::take_domain_commands();
+    }
+
+    fn perspective_camera(fov: f32, priority: i32) -> FfiCamera3D {
+        FfiCamera3D {
+            fov,
+            aspect: 16.0 / 9.0,
+            orthographic_size: 20.0,
+            near: 0.1,
+            far: 1000.0,
+            priority,
+            enabled: 1,
+            projection_type: FfiProjectionType::PERSPECTIVE,
+            ..Default::default()
+        }
+    }
+
+    fn get_cam(entity: FfiEntity) -> FfiCamera3D {
+        let mut out = FfiCamera3D::default();
+        let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
+    /// Read-your-writes: in deferred mode, `acacia_camera3d_set` then
+    /// `acacia_camera3d_get` returns the freshly written value within the same
+    /// overlay scope, while the live world stays untouched.
+    #[test]
+    fn deferred_read_your_writes_fov() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe {
+            acacia_camera3d_set(entity, &perspective_camera(1.2, 1) as *const FfiCamera3D)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_cam(entity).fov, 1.2, "must read its own write");
+
+        // Live component is untouched (write was only deferred + overlaid).
+        let live = world
+            .get_component::<acacia_render::Camera3D>(e)
+            .unwrap()
+            .clone();
+        let live_ffi = FfiCamera3D::from(live);
+        assert_eq!(live_ffi.fov, 0.5, "live world must not be mutated");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Field merge: `acacia_camera3d_set_culling_mask` changes only `culling_mask`
+    /// and carries every other field from live, so a full getter returns the new
+    /// mask while the untouched fields still match the live component.
+    #[test]
+    fn deferred_culling_mask_write_merges_over_live() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(perspective_camera(0.7, 9)).unwrap());
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe { acacia_camera3d_set_culling_mask(entity, 0b1011) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let read = get_cam(entity);
+        assert_eq!(read.culling_mask, 0b1011, "changed field must read through");
+        assert_eq!(read.priority, 9, "untouched priority must match live");
+        assert_eq!(read.enabled, 1, "untouched enabled must match live");
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Cross-script snapshot: script A's pending camera write must NOT leak into
+    /// script B's overlay scope; B sees the start-of-phase snapshot.
+    #[test]
+    fn deferred_cross_script_camera_sees_snapshot() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
+
+        enter_deferred();
+
+        begin_script_overlay();
+        let status = unsafe {
+            acacia_camera3d_set(entity, &perspective_camera(1.4, 1) as *const FfiCamera3D)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_cam(entity).fov, 1.4, "A sees its own write");
+        end_script_overlay();
+
+        begin_script_overlay();
+        assert_eq!(
+            get_cam(entity).fov,
+            0.5,
+            "B must see the start-of-phase snapshot, not A's pending write"
+        );
+        end_script_overlay();
+
+        exit_deferred();
+        let _ = crate::domain_commands::take_domain_commands();
+        clear_world_ptr();
+    }
+
+    /// Cross-phase visibility: a deferred camera write is NOT live during the
+    /// dispatch scope, but after `flush_domain_commands` the live component
+    /// reflects it (the next phase observes the write). The per-script overlay is
+    /// also cleared once the scope ends, so no pending write survives the flush.
+    #[test]
+    fn deferred_camera_write_becomes_live_after_flush() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(perspective_camera(0.5, 1)).unwrap());
+
+        enter_deferred();
+
+        // Dispatch scope: write is deferred + overlaid, not applied to the world.
+        begin_script_overlay();
+        let status = unsafe {
+            acacia_camera3d_set(entity, &perspective_camera(1.3, 1) as *const FfiCamera3D)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        end_script_overlay();
+
+        // Overlay cleared at scope end; live component still at the old value.
+        assert!(
+            acacia_scripting_core::script_commands::overlay_get_camera(e).is_none(),
+            "overlay must be cleared after the script scope"
+        );
+        let before = world
+            .get_component::<acacia_render::Camera3D>(e)
+            .unwrap()
+            .clone();
+        assert_eq!(
+            FfiCamera3D::from(before).fov,
+            0.5,
+            "live world must not be mutated before flush"
+        );
+
+        exit_deferred();
+        crate::domain_commands::flush_domain_commands(&mut world);
+
+        let after = world
+            .get_component::<acacia_render::Camera3D>(e)
+            .unwrap()
+            .clone();
+        assert_eq!(
+            FfiCamera3D::from(after).fov,
+            1.3,
+            "next phase must observe the flushed camera write"
+        );
+
+        clear_world_ptr();
+    }
+
+    /// Non-deferred (editor) path is unchanged: set writes the live world
+    /// immediately and get reflects it without any overlay or deferred command.
+    #[test]
+    fn non_deferred_camera_writes_are_immediate() {
+        reset_dispatch_state();
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = acacia_entity_create();
+        // Deferred is OFF (editor path).
+
+        let status = unsafe {
+            acacia_camera3d_set(entity, &perspective_camera(1.1, 3) as *const FfiCamera3D)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(get_cam(entity).fov, 1.1);
+
+        let live = world
+            .get_component::<acacia_render::Camera3D>(acacia_core::Entity::from(entity))
+            .unwrap()
+            .clone();
+        assert_eq!(
+            FfiCamera3D::from(live).fov,
+            1.1,
+            "live world reflects write immediately"
+        );
+        assert!(
+            crate::domain_commands::take_domain_commands().is_empty(),
+            "immediate path must not defer"
+        );
+
+        clear_world_ptr();
+    }

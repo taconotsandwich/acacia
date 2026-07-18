@@ -1,0 +1,299 @@
+use super::*;
+use crate::loader::ApiModel;
+
+fn test_model() -> ApiModel {
+    ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "Vec3"
+            kind = "struct"
+            fields = [
+                { name = "x", type = "f32" },
+                { name = "y", type = "f32" },
+                { name = "z", type = "f32" },
+            ]
+
+            [[types]]
+            name = "Entity"
+            kind = "struct"
+            fields = [
+                { name = "bits", type = "u64" },
+            ]
+        "#,
+    )
+    .unwrap()
+}
+
+#[test]
+fn snapshot_rust_assertions() {
+    let model = test_model();
+    let output = emit_rust_assertions(&model);
+    insta::assert_snapshot!(output);
+}
+
+#[test]
+fn contains_ffi_prefix() {
+    let model = test_model();
+    let output = emit_rust_assertions(&model);
+    assert!(output.contains("FfiVec3"));
+    assert!(output.contains("FfiEntity"));
+}
+
+#[test]
+fn skips_primitives() {
+    let model = test_model();
+    let output = emit_rust_assertions(&model);
+    assert!(!output.contains("Ffif32"));
+}
+
+#[test]
+fn contains_offset_of() {
+    let model = test_model();
+    let output = emit_rust_assertions(&model);
+    assert!(output.contains("offset_of!(FfiVec3, x) == 0"));
+    assert!(output.contains("offset_of!(FfiVec3, y) == 4"));
+    assert!(output.contains("offset_of!(FfiVec3, z) == 8"));
+    assert!(output.contains("offset_of!(FfiEntity, bits) == 0"));
+}
+
+#[test]
+fn skips_offsets_after_usize() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "usize"
+            kind = "primitive"
+
+            [[types]]
+            name = "WithUsize"
+            kind = "struct"
+            fields = [
+                { name = "a", type = "f32" },
+                { name = "ptr", type = "usize" },
+                { name = "b", type = "f32" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_assertions(&model);
+    assert!(!output.contains("size_of::<FfiWithUsize>"));
+    assert!(output.contains("offset_of!(FfiWithUsize, a) == 0"));
+    assert!(!output.contains("offset_of!(FfiWithUsize, b)"));
+}
+
+#[test]
+fn snapshot_rust_ffi_types() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "BodyType"
+            kind = "enum"
+            repr = "u8"
+            generate_ffi = true
+            variants = ["Dynamic", "Kinematic", "Static"]
+
+            [[types]]
+            name = "BVec3"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "x", type = "u8" },
+                { name = "y", type = "u8" },
+                { name = "z", type = "u8" },
+            ]
+
+            [[types]]
+            name = "Rigidbody3D"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "gravity_scale", type = "f32" },
+                { name = "linear_damping", type = "f32" },
+                { name = "angular_damping", type = "f32" },
+                { name = "mass_override", type = "f32" },
+                { name = "freeze_rotation", type = "BVec3" },
+                { name = "freeze_position", type = "BVec3" },
+                { name = "body_type", type = "BodyType" },
+                { name = "ccd_enabled", type = "u8" },
+                { name = "has_mass_override", type = "u8" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_types(&model);
+    insta::assert_snapshot!(output);
+}
+
+#[test]
+fn generated_ffi_retention_is_package_gated() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "void"
+            kind = "primitive"
+
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_entity_create"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_ui_canvas_add"
+            package = "acacia-ui"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_window_width"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_texture_asset_width"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_rigidbody2d_get"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_particle_emitter_2d_get"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_particle_emitter_get"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_animator2d_play"
+            returns = "StatusCode"
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output.contains("fn acacia_entity_create();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-ui\")]\n        fn acacia_ui_canvas_add();"));
+    assert!(
+        output.contains("#[cfg(feature = \"acacia-window\")]\n        fn acacia_window_width();")
+    );
+    assert!(output
+        .contains("#[cfg(feature = \"acacia-render\")]\n        fn acacia_texture_asset_width();"));
+    assert!(output
+        .contains("#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"));
+    assert!(output.contains(
+        "#[cfg(feature = \"acacia-particles2d\")]\n        fn acacia_particle_emitter_2d_get();"
+    ));
+    assert!(output.contains(
+        "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
+    ));
+    assert!(output.contains(
+            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n        fn acacia_animator2d_play();"
+        ));
+    assert!(output.contains(
+            "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
+        ));
+    assert!(output.contains(
+            "#[cfg(feature = \"acacia-window\")]\n    black_box(acacia_window_width as *const () as usize);"
+        ));
+    assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles2d\")]\n    black_box(acacia_particle_emitter_2d_get as *const () as usize);"
+        ));
+    assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_emitter_get as *const () as usize);"
+        ));
+    assert!(output.contains(
+            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n    black_box(acacia_animator2d_play as *const () as usize);"
+        ));
+}
+
+#[test]
+fn behavior_exports_infer_behavior_package() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "void"
+            kind = "primitive"
+
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_behavior_cancel"
+            returns = "StatusCode"
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output
+        .contains("#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"));
+    assert_eq!(
+        inferred_ffi_package("acacia_behavior_cancel"),
+        Some("acacia-behavior")
+    );
+}
+
+#[test]
+fn actual_physics_layout_assertions_use_aligned_ffi_layout() {
+    let model = ApiModel::load_dir(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("api")
+            .as_path(),
+    )
+    .unwrap();
+    let output = emit_rust_assertions(&model);
+
+    assert!(output.contains("size_of::<FfiPhysicsQueryFfi>() == 16"));
+    assert!(output.contains("offset_of!(FfiPhysicsQueryFfi, ignore_entity) == 8"));
+    assert!(output.contains("size_of::<FfiRaycastHitFfi>() == 40"));
+    assert!(output.contains("offset_of!(FfiRaycastHitFfi, entity) == 32"));
+}
+
+#[test]
+fn no_ffi_types_when_disabled() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "Vec3"
+            kind = "struct"
+            fields = [
+                { name = "x", type = "f32" },
+                { name = "y", type = "f32" },
+                { name = "z", type = "f32" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_types(&model);
+    assert_eq!(
+        output,
+        "// Auto-generated by acacia-bindgen. Do not edit.\n\n"
+    );
+}

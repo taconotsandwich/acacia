@@ -14,3 +14,5 @@ pub mod validate;
 
 pub use loader::{ApiModel, LoadError};
 pub use schema::*;
+
+pub const WEB_MANAGED_ABI_V1: i32 = 1;

@@ -19,8 +19,9 @@ pub(super) fn wire_world_context_actions(
     viewport_frame_requests: &Rc<RefCell<u8>>,
 ) {
     let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_run_managed_command({
+    actions.on_run_managed_command({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |command_id| {

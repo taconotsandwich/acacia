@@ -1,0 +1,120 @@
+use super::*;
+
+#[test]
+fn draw_lists_clear() {
+    let mut lists = DrawLists::new();
+    assert!(lists.unlit.is_empty());
+    assert!(lists.lit.is_empty());
+    assert!(lists.gbuffer.is_empty());
+    lists.clear();
+    assert!(lists.unlit.is_empty());
+}
+
+#[test]
+fn draw_command_prefers_vertex_buffer_override() {
+    let gpu_mesh = GpuMesh {
+        vertex_buffer: BufferHandle::PLACEHOLDER,
+        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_count: 3,
+        index_count: 3,
+        vertex_format: acacia_mesh::VertexFormat::Position,
+    };
+    let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
+    let cmd = DrawCommand {
+        entity_index: 0,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh,
+        vertex_buffer_override: Some(override_buffer),
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::FORWARD,
+            BindGroupHandle::PLACEHOLDER,
+        ),
+        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Unlit,
+        material_passes: MaterialPassMask::FORWARD,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: SortKey::default(),
+        crossfade: false,
+        double_sided: false,
+    };
+
+    assert_eq!(cmd.vertex_buffer(), override_buffer);
+    assert_eq!(
+        cmd.material_bind_group_for(MaterialPassMask::FORWARD),
+        Some(BindGroupHandle::PLACEHOLDER)
+    );
+    assert_eq!(cmd.material_bind_group_for(MaterialPassMask::GBUFFER), None);
+}
+
+#[test]
+fn rebuild_instance_buffer_uses_sorted_draw_order() {
+    let gpu_mesh = GpuMesh {
+        vertex_buffer: BufferHandle::PLACEHOLDER,
+        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_count: 3,
+        index_count: 3,
+        vertex_format: acacia_mesh::VertexFormat::Position,
+    };
+    let material_id = MaterialId(AssetId::NIL);
+    let mut lists = DrawLists::new();
+    lists.unlit.push(DrawCommand {
+        entity_index: 7,
+        material_id,
+        gpu_mesh: gpu_mesh.clone(),
+        vertex_buffer_override: None,
+        model_matrix: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)),
+        bounds_center: Vec3::new(4.0, 5.0, 6.0),
+        bounds_radius: 2.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::FORWARD,
+            BindGroupHandle::PLACEHOLDER,
+        ),
+        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Unlit,
+        material_passes: MaterialPassMask::FORWARD,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: SortKey::encode(0, 10, 0, 7),
+        crossfade: false,
+        double_sided: false,
+    });
+    lists.gbuffer.push(DrawCommand {
+        entity_index: 3,
+        material_id,
+        gpu_mesh,
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::new(8.0, 9.0, 10.0),
+        bounds_radius: 4.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::GBUFFER,
+            BindGroupHandle::PLACEHOLDER,
+        ),
+        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Pbr,
+        material_passes: MaterialPassMask::GBUFFER,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: SortKey::encode(0, 0, 0, 3),
+        crossfade: false,
+        double_sided: false,
+    });
+
+    let mut instances = InstanceBuffer::new();
+    lists.rebuild_instance_buffer(&mut instances);
+
+    assert_eq!(instances.len(), 2);
+    assert_eq!(instances.data()[0].entity_index, 3);
+    assert_eq!(instances.data()[0].bounds_center, [8.0, 9.0, 10.0]);
+    assert_eq!(instances.data()[0].bounds_radius, 4.0);
+    assert_eq!(instances.data()[1].entity_index, 7);
+    assert_eq!(instances.data()[1].bounds_center, [4.0, 5.0, 6.0]);
+    assert_eq!(instances.data()[1].bounds_radius, 2.0);
+}

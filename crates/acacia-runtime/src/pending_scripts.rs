@@ -7,12 +7,7 @@ mod response;
 mod tests;
 
 use attach::attach_pending_managed_scripts_in_scope;
-#[cfg(test)]
-use entries::canonicalize_pending_script_component;
-use entries::{
-    canonicalize_pending_script_names, collect_pending_managed_script_entries,
-    encode_pending_managed_script_entries,
-};
+use entries::{collect_pending_managed_script_entries, encode_pending_managed_script_entries};
 use response::record_pending_script_attach_failures;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -37,48 +32,21 @@ pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
 pub(crate) fn attach_pending_managed_scripts_report(
     world: &mut acacia_ecs::World,
 ) -> ManagedScriptAttachReport {
-    let name_collisions = canonicalize_pending_script_names(world);
-    let (entries, skipped, ordering_failures) =
-        collect_pending_managed_script_entries(world, &name_collisions);
-    if entries.is_empty()
-        && name_collisions.is_empty()
-        && skipped.is_empty()
-        && ordering_failures.is_empty()
-    {
+    let (entries, skipped, ordering_failures) = collect_pending_managed_script_entries(world);
+    if entries.is_empty() && skipped.is_empty() && ordering_failures.is_empty() {
         return ManagedScriptAttachReport::default();
     }
-    let name_collision_count = name_collisions
-        .iter()
-        .map(|collision| collision.authored_names.len())
-        .sum::<usize>();
     let mut attempted_names = entries
         .iter()
         .map(|entry| entry.script_name.clone())
         .collect::<Vec<_>>();
-    attempted_names.extend(
-        name_collisions
-            .iter()
-            .flat_map(|collision| collision.authored_names.iter().cloned()),
-    );
     attempted_names.extend(ordering_failures.iter().flat_map(|failure| {
         failure
             .entries
             .iter()
             .map(|entry| entry.script_name.clone())
     }));
-    let mut failed_details = name_collisions
-        .iter()
-        .flat_map(|collision| {
-            collision.authored_names.iter().map(|authored_name| {
-                format!(
-                    "{authored_name} on entity {:#x}: canonical script name {:?} also resolves from [{}]",
-                    collision.entity_bits,
-                    collision.canonical_name,
-                    collision.authored_names.join(", ")
-                )
-            })
-        })
-        .collect::<Vec<_>>();
+    let mut failed_details = Vec::new();
     for failure in &ordering_failures {
         let blocked = failure.blocked_names.join(", ");
         failed_details.extend(failure.entries.iter().map(|entry| {
@@ -93,9 +61,9 @@ pub(crate) fn attach_pending_managed_scripts_report(
         .map(|failure| failure.entries.len())
         .sum::<usize>();
     let mut report = ManagedScriptAttachReport {
-        attempted: entries.len() + name_collision_count + ordering_failure_count,
+        attempted: entries.len() + ordering_failure_count,
         attached: 0,
-        failed: name_collision_count + ordering_failure_count,
+        failed: ordering_failure_count,
         attempted_names,
         failed_details,
     };

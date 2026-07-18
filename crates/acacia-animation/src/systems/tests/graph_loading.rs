@@ -1,0 +1,311 @@
+#[test]
+fn test_animation_evaluate_samples_loaded_clip_asset() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let graph_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let clip = make_translation_clip(clip_id, 4.0);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 1,
+        state_size: 4,
+        state_metadata: Vec::new(),
+    };
+    {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(TestGraphLoader {
+            graph: graph.clone(),
+        });
+        add_test_graph_catalog(server, graph_id);
+        let graph_handle = server.load_from_bytes::<CompiledAnimationGraph>(graph_id, b"graph");
+        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        assert_eq!(clip_handle.state(), HandleState::Loaded);
+    }
+
+    let skeleton = make_test_skeleton(2);
+    let skeleton_handle = loaded_handle(AssetId::new(), skeleton.clone());
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: skeleton_handle,
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(graph_id, graph.state_size, &graph.parameter_layout),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
+    assert!(pose_output.local_transforms[0].translation.x > 0.0);
+    assert_eq!(pose_output.local_transforms[1], skeleton.rest_pose[1]);
+}
+
+#[test]
+fn test_animation_evaluate_autoloads_catalog_graph() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let graph_id = AssetId::new();
+    let graph = make_simple_graph();
+    let catalog = TomlCatalog::from_toml(&format!(
+        r#"
+[[groups]]
+id = 1
+file = "animations.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{graph_id}"
+type_name = "CompiledAnimationGraph"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["graphs/simple.acag-test"]
+"#
+    ))
+    .unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(graph_id, b"graph".to_vec());
+    {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(TestGraphLoader {
+            graph: graph.clone(),
+        });
+        server.add_catalog(catalog);
+        server.add_provider(provider);
+    }
+
+    let skeleton = make_test_skeleton(2);
+    let skeleton_handle = loaded_handle(AssetId::new(), skeleton.clone());
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: skeleton_handle,
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(graph_id, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    let handle = {
+        let server = app.world.resource::<AssetServer>();
+        server
+            .get_handle::<CompiledAnimationGraph>(graph_id)
+            .expect("catalog graph should create an AssetServer handle")
+    };
+    let start = std::time::Instant::now();
+    while handle.state() != HandleState::Loaded {
+        if handle.state() == HandleState::Failed {
+            panic!("catalog graph load failed: {:?}", handle.error().as_deref());
+        }
+        assert!(
+            start.elapsed() <= std::time::Duration::from_secs(5),
+            "catalog graph load timed out"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    app.update();
+
+    let animator = app.world.get::<Animator3D>(entity).unwrap();
+    assert_eq!(animator.graph_instance.graph_id(), graph_id);
+    assert_eq!(
+        animator.graph_instance.state.len(),
+        graph.state_size as usize
+    );
+
+    let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
+    assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
+}
+
+#[test]
+fn test_animation_evaluate_uses_loaded_graph_handle_without_server_lookup() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let graph_id = AssetId::new();
+    let graph = make_simple_graph();
+    let graph_handle = loaded_handle(graph_id, graph.clone());
+    let skeleton = make_test_skeleton(2);
+    let skeleton_handle = loaded_handle(AssetId::new(), skeleton.clone());
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: skeleton_handle,
+        },
+    );
+    app.world
+        .insert(entity, Animator3D::from_graph_handle(graph_handle));
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    let animator = app.world.get::<Animator3D>(entity).unwrap();
+    assert_eq!(
+        animator.graph_instance.state.len(),
+        graph.state_size as usize
+    );
+
+    let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
+    assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
+}
+
+#[test]
+fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let graph_id = AssetId::new();
+    let skeleton = make_test_skeleton(2);
+    let skeleton_handle = loaded_handle(AssetId::new(), skeleton.clone());
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: skeleton_handle,
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(graph_id, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
+    assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
+
+    let server = app.world.resource::<AssetServer>();
+    assert!(server
+        .get_handle::<CompiledAnimationGraph>(graph_id)
+        .is_none());
+}
+
+#[test]
+fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manual_weights() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let skeleton = make_test_skeleton(1);
+    let missing_graph_id = AssetId::new();
+    let missing_graph = Handle::<CompiledAnimationGraph>::new(missing_graph_id);
+    missing_graph.set_missing();
+    let missing_entity = app.world.spawn();
+    app.world.insert(
+        missing_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton.clone()),
+        },
+    );
+    let mut missing_animator = Animator3D::new(missing_graph_id, 0, &ParameterLayout::default());
+    missing_animator.set_graph_handle(missing_graph);
+    app.world.insert(missing_entity, missing_animator);
+    app.world.insert(missing_entity, PoseOutput::new(1));
+    app.world.insert(
+        missing_entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    app.world.insert(
+        missing_entity,
+        MorphWeights {
+            weights: vec![("Stale".to_string(), 1.0)],
+        },
+    );
+
+    let manual_entity = app.world.spawn();
+    app.world.insert(
+        manual_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton),
+        },
+    );
+    app.world.insert(
+        manual_entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(manual_entity, PoseOutput::new(1));
+    app.world.insert(
+        manual_entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    app.world.insert(
+        manual_entity,
+        MorphWeights {
+            weights: vec![("Manual".to_string(), 0.5)],
+        },
+    );
+
+    app.run_once();
+
+    assert!(app
+        .world
+        .get::<MorphWeights>(missing_entity)
+        .unwrap()
+        .weights
+        .is_empty());
+    assert_eq!(
+        app.world
+            .get::<MorphWeights>(manual_entity)
+            .unwrap()
+            .weights,
+        vec![("Manual".to_string(), 0.5)]
+    );
+}

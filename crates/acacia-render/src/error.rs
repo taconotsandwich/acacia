@@ -15,6 +15,14 @@ pub enum RenderGraphError {
     #[error("resource \"{0}\" has no writer pass")]
     ResourceNotWritten(String),
 
+    /// Returned by `compile()` when a registered pass writes a non-output
+    /// resource that no other pass reads.
+    ///
+    /// Rejects registering the `ssao` pass without a consumer of
+    /// `ao_blurred`.
+    #[error("pass \"{pass}\" writes resource \"{resource}\" but no pass reads it")]
+    OrphanWriter { pass: String, resource: String },
+
     #[error("render graph contains a cycle")]
     CyclicDependency,
 
@@ -42,6 +50,18 @@ mod tests {
     fn resource_not_written_display() {
         let err = RenderGraphError::ResourceNotWritten("depth".into());
         assert_eq!(format!("{err}"), "resource \"depth\" has no writer pass");
+    }
+
+    #[test]
+    fn orphan_writer_display() {
+        let err = RenderGraphError::OrphanWriter {
+            pass: "ssao_blur".into(),
+            resource: "ao_blurred".into(),
+        };
+        assert_eq!(
+            format!("{err}"),
+            "pass \"ssao_blur\" writes resource \"ao_blurred\" but no pass reads it"
+        );
     }
 
     #[test]

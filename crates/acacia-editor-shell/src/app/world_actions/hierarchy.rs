@@ -14,9 +14,9 @@ use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
 
 pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_select_node({
+    actions.on_select_node({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |id| {
@@ -37,7 +37,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
     // single-target menu action (Create Child Node dimension gating, Mark for
     // Reparent, the inspector) points at the row actually clicked. If it is not a
     // member, replace the selection with that one row (today's plain select).
-    bridge.on_select_node_for_context({
+    actions.on_select_node_for_context({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |id| {
@@ -59,7 +59,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
         }
     });
 
-    bridge.on_select_node_at({
+    actions.on_select_node_at({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |id, additive, range| {
@@ -91,7 +91,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
         }
     });
 
-    bridge.on_toggle_expand({
+    actions.on_toggle_expand({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |id| {
@@ -113,7 +113,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
         }
     });
 
-    bridge.on_drop_node({
+    actions.on_drop_node({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |source_id, target_index, zone| {
@@ -141,7 +141,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
         }
     });
 
-    bridge.on_world_hierarchy_filter_changed({
+    actions.on_world_hierarchy_filter_changed({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |value| {

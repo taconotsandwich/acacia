@@ -30,14 +30,6 @@ impl App {
         self.schedule.initialize(&mut self.world);
         self.update();
     }
-
-    /// Compatibility alias for `run_once()`.
-    ///
-    /// This does not enter a long-running loop. The real game loop is driven
-    /// by the window/editor runtime.
-    pub fn run(&mut self) {
-        self.run_once();
-    }
 }
 
 /// Error returned by [`App::update_guarded`] when a system panicked during the

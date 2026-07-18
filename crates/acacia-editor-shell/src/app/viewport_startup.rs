@@ -190,7 +190,7 @@ pub(super) fn load_initial_world(
     if let Some(path) = std::env::var_os("ACACIA_EDITOR_WORLD_FILE") {
         let text = std::fs::read_to_string(&path)
             .map_err(|err| format!("failed to read ACACIA_EDITOR_WORLD_FILE: {err}"))?;
-        let world = toml::from_str::<NodeFile>(&text)
+        let world = acacia_node::parse_node_file(&text)
             .map_err(|err| format!("failed to parse ACACIA_EDITOR_WORLD_FILE: {err}"))?;
         return Ok(Some(world));
     }

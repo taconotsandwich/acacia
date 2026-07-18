@@ -1,0 +1,435 @@
+#[test]
+fn sample_height_returns_error_for_dead_entity() {
+    let mut world = World::new();
+    register_components(&mut world);
+    // Use an obviously-invalid entity (raw bits = 0).
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(Entity::new(99_999, 1));
+    assert_eq!(
+        sample_height_value(entity, 0.0, 0.0),
+        Err(StatusCode::EntityDead),
+    );
+}
+
+#[test]
+fn sample_height_returns_error_without_terrain_component() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let bare_entity = world.spawn();
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(bare_entity);
+    assert_eq!(
+        sample_height_value(entity, 0.0, 0.0),
+        Err(StatusCode::ComponentNotFound),
+    );
+}
+
+#[test]
+fn sample_height_returns_midpoint_for_flat_loaded_tile() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let result = sample_height_value(entity, 2.0, 2.0).unwrap();
+    // The flat-tile fixture has every texel at value 32_768 /
+    // 65_535 ~= 0.5. With height_range (0, 100) the world
+    // height is ~50. Allow a few centimetres of bilinear
+    // floating-point slop.
+    assert!((result - 50.0).abs() < 0.1, "expected ~50, got {result}");
+}
+
+#[test]
+fn sample_height_out_of_bounds_returns_error() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    // X past the grid's 4-metre extent.
+    assert_eq!(
+        sample_height_value(entity, 999.0, 0.0),
+        Err(StatusCode::InvalidArgument),
+    );
+}
+
+#[test]
+fn try_sample_height_returns_status_without_sentinel() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut height = -1.0_f32;
+
+    let status = unsafe { acacia_terrain_try_sample_height(entity, 2.0, 2.0, &mut height) };
+    assert_eq!(status, StatusCode::Ok);
+    assert!(
+        (height - 50.0).abs() < 0.1,
+        "expected explicit height ~50, got {height}",
+    );
+
+    let status = unsafe { acacia_terrain_try_sample_height(entity, 999.0, 0.0, &mut height) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert!(
+        (height - 50.0).abs() < 0.1,
+        "failed probe must not overwrite the previous explicit height: {height}",
+    );
+}
+
+#[test]
+fn try_sample_height_rejects_invalid_native_shape() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let bare_entity = world.spawn();
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(bare_entity);
+    let mut height = 0.0_f32;
+
+    let status = unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, &mut height) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+
+    let status = unsafe { acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, &mut height) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    let status =
+        unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+}
+
+#[test]
+fn get_height_range_writes_min_and_max() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut min: f32 = -1.0;
+    let mut max: f32 = -1.0;
+    let status = unsafe {
+        acacia_terrain_get_height_range(entity, &mut min as *mut f32, &mut max as *mut f32)
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(min, 0.0);
+    assert_eq!(max, 100.0);
+}
+
+#[test]
+fn get_grid_size_returns_one_by_one_for_fixture() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut w: u32 = 0;
+    let mut h: u32 = 0;
+    let status =
+        unsafe { acacia_terrain_get_grid_size(entity, &mut w as *mut u32, &mut h as *mut u32) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(w, 1);
+    assert_eq!(h, 1);
+}
+
+#[test]
+fn get_layer_count_zero_for_fixture() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let count = acacia_terrain_get_layer_count(entity);
+    assert_eq!(count, 0);
+}
+
+#[test]
+fn sample_height_respects_terrain_world_origin() {
+    // Place the terrain at world (100, 50). The flat tile then
+    // covers world XZ [100, 104] x [50, 54]. Sampling at world
+    // (102, 52) — the terrain-local centre — should still
+    // return ~50.0 (the midpoint value). Sampling at (2, 2)
+    // (the OLD interpretation) should now return the sentinel.
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    let data_handle = Handle::<TerrainData>::new(AssetId::new());
+    data_handle.set_loading();
+    data_handle.set_loaded(flat_terrain_data());
+    world.add_component(
+        terrain_entity,
+        Terrain {
+            terrain_data: data_handle,
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 4.0,
+            world_origin_xz: glam::Vec2::new(100.0, 50.0),
+            streaming_config: StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: 0,
+                mip_streaming: true,
+                auto_save: false,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+        },
+    );
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    // In-bounds at world (102, 52) -> terrain-local (2, 2) ->
+    // midpoint of the flat tile.
+    let in_bounds = sample_height_value(entity, 102.0, 52.0).unwrap();
+    assert!(
+        (in_bounds - 50.0).abs() < 0.1,
+        "expected ~50, got {in_bounds}",
+    );
+    // Out-of-bounds at world (2, 2) -> terrain-local (-98, -48) ->
+    // invalid because the sampler rejects negative local coords.
+    assert_eq!(
+        sample_height_value(entity, 2.0, 2.0),
+        Err(StatusCode::InvalidArgument),
+    );
+}
+
+#[test]
+fn is_hole_returns_zero_for_solid_loaded_tile() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let r = acacia_terrain_is_hole(entity, 2.0, 2.0);
+    assert_eq!(r, 0, "flat tile should report solid");
+}
+
+#[test]
+fn is_hole_returns_minus_one_for_oob() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let r = acacia_terrain_is_hole(entity, 999.0, 0.0);
+    assert_eq!(r, -1, "OOB should report -1 (error/OOB, not hole)");
+}
+
+#[test]
+fn sample_normal_returns_up_for_flat_tile() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut nx = 0.0_f32;
+    let mut ny = 0.0_f32;
+    let mut nz = 0.0_f32;
+    let status = unsafe {
+        acacia_terrain_sample_normal(
+            entity,
+            2.0,
+            2.0,
+            &mut nx as *mut f32,
+            &mut ny as *mut f32,
+            &mut nz as *mut f32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert!(nx.abs() < 1e-3 && nz.abs() < 1e-3);
+    assert!((ny - 1.0).abs() < 1e-3, "flat tile normal should be Y up");
+}
+
+#[test]
+fn sample_normal_returns_error_without_fallback_for_invalid_probe() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let bare = world.spawn();
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(bare);
+    let mut nx = 99.0_f32;
+    let mut ny = 99.0_f32;
+    let mut nz = 99.0_f32;
+    let status = unsafe {
+        acacia_terrain_sample_normal(
+            entity,
+            0.0,
+            0.0,
+            &mut nx as *mut f32,
+            &mut ny as *mut f32,
+            &mut nz as *mut f32,
+        )
+    };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+    assert_eq!((nx, ny, nz), (99.0, 99.0, 99.0));
+}
+
+#[test]
+fn sample_splat_returns_zero_count_for_layerless_terrain() {
+    // The fixture has zero layers, so a probe (max_weights == 0)
+    // should report 0 layers — NOT the worst-case 16 — so C# can
+    // size its output buffer to the actual layer count.
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, std::ptr::null_mut(), 0) };
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn sample_splat_returns_error_for_invalid_probe() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut buf = [0.5_f32; 16];
+    let n = unsafe { acacia_terrain_sample_splat(entity, 999.0, 0.0, buf.as_mut_ptr(), 16) };
+    assert_eq!(n, -1);
+    for w in buf {
+        assert_eq!(w, 0.5);
+    }
+}
+
+#[test]
+fn sample_splat_writes_nothing_for_layerless_terrain() {
+    // Fixture has no layers; the buffer should not be touched
+    // and the return value should be 0 (matching the layer
+    // count, not the buffer capacity).
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut buf = [0.5_f32; 16];
+    let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
+    assert_eq!(n, 0, "no layers -> no weights written");
+    // Untouched sentinel value.
+    for w in buf {
+        assert_eq!(w, 0.5);
+    }
+}
+
+#[test]
+fn raycast_downward_into_flat_tile_hits() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut hx = 0.0_f32;
+    let mut hy = 0.0_f32;
+    let mut hz = 0.0_f32;
+    let mut nx = 0.0_f32;
+    let mut ny = 0.0_f32;
+    let mut nz = 0.0_f32;
+    let mut dist = 0.0_f32;
+    let result = unsafe {
+        acacia_terrain_raycast(
+            entity,
+            2.0,
+            100.0,
+            2.0,
+            0.0,
+            -1.0,
+            0.0,
+            200.0,
+            0.5,
+            &mut hx as *mut f32,
+            &mut hy as *mut f32,
+            &mut hz as *mut f32,
+            &mut nx as *mut f32,
+            &mut ny as *mut f32,
+            &mut nz as *mut f32,
+            &mut dist as *mut f32,
+        )
+    };
+    assert_eq!(result, 1, "ray should hit the flat tile");
+    // Flat-tile midpoint is ~50 (range 0..100, value 0x8000 ~ 0.5).
+    assert!((hy - 50.0).abs() < 1.0, "hit y ~50, got {hy}");
+    assert!((ny - 1.0).abs() < 0.1, "normal should be up, got {ny}");
+    // Distance from y=100 to y=50 ~ 50.
+    assert!((dist - 50.0).abs() < 1.0, "distance ~50, got {dist}");
+}
+
+#[test]
+fn raycast_upward_miss_returns_zero() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    spawn_active_tile(&mut world, terrain_entity);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let result = unsafe {
+        acacia_terrain_raycast(
+            entity,
+            2.0,
+            -100.0,
+            2.0,
+            0.0,
+            1.0,
+            0.0,
+            200.0,
+            0.5,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(result, 0, "upward ray from below should miss");
+}
+
+#[test]
+fn raycast_dead_entity_returns_error() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(Entity::new(99_999, 1));
+    let result = unsafe {
+        acacia_terrain_raycast(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            0.5,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(result, -1);
+}
+
+#[test]
+fn get_tile_world_size_matches_fixture() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let ws = acacia_terrain_get_tile_world_size(entity);
+    assert_eq!(ws, 4.0);
+}

@@ -1,0 +1,136 @@
+use super::*;
+use glam::{Quat, Vec3};
+
+fn quad_surface(corner: Vec3, size: Vec3, y: f32) -> BakeSurface {
+    let v0 = Vec3::new(corner.x, y, corner.z);
+    let v1 = Vec3::new(corner.x + size.x, y, corner.z);
+    let v2 = Vec3::new(corner.x + size.x, y, corner.z + size.z);
+    let v3 = Vec3::new(corner.x, y, corner.z + size.z);
+    BakeSurface {
+        vertices: vec![v0, v1, v2, v3],
+        // Upward-facing winding in glam's right-handed coordinate system.
+        indices: vec![0, 2, 1, 0, 3, 2],
+        area_override: None,
+    }
+}
+
+fn default_settings_with_cs(cs: f32, ch: f32) -> NavMeshBakeSettings {
+    NavMeshBakeSettings {
+        cell_size: cs,
+        cell_height: ch,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn voxelize_single_quad_produces_expected_spans() {
+    // 4x4 m quad at y=0, cs=1.0. Expect spans in every grid column.
+    let surface = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
+    let agent = AgentType::default();
+    let settings = default_settings_with_cs(1.0, 0.2);
+    let (bmin, bmax) = compute_bounds(&[surface.clone()]).unwrap();
+    let (hf, chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
+
+    // Every column should have at least one span (the quad is exactly 4x4
+    // and bounds are padded so each grid cell sees a fragment of the
+    // triangle).
+    let mut columns_with_span = 0;
+    for col in &hf.spans {
+        if !col.is_empty() {
+            columns_with_span += 1;
+        }
+    }
+    // We expect at least 16 columns to have spans (the 4x4 quad covers
+    // exactly 16 unit cells; padding may grow that slightly).
+    assert!(
+        columns_with_span >= 16,
+        "expected at least 16 columns with spans, got {columns_with_span}"
+    );
+
+    // Compact heightfield should also have walkable spans.
+    assert!(!chf.spans.is_empty(), "compact heightfield is empty");
+}
+
+#[test]
+fn voxelize_slope_marks_non_walkable_above_max_slope() {
+    // 60-degree ramp: rises 1m over 1m in X. Slope = atan(1) = 45 degrees;
+    // we need steeper than max_slope to fail. Use rise/run = sqrt(3) for
+    // ~60 degrees.
+    let dy = (3.0_f32).sqrt();
+    let v0 = Vec3::new(0.0, 0.0, 0.0);
+    let v1 = Vec3::new(1.0, dy, 0.0);
+    let v2 = Vec3::new(1.0, dy, 1.0);
+    let v3 = Vec3::new(0.0, 0.0, 1.0);
+    let surface = BakeSurface {
+        vertices: vec![v0, v1, v2, v3],
+        // Upward-facing winding in glam's right-handed coordinate system;
+        // the slope itself is steeper than max_slope so the spans should
+        // still be rejected by the slope filter (not by the orientation
+        // filter).
+        indices: vec![0, 2, 1, 0, 3, 2],
+        area_override: None,
+    };
+    let mut agent = AgentType::default();
+    agent.max_slope = std::f32::consts::FRAC_PI_4; // 45 degrees
+    let settings = default_settings_with_cs(0.5, 0.2);
+    let (bmin, bmax) = compute_bounds(&[surface.clone()]).unwrap();
+    let (hf, _chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
+
+    // No span should be walkable: every span came from a 60-degree
+    // triangle.
+    let any_walkable = hf.spans.iter().any(|col| col.iter().any(|s| s.walkable));
+    assert!(!any_walkable, "expected no walkable spans above max_slope");
+}
+
+#[test]
+fn voxelize_low_ceiling_blocks_clearance() {
+    let agent_height = 2.0;
+    let floor = quad_surface(Vec3::ZERO, Vec3::new(2.0, 0.0, 2.0), 0.0);
+    // Ceiling 1.5m above floor; agent height 2.0m so clearance fails.
+    let ceiling = quad_surface(Vec3::ZERO, Vec3::new(2.0, 0.0, 2.0), 1.5);
+    let mut agent = AgentType::default();
+    agent.height = agent_height;
+    let settings = default_settings_with_cs(0.5, 0.2);
+    let (bmin, bmax) = compute_bounds(&[floor.clone(), ceiling.clone()]).unwrap();
+    let (hf, _chf) = voxelize(&[floor, ceiling], &[], &agent, &settings, bmin, bmax);
+
+    // The floor span (bottom of column) should be marked non-walkable.
+    let mut found_blocked = false;
+    for col in &hf.spans {
+        if col.is_empty() {
+            continue;
+        }
+        let bottom = &col[0];
+        if !bottom.walkable {
+            found_blocked = true;
+            break;
+        }
+    }
+    assert!(found_blocked, "expected ground span blocked by low ceiling");
+}
+
+#[test]
+fn obstacle_carving_marks_spans_non_walkable() {
+    // 4x4 floor quad with a 1x1 box obstacle in the center.
+    let floor = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
+    let obstacle = BakeObstacle {
+        shape: ObstacleShape::Box {
+            half_extents: Vec3::new(0.5, 1.0, 0.5),
+        },
+        transform: (Vec3::new(2.0, 0.5, 2.0), Quat::IDENTITY),
+    };
+    let agent = AgentType::default();
+    let settings = default_settings_with_cs(0.5, 0.2);
+    let (bmin, bmax) = compute_bounds(&[floor.clone()]).unwrap();
+    let (hf, _chf) = voxelize(&[floor], &[obstacle], &agent, &settings, bmin, bmax);
+
+    // The center column should have its span non-walkable.
+    let cx = ((2.0 - bmin.x) / settings.cell_size) as i32;
+    let cz = ((2.0 - bmin.z) / settings.cell_size) as i32;
+    let col_idx = hf.col_index(cx, cz);
+    let center_walkable = hf.spans[col_idx].iter().any(|s| s.walkable);
+    assert!(
+        !center_walkable,
+        "expected center column to be carved by obstacle"
+    );
+}

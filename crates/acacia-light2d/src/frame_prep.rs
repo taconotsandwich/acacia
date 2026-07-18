@@ -18,14 +18,9 @@ use crate::light_buffer::{
 };
 use crate::shadow::ShadowPreparedFrame;
 
-/// Soft per-frame limit on shadow-casting lights. Phase 4 does not enforce
-/// this for point lights yet (Phase 5 adds shadows). `MAX_LIGHTS_2D` (256) is
-/// the hard cap driven by the GPU buffer size.
-///
-/// When shadows land in Phase 5, the shadow-casting subset of non-ambient
-/// lights should be capped at `SHADOW_LIGHT_SOFT_CAP` before submitting to
-/// the shadow-map pass. The fullscreen lighting pass itself is capped at
-/// `MAX_LIGHTS_2D` total.
+/// Per-frame limit on the shadow-casting subset of non-ambient lights. Shadow
+/// preparation applies this cap before submitting to the shadow-map pass;
+/// `MAX_LIGHTS_2D` is the hard cap for all lights in the fullscreen pass.
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
 /// Runs in `PreRender`. Collects all 2D light components, packs them into a
@@ -133,8 +128,8 @@ pub fn prepare_lights_2d(
 /// The viewport is read from `Light2DViewport.world_rect = [min_x, min_y,
 /// max_x, max_y]`. No additional margin is added beyond the radius itself —
 /// a point light is visible iff any part of its lit circle overlaps the
-/// viewport. Phase 5 shadow casting may want to expand this for off-screen
-/// lights casting shadows onto the viewport.
+/// viewport. Consequently, an off-screen light is culled even when its shadow
+/// could reach the viewport.
 fn point_light_intersects_viewport(
     light_x: f32,
     light_y: f32,

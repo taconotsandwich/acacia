@@ -329,7 +329,6 @@ fn draw_sprite_batch(
     if lit {
         let normal_handle = first
             .normal_texture
-            .or(prepared_atlas.normal_texture)
             .unwrap_or(resources.default_normal_texture);
         let Ok(normal_view) = textures.view(normal_handle) else {
             return;

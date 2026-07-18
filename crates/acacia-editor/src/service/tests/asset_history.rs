@@ -1,0 +1,186 @@
+use super::*;
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn service_undo_redo_timeline_track_and_clip_edits() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (created, path) = service.create_timeline("Shot", 8.0);
+    assert_eq!(created.status, EditorCommandStatus::Succeeded);
+    let path = path.unwrap();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id
+        .clone();
+    let source = project_dir.join(&path);
+
+    // Count tracks and clips straight from the source file, so the assertions
+    // exercise the journaled filesystem undo without depending on the asset
+    // selection (re-selecting would push its own undo command).
+    let counts = |src: &std::path::Path| -> (usize, usize) {
+        let table = std::fs::read_to_string(src)
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap();
+        let tracks = table.get("tracks").and_then(toml::Value::as_array);
+        let track_count = tracks.map_or(0, Vec::len);
+        let clip_count = tracks.map_or(0, |tracks| {
+            tracks
+                .iter()
+                .filter_map(toml::Value::as_table)
+                .map(|track| {
+                    track
+                        .get("clips")
+                        .and_then(toml::Value::as_array)
+                        .map_or(0, Vec::len)
+                })
+                .sum()
+        });
+        (track_count, clip_count)
+    };
+
+    let added_track = service.timeline_add_track(&asset_id, "Hero", "TransformPosition");
+    assert_eq!(added_track.status, EditorCommandStatus::Succeeded);
+    assert!(added_track
+        .refresh_hints
+        .contains(&EditorRefreshHint::History));
+    assert_eq!(counts(&source), (1, 0));
+    let track_id = {
+        let table = std::fs::read_to_string(&source)
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap();
+        table["tracks"].as_array().unwrap()[0].as_table().unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let added_clip = service.timeline_add_clip(&asset_id, &track_id, 1.0, 2.0);
+    assert_eq!(added_clip.status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 1));
+
+    // Undo unwinds the clip, then the track, through the asset journal in
+    // lockstep with the engine command history.
+    assert_eq!(service.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 0));
+    assert_eq!(service.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (0, 0));
+
+    // Redo re-applies the track, then the clip.
+    assert_eq!(service.redo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 0));
+    assert_eq!(service.redo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 1));
+}
+
+#[test]
+fn service_noop_asset_move_does_not_block_previous_undo() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/player.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "player").unwrap();
+    service.register_asset("assets/custom/player.txt");
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    let renamed = service.rename_asset(&asset_id, "hero.txt");
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded);
+    let moved = service.move_asset(&asset_id, "assets/custom/hero.txt");
+    assert_eq!(moved.status, EditorCommandStatus::NoOp);
+
+    let undone = service.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    assert!(project_dir.join("assets/custom/player.txt").exists());
+    assert!(!project_dir.join("assets/custom/hero.txt").exists());
+    assert!(service
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/player.txt"));
+}
+
+#[test]
+fn service_undo_redo_restores_deleted_asset_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/delete-me.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "delete-me").unwrap();
+    service.register_asset("assets/custom/delete-me.txt");
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/delete-me.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    let deleted = service.delete_asset(&asset_id);
+    assert_eq!(deleted.status, EditorCommandStatus::Succeeded);
+    assert!(!asset_path.exists());
+    assert!(!service
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+    let undone = service.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "delete-me");
+    assert!(service
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+    let redone = service.redo();
+    assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+    assert!(!asset_path.exists());
+}
+
+#[test]
+fn service_asset_undo_conflicts_leave_state_unchanged() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/conflict.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "original").unwrap();
+    service.register_asset("assets/custom/conflict.txt");
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/conflict.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    service.delete_asset(&asset_id);
+    std::fs::write(&asset_path, "conflict").unwrap();
+    let undone = service.undo();
+
+    assert_eq!(undone.status, EditorCommandStatus::Failed);
+    assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "conflict");
+    assert!(!service
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/conflict.txt"));
+}

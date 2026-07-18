@@ -1,4 +1,3 @@
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub mod acaciadata_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod aseprite_importer;
@@ -27,7 +26,6 @@ pub mod node_importer;
 pub mod obj_importer;
 pub mod pipeline;
 pub mod plugin;
-pub mod profile;
 pub mod registry;
 pub mod rename_detect;
 #[cfg(feature = "acacia-render")]
@@ -71,7 +69,7 @@ pub mod video_importer;
 pub mod watcher;
 
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION};
+pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_V1};
 #[cfg(feature = "acacia-render2d")]
 pub use aseprite_importer::AsepriteImporter;
 #[cfg(any(
@@ -90,7 +88,7 @@ pub use fbx_importer::FbxImporter;
 pub use gltf_importer::GltfImporter;
 #[cfg(feature = "acacia-render")]
 pub use image_importer::ImageImporter;
-pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
+pub use node_importer::{NodeImporter, NODE_IMPORTER_V1};
 #[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;
 pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
@@ -104,7 +102,7 @@ pub use sprite_atlas_importer::SpriteAtlasImporter;
 pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-terrain")]
-pub use terrain_data_importer::{TerrainDataImporter, TERRAIN_DATA_IMPORTER_VERSION};
+pub use terrain_data_importer::{TerrainTileImporter, TERRAIN_TILE_IMPORTER_V1};
 #[cfg(feature = "acacia-terrain")]
 pub use terrain_settings::{TerrainHeightmapFormat, TerrainImportRole, TerrainImportSettings};
 #[cfg(feature = "acacia-render2d")]
@@ -116,13 +114,13 @@ pub use tiled_map::{
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
 #[cfg(feature = "acacia-render2d")]
-pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
+pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_V1};
 #[cfg(feature = "acacia-render2d")]
 pub use tiled_tileset::{
     from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
 };
 #[cfg(feature = "acacia-render2d")]
-pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
+pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_V1};
 #[cfg(feature = "acacia-render2d")]
 pub use tileset_settings::{
     merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,
@@ -132,5 +130,5 @@ pub use tileset_settings::{
 #[cfg(feature = "acacia-render2d")]
 pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
 #[cfg(feature = "acacia-ui")]
-pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_VERSION};
+pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_V1};
 pub use watcher::{AssetWatcher, WatchEvent};

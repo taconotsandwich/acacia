@@ -1,0 +1,224 @@
+// ---------------------------------------------------------------------------
+// update_socket_attachments system
+// ---------------------------------------------------------------------------
+
+/// Update socket attachment transforms from skeleton bone poses.
+///
+/// For each entity with a [`SocketAttachment`], compute the model-space
+/// transform of the referenced bone and apply the local offset to produce
+/// the entity's world-space transform.
+///
+/// Scheduled in `Phase::PreRender` after root motion. The source pass snapshots
+/// skeleton poses and current transforms, then the update pass writes socket
+/// `GlobalTransform3D`s before culling and draw-list collection.
+pub fn collect_socket_attachment_sources(
+    transforms: Query<SocketTransformItem<'_>>,
+    skeletons: Query<SocketSourceItem<'_>>,
+    mut cache: ResMut<SocketAttachmentCache>,
+) {
+    let mut snapshots = HashMap::new();
+    for (entity, local, global, parent, socket) in transforms.iter() {
+        snapshots.insert(
+            entity,
+            SocketSourceTransformSnapshot {
+                local: local.copied(),
+                global: global.copied(),
+                parent: parent.map(|parent| parent.0),
+                socket: socket.cloned(),
+            },
+        );
+    }
+
+    let mut source_snapshots = HashMap::new();
+    for (entity, skeleton_ref, pose) in skeletons.iter() {
+        let Some(skeleton) = skeleton_ref.skeleton.get() else {
+            continue;
+        };
+        source_snapshots.insert(
+            entity,
+            SocketSourceSnapshot {
+                skeleton,
+                pose: pose.local_transforms.clone(),
+            },
+        );
+    }
+
+    cache.sources.clear();
+    let mut computed = HashMap::new();
+    let mut visiting = HashSet::new();
+    for (entity, source) in &source_snapshots {
+        let Some(global) = entity_global_transform_for_socket_sources(
+            *entity,
+            &snapshots,
+            &source_snapshots,
+            &mut computed,
+            &mut visiting,
+        ) else {
+            continue;
+        };
+        cache.sources.insert(
+            *entity,
+            SocketAttachmentSource {
+                skeleton: source.skeleton.clone(),
+                pose: source.pose.clone(),
+                global,
+            },
+        );
+    }
+}
+
+pub fn update_socket_attachments(
+    mut sockets: Query<SocketUpdateItem<'_>>,
+    cache: Res<SocketAttachmentCache>,
+) {
+    for (_entity, socket, global) in sockets.iter_mut() {
+        let Some(source) = cache.sources.get(&socket.skeleton_entity) else {
+            continue;
+        };
+        let Some(socket_global) = compute_socket_global_transform(source, socket) else {
+            continue;
+        };
+        *global = socket_global;
+    }
+}
+
+fn entity_global_transform_for_socket_sources(
+    entity: Entity,
+    snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
+    sources: &HashMap<Entity, SocketSourceSnapshot>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    visiting: &mut HashSet<Entity>,
+) -> Option<GlobalTransform3D> {
+    if let Some(global) = computed.get(&entity) {
+        return Some(*global);
+    }
+    if !visiting.insert(entity) {
+        return None;
+    }
+
+    let result = (|| {
+        let snapshot = snapshots.get(&entity)?;
+        if let Some(socket) = &snapshot.socket {
+            compute_socket_global_from_snapshots(socket, snapshots, sources, computed, visiting)
+        } else if let Some(local) = snapshot.local {
+            let local_matrix = local_transform_to_mat4(local);
+            if let Some(parent) = snapshot.parent {
+                let parent_global = entity_global_transform_for_socket_sources(
+                    parent, snapshots, sources, computed, visiting,
+                )?;
+                Some(global_transform_from_mat4(
+                    global_transform_to_mat4(parent_global) * local_matrix,
+                ))
+            } else {
+                Some(global_transform_from_mat4(local_matrix))
+            }
+        } else {
+            snapshot.global
+        }
+    })();
+
+    visiting.remove(&entity);
+    if let Some(global) = result {
+        computed.insert(entity, global);
+    }
+    result
+}
+
+fn compute_socket_global_from_snapshots(
+    socket: &SocketAttachment,
+    snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
+    sources: &HashMap<Entity, SocketSourceSnapshot>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    visiting: &mut HashSet<Entity>,
+) -> Option<GlobalTransform3D> {
+    let source = sources.get(&socket.skeleton_entity)?;
+    if socket.bone_index as usize >= source.skeleton.bone_count as usize {
+        return None;
+    }
+
+    let skeleton_global = entity_global_transform_for_socket_sources(
+        socket.skeleton_entity,
+        snapshots,
+        sources,
+        computed,
+        visiting,
+    )?;
+    let bone_model = compute_model_space_bone(&source.skeleton, &source.pose, socket.bone_index);
+    let offset_model = bone_model * socket.local_offset.to_mat4();
+    Some(global_transform_from_mat4(
+        global_transform_to_mat4(skeleton_global) * offset_model,
+    ))
+}
+
+fn compute_socket_global_transform(
+    source: &SocketAttachmentSource,
+    socket: &SocketAttachment,
+) -> Option<GlobalTransform3D> {
+    if socket.bone_index as usize >= source.skeleton.bone_count as usize {
+        return None;
+    }
+
+    let bone_model = compute_model_space_bone(&source.skeleton, &source.pose, socket.bone_index);
+    let offset_model = bone_model * socket.local_offset.to_mat4();
+    Some(global_transform_from_mat4(
+        global_transform_to_mat4(source.global) * offset_model,
+    ))
+}
+
+fn entity_global_transform_from_snapshots(
+    entity: Entity,
+    snapshots: &HashMap<Entity, TransformSnapshot>,
+    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    depth: usize,
+) -> Option<GlobalTransform3D> {
+    if let Some(global) = computed.get(&entity) {
+        return Some(*global);
+    }
+    if depth > snapshots.len() {
+        return None;
+    }
+
+    let snapshot = snapshots.get(&entity)?;
+    let result = if snapshot.global_override {
+        snapshot.global
+    } else if let Some(local) = snapshot.local {
+        let local_matrix = local_transform_to_mat4(local);
+        if let Some(parent) = snapshot.parent {
+            let parent_global =
+                entity_global_transform_from_snapshots(parent, snapshots, computed, depth + 1)?;
+            Some(global_transform_from_mat4(
+                global_transform_to_mat4(parent_global) * local_matrix,
+            ))
+        } else {
+            Some(global_transform_from_mat4(local_matrix))
+        }
+    } else {
+        snapshot.global
+    };
+
+    if let Some(global) = result {
+        computed.insert(entity, global);
+    }
+    result
+}
+
+fn local_transform_to_mat4(transform: LocalTransform3D) -> Mat4 {
+    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+}
+
+fn global_transform_to_mat4(transform: GlobalTransform3D) -> Mat4 {
+    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+}
+
+fn global_transform_from_mat4(matrix: Mat4) -> GlobalTransform3D {
+    let (scale, rotation, position) = matrix.to_scale_rotation_translation();
+    GlobalTransform3D {
+        position,
+        rotation,
+        scale,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------

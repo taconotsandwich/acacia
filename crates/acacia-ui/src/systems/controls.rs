@@ -10,10 +10,9 @@
 //! the authored baseline (see `replace_canvas_state_document`).
 //!
 //! The `is_checked`/`is_disabled` accessors this module reads from live on
-//! `DomNode`; they are the queryable surface the `:checked`/`:disabled` style
-//! wave (W16) builds on. This wave paints control decoration natively (the
-//! authored control templates are plain styled boxes with no checkmark or knob)
-//! with fixed accent colours; W16's pseudo-class styling supersedes those.
+//! `DomNode`; they also expose control state to `:checked`/`:disabled` style
+//! matching. Native decoration supplies fixed accent colours for plain authored
+//! control templates, while pseudo-class rules can customize those states.
 
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;

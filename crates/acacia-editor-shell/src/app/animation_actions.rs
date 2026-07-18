@@ -11,7 +11,7 @@ use super::command_helpers::{asset_id_for_path, reveal_created_asset, run_comman
 use super::project_paths::unique_asset_stem;
 
 pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_animation_clip({
         let host = Rc::clone(host);

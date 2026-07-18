@@ -9,7 +9,7 @@ use crate::{EditorBridge, MainWindow};
 use super::super::command_helpers::run_command;
 
 pub(super) fn wire_instance_override_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_revert_field({
         let host = Rc::clone(host);

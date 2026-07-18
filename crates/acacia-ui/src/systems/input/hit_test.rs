@@ -1,0 +1,294 @@
+use super::*;
+
+#[allow(clippy::too_many_arguments)]
+fn hit_test_node(
+    dom: &DomTree,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    origin_x: f32,
+    origin_y: f32,
+    mx: f32,
+    my: f32,
+    hovered_node: &mut Option<u32>,
+) {
+    let node = &dom.nodes[idx as usize];
+    if node.computed_style.display == Display::None {
+        return;
+    }
+
+    let (node_x, node_y) = if let Some(taffy_id) = node.taffy_node {
+        let layout = layout_tree.layout(taffy_id);
+        let x = origin_x + layout.x;
+        let y = origin_y + layout.y;
+        // `visibility: hidden` elements are not hit-testable, matching CSS.
+        // Because visibility inherits, a hidden subtree is non-interactive by
+        // default, yet a `visibility: visible` descendant (its own computed
+        // value) still tests as a hit -- so this gates the node itself while
+        // recursion below keeps evaluating children.
+        if node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
+            && node.computed_style.visibility != Visibility::Hidden
+            && mx >= x
+            && mx <= x + layout.width
+            && my >= y
+            && my <= y + layout.height
+        {
+            *hovered_node = Some(idx);
+        }
+        (x, y)
+    } else {
+        (origin_x, origin_y)
+    };
+
+    crate::systems::for_each_child_in_paint_order(dom, idx, |child_idx| {
+        hit_test_node(
+            dom,
+            layout_tree,
+            child_idx,
+            node_x,
+            node_y,
+            mx,
+            my,
+            hovered_node,
+        );
+    });
+}
+
+pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> Option<u32> {
+    let mut hovered_node = None;
+    hit_test_node(
+        &state.dom,
+        &state.layout_tree,
+        state.dom.root,
+        0.0,
+        0.0,
+        canvas_position[0],
+        canvas_position[1],
+        &mut hovered_node,
+    );
+    hovered_node
+}
+
+pub fn canvas_position_from_window(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+) -> Option<[f32; 2]> {
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
+    let frame_context = unsafe { &*frame_context_ptr };
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return world_space_canvas_position(
+            world,
+            state,
+            window_position,
+            &frame_context.window_sizes,
+        );
+    }
+    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+    canvas_pointer_position(
+        state,
+        window_position,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        runtime_viewport,
+    )
+}
+
+fn local_from_canvas_pixels_state(state: &UICanvasState) -> Mat4 {
+    let pixels_per_unit = state.pixels_per_unit.max(0.0001);
+    let world_width = state.world_size[0].max(0.0001);
+    let world_height = state.world_size[1].max(0.0001);
+    Mat4::from_cols_array(&[
+        1.0 / pixels_per_unit,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.0 / pixels_per_unit,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -world_width * 0.5,
+        world_height * 0.5,
+        0.0,
+        1.0,
+    ])
+}
+
+fn world_canvas_transform_for_hit(
+    world: &World,
+    state: &UICanvasState,
+    view: &acacia_render::CurrentRenderView,
+) -> Option<Mat4> {
+    let placement = state.world_placement?;
+    match view.space {
+        acacia_render::RenderViewSpace::World3D => {
+            let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
+            let rotation = if state.face_camera {
+                view.camera_rotation
+            } else {
+                transform.rotation
+            };
+            Some(Mat4::from_scale_rotation_translation(
+                transform.scale,
+                rotation,
+                transform.position,
+            ))
+        }
+        acacia_render::RenderViewSpace::World2D => {
+            let transform =
+                world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
+            let rotation = if state.face_camera {
+                Quat::IDENTITY
+            } else {
+                Quat::from_rotation_z(transform.rotation)
+            };
+            Some(Mat4::from_scale_rotation_translation(
+                Vec3::new(transform.scale.x, transform.scale.y, 1.0),
+                rotation,
+                Vec3::new(transform.position.x, transform.position.y, 0.0),
+            ))
+        }
+    }
+}
+
+pub(super) fn world_space_canvas_position(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+    sizes: &HashMap<WindowId, (f32, f32)>,
+) -> Option<[f32; 2]> {
+    let view = world.get_resource::<acacia_render::CurrentRenderView>()?;
+    let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
+    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+
+    let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
+    let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
+    let canvas_world = world_canvas_transform_for_hit(world, state, view)?;
+    let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
+    let world_to_canvas = canvas_to_world.inverse();
+
+    let world_point = match view.space {
+        acacia_render::RenderViewSpace::World2D => {
+            let inv = view.view_projection.inverse();
+            let p = inv * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
+            Vec3::new(p.x / p.w, p.y / p.w, 0.0)
+        }
+        acacia_render::RenderViewSpace::World3D => {
+            let inv = view.view_projection.inverse();
+            let near = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
+            let far = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+            let near = Vec3::new(near.x / near.w, near.y / near.w, near.z / near.w);
+            let far = Vec3::new(far.x / far.w, far.y / far.w, far.z / far.w);
+            let direction = far - near;
+            let plane_origin = canvas_world.transform_point3(Vec3::ZERO);
+            let plane_normal = canvas_world.transform_vector3(Vec3::Z).normalize_or_zero();
+            let denom = plane_normal.dot(direction);
+            if denom.abs() <= 1.0e-5 {
+                return None;
+            }
+            let t = (plane_origin - near).dot(plane_normal) / denom;
+            if t < 0.0 {
+                return None;
+            }
+            near + direction * t
+        }
+    };
+
+    let canvas_point = world_to_canvas.transform_point3(world_point);
+    Some([canvas_point.x, canvas_point.y])
+}
+
+pub fn hit_test_canvas_from_window(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+) -> Option<u32> {
+    canvas_position_from_window(world, state, window_position)
+        .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
+}
+
+pub(in crate::systems) fn canvas_pointer_position(
+    state: &UICanvasState,
+    window_position: [f32; 2],
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<[f32; 2]> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return None;
+    }
+
+    let target = authoring_screen_camera_target(state, preview);
+    let (viewport_width, viewport_height, viewport_x, viewport_y) = if let Some(target) = target {
+        let [rect_x, rect_y, rect_width, rect_height] = target.rect;
+        if rect_width <= 0 || rect_height <= 0 {
+            return None;
+        }
+
+        let rect_x = rect_x as f32;
+        let rect_y = rect_y as f32;
+        let rect_width = rect_width as f32;
+        let rect_height = rect_height as f32;
+        let [window_x, window_y] = window_position;
+        if window_x < rect_x
+            || window_x > rect_x + rect_width
+            || window_y < rect_y
+            || window_y > rect_y + rect_height
+        {
+            return None;
+        }
+
+        let (target_width, target_height) = target.logical_target_size();
+        (
+            target_width,
+            target_height,
+            (window_x - rect_x) * target_width / rect_width,
+            (window_y - rect_y) * target_height / rect_height,
+        )
+    } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        let [x, y, width, height] = runtime_viewport?;
+        let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+        let rect_x = x * window_width;
+        let rect_y = y * window_height;
+        let rect_width = width * window_width;
+        let rect_height = height * window_height;
+        let [window_x, window_y] = window_position;
+        if window_x < rect_x
+            || window_x > rect_x + rect_width
+            || window_y < rect_y
+            || window_y > rect_y + rect_height
+        {
+            return None;
+        }
+        (
+            rect_width,
+            rect_height,
+            window_x - rect_x,
+            window_y - rect_y,
+        )
+    } else {
+        let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
+        (
+            viewport_width,
+            viewport_height,
+            window_position[0],
+            window_position[1],
+        )
+    };
+
+    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+
+    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    Some([
+        viewport_x * layout_width / viewport_width,
+        viewport_y * layout_height / viewport_height,
+    ])
+}

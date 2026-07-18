@@ -18,10 +18,9 @@ use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 /// Fullscreen pass that composites ambient and directional 2D lighting onto
 /// the sprite color buffer.
 ///
-/// `requires` — `sprite_color` (produced by the sprite forward pass).
+/// `requires` — `sprite_color` and `sprite_normal` from the sprite forward
+/// pass, plus the 2D shadow map.
 /// `produces` — the configured final composited output.
-///
-/// Phase 3 will add `sprite_normal` to `requires` once the sprite MRT lands.
 pub struct Light2DRenderFeature {
     /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
@@ -381,9 +380,8 @@ mod tests {
         let mut graph = RenderGraph::new(1920, 1080);
         let world = World::new();
 
-        // The sprite pass must exist before the feature's read("sprite_color") +
-        // read("sprite_normal") calls. Phase 3 added sprite_normal as a
-        // required upstream attachment; Phase 5 added shadow_map_2d.
+        // The sprite and shadow passes must exist before the feature reads
+        // sprite_color, sprite_normal, and shadow_map_2d.
         graph.add_pass("sprite_forward", |b| {
             b.write_color("sprite_color", wgpu::TextureFormat::Rgba8UnormSrgb);
             b.write_color("sprite_normal", wgpu::TextureFormat::Rgba16Float);

@@ -1,0 +1,206 @@
+import { EditorActions } from "../editor_actions.slint";
+import { Theme, AssetRow, FolderRow } from "../theme.slint";
+import { Icons, Icon } from "../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+export component AssetGridView inherits ScrollView {
+    callback show-browser-menu(length, length);
+    callback show-item-menu(length, length);
+                    width: 100%;
+                    height: 100%;
+                    property <length> tile-w: 96px;
+                    property <length> tile-h: 116px;
+                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
+                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
+                    property <float> row-count: Math.ceil(self.item-count / self.columns);
+                    property <length> content-height: self.row-count * self.tile-h;
+                    viewport-width: self.visible-width;
+                    viewport-height: Math.max(self.visible-height, self.content-height);
+                    // See list-canvas's guard above (finding X4): the same
+                    // per-tile name tooltip can stick past a tile's destroy.
+                    changed viewport-y => {
+                        Tooltips.tooltip-text = "";
+                    }
+                    changed item-count => {
+                        Tooltips.tooltip-text = "";
+                    }
+
+                    grid-canvas := Rectangle {
+                        width: root.visible-width;
+                        height: root.viewport-height;
+                        property <length> tile-w: root.tile-w;
+                        property <length> tile-h: root.tile-h;
+                        property <int> folder-count: root.folder-count;
+                        property <float> columns: root.columns;
+
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right
+                                    && event.kind == PointerEventKind.down) {
+                                    Tooltips.tooltip-text = "";
+                                    root.show-browser-menu(
+                                        self.absolute-position.x + self.mouse-x,
+                                        self.absolute-position.y + self.mouse-y);
+                                }
+                            }
+                        }
+
+                        for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
+                            width: grid-canvas.tile-w;
+                            height: grid-canvas.tile-h;
+                            x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
+                            y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
+                            border-radius: 3px;
+                            background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
+                            border-color: transparent;
+                            border-width: 1px;
+                            folder-grid-touch := TouchArea {
+                                clicked => {
+                                    EditorActions.select-folder(folder.path);
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    AlignedIcon {
+                                        source: Icons.folder;
+                                        tint: Theme.text;
+                                        // Large grid-tile display glyph (60px tile): a hero size
+                                        // outside the two icon-size tokens by design.
+                                        icon-size: 32px;
+                                        width: 100%;
+                                        height: 60px;
+                                    }
+                                    Text {
+                                        text: folder.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                    for tile[idx] in EditorBridge.asset-rows: Rectangle {
+                        property <int> item-index: idx + grid-canvas.folder-count;
+                        width: grid-canvas.tile-w;
+                        height: grid-canvas.tile-h;
+                        x: Math.mod(self.item-index, grid-canvas.columns) * grid-canvas.tile-w;
+                        y: Math.floor(self.item-index / grid-canvas.columns) * grid-canvas.tile-h;
+                        border-radius: 3px;
+                        background: tile.selected
+                            ? Theme.selection-bg
+                            : (grid-touch.has-hover ? Theme.hover-bg : transparent);
+                        border-color: tile.selected ? Theme.accent : transparent;
+                        border-width: 1px;
+                        // Drag the asset id out (see the list view note). Declared
+                        // before the actions button so that button stays on top and
+                        // keeps receiving clicks; the DragArea only intercepts after
+                        // crossing its drag threshold, so plain tile clicks still
+                        // reach grid-touch.
+                        DragArea {
+                            allow-copy: true;
+                            data: EditorActions.asset-drag-payload(tile.id);
+                            grid-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left
+                                        && event.kind == PointerEventKind.up) {
+                                        EditorActions.select-asset(tile.id);
+                                    } else if (event.button == PointerEventButton.right
+                                        && event.kind == PointerEventKind.down) {
+                                        // Right-down: clear the overlay tooltip so it does not
+                                        // linger over the native menu, select this asset (items
+                                        // act on the selection), then show the per-asset context
+                                        // menu. show() blocks synchronously, so it is last.
+                                        Tooltips.tooltip-text = "";
+                                        EditorActions.select-asset(tile.id);
+                                        root.show-item-menu(
+                                            self.absolute-position.x + self.mouse-x,
+                                            self.absolute-position.y + self.mouse-y);
+                                    }
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    Rectangle {
+                                        width: 100%;
+                                        height: 60px;
+                                        // Image assets show their decoded preview; every
+                                        // other kind shows its tinted Heroicon glyph
+                                        // centered in the tile (see has-thumbnail/icon).
+                                        if tile.has-thumbnail: Image {
+                                            source: tile.thumbnail;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: parent.height;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                        if !tile.has-thumbnail: Icon {
+                                            source: Icons.kind-icon(tile.icon);
+                                            tint: Theme.dim-text;
+                                            // Large grid-tile display glyph (60px tile): a hero size
+                                            // outside the two icon-size tokens by design.
+                                            width: 32px;
+                                            height: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    Text {
+                                        text: tile.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: tile.kind + " / " + tile.state;
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
+                        }
+                        // Full-name tooltip: the name caption elides long names, so
+                        // hovering the tile reveals the untruncated string, mirroring
+                        // hierarchy.slint's row tooltip.
+                        TooltipBubble {
+                            x: Math.min(root.width - self.width - 6px, 6px);
+                            y: root.height + 3px;
+                            text: tile.name;
+                            shown: grid-touch.has-hover;
+                        }
+                    }
+                    }
+                }

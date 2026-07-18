@@ -215,5 +215,5 @@ mod navigation_overlay_tests;
 #[path = "viewport/presentation_tests.rs"]
 mod presentation_tests;
 #[cfg(test)]
-#[path = "viewport/tests.rs"]
+#[path = "viewport/tests/mod.rs"]
 mod tests;

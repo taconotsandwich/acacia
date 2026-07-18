@@ -1,0 +1,144 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug)]
+struct ModelBindGroupEntry {
+    buffer: BufferHandle,
+    bind_group: BindGroupHandle,
+}
+
+/// Reusable per-entity model matrix GPU bindings.
+pub struct ModelBindGroupStore {
+    entries: HashMap<Entity, ModelBindGroupEntry>,
+}
+
+impl Resource for ModelBindGroupStore {}
+
+impl ModelBindGroupStore {
+    pub fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+        }
+    }
+
+    pub fn get_or_update(
+        &mut self,
+        entity: Entity,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        layout: BindGroupLayoutHandle,
+        model_matrix: &Mat4,
+    ) -> BindGroupHandle {
+        if let Some(entry) = self.entries.get(&entity) {
+            let cols = model_matrix.to_cols_array_2d();
+            let data = bytemuck::bytes_of(&cols);
+            if buffers.write(gpu, entry.buffer, 0, data).is_ok() {
+                return entry.bind_group;
+            }
+        }
+
+        if let Some(entry) = self.entries.remove(&entity) {
+            let _ = buffers.destroy(entry.buffer);
+            let _ = bind_groups.destroy_group(entry.bind_group);
+        }
+
+        let (buffer, bind_group) =
+            create_model_bind_group(gpu, buffers, bind_groups, layout, model_matrix);
+        self.entries
+            .insert(entity, ModelBindGroupEntry { buffer, bind_group });
+        bind_group
+    }
+
+    pub fn cleanup_stale(
+        &mut self,
+        live_entities: &HashSet<Entity>,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+    ) -> usize {
+        let stale = self
+            .entries
+            .keys()
+            .copied()
+            .filter(|entity| !live_entities.contains(entity))
+            .collect::<Vec<_>>();
+        let count = stale.len();
+        for entity in stale {
+            if let Some(entry) = self.entries.remove(&entity) {
+                let _ = buffers.destroy(entry.buffer);
+                let _ = bind_groups.destroy_group(entry.bind_group);
+            }
+        }
+        count
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+impl Default for ModelBindGroupStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Create a bind group layout for per-object model matrix (group 2).
+pub fn create_model_bind_group_layout(
+    gpu: &GpuDevice,
+    bind_groups: &mut BindGroupStore,
+) -> BindGroupLayoutHandle {
+    bind_groups.create_layout(
+        gpu,
+        &wgpu::BindGroupLayoutDescriptor {
+            label: Some("model_matrix"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        },
+    )
+}
+
+/// Create a model matrix buffer and bind group for a single draw command.
+pub fn create_model_bind_group(
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    bind_groups: &mut BindGroupStore,
+    layout: BindGroupLayoutHandle,
+    model_matrix: &Mat4,
+) -> (BufferHandle, BindGroupHandle) {
+    let cols = model_matrix.to_cols_array_2d();
+    let data = bytemuck::bytes_of(&cols);
+    let buffer = buffers.create_init(
+        gpu,
+        "model_matrix",
+        data,
+        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    );
+    let textures = TextureStore::new();
+    let samplers = SamplerCache::new();
+    let bind_group = bind_groups
+        .create_group(
+            gpu,
+            layout,
+            &[BindGroupEntry::Buffer {
+                binding: 0,
+                handle: buffer,
+            }],
+            buffers,
+            &textures,
+            &samplers,
+        )
+        .expect("failed to create model bind group");
+    (buffer, bind_group)
+}

@@ -113,25 +113,27 @@ fn show_floating_panel_inner(
         .set_position(LogicalPosition::new(logical.x + 72.0, logical.y + 72.0));
 
     wire_floating_action_forwarders(&floating, window);
-    floating.global::<EditorBridge>().on_focus_window_root({
-        let weak = floating.as_weak();
-        move || {
-            if let Some(floating) = weak.upgrade() {
-                floating.invoke_give_root_focus();
-            }
-        }
-    });
     floating
-        .global::<EditorBridge>()
+        .global::<crate::EditorActions>()
+        .on_focus_window_root({
+            let weak = floating.as_weak();
+            move || {
+                if let Some(floating) = weak.upgrade() {
+                    floating.invoke_give_root_focus();
+                }
+            }
+        });
+    floating
+        .global::<crate::EditorActions>()
         .on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
     // Stateless asset drag-payload helpers, wired per window like
     // layer-mask-bit-set: a floating Assets panel builds payloads and floating
     // hierarchy/inspector drop targets read them via their own bridge instance.
     floating
-        .global::<EditorBridge>()
+        .global::<crate::EditorActions>()
         .on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     floating
-        .global::<EditorBridge>()
+        .global::<crate::EditorActions>()
         .on_asset_drag_id(|data| asset_drag_id(&data));
     {
         let source = window.global::<EditorBridge>();
@@ -148,7 +150,7 @@ fn show_floating_panel_inner(
         move || {
             if let Some(window) = weak.upgrade() {
                 window
-                    .global::<EditorBridge>()
+                    .global::<crate::EditorActions>()
                     .invoke_dock_floating_panel(SharedString::from(panel.as_str()));
             }
             CloseRequestResponse::HideWindow

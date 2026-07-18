@@ -1,0 +1,413 @@
+#[test]
+fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
+    let mut world = World::new();
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<SkinningData>("SkinningData");
+    world.insert_resource(AnimationControllerOutputCache::default());
+
+    let controller = world.spawn();
+    world.add_component(
+        controller,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        controller,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(
+        controller,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(4.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+    let controller_skin_matrix = Mat4::from_translation(Vec3::new(4.0, 2.0, 0.0));
+    world.add_component(
+        controller,
+        SkinningData {
+            matrices: vec![controller_skin_matrix],
+        },
+    );
+
+    let animated_ancestor = world.spawn();
+    world.add_component(animated_ancestor, Parent(controller));
+    world.add_component(
+        animated_ancestor,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 2.0,
+        },
+    );
+    world.add_component(animated_ancestor, LocalTransform3D::identity());
+
+    let mesh = world.spawn();
+    world.add_component(mesh, Parent(animated_ancestor));
+    world.add_component(
+        mesh,
+        LocalTransform3D {
+            position: Vec3::new(0.0, 0.0, 3.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        mesh,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    world.add_component(
+        mesh,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+
+    let mut collect = collect_animation_controller_outputs.into_system();
+    collect.initialize(&mut world);
+    collect.run(&mut world);
+
+    let mut apply = apply_transform_animation_targets.into_system();
+    apply.initialize(&mut world);
+    apply.run(&mut world);
+
+    let ancestor_model = local_transform_to_mat4(
+        *world
+            .get_component::<LocalTransform3D>(animated_ancestor)
+            .unwrap(),
+    );
+    let mesh_local =
+        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(mesh).unwrap());
+    let copied_skin_matrix = world.get_component::<SkinningData>(mesh).unwrap().matrices[0];
+    let draw_result = ancestor_model * mesh_local * copied_skin_matrix;
+
+    assert_mat4_approx_eq(
+        draw_result,
+        Mat4::from_scale(Vec3::splat(2.0)) * controller_skin_matrix,
+    );
+    assert!(
+        (draw_result.transform_point3(Vec3::ZERO)
+            - (ancestor_model * mesh_local * controller_skin_matrix).transform_point3(Vec3::ZERO))
+        .length()
+            > 1.0,
+        "regression setup must distinguish rebased skinning from the double-applied result"
+    );
+}
+
+#[test]
+fn scoped_morph_weights_do_not_cross_animate_same_named_mesh_targets() {
+    let controller_weights = vec![
+        (scoped_morph_target_name(3, "Smile"), 0.25),
+        (scoped_morph_target_name(7, "Smile"), 0.75),
+        ("Global".to_string(), 0.5),
+    ];
+
+    assert_eq!(
+        morph_weights_for_target(&controller_weights, Some(3)),
+        vec![("Smile".to_string(), 0.25), ("Global".to_string(), 0.5)]
+    );
+    assert_eq!(
+        morph_weights_for_target(&controller_weights, Some(7)),
+        vec![("Smile".to_string(), 0.75), ("Global".to_string(), 0.5)]
+    );
+}
+
+#[test]
+fn test_update_socket_attachments_writes_bone_global_transform() {
+    let mut world = World::new();
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.insert_resource(SocketAttachmentCache::default());
+
+    let skeleton_id = AssetId::new();
+    let skeleton = make_test_skeleton(2);
+    let skeleton_entity = world.spawn();
+    world.add_component(
+        skeleton_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(skeleton_id, skeleton.clone()),
+        },
+    );
+    world.add_component(
+        skeleton_entity,
+        PoseOutput {
+            local_transforms: vec![
+                BoneTransform {
+                    translation: Vec3::new(1.0, 0.0, 0.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+                BoneTransform {
+                    translation: Vec3::new(0.0, 2.0, 0.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+            ],
+        },
+    );
+    world.add_component(
+        skeleton_entity,
+        LocalTransform3D {
+            position: Vec3::new(12.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        skeleton_entity,
+        GlobalTransform3D {
+            position: Vec3::new(10.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+
+    let socket_entity = world.spawn();
+    world.add_component(
+        socket_entity,
+        SocketAttachment {
+            skeleton_entity,
+            bone_index: 1,
+            local_offset: BoneTransform {
+                translation: Vec3::new(0.0, 0.0, 3.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        },
+    );
+    world.add_component(socket_entity, GlobalTransform3D::identity());
+
+    let child_entity = world.spawn();
+    world.add_component(
+        child_entity,
+        LocalTransform3D {
+            position: Vec3::new(0.0, 0.0, 4.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(child_entity, GlobalTransform3D::identity());
+    world.add_component(child_entity, Parent(socket_entity));
+
+    let mut collect_sources = collect_socket_attachment_sources.into_system();
+    collect_sources.initialize(&mut world);
+    collect_sources.run(&mut world);
+
+    let mut update_sockets = update_socket_attachments.into_system();
+    update_sockets.initialize(&mut world);
+    update_sockets.run(&mut world);
+
+    let mut propagate = animation_transform_propagate.into_system();
+    propagate.initialize(&mut world);
+    propagate.run(&mut world);
+
+    let global = world
+        .get_component::<GlobalTransform3D>(socket_entity)
+        .expect("socket global transform should be written");
+    assert!((global.position.x - 13.0).abs() < 1e-5);
+    assert!((global.position.y - 2.0).abs() < 1e-5);
+    assert!((global.position.z - 3.0).abs() < 1e-5);
+
+    let child_global = world
+        .get_component::<GlobalTransform3D>(child_entity)
+        .expect("socket child global transform should be propagated");
+    assert!((child_global.position.x - 13.0).abs() < 1e-5);
+    assert!((child_global.position.y - 2.0).abs() < 1e-5);
+    assert!((child_global.position.z - 7.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_update_socket_attachments_resolves_chained_socket_sources() {
+    let mut world = World::new();
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<SocketAttachment>("SocketAttachment");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.insert_resource(SocketAttachmentCache::default());
+
+    let character_skeleton = make_test_skeleton(1);
+    let character = world.spawn();
+    world.add_component(
+        character,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), character_skeleton.clone()),
+        },
+    );
+    world.add_component(
+        character,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(1.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+    world.add_component(
+        character,
+        LocalTransform3D {
+            position: Vec3::new(10.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(character, GlobalTransform3D::identity());
+
+    let weapon_skeleton = make_test_skeleton(1);
+    let weapon = world.spawn();
+    world.add_component(
+        weapon,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), weapon_skeleton.clone()),
+        },
+    );
+    world.add_component(
+        weapon,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(0.0, 2.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+    world.add_component(
+        weapon,
+        SocketAttachment {
+            skeleton_entity: character,
+            bone_index: 0,
+            local_offset: BoneTransform {
+                translation: Vec3::new(0.0, 0.0, 3.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        },
+    );
+    world.add_component(weapon, GlobalTransform3D::identity());
+
+    let muzzle = world.spawn();
+    world.add_component(
+        muzzle,
+        SocketAttachment {
+            skeleton_entity: weapon,
+            bone_index: 0,
+            local_offset: BoneTransform {
+                translation: Vec3::new(0.0, 0.0, 4.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        },
+    );
+    world.add_component(muzzle, GlobalTransform3D::identity());
+
+    let mut collect_sources = collect_socket_attachment_sources.into_system();
+    collect_sources.initialize(&mut world);
+    collect_sources.run(&mut world);
+
+    let mut update_sockets = update_socket_attachments.into_system();
+    update_sockets.initialize(&mut world);
+    update_sockets.run(&mut world);
+
+    let weapon_global = world
+        .get_component::<GlobalTransform3D>(weapon)
+        .expect("weapon socket global should be written");
+    assert!((weapon_global.position.x - 11.0).abs() < 1e-5);
+    assert!(weapon_global.position.y.abs() < 1e-5);
+    assert!((weapon_global.position.z - 3.0).abs() < 1e-5);
+
+    let muzzle_global = world
+        .get_component::<GlobalTransform3D>(muzzle)
+        .expect("muzzle socket global should be written");
+    assert!((muzzle_global.position.x - 11.0).abs() < 1e-5);
+    assert!((muzzle_global.position.y - 2.0).abs() < 1e-5);
+    assert!((muzzle_global.position.z - 7.0).abs() < 1e-5);
+}
+
+#[test]
+fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
+    let skeleton = make_test_skeleton(1);
+    let slow_id = AssetId::new();
+    let fast_id = AssetId::new();
+    let slow = make_translation_clip(slow_id, 0.0);
+    let fast = make_translation_clip(fast_id, 10.0);
+    let server = server_with_clips(&[slow, fast]);
+
+    let mut layout = ParameterLayout::default();
+    layout.float_names.insert("speed".into(), 0);
+    let graph = CompiledAnimationGraph {
+        nodes: vec![
+            GraphNode::BlendSpace1D {
+                entries: vec![
+                    crate::graph::node::BlendEntry1D {
+                        position: 0.0,
+                        clip_id: slow_id,
+                        cursor_offset: 0,
+                    },
+                    crate::graph::node::BlendEntry1D {
+                        position: 1.0,
+                        clip_id: fast_id,
+                        cursor_offset: 4,
+                    },
+                ],
+                param: 0,
+                sync: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: layout.clone(),
+        clip_references: vec![slow_id, fast_id],
+        max_concurrent_poses: 1,
+        state_size: 8,
+        state_metadata: Vec::new(),
+    };
+
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
+    assert!(animator.set_float(&layout, "speed", 0.5));
+    let mut pose_output = PoseOutput::new(1);
+    let mut skinning = SkinningData {
+        matrices: Vec::new(),
+    };
+
+    evaluate_single_entity(
+        &skeleton,
+        &graph,
+        &mut animator,
+        &mut pose_output,
+        &mut skinning,
+        AnimationEvalOptions {
+            dt: 0.5,
+            asset_server: Some(&server),
+        },
+        Entity::new(0, 1),
+    );
+
+    assert!((pose_output.local_transforms[0].translation.x - 2.5).abs() < 1e-5);
+    assert!(
+        (f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap()) - 0.5).abs()
+            < 1e-6
+    );
+    assert!(
+        (f32::from_le_bytes(animator.graph_instance.state[4..8].try_into().unwrap()) - 0.5).abs()
+            < 1e-6
+    );
+}

@@ -1,5 +1,5 @@
-/// The single source for the strict-v1 dimension hierarchy rule sentence. Every
-/// dimension-edge violation message ends
+/// The single source for the strict-v1 dimension hierarchy rule sentence (see
+/// `V1 node-dimensionality invariant`). Every dimension-edge violation message ends
 /// with this clause so the rule text lives in exactly one place; only the
 /// framing prefix ("cannot reparent .." vs "cannot create ..") varies per call
 /// site.
@@ -90,13 +90,6 @@ pub enum EditorStateError {
 
     #[error("node '{0}' is not part of a node instance")]
     NotNodeInstance(String),
-
-    #[error("node instance '{node_id}' has invalid overrides: {source}")]
-    InvalidNodeInstanceOverrides {
-        node_id: String,
-        #[source]
-        source: acacia_node::NodeError,
-    },
 
     #[error("node asset source '{0}' is unavailable")]
     NodeAssetSourceUnavailable(String),

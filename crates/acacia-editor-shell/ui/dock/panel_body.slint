@@ -1,0 +1,184 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { EditorActions } from "../editor_actions.slint";
+import { WorldHierarchyPanel, AssetStructurePanel } from "../panels/hierarchy.slint";
+import { InspectorPanel } from "../panels/inspector.slint";
+import { AssetsPanel } from "../panels/assets.slint";
+import { LogPanel } from "../panels/log.slint";
+import { DebuggerPanel } from "../panels/debugger.slint";
+import { ProfilerPanel } from "../panels/profiler.slint";
+import { TimelinePanel } from "../panels/timeline.slint";
+import { AnimationPanel } from "../panels/animation.slint";
+import { BuildPanel } from "../panels/build.slint";
+import { ViewportPanel } from "../panels/viewport.slint";
+import { AssetPreviewPanel } from "../panels/asset_preview.slint";
+import { GameViewPanel } from "../panels/game_view.slint";
+import { TasksPanel } from "../panels/tasks.slint";
+
+// The dynamic-content dispatch: render the panel component matching `panel-id`,
+// binding its data and actions from the EditorBridge global. The known panel set
+// is finite, so a static `if`-chain (not ComponentFactory) keeps every panel's
+// typed interface intact. Adding a panel kind adds one arm here.
+export component PanelBody inherits Rectangle {
+    in property <string> panel-id;
+    background: Theme.panel-bg;
+
+    // PanelBody is already positioned and sized by the dock solver. Keep the
+    // selected panel as a full-rect child instead of letting a layout collapse it
+    // to preferred height.
+    if panel-id == "world-hierarchy": WorldHierarchyPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "asset-structure": AssetStructurePanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "inspector": InspectorPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "assets": AssetsPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "log": LogPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        rows: EditorBridge.log-rows;
+        selected-index: EditorBridge.selected-log-index;
+        selected-level: EditorBridge.selected-log-level;
+        selected-summary: EditorBridge.selected-log-summary;
+        selected-detail: EditorBridge.selected-log-detail;
+        selected-source: EditorBridge.selected-log-source;
+        show-info: EditorBridge.log-show-info;
+        show-warn: EditorBridge.log-show-warn;
+        show-error: EditorBridge.log-show-error;
+        collapse-duplicates: EditorBridge.log-collapse-duplicates;
+        select-log(index) => {
+            EditorActions.select-log(index);
+        }
+        clear-log() => {
+            EditorActions.clear-log();
+        }
+        log-options-changed(info, warn, error, collapse) => {
+            EditorActions.set-log-options(info, warn, error, collapse);
+        }
+        submit-command(text) => {
+            EditorActions.submit-command(text);
+        }
+    }
+    if panel-id == "debugger": DebuggerPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        rows: EditorBridge.debugger-rows;
+        playing: EditorBridge.is-playing;
+        play-state-label: EditorBridge.play-state-label;
+    }
+    if panel-id == "tasks": TasksPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        rows: EditorBridge.task-rows;
+        cancel-job(id) => {
+            EditorActions.cancel-job(id);
+        }
+        clear-finished-jobs() => {
+            EditorActions.clear-finished-jobs();
+        }
+    }
+    if panel-id == "build": BuildPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "profiler": ProfilerPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "timeline": TimelinePanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "animation": AnimationPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "viewport": ViewportPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "asset-preview": AssetPreviewPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "game-view": GameViewPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id != "world-hierarchy"
+        && panel-id != "asset-structure"
+        && panel-id != "inspector"
+        && panel-id != "assets"
+        && panel-id != "log"
+        && panel-id != "debugger"
+        && panel-id != "tasks"
+        && panel-id != "build"
+        && panel-id != "profiler"
+        && panel-id != "timeline"
+        && panel-id != "animation"
+        && panel-id != "viewport"
+        && panel-id != "asset-preview"
+        && panel-id != "game-view": Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: Theme.panel-bg;
+
+        VerticalLayout {
+            x: Theme.content-inset;
+            y: Theme.content-inset;
+            width: parent.width - Theme.content-inset * 2;
+            height: parent.height - Theme.content-inset * 2;
+            spacing: Theme.spacing-norm;
+
+            Text {
+                text: panel-id;
+                color: Theme.text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// One dock leaf: a tab-header strip over the selected panel's body. Positioned
+// absolutely by main.slint from its LeafSlot geometry.

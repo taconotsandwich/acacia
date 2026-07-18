@@ -1,0 +1,395 @@
+namespace Acacia.Engine.Timeline;
+
+public partial class TimelinePlayer {
+
+    private float AdvancePingPong(float effectiveDelta)
+    {
+        if (Timeline is null) return _currentTime;
+        float duration = Timeline.Duration;
+        if (duration <= 0f)
+        {
+            _direction = 1;
+            return 0f;
+        }
+
+        float current = Math.Clamp(_currentTime, 0f, duration);
+        float remaining = MathF.Abs(effectiveDelta);
+        int direction = effectiveDelta >= 0f ? 1 : -1;
+        bool includeStartBoundary = _includeLifecycleStartBoundary;
+
+        while (remaining > 0f)
+        {
+            if (direction > 0)
+            {
+                float toEnd = duration - current;
+                if (toEnd <= 0f)
+                {
+                    direction = -1;
+                    current = duration;
+                    continue;
+                }
+
+                if (remaining <= toEnd)
+                {
+                    float next = current + remaining;
+                    ProcessAllCrossings(current, next, includeStartBoundary);
+                    _direction = direction;
+                    return next;
+                }
+
+                ProcessAllCrossings(current, duration, includeStartBoundary);
+                remaining -= toEnd;
+                current = duration;
+                direction = -1;
+                includeStartBoundary = false;
+            }
+            else
+            {
+                if (current <= 0f)
+                {
+                    direction = 1;
+                    current = 0f;
+                    includeStartBoundary = true;
+                    continue;
+                }
+
+                if (remaining <= current)
+                {
+                    float next = current - remaining;
+                    ProcessAllCrossings(current, next);
+                    _direction = direction;
+                    return next;
+                }
+
+                ProcessAllCrossings(current, 0f);
+                remaining -= current;
+                current = 0f;
+                direction = 1;
+                includeStartBoundary = true;
+            }
+        }
+
+        _direction = direction;
+        return current;
+    }
+
+    private static float NormalizeLoopTime(float time, float duration)
+    {
+        float normalized = time - duration * MathF.Floor(time / duration);
+        return normalized >= duration ? 0f : normalized;
+    }
+
+    private void ClearLoopFiredSets()
+    {
+        _firedMarkers.Clear();
+        _firedMethodCallClips.Clear();
+    }
+
+    // -----------------------------------------------------------------
+    // Playback control
+    // -----------------------------------------------------------------
+
+    /// <summary>Begin playing from <see cref="CurrentTime"/>, or from <see cref="InitialTime"/> if stopped.</summary>
+    public void Play()
+    {
+        if (State == PlaybackState.Stopped)
+        {
+            _currentTime = InitialTime;
+            _previousTime = InitialTime;
+            _direction = 1;
+            _includeLifecycleStartBoundary = true;
+            _firedMarkers.Clear();
+            _firedMethodCallClips.Clear();
+        }
+        State = PlaybackState.Playing;
+    }
+
+    /// <summary>Pause without resetting <see cref="CurrentTime"/>.</summary>
+    public void Pause()
+    {
+        if (State == PlaybackState.Playing) State = PlaybackState.Paused;
+    }
+
+    /// <summary>Stop playback and clear fired sets. Does not move the playback head.</summary>
+    public void Stop()
+    {
+        State = PlaybackState.Stopped;
+        _firedMarkers.Clear();
+        _firedMethodCallClips.Clear();
+    }
+
+    /// <summary>
+    /// Move the playback head to <paramref name="time"/>. Stateless sampling guarantees the
+    /// next <see cref="Tick"/> produces output equivalent to having played to that time from
+    /// the start. Markers between the previous and new time are NOT fired by Seek itself --
+    /// they fire on subsequent forward crossings only (spec section 6).
+    /// </summary>
+    public void Seek(float time)
+    {
+        if (Timeline is not null)
+        {
+            if (time < 0f) time = 0f;
+            else if (time > Timeline.Duration) time = Timeline.Duration;
+        }
+        _currentTime = time;
+        _previousTime = time;
+    }
+
+    /// <summary>Set the playback head without firing skipped marker or clip-crossing events.</summary>
+    public void SetTime(float time) => Seek(time);
+
+    /// <summary>Convenience for <see cref="Speed"/>.</summary>
+    public void SetSpeed(float speed) => _speed = speed;
+
+    // -----------------------------------------------------------------
+    // Marker subscription helper
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Subscribe to a marker id. Convenience over wiring <see cref="Marker"/> with a filter
+    /// at the call site.
+    /// </summary>
+    public void Subscribe(TimelineMarkerId markerId, Action<TimelineMarkerEvent> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        Marker += marker =>
+        {
+            if (marker.Id == markerId)
+                callback(marker);
+        };
+    }
+
+    // -----------------------------------------------------------------
+    // Internal helpers (testable seams)
+    // -----------------------------------------------------------------
+
+    internal void ProcessMarkerCrossings(float prev, float curr)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return; // backward / no advance: no markers
+
+        // Lower bound is inclusive so a marker at the same time as the previous tick fires on
+        // the first forward step. The fired-set guards against re-fire on subsequent ticks.
+        // Spec section 6: "Markers at t = 0 fire on the first frame of playback."
+        var markers = Timeline.Markers;
+        for (int i = 0; i < markers.Count; i++)
+        {
+            var marker = markers[i];
+            if (marker.Time < prev || marker.Time > curr || !_firedMarkers.Add(i)) continue;
+            var markerEvent = new TimelineMarkerEvent(
+                marker.Id,
+                marker.TypeId,
+                marker.BindingId,
+                marker.Payload);
+            Marker?.Invoke(markerEvent);
+            if (_markerHandlers.TryGetValue(marker.TypeId, out var handler))
+                handler.OnMarker(markerEvent);
+        }
+    }
+
+    internal void ProcessMethodCallClipCrossings(float prev, float curr)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return;
+
+        for (int trackIndex = 0; trackIndex < Timeline.Tracks.Count; trackIndex++)
+        {
+            var track = Timeline.Tracks[trackIndex];
+            if (track.Muted) continue;
+            var clips = track.Clips;
+            for (int clipIndex = 0; clipIndex < clips.Count; clipIndex++)
+            {
+                var clip = clips[clipIndex];
+                if (clip.Duration > 0f) continue;
+                // Same inclusive-lower / inclusive-upper rule as markers so clips at t=0
+                // fire on the first forward tick. Fired-set guards against re-fire.
+                if (clip.StartTime < prev || clip.StartTime > curr) continue;
+
+                long key = ((long)trackIndex << 32) | (uint)clipIndex;
+                if (_firedMethodCallClips.Contains(key)) continue;
+                var binder = RequireBinder(track);
+                if (binder is ITimelineContextTrackBinder contextBinder)
+                {
+                    contextBinder.OnClipEnter(CreateEvaluationContext(track, curr), clip);
+                }
+                else
+                {
+                    binder.OnClipEnter(ResolveRequiredTargetEntity(track), clip);
+                }
+                _firedMethodCallClips.Add(key);
+            }
+        }
+    }
+
+    internal void ProcessClipLifecycleCrossings(float prev, float curr) =>
+        ProcessClipLifecycleCrossings(prev, curr, includeStartBoundary: false);
+
+    private void ProcessClipLifecycleCrossings(float prev, float curr, bool includeStartBoundary)
+    {
+        if (Timeline is null) return;
+        if (curr <= prev) return;
+
+        foreach (var track in Timeline.Tracks)
+        {
+            if (track.Muted) continue;
+            ITrackBinder? binder = null;
+            ITimelineContextTrackBinder? contextBinder = null;
+            TimelineEvaluationContext? context = null;
+            EntityRef? targetEntity = null;
+            foreach (var clip in track.Clips)
+            {
+                // Skip zero-duration clips here: their enter/exit collapses to a single
+                // event handled by ProcessMethodCallClipCrossings.
+                if (clip.Duration <= 0f) continue;
+
+                bool entersAfterPrev = clip.StartTime > prev;
+                bool entersAtIncludedBoundary = includeStartBoundary
+                                                && AcaciaMath.Approximately(clip.StartTime, prev);
+                if ((entersAfterPrev || entersAtIncludedBoundary) && clip.StartTime <= curr)
+                {
+                    binder ??= RequireBinder(track);
+                    if (binder is ITimelineContextTrackBinder)
+                    {
+                        contextBinder ??= (ITimelineContextTrackBinder)binder;
+                        context ??= CreateEvaluationContext(track, curr);
+                        contextBinder.OnClipEnter(context.Value, clip);
+                    }
+                    else
+                    {
+                        targetEntity ??= ResolveRequiredTargetEntity(track);
+                        binder.OnClipEnter(targetEntity.Value, clip);
+                    }
+                }
+
+                if (clip.EndTime > prev && clip.EndTime <= curr)
+                {
+                    binder ??= RequireBinder(track);
+                    if (binder is ITimelineContextTrackBinder)
+                    {
+                        contextBinder ??= (ITimelineContextTrackBinder)binder;
+                        context ??= CreateEvaluationContext(track, curr);
+                        contextBinder.OnClipExit(context.Value, clip);
+                    }
+                    else
+                    {
+                        targetEntity ??= ResolveRequiredTargetEntity(track);
+                        binder.OnClipExit(targetEntity.Value, clip);
+                    }
+                }
+            }
+        }
+    }
+
+    private void EvaluateValueTracks(float timelineTime)
+    {
+        if (Timeline is null) return;
+
+        for (int i = 0; i < Timeline.Tracks.Count; i++)
+        {
+            var track = Timeline.Tracks[i];
+            if (track.Muted) continue;
+
+            var active = TimelineSampler.FindActiveClips(track, timelineTime);
+            if (active.Primary is null) continue;
+
+            var binder = RequireBinder(track);
+            if (binder is ITimelineContextTrackBinder contextBinder)
+            {
+                var context = CreateEvaluationContext(track, timelineTime);
+                float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+                float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+                contextBinder.Evaluate(context, active.Primary, primaryLocal, primaryNorm);
+                if (active.Secondary is not null)
+                {
+                    float secondaryLocal = TimelineSampler.ClipLocalTime(active.Secondary, timelineTime);
+                    float secondaryNorm = TimelineSampler.ClipNormalizedTime(active.Secondary, timelineTime);
+                    contextBinder.Evaluate(context, active.Secondary, secondaryLocal, secondaryNorm);
+                }
+                continue;
+            }
+
+            var targetEntity = ResolveRequiredTargetEntity(track);
+
+            // For value-track clips, intercept the dispatch: sample here and post the result to
+            // the blend coordinator. The coordinator computes the weighted blend across all
+            // TimelinePlayers driving the same property and calls Apply once during LateUpdate.
+            // The clip's own blend ramps are folded into the weight so per-clip blend-in/out
+            // still works alongside per-player blending. When two clips on the same track
+            // overlap (spec 5.2), both contribute to the per-(entity, type) pool so the
+            // crossfade math is handled by the coordinator's normalization.
+            bool posted = TryPostClipToBlendPool(targetEntity, track, active.Primary, timelineTime);
+            if (active.Secondary is not null)
+                posted |= TryPostClipToBlendPool(targetEntity, track, active.Secondary, timelineTime);
+            if (posted) continue;
+
+            // Tracks that don't participate in blending (activation, method call, audio, the
+            // animation override) fall through to direct binder dispatch on the primary clip.
+            float directPrimaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+            float directPrimaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+            binder.Evaluate(targetEntity, active.Primary, directPrimaryLocal, directPrimaryNorm);
+        }
+    }
+
+    private static ITrackBinder RequireBinder(TimelineTrack track)
+    {
+        if (track.Binder is not null) return track.Binder;
+        throw new InvalidOperationException(
+            $"timeline track '{track.Name}' has no binder for TrackTypeId {track.TypeId.Value}");
+    }
+
+    private EntityRef ResolveRequiredTargetEntity(TimelineTrack track)
+    {
+        if (ResolveTargetEntity(track) is EntityRef entity) return entity;
+        throw new InvalidOperationException(
+            $"timeline track '{track.Id}' binding '{track.BindingId}' could not be resolved");
+    }
+
+    private EntityRef? ResolveTargetEntity(TimelineTrack track)
+    {
+        if (Bindings is null) return null;
+        return Bindings.TryGetEntity(track.BindingId, out var entity) ? entity : null;
+    }
+
+    private TimelineEvaluationContext CreateEvaluationContext(TimelineTrack track, float timelineTime)
+    {
+        if (Timeline is null)
+            throw new InvalidOperationException("timeline player has no timeline assigned");
+        if (Bindings is null)
+            throw new InvalidOperationException("timeline player has no binding set assigned");
+        return new TimelineEvaluationContext(this, Timeline, Bindings, track, timelineTime);
+    }
+
+    private bool TryPostClipToBlendPool(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float timelineTime)
+    {
+        float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
+        float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
+        return TryPostBlended(targetEntity, track, clip, local, weight);
+    }
+
+    private bool TryPostBlended(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float localTime, float weight)
+    {
+        switch (clip)
+        {
+            case TimelineCurveClip<System.Numerics.Vector3> vec3Clip
+                when track.Binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
+                TimelineBlendCoordinator.PostVec3(
+                    targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                return true;
+
+            case TimelineCurveClip<System.Numerics.Quaternion> quatClip
+                when track.Binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
+                TimelineBlendCoordinator.PostQuaternion(
+                    targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                return true;
+
+            case TimelineCurveClip<float> floatClip
+                when track.Binder is ITrackBinder<float> floatBinder:
+                TimelineBlendCoordinator.PostFloat(
+                    targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+}

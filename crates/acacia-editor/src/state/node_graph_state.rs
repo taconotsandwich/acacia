@@ -30,11 +30,11 @@ impl EditorState {
                 self.expansion = expansion;
             }
             Err(error) => {
-                self.expanded_nodes.clear();
+                self.expanded_nodes = authored;
                 self.expansion.clear();
                 self.report_error(
-                    format!("Node instance expansion failed: {error}"),
-                    "node-instance",
+                    format!("Node instance script alias normalization failed: {error}"),
+                    "scripting",
                 );
             }
         }
@@ -68,7 +68,7 @@ impl EditorState {
     /// ancestor and returns that id. It returns `None` when `id` is unknown or
     /// when no dimensional node exists on the chain (a general-rooted file of pure
     /// logic) -- the viewport then no-ops with a status. A cycle guard bounds the
-    /// walk defensively.
+    /// walk defensively. See `V1 node-dimensionality invariant` ("Editor behavior").
     pub fn frameable_node_id(&self, id: &str) -> Option<String> {
         let mut current = self.nodes.iter().find(|node| node.id == id)?;
         let mut guard = self.nodes.len() + 1;
@@ -139,7 +139,8 @@ impl EditorState {
         })
     }
 
-    /// The dimension of a node-asset file, **computed from its root**. A node file's
+    /// The dimension of a node-asset file, **computed from its root** per
+    /// `V1 node-dimensionality invariant` ("Asset and file dimension"). A node file's
     /// kind is its root node's kind: a general-rooted file is general, a 2D-rooted
     /// file is 2D, a 3D-rooted file is 3D. The instantiate gate uses this to apply
     /// the edge rule at the attachment point, exactly as a structural reparent

@@ -7,7 +7,7 @@ use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
 use crate::viewport_contract::ViewportRenderer;
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::super::command_helpers::{merge_command_hints, run_command};
 use super::super::console::push_console_entry_synced;
@@ -93,7 +93,7 @@ pub(super) fn wire_asset_world_actions(
     host: &Rc<RefCell<EditorHost>>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));

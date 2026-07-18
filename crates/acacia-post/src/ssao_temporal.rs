@@ -81,8 +81,7 @@ pub(crate) struct TemporalBuildState {
 /// Optional ECS resource holding the SSAO temporal-accumulation state.
 ///
 /// Register this in the world (e.g. when the SSAO feature is enabled) to turn
-/// on temporal accumulation. Its absence is a hard "no history" signal that
-/// preserves the legacy single-frame pipeline.
+/// on temporal accumulation. Its absence selects the non-temporal pipeline.
 pub struct SsaoTemporalState {
     inner: Mutex<SsaoTemporalInner>,
 }

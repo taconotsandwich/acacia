@@ -1,0 +1,345 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
+using Acacia.Editor.Launcher;
+using Acacia.Editor.Packages;
+using Acacia.Editor.World;
+using Acacia.Engine;
+
+namespace Acacia.Editor;
+
+internal static partial class NativeEditorHostWire
+{
+
+    private static EditorHostWireValue ToWireColor(Color value) =>
+        EditorHostWireValue.List(new[]
+        {
+            EditorHostWireValue.F64(value.R),
+            EditorHostWireValue.F64(value.G),
+            EditorHostWireValue.F64(value.B),
+            EditorHostWireValue.F64(value.A),
+        });
+
+    private static EditorHostWireValue PropertyValueWireValue(
+        PropertyValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+        {
+            ["kind"] = EditorHostWireValue.String(value.Kind.ToString()),
+            ["boolValue"] = EditorHostWireValue.Bool(value.BoolValue),
+            ["int64Value"] = EditorHostWireValue.I64(value.Int64Value),
+            ["doubleValue"] = EditorHostWireValue.F64(value.DoubleValue),
+            ["textValue"] = value.TextValue is { } text
+                ? EditorHostWireValue.String(text)
+                : EditorHostWireValue.Null(),
+            ["vector2Value"] = ToWireVector2(value.Vector2Value),
+            ["vector3Value"] = ToWireVector3(value.Vector3Value),
+            ["vector4Value"] = ToWireVector4(value.Vector4Value),
+            ["quaternionValue"] = ToWireQuaternion(value.QuaternionValue),
+            ["colorValue"] = ToWireColor(value.ColorValue),
+            ["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString()),
+            ["assetValue"] = EditorHostWireValue.String(value.AssetValue.ToString()),
+            ["typeName"] = value.TypeName is { } typeName
+                ? EditorHostWireValue.String(typeName)
+                : EditorHostWireValue.Null(),
+        };
+        return EditorHostWireValue.Object(fields);
+    }
+
+    private static EditorHostWireValue AssetImportOptionsValue(AssetImportOptions options)
+    {
+        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+        {
+            ["force"] = EditorHostWireValue.Bool(options.Force),
+        };
+        if (!string.IsNullOrWhiteSpace(options.ImporterId))
+        {
+            fields["importerId"] = EditorHostWireValue.String(options.ImporterId);
+        }
+
+        if (options.Settings is not null)
+        {
+            fields["settings"] = EditorHostWireValue.Object(
+                options.Settings.ToDictionary(
+                    pair => pair.Key,
+                    pair => EditorHostWireValue.String(pair.Value),
+                    StringComparer.Ordinal));
+        }
+
+        return EditorHostWireValue.Object(fields);
+    }
+
+    private static EditorHostWireValue AssetRefreshOptionsValue(AssetRefreshOptions options) =>
+        EditorHostWireValue.Object(
+            new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+            {
+                ["mode"] = EditorHostWireValue.String(options.Mode.ToString()),
+            });
+
+    private static object? ToClrValue(
+        EditorHostWireValue? value,
+        Type expectedType,
+        NativeEditorHostEntityMap? entities)
+    {
+        if (value is null || value.Kind == EditorHostWireValueKind.Null)
+        {
+            if (!expectedType.IsValueType || Nullable.GetUnderlyingType(expectedType) is not null)
+            {
+                return null;
+            }
+
+            throw new InvalidOperationException("response was null");
+        }
+
+        var nonNullableExpectedType = Nullable.GetUnderlyingType(expectedType) ?? expectedType;
+        if (nonNullableExpectedType == typeof(string))
+        {
+            return value.AsString();
+        }
+
+        if (nonNullableExpectedType == typeof(bool))
+        {
+            return value.AsBool();
+        }
+
+        if (nonNullableExpectedType == typeof(int))
+        {
+            return checked((int)value.AsI64());
+        }
+
+        if (nonNullableExpectedType == typeof(long))
+        {
+            return value.AsI64();
+        }
+
+        if (nonNullableExpectedType == typeof(ulong))
+        {
+            return value.AsU64();
+        }
+
+        if (nonNullableExpectedType == typeof(AssetId))
+        {
+            return AssetId.Parse(value.AsString());
+        }
+
+        if (nonNullableExpectedType == typeof(NodeRef))
+        {
+            return NodeValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(WorldDocumentId))
+        {
+            return new WorldDocumentId(value.AsString());
+        }
+
+        if (nonNullableExpectedType == typeof(WorldDocument))
+        {
+            return WorldDocumentValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EntityRef))
+        {
+            return entities?.ReferenceForHostId(value.AsString()) ?? default;
+        }
+
+        if (nonNullableExpectedType == typeof(Version))
+        {
+            return Version.Parse(value.AsString());
+        }
+
+        if (nonNullableExpectedType == typeof(PlayModeState))
+        {
+            return Enum.Parse<PlayModeState>(value.AsString(), ignoreCase: false);
+        }
+
+        if (nonNullableExpectedType == typeof(EditorSession))
+        {
+            return SessionValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EditorTransform))
+        {
+            return EditorTransformValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EditorTransform2D))
+        {
+            return EditorTransform2DValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ComponentTypeRef))
+        {
+            return ComponentTypeRefValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyPath))
+        {
+            return PropertyPathValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyValue))
+        {
+            return PropertyValueValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(ComponentSchema))
+        {
+            return ComponentSchemaValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(InspectorContext))
+        {
+            return InspectorContextValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(InspectorEditorDescriptor))
+        {
+            return InspectorEditorDescriptorValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(BuildReport))
+        {
+            return BuildReportValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetInfo))
+        {
+            return AssetInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherSettings))
+        {
+            return LauncherSettingsValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherProjectStatus))
+        {
+            return LauncherProjectStatusValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(LauncherProjectInfo))
+        {
+            return LauncherProjectInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetSearchResult))
+        {
+            return AssetSearchResultValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetPreview))
+        {
+            return AssetPreviewValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetDependencyInfo))
+        {
+            return AssetDependencyInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetRefreshResult))
+        {
+            return AssetRefreshResultValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ConsoleCommandResult))
+        {
+            return ConsoleCommandResultValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EnginePackageState))
+        {
+            return EnginePackageStateValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EnginePackageSelection))
+        {
+            return EnginePackageSelectionValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EnginePackageInfo))
+        {
+            return EnginePackageInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(WorldNodeInfo))
+        {
+            return WorldNodeInfoValue(value, entities);
+        }
+
+        if (expectedType == typeof(IReadOnlyList<AssetImporterDescriptor>))
+        {
+            return value.AsList().Select(AssetImporterDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<LauncherProjectInfo>))
+        {
+            return value.AsList().Select(LauncherProjectInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<AssetInfo>))
+        {
+            return value.AsList().Select(AssetInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<AssetFolderInfo>))
+        {
+            return value.AsList().Select(AssetFolderInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<WorldNodeInfo>))
+        {
+            return value.AsList().Select(item => WorldNodeInfoValue(item, entities)).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ComponentSchema>))
+        {
+            return value.AsList().Select(ComponentSchemaValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<InspectorEditorDescriptor>))
+        {
+            return value.AsList().Select(InspectorEditorDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<NodeRef>))
+        {
+            return value.AsList().Select(NodeValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<EntityRef>))
+        {
+            return value.AsList().Select(item => EntityValue(item, entities)).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<string>))
+        {
+            return value.AsList().Select(item => item.AsString()).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ConsoleLogEntry>))
+        {
+            return value.AsList().Select(ConsoleLogEntryValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ConsoleCommand>))
+        {
+            return value.AsList().Select(ConsoleCommandValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<EnginePackageInfo>))
+        {
+            return value.AsList().Select(EnginePackageInfoValue).ToArray();
+        }
+
+        throw new InvalidOperationException($"response type {expectedType.FullName} is not supported");
+    }
+}

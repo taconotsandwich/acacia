@@ -18,9 +18,9 @@ pub(super) fn wire_console_actions(
     host: &Rc<RefCell<EditorHost>>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_select_log({
+    actions.on_select_log({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |index| {
@@ -34,7 +34,7 @@ pub(super) fn wire_console_actions(
         }
     });
 
-    bridge.on_set_log_options({
+    actions.on_set_log_options({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |info, warn, error, collapse| {
@@ -50,7 +50,7 @@ pub(super) fn wire_console_actions(
         }
     });
 
-    bridge.on_clear_log({
+    actions.on_clear_log({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move || {
@@ -64,7 +64,7 @@ pub(super) fn wire_console_actions(
 
     // Run a console command against the viewport's preview world, echoing the
     // command and its result into the same console the engine logs feed.
-    bridge.on_submit_command({
+    actions.on_submit_command({
         let host = Rc::clone(host);
         let renderer = Rc::clone(renderer);
         let weak = window.as_weak();

@@ -4,9 +4,9 @@ use super::{DockState, ManagedPanelDescriptor};
 use crate::dock::{persist, registry};
 
 impl DockState {
-    /// Point persistence at a project root and restore any saved current-v1
-    /// layout. Falls back to the factory tree when the saved file is absent or
-    /// invalid.
+    /// Point persistence at a project root and restore a saved v1 layout.
+    /// A missing file uses the factory tree; an invalid file is rejected and
+    /// reported before the factory tree remains active.
     ///
     /// Panels saved as floating are restored into the `floating` set here; the
     /// caller recreates a real window for each (see [`DockState::floating_panels`]).
@@ -14,11 +14,16 @@ impl DockState {
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
         if let Some(paths) = &self.user_paths {
-            if let Some(restored) =
-                persist::load(paths, &project_root, &self.available_builtin_panels)
-            {
-                self.tree = restored.tree;
-                self.floating = restored.floating;
+            match persist::load(paths, &project_root, &self.available_builtin_panels) {
+                Ok(Some(restored)) => {
+                    self.tree = restored.tree;
+                    self.floating = restored.floating;
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    eprintln!("acacia-editor-shell: rejected dock layout: {error}");
+                    tracing::error!("rejected dock layout: {error}");
+                }
             }
         }
         self.select_default_panel();

@@ -91,7 +91,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION'))">
     <Compile Remove="AnimationCurve.cs" />
-    <Compile Remove="AnimationGraph.cs" />
+    <Compile Remove="AnimationGraph*.cs" />
     <Compile Remove="Animator3D.cs" />
     <Compile Remove="MontageHandle.cs" />
     <Compile Remove="RootMotionMode.cs" />
@@ -101,7 +101,7 @@
     <Compile Remove="Tweening/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER'))">
-    <Compile Remove="AcaciaRenderPipeline.cs" />
+    <Compile Remove="AcaciaRenderPipeline*.cs" />
     <Compile Remove="AsyncGPUReadback.cs" />
     <Compile Remove="ComputeBuffer.cs" />
     <Compile Remove="ComputeShader.cs" />
@@ -234,11 +234,15 @@
     <Compile Remove="VideoPlayer.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
-    <Compile Remove="AcaciaNet.cs" />
+    <Compile Remove="AcaciaNet*.cs" />
     <Compile Remove="AcaciaNetBincode.cs" />
+    <Compile Remove="ManagedNetWire.cs" />
+    <Compile Remove="ManagedWebSocket*.cs" />
     <Compile Remove="NativeMethodsNet.cs" />
+    <Compile Remove="NativeNetBackend.cs" />
     <Compile Remove="NetBackend.cs" />
-    <Compile Remove="NetSession.cs" />
+    <Compile Remove="NetSession*.cs" />
+    <Compile Remove="NetworkAuthentication*.cs" />
     <Compile Remove="NetworkingAttributes.cs" />
     <Compile Remove="QuicTls.cs" />
   </ItemGroup>

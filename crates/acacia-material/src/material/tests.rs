@@ -1,0 +1,92 @@
+use super::*;
+use acacia_core::AssetId;
+
+struct MatA {
+    pub value: f32,
+}
+impl Material for MatA {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        MaterialPipelineKind::Unlit
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Opaque
+    }
+}
+
+struct MatB;
+impl Material for MatB {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        MaterialPipelineKind::Lit
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Opaque
+    }
+}
+
+#[test]
+fn insert_and_get() {
+    let mut store = MaterialStore::new();
+    let id = MaterialId(AssetId::new());
+    store.insert(id, MatA { value: 42.0 });
+    let got = store.get::<MatA>(id).unwrap();
+    assert_eq!(got.value, 42.0);
+}
+
+#[test]
+fn get_wrong_type_returns_none() {
+    let mut store = MaterialStore::new();
+    let id = MaterialId(AssetId::new());
+    store.insert(id, MatA { value: 1.0 });
+    assert!(store.get::<MatB>(id).is_none());
+}
+
+#[test]
+fn contains_works() {
+    let mut store = MaterialStore::new();
+    let id = MaterialId(AssetId::new());
+    assert!(!store.contains(id));
+    store.insert(id, MatA { value: 0.0 });
+    assert!(store.contains(id));
+}
+
+#[test]
+fn remove_works() {
+    let mut store = MaterialStore::new();
+    let id = MaterialId(AssetId::new());
+    store.insert(id, MatA { value: 0.0 });
+    assert!(store.remove(id));
+    assert!(!store.contains(id));
+    assert!(!store.remove(id));
+}
+
+#[test]
+fn pass_info_is_available_without_downcasting() {
+    let mut store = MaterialStore::new();
+    let id = MaterialId(AssetId::new());
+    store.insert(id, MatA { value: 0.0 });
+
+    let info = store.pass_info(id).unwrap();
+    assert_eq!(info.pipeline, MaterialPipelineKind::Unlit);
+    assert!(info.passes.contains(MaterialPassMask::FORWARD));
+    assert!(info.passes.contains(MaterialPassMask::SHADOW));
+}
+
+#[test]
+fn blend_material_passes_are_transparent_and_not_shadow_casters() {
+    let info = MaterialPassInfo::for_builtin(MaterialPipelineKind::Lit, AlphaMode::Blend);
+    assert!(info.passes.contains(MaterialPassMask::FORWARD));
+    assert!(info.passes.contains(MaterialPassMask::TRANSPARENT));
+    assert!(!info.passes.contains(MaterialPassMask::SHADOW));
+}

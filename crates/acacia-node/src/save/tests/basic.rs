@@ -1,0 +1,272 @@
+use acacia_ecs::transform2d::LocalTransform2D;
+
+use super::test_support::*;
+use super::*;
+
+#[test]
+fn save_simple_hierarchy() {
+    let mut world = setup_world();
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_with_fields::<Speed>(
+        "Speed",
+        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+    );
+    let speed_component_key = registry
+        .get_by_name("Speed")
+        .unwrap()
+        .descriptor
+        .id
+        .to_string();
+
+    let parent = spawn_3d(
+        &mut world,
+        LocalTransform3D {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    let parent_id = world.assign_id(parent);
+    world.add_component(parent, Speed { value: 5.0 });
+
+    let child = spawn_3d(
+        &mut world,
+        LocalTransform3D {
+            position: Vec3::new(4.0, 5.0, 6.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    let child_id = world.assign_id(child);
+    world.set_parent(child, parent);
+
+    let node_file_id = Uuid::new_v4();
+    let tree = save_node(
+        &world,
+        &registry,
+        node_file_id,
+        "Test Tree",
+        &[parent, child],
+    )
+    .unwrap();
+
+    assert_eq!(tree.nodes.len(), 2);
+    assert_eq!(tree.nodes[0].id, parent_id);
+    assert_eq!(tree.nodes[1].id, child_id);
+    assert_eq!(tree.nodes[1].parent, Some(parent_id));
+    assert!(tree.nodes[0].components.contains_key(&speed_component_key));
+}
+
+#[test]
+fn save_rejects_empty_entity_set() {
+    let world = setup_world();
+    let registry = NodeComponentRegistry::new();
+
+    let result = save_node(&world, &registry, Uuid::new_v4(), "Empty", &[]);
+
+    assert!(matches!(result, Err(NodeError::InvalidRootCount(0))));
+}
+
+#[test]
+fn save_rejects_multiple_roots() {
+    let mut world = setup_world();
+    let registry = NodeComponentRegistry::new();
+
+    let root_a = world.spawn();
+    world.assign_id(root_a);
+    world.add_component(root_a, LocalTransform3D::default());
+
+    let root_b = world.spawn();
+    world.assign_id(root_b);
+    world.add_component(root_b, LocalTransform3D::default());
+
+    let result = save_node(
+        &world,
+        &registry,
+        Uuid::new_v4(),
+        "MultiRoot",
+        &[root_a, root_b],
+    );
+
+    assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
+}
+
+/// A 3D-marked entity that also carries a `LocalTransform2D` component is a
+/// marker/component disagreement: save refuses it rather than guessing.
+#[test]
+fn save_rejects_entity_with_both_2d_and_3d_transforms() {
+    let mut world = setup_world();
+    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    let registry = NodeComponentRegistry::new();
+
+    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let id = world.assign_id(entity);
+    world.add_component(
+        entity,
+        LocalTransform2D {
+            position: Vec2::ZERO,
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        },
+    );
+
+    let result = save_node(&world, &registry, Uuid::new_v4(), "Mixed", &[entity]);
+
+    assert!(
+        matches!(result, Err(NodeError::MarkerComponentMismatch { node, .. }) if node == id),
+        "expected MarkerComponentMismatch, got {result:?}"
+    );
+}
+
+#[test]
+fn sibling_order_matches_children_list() {
+    let mut world = setup_world();
+    let registry = NodeComponentRegistry::new();
+
+    let parent = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(parent);
+
+    let child_a = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(child_a);
+    world.set_parent(child_a, parent);
+
+    let child_b = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(child_b);
+    world.set_parent(child_b, parent);
+
+    let child_c = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(child_c);
+    world.set_parent(child_c, parent);
+
+    let node_file_id = Uuid::new_v4();
+    let tree = save_node(
+        &world,
+        &registry,
+        node_file_id,
+        "Order Test",
+        &[parent, child_a, child_b, child_c],
+    )
+    .unwrap();
+
+    assert_eq!(tree.nodes[1].order, 0);
+    assert_eq!(tree.nodes[2].order, 10);
+    assert_eq!(tree.nodes[3].order, 20);
+}
+
+#[test]
+fn save_produces_valid_toml() {
+    let mut world = setup_world();
+    let registry = NodeComponentRegistry::new();
+
+    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(entity);
+
+    let node_file_id = Uuid::new_v4();
+    let tree = save_node(&world, &registry, node_file_id, "TOML Test", &[entity]).unwrap();
+    let toml_str = to_toml_string(&tree).unwrap();
+
+    let parsed: NodeFile = toml::from_str(&toml_str).unwrap();
+    assert_eq!(parsed.header.name, "TOML Test");
+    assert_eq!(parsed.header.format_version, 1);
+    assert_eq!(parsed.nodes.len(), 1);
+    assert_eq!(parsed.nodes[0].dimension.as_deref(), Some("3d"));
+    assert!(parsed.nodes[0].transform_3d.is_some());
+    assert!(parsed.nodes[0].transform_2d.is_none());
+}
+#[cfg(feature = "scripting")]
+#[test]
+fn save_scripts_from_active_managed_script_store() {
+    let mut world = setup_world();
+    let registry = NodeComponentRegistry::new();
+
+    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(entity);
+
+    let script_type_id = ScriptTypeId(0xA11CE);
+    let field_entry = canonical_field_blob(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: script_type_id.0,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: Default::default(),
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "New.Speed".to_string(),
+        }],
+        dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_STRING,
+            name: "label".to_string(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        }],
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    });
+    let mut script_types = ScriptTypeMap::new();
+    script_types.register(
+        script_type_id,
+        "EnemyAI".to_string(),
+        field_entry.layout_fingerprint,
+        CallbackMask::ALL,
+    );
+    script_types.register_field_blob(script_type_id, 4, 4, 4);
+    world.insert_resource(script_types);
+
+    let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
+    field_map.register_name("EnemyAI".to_string(), script_type_id.0);
+    world.insert_resource(field_map);
+
+    let speed = 2.5f32.to_le_bytes();
+    let mut dynamic_fields = DynamicScriptFields::default();
+    let mut label = Vec::new();
+    label.extend_from_slice(&5i32.to_le_bytes());
+    label.extend_from_slice(b"brute");
+    dynamic_fields.set(
+        script_type_id.0,
+        "label".to_string(),
+        DynamicFieldValue::binary(label),
+    );
+    insert_managed_script(
+        &mut world,
+        entity,
+        script_type_id,
+        speed.to_vec(),
+        dynamic_fields,
+    );
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .set_enabled(entity, script_type_id, false)
+        .unwrap();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored("EnemyAI".to_string(), b"Unknown = \"preserved\"\n".to_vec());
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity, pending);
+
+    let tree = save_node(&world, &registry, Uuid::new_v4(), "ScriptBlob", &[entity]).unwrap();
+
+    let script = tree.nodes[0]
+        .scripts
+        .get("EnemyAI")
+        .and_then(toml::Value::as_table)
+        .expect("active script blob should save as a script table");
+    assert_eq!(
+        script.get("New.Speed").and_then(toml::Value::as_float),
+        Some(2.5)
+    );
+    assert_eq!(
+        script.get("Unknown").and_then(toml::Value::as_str),
+        Some("preserved")
+    );
+    assert_eq!(
+        script.get("label").and_then(toml::Value::as_str),
+        Some("brute")
+    );
+    assert!(!crate::file::script_table_enabled(script));
+}

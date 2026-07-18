@@ -1,0 +1,481 @@
+use super::*;
+
+/// ECS resource holding the deferred lighting fullscreen pipeline.
+///
+/// Four pipeline variants are compiled at construction so the runtime can
+/// pick the right one based on (shadows_present, ibl_present). Each
+/// variant is built with a `lighting.wgsl` preprocessed under the
+/// matching combination of `HAS_SHADOWS` and `HAS_IBL` defines.
+pub struct DeferredLightingPipelineRes {
+    pub pipeline: wgpu::RenderPipeline,
+    /// `None` when the device lacks `CUBE_ARRAY_TEXTURES` /
+    /// `COMPARISON_SAMPLERS` (e.g. iOS Simulator); point-light shadows degrade
+    /// to no-shadow lighting and this falls back to `pipeline`.
+    pub shadow_pipeline: Option<wgpu::RenderPipeline>,
+    /// Pipeline used when IBL resources are bound but no shadow atlas is
+    /// present. Pipeline layout reserves empty bind-group slots at 3, 4,
+    /// and 5 so group 6 stays at index 6.
+    pub ibl_pipeline: wgpu::RenderPipeline,
+    /// Pipeline used when both shadows and IBL are present. `None` under the
+    /// same capability gate as `shadow_pipeline`; falls back to `ibl_pipeline`.
+    pub shadow_ibl_pipeline: Option<wgpu::RenderPipeline>,
+    pub gbuffer_bg_layout: wgpu::BindGroupLayout,
+    /// `None` when shadow lighting variants are unsupported (same gate as
+    /// `shadow_pipeline`). The layout declares a Comparison sampler + CubeArray
+    /// texture, which fail validation on capability-limited devices.
+    pub shadow_bg_layout: Option<wgpu::BindGroupLayout>,
+    pub ibl_bg_layout: wgpu::BindGroupLayout,
+    /// Empty bind-group layout used to fill optional slots 4 (SSAO) and
+    /// 5 (volumetrics) in the IBL pipeline layouts. Stored on the
+    /// resource so the corresponding `empty_bg` keeps the layout alive.
+    pub empty_bg_layout: wgpu::BindGroupLayout,
+    pub empty_bg: wgpu::BindGroup,
+}
+
+impl Resource for DeferredLightingPipelineRes {}
+
+impl DeferredLightingPipelineRes {
+    pub fn new(
+        gpu: &GpuDevice,
+        camera_bg_layout_handle: BindGroupLayoutHandle,
+        light_buffer_bg_layout_handle: BindGroupLayoutHandle,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Self {
+        let hdr_format = target_settings.hdr_format;
+        // The `HAS_SHADOWS` lighting variants sample a `texture_depth_cube_array`
+        // with a comparison sampler. On devices that lack those downlevel
+        // capabilities (iOS Simulator, some low-end GPUs) the shadow shader
+        // modules, bind-group layout, and pipelines all fail validation, so we
+        // skip building them entirely and render point lights without shadows.
+        let shadows_supported = gpu.supports_cube_array_shadows();
+        let gbuffer_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("gbuffer_textures"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 3: emissive gbuffer texture (alpha packs NDC depth)
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        // binding 4: gbuffer sampler
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
+
+        let shader_source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
+        let shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("deferred_lighting_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            });
+
+        let mut ibl_defines = BTreeSet::new();
+        ibl_defines.insert("HAS_IBL".to_string());
+        let ibl_shader_source = PbrMaterial::lighting_shader_source_with_defines(&ibl_defines);
+        let ibl_shader_module = gpu
+            .device()
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("deferred_lighting_ibl_shader"),
+                source: wgpu::ShaderSource::Wgsl(ibl_shader_source.into()),
+            });
+
+        let shadow_bg_layout = if shadows_supported {
+            Some(
+                gpu.device()
+                    .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                        label: Some("shadow_data"),
+                        entries: &[
+                            // binding 0: 2D shadow atlas (locals + fallback cascades)
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 0,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Depth,
+                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 1,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Sampler(
+                                    wgpu::SamplerBindingType::Comparison,
+                                ),
+                                count: None,
+                            },
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 2,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: None,
+                                },
+                                count: None,
+                            },
+                            // binding 3: directional cascade depth array (multiview
+                            // path). Bound to a 1-layer dummy on the fallback path so
+                            // the single lit pipeline layout is always satisfied;
+                            // `ShadowUniforms.use_cascade_array` gates its use.
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 3,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Depth,
+                                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 4: point-light depth cube-array (multiview
+                            // path). Bound to a 6-layer 1x1 dummy on the fallback path
+                            // so the single lit pipeline layout is always satisfied;
+                            // `ShadowUniforms.use_point_cube_array` gates its use.
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 4,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Depth,
+                                    view_dimension: wgpu::TextureViewDimension::CubeArray,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                            // binding 5: spot-light depth 2D-array (multiview path).
+                            // Bound to a 1-layer 1x1 dummy on the fallback path so the
+                            // single lit pipeline layout is always satisfied;
+                            // `ShadowUniforms.use_spot_array` gates its use.
+                            wgpu::BindGroupLayoutEntry {
+                                binding: 5,
+                                visibility: wgpu::ShaderStages::FRAGMENT,
+                                ty: wgpu::BindingType::Texture {
+                                    sample_type: wgpu::TextureSampleType::Depth,
+                                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                                    multisampled: false,
+                                },
+                                count: None,
+                            },
+                        ],
+                    }),
+            )
+        } else {
+            None
+        };
+
+        // IBL bind group layout (group 6 in lighting.wgsl when HAS_IBL):
+        //   0: prefilter cube texture (filterable Float, Cube)
+        //   1: prefilter sampler (filtering)
+        //   2: brdf LUT texture (filterable Float, 2D)
+        //   3: brdf LUT sampler (filtering)
+        //   4: IblParams uniform
+        //   5: diffuse irradiance cube texture (filterable Float, Cube)
+        //   6: irradiance sampler (filtering)
+        let ibl_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("deferred_lighting_ibl"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::Cube,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 5,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::Cube,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 6,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
+
+        // Empty bind-group layout to fill optional slots 3/4/5 in the IBL
+        // pipelines when they're not in use. Required because pipeline
+        // layouts are positional: group 6 must sit at index 6.
+        let empty_bg_layout =
+            gpu.device()
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("deferred_lighting_empty"),
+                    entries: &[],
+                });
+        let empty_bg = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("deferred_lighting_empty_bg"),
+            layout: &empty_bg_layout,
+            entries: &[],
+        });
+
+        let camera_layout = bind_groups.get_layout(camera_bg_layout_handle).unwrap();
+        let light_buffer_layout = bind_groups
+            .get_layout(light_buffer_bg_layout_handle)
+            .unwrap();
+
+        let pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_pipeline"),
+                    bind_group_layouts: &[&gbuffer_bg_layout, camera_layout, light_buffer_layout],
+                    immediate_size: 0,
+                });
+
+        // No-shadow + IBL pipeline: empty layouts at groups 3, 4, 5 so the
+        // IBL bind group lands at group 6 where the WGSL expects it.
+        let ibl_pipeline_layout =
+            gpu.device()
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_ibl_pipeline"),
+                    bind_group_layouts: &[
+                        &gbuffer_bg_layout,
+                        camera_layout,
+                        light_buffer_layout,
+                        &empty_bg_layout,
+                        &empty_bg_layout,
+                        &empty_bg_layout,
+                        &ibl_bg_layout,
+                    ],
+                    immediate_size: 0,
+                });
+
+        let pipeline = Self::create_pipeline(
+            gpu,
+            "deferred_lighting",
+            &pipeline_layout,
+            &shader_module,
+            hdr_format,
+        );
+        let ibl_pipeline = Self::create_pipeline(
+            gpu,
+            "deferred_lighting_ibl",
+            &ibl_pipeline_layout,
+            &ibl_shader_module,
+            hdr_format,
+        );
+
+        // The two `HAS_SHADOWS` variants (shadow + shadow_ibl) are only built
+        // when the device supports cube-array shadow sampling. Their shader
+        // modules, pipeline layouts (which bind `shadow_bg_layout` at group 3),
+        // and pipelines all live here so capability-limited devices skip them
+        // and `shadow_pipeline` / `shadow_ibl_pipeline` stay `None`.
+        let (shadow_pipeline, shadow_ibl_pipeline) =
+            if let Some(shadow_bg_layout) = shadow_bg_layout.as_ref() {
+                let mut shadow_defines = BTreeSet::new();
+                shadow_defines.insert("HAS_SHADOWS".to_string());
+                let shadow_shader_source =
+                    PbrMaterial::lighting_shader_source_with_defines(&shadow_defines);
+                let shadow_shader_module =
+                    gpu.device()
+                        .create_shader_module(wgpu::ShaderModuleDescriptor {
+                            label: Some("deferred_lighting_shadow_shader"),
+                            source: wgpu::ShaderSource::Wgsl(shadow_shader_source.into()),
+                        });
+
+                let mut shadow_ibl_defines = BTreeSet::new();
+                shadow_ibl_defines.insert("HAS_SHADOWS".to_string());
+                shadow_ibl_defines.insert("HAS_IBL".to_string());
+                let shadow_ibl_shader_source =
+                    PbrMaterial::lighting_shader_source_with_defines(&shadow_ibl_defines);
+                let shadow_ibl_shader_module =
+                    gpu.device()
+                        .create_shader_module(wgpu::ShaderModuleDescriptor {
+                            label: Some("deferred_lighting_shadow_ibl_shader"),
+                            source: wgpu::ShaderSource::Wgsl(shadow_ibl_shader_source.into()),
+                        });
+
+                let shadow_pipeline_layout =
+                    gpu.device()
+                        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                            label: Some("deferred_lighting_shadow_pipeline"),
+                            bind_group_layouts: &[
+                                &gbuffer_bg_layout,
+                                camera_layout,
+                                light_buffer_layout,
+                                shadow_bg_layout,
+                            ],
+                            immediate_size: 0,
+                        });
+
+                // Shadows + IBL pipeline: shadow layout at group 3, then empty
+                // at 4 and 5, then IBL at 6.
+                let shadow_ibl_pipeline_layout =
+                    gpu.device()
+                        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                            label: Some("deferred_lighting_shadow_ibl_pipeline"),
+                            bind_group_layouts: &[
+                                &gbuffer_bg_layout,
+                                camera_layout,
+                                light_buffer_layout,
+                                shadow_bg_layout,
+                                &empty_bg_layout,
+                                &empty_bg_layout,
+                                &ibl_bg_layout,
+                            ],
+                            immediate_size: 0,
+                        });
+
+                let shadow_pipeline = Self::create_pipeline(
+                    gpu,
+                    "deferred_lighting_shadow",
+                    &shadow_pipeline_layout,
+                    &shadow_shader_module,
+                    hdr_format,
+                );
+                let shadow_ibl_pipeline = Self::create_pipeline(
+                    gpu,
+                    "deferred_lighting_shadow_ibl",
+                    &shadow_ibl_pipeline_layout,
+                    &shadow_ibl_shader_module,
+                    hdr_format,
+                );
+                (Some(shadow_pipeline), Some(shadow_ibl_pipeline))
+            } else {
+                (None, None)
+            };
+
+        Self {
+            pipeline,
+            shadow_pipeline,
+            ibl_pipeline,
+            shadow_ibl_pipeline,
+            gbuffer_bg_layout,
+            shadow_bg_layout,
+            ibl_bg_layout,
+            empty_bg_layout,
+            empty_bg,
+        }
+    }
+
+    fn create_pipeline(
+        gpu: &GpuDevice,
+        label: &'static str,
+        layout: &wgpu::PipelineLayout,
+        shader_module: &wgpu::ShaderModule,
+        hdr_format: wgpu::TextureFormat,
+    ) -> wgpu::RenderPipeline {
+        gpu.device()
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(layout),
+                vertex: wgpu::VertexState {
+                    module: shader_module,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: shader_module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: hdr_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+    }
+}
+
+// Compile-time size assertion (must match WGSL layout: 176 bytes).
+// 96-byte metallic-roughness core + a 80-byte reserved lobe block (five 16-byte
+// std140 slots). Growing this in lockstep with `pbr/gbuffer.wgsl` keeps the
+// deferred output byte-identical because the appended bytes are all zero.
+const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 176);

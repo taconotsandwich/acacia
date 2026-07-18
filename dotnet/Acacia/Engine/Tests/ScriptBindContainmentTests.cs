@@ -17,7 +17,8 @@ internal sealed partial class ContainmentDimensionalScript : AcaciaScript3D
 {
 }
 
-// Exercises the two script-dimension containment seams:
+// Exercises the two containment seams added for the "Scripts" bullet of
+// V1 node-dimensionality invariant:
 //   (a) PlayModeRuntime.TryBindScriptForAttach -- a dimensional script on a
 //       node lacking the matching transform is skipped and reported, never
 //       allowed to abort the whole attach batch.

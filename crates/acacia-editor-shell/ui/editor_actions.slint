@@ -1,0 +1,413 @@
+export global EditorActions {
+    // --- Panel actions ---
+    callback select-node(string);
+    // Right-click selection for the row context menu (Unity-parity): if the
+    // clicked row is already part of the multi-selection the set is preserved and
+    // the clicked row just becomes the active target; otherwise it replaces the
+    // selection with that one row. Keeps count>1 menu gates (Rename / Save as)
+    // correct while pointing single-target actions at the row actually clicked.
+    callback select-node-for-context(string);
+    // Modifier-aware selection: (id, additive/ctrl, range/shift). Maintains the
+    // multi-selection set alongside the active node.
+    callback select-node-at(string, bool, bool);
+    // Toggle a node's expand/collapse view-state (no editor command).
+    callback toggle-expand(string);
+    // Per-row active/visibility toggle: (id, active).
+    callback set-node-active(string, bool);
+    // Commit a drag reorder: (source-id, target visible-row index, zone 0/1/2).
+    callback drop-node(string, int, int);
+    // An asset (carried by its id) was dropped onto a hierarchy node row. The
+    // shell resolves the asset's kind: node assets instantiate under the target
+    // node as one undoable command; any other kind is rejected with a log
+    // note and no world mutation. Args: (asset-id, target node-id).
+    callback drop-asset-onto-node(string, string);
+    callback drop-asset-onto-viewport(string, length, length);
+    // Slint 1.17 drag payloads are opaque `data-transfer` values built and read
+    // host-side. `asset-drag-payload` wraps an asset id for the Assets panel
+    // DragAreas; `asset-drag-id` returns the id carried by a hovering or
+    // dropped transfer, or "" when it is not an acacia asset drag (replacing
+    // the pre-1.17 mime-type check, with the same single constant marker).
+    pure callback asset-drag-payload(string) -> data-transfer;
+    pure callback asset-drag-id(data-transfer) -> string;
+    // The World Hierarchy filter text changed.
+    callback world-hierarchy-filter-changed(string);
+    callback asset-structure-filter-changed(string);
+    callback toggle-asset-structure-expand(string);
+    callback select-asset-structure-row(string);
+    // Create one managed node declaration as one undoable action. The string is
+    // the declaration id resolved by the shell against the startup CoreCLR
+    // declaration snapshot.
+    callback create-node-preset(string);
+    callback run-managed-command(string);
+    callback duplicate-node();
+    // Clear the current node selection (the Escape shortcut), dropping both the
+    // active node and the hierarchy multi-selection set.
+    callback clear-selection();
+    // Fired on text-field blur so the main window can return keyboard focus to
+    // the root FocusScope: Slint's clear-focus() leaves window focus on nothing,
+    // which would route every subsequent key press into the void.
+    callback restore-root-focus();
+    // Focus the EMITTING window's own root FocusScope. Unlike restore-root-focus
+    // (which floating windows forward to the main window's fan-out), this is wired
+    // LOCALLY per window so each window re-arms its OWN root. Popup search fields
+    // (the reference and component pickers) call this before show() so Slint
+    // captures the root scope as the popup's focus-item-in-parent: every close
+    // path — row chosen, Escape, click-outside — then restores focus to the root,
+    // whose `changed has-focus` clears `text-input-focused` and unwedges the
+    // window. Without it a popup destroyed mid-focus latches the flag true and
+    // leaves window focus on nothing (no TextInput can be focused afterward).
+    callback focus-window-root();
+    // Snapshot the selected node's subtree into a reusable node asset under
+    // assets/node-assets/, then reveal it in the asset browser.
+    callback save-node-asset();
+    callback apply-node-asset();
+    callback unpack-node-instance();
+    callback delete-node();
+    callback rename-node(string);
+    callback edit-transform-field(string, string);
+    callback edit-component-field(string, string, string);
+    callback edit-script-field(string, string, string);
+    callback edit-reference-type(string, string, string, bool);
+    // Commit an inline edit of an editable asset field (currently material
+    // `.acaciadata` sources) from the inspector: (field-key, value). The asset
+    // is the current inspector target, resolved in the Rust handler from
+    // `inspector-target-id`. `field-key` is the row's raw TOML key with no
+    // section prefix. Routed only when `inspector-target-type == "asset"`; node
+    // targets keep using the transform/component/script callbacks above.
+    callback edit-asset-field(string, string);
+    // Commit an inline edit of a project-settings field from the inspector:
+    // (field-key, value). The inspector target is the project-settings target
+    // (empty `inspector-target-id`), so the field-key is already category-
+    // qualified by editor-core (`"physics/gravity"`, indexed
+    // `"layers/layer_names[3]"`) and is forwarded verbatim. Routed only when
+    // `inspector-target-type == "project-settings"`; node/asset targets keep
+    // using their own edit callbacks above.
+    callback edit-project-setting(string, string);
+    // Inspector-local UIDocument hierarchy actions. `select-ui-element` changes
+    // only the Inspector's selected UI element. `edit-ui-element-field` commits a
+    // markup edit to the selected UIDocument asset: (asset-id, element-id, field,
+    // value), where field is text, class, style, or attr:<name>.
+    callback select-ui-element(string, string);
+    callback edit-ui-element-field(string, string, string, string);
+    // Commit an inline edit of a stylesheet linked from a UIDocument:
+    // (asset-id, stylesheet href, field, value), where field is selector:<rule>
+    // or decl:<rule>:<declaration>.
+    callback edit-ui-stylesheet-field(string, string, string, string);
+    // Commit one typed CSS style property edit for a UIDocument element:
+    // (asset-id, element data-acacia-id, css property, value).
+    callback edit-ui-style-property(string, string, string, string);
+    // Commit an inline edit of a local node inside a Node asset source:
+    // (asset-id, node-id, field, value). Used by Asset Structure inspector rows.
+    callback edit-node-asset-field(string, string, string, string);
+    // Commit an inline edit of a standalone CSS asset:
+    // (asset-id, field, value), where field is selector:<rule>
+    // or decl:<rule>:<declaration>.
+    callback edit-css-stylesheet-field(string, string, string);
+    // Insert an authored UI template into a UIDocument: (asset-id, parent
+    // data-acacia-id, template key). Empty parent inserts under <body>.
+    callback insert-ui-template(string, string, string);
+    // Commit an element-outline drag reorder/reparent: (source data-acacia-id,
+    // target visible-row index, zone 0/1/2). The shell resolves the target
+    // element and drop position from the asset-structure rows, mirroring
+    // `drop-node`, then moves the element within its UIDocument.
+    callback drop-ui-element(string, int, int);
+    // Delete a UI element (and its subtree): (asset-id, element data-acacia-id).
+    callback delete-ui-element(string, string);
+    // Duplicate a UI element as its following sibling; the shell selects the new
+    // copy: (asset-id, element data-acacia-id).
+    callback duplicate-ui-element(string, string);
+    // Commit an inline rename of a UI element's HTML `id` attribute. The value
+    // is the new id (empty removes it); the shell resolves the target from the
+    // current asset-structure selection at commit time (guarded by the field's
+    // commit-stamp against a selection swap), mirroring `rename-node`.
+    callback rename-ui-element(string);
+    // Explicitly rewrite an imported UIDocument source to add stable
+    // data-acacia-id attributes before strict hierarchy editing.
+    callback prepare-ui-document-authoring(string);
+    callback toggle-ui-document-section();
+    // Structure-edit an expanded array field (component or script) from the
+    // inspector:
+    // (route, node-id, component, field-key, op, index). `route` is the
+    // already-resolved array target ("component" | "script"), matching the row's
+    // own dispatch (script rows route to `mutate_node_script_array`, every other
+    // row to `mutate_node_component_array`). `op` is one of "insert" / "remove" /
+    // "move-up" / "move-down". `field-key` always names the ARRAY field WITHOUT
+    // the `[i]` suffix (the dispatcher strips it from element rows, and the header
+    // row already carries the bare name), so the Rust wire maps it straight onto
+    // the array path. `index` is the element row's `array-index` (ignored for
+    // "insert", which always appends; the wire no-op-guards "move-up" at index 0).
+    // Move-down on the last element is left to the service, which rejects
+    // out-of-range moves and reports the error to the log (the row count is
+    // not available here to guard against).
+    callback edit-array(string, string, string, string, string, int);
+    // Toggle one bit of a 32-bit layer-mask field from the inspector checklist:
+    // (route, component, field-key, raw-mask, bit, checked). The bit flip is done
+    // in Rust (`u32` math is exact; Slint `int` is `i32` and would overflow the
+    // high bit), then the new mask is committed through the same write path the
+    // row's plain-value commit would use. `route` is the already-resolved target
+    // ("component" | "script" | "asset" | "project-settings"); `raw-mask` is the
+    // current decimal mask string; `bit` is the layer index (0-31); `checked` is
+    // the desired post-toggle state of that bit.
+    callback edit-layer-mask-bit(string, string, string, string, int, bool);
+    // Pure query: is `bit` (0-31) set in the decimal layer-mask string? Decoded
+    // in Rust because Slint `int` is `i32` and cannot hold the high bit of a
+    // `u32` mask. The checklist popup calls this per row to seed each checkbox.
+    pure callback layer-mask-bit-set(string, int) -> bool;
+    callback set-inspector-locked(bool);
+    callback set-inspector-debug(bool);
+    callback component-filter-changed(string);
+    // A reference picker opened: (kind, asset-kind). The handler sets MAIN's
+    // `reference-kind` / `reference-asset-kind` so the picker-open state is
+    // main-owned and distributed back to every window through
+    // `copy_bridge_view_state`, mirroring how folder collapse already flows
+    // through the main set. Without this, a picker opened in a FLOATING window
+    // wrote the kind to that window's own bridge, but the subsequent view-state
+    // mirror copied MAIN's (stale) kind back over it before the sink ran — so the
+    // floating picker computed options from clobbered state. Forwarded
+    // floating-to-main like every other panel action.
+    callback reference-picker-opened(string, string);
+    // The asset/node reference picker's search text changed; the handler re-pushes
+    // `reference-options` filtered against `reference-kind`/`reference-filter`.
+    callback reference-filter-changed(string);
+    // Toggle a folder's expanded state in the asset reference picker, by stored
+    // folder path. The handler flips membership in `reference-collapsed-folders`
+    // and re-pushes `reference-options`.
+    callback reference-toggle-folder(string);
+    // Select an asset referenced by an Inspector object slot. This is an explicit
+    // navigation action; object slots do not auto-follow references on selection.
+    callback open-reference-asset(string);
+    callback attach-component(string, string);
+    callback remove-component(string);
+    callback reset-component(string);
+    callback detach-script(string);
+    callback set-script-enabled(string, bool);
+    // Toggle / set the collapsed state of inspector sections (routes through the
+    // editor core, which owns the fold state).
+    callback toggle-section-fold(string);
+    callback set-all-sections-folded(bool);
+    // Revert one overridden node-instance property: (component, field-key). The
+    // entity is the current selection, resolved in the Rust handler.
+    callback revert-field(string, string);
+    // Revert every override on the selected node's node instance.
+    callback revert-all();
+    callback mark-reparent-source();
+    callback move-into-selected();
+    callback undo();
+    callback redo();
+    callback save-world();
+    // --- File menu: world-document lifecycle ---
+    // Each prompts to save unsaved changes (native dialog, Rust-side) before
+    // swapping the active world, then runs the matching service command whose
+    // World refresh hint rebuilds the viewport like undo/redo. Save reuses
+    // `save-world` above; `can-save` doubles as "a document is open" (it derives
+    // from `can_save_world`), so the File menu gates Save / Save As / Close on it.
+    // Create a new node file whose root carries an explicit kind: `"3d"`
+    // `"2d"`, or `"general"` (a file of pure logic). The root's kind
+    // sets the whole file's computed dimension.
+    callback file-new-world-kind(string);
+    callback file-open-world();
+    callback file-save-world-as();
+    callback file-close-world();
+    // File > Exit: the menu-driven equivalent of the OS window-close button.
+    // Runs the same unsaved-changes guard as `on_close_requested` before
+    // hiding the window (which ends the process, the shell being single-window).
+    callback file-exit();
+    // --- File menu: project switching (open-in-new-window) ---
+    // The shell is single-project, so switching projects spawns a fresh editor
+    // process (a new window) rather than reloading this one. Open Project picks a
+    // directory; Open Recent Project re-opens a recents entry by its absolute
+    // path; Clear Recent Projects empties the list. Each refreshes
+    // `recent-project-rows` after the launcher mutation.
+    callback file-open-project();
+    callback file-open-recent-project(string /* abs project path */);
+    callback file-clear-recent-projects();
+    // --- File menu: New Project dialog (in-editor overlay) ---
+    // New Project opens a modal overlay (a dimmed scrim + centered panel at the
+    // MainWindow root, not a PopupWindow — a PopupWindow auto-closes when the
+    // native Browse folder picker steals focus). The shell drives the overlay
+    // through these properties: the open flag, the name/location fields, the
+    // selected template id, and inline error text. Rust resets them when the
+    // dialog opens, writes the picked location on Browse, sets the error and
+    // bails on a failed Confirm, and clears the open flag on success or Cancel.
+    // The selectable templates, seeded once at startup from
+    // `acacia_project::scaffold::bundled_template_presets` (see
+    // `seed_new_project_template_presets` in the shell).
+    // The selected template's id, one of `new-project-template-presets`' ids.
+    // Rust seeds this to `acacia_project::scaffold::default_template_id` when the
+    // dialog opens.
+    // Open the dialog (Rust seeds the default location + resets fields/error).
+    callback file-new-project();
+    // Native folder picker for the parent location; writes `new-project-location`.
+    callback new-project-browse-location();
+    // Validate + scaffold + open in a new window. On a validation/scaffold
+    // failure Rust sets `new-project-error` and leaves the dialog open; on
+    // success it closes the dialog and spawns the new editor process.
+    callback new-project-confirm();
+    // Dismiss the dialog without scaffolding.
+    callback new-project-cancel();
+
+    // --- File > Build...: platform Build editor window ---
+    // The chosen target index + profile, whether `acacia run` is available for
+    // that target, and inline error text. Rust resets the error and recomputes
+    // `build-run-supported` when the Build panel opens. A running build surfaces
+    // in Tasks + Log; start failures stay visible in the Build panel.
+    // Dropdown options. The shell seeds this from the enabled platform build
+    // packages in acacia.toml, so this empty default is only a pre-startup
+    // placeholder.
+    // Selected target. The shell overrides this with the host platform's index at
+    // startup so a build defaults to this machine, not the first entry.
+    // false = dev (debug), true = release.
+    // Whether `acacia run` (Build & Run) supports the current target.
+    // Open the build window (Rust resets the error + run-supported flag).
+    callback open-build-window();
+    // The target dropdown changed: Rust stores the index + recomputes run-supported.
+    callback set-build-target(int);
+    // Start the build for the current target/profile. `run` => `acacia run` (build
+    // + deploy + launch); otherwise `acacia build`. On a start failure Rust sets
+    // `build-window-error`; on success the job appears in Tasks and streams to Log.
+    callback start-build(bool);
+    callback enter-play();
+    callback exit-play();
+    // Toggle pause while play mode owns the viewport. A no-op outside play mode.
+    // Pausing stops the render timer from stepping the runtime; resuming lets it
+    // step again. The last rendered frame stays on screen while paused.
+    callback pause-play();
+    // Advance the paused runtime by exactly one fixed simulation frame, then
+    // present it. A no-op unless play mode is both active and paused.
+    callback step-frame();
+    // Build the project's C# scripts on a background thread, surfacing progress in
+    // the Tasks panel. The handler guards against a second concurrent build.
+    callback build-scripts();
+    // Cancel a running task by id (kills the in-flight build process).
+    callback cancel-job(int);
+    // Drop every terminal (done/failed/cancelled) row from the Tasks panel.
+    callback clear-finished-jobs();
+    // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).
+    // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
+    // gizmo tool + visibility.
+    callback set-tool(int);
+    callback select-asset(string);
+    // Scope the browser to a folder (left-pane click). "" selects the root.
+    callback select-folder(string);
+    // The asset search text changed; the handler stores it on `asset-filter`
+    // and rebuilds the grid (empty = folder-scoped, non-empty = recursive
+    // case-insensitive name search of the folder subtree).
+    callback asset-filter-changed(string);
+    callback import-asset();
+    callback reimport-asset();
+    callback reimport-stale-assets();
+    callback refresh-assets();
+    // Asset-browser "Create" menu. Each creates a new asset under a fixed folder
+    // with a uniquified default name, then scopes the browser to that folder and
+    // selects the new asset so the user can rename it inline. create-primitive-mesh
+    // takes the shape ("cube"|"sphere"|"plane"|"capsule").
+    callback create-folder();
+    callback create-material();
+    // Create a data asset of the harvested type named by the string (its short or
+    // full name) under assets/data with a uniquified default name, then reveal it.
+    callback create-data-asset(string);
+    callback create-animation-clip();
+    callback create-timeline();
+    // --- Timeline authoring (act on the selected timeline `.acaciadata`) ---
+    // Append a new track / append a clip to the given track / remove a clip.
+    callback timeline-add-track();
+    callback timeline-add-clip(string);            // track-id
+    callback timeline-remove-clip(string, string); // track-id, clip-id
+    // Commit a clip drag. move sets a new start; trim sets a new start and
+    // duration. Times are in seconds; main.rs resolves the selected timeline.
+    callback timeline-move-clip(string, string, float);          // track, clip, start
+    callback timeline-trim-clip(string, string, float, float);   // track, clip, start, duration
+    // Edit-time scrub hook (seconds). M3 updates `timeline-playhead-s` locally;
+    // M4 wires this to drive the viewport preview: each scrub samples the selected
+    // timeline at that time and overlays the sampled transforms on the viewport.
+    callback timeline-scrub(float);
+    // Fired when the scrub gesture ends (pointer released). M4 clears the preview
+    // and restores the authored scene in the viewport.
+    callback timeline-scrub-end();
+    // Animation asset authoring. These target selected clip assets; node-bound
+    // Animator previews stay read-only.
+    callback animation-set-sample-rate(string);
+    callback animation-set-key-duration(int, string);
+    callback create-ui-document();
+    callback create-script();
+    callback create-primitive-mesh(string);
+    // Node > Create > Primitive: creates the same primitive-mesh ASSET
+    // `create-primitive-mesh` does, plus a scene node (MeshFilter3D +
+    // MeshRenderer3D) that already references it, in one composed action
+    // (dogfood finding E9). Takes the shape ("cube"|"sphere"|"plane"|"capsule").
+    // Gated on `can-create-primitive-mesh`, same as the asset-only entry.
+    callback create-primitive-mesh-node(string);
+    callback rename-asset(string);
+    // Set the selected asset's labels from a comma-separated string.
+    callback set-asset-labels(string);
+    callback move-asset();
+    callback delete-asset();
+    callback open-asset();
+    // Reveal the selected asset in the OS file manager (Finder on macOS) with
+    // the file selected.
+    callback reveal-asset();
+    // Instantiate the selected node-asset into the world, parented under the
+    // single selected node when there is one, otherwise as a root.
+    callback instantiate-node-asset();
+    callback select-log(int);
+    callback set-log-options(bool, bool, bool, bool);
+    callback clear-log();
+    callback submit-command(string);
+    // Profiler panel actions wired in main.rs. These bypass the editor command
+    // path — profiler data is live engine telemetry, not an undoable edit.
+    // select-frame pins the detail view to a frame number (and drops Live).
+    callback select-frame(int);
+    callback toggle-profiling(bool);
+    callback toggle-follow-live(bool);
+    callback export-trace();
+
+    // --- Dock actions ---
+    // Select tab `tab-index` in the leaf at solve-order `leaf-index`.
+    callback select-tab(int, int);
+    // Drag splitter `splitter-index` so its boundary follows `cursor` (the
+    // pointer position along the split's axis, in dock-area coordinates).
+    callback drag-splitter(int, length);
+    // The dock area was resized; re-solve against the new (width, height).
+    callback dock-area-resized(length, length);
+    // The dock area's window-relative origin (logical px). Panel-tab drags report
+    // window coordinates; the shell subtracts this origin to reach dock-area space.
+    callback dock-area-origin(length, length);
+    // Toggle a panel open/closed from the Window menu (by panel id).
+    callback toggle-panel(string);
+    // Drop a panel onto a leaf: (leaf-index, panel-id, normalized x, y within the
+    // leaf body). Center adds a tab; an edge splits the leaf on that side. Still
+    // used by the dropped handler's internal routing in Rust (drag-dropped resolves
+    // a leaf + zone, then calls the same drop_panel path).
+    callback drop-panel(int, string, float, float);
+    // --- Panel-tab drag docking ---
+    // A tab drag crossed the start threshold: (panel-id). The handler seeds the
+    // panel-drag-* globals (active = true, id, title) so the avatar/preview render.
+    callback panel-drag-started(string);
+    // The dragged tab moved: (window-relative x, y) in logical pixels. The handler
+    // hit-tests the leaf under the cursor, computes the drop zone from the cursor's
+    // normalized position within it, and writes panel-drag-x/y, hovered-leaf/zone,
+    // and the hovered leaf's window-relative rect back to the bridge.
+    callback panel-drag-moved(length, length);
+    // The dragged tab was released at (window-relative x, y). Over a leaf, docks the
+    // panel (center = add tab, edge = split); outside every leaf, floats it into a
+    // native window. Either way clears the drag state and saves the layout.
+    callback panel-drag-dropped(length, length);
+    // The compositor cancelled the grab mid-drag (PointerEventKind.cancel: a popup
+    // or system gesture stole the pointer). No drop happens; the handler funnels
+    // into the same clear_panel_drag reset the dropped path uses, so the drag
+    // state (and tooltip suppression) clears on EVERY surface -- a bare local
+    // `panel-drag-active = false` write would leave MAIN's overlay painted when
+    // the cancelled drag started in a floating window.
+    callback panel-drag-cancelled();
+    // Return a native floating panel to the main dock tree (the Window-menu /
+    // floating-window-header fallback for re-docking).
+    callback dock-floating-panel(string);
+    // Switch the inspector to the project-settings target (the engine's
+    // per-provider `settings/project/<key>.acaciadata` files become inspectable
+    // and editable). A node/asset selection later restores the normal inspector.
+    callback select-project-settings();
+    // Reset to the factory dock layout.
+    callback reset-layout();
+    // Persist the current layout (e.g. at the end of a splitter drag).
+    callback save-layout();
+}

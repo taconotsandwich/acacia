@@ -1,0 +1,59 @@
+import { EditorActions } from "../../editor_actions.slint";
+import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
+import { Tooltips, TooltipBubble } from "../../tooltip.slint";
+import { EditorBridge } from "../../bridge.slint";
+import { ListView } from "std-widgets.slint";
+import { SectionHeader } from "headers.slint";
+import { UiDocumentSectionHeader, UiElementRow, UiAuthoringActionRow, UiStyleSectionHeader } from "ui_rows.slint";
+import { FieldEditorRow } from "field_editor.slint";
+
+export component InspectorDataRow inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
+    property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
+    property <bool> stacked-value: false;
+
+    height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
+
+    if root.item.editor-kind == "section-header": SectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+
+    if root.item.editor-kind == "ui-section-header": UiDocumentSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.item.editor-kind == "ui-style-section": UiStyleSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.item.editor-kind == "ui-element": UiElementRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.ui-authoring-action-row: UiAuthoringActionRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element": FieldEditorRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+}

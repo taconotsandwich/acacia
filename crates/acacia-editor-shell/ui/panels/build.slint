@@ -1,3 +1,4 @@
+import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
@@ -48,7 +49,7 @@ export component BuildPanel inherits Rectangle {
                 : "No platform targets enabled";
             tooltip: "Choose the platform to build for";
             selected(value, index) => {
-                EditorBridge.set-build-target(index);
+                EditorActions.set-build-target(index);
             }
         }
 
@@ -149,7 +150,7 @@ export component BuildPanel inherits Rectangle {
                     ? "Build and launch the selected target"
                     : "Build & Run is unavailable for this target";
                 clicked => {
-                    EditorBridge.start-build(true);
+                    EditorActions.start-build(true);
                 }
             }
             FlatButton {
@@ -160,7 +161,7 @@ export component BuildPanel inherits Rectangle {
                     && !EditorBridge.is-building
                     && !EditorBridge.is-playing;
                 clicked => {
-                    EditorBridge.start-build(false);
+                    EditorActions.start-build(false);
                 }
             }
         }

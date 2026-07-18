@@ -1,0 +1,486 @@
+#[test]
+fn non_unit_rotation_is_normalized_on_load() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Normalize Rotation Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "ScaledRotation"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 2.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+    let entity = result.all_entities[0];
+    let transform = world.get_component::<LocalTransform3D>(entity).unwrap();
+
+    assert!((transform.rotation.length() - 1.0).abs() < 1e-6);
+    assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
+}
+
+#[test]
+fn instantiate_node_asset_rejects_invalid_root_transform_override() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Root Override Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    let result = instantiate_node_asset(
+        &mut world,
+        &registry,
+        toml_str,
+        Some(LocalTransform3D {
+            position: Vec3::new(f32::INFINITY, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        }),
+    );
+
+    assert!(matches!(
+        result,
+        Err(NodeError::ComponentDeserialize { component, message })
+            if component == "LocalTransform3D" && message.contains("root_transform.position[0]")
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn instantiate_node_asset_rejects_duplicate_source_uuids_without_spawning() {
+    let registry = setup_registry();
+    let duplicate_id = "00000000-0000-0000-0000-000000000010";
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Duplicate NodeAsset Node Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "RootA"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "RootB"
+order = 1
+dimension = "3d"
+
+[node.transform_3d]
+position = [1.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
+
+    assert!(matches!(
+        result,
+        Err(NodeError::DuplicateUuid(id)) if id.to_string() == duplicate_id
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn instantiate_node_asset_rejects_multiple_roots_without_spawning() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Multi Root NodeAsset Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "RootA"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000011"
+name = "RootB"
+order = 1
+dimension = "3d"
+
+[node.transform_3d]
+position = [1.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
+
+    assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn unknown_component_errors() {
+    let registry = setup_registry();
+    let unknown_id = "99999999-0000-0000-0000-000000000001";
+    let toml_str = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Unknown Component Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "TestNode"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components."{unknown_id}"]
+
+[node.components."{unknown_id}".fields]
+"#
+    );
+
+    let mut world = setup_world();
+    let result = load_node(&mut world, &registry, &toml_str);
+
+    assert!(matches!(
+        result,
+        Err(NodeError::UnknownComponent(component)) if component == unknown_id
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn invalid_node_name_errors_without_spawning() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Invalid Name Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "bad/name"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    let result = load_node(&mut world, &registry, toml_str);
+
+    assert!(matches!(
+        result,
+        Err(NodeError::ComponentDeserialize { component, message })
+            if component == "Name" && message.contains("reserved character")
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn malformed_descriptor_envelope_errors() {
+    let registry = setup_registry();
+    let descriptor_id = registry
+        .get_by_name("Speed")
+        .expect("Speed descriptor registered")
+        .component_descriptor
+        .id;
+    let toml_str = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Malformed Descriptor Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "TestNode"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components."{descriptor_id}"]
+fields = 1
+"#
+    );
+
+    let mut world = setup_world();
+    let result = load_node(&mut world, &registry, &toml_str);
+
+    assert!(matches!(
+        result,
+        Err(NodeError::ComponentDeserialize { component, .. }) if component == descriptor_id.to_string()
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn short_component_alias_is_rejected() {
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_with_fields::<Speed>(
+        "SpriteRenderer2D",
+        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+    );
+
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Speed>("Speed");
+
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Short Alias Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "TestNode"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.SpriteRenderer]
+value = 3.5
+"#;
+
+    let result = load_node(&mut world, &registry, toml_str);
+    assert!(matches!(
+        result,
+        Err(NodeError::UnknownComponent(component)) if component == "SpriteRenderer"
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_attaches_pending_script_fields() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Script Fields Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 1.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.EnemyAI]
+Speed = 5.0
+Target = [10.0, 0.0, 0.0]
+"#;
+
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+
+    let entity = result.all_entities[0];
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("entity must have PendingScriptFields");
+
+    assert!(pending.scripts.contains_key("EnemyAI"));
+    let enemy_blob = &pending.scripts["EnemyAI"];
+    let enemy_toml = std::str::from_utf8(enemy_blob).unwrap();
+    let parsed: toml::Table = toml::from_str(enemy_toml).unwrap();
+    assert_eq!(parsed["Speed"], toml::Value::Float(5.0));
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_stages_disabled_pending_script_fields_without_losing_attachment_state() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Disabled Script Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 1.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.EnabledAI]
+Speed = 5.0
+
+[node.scripts.DisabledAI]
+Speed = 7.0
+
+[node.scripts.DisabledAI.__acacia]
+enabled = false
+"#;
+
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+
+    let entity = result.all_entities[0];
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("script tables should create PendingScriptFields");
+
+    assert!(pending.scripts.contains_key("EnabledAI"));
+    assert!(pending.scripts.contains_key("DisabledAI"));
+    assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
+    assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
+    let enabled_toml = std::str::from_utf8(&pending.scripts["EnabledAI"]).unwrap();
+    let parsed: toml::Table = toml::from_str(enabled_toml).unwrap();
+    assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
+    let disabled_toml = std::str::from_utf8(&pending.scripts["DisabledAI"]).unwrap();
+    let parsed: toml::Table = toml::from_str(disabled_toml).unwrap();
+    assert_eq!(parsed["Speed"], toml::Value::Float(7.0));
+    assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_no_scripts_no_pending_component() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "No Scripts"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Plain"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+
+    let entity = result.all_entities[0];
+    assert!(
+        world.get_component::<PendingScriptFields>(entity).is_none(),
+        "entity without scripts must not have PendingScriptFields"
+    );
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn save_preserves_pending_script_fields() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Script Round Trip"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.EnemyAI]
+Speed = 5.0
+"#;
+
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+
+    // Save back and verify scripts table is preserved.
+    let tree = save_node(
+        &world,
+        &registry,
+        result.node_id,
+        &result.node_name,
+        &result.all_entities,
+    )
+    .unwrap();
+
+    assert!(
+        !tree.nodes[0].scripts.is_empty(),
+        "scripts table must be preserved"
+    );
+    assert!(tree.nodes[0].scripts.contains_key("EnemyAI"));
+
+    let enemy = &tree.nodes[0].scripts["EnemyAI"];
+    if let toml::Value::Table(t) = enemy {
+        assert_eq!(t["Speed"], toml::Value::Float(5.0));
+    } else {
+        panic!("scripts.EnemyAI must be a table");
+    }
+}

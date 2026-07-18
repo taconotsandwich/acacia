@@ -58,14 +58,58 @@ fn translate_floating_point(
 }
 
 pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &MainWindow) {
-    let bridge = floating.global::<EditorBridge>();
+    let bridge = floating.global::<crate::EditorActions>();
+    let state = floating.global::<EditorBridge>();
+
+    macro_rules! forward_state0 {
+        ($on:ident, $invoke:ident) => {{
+            let weak = window.as_weak();
+            state.$on(move || {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke();
+                }
+            });
+        }};
+    }
+    macro_rules! forward_state1 {
+        ($on:ident, $invoke:ident, $a:ident) => {{
+            let weak = window.as_weak();
+            state.$on(move |$a| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a);
+                }
+            });
+        }};
+    }
+    macro_rules! forward_state2 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident) => {{
+            let weak = window.as_weak();
+            state.$on(move |$a, $b| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b);
+                }
+            });
+        }};
+    }
+    macro_rules! forward_state7 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
+            let weak = window.as_weak();
+            state.$on(move |$a, $b, $c, $d, $e, $f, $g| {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<EditorBridge>()
+                        .$invoke($a, $b, $c, $d, $e, $f, $g);
+                }
+            });
+        }};
+    }
 
     macro_rules! forward0 {
         ($on:ident, $invoke:ident) => {{
             let weak = window.as_weak();
             bridge.$on(move || {
                 if let Some(window) = weak.upgrade() {
-                    window.global::<EditorBridge>().$invoke();
+                    window.global::<crate::EditorActions>().$invoke();
                 }
             });
         }};
@@ -75,7 +119,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             let weak = window.as_weak();
             bridge.$on(move |$a| {
                 if let Some(window) = weak.upgrade() {
-                    window.global::<EditorBridge>().$invoke($a);
+                    window.global::<crate::EditorActions>().$invoke($a);
                 }
             });
         }};
@@ -85,7 +129,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             let weak = window.as_weak();
             bridge.$on(move |$a, $b| {
                 if let Some(window) = weak.upgrade() {
-                    window.global::<EditorBridge>().$invoke($a, $b);
+                    window.global::<crate::EditorActions>().$invoke($a, $b);
                 }
             });
         }};
@@ -95,7 +139,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             let weak = window.as_weak();
             bridge.$on(move |$a, $b, $c| {
                 if let Some(window) = weak.upgrade() {
-                    window.global::<EditorBridge>().$invoke($a, $b, $c);
+                    window.global::<crate::EditorActions>().$invoke($a, $b, $c);
                 }
             });
         }};
@@ -105,7 +149,9 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             let weak = window.as_weak();
             bridge.$on(move |$a, $b, $c, $d| {
                 if let Some(window) = weak.upgrade() {
-                    window.global::<EditorBridge>().$invoke($a, $b, $c, $d);
+                    window
+                        .global::<crate::EditorActions>()
+                        .$invoke($a, $b, $c, $d);
                 }
             });
         }};
@@ -116,26 +162,13 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             bridge.$on(move |$a, $b, $c, $d, $e, $f| {
                 if let Some(window) = weak.upgrade() {
                     window
-                        .global::<EditorBridge>()
+                        .global::<crate::EditorActions>()
                         .$invoke($a, $b, $c, $d, $e, $f);
                 }
             });
         }};
     }
-    macro_rules! forward7 {
-        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
-            let weak = window.as_weak();
-            bridge.$on(move |$a, $b, $c, $d, $e, $f, $g| {
-                if let Some(window) = weak.upgrade() {
-                    window
-                        .global::<EditorBridge>()
-                        .$invoke($a, $b, $c, $d, $e, $f, $g);
-                }
-            });
-        }};
-    }
-
-    forward7!(
+    forward_state7!(
         on_viewport_pointer,
         invoke_viewport_pointer,
         button,
@@ -146,11 +179,11 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         x,
         y
     );
-    forward2!(on_viewport_moved, invoke_viewport_moved, x, y);
-    forward1!(on_viewport_scroll, invoke_viewport_scroll, delta);
-    forward2!(on_viewport_key, invoke_viewport_key, key, pressed);
-    forward0!(on_viewport_frame_selected, invoke_viewport_frame_selected);
-    forward1!(on_set_viewport_context, invoke_set_viewport_context, kind);
+    forward_state2!(on_viewport_moved, invoke_viewport_moved, x, y);
+    forward_state1!(on_viewport_scroll, invoke_viewport_scroll, delta);
+    forward_state2!(on_viewport_key, invoke_viewport_key, key, pressed);
+    forward_state0!(on_viewport_frame_selected, invoke_viewport_frame_selected);
+    forward_state1!(on_set_viewport_context, invoke_set_viewport_context, kind);
     forward1!(on_select_node, invoke_select_node, id);
     forward1!(
         on_select_node_for_context,
@@ -345,7 +378,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     #[cfg(feature = "editor-package-acacia-ui")]
     forward1!(on_rename_ui_element, invoke_rename_ui_element, value);
     #[cfg(feature = "editor-package-acacia-ui")]
-    forward2!(on_preview_pick_element, invoke_preview_pick_element, nx, ny);
+    forward_state2!(on_preview_pick_element, invoke_preview_pick_element, nx, ny);
     forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
     forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
     forward1!(
@@ -420,7 +453,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     // A field focused in a floating window must gate every window's menu bar too,
     // so forward to the main bridge's fan-out (it re-broadcasts to all surfaces,
     // including this floating one).
-    forward1!(on_set_text_focus, invoke_set_text_focus, focused);
+    forward_state1!(on_set_text_focus, invoke_set_text_focus, focused);
     forward0!(on_enter_play, invoke_enter_play);
     forward0!(on_exit_play, invoke_exit_play);
     forward0!(on_pause_play, invoke_pause_play);
@@ -510,7 +543,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             }
             if let Some(window) = weak_main.upgrade() {
                 window
-                    .global::<EditorBridge>()
+                    .global::<crate::EditorActions>()
                     .invoke_panel_drag_started(panel);
             }
         });
@@ -525,7 +558,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             };
             let (mx, my) = floating_point_to_main_window(&floating, &window, x, y);
             window
-                .global::<EditorBridge>()
+                .global::<crate::EditorActions>()
                 .invoke_panel_drag_moved(mx, my);
         });
     }
@@ -539,7 +572,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             };
             let (mx, my) = floating_point_to_main_window(&floating, &window, x, y);
             window
-                .global::<EditorBridge>()
+                .global::<crate::EditorActions>()
                 .invoke_panel_drag_dropped(mx, my);
         });
     }

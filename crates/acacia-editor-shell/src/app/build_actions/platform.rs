@@ -23,9 +23,9 @@ pub(super) fn wire_platform_build_actions(
     active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
     platform_build_tx: &std::sync::mpsc::Sender<PlatformBuildMessage>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_start_build({
+    actions.on_start_build({
         let host = Rc::clone(host);
         let project_root = Rc::clone(project_root);
         let weak = window.as_weak();

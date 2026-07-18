@@ -3,7 +3,8 @@ use acacia_node::NodeDimension;
 
 /// Whether a script with `rule` may attach to a node of `node_dim`. Mirrors
 /// [`component_attaches_to`] for scripts: a `general` script (`Anywhere`)
-/// attaches to any node, and a dimensional script needs a matching node.
+/// attaches to any node, and a dimensional script needs a matching node. See
+/// `V1 node-dimensionality invariant` ("Scripts").
 pub fn script_attaches_to(rule: ScriptAttachRule, node_dim: NodeDimension) -> bool {
     match rule {
         ScriptAttachRule::Anywhere => true,
@@ -15,6 +16,7 @@ pub fn script_attaches_to(rule: ScriptAttachRule, node_dim: NodeDimension) -> bo
 /// The node dimension a script requires, derived by the source generator from
 /// the script's C# base class: `AcaciaScript` is general (binds no transform),
 /// `AcaciaScript2D`/`AcaciaScript3D` require a node of the matching dimension.
+/// See `V1 node-dimensionality invariant` ("Scripts").
 ///
 /// Carried in the behaviour manifest as the lowercase wire key
 /// `"general"`/`"2d"`/`"3d"`. The inverse is [`ScriptDimension::as_wire_key`].

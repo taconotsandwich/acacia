@@ -45,6 +45,7 @@ fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseReq
 
 pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
     // Quit-time guard on the main window. This is the editor's only on-close
     // hook -- the floating panels keep their own handler that re-docks instead
@@ -64,7 +65,7 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // native close-requested hook only fires from an OS window-manager
     // gesture, so a menu item needs its own path to the same guard; hiding the
     // main window then ends the process (the shell is single-window).
-    bridge.on_file_exit({
+    actions.on_file_exit({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move || {
@@ -80,7 +81,7 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // Escape shortcut: drop the active node selection. `clear_selection` empties
     // the service-authoritative multi-selection set as well, so the cleared
     // hierarchy highlight shows on the next snapshot without any bridge mirror.
-    bridge.on_clear_selection({
+    actions.on_clear_selection({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move || {
@@ -94,7 +95,7 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // Return keyboard focus to the main window's root FocusScope after a text
     // field blurs. Slint's clear-focus() leaves window focus on nothing, so
     // without this the global shortcuts go dead until the next click.
-    bridge.on_restore_root_focus({
+    actions.on_restore_root_focus({
         let weak = window.as_weak();
         move || {
             if let Some(window) = weak.upgrade() {
@@ -108,7 +109,7 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // it before show() so Slint captures the root scope as the popup's
     // focus-item-in-parent and every close path restores focus here, clearing
     // text-input-focused and unwedging the window's focus chain.
-    bridge.on_focus_window_root({
+    actions.on_focus_window_root({
         let weak = window.as_weak();
         move || {
             if let Some(window) = weak.upgrade() {

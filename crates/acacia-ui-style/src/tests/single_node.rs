@@ -1,0 +1,307 @@
+
+use super::*;
+use crate::selector::DomAccess;
+
+struct TestDom {
+    nodes: Vec<TestDomNode>,
+}
+
+struct TestDomNode {
+    tag: String,
+    id: Option<String>,
+    classes: Vec<String>,
+    inline_style: Option<String>,
+    inline_style_properties: Vec<(String, String)>,
+    pseudo_state: PseudoState,
+    checked: bool,
+    disabled: bool,
+    parent: Option<u32>,
+    children: Vec<u32>,
+}
+
+impl TestDom {
+    fn single(tag: &str) -> Self {
+        Self {
+            nodes: vec![TestDomNode {
+                tag: tag.to_owned(),
+                id: None,
+                classes: Vec::new(),
+                inline_style: None,
+                inline_style_properties: Vec::new(),
+                pseudo_state: PseudoState::empty(),
+                checked: false,
+                disabled: false,
+                parent: None,
+                children: Vec::new(),
+            }],
+        }
+    }
+
+    fn with_id(mut self, id: &str) -> Self {
+        self.nodes[0].id = Some(id.to_owned());
+        self
+    }
+
+    fn with_class(mut self, class: &str) -> Self {
+        self.nodes[0].classes.push(class.to_owned());
+        self
+    }
+
+    fn with_inline_style(mut self, style: &str) -> Self {
+        self.nodes[0].inline_style = Some(style.to_owned());
+        self
+    }
+
+    fn with_inline_style_property(mut self, property: &str, value: &str) -> Self {
+        self.nodes[0]
+            .inline_style_properties
+            .push((property.to_owned(), value.to_owned()));
+        self
+    }
+
+    fn with_checked(mut self, checked: bool) -> Self {
+        self.nodes[0].checked = checked;
+        self
+    }
+
+    fn with_disabled(mut self, disabled: bool) -> Self {
+        self.nodes[0].disabled = disabled;
+        self
+    }
+}
+
+impl DomAccess for TestDom {
+    fn tag(&self, idx: u32) -> &str {
+        &self.nodes[idx as usize].tag
+    }
+    fn id(&self, idx: u32) -> Option<&str> {
+        self.nodes[idx as usize].id.as_deref()
+    }
+    fn classes(&self, idx: u32) -> &[String] {
+        &self.nodes[idx as usize].classes
+    }
+    fn pseudo_state(&self, idx: u32) -> PseudoState {
+        self.nodes[idx as usize].pseudo_state
+    }
+    fn parent_idx(&self, idx: u32) -> Option<u32> {
+        self.nodes[idx as usize].parent
+    }
+    fn children(&self, idx: u32) -> &[u32] {
+        &self.nodes[idx as usize].children
+    }
+    fn inline_style(&self, idx: u32) -> Option<&str> {
+        self.nodes[idx as usize].inline_style.as_deref()
+    }
+    fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {
+        self.nodes[idx as usize].inline_style_properties.clone()
+    }
+    fn is_checked(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].checked
+    }
+    fn is_disabled(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].disabled
+    }
+}
+
+#[test]
+fn specificity_ordering_id_beats_class_beats_type() {
+    let css = r#"
+            div { color: red; }
+            .cls { color: green; }
+            #myid { color: blue; }
+        "#;
+    let sheet = parse_stylesheet(css).unwrap();
+
+    let dom = TestDom::single("div").with_id("myid").with_class("cls");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert!(
+        (style.color.b - 1.0).abs() < 0.01,
+        "ID selector should win: color should be blue, got {:?}",
+        style.color
+    );
+}
+
+#[test]
+fn cascade_later_rule_wins() {
+    let css = r#"
+            .a { color: red; }
+            .a { color: green; }
+        "#;
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("div").with_class("a");
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert!(
+        (style.color.g - 0.502).abs() < 0.01,
+        "Later rule should win: color should be green, got {:?}",
+        style.color
+    );
+}
+
+#[test]
+fn important_overrides_specificity() {
+    let css = r#"
+            #myid { color: blue; }
+            .cls { color: red !important; }
+        "#;
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("div").with_id("myid").with_class("cls");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert!(
+        (style.color.r - 1.0).abs() < 0.01,
+        "!important should override higher specificity: got {:?}",
+        style.color
+    );
+}
+
+#[test]
+fn inherited_properties_from_parent() {
+    let css = r#"
+            .parent { color: red; font-family: "Roboto"; }
+        "#;
+    let sheet = parse_stylesheet(css).unwrap();
+
+    let parent_dom = TestDom::single("div").with_class("parent");
+    let parent_style = StyleResolver::resolve(&parent_dom, 0, None, std::slice::from_ref(&sheet));
+
+    let child_dom = TestDom::single("span");
+    let child_style = StyleResolver::resolve(
+        &child_dom,
+        0,
+        Some(&parent_style),
+        std::slice::from_ref(&sheet),
+    );
+
+    assert!(
+        (child_style.color.r - 1.0).abs() < 0.01,
+        "color should inherit from parent: got {:?}",
+        child_style.color
+    );
+    assert_eq!(
+        child_style.font_family, "Roboto",
+        "font-family should inherit from parent"
+    );
+}
+
+#[test]
+fn parses_font_family_fallback_list() {
+    let css = r#"
+            .text { font-family: "GraphicPixel", monospace; }
+        "#;
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("div").with_class("text");
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.font_family, "GraphicPixel,monospace");
+}
+
+#[test]
+fn invalid_css_falls_back_to_initial() {
+    let css = ".x { width: banana; }";
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("div").with_class("x");
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert_eq!(
+        style.width,
+        LengthPercentageAuto::Auto,
+        "Invalid value should fall back to initial"
+    );
+}
+
+#[test]
+fn ua_defaults_apply_when_no_author_rules() {
+    // The UA stylesheet sets `body { margin: 8px; }`.
+    // With no author rules, a "body" element should get margin 8px.
+    let dom = TestDom::single("body");
+    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    assert_eq!(
+        style.margin.top,
+        LengthPercentageAuto::Px(8.0),
+        "UA margin-top should be 8px for body, got {:?}",
+        style.margin.top
+    );
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(8.0));
+}
+
+#[test]
+fn ua_hides_document_metadata_elements() {
+    for tag in ["head", "style", "script", "link", "meta", "title"] {
+        let dom = TestDom::single(tag);
+        let style = StyleResolver::resolve(&dom, 0, None, &[]);
+        assert_eq!(
+            style.display,
+            Display::None,
+            "UA stylesheet should hide <{tag}>"
+        );
+    }
+}
+
+#[test]
+fn author_overrides_ua_at_equal_specificity() {
+    // UA: body { margin: 8px; }  (type selector, specificity = 1)
+    // Author: body { margin: 0; } (type selector, specificity = 1)
+    // Author origin wins.
+    let css = "body { margin: 0; }";
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("body");
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert_eq!(
+        style.margin.top,
+        LengthPercentageAuto::Px(0.0),
+        "Author should override UA at equal specificity, got {:?}",
+        style.margin.top
+    );
+}
+
+#[test]
+fn author_important_overrides_ua_important() {
+    // If both UA and author have !important, author wins because
+    // for !important declarations the cascade order is reversed in
+    // the real CSS spec, but in our simplified model author origin
+    // still sorts higher. Both being !important means the origin
+    // tiebreaker applies: Author > UA.
+    let css = "body { margin: 0 !important; }";
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("body");
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    assert_eq!(
+        style.margin.top,
+        LengthPercentageAuto::Px(0.0),
+        "Author !important should beat UA, got {:?}",
+        style.margin.top
+    );
+}
+
+#[test]
+fn inline_style_overrides_author_stylesheet() {
+    let css = ".x { color: red; width: 10px; }";
+    let sheet = parse_stylesheet(css).unwrap();
+    let dom = TestDom::single("div")
+        .with_class("x")
+        .with_inline_style("color: blue; width: 32px;");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+    assert!(
+        (style.color.b - 1.0).abs() < 0.01,
+        "inline color should override author stylesheet, got {:?}",
+        style.color
+    );
+    assert_eq!(style.width, LengthPercentageAuto::Px(32.0));
+}
+
+#[test]
+fn runtime_inline_style_property_overrides_style_attribute() {
+    let dom = TestDom::single("div")
+        .with_inline_style("width: 10px; color: red;")
+        .with_inline_style_property("width", "64px");
+
+    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+
+    assert_eq!(style.width, LengthPercentageAuto::Px(64.0));
+    assert!(
+        (style.color.r - 1.0).abs() < 0.01,
+        "other inline style properties should remain active"
+    );
+}

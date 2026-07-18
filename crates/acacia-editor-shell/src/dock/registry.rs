@@ -35,7 +35,7 @@ pub enum Region {
 }
 
 /// The functional class of a dock panel. Only same-role panels may share a tab
-/// leaf in the current v1 dock model.
+/// leaf in the v1 dock model.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PanelRole {
     Structure,

@@ -84,8 +84,7 @@ pub(crate) struct TemporalBuildState {
 /// Optional ECS resource holding the SSR temporal-accumulation state.
 ///
 /// Register this in the world (e.g. when SSR is enabled) to turn on temporal
-/// accumulation. Its absence is a hard "no history" signal that preserves the
-/// legacy single-frame pipeline.
+/// accumulation. Its absence selects the non-temporal pipeline.
 pub struct SsrTemporalState {
     inner: Mutex<SsrTemporalInner>,
 }

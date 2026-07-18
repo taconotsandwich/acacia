@@ -6,7 +6,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::super::command_helpers::{parse_labels, run_command};
 use super::super::console::{push_console_entry_synced, push_console_info};
@@ -17,7 +17,7 @@ pub(super) fn wire_asset_edit_actions(
     host: &Rc<RefCell<EditorHost>>,
     project_root: &Rc<PathBuf>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_rename_asset({
         let host = Rc::clone(host);

@@ -1,0 +1,395 @@
+#[test]
+fn step4_compile_runtime_uses_expected_cargo_targets() {
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Linux),
+        vec!["--bin", "acacia-runtime"]
+    );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Windows),
+        vec!["--bin", "acacia-runtime"]
+    );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::MacOS),
+        vec!["--bin", "acacia-runtime"]
+    );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Android),
+        vec!["--lib"]
+    );
+    // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
+    // suppressing the unused cdylib whose link fails on the statically-linked
+    // managed entry points (see runtime_cargo_target_args).
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Ios),
+        vec!["--lib", "--crate-type", "staticlib"]
+    );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::IosSimulator),
+        vec!["--lib", "--crate-type", "staticlib"]
+    );
+}
+
+#[test]
+fn step4_compile_runtime_uses_rustc_only_for_ios() {
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Ios), "rustc");
+    assert_eq!(
+        runtime_cargo_subcommand(TargetPlatform::IosSimulator),
+        "rustc"
+    );
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Android), "build");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::MacOS), "build");
+    assert_eq!(runtime_cargo_subcommand(TargetPlatform::Web), "build");
+}
+
+#[test]
+fn runtime_build_receipt_records_exact_locked_cargo_input() {
+    let dir = tempfile::tempdir().unwrap();
+    write_runtime_build_receipt(dir.path(), "build", Some("acacia-core,acacia-net,server"))
+        .unwrap();
+
+    let encoded = std::fs::read_to_string(dir.path().join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let receipt: RuntimeBuildReceipt = toml::from_str(&encoded).unwrap();
+    assert_eq!(
+        receipt,
+        RuntimeBuildReceipt {
+            version: RUNTIME_BUILD_RECEIPT_V1,
+            package: "acacia-runtime".to_string(),
+            subcommand: "build".to_string(),
+            locked: true,
+            default_features: false,
+            cargo_features: Some("acacia-core,acacia-net,server".to_string()),
+        }
+    );
+
+    remove_runtime_build_receipt(dir.path()).unwrap();
+    assert!(!dir.path().join(RUNTIME_BUILD_RECEIPT).exists());
+}
+
+#[test]
+fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
+    let os_host = TargetPlatform::detect_host();
+    assert!(runtime_uses_host_target(os_host, false));
+    assert_eq!(
+        runtime_uses_host_target(os_host, true),
+        TargetPlatform::detect_native_host() == Some(os_host)
+    );
+}
+
+#[test]
+fn server_runtime_features_replace_presentation_with_simulation_data() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-light2d",
+        "acacia-ui",
+        "acacia-timeline",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"server".to_string()));
+    assert!(features.contains(&"acacia-core".to_string()));
+    assert!(features.contains(&"internal-server-tilemap".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-animation".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    for excluded in [
+        "acacia-input",
+        "acacia-render",
+        "acacia-render2d",
+        "acacia-light2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-window",
+        "acacia-timeline",
+    ] {
+        assert!(
+            !features.contains(&excluded.to_string()),
+            "server runtime features should not include {excluded}: {features:?}"
+        );
+    }
+}
+
+#[test]
+fn http_package_keeps_native_server_code_out_of_client_builds() {
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-http"]).unwrap();
+
+    let client = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
+    let server = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(client.contains(&"acacia-http".to_string()));
+    assert!(!client.contains(&"internal-server-http".to_string()));
+    assert!(server.contains(&"internal-server-http".to_string()));
+}
+
+#[test]
+fn dedicated_server_keeps_explicit_csharp_scripting() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-script-cs",
+        "acacia-net",
+        "acacia-http",
+    ])
+    .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"server".to_string()));
+    assert!(features.contains(&"scripting".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(features.contains(&"internal-server-http".to_string()));
+}
+
+#[test]
+fn server_runtime_features_keep_terrain_and_cloth_simulation() {
+    let packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-terrain", "acacia-cloth"])
+            .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"internal-server-terrain".to_string()));
+    assert!(features.contains(&"internal-server-cloth".to_string()));
+    assert!(features.contains(&"acacia-physics3d".to_string()));
+    assert!(!features.contains(&"acacia-render".to_string()));
+    assert!(!features.contains(&"acacia-render3d".to_string()));
+    assert!(!features.contains(&"acacia-terrain".to_string()));
+    assert!(!features.contains(&"acacia-cloth".to_string()));
+}
+
+#[test]
+fn desktop_runtime_features_keep_client_packages() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-render2d",
+        "acacia-ui",
+        "acacia-audio",
+    ])
+    .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
+
+    assert!(!features.contains(&"server".to_string()));
+    assert!(features.contains(&"acacia-render".to_string()));
+    assert!(features.contains(&"acacia-window".to_string()));
+    assert!(features.contains(&"acacia-render2d".to_string()));
+    assert!(features.contains(&"acacia-ui".to_string()));
+    assert!(features.contains(&"acacia-audio".to_string()));
+}
+
+fn assert_managed_defines_match_native_runtime_packages(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+    headless: bool,
+) {
+    let runtime_features =
+        runtime_cargo_features_for_build(packages, headless, TargetPlatform::Linux);
+    let managed_defines = managed_engine_package_defines_for_build(packages, headless);
+    let managed_defines = managed_defines
+        .split(';')
+        .collect::<std::collections::HashSet<_>>();
+
+    assert!(managed_defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
+    for package in packages.enabled() {
+        let package_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
+        if package_features.len() != 1 {
+            continue;
+        }
+        let native_enabled = runtime_features.contains(&package_features[0].to_string());
+        let managed_define = acacia_engine_packages::managed_engine_package_define(package);
+        assert_eq!(
+            managed_defines.contains(managed_define.as_str()),
+            native_enabled,
+            "managed define parity mismatch for {package}: features={runtime_features:?}, defines={managed_defines:?}"
+        );
+    }
+}
+
+#[test]
+fn headless_managed_defines_match_native_runtime_package_filter() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    assert_managed_defines_match_native_runtime_packages(&packages, true);
+    let defines = managed_engine_package_defines_for_build(&packages, true);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
+}
+
+#[test]
+fn desktop_managed_defines_match_native_runtime_package_filter() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    assert_managed_defines_match_native_runtime_packages(&packages, false);
+    let defines = managed_engine_package_defines_for_build(&packages, false);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+}
+
+#[test]
+fn step4_compile_runtime_artifact_path() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let runtime_base = ctx.build_dir.join("runtime");
+    let expected_artifact = runtime_base.join("x86_64-unknown-linux-gnu").join("debug");
+    assert_eq!(
+        expected_artifact,
+        runtime_base.join(ctx.target.rust_target()).join("debug"),
+    );
+
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    let runtime_base = ctx.build_dir.join("runtime");
+    let expected_artifact = runtime_base.join("aarch64-apple-darwin").join("release");
+    assert_eq!(
+        expected_artifact,
+        runtime_base.join(ctx.target.rust_target()).join("release"),
+    );
+}
+
+#[test]
+fn metadata_extraction_failure_preserves_the_last_complete_five_artifact_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let rust_output = dir.path().join("rust");
+    let binary_output = dir.path().join("binary");
+    std::fs::create_dir_all(&rust_output).unwrap();
+    std::fs::create_dir_all(&binary_output).unwrap();
+    let artifacts = [
+        rust_output.join("script_fields.rs"),
+        binary_output.join("field_map.bin"),
+        binary_output.join("behavior_manifest.json"),
+        binary_output.join("data_manifest.json"),
+        binary_output.join("descriptor_manifest.json"),
+    ];
+    for (index, artifact) in artifacts.iter().enumerate() {
+        std::fs::write(artifact, format!("old-{index}")).unwrap();
+    }
+    let before = artifacts
+        .iter()
+        .map(std::fs::read)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+
+    let weaver = dir.path().join("Acacia.Weaver.dll");
+    let assembly_list = dir.path().join("assemblies.txt");
+    std::fs::write(&weaver, b"placeholder").unwrap();
+    std::fs::write(
+        &assembly_list,
+        dir.path().join("missing.dll").display().to_string(),
+    )
+    .unwrap();
+
+    assert!(managed_metadata::emit_script_metadata(
+        &weaver,
+        &[assembly_list],
+        &rust_output,
+        &binary_output,
+    )
+    .is_err());
+    let after = artifacts
+        .iter()
+        .map(std::fs::read)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(after, before);
+}
+
+#[test]
+fn host_runtime_snapshots_isolate_client_and_server_artifacts() {
+    let dir = tempfile::tempdir().unwrap();
+    let cargo_artifacts = dir.path().join("target/debug");
+    let client_snapshot = dir.path().join("client/runtime");
+    let server_snapshot = dir.path().join("server/runtime");
+    std::fs::create_dir_all(&cargo_artifacts).unwrap();
+
+    let shared_runtime = cargo_artifacts.join("acacia-runtime");
+    std::fs::write(&shared_runtime, b"client-runtime").unwrap();
+    let client =
+        snapshot_host_runtime_artifact(TargetPlatform::Linux, &cargo_artifacts, &client_snapshot)
+            .unwrap();
+
+    std::fs::write(&shared_runtime, b"server-runtime").unwrap();
+    let server =
+        snapshot_host_runtime_artifact(TargetPlatform::Linux, &cargo_artifacts, &server_snapshot)
+            .unwrap();
+
+    assert_eq!(std::fs::read(client).unwrap(), b"client-runtime");
+    assert_eq!(std::fs::read(server).unwrap(), b"server-runtime");
+}
+
+#[test]
+fn host_runtime_build_lock_covers_the_shared_profile_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = acquire_host_runtime_build_lock(dir.path(), "debug").unwrap();
+    let second = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(dir.path().join(".acacia-runtime-debug.lock"))
+        .unwrap();
+
+    assert!(second.try_lock().is_err());
+    drop(first);
+    second.try_lock().unwrap();
+}
+
+#[test]
+fn headless_runtime_features_drop_client_only_packages() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-render2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"server".to_string()));
+    assert!(features.contains(&"acacia-core".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    for excluded in [
+        "acacia-input",
+        "acacia-render",
+        "acacia-render2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-window",
+    ] {
+        assert!(
+            !features.contains(&excluded.to_string()),
+            "headless runtime features should not include {excluded}: {features:?}"
+        );
+    }
+}

@@ -1,0 +1,211 @@
+use super::*;
+
+#[test]
+fn host_routes_session_from_service_snapshot() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let mut host = EditorHost::with_service(service);
+
+    let response = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.EditorApplication.Session",
+    ));
+
+    assert!(response.is_success());
+    let value = response.value.unwrap();
+    assert_eq!(string_field(&value, "projectName"), "sample-project");
+}
+
+#[test]
+fn headless_snapshot_reports_inspector_target_state() {
+    let mut state = EditorState::default();
+    state.set_nodes(vec![Node::new("node-a", "A"), Node::new("node-b", "B")]);
+    state.select_node("node-a");
+    state.set_inspector_locked(true);
+    state.set_inspector_debug(true);
+    state.select_node("node-b");
+    let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+    let response = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+
+    assert!(response.is_success());
+    let value = response.value.unwrap();
+    assert_eq!(string_field(&value, "selectedNodeId"), "node-b");
+    assert_eq!(string_field(&value, "inspectorTargetId"), "node-a");
+    assert_eq!(string_field(&value, "inspectorTargetType"), "node");
+    assert_eq!(i64_field(&value, "inspectorSelectionCount"), 1);
+    assert!(bool_field(&value, "inspectorLocked"));
+    assert!(bool_field(&value, "inspectorDebug"));
+}
+
+#[test]
+fn headless_snapshot_reports_validation_diagnostics() {
+    let mut state = EditorState::default();
+    state.set_component_manifest(DescriptorManifest::new());
+    let mut node = Node::new("player", "Player");
+    node.components.insert(
+        "SpriteRenderer2D".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+    let response = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+
+    assert!(response.is_success());
+    let value = response.value.unwrap();
+    assert_eq!(list_field(&value, "diagnostics").len(), 1);
+    assert_eq!(list_field(&value, "nodeDiagnostics").len(), 1);
+    assert_eq!(list_field(&value, "consoleEntries").len(), 1);
+    let diagnostic = &list_field(&value, "nodeDiagnostics")[0];
+    assert_eq!(
+        string_field(diagnostic, "code"),
+        "MissingComponentDescriptor"
+    );
+    assert_eq!(string_field(diagnostic, "nodeId"), "player");
+    assert_eq!(string_field(diagnostic, "source"), "validation");
+}
+
+#[test]
+fn console_route_filters_validation_diagnostics() {
+    let mut state = EditorState::default();
+    state.set_component_manifest(DescriptorManifest::new());
+    state.report_info("Editor ready", "editor");
+    let mut node = Node::new("player", "Player");
+    node.components.insert(
+        "SpriteRenderer2D".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+    let entries = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Diagnostics.EditorConsole.GetEntries")
+            .with_argument(
+                "filter",
+                object([
+                    ("minimumLevel", "Warn".into()),
+                    ("category", "validation".into()),
+                    ("search", "SpriteRenderer2D".into()),
+                ]),
+            ),
+    );
+
+    assert!(entries.is_success());
+    let Some(EditorHostValue::List(entries)) = entries.value else {
+        panic!("expected console entry list");
+    };
+    assert_eq!(entries.len(), 1);
+    assert_eq!(string_field(&entries[0], "level"), "Warn");
+    assert_eq!(string_field(&entries[0], "source"), "validation");
+    assert!(string_field(&entries[0], "message").contains("SpriteRenderer2D"));
+}
+
+#[test]
+fn console_route_collapses_duplicate_entries_when_enabled() {
+    let mut state = EditorState::default();
+    state.report_warn("Repeated warning", "runtime");
+    state.report_warn("Repeated warning", "runtime");
+    state.report_warn("Other warning", "runtime");
+    let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+    let all = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+    ));
+    let Some(EditorHostValue::List(all)) = all.value else {
+        panic!("expected console entry list");
+    };
+    assert_eq!(all.len(), 3);
+
+    let collapse = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled")
+            .with_argument("enabled", true.into()),
+    );
+    assert!(collapse.is_success());
+
+    let collapsed = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+    ));
+    let Some(EditorHostValue::List(collapsed)) = collapsed.value else {
+        panic!("expected collapsed console entry list");
+    };
+    assert_eq!(collapsed.len(), 2);
+
+    let expanded = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Diagnostics.EditorConsole.GetEntries")
+            .with_argument("filter", object([("includeCollapsed", true.into())])),
+    );
+    let Some(EditorHostValue::List(expanded)) = expanded.value else {
+        panic!("expected expanded console entry list");
+    };
+    assert_eq!(expanded.len(), 3);
+}
+
+#[test]
+fn error_pause_pauses_play_mode_only_for_runtime_errors() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("play-warning-does-not-pause");
+    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let mut host = EditorHost::with_service(service);
+    host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::new(
+        PlayLogLevel::Warn,
+        "warning",
+        "play",
+    )])));
+
+    let enable = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled")
+            .with_argument("enabled", true.into()),
+    );
+    assert!(enable.is_success());
+    assert!(host
+        .dispatch(EditorHostRequest::command(
+            "Acacia.Editor.EditorApplication.EnterPlayMode",
+        ))
+        .is_success());
+    assert!(host
+        .dispatch(EditorHostRequest::command(
+            "Acacia.Editor.EditorApplication.StepFrame",
+        ))
+        .is_success());
+    let state = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.EditorApplication.PlayModeState",
+    ));
+    assert_eq!(
+        state
+            .value
+            .and_then(|value| value.as_str().map(str::to_string)),
+        Some("Playing".to_string())
+    );
+
+    let project_dir = temp.path().join("play-error-pauses");
+    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let mut host = EditorHost::with_service(service);
+    host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::error(
+        "runtime failed",
+    )])));
+    let enable = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled")
+            .with_argument("enabled", true.into()),
+    );
+    assert!(enable.is_success());
+    assert!(host
+        .dispatch(EditorHostRequest::command(
+            "Acacia.Editor.EditorApplication.EnterPlayMode",
+        ))
+        .is_success());
+    assert!(host
+        .dispatch(EditorHostRequest::command(
+            "Acacia.Editor.EditorApplication.StepFrame",
+        ))
+        .is_success());
+    let state = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.EditorApplication.PlayModeState",
+    ));
+    assert_eq!(
+        state
+            .value
+            .and_then(|value| value.as_str().map(str::to_string)),
+        Some("Paused".to_string())
+    );
+}

@@ -6,12 +6,12 @@ use acacia_asset::{project_import_cache_dir, NodeInstanceAsset, PlatformProfile}
 use acacia_core::AssetId;
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
-    canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
+    expand_instance, normalize_node_data_script_fields, normalize_node_file_script_fields,
     NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
-use super::{AssetEntry, Node, NODE_FILE_FORMAT_VERSION};
+use super::{AssetEntry, EditorStateError, Node, NODE_FILE_FORMAT_V1};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -145,10 +145,10 @@ impl NodeInstanceResolver for EditorResolver<'_> {
                 let path = Path::new(self.project_path).join(&relative);
                 std::fs::read_to_string(&path).map_err(NodeError::Io)?
             };
-            toml::from_str(&content)?
+            acacia_node::parse_node_file(&content)?
         };
         if let Some(field_map) = self.field_map {
-            canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
+            normalize_node_file_script_fields(&mut node_file, field_map)?;
         }
         self.cache
             .insert(source_path.to_string(), node_file.clone());
@@ -183,9 +183,9 @@ pub(super) fn canonicalized_authored_nodes(
         .iter()
         .map(|node| {
             let mut data = node.to_node_data().map_err(|error| error.to_string())?;
-            canonicalize_node_data_script_aliases(&mut data, &field_map)
+            normalize_node_data_script_fields(&mut data, &field_map)
                 .map_err(|error| error.to_string())?;
-            Ok(Node::from_node_data(data, NODE_FILE_FORMAT_VERSION))
+            Ok(Node::from_node_data(data, NODE_FILE_FORMAT_V1))
         })
         .collect()
 }
@@ -196,6 +196,19 @@ fn strip_instance_scheme(path: &str) -> String {
         .unwrap_or(path)
         .trim_start_matches('/')
         .to_string()
+}
+
+fn is_override_contract_error(error: &NodeError) -> bool {
+    matches!(
+        error,
+        NodeError::DimensionNotOverridable { .. }
+            | NodeError::MissingOverrideSchema
+            | NodeError::InvalidOverrideSchemaType
+            | NodeError::UnknownOverrideSchema(_)
+            | NodeError::InvalidOverrideShape { .. }
+            | NodeError::InvalidTransformOverride { .. }
+            | NodeError::InvalidRootPlacement { .. }
+    )
 }
 
 /// Decode a node's CANONICAL component entries (descriptor-id key, stable
@@ -269,12 +282,18 @@ pub(super) fn build_expansion(
             expanded.push(node.clone());
             continue;
         };
-        let Ok(mut node_data) = node.to_node_data() else {
-            expanded.push(node.clone());
-            continue;
+        let mut node_data = match node.to_node_data() {
+            Ok(node_data) => node_data,
+            Err(EditorStateError::InvalidNodeInstanceOverrides { source, .. }) => {
+                return Err(source);
+            }
+            Err(_) => {
+                expanded.push(node.clone());
+                continue;
+            }
         };
         if let Some(field_map) = field_map.as_ref() {
-            canonicalize_node_data_script_aliases(&mut node_data, field_map)?;
+            normalize_node_data_script_fields(&mut node_data, field_map)?;
         }
         let node_asset = {
             let mut resolver = EditorResolver {
@@ -285,7 +304,8 @@ pub(super) fn build_expansion(
             };
             match resolver.resolve(&path) {
                 Ok(node_asset) => node_asset,
-                Err(error @ NodeError::ScriptFieldAlias { .. }) => return Err(error),
+                Err(error @ NodeError::ScriptFieldNormalization { .. }) => return Err(error),
+                Err(error) if is_override_contract_error(&error) => return Err(error),
                 Err(_) => {
                     expanded.push(node.clone());
                     continue;
@@ -303,7 +323,8 @@ pub(super) fn build_expansion(
             let mut guard = HashSet::new();
             match expand_instance(&node_data, &node_asset, &mut resolver, &mut guard) {
                 Ok(subtree) => subtree,
-                Err(error @ NodeError::ScriptFieldAlias { .. }) => return Err(error),
+                Err(error @ NodeError::ScriptFieldNormalization { .. }) => return Err(error),
+                Err(error) if is_override_contract_error(&error) => return Err(error),
                 Err(_) => {
                     expanded.push(node.clone());
                     continue;
@@ -412,15 +433,15 @@ mod tests {
     /// Serialize a minimal single-root `NodeFile` to TOML the exact way the model
     /// importer's `build_node_file` does (`toml::to_string_pretty`), so the bytes
     /// this test plants in the cache are format-identical to real emitter output.
-    /// The editor resolver parses them via `toml::from_str::<NodeFile>`, matching
+    /// The editor resolver parses them through the strict V1 node reader, matching
     /// `crates/acacia-model-import/tests/emit.rs::node_file_parses_with_hierarchy_and_component_refs`,
-    /// which proves the same `toml::from_str` accepts the actual emitter bytes.
+    /// which proves the same reader accepts the actual emitter bytes.
     fn emitter_node_toml(root_name: &str) -> String {
         let file = NodeFile {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: root_name.to_string(),
-                format_version: 1,
+                format_version: NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {

@@ -5,7 +5,7 @@ use acacia_editor::host::EditorHost;
 use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
-use crate::{EditorBridge, MainWindow};
+use crate::MainWindow;
 
 use super::{with_dock_save, with_dock_save_result};
 use crate::app::console::push_console_error;
@@ -18,7 +18,7 @@ pub(super) fn wire_dock_panel_actions(
     host: &Rc<RefCell<EditorHost>>,
     managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_toggle_panel({
         let dock = Rc::clone(dock);

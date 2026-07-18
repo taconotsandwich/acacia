@@ -11,7 +11,8 @@ use crate::operation::NodeLoadOperation;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NodeMarker;
 
-/// The dimension kind of a node, fixed at creation.
+/// The dimension kind of a node, fixed at creation. See
+/// `V1 node-dimensionality invariant`.
 ///
 /// - `General` carries no transform component of any kind: a purely logical
 ///   node (script host, manager, group anchor).

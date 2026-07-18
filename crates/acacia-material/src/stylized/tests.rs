@@ -1,0 +1,17 @@
+use super::*;
+use crate::material::PBR_TEXTURE_BASE_COLOR;
+
+#[test]
+fn uniforms_carry_texture_flags() {
+    let material = StylizedMaterial::default();
+    let uniforms = material.to_uniforms_with_texture_flags(PBR_TEXTURE_BASE_COLOR);
+    assert_eq!(uniforms.texture_flags, PBR_TEXTURE_BASE_COLOR);
+    assert_eq!(uniforms.double_sided, 1);
+}
+
+#[test]
+fn shader_preprocesses_successfully() {
+    let source = StylizedMaterial::shader_source();
+    assert!(source.contains("fs_main"));
+    assert!(source.contains("srgb_to_linear"));
+}

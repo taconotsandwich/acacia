@@ -39,12 +39,21 @@ fn viewport_tier_stays_headless_and_model_focused() {
     assert!(steps.iter().any(|step| step
         .args
         .contains(&"scaled_overlay_pointer_maps_viewport_position_to_canvas_layout")));
-    assert!(steps.iter().any(|step| step
-        .args
-        .contains(&"reload_world_does_not_accumulate_entities")));
+    let reload = steps
+        .iter()
+        .find(|step| step.args.contains(&"reload_world_does_not_accumulate_entities"))
+        .expect("viewport verification must exercise world reload");
+    assert_eq!(reload.timeout, Duration::from_secs(600));
     assert!(steps.iter().any(|step| step
         .args
         .contains(&"execute_command_runs_builtins_on_preview_world")));
+}
+
+#[test]
+fn shell_viewport_model_link_has_the_editor_shell_timeout() {
+    let steps = gpu_shell_steps();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].timeout, Duration::from_secs(600));
 }
 
 #[test]
@@ -126,6 +135,24 @@ fn feature_isolation_checks_single_dimension_editor_runtime() {
                 ]),
             "feature isolation missing single-dimension editor-runtime check for {features}"
         );
+    }
+}
+
+#[test]
+fn feature_isolation_wasm_render_builds_exclude_default_scripting() {
+    let steps = feature_isolation_steps();
+    for name in [
+        "runtime wasm32 render-neutral check",
+        "runtime wasm32 combined render check",
+        "runtime wasm32 web-entry build",
+        "runtime wasm32 scaffold web build",
+    ] {
+        let step = steps
+            .iter()
+            .find(|step| step.name == name)
+            .unwrap_or_else(|| panic!("feature isolation is missing {name}"));
+        assert!(step.args.contains(&"--no-default-features"));
+        assert!(step.args.contains(&"wasm32-unknown-unknown"));
     }
 }
 
@@ -267,10 +294,8 @@ fn action_coverage_mapping_is_split_from_action_catalog() {
             "coverage map module must own coverage helper `{helper}`"
         );
     }
-    assert!(
-        actions_src.contains("pub(crate) const ACTIONS: &[ActionSpec]"),
-        "static action catalog remains in the actions root for this focused split"
-    );
+    assert!(actions_src.contains("#[path = \"actions/catalog.rs\"]\nmod catalog;"));
+    assert!(actions_src.contains("pub(crate) const ACTIONS: ActionCatalog"));
 }
 
 #[test]
@@ -303,7 +328,10 @@ fn dogfood_tier_runs_backend_conformance_in_isolation() {
     assert!(steps[0].args.contains(&"--ignored"));
     assert!(steps[0].args.contains(&"--exact"));
     assert!(steps[0].args.contains(&"--test-threads=1"));
-    assert!(steps[0].env.contains(&("CARGO_BUILD_JOBS", "2")));
+    assert!(steps[0]
+        .env
+        .iter()
+        .all(|(name, _)| *name != "CARGO_BUILD_JOBS"));
     assert!(steps[0].env.contains(&("RUST_TEST_THREADS", "1")));
     assert!(!steps[0]
         .env

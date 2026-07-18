@@ -1,5 +1,6 @@
-use crate::profile::TextureFormatOverride;
 use crate::sprite_settings::SidecarCompression;
+use acacia_asset::profile::TextureFormatOverride;
+use acacia_asset::PlatformProfile;
 use ctt::encoders::Encoder;
 use ctt::{
     AlphaMode, ColorSpace, Container, ConvertSettings, Format, Image, PipelineOutput, Surface,
@@ -13,6 +14,10 @@ pub const FORMAT_RGBA8: u32 = acacia_image::ImageFormat::Rgba8.stable_id();
 pub const FORMAT_BC7: u32 = acacia_image::ImageFormat::Bc7.stable_id();
 pub const FORMAT_ASTC_4X4: u32 = acacia_image::ImageFormat::Astc4x4.stable_id();
 pub const FORMAT_ETC2: u32 = acacia_image::ImageFormat::Etc2.stable_id();
+
+/// Magic and version tag of the ATEX texture container the import pipeline
+/// writes for every baked texture.
+pub use acacia_image::{ATEX_MAGIC, ATEX_V1};
 
 /// Whether the input bytes describe a perceptually-encoded sRGB image or a
 /// linear-space image (normal maps, HDR, single-channel data masks, etc.).
@@ -361,7 +366,7 @@ pub fn format_for_profile(profile_name: &str) -> TextureFormatOverride {
     match profile_name {
         "desktop" | "windows" | "linux" | "macos" => TextureFormatOverride::Bc,
         "mobile" | "android" | "ios" => TextureFormatOverride::Astc,
-        "web" => TextureFormatOverride::Etc2,
+        "web" => TextureFormatOverride::Original,
         _ => TextureFormatOverride::Original,
     }
 }
@@ -403,339 +408,134 @@ pub fn resolve_texture_format(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn original_format_passes_through() {
-        let data = vec![255u8; 16];
-        let result = compress_mip(
-            &data,
-            2,
-            2,
-            TextureFormatOverride::Original,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_RGBA8);
-        assert_eq!(result.data, data);
-    }
-
-    #[test]
-    fn bc_format_outputs_gpu_blocks() {
-        let data = vec![255u8; 4 * 4 * 4];
-        let result = compress_mip(
-            &data,
-            4,
-            4,
-            TextureFormatOverride::Bc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_BC7);
-        assert_eq!(result.data.len(), 16);
-    }
-
-    /// Build a multi-block RGBA8 tile with sharply varied colours so the BC7
-    /// encoder exercises its full partition search (modes 1-3/7), not just the
-    /// trivial single-colour fast path.
-    fn varied_opaque_rgba(width: u32, height: u32) -> Vec<u8> {
-        let mut data = Vec::with_capacity((width * height * 4) as usize);
-        for y in 0..height {
-            for x in 0..width {
-                let pick = (x.wrapping_mul(7).wrapping_add(y.wrapping_mul(13))) % 4;
-                let (r, g, b) = match pick {
-                    0 => (10u8, 200, 30),
-                    1 => (220, 20, 40),
-                    2 => (30, 40, 210),
-                    _ => (240, 230, 10),
-                };
-                data.extend_from_slice(&[r, g, b, 255]);
-            }
-        }
-        data
-    }
-
-    #[test]
-    fn bc7_encodes_varied_opaque_tile_without_overrun() {
-        // Regression: a multi-block, sharply varied *opaque* tile must encode
-        // without the block encoder reading past the input buffer. A 32x32 tile
-        // is 8x8 = 64 blocks at 16 bytes each.
-        let data = varied_opaque_rgba(32, 32);
-        let result = compress_mip(
-            &data,
-            32,
-            32,
-            TextureFormatOverride::Bc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_BC7);
-        assert_eq!(result.data.len(), 64 * 16);
-    }
-
-    #[test]
-    fn bc7_encodes_varied_translucent_tile_without_overrun() {
-        // Same as above but with per-pixel alpha, exercising the alpha block
-        // path in addition to the opaque partition search.
-        let mut data = varied_opaque_rgba(32, 32);
-        for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
-            pixel[3] = ((i * 17) % 256) as u8;
-        }
-        let result = compress_mip(
-            &data,
-            32,
-            32,
-            TextureFormatOverride::Bc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_BC7);
-        assert_eq!(result.data.len(), 64 * 16);
-    }
-
-    #[test]
-    fn astc_format_outputs_gpu_blocks() {
-        let data = vec![255u8; 4 * 4 * 4];
-        let result = compress_mip(
-            &data,
-            4,
-            4,
-            TextureFormatOverride::Astc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_ASTC_4X4);
-        assert_eq!(result.data.len(), 16);
-    }
-
-    #[test]
-    fn etc2_format_outputs_gpu_blocks() {
-        let data = vec![255u8; 4 * 4 * 4];
-        let result = compress_mip(
-            &data,
-            4,
-            4,
-            TextureFormatOverride::Etc2,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_ETC2);
-        assert_eq!(result.data.len(), 16);
-    }
-
-    #[test]
-    fn format_for_profile_desktop_returns_bc() {
-        assert_eq!(format_for_profile("desktop"), TextureFormatOverride::Bc);
-    }
-
-    #[test]
-    fn format_for_profile_mobile_returns_astc() {
-        assert_eq!(format_for_profile("mobile"), TextureFormatOverride::Astc);
-    }
-
-    #[test]
-    fn format_for_profile_web_returns_etc2() {
-        assert_eq!(format_for_profile("web"), TextureFormatOverride::Etc2);
-    }
-
-    #[test]
-    fn format_for_profile_unknown_returns_original() {
-        assert_eq!(
-            format_for_profile("unknown"),
-            TextureFormatOverride::Original
-        );
-    }
-
-    #[test]
-    fn srgb_roundtrip_preserves_solid_color() {
-        // A solid 50% gray sRGB value must round-trip through linear with
-        // small (<= 1) byte error.
-        for value in [0u8, 32, 64, 128, 200, 255] {
-            let linear = srgb_to_linear(value);
-            let back = linear_to_srgb(linear);
-            assert!(
-                (back as i32 - value as i32).abs() <= 1,
-                "value {value} round-tripped to {back}"
-            );
-        }
-    }
-
-    #[test]
-    fn linearize_then_encode_preserves_solid_color() {
-        // Solid red 200, half-alpha. Linearise -> encode without any
-        // mip step must reproduce the original bytes within 1 LSB.
-        let src = [200u8, 100, 50, 128];
-        let linear = linearize_rgba(&src);
-        let bytes = encode_srgb(&linear);
-        for (idx, (a, b)) in src.iter().zip(bytes.iter()).enumerate() {
-            let diff = (*a as i32 - *b as i32).abs();
-            assert!(diff <= 1, "channel {idx} drifted: {a} -> {b}");
-        }
-    }
-
-    #[test]
-    fn premultiply_linear_zero_alpha_clears_rgb() {
-        let mut buf = vec![1.0, 0.5, 0.25, 0.0, 0.8, 0.4, 0.2, 1.0];
-        premultiply_linear(&mut buf);
-        // First pixel zeroed.
-        assert_eq!(buf[0], 0.0);
-        assert_eq!(buf[1], 0.0);
-        assert_eq!(buf[2], 0.0);
-        assert_eq!(buf[3], 0.0);
-        // Second pixel preserved at full alpha.
-        assert!((buf[4] - 0.8).abs() < 1e-5);
-        assert!((buf[5] - 0.4).abs() < 1e-5);
-        assert!((buf[6] - 0.2).abs() < 1e-5);
-        assert!((buf[7] - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn premultiply_visible_in_output_bytes() {
-        // Red with alpha 128 should encode to ~ (red*128/255, 0, 0, 128).
-        let mut buf = vec![255u8, 0, 0, 128];
-        premultiply_srgb_bytes(&mut buf);
-        // Approximate; rounding allowed.
-        assert!(buf[0] < 200 && buf[0] > 100);
-        assert_eq!(buf[1], 0);
-        assert_eq!(buf[2], 0);
-        assert_eq!(buf[3], 128);
-    }
-
-    #[test]
-    fn resize_linear_halves_average_color() {
-        // 2x2 input where two pixels are 1.0 and two are 0.0. Linear
-        // downscale to 1x1 must produce 0.5 (the linear average).
-        let buf = vec![
-            1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
-        ];
-        let out = resize_linear_rgba(&buf, 2, 2, 1, 1);
-        assert_eq!(out.len(), 4);
-        assert!((out[0] - 0.5).abs() < 1e-5, "got {}", out[0]);
-        assert!((out[3] - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn alpha_edge_case_halo_free_mips() {
-        // 2x2 with one fully-opaque red pixel and three transparent black
-        // pixels. After premultiply, the red pixel stays red; transparent
-        // pixels are (0, 0, 0, 0). The downscaled colour must be the
-        // alpha-weighted average — for premultiplied bytes, that is the
-        // simple average. Result: 1/4 of the red (no black halo since
-        // transparent contribute 0).
-        let src_bytes = [
-            255u8, 0, 0, 255, // opaque red
-            0, 0, 0, 0, // transparent
-            0, 0, 0, 0, // transparent
-            0, 0, 0, 0, // transparent
-        ];
-        let mut linear = linearize_rgba(&src_bytes);
-        premultiply_linear(&mut linear);
-        let downscaled = resize_linear_rgba(&linear, 2, 2, 1, 1);
-        // R channel: ~ 1.0 / 4 = 0.25 in linear (premultiplied).
-        // Alpha channel: ~ 1.0 / 4 = 0.25.
-        assert!(
-            (downscaled[0] - 0.25).abs() < 1e-5,
-            "got R={}",
-            downscaled[0]
-        );
-        assert!(
-            (downscaled[3] - 0.25).abs() < 1e-5,
-            "got A={}",
-            downscaled[3]
-        );
-        // G and B remain zero — no halo bleed-in.
-        assert!(downscaled[1].abs() < 1e-5);
-        assert!(downscaled[2].abs() < 1e-5);
-    }
-
-    #[test]
-    fn pad_to_block_alignment_no_op_when_already_aligned() {
-        let data = vec![1, 2, 3, 4, 5, 6, 7, 8]; // 2x1 RGBA pixels
-        let padded = pad_to_block_alignment(&data, 2, 1, 2, 1);
-        assert_eq!(padded, data);
-    }
-
-    #[test]
-    fn pad_to_block_alignment_replicates_right_edge() {
-        // 5x4 RGBA: last column pixel = (90, 91, 92, 93). Padded to 8x4
-        // should repeat that pixel across the three padding columns.
-        let mut data = vec![0u8; 5 * 4 * 4];
-        for y in 0..4 {
-            let last = (y * 5 + 4) * 4;
-            data[last] = 90;
-            data[last + 1] = 91;
-            data[last + 2] = 92;
-            data[last + 3] = 93;
-        }
-        let padded = pad_to_block_alignment(&data, 5, 4, 8, 4);
-        assert_eq!(padded.len(), 8 * 4 * 4);
-        for y in 0..4 {
-            for x in 5..8 {
-                let off = (y * 8 + x) * 4;
-                assert_eq!(&padded[off..off + 4], &[90, 91, 92, 93], "y={y} x={x}");
-            }
-        }
-    }
-
-    #[test]
-    fn pad_to_block_alignment_replicates_bottom_edge() {
-        // 4x5 RGBA: last row replicated across 3 padding rows up to 4x8.
-        let mut data = vec![0u8; 4 * 5 * 4];
-        for x in 0..4 {
-            let off = (4 * 4 + x) * 4; // y = 4 (last row)
-            data[off] = 10;
-            data[off + 1] = 20;
-            data[off + 2] = 30;
-            data[off + 3] = 40;
-        }
-        let padded = pad_to_block_alignment(&data, 4, 5, 4, 8);
-        assert_eq!(padded.len(), 4 * 8 * 4);
-        for y in 5..8 {
-            for x in 0..4 {
-                let off = (y * 4 + x) * 4;
-                assert_eq!(&padded[off..off + 4], &[10, 20, 30, 40], "y={y} x={x}");
-            }
-        }
-    }
-
-    #[test]
-    fn bc_format_handles_non_multiple_of_four_dims() {
-        // Regression: large flare-game tileset mip levels routinely arrive
-        // here with dimensions like 1090x2766 or 5x5. Prior to the padding
-        // fix, the block encoder dereferenced past the input buffer and
-        // SIGSEGV'd. This exercises the smallest non-aligned case.
-        let data = vec![255u8; 5 * 5 * 4];
-        let result = compress_mip(
-            &data,
-            5,
-            5,
-            TextureFormatOverride::Bc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_BC7);
-        // 5x5 rounds up to 2x2 = 4 BC7 blocks, 16 bytes each.
-        assert_eq!(result.data.len(), 4 * 16);
-    }
-
-    #[test]
-    fn bc_format_handles_tall_unaligned_mip() {
-        // The exact mip-1 shape that crashed acacia-flare's grassland
-        // composite (1090x2766) is too big for unit tests, but the same
-        // block-alignment math applies to 6x10: rounds up to 8x12 = 6
-        // blocks total.
-        let data = vec![128u8; 6 * 10 * 4];
-        let result = compress_mip(
-            &data,
-            6,
-            10,
-            TextureFormatOverride::Bc,
-            InputColorSpace::Srgb,
-        )
-        .unwrap();
-        assert_eq!(result.format, FORMAT_BC7);
-        assert_eq!(result.data.len(), 6 * 16);
+/// The GPU texture format a standalone image import resolves to for `profile`
+/// when the source carries no per-image `.spriteimport` override. Mirrors the
+/// render-importer registration: an `Original` profile falls back to the
+/// profile's default codec (`format_for_profile`), otherwise the explicit
+/// profile format wins. Shared so a model's embedded texture compresses to the
+/// same format a loose image file would under the same profile.
+pub fn profile_texture_format(profile: &PlatformProfile) -> TextureFormatOverride {
+    if matches!(profile.texture_format, TextureFormatOverride::Original) {
+        format_for_profile(&profile.name)
+    } else {
+        profile.texture_format
     }
 }
+
+/// One baked texture: the ATEX container byte stream plus the RGBA8 pixels
+/// after size clamping. Callers that also slice sprites operate on `rgba`.
+pub struct BakedTexture {
+    pub atex: Vec<u8>,
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Bake decoded RGBA8 pixels into an ATEX container: clamp to `max_size`,
+/// generate a linear-space mip chain, optionally premultiply alpha, compress
+/// each mip per `format`, and serialize the container.
+///
+/// This is the single source of truth for turning pixels into an ATEX texture,
+/// shared by the standalone [`crate::image_importer::ImageImporter`] and the
+/// embedded-model-texture encoder, so both produce byte-identical output for
+/// the same pixels, size cap, format, and color space.
+pub fn bake_atex_texture(
+    mut rgba: Vec<u8>,
+    mut width: u32,
+    mut height: u32,
+    max_size: u32,
+    format: TextureFormatOverride,
+    premultiply: bool,
+    input_space: InputColorSpace,
+) -> Result<BakedTexture, String> {
+    let is_srgb = matches!(input_space, InputColorSpace::Srgb);
+    // sRGB inputs are linearised before resampling and re-encoded as sRGB;
+    // linear inputs resample on the raw byte values scaled to `[0, 1]`.
+    let to_linear = |bytes: &[u8]| -> Vec<f32> {
+        if is_srgb {
+            linearize_rgba(bytes)
+        } else {
+            bytes.iter().map(|b| *b as f32 / 255.0).collect()
+        }
+    };
+    let encode_byte = |buf: &[f32]| -> Vec<u8> {
+        if is_srgb {
+            encode_srgb(buf)
+        } else {
+            buf.iter()
+                .map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8)
+                .collect()
+        }
+    };
+
+    if width > max_size || height > max_size {
+        let scale = max_size as f64 / width.max(height) as f64;
+        let new_w = ((width as f64 * scale).round() as u32).max(1);
+        let new_h = ((height as f64 * scale).round() as u32).max(1);
+        let mut linear_full = to_linear(&rgba);
+        if premultiply {
+            premultiply_linear(&mut linear_full);
+        }
+        let resized = resize_linear_rgba(&linear_full, width, height, new_w, new_h);
+        rgba = encode_byte(&resized);
+        width = new_w;
+        height = new_h;
+    }
+
+    let mut linear = to_linear(&rgba);
+    if premultiply {
+        premultiply_linear(&mut linear);
+    }
+
+    let mut raw_mips: Vec<(Vec<u8>, u32, u32)> = Vec::new();
+    raw_mips.push((encode_byte(&linear), width, height));
+
+    let mut mip_w = width;
+    let mut mip_h = height;
+    let mut current_linear = linear;
+    let mut current_w = width;
+    let mut current_h = height;
+    while mip_w > 1 || mip_h > 1 {
+        mip_w = (mip_w / 2).max(1);
+        mip_h = (mip_h / 2).max(1);
+        let next = resize_linear_rgba(&current_linear, current_w, current_h, mip_w, mip_h);
+        raw_mips.push((encode_byte(&next), mip_w, mip_h));
+        current_linear = next;
+        current_w = mip_w;
+        current_h = mip_h;
+    }
+
+    let compressed_mips: Vec<_> = raw_mips
+        .iter()
+        .map(|(data, mw, mh)| compress_mip(data, *mw, *mh, format, input_space))
+        .collect::<Result<_, _>>()?;
+
+    let pixel_format = compressed_mips
+        .first()
+        .map(|m| m.format)
+        .unwrap_or(FORMAT_RGBA8);
+
+    let mip_count = compressed_mips.len() as u32;
+    let mut atex: Vec<u8> = Vec::new();
+    atex.extend_from_slice(ATEX_MAGIC);
+    atex.extend_from_slice(&ATEX_V1.to_le_bytes());
+    atex.extend_from_slice(&width.to_le_bytes());
+    atex.extend_from_slice(&height.to_le_bytes());
+    atex.extend_from_slice(&pixel_format.to_le_bytes());
+    atex.extend_from_slice(&mip_count.to_le_bytes());
+    for mip in &compressed_mips {
+        let len = mip.data.len() as u32;
+        atex.extend_from_slice(&len.to_le_bytes());
+        atex.extend_from_slice(&mip.data);
+    }
+
+    Ok(BakedTexture {
+        atex,
+        rgba,
+        width,
+        height,
+    })
+}
+
+#[cfg(test)]
+mod tests;

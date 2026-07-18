@@ -1,4 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
@@ -7,6 +9,7 @@ use crate::resource::{VirtualResourceDesc, VirtualResourceId};
 
 /// Result of compiling a render graph: topologically sorted pass order,
 /// live pass set (after dead pass elimination), and resource lifetimes.
+#[derive(Debug)]
 pub struct CompiledGraph {
     /// Passes in execution order (topologically sorted, dead passes removed).
     pub pass_order: Vec<PassId>,
@@ -21,13 +24,55 @@ pub struct CompiledGraph {
 pub struct ResourceLifetime {
     /// Index in pass_order where the resource is first written.
     pub first_use: usize,
-    /// Index in pass_order where the resource is last read.
+    /// Index in pass_order where the resource is last used -- read OR
+    /// written. A writer can follow the last reader (write-after-read, e.g.
+    /// `hdr` re-written by the transmissive pass after the scene-color
+    /// snapshot sampled it), so this spans both edge sets.
     pub last_use: usize,
 }
 
 impl RenderGraph {
     /// Compile the graph: topological sort, dead pass elimination, resource lifetimes.
     pub fn compile(&self) -> Result<CompiledGraph, RenderGraphError> {
+        self.compile_inner(false)
+    }
+
+    pub(crate) fn compile_cached(&mut self) -> Result<Arc<CompiledGraph>, RenderGraphError> {
+        let signature = self.compile_signature();
+        if let Some(cache) = &self.compiled_cache {
+            if cache.signature == signature {
+                return Ok(cache.compiled.clone());
+            }
+        }
+
+        let compiled = Arc::new(self.compile()?);
+        self.compiled_cache = Some(crate::graph::CompiledGraphCache {
+            signature,
+            compiled: compiled.clone(),
+        });
+        Ok(compiled)
+    }
+
+    /// Strict variant of [`RenderGraph::compile`]. Identical pipeline, but
+    /// returns [`RenderGraphError::OrphanWriter`] for any registered pass that
+    /// would otherwise be silently stripped by dead-pass elimination — i.e.,
+    /// a pass whose written resources are not transitively consumed by the
+    /// declared output.
+    ///
+    /// Use this when registration of a pass implies a contract that something
+    /// downstream must consume its output. The lenient `compile()` keeps the
+    /// historical behavior of pruning such passes and is what every existing
+    /// caller uses.
+    ///
+    /// Satisfies failure-mode #4 in `V1 advanced-rendering invariant`: registering
+    /// the `ssao` pass without a consumer of `ao_blurred` returns
+    /// `OrphanWriter { pass: "ssao_blur", resource: "ao_blurred" }` instead
+    /// of silently dropping the SSAO chain.
+    pub fn compile_strict(&self) -> Result<CompiledGraph, RenderGraphError> {
+        self.compile_inner(true)
+    }
+
+    fn compile_inner(&self, strict: bool) -> Result<CompiledGraph, RenderGraphError> {
         let output = self.output.ok_or(RenderGraphError::NoOutput)?;
 
         // Step 1: Build adjacency (writer -> reader edges) and in-degree counts
@@ -84,6 +129,15 @@ impl RenderGraph {
             }
         }
 
+        // Step 3.6: Strict-mode orphan-writer check. A registered pass that
+        // would be eliminated must have a non-output resource write that no
+        // pass reads -- surface the dangling resource by name.
+        if strict {
+            if let Some(orphan) = find_orphan_writer(self, &live_passes, output) {
+                return Err(orphan);
+            }
+        }
+
         // Step 4: Filter topo order to live passes only
         let pass_order: Vec<PassId> = topo_order
             .into_iter()
@@ -98,6 +152,65 @@ impl RenderGraph {
             live_passes,
             resource_lifetimes,
         })
+    }
+
+    fn compile_signature(&self) -> u64 {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.output.hash(&mut hasher);
+
+        self.passes.len().hash(&mut hasher);
+        for pass in &self.passes {
+            pass.name.hash(&mut hasher);
+            match pass.kind {
+                crate::pass::PassKind::Render => 0u8.hash(&mut hasher),
+                crate::pass::PassKind::Compute => 1u8.hash(&mut hasher),
+            }
+            pass.color_outputs.hash(&mut hasher);
+            pass.depth_output.hash(&mut hasher);
+            pass.reads.hash(&mut hasher);
+            pass.buffer_writes.hash(&mut hasher);
+            pass.buffer_reads.hash(&mut hasher);
+        }
+
+        self.resources.len().hash(&mut hasher);
+        for resource in &self.resources {
+            resource.name.hash(&mut hasher);
+            resource.writer.hash(&mut hasher);
+            resource.writers.hash(&mut hasher);
+            resource.readers.hash(&mut hasher);
+            match &resource.desc {
+                VirtualResourceDesc::Texture {
+                    format,
+                    sizing,
+                    array_layers,
+                } => {
+                    0u8.hash(&mut hasher);
+                    format!("{format:?}").hash(&mut hasher);
+                    match sizing {
+                        crate::resource::ResourceSizing::ViewportRelative(scale) => {
+                            0u8.hash(&mut hasher);
+                            scale.to_bits().hash(&mut hasher);
+                        }
+                        crate::resource::ResourceSizing::Fixed { width, height } => {
+                            1u8.hash(&mut hasher);
+                            width.hash(&mut hasher);
+                            height.hash(&mut hasher);
+                        }
+                    }
+                    array_layers.hash(&mut hasher);
+                }
+                VirtualResourceDesc::Buffer { usage, size } => {
+                    1u8.hash(&mut hasher);
+                    usage.bits().hash(&mut hasher);
+                    size.hash(&mut hasher);
+                }
+                VirtualResourceDesc::ImportedTexture { .. } => {
+                    2u8.hash(&mut hasher);
+                }
+            }
+        }
+
+        hasher.finish()
     }
 }
 
@@ -169,51 +282,108 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
     live
 }
 
+/// Strict-mode orphan-writer detection.
+///
+/// Returns `Some(OrphanWriter)` for the first eliminated pass whose write
+/// produces a resource that no other pass reads. The returned error names the
+/// pass and the orphaned resource so the caller can diagnose the registration
+/// gap (e.g., "ssao_blur wrote ao_blurred but no lighting pass consumed it").
+///
+/// Passes that ARE in the live set, or that only write the graph's declared
+/// output, are not reported -- those are intentional terminal writers.
+///
+/// Iteration order is deterministic: passes are inspected in registration
+/// order (`PassId` ascending), and writes within a pass are inspected in
+/// declaration order (`all_writes`). The end-of-chain orphan -- the last
+/// writer in a dropped sub-graph -- is preferred because it is the resource
+/// the user would expect a downstream pass to read.
+fn find_orphan_writer(
+    graph: &RenderGraph,
+    live_passes: &HashSet<PassId>,
+    output: VirtualResourceId,
+) -> Option<RenderGraphError> {
+    let mut chosen: Option<(PassId, VirtualResourceId)> = None;
+
+    for (pass_idx, pass) in graph.passes.iter().enumerate() {
+        let pass_id = PassId(pass_idx as u32);
+        if live_passes.contains(&pass_id) {
+            continue;
+        }
+        for res_id in pass.all_writes() {
+            if res_id == output {
+                continue;
+            }
+            let resource = &graph.resources[res_id.0 as usize];
+            if resource.readers.is_empty() {
+                // Prefer the latest (highest PassId) orphan so the reported
+                // dangling resource is the chain's final output -- the one
+                // the missing consumer was expected to read.
+                match chosen {
+                    Some((prev_pass, _)) if prev_pass.0 >= pass_id.0 => {}
+                    _ => chosen = Some((pass_id, res_id)),
+                }
+                break;
+            }
+        }
+    }
+
+    chosen.map(|(pass_id, res_id)| RenderGraphError::OrphanWriter {
+        pass: graph.passes[pass_id.0 as usize].name.clone(),
+        resource: graph.resources[res_id.0 as usize].name.clone(),
+    })
+}
+
 /// Compute resource lifetimes as indices into the (pruned) pass_order.
 fn compute_resource_lifetimes(
     graph: &RenderGraph,
     pass_order: &[PassId],
 ) -> HashMap<VirtualResourceId, ResourceLifetime> {
-    // Build a reverse lookup: PassId -> index in pass_order
-    let pass_index: HashMap<PassId, usize> = pass_order
-        .iter()
-        .enumerate()
-        .map(|(i, &pid)| (pid, i))
-        .collect();
+    // PassId values are dense registration indices, so a vector reverse lookup
+    // avoids hashing every resource writer/reader during graph compilation.
+    let mut pass_index = vec![None; graph.passes.len()];
+    for (index, &pass_id) in pass_order.iter().enumerate() {
+        pass_index[pass_id.0 as usize] = Some(index);
+    }
 
     let mut lifetimes = HashMap::new();
 
     for (res_idx, resource) in graph.resources.iter().enumerate() {
         let res_id = VirtualResourceId(res_idx as u32);
 
-        let writer_idx = resource
-            .writer
-            .and_then(|pid| pass_index.get(&pid).copied());
+        // ALL writers matter, not just the most recent one: `first_use` is
+        // the earliest live writer, and a writer can follow the last reader
+        // (write-after-read, e.g. `hdr` re-written by the transmissive pass
+        // after the scene-color snapshot sampled it), so `last_use` is the
+        // max across writers AND readers. Releasing at the last read would
+        // free the resource out from under its remaining writers.
+        let writer_indices = || {
+            resource
+                .writers
+                .iter()
+                .filter_map(|pid| pass_index[pid.0 as usize])
+        };
+        let first_writer_idx = writer_indices().min();
+        let last_writer_idx = writer_indices().max();
 
         let max_reader_idx = resource
             .readers
             .iter()
-            .filter_map(|pid| pass_index.get(pid).copied())
+            .filter_map(|pid| pass_index[pid.0 as usize])
             .max();
 
         // Only track lifetimes for resources used by live passes
-        match (writer_idx, max_reader_idx) {
-            (Some(first), Some(last)) => {
+        match (first_writer_idx, max_reader_idx) {
+            (Some(first), reader_idx) => {
+                // Written (and possibly read; a write-only resource such as
+                // the graph output lives through its last writer).
+                let last = last_writer_idx
+                    .unwrap_or(first)
+                    .max(reader_idx.unwrap_or(first));
                 lifetimes.insert(
                     res_id,
                     ResourceLifetime {
                         first_use: first,
                         last_use: last,
-                    },
-                );
-            }
-            (Some(first), None) => {
-                // Written but never read (e.g., the output resource)
-                lifetimes.insert(
-                    res_id,
-                    ResourceLifetime {
-                        first_use: first,
-                        last_use: first,
                     },
                 );
             }
@@ -269,6 +439,30 @@ mod tests {
             .map(|id| graph.passes[id.0 as usize].name.as_str())
             .collect();
         assert_eq!(names, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn compile_cached_reuses_identical_rebuilt_graph() {
+        let mut graph = simple_chain();
+        let first = graph.compile_cached().unwrap();
+
+        graph.clear();
+        graph.add_pass("a", |b| {
+            b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        });
+        graph.add_pass("b", |b| {
+            b.read("color");
+            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+        graph.add_pass("c", |b| {
+            b.read("hdr");
+            b.write_to("swap");
+        });
+        graph.set_output("swap");
+
+        let second = graph.compile_cached().unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
     }
 
     #[test]
@@ -794,6 +988,106 @@ mod tests {
             .map(|id| graph.passes[id.0 as usize].name.as_str())
             .collect();
         assert_eq!(names, vec!["first", "second", "third", "output"]);
+    }
+
+    // --- Strict compile tests (orphan-writer detection) ---
+
+    #[test]
+    fn compile_strict_passes_when_no_orphans() {
+        // The simple chain has no dropped passes -- strict compile must
+        // succeed and return the same pass order as the lenient compile.
+        let graph = simple_chain();
+        let lenient = graph.compile().unwrap();
+        let strict = graph.compile_strict().unwrap();
+        assert_eq!(lenient.pass_order, strict.pass_order);
+    }
+
+    #[test]
+    fn compile_strict_reports_orphan_writer_for_dropped_pass() {
+        // `unused` writes `nobody_reads_this` -- nothing reads it, so the
+        // lenient compile silently elides it. Strict compile must report the
+        // orphan by pass + resource name.
+        let mut graph = RenderGraph::new(1920, 1080);
+        graph.add_pass("used", |b| {
+            b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        });
+        graph.add_pass("unused", |b| {
+            b.write_color("nobody_reads_this", wgpu::TextureFormat::Rgba8Unorm);
+        });
+        graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+        graph.add_pass("composite", |b| {
+            b.read("color");
+            b.write_to("swap");
+        });
+        graph.set_output("swap");
+
+        // Sanity: lenient compile drops `unused`.
+        let lenient = graph.compile().expect("lenient compile should succeed");
+        let lenient_names: Vec<&str> = lenient
+            .pass_order
+            .iter()
+            .map(|id| graph.passes[id.0 as usize].name.as_str())
+            .collect();
+        assert!(!lenient_names.contains(&"unused"));
+
+        // Strict compile surfaces the dangling resource.
+        match graph.compile_strict() {
+            Err(RenderGraphError::OrphanWriter { pass, resource }) => {
+                assert_eq!(pass, "unused");
+                assert_eq!(resource, "nobody_reads_this");
+            }
+            Err(other) => panic!("expected OrphanWriter, got {other:?}"),
+            Ok(_) => panic!("strict compile should reject orphan writer"),
+        }
+    }
+
+    #[test]
+    fn compile_strict_reports_end_of_chain_orphan() {
+        // a -> b -> c chain that no live pass consumes. Strict compile must
+        // name the *terminal* orphan (c writing chain_tail), not the first
+        // dropped pass -- the terminal resource is what a missing consumer
+        // was expected to read.
+        let mut graph = RenderGraph::new(1920, 1080);
+        graph.add_pass("a", |b| {
+            b.write_color("a_out", wgpu::TextureFormat::Rgba8Unorm);
+        });
+        graph.add_pass("b", |b| {
+            b.read("a_out");
+            b.write_color("b_out", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.add_pass("c", |b| {
+            b.read("b_out");
+            b.write_color("chain_tail", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+        graph.add_pass("composite", |b| {
+            b.write_to("swap");
+        });
+        graph.set_output("swap");
+
+        match graph.compile_strict() {
+            Err(RenderGraphError::OrphanWriter { pass, resource }) => {
+                assert_eq!(pass, "c");
+                assert_eq!(resource, "chain_tail");
+            }
+            Err(other) => panic!("expected OrphanWriter, got {other:?}"),
+            Ok(_) => panic!("strict compile should reject orphan chain"),
+        }
+    }
+
+    #[test]
+    fn compile_strict_allows_terminal_output_writer() {
+        // The pass that writes the declared output resource is the chain's
+        // terminal writer by design -- strict compile must not flag it.
+        let mut graph = RenderGraph::new(1920, 1080);
+        graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+        graph.add_pass("only", |b| {
+            b.write_to("swap");
+        });
+        graph.set_output("swap");
+        let _ = graph
+            .compile_strict()
+            .expect("terminal output writer is not an orphan");
     }
 
     #[test]

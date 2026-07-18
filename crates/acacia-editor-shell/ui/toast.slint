@@ -11,7 +11,8 @@
 // it and the next MainWindow paint shows it).
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
-import { EditorBridge, ToastEntry } from "bridge.slint";
+import { EditorBridge } from "bridge.slint";
+import { ToastEntry } from "bridge/models.slint";
 
 component ToastChip inherits Rectangle {
     in property <ToastEntry> entry;

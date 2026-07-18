@@ -1,0 +1,129 @@
+use acacia_scripting_core::ScriptTypeId;
+
+use crate::identity::ScriptNameError;
+use crate::mask::Callback;
+
+/// A hard registration failure. Every variant carries enough context to name
+/// the offending script(s) and what disagreed.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum RegistryError {
+    /// The manifest was built against a different ABI version.
+    AbiVersionMismatch {
+        /// The v1 contract the host understands ([`crate::abi::SCRIPT_ABI_V1`]).
+        expected: u32,
+        /// The version the plugin declared.
+        found: u32,
+    },
+    /// The manifest's structure was invalid (null pointer where a payload was
+    /// promised, non-UTF-8 bytes, etc.).
+    MalformedManifest {
+        /// What was wrong.
+        reason: String,
+    },
+    /// A record's name did not parse as `<crate>::<TypeIdent>`.
+    InvalidName {
+        /// The raw name string the record carried.
+        raw: String,
+        /// Why it was rejected.
+        source: ScriptNameError,
+    },
+    /// A record's callback mask disagreed with its thunk slots for `callback`.
+    MaskThunkMismatch {
+        /// The offending script's name.
+        script: String,
+        /// The callback whose mask bit and thunk slot disagreed.
+        callback: Callback,
+        /// Whether the mask declared the callback.
+        mask_declares: bool,
+        /// Whether a (non-null) thunk was present.
+        thunk_present: bool,
+    },
+    /// Two Rust script records hash to the same [`ScriptTypeId`].
+    DuplicateScript {
+        /// The colliding id.
+        id: ScriptTypeId,
+        /// The name that claimed the id first.
+        first: String,
+        /// The name that collided with it.
+        second: String,
+    },
+    /// A Rust script collides with a foreign-language script on [`ScriptTypeId`].
+    ForeignCollision {
+        /// The colliding id.
+        id: ScriptTypeId,
+        /// The Rust script's name.
+        rust_name: String,
+        /// The foreign claimant's name.
+        foreign_name: String,
+        /// The foreign claimant's language.
+        foreign_language: &'static str,
+    },
+    /// [`super::NativeScriptRegistry::assign_component_type_id`] was called for
+    /// an id that is not registered.
+    NotRegistered {
+        /// The unknown script id.
+        id: ScriptTypeId,
+    },
+}
+
+impl std::fmt::Display for RegistryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AbiVersionMismatch { expected, found } => write!(
+                f,
+                "script manifest ABI version mismatch: host understands v{expected}, \
+                 plugin was built for v{found}"
+            ),
+            Self::MalformedManifest { reason } => {
+                write!(f, "malformed script manifest: {reason}")
+            }
+            Self::InvalidName { raw, source } => {
+                write!(f, "script name `{raw}` is invalid: {source}")
+            }
+            Self::MaskThunkMismatch {
+                script,
+                callback,
+                mask_declares,
+                thunk_present,
+            } => {
+                let name = callback.trait_name();
+                if *mask_declares && !*thunk_present {
+                    write!(
+                        f,
+                        "script `{script}` declares callback `{name}` in its mask \
+                         but its {name} thunk slot is null"
+                    )
+                } else {
+                    debug_assert!(!*mask_declares && *thunk_present);
+                    write!(
+                        f,
+                        "script `{script}` provides a {name} thunk but its mask \
+                         does not declare callback `{name}`"
+                    )
+                }
+            }
+            Self::DuplicateScript { id, first, second } => write!(
+                f,
+                "two Rust scripts collide on script id {}: `{first}` and `{second}` \
+                 hash to the same id",
+                id.0
+            ),
+            Self::ForeignCollision {
+                id,
+                rust_name,
+                foreign_name,
+                foreign_language,
+            } => write!(
+                f,
+                "Rust script `{rust_name}` collides with {foreign_language} script \
+                 `{foreign_name}`: both claim script id {}",
+                id.0
+            ),
+            Self::NotRegistered { id } => {
+                write!(f, "no Rust script registered for script id {}", id.0)
+            }
+        }
+    }
+}
+
+impl std::error::Error for RegistryError {}

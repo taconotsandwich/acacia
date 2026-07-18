@@ -1,0 +1,355 @@
+impl AcaciaApp {
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if !self.native_frame_due() {
+                return;
+            }
+            self.last_frame_start = Some(Instant::now());
+        }
+
+        // On web the frame pump arms `web_frame_gate` once per animation frame and
+        // emits both a `request_redraw()` and a user event; either may reach
+        // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
+        // Consume the gate so the frame's work runs at most once per rAF tick.
+        #[cfg(target_arch = "wasm32")]
+        {
+            if !self.web_frame_gate.replace(false) {
+                return;
+            }
+        }
+
+        let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
+            time.update_before_schedule();
+            Some(time.delta_secs())
+        } else {
+            None
+        };
+        if let (Some(dt), Some(fs)) = (
+            frame_delta,
+            self.app.world.get_resource_mut::<FixedTimestep>(),
+        ) {
+            fs.delta_secs = dt;
+        }
+
+        if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+            ws.resized = false;
+        }
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            for state in windows.states.values_mut() {
+                state.resized = false;
+            }
+        }
+
+        self.process_window_commands(event_loop);
+        self.apply_cursor_state();
+
+        #[cfg(target_arch = "wasm32")]
+        self.sync_primary_canvas_backing_size();
+
+        let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
+            match surface.acquire() {
+                Ok(frame) => {
+                    let size = self.frame_target_size();
+                    let width = size.width.max(1);
+                    let height = size.height.max(1);
+                    if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
+                        let texture_handle = textures.import_external(
+                            &frame.texture,
+                            surface.format(),
+                            Extent3d {
+                                width,
+                                height,
+                                depth_or_array_layers: 1,
+                            },
+                            1,
+                        );
+                        self.app.world.insert_resource(FrameTarget::imported(
+                            FrameTargetKind::Swapchain,
+                            texture_handle,
+                            width,
+                            height,
+                            surface.format(),
+                        ));
+                        self.app
+                            .world
+                            .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+                        Some((texture_handle, frame))
+                    } else {
+                        frame.present();
+                        None
+                    }
+                }
+                Err(err) => {
+                    eprintln!("failed to acquire surface frame: {err}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app.update();
+
+        #[cfg(target_arch = "wasm32")]
+        let update_failed = if let Err(err) = self.app.update_guarded() {
+            set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+            true
+        } else {
+            false
+        };
+
+        if let Some((texture_handle, frame)) = acquired_frame {
+            if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
+                let _ = textures.remove_imported(texture_handle);
+            }
+            self.app.world.remove_resource::<FrameTarget>();
+
+            // Headless frame capture (native only): copy the freshly rendered
+            // swapchain texture back to the CPU before presenting it, then
+            // exit once the requested frame has been written.
+            #[cfg(not(target_arch = "wasm32"))]
+            let exit_after_capture = match (
+                self.capture.as_mut(),
+                self.app.world.get_resource::<GpuDevice>(),
+            ) {
+                (Some(capture), Some(gpu)) => capture.on_frame(gpu, &frame.texture),
+                _ => false,
+            };
+
+            frame.present();
+
+            #[cfg(not(target_arch = "wasm32"))]
+            if exit_after_capture {
+                event_loop.exit();
+            }
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if update_failed {
+            event_loop.exit();
+            return;
+        }
+
+        #[cfg(not(target_os = "ios"))]
+        if requested_exit_code(&self.app).is_some() {
+            event_loop.exit();
+            return;
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+            window.request_redraw();
+        }
+    }
+
+    fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
+        let mut drained = std::mem::take(&mut self.window_command_scratch);
+        {
+            let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
+                drained.clear();
+                self.window_command_scratch = drained;
+                return;
+            };
+            drain_window_commands_into_scratch(cmds, &mut drained);
+        }
+
+        for cmd in drained.drain(..) {
+            match cmd {
+                WindowCommand::Create { id, descriptor } => {
+                    self.ensure_window_state_from_descriptor(id, &descriptor);
+                    if !self.create_native_window(event_loop, id, &descriptor) {
+                        self.remove_window_state(id);
+                    }
+                }
+                WindowCommand::SetTitle { id, title } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_title(&title);
+                    }
+                    self.update_window_state(id, |state| state.title = title.clone());
+                }
+                WindowCommand::SetSize { id, width, height } => {
+                    let width = width.max(1);
+                    let height = height.max(1);
+                    if let Some(window) = self.windows.get(&id) {
+                        let _ = window.request_inner_size(PhysicalSize::new(width, height));
+                    }
+                    self.update_window_state(id, |state| {
+                        state.width = width;
+                        state.height = height;
+                        state.resized = true;
+                    });
+                }
+                WindowCommand::SetFullscreen { id, mode } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        let fullscreen = match mode {
+                            FullscreenMode::Windowed => None,
+                            FullscreenMode::Borderless => {
+                                Some(Fullscreen::Borderless(window.current_monitor()))
+                            }
+                            FullscreenMode::Exclusive => None,
+                        };
+                        window.set_fullscreen(fullscreen);
+                    }
+                    self.update_window_state(id, |state| state.fullscreen = mode);
+                }
+                WindowCommand::SetResizable { id, resizable } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_resizable(resizable);
+                    }
+                    self.update_window_state(id, |state| state.resizable = resizable);
+                }
+                WindowCommand::SetVsync { id, vsync } => {
+                    if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+                        if let Some(surface) = self.surfaces.get_mut(&id) {
+                            surface.set_present_mode(gpu, vsync);
+                        }
+                    }
+                    self.update_window_state(id, |state| state.vsync = vsync);
+                }
+                WindowCommand::SetCursorVisible { id, visible } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_cursor_visible(visible);
+                    }
+                    self.update_window_state(id, |state| state.cursor_visible = visible);
+                }
+                WindowCommand::SetCursorGrab { id, mode } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        let grab = match mode {
+                            CursorLockMode::None => CursorGrabMode::None,
+                            CursorLockMode::Locked => CursorGrabMode::Locked,
+                            CursorLockMode::Confined => CursorGrabMode::Confined,
+                        };
+                        let _ = window.set_cursor_grab(grab);
+                    }
+                    self.update_window_state(id, |state| state.cursor_grab = mode);
+                }
+                WindowCommand::SetTextInputEnabled { id, enabled } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_ime_allowed(enabled);
+                    }
+                    self.update_window_state(id, |state| state.text_input_enabled = enabled);
+                }
+                WindowCommand::RequestClose { id } => {
+                    self.update_window_state(id, |state| state.close_requested = true);
+                    if id == PRIMARY_WINDOW_ID {
+                        event_loop.exit();
+                    } else {
+                        self.remove_native_window(id);
+                    }
+                }
+            }
+        }
+        self.window_command_scratch = drained;
+    }
+
+    fn apply_cursor_state(&mut self) {
+        let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) else {
+            return;
+        };
+        let window = window.clone();
+
+        let (lock_mode, visible) = {
+            let Some(cursor) = self.app.world.get_resource_mut::<CursorState>() else {
+                return;
+            };
+            if !cursor.dirty {
+                return;
+            }
+            cursor.dirty = false;
+            (cursor.lock_mode, cursor.visible)
+        };
+
+        let grab = match lock_mode {
+            InputCursorLockMode::None => CursorGrabMode::None,
+            InputCursorLockMode::Locked => CursorGrabMode::Locked,
+            InputCursorLockMode::Confined => CursorGrabMode::Confined,
+        };
+        let _ = window.set_cursor_grab(grab);
+        window.set_cursor_visible(visible);
+
+        self.update_window_state(PRIMARY_WINDOW_ID, |state| {
+            state.cursor_visible = visible;
+            state.cursor_grab = match lock_mode {
+                InputCursorLockMode::None => CursorLockMode::None,
+                InputCursorLockMode::Locked => CursorLockMode::Locked,
+                InputCursorLockMode::Confined => CursorLockMode::Confined,
+            };
+        });
+    }
+
+    fn render_secondary_window(&mut self, id: AcaciaWindowId) {
+        let Some(gpu) = self.app.world.get_resource::<GpuDevice>() else {
+            return;
+        };
+        let Some(surface) = self.surfaces.get(&id) else {
+            return;
+        };
+
+        let frame = match surface.acquire() {
+            Ok(frame) => frame,
+            Err(err) => {
+                eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
+                return;
+            }
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = gpu
+            .device()
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("acacia_secondary_window_clear"),
+            });
+        {
+            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("acacia_secondary_window_clear"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(secondary_window_clear_color(id)),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                ..Default::default()
+            });
+        }
+        gpu.submit(encoder.finish());
+        frame.present();
+    }
+}
+
+fn secondary_window_clear_color(id: AcaciaWindowId) -> wgpu::Color {
+    const COLORS: [wgpu::Color; 4] = [
+        wgpu::Color {
+            r: 0.05,
+            g: 0.16,
+            b: 0.32,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.18,
+            g: 0.09,
+            b: 0.26,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.10,
+            g: 0.24,
+            b: 0.18,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.28,
+            g: 0.20,
+            b: 0.06,
+            a: 1.0,
+        },
+    ];
+    let index = id.0.saturating_sub(1) as usize % COLORS.len();
+    COLORS[index]
+}

@@ -66,6 +66,7 @@ pub struct ProjectManifest {
 /// The default (when missing or `order` is empty) is `["Default", "UI"]`,
 /// matching the pinned 2D conventions.
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SortLayersConfig {
     /// Ordered list of layer names. Index `i` corresponds to `sort_layer = i`.
     pub order: Option<Vec<String>>,
@@ -84,6 +85,7 @@ impl SortLayersConfig {
 
 /// `settings/project/rendering_2d.acaciadata`. Project-wide 2D rendering knobs.
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Rendering2DConfig {
     /// When set, the projection axis used by `IsometricSort` becomes
     /// `(cos(angle), sin(angle))` with `angle` in degrees. When unset, the
@@ -110,6 +112,7 @@ impl Rendering2DConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct NativePluginDep {
     pub path: String,
 }
@@ -127,11 +130,13 @@ pub struct RawPackageDep {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegistryConfig {
     pub url: String,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectSection {
     #[serde(default = "default_project_name")]
     pub name: String,
@@ -150,6 +155,7 @@ impl Default for ProjectSection {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EngineSection {
     #[serde(default = "default_version")]
     pub version: String,
@@ -186,6 +192,7 @@ pub struct BuildSection {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ScriptingSection {
     /// Desktop release/dist managed-runtime selector (`coreclr` | `nativeaot`).
     /// Unset (the common case) means the build's default, CoreCLR — NativeAOT is
@@ -199,6 +206,7 @@ pub struct ScriptingSection {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AssetSection {
     #[serde(default)]
     pub memory: AssetMemoryConfig,
@@ -214,6 +222,7 @@ pub struct AssetSection {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AssetMemoryConfig {
     #[serde(default)]
     pub budget_mb: u32,
@@ -232,6 +241,7 @@ impl Default for AssetMemoryConfig {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ContentGroupConfig {
     #[serde(default)]
     pub labels: Vec<String>,
@@ -244,6 +254,7 @@ pub struct ContentGroupConfig {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PersistenceSection {
     #[serde(default = "default_max_save_slots")]
     pub max_save_slots: u32,
@@ -356,534 +367,4 @@ impl ProjectManifest {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn with_engine_packages(toml: &str) -> String {
-        format!(
-            r#"{toml}
-[engine.packages]
-enabled = []
-"#
-        )
-    }
-
-    fn parse_test_manifest(toml: &str) -> ProjectManifest {
-        ProjectManifest::from_toml(&with_engine_packages(toml)).unwrap()
-    }
-
-    #[test]
-    fn parse_minimal_manifest() {
-        let toml = r#"
-[engine]
-version = "0.1.0"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.engine.version, "0.1.0");
-        assert_eq!(manifest.project.name, "untitled");
-        assert_eq!(manifest.scripting.runtime, None);
-    }
-
-    #[test]
-    fn parse_full_manifest() {
-        let toml = r#"
-[project]
-name = "my-game"
-version = "1.0.0"
-
-[engine]
-version = "0.3.0"
-
-[build]
-startup_world = "assets/worlds/main.acacia"
-
-[scripting]
-runtime = "nativeaot"
-entry_assembly = "GameAssembly"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.project.name, "my-game");
-        assert_eq!(manifest.project.version, "1.0.0");
-        assert_eq!(manifest.engine.version, "0.3.0");
-        assert_eq!(
-            manifest.build.startup_world.as_deref(),
-            Some("assets/worlds/main.acacia")
-        );
-        assert_eq!(manifest.scripting.runtime.as_deref(), Some("nativeaot"));
-        assert_eq!(
-            manifest.scripting.entry_assembly.as_deref(),
-            Some("GameAssembly")
-        );
-    }
-
-    #[test]
-    fn settings_sections_are_rejected_in_manifest() {
-        for section in [
-            "audio",
-            "editor",
-            "persistence",
-            "sort_layers",
-            "rendering_2d",
-        ] {
-            let input = format!("[{section}]\nvalue = true\n");
-            assert!(ProjectManifest::from_toml(&with_engine_packages(&input)).is_err());
-        }
-    }
-
-    #[test]
-    fn missing_engine_packages_returns_error() {
-        let result = ProjectManifest::from_toml("");
-        assert!(matches!(
-            result.unwrap_err(),
-            ManifestError::MissingEnginePackages
-        ));
-    }
-
-    #[test]
-    fn malformed_toml_returns_error() {
-        let result = ProjectManifest::from_toml("[invalid toml }{");
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn removed_build_keys_return_error() {
-        let result = ProjectManifest::from_toml(&with_engine_packages(
-            r#"
-[build]
-startup_world = "main.acacia"
-targets = ["windows"]
-"#,
-        ));
-        assert!(result.is_err());
-
-        let result = ProjectManifest::from_toml(&with_engine_packages(
-            r#"
-[build]
-startup_world = "main.acacia"
-aot = false
-"#,
-        ));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn startup_scene_returns_error() {
-        let result = ProjectManifest::from_toml(&with_engine_packages(
-            r#"
-[build]
-startup_scene = "main.acacia"
-"#,
-        ));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn load_missing_file_returns_not_found() {
-        let result = ProjectManifest::load(Path::new("/nonexistent/project"));
-        assert!(matches!(result.unwrap_err(), ManifestError::NotFound(_)));
-    }
-
-    #[test]
-    fn load_from_temp_dir() {
-        let dir = tempfile::tempdir().unwrap();
-        let manifest_path = dir.path().join("acacia.toml");
-        std::fs::write(
-            &manifest_path,
-            r#"
-[project]
-name = "test-project"
-
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = []
-"#,
-        )
-        .unwrap();
-
-        let manifest = ProjectManifest::load(dir.path()).unwrap();
-        assert_eq!(manifest.project.name, "test-project");
-    }
-
-    #[test]
-    fn parse_empty_assets_uses_defaults() {
-        let toml = r#"
-[assets]
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.assets.memory.budget_mb, 0);
-        assert_eq!(manifest.assets.memory.unreferenced_pool_mb, 256);
-        assert!(manifest.assets.keys.is_empty());
-        assert!(manifest.assets.labels.is_empty());
-        assert!(manifest.assets.content_groups.is_empty());
-    }
-
-    #[test]
-    fn parse_full_assets_config() {
-        let toml = r#"
-[assets.memory]
-budget_mb = 1024
-unreferenced_pool_mb = 128
-
-[assets.keys]
-player = "a1a2a3a4-b1b2-c1c2-d1d2-e1e2e3e4e5e6"
-
-[assets.labels]
-ui = ["a1a2a3a4-b1b2-c1c2-d1d2-e1e2e3e4e5e6"]
-
-[assets.content_groups.core]
-labels = ["ui", "common"]
-always_loaded = true
-compression = "lz4"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.assets.memory.budget_mb, 1024);
-        assert_eq!(manifest.assets.memory.unreferenced_pool_mb, 128);
-        assert_eq!(manifest.assets.keys.len(), 1);
-        assert!(manifest.assets.keys.contains_key("player"));
-        assert_eq!(manifest.assets.labels.len(), 1);
-        assert_eq!(manifest.assets.labels["ui"].len(), 1);
-        let group = &manifest.assets.content_groups["core"];
-        assert_eq!(group.labels, vec!["ui", "common"]);
-        assert!(group.always_loaded);
-        assert_eq!(group.compression, "lz4");
-    }
-
-    #[test]
-    fn parse_assets_with_content_groups() {
-        let toml = r#"
-[assets.content_groups.level1]
-labels = ["outdoor", "forest"]
-always_loaded = false
-compression = "zstd"
-
-[assets.content_groups.level2]
-labels = ["indoor", "castle"]
-always_loaded = false
-compression = "lz4"
-
-[assets.content_groups.shared]
-labels = ["common"]
-always_loaded = true
-compression = ""
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.assets.content_groups.len(), 3);
-
-        let level1 = &manifest.assets.content_groups["level1"];
-        assert_eq!(level1.labels, vec!["outdoor", "forest"]);
-        assert!(!level1.always_loaded);
-        assert_eq!(level1.compression, "zstd");
-
-        let level2 = &manifest.assets.content_groups["level2"];
-        assert_eq!(level2.labels, vec!["indoor", "castle"]);
-        assert!(!level2.always_loaded);
-        assert_eq!(level2.compression, "lz4");
-
-        let shared = &manifest.assets.content_groups["shared"];
-        assert_eq!(shared.labels, vec!["common"]);
-        assert!(shared.always_loaded);
-        assert_eq!(shared.compression, "");
-    }
-
-    #[test]
-    fn parse_assets_keys_and_labels() {
-        let id_a = "11111111-2222-3333-4444-555555555555";
-        let id_b = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-        let id_c = "12345678-1234-1234-1234-123456789abc";
-
-        let toml = format!(
-            r#"
-[assets.keys]
-player_model = "{id_a}"
-enemy_model = "{id_b}"
-
-[assets.labels]
-characters = ["{id_a}", "{id_b}"]
-world = ["{id_c}"]
-"#
-        );
-        let manifest = parse_test_manifest(&toml);
-        assert_eq!(manifest.assets.keys.len(), 2);
-        assert!(manifest.assets.keys.contains_key("player_model"));
-        assert!(manifest.assets.keys.contains_key("enemy_model"));
-
-        assert_eq!(manifest.assets.labels.len(), 2);
-        assert_eq!(manifest.assets.labels["characters"].len(), 2);
-        assert_eq!(manifest.assets.labels["world"].len(), 1);
-
-        let expected_a = AssetId::from_uuid(uuid::Uuid::parse_str(id_a).unwrap());
-        assert_eq!(manifest.assets.keys["player_model"], expected_a);
-    }
-
-    #[test]
-    fn parse_native_plugins() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine]
-version = "0.1.0"
-
-[build]
-startup_world = "main.acacia"
-
-[scripting]
-runtime = "coreclr"
-entry_assembly = "Acacia"
-
-[native_plugins]
-pathfinding = { path = "plugins/pathfinding" }
-noise = { path = "plugins/noise" }
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.native_plugins.len(), 2);
-        assert_eq!(
-            manifest.native_plugins["pathfinding"].path,
-            "plugins/pathfinding"
-        );
-        assert_eq!(manifest.native_plugins["noise"].path, "plugins/noise");
-    }
-
-    #[test]
-    fn parse_absent_native_plugins_defaults_to_empty() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine]
-version = "0.1.0"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert!(manifest.native_plugins.is_empty());
-    }
-
-    #[test]
-    fn package_dependency_fields_parse() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[packages]
-pixel-fx = { git = "https://example.com/pixel-fx", tag = "v1.0.0" }
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(
-            manifest.packages["pixel-fx"].git.as_deref(),
-            Some("https://example.com/pixel-fx")
-        );
-        assert_eq!(manifest.packages["pixel-fx"].tag.as_deref(), Some("v1.0.0"));
-    }
-
-    #[test]
-    fn package_dependency_unknown_field_fails() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[packages]
-pixel-fx = { git = "https://example.com/pixel-fx", tage = "v1.0.0" }
-"#;
-        let result = ProjectManifest::from_toml(&with_engine_packages(toml));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn sort_layers_default_when_absent() {
-        let dir = tempfile::tempdir().unwrap();
-        let settings = load_sort_layers_settings(dir.path()).unwrap();
-        assert_eq!(settings.resolved(), vec!["Default", "UI"]);
-    }
-
-    #[test]
-    fn sort_layers_default_when_empty_order() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings/project/sort_layers.acaciadata");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "order = []\n").unwrap();
-        let settings = load_sort_layers_settings(dir.path()).unwrap();
-        assert_eq!(settings.resolved(), vec!["Default", "UI"]);
-    }
-
-    #[test]
-    fn engine_package_dependencies_are_resolved() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["acacia-ui"]
-"#;
-        let manifest = ProjectManifest::from_toml(toml).unwrap();
-        let resolved = manifest.resolve_engine_packages().unwrap();
-        assert!(resolved.contains("acacia-core"));
-        assert!(!resolved.contains("acacia-editor"));
-        assert!(resolved.contains("acacia-ui"));
-        assert!(resolved.contains("acacia-input"));
-        assert!(resolved.contains("acacia-render"));
-        assert!(!resolved.contains("acacia-render2d"));
-        assert!(!resolved.contains("acacia-render3d"));
-    }
-
-    #[test]
-    fn required_engine_package_cannot_be_listed() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["acacia-core"]
-"#;
-        let result = ProjectManifest::from_toml(toml);
-        assert!(matches!(
-            result.unwrap_err(),
-            ManifestError::EnginePackages(EnginePackageError::RequiredListed(_))
-        ));
-    }
-
-    #[test]
-    fn old_plugins_table_is_rejected() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["acacia-render2d"]
-
-[plugins]
-groups = ["2D"]
-"#;
-        let result = ProjectManifest::from_toml(toml);
-        assert!(matches!(result.unwrap_err(), ManifestError::PluginsRemoved));
-    }
-
-    #[test]
-    fn unknown_engine_package_is_rejected() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["does-not-exist"]
-"#;
-        let result = ProjectManifest::from_toml(toml);
-        assert!(matches!(
-            result.unwrap_err(),
-            ManifestError::EnginePackages(EnginePackageError::Unknown(_))
-        ));
-    }
-
-    #[test]
-    fn sort_layers_user_provided_order_honored() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings/project/sort_layers.acaciadata");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(
-            &path,
-            "order = [\"Background\", \"Default\", \"Foreground\", \"UI\"]\n",
-        )
-        .unwrap();
-        let settings = load_sort_layers_settings(dir.path()).unwrap();
-        assert_eq!(
-            settings.resolved(),
-            vec!["Background", "Default", "Foreground", "UI"]
-        );
-    }
-
-    #[test]
-    fn rendering_2d_defaults_when_file_absent() {
-        let dir = tempfile::tempdir().unwrap();
-        let settings = load_rendering_2d_settings(dir.path()).unwrap();
-        assert!(settings.isometric_angle.is_none());
-        assert!(settings.isometric_axis().is_none());
-        assert!(settings.y_sort_scale.is_none());
-    }
-
-    #[test]
-    fn rendering_2d_y_sort_scale_parses() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings/project/rendering_2d.acaciadata");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "y_sort_scale = 100.0\n").unwrap();
-        let settings = load_rendering_2d_settings(dir.path()).unwrap();
-        assert_eq!(settings.y_sort_scale, Some(100.0));
-    }
-
-    #[test]
-    fn rendering_2d_angle_set_resolves_to_cos_sin() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings/project/rendering_2d.acaciadata");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "isometric_angle = 30.0\n").unwrap();
-        let settings = load_rendering_2d_settings(dir.path()).unwrap();
-        let axis = settings.isometric_axis().unwrap();
-        let expected_cos = 30_f32.to_radians().cos();
-        let expected_sin = 30_f32.to_radians().sin();
-        assert!(
-            (axis[0] - expected_cos).abs() < 1e-6,
-            "cos mismatch: {} vs {}",
-            axis[0],
-            expected_cos
-        );
-        assert!(
-            (axis[1] - expected_sin).abs() < 1e-6,
-            "sin mismatch: {} vs {}",
-            axis[1],
-            expected_sin
-        );
-    }
-
-    #[test]
-    fn persistence_settings_load_from_player_scope() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings/player/persistence.acaciadata");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(
-            &path,
-            "max_save_slots = 12\nencryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
-        )
-        .unwrap();
-        let settings = load_persistence_settings(dir.path()).unwrap();
-        assert_eq!(settings.max_save_slots, 12);
-        assert_eq!(settings.encryption, "aes-256-gcm");
-        assert_eq!(settings.integrity, "hmac-sha256");
-        assert_eq!(settings.secret_key_env.as_deref(), Some("ACACIA_SAVE_KEY"));
-    }
-
-    #[test]
-    fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
-        // The legacy formula `x + y` is proportional to the 45-degree
-        // projection axis `(cos(45°), sin(45°))` with a scale factor of √2.
-        // An `isometric_angle = 45.0` override produces an axis of
-        // `(≈0.7071, ≈0.7071)`, which is the unit-length version of the
-        // legacy `(1, 1)` axis. The difference in scale is intentional: the
-        // user is switching to a "real" iso projection with unit magnitude.
-        let cfg = Rendering2DConfig {
-            isometric_angle: Some(45.0),
-            y_sort_scale: None,
-        };
-        let axis = cfg.isometric_axis().unwrap();
-        let expected = std::f32::consts::FRAC_1_SQRT_2; // 1 / sqrt(2) ≈ 0.7071
-        assert!(
-            (axis[0] - expected).abs() < 1e-6,
-            "axis.x mismatch: {} vs {}",
-            axis[0],
-            expected
-        );
-        assert!(
-            (axis[1] - expected).abs() < 1e-6,
-            "axis.y mismatch: {} vs {}",
-            axis[1],
-            expected
-        );
-    }
-}
+mod tests;

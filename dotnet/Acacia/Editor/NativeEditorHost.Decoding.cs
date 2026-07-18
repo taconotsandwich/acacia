@@ -1,0 +1,583 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
+using Acacia.Editor.Launcher;
+using Acacia.Editor.Packages;
+using Acacia.Editor.World;
+using Acacia.Engine;
+
+namespace Acacia.Editor;
+
+internal static partial class NativeEditorHostWire
+{
+
+    private static EditorSession SessionValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorSession(
+            RequiredString(fields, "projectPath"),
+            RequiredString(fields, "projectName"),
+            Version.Parse(RequiredString(fields, "engineVersion")),
+            RequiredBool(fields, "isDirty"),
+            Enum.Parse<PlayModeState>(RequiredString(fields, "playModeState")));
+    }
+
+    private static AssetInfo AssetInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetInfo(
+            AssetId.Parse(RequiredString(fields, "id")),
+            RequiredString(fields, "name"),
+            RequiredString(fields, "path"),
+            RequiredString(fields, "typeName"),
+            fields.TryGetValue("labels", out var labels)
+                ? labels.AsList().Select(item => item.AsString()).ToArray()
+                : Array.Empty<string>(),
+            AssetStateFromHost(fields));
+    }
+
+    private static LauncherSettings LauncherSettingsValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherSettings(
+            RequiredString(fields, "defaultProjectDirectory"),
+            Enum.Parse<LauncherTheme>(RequiredString(fields, "theme")));
+    }
+
+    private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherProjectStatus(
+            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "kind")),
+            RequiredString(fields, "name"),
+            RequiredString(fields, "engineVersion"),
+            RequiredString(fields, "message"));
+    }
+
+    private static LauncherProjectInfo LauncherProjectInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new LauncherProjectInfo(
+            RequiredString(fields, "path"),
+            RequiredString(fields, "name"),
+            RequiredString(fields, "engineVersion"),
+            DateTimeOffset.Parse(RequiredString(fields, "lastOpened")),
+            Enum.Parse<LauncherProjectStatusKind>(RequiredString(fields, "status")));
+    }
+
+    private static AssetFolderInfo AssetFolderInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetFolderInfo(
+            RequiredString(fields, "path"),
+            RequiredString(fields, "name"),
+            (int)RequiredI64(fields, "assetCount"),
+            (int)RequiredI64(fields, "childFolderCount"));
+    }
+
+    private static AssetSearchResult AssetSearchResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetSearchResult(
+            RequiredList(fields, "assets").Select(AssetInfoValue).ToArray(),
+            (int)RequiredI64(fields, "totalCount"));
+    }
+
+    private static AssetPreview AssetPreviewValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetPreview(
+            AssetId.Parse(RequiredString(fields, "asset")),
+            (int)RequiredI64(fields, "width"),
+            (int)RequiredI64(fields, "height"),
+            Texture: null);
+    }
+
+    private static AssetDependencyInfo AssetDependencyInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetDependencyInfo(
+            AssetId.Parse(RequiredString(fields, "asset")),
+            RequiredList(fields, "directDependencies")
+                .Select(item => AssetId.Parse(item.AsString()))
+                .ToArray(),
+            RequiredList(fields, "referencedBy")
+                .Select(item => AssetId.Parse(item.AsString()))
+                .ToArray());
+    }
+
+    private static AssetRefreshResult AssetRefreshResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetRefreshResult(
+            (int)RequiredI64(fields, "assetCount"),
+            (int)RequiredI64(fields, "staleCount"),
+            (int)RequiredI64(fields, "importedCount"));
+    }
+
+    private static EditorTransform EditorTransformValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorTransform(
+            Vector3Value(fields["position"]),
+            QuaternionValue(fields["rotation"]),
+            Vector3Value(fields["scale"]));
+    }
+
+    private static EditorTransform2D EditorTransform2DValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorTransform2D(
+            Vector2Value(fields["position"]),
+            (float)fields["rotation"].AsF64(),
+            Vector2Value(fields["scale"]));
+    }
+
+    private static ComponentTypeRef ComponentTypeRefValue(EditorHostWireValue value)
+    {
+        if (value.Kind == EditorHostWireValueKind.String)
+        {
+            var stableId = value.AsString();
+            return new ComponentTypeRef(stableId, stableId);
+        }
+
+        var fields = value.AsObject();
+        return new ComponentTypeRef(
+            RequiredString(fields, "stableId"),
+            OptionalString(fields, "displayName") ?? RequiredString(fields, "stableId"));
+    }
+
+    private static PropertyPath PropertyPathValue(EditorHostWireValue value) =>
+        value.Kind == EditorHostWireValueKind.String
+            ? new PropertyPath(value.AsString())
+            : new PropertyPath(RequiredString(value.AsObject(), "value"));
+
+    private static PropertyValue PropertyValueValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        var kind = Enum.Parse<PropertyValueKind>(RequiredString(fields, "kind"));
+        return kind switch
+        {
+            PropertyValueKind.Null => PropertyValue.Null,
+            PropertyValueKind.Bool => PropertyValue.Bool(RequiredBool(fields, "boolValue")),
+            PropertyValueKind.Int64 => PropertyValue.Int(RequiredI64(fields, "int64Value")),
+            PropertyValueKind.Double => PropertyValue.Float(RequiredF64(fields, "doubleValue")),
+            PropertyValueKind.String => PropertyValue.String(OptionalString(fields, "textValue") ?? string.Empty),
+            PropertyValueKind.Vector2 => PropertyValue.Vector2(Vector2Value(RequiredValue(fields, "vector2Value"))),
+            PropertyValueKind.Vector3 => PropertyValue.Vector3(Vector3Value(RequiredValue(fields, "vector3Value"))),
+            PropertyValueKind.Vector4 => PropertyValue.Vector4(Vector4Value(RequiredValue(fields, "vector4Value"))),
+            PropertyValueKind.Quaternion => PropertyValue.Quaternion(
+                QuaternionValue(RequiredValue(fields, "quaternionValue"))),
+            PropertyValueKind.Color => PropertyValue.Color(ColorValue(RequiredValue(fields, "colorValue"))),
+            PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
+            PropertyValueKind.Asset => PropertyValue.Asset(
+                AssetId.Parse(RequiredString(fields, "assetValue")),
+                OptionalString(fields, "typeName")),
+            PropertyValueKind.Enum => PropertyValue.Enum(
+                OptionalString(fields, "textValue") ?? string.Empty,
+                OptionalString(fields, "typeName") ?? string.Empty),
+            _ => throw new InvalidOperationException($"unsupported property value kind '{kind}'"),
+        };
+    }
+
+    private static ComponentSchema ComponentSchemaValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ComponentSchema(
+            ComponentTypeRefValue(RequiredValue(fields, "componentType")),
+            RequiredString(fields, "displayName"),
+            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredBool(fields, "allowMultiple"),
+            RequiredList(fields, "properties").Select(PropertySchemaValue).ToArray());
+    }
+
+    private static PropertySchema PropertySchemaValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new PropertySchema(
+            PropertyPathValue(RequiredValue(fields, "path")),
+            RequiredString(fields, "displayName"),
+            Enum.Parse<InspectorFieldKind>(RequiredString(fields, "kind")),
+            RequiredString(fields, "typeName"),
+            Enum.Parse<InspectorSchemaSource>(RequiredString(fields, "source")),
+            RequiredBool(fields, "isReadOnly"),
+            RequiredBool(fields, "isNullable"),
+            OptionalString(fields, "group"),
+            OptionalString(fields, "tooltip"),
+            OptionalF64(fields, "min"),
+            OptionalF64(fields, "max"),
+            RequiredList(fields, "options").Select(PropertyOptionValue).ToArray());
+    }
+
+    private static PropertyOption PropertyOptionValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new PropertyOption(
+            RequiredString(fields, "value"),
+            RequiredString(fields, "displayName"));
+    }
+
+    private static InspectorContext InspectorContextValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorContext(
+            RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
+            RequiredList(fields, "components")
+                .Select(item => InspectorComponentStateValue(item, entities))
+                .ToArray());
+    }
+
+    private static InspectorComponentState InspectorComponentStateValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorComponentState(
+            ComponentSchemaValue(RequiredValue(fields, "schema")),
+            RequiredList(fields, "properties")
+                .Select(item => InspectorPropertyStateValue(item, entities))
+                .ToArray());
+    }
+
+    private static InspectorPropertyState InspectorPropertyStateValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new InspectorPropertyState(
+            PropertySchemaValue(RequiredValue(fields, "schema")),
+            PropertyValueValue(RequiredValue(fields, "value"), entities),
+            RequiredBool(fields, "hasMultipleValues"),
+            RequiredBool(fields, "isOverridden"));
+    }
+
+    private static InspectorEditorDescriptor InspectorEditorDescriptorValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new InspectorEditorDescriptor(
+            RequiredString(fields, "id"),
+            ComponentTypeRefValue(RequiredValue(fields, "componentType")),
+            RequiredString(fields, "displayName"),
+            (int)RequiredI64(fields, "priority"));
+    }
+
+    private static BuildReport BuildReportValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new BuildReport(
+            new BuildProfileId(RequiredString(fields, "profile")),
+            Enum.Parse<BuildResultKind>(RequiredString(fields, "result")),
+            RequiredString(fields, "outputPath"),
+            TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
+            RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
+            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray());
+    }
+
+    private static Vector2 Vector2Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector2(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64());
+    }
+
+    private static Vector3 Vector3Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector3(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64());
+    }
+
+    private static Vector4 Vector4Value(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Vector4(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static Quaternion QuaternionValue(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Quaternion(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static Color ColorValue(EditorHostWireValue value)
+    {
+        var values = value.AsList();
+        return new Color(
+            (float)values[0].AsF64(),
+            (float)values[1].AsF64(),
+            (float)values[2].AsF64(),
+            (float)values[3].AsF64());
+    }
+
+    private static ConsoleLogEntry ConsoleLogEntryValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        var level = RequiredString(fields, "level") switch
+        {
+            "Warn" or "Warning" => ConsoleLogLevel.Warning,
+            "Error" => ConsoleLogLevel.Error,
+            _ => ConsoleLogLevel.Log,
+        };
+        return new ConsoleLogEntry(
+            Id: 0,
+            Timestamp: DateTimeOffset.UnixEpoch,
+            Frame: 0,
+            level,
+            Category: RequiredString(fields, "source"),
+            Message: RequiredString(fields, "message"),
+            Source: RequiredString(fields, "source"),
+            StackTrace: null);
+    }
+
+    private static ConsoleCommand ConsoleCommandValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ConsoleCommand(
+            RequiredString(fields, "id"),
+            RequiredString(fields, "displayName"),
+            RequiredString(fields, "description"),
+            RequiredString(fields, "usage"));
+    }
+
+    private static ConsoleCommandResult ConsoleCommandResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ConsoleCommandResult(
+            RequiredBool(fields, "success"),
+            RequiredString(fields, "message"));
+    }
+
+    private static EnginePackageState EnginePackageStateValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageState(
+            RequiredStringList(fields, "requested"),
+            RequiredStringList(fields, "enabled"),
+            RequiredValue(fields, "packages").AsList().Select(EnginePackageInfoValue).ToArray());
+    }
+
+    private static EnginePackageSelection EnginePackageSelectionValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageSelection(
+            RequiredStringList(fields, "requested"),
+            RequiredStringList(fields, "enabled"));
+    }
+
+    private static EnginePackageInfo EnginePackageInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageInfo(
+            RequiredString(fields, "id"),
+            RequiredString(fields, "displayName"),
+            RequiredString(fields, "description"),
+            RequiredBool(fields, "required"),
+            RequiredStringList(fields, "requires"),
+            RequiredBool(fields, "requested"),
+            RequiredBool(fields, "enabled"));
+    }
+
+    private static WorldNodeInfo WorldNodeInfoValue(
+        EditorHostWireValue value,
+        NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        var node = RequiredNode(fields, "node");
+        var children = fields.TryGetValue("children", out var rawChildren)
+            ? rawChildren.AsList().Select(NodeValue).ToArray()
+            : Array.Empty<NodeRef>();
+        return new WorldNodeInfo(
+            node,
+            RequiredString(fields, "name"),
+            OptionalNode(fields, "parent"),
+            (int)RequiredI64(fields, "siblingIndex"),
+            RequiredBool(fields, "isActive"),
+            children);
+    }
+
+    private static AssetImporterDescriptor AssetImporterDescriptorValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        var version = RequiredU64(fields, "version");
+        if (version != AssetImporterDescriptor.VersionV1)
+        {
+            throw new InvalidOperationException(
+                $"Asset importer descriptor version {version} is unsupported; expected V1.");
+        }
+
+        return new AssetImporterDescriptor(
+            RequiredString(fields, "id"),
+            OptionalString(fields, "displayName") ?? RequiredString(fields, "id"),
+            RequiredList(fields, "extensions").Select(item => item.AsString()).ToArray(),
+            AssetImporterDescriptor.VersionV1);
+    }
+
+    private static AssetState AssetStateFromHost(IReadOnlyDictionary<string, EditorHostWireValue> fields)
+    {
+        var rawState = OptionalString(fields, "state") ?? OptionalString(fields, "lifecycleState");
+        return rawState switch
+        {
+            "Loaded" or "Imported" => AssetState.Loaded,
+            "Loading" or "Importing" => AssetState.Loading,
+            "Failed" => AssetState.Failed,
+            "Missing" => AssetState.Missing,
+            _ => AssetState.NotLoaded,
+        };
+    }
+
+    private static string RequiredString(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsString()
+            : throw new InvalidOperationException($"missing string field '{name}'");
+
+    private static string? OptionalString(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? value.AsString()
+            : null;
+
+    private static bool RequiredBool(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsBool()
+            : throw new InvalidOperationException($"missing bool field '{name}'");
+
+    private static IReadOnlyList<string> RequiredStringList(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsList().Select(item => item.AsString()).ToArray()
+            : throw new InvalidOperationException($"missing string list field '{name}'");
+
+    private static EditorHostWireValue RequiredValue(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value
+            : throw new InvalidOperationException($"missing field '{name}'");
+
+    private static long RequiredI64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsI64()
+            : throw new InvalidOperationException($"missing integer field '{name}'");
+
+    private static ulong RequiredU64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsU64()
+            : throw new InvalidOperationException($"missing unsigned integer field '{name}'");
+
+    private static double RequiredF64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsF64()
+            : throw new InvalidOperationException($"missing number field '{name}'");
+
+    private static EntityRef RequiredEntity(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name,
+        NativeEditorHostEntityMap? entities) =>
+        fields.TryGetValue(name, out var value)
+            ? EntityValue(value, entities)
+            : throw new InvalidOperationException($"missing entity field '{name}'");
+
+    private static NodeRef RequiredNode(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? NodeValue(value)
+            : throw new InvalidOperationException($"missing node field '{name}'");
+
+    private static NodeRef? OptionalNode(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? NodeValue(value)
+            : null;
+
+    private static EntityRef? OptionalEntity(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name,
+        NativeEditorHostEntityMap? entities) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? EntityValue(value, entities)
+            : null;
+
+    private static NodeRef NodeValue(EditorHostWireValue value) => new(value.AsString());
+
+    private static WorldDocument WorldDocumentValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new WorldDocument(new WorldDocumentId(RequiredString(fields, "id")));
+    }
+
+    private static EntityRef EntityValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities) =>
+        entities?.ReferenceForHostId(value.AsString()) ?? default;
+
+    private static IReadOnlyList<EditorHostWireValue> RequiredList(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsList()
+            : throw new InvalidOperationException($"missing list field '{name}'");
+
+    private static double? OptionalF64(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? value.AsF64()
+            : null;
+
+    private static EditorHostErrorKind MapErrorKind(string kind) =>
+        kind switch
+        {
+            "MissingRoute" => EditorHostErrorKind.MissingRoute,
+            "InvalidArguments" or "Validation" => EditorHostErrorKind.InvalidArguments,
+            _ => EditorHostErrorKind.HostFailure,
+        };
+
+    private sealed record WireRequest(
+        [property: JsonPropertyName("api")] string Api,
+        [property: JsonPropertyName("arguments")] IReadOnlyDictionary<string, EditorHostWireValue> Arguments,
+        [property: JsonPropertyName("expects_result")] bool ExpectsResult);
+
+    private sealed record WireResponse(
+        [property: JsonPropertyName("value")] EditorHostWireValue? Value,
+        [property: JsonPropertyName("error")] WireError? Error,
+        [property: JsonPropertyName("message")] string Message,
+        [property: JsonPropertyName("refresh_hints")] IReadOnlyList<string> RefreshHints);
+
+    private sealed record WireError(
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("message")] string Message);
+}

@@ -1,0 +1,378 @@
+use super::*;
+use acacia_input::control_path::DeviceId;
+use acacia_input::provider::{DeviceInfo, InputProvider};
+
+#[test]
+fn requested_exit_code_observes_the_first_published_request() {
+    let mut app = App::new();
+    let exit = AppExit::default();
+    app.add_resource(exit.clone());
+
+    assert_eq!(requested_exit_code(&app), None);
+    exit.request_with_code(23);
+    exit.request_with_code(-17);
+
+    assert_eq!(requested_exit_code(&app), Some(23));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn app_owner_runs_shutdown_once_when_dropped() {
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hook_calls = calls.clone();
+    let mut app = App::new();
+    app.add_shutdown_hook("count shutdown", move |_| {
+        hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    drop(AppOwner::new(app));
+
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn app_owner_runs_shutdown_during_unwind() {
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hook_calls = calls.clone();
+    let mut app = App::new();
+    app.add_shutdown_hook("count unwind shutdown", move |_| {
+        hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    let unwind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _app = AppOwner::new(app);
+        panic!("native event loop failed");
+    }));
+
+    assert!(unwind.is_err());
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn app_owner_drop_does_not_propagate_shutdown_hook_panic() {
+    let mut app = App::new();
+    app.add_shutdown_hook("panicking shutdown", |_| panic!("shutdown failed"));
+
+    let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        drop(AppOwner::new(app));
+    }));
+
+    assert!(drop_result.is_ok());
+}
+
+#[test]
+fn app_owner_caches_and_observes_shutdown_failure() {
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hook_calls = calls.clone();
+    let mut app = App::new();
+    app.add_shutdown_hook("failing shutdown", move |_| {
+        hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err("shutdown failed".to_owned())
+    });
+    let mut owner = AppOwner::new(app);
+
+    owner.shutdown();
+    owner.shutdown();
+    let first = owner
+        .observe_shutdown_failure()
+        .expect("shutdown should fail");
+    let second = owner
+        .observe_shutdown_failure()
+        .expect("cached shutdown failure should remain observable");
+
+    assert_eq!(first, second);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first.failures()[0].name(), "failing shutdown");
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn event_loop_completion_returns_shutdown_failure() {
+    let mut app = App::new();
+    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+    let mut owner = AppOwner::new(app);
+
+    let error = finish_event_loop_run(&mut owner, Ok(())).expect_err("shutdown should fail");
+
+    let WinitError::Shutdown(failure) = error else {
+        panic!("expected shutdown error");
+    };
+    assert_eq!(failure.failures()[0].name(), "failing shutdown");
+}
+
+#[test]
+fn event_loop_failure_combines_with_shutdown_failure() {
+    let mut app = App::new();
+    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+    let mut owner = AppOwner::new(app);
+
+    let error = finish_event_loop_run(
+        &mut owner,
+        Err(winit::error::EventLoopError::RecreationAttempt),
+    )
+    .expect_err("both operations should fail");
+
+    let WinitError::EventLoopAndShutdown {
+        event_loop,
+        shutdown,
+    } = error
+    else {
+        panic!("expected combined event-loop and shutdown error");
+    };
+    assert!(matches!(
+        event_loop,
+        winit::error::EventLoopError::RecreationAttempt
+    ));
+    assert_eq!(shutdown.failures()[0].name(), "failing shutdown");
+}
+
+fn paths(events: &[(String, ActionValue)]) -> Vec<&str> {
+    events.iter().map(|(p, _)| p.as_str()).collect()
+}
+
+fn collect_touch_control_events(
+    slot: usize,
+    kind: TouchKind,
+    position: [f32; 2],
+    pressure: Option<f32>,
+) -> Vec<(String, ActionValue)> {
+    let mut events = Vec::with_capacity(3);
+    emit_touch_control_events(slot, kind, position, pressure, |path, value| {
+        events.push((path.to_string(), value));
+    });
+    events
+}
+
+#[test]
+fn touch_phase_codes_match_input_plugin_decoding() {
+    // The input plugin decodes 1=Began, 2=Moved, 4=Ended, 5=Canceled.
+    assert_eq!(TouchKind::Began.phase_code(), 1.0);
+    assert_eq!(TouchKind::Moved.phase_code(), 2.0);
+    assert_eq!(TouchKind::Ended.phase_code(), 4.0);
+    assert_eq!(TouchKind::Canceled.phase_code(), 5.0);
+}
+
+#[test]
+fn began_reports_position_pressure_and_phase() {
+    let events = collect_touch_control_events(0, TouchKind::Began, [12.0, 34.0], Some(0.5));
+    assert_eq!(
+        paths(&events),
+        [
+            "TouchScreen/Finger0/Position",
+            "TouchScreen/Finger0/Pressure",
+            "TouchScreen/Finger0/Phase",
+        ]
+    );
+    assert!(matches!(events[0].1, ActionValue::Vector2([12.0, 34.0])));
+    assert!(matches!(events[1].1, ActionValue::Axis(0.5)));
+    assert!(matches!(events[2].1, ActionValue::Axis(1.0)));
+}
+
+#[test]
+fn moved_without_force_skips_pressure() {
+    let events = collect_touch_control_events(3, TouchKind::Moved, [1.0, 2.0], None);
+    assert_eq!(
+        paths(&events),
+        ["TouchScreen/Finger3/Position", "TouchScreen/Finger3/Phase"]
+    );
+    assert!(matches!(events[1].1, ActionValue::Axis(2.0)));
+}
+
+#[test]
+fn canceled_reports_phase_only() {
+    // A canceled contact's location is meaningless, so only the phase is
+    // reported; the engine retires the finger on the next frame.
+    let events = collect_touch_control_events(1, TouchKind::Canceled, [9.0, 9.0], Some(1.0));
+    assert_eq!(paths(&events), ["TouchScreen/Finger1/Phase"]);
+    assert!(matches!(events[0].1, ActionValue::Axis(5.0)));
+}
+
+#[test]
+fn slot_assignment_is_stable_across_a_contact_lifetime() {
+    let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+    // A new contact claims slot 0 and keeps it for moves/release lookups.
+    assert_eq!(allocate_touch_slot(&mut slots, 7, true), Some(0));
+    assert_eq!(allocate_touch_slot(&mut slots, 7, false), Some(0));
+    // A second simultaneous contact takes the next free slot.
+    assert_eq!(allocate_touch_slot(&mut slots, 9, true), Some(1));
+    // Freeing slot 0 lets the lowest-index slot be reused by a later contact.
+    slots[0] = None;
+    assert_eq!(allocate_touch_slot(&mut slots, 42, true), Some(0));
+}
+
+#[test]
+fn untracked_contact_without_allocation_is_dropped() {
+    let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+    // A move/release for a contact we never saw begin must not allocate.
+    assert_eq!(allocate_touch_slot(&mut slots, 5, false), None);
+    assert!(slots.iter().all(Option::is_none));
+}
+
+#[test]
+fn slot_table_exhaustion_drops_extra_contacts() {
+    let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+    for id in 0..MAX_FINGERS as u64 {
+        assert!(allocate_touch_slot(&mut slots, id, true).is_some());
+    }
+    // No free slot remains for an 11th simultaneous contact.
+    assert_eq!(allocate_touch_slot(&mut slots, 999, true), None);
+}
+
+#[test]
+fn window_command_drain_reuses_scratch_capacity() {
+    let mut commands = WindowCommands::default();
+    commands.set_title("first");
+    commands.set_size(640, 360);
+
+    let mut scratch = Vec::with_capacity(8);
+    let initial_capacity = scratch.capacity();
+    drain_window_commands_into_scratch(&mut commands, &mut scratch);
+
+    assert_eq!(commands.queue.len(), 0);
+    assert_eq!(scratch.len(), 2);
+    assert!(scratch.capacity() >= initial_capacity);
+
+    scratch.drain(..).for_each(drop);
+    commands.set_vsync(false);
+    drain_window_commands_into_scratch(&mut commands, &mut scratch);
+
+    assert_eq!(commands.queue.len(), 0);
+    assert_eq!(scratch.len(), 1);
+    assert!(scratch.capacity() >= initial_capacity);
+}
+
+#[test]
+fn web_canvas_backing_size_tracks_css_rect_and_render_scale() {
+    let size = physical_canvas_size(591.0, 754.0, 2.0);
+    assert_eq!(size, PhysicalSize::new(1182, 1508));
+    assert_ne!(
+        size,
+        PhysicalSize::new(300, 150),
+        "web redraw must not keep the browser canvas default backing size"
+    );
+}
+
+#[test]
+fn web_canvas_scale_factor_tracks_backing_to_css_rect() {
+    assert_eq!(
+        canvas_scale_factor_from_extents(Some(1280.0), Some(720.0), 2560, 1440),
+        Some(2.0)
+    );
+}
+
+#[test]
+fn web_canvas_scale_factor_uses_available_axis() {
+    assert_eq!(
+        canvas_scale_factor_from_extents(Some(640.0), None, 960, 720),
+        Some(1.5)
+    );
+    assert_eq!(
+        canvas_scale_factor_from_extents(None, Some(480.0), 960, 720),
+        Some(1.5)
+    );
+}
+
+#[test]
+fn web_render_scale_policy_uses_dpr_fixed_or_cap() {
+    assert_eq!(
+        web_render_scale_from_values(WebRenderScaleMode::DevicePixelRatio, 1.0, 1.5, 2.0),
+        2.0
+    );
+    assert_eq!(
+        web_render_scale_from_values(WebRenderScaleMode::Fixed, 1.25, 3.0, 2.0),
+        1.25
+    );
+    assert_eq!(
+        web_render_scale_from_values(WebRenderScaleMode::Capped, 1.0, 1.5, 2.0),
+        1.5
+    );
+}
+
+#[test]
+fn native_frame_interval_positive_target_wins() {
+    assert_eq!(
+        native_frame_interval(120, true, Some(144_000)),
+        Some(Duration::from_secs_f64(1.0 / 120.0))
+    );
+    assert_eq!(
+        native_frame_interval(30, false, None),
+        Some(Duration::from_secs_f64(1.0 / 30.0))
+    );
+}
+
+#[test]
+fn native_frame_interval_does_not_manual_limit_vsync() {
+    assert_eq!(native_frame_interval(-1, true, Some(144_000)), None);
+    assert_eq!(native_frame_interval(0, true, Some(120_000)), None);
+}
+
+#[test]
+fn native_frame_interval_does_not_fallback_limit_vsync() {
+    assert_eq!(native_frame_interval(-1, true, None), None);
+    assert_eq!(native_frame_interval(0, true, None), None);
+}
+
+#[test]
+fn native_frame_interval_uncaps_only_when_vsync_is_disabled() {
+    assert_eq!(native_frame_interval(-1, false, Some(60_000)), None);
+    assert_eq!(native_frame_interval(0, false, None), None);
+}
+
+#[test]
+fn native_frame_due_allows_first_or_uncapped_frame() {
+    let now = Instant::now();
+    assert!(native_frame_due(
+        None,
+        now,
+        Some(Duration::from_secs_f64(1.0 / 60.0))
+    ));
+    assert!(native_frame_due(Some(now), now, None));
+}
+
+#[test]
+fn native_frame_due_throttles_duplicate_redraws() {
+    let start = Instant::now();
+    let interval = Some(Duration::from_secs_f64(1.0 / 60.0));
+    assert!(!native_frame_due(
+        Some(start),
+        start + Duration::from_millis(8),
+        interval
+    ));
+    assert!(native_frame_due(
+        Some(start),
+        start + Duration::from_millis(17),
+        interval
+    ));
+}
+
+#[test]
+fn adding_winit_provider_preserves_existing_gamepad_provider() {
+    // Regression guard for the runner wiring: `prepare_app` must *add* the
+    // winit provider, not replace the registry, or the gamepad provider that
+    // `InputPlugin` registered (gilrs) is silently dropped.
+    use acacia_input::provider::MockProvider;
+    use acacia_input::InputProviderRegistry;
+
+    let mut registry = InputProviderRegistry::new();
+    let pad = DeviceInfo {
+        id: DeviceId(50),
+        device_type: "Gamepad",
+        name: "Pad".to_string(),
+        controls: vec![],
+    };
+    registry.add(Box::new(MockProvider::with_devices(vec![pad])));
+
+    let queue = Arc::new(Mutex::new(Vec::new()));
+    registry.add(Box::new(WinitInputProvider::new(queue)));
+
+    // `poll` refreshes the aggregated device list across providers.
+    let mut events = Vec::new();
+    registry.poll(&mut events);
+    let types: Vec<&str> = registry.devices().iter().map(|d| d.device_type).collect();
+    assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
+    assert!(types.contains(&"Keyboard"));
+    assert!(types.contains(&"Mouse"));
+}

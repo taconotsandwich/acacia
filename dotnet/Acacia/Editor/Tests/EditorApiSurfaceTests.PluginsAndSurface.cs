@@ -1,0 +1,571 @@
+using System.Reflection;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Acacia.Editor;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
+using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
+using Acacia.Editor.Packages;
+using Acacia.Editor.Persistence;
+using Acacia.Editor.Reflection;
+using Acacia.Editor.World;
+using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
+using Acacia.Engine;
+using Acacia.Engine.Persistence;
+using Xunit;
+using EditorLauncher = Acacia.Editor.Launcher.Launcher;
+
+namespace Acacia.Editor.Tests;
+
+public sealed partial class EditorApiSurfaceTests
+{
+
+    [Fact]
+    public void EditorSurface_IncludesLauncherDiagnosticsAndReflectionLayers()
+    {
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorLauncher.RecentProjects);
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorConsole.GetEntries());
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorReflection.GetInspectableTypes());
+    }
+
+    [Fact]
+    public void BuildOptions_DefaultWaitsForCompletion()
+    {
+        Assert.True(BuildOptions.Default.WaitForCompletion);
+        Assert.True(new BuildOptions().WaitForCompletion);
+    }
+
+    [Fact]
+    public void NativeEditorHost_BacksManagedEditorDeclarations()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        var commandRan = false;
+        AssetActionContext? assetAction = null;
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
+                _ => commandRan = true);
+            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Test Command", "acacia.tests.command", 10));
+            EditorCommands.RegisterShortcut(new ShortcutBinding("acacia.tests.command", "Ctrl+T"));
+
+            EditorCommands.Execute("acacia.tests.command");
+
+            Assert.True(commandRan);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.GetRegisteredCommands()).Id);
+            Assert.Equal("Tests/Test Command", Assert.Single(EditorCommands.GetRegisteredMenuItems()).Path);
+            Assert.Equal("Ctrl+T", Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.Search("test")).Id);
+
+            EditorCreateMenu.Register(new NodeCreationDescriptor(
+                "acacia.tests.create.node2d",
+                "Create/Node2D",
+                "Node2D",
+                NodeDimension.D2,
+                Array.Empty<ComponentTypeRef>(),
+                "rectangle-group",
+                0,
+                NodeCreationPlacement.Transform2D));
+            EditorTools.Register(new EditorToolDescriptor(
+                "acacia.tests.tool.move",
+                "Move",
+                ViewportTool.Move,
+                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                "move",
+                0));
+            AssetActionRegistry.Register(
+                new AssetActionDescriptor(
+                    "acacia.tests.asset.inspect-css",
+                    "Assets/Inspect CSS",
+                    "Inspect CSS",
+                    new[] { ".css" },
+                    "document-text",
+                    0),
+                context => assetAction = context);
+            AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
+            EditorOverlayRegistry.Register(
+                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", ViewportMode.World, 0),
+                () => new TestOverlay());
+
+            var actionContext = new AssetActionContext(
+                "acacia.tests.asset.inspect-css",
+                AssetId.New(),
+                "assets/ui/theme.css",
+                new Dictionary<string, string>());
+            AssetActionRegistry.Execute(actionContext);
+
+            Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
+            Assert.Equal("acacia.tests.tool.move", Assert.Single(EditorTools.GetRegisteredTools()).Id);
+            Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id);
+            Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id);
+            Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
+            Assert.Equal(actionContext, assetAction);
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void EditorPluginBootstrap_LoadsStartupDeclarations()
+    {
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+
+        Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
+        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
+        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
+        var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
+        Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
+        Assert.DoesNotContain(declarations.NodeCreations, creation =>
+            creation.Components.Any(component => component.StableId == "UIElement"));
+        Assert.Contains(declarations.Tools, tool => tool.Id == "acacia.tool.move");
+    }
+
+    [Fact]
+    public void EditorPluginBootstrap_RegistersDefaultManagedMenuCommand()
+    {
+        // Dogfood finding E23: the Managed menu was wired but had nothing
+        // registered, so it rendered permanently empty. Assert the default
+        // command both declares itself (menu content exists) and actually
+        // runs without throwing (it must work in a fresh project that has
+        // never run Build Scripts, since it only reads in-process registries).
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+
+        var command = Assert.Single(
+            declarations.Commands, command => command.Id == "acacia.managed.show-info");
+        Assert.Equal("Managed", command.Category);
+        var menuItem = Assert.Single(
+            declarations.MenuItems, item => item.CommandId == "acacia.managed.show-info");
+        Assert.Equal("Managed/Show Managed Editor Info", menuItem.Path);
+
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            BuiltinEditorDeclarations.RegisterDefaults();
+
+            var exception = Record.Exception(() => EditorCommands.Execute("acacia.managed.show-info"));
+
+            Assert.Null(exception);
+        }
+    }
+
+    [Fact]
+    public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
+    {
+        StartupPlugin.Reset();
+        SampleInspectorEditor.Reset();
+        TestGizmo.Reset();
+        SampleBuildProcessor.Reset();
+
+        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(StartupPlugin).Assembly.Location }))
+        {
+            Assert.Equal(1, StartupPlugin.EnableCount);
+            Assert.Equal(0, StartupPlugin.DisableCount);
+            Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
+            Assert.Contains(session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
+            Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
+            Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
+            Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
+            Assert.Contains(session.Declarations.AssetImporters, importer => importer.Id == "managed-sample");
+            Assert.Contains(
+                session.Declarations.AssetPostprocessors,
+                postprocessor => postprocessor.TypeName == typeof(RecordingAssetPostprocessor).FullName);
+            Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
+            Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+            Assert.Contains(
+                session.Declarations.BuildProcessors,
+                processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
+
+            EditorCommands.Execute(StartupPlugin.CommandId);
+            Assert.Equal(1, StartupPlugin.CommandCount);
+
+            EditorWindowRegistry.Open(StartupPlugin.WindowId);
+            Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+            EditorWindowRegistry.Close(StartupPlugin.WindowId);
+            Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+
+            InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
+            Assert.Equal(1, SampleInspectorEditor.Invocations);
+
+            var gui = new WorldGuiContext(
+                new Viewport(new ViewportId("test-viewport")),
+                null,
+                Vector2.Zero,
+                IsHotControl: false);
+
+            EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
+            EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
+            Assert.Equal(1, TestGizmo.WorldGuiCalls);
+            Assert.Equal(1, TestGizmo.DrawCalls);
+
+            var profile = TestBuildProfile();
+            var report = TestBuildReport(profile.Id);
+            BuildPipeline.RunPreprocessProcessors(profile);
+            BuildPipeline.RunPostprocessProcessors(report);
+            Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
+            Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
+        }
+
+        Assert.Equal(1, StartupPlugin.DisableCount);
+        Assert.True(StartupPlugin.DisableCommandCount > 0);
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
+    }
+
+    [Fact]
+    public void NativeEditorHost_RejectsInvalidManagedEditorDeclarations()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
+                _ => { });
+
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.Register(
+                    new CommandDescriptor("acacia.tests.command", "Duplicate", "Tests", "Duplicate."),
+                    _ => { }));
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0)));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.bad-general-placement",
+                    "Create/Bad",
+                    "Bad",
+                    NodeDimension.General,
+                    Array.Empty<ComponentTypeRef>(),
+                    "document",
+                    0,
+                    NodeCreationPlacement.Transform2D)));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.bad-icon",
+                    "Create/Bad Icon",
+                    "Bad Icon",
+                    NodeDimension.D2,
+                    Array.Empty<ComponentTypeRef>(),
+                    "not-a-heroicon",
+                    0)));
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        var descriptor = new InspectorEditorDescriptor(
+            "audio-emitter",
+            new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter"),
+            "Audio Emitter Inspector",
+            Priority: 10);
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            InspectorEditorRegistry.Register(descriptor, () => new SampleInspectorEditor());
+
+            var registered = InspectorEditorRegistry.GetRegisteredEditors();
+
+            Assert.Equal(descriptor, Assert.Single(registered));
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void NativeEditorHost_RunsManagedBuildProcessorsAroundBuildRoute()
+    {
+        SampleBuildProcessor.Reset();
+        var transport = new RecordingTransport();
+        var profile = TestBuildProfile();
+        transport.ResponsesByApi["Acacia.Editor.Build.BuildPipeline.Build"] =
+            HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
+        {
+            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
+
+            var report = BuildPipeline.Build(profile, new BuildOptions
+            {
+                Clean = true,
+                RunAfterBuild = false,
+                WaitForCompletion = true,
+            });
+
+            Assert.Equal(BuildResultKind.Succeeded, report.Result);
+            Assert.Equal("/tmp/acacia-player", report.OutputPath);
+        }
+
+        Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
+        Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
+        var buildRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.Build.BuildPipeline.Build");
+        using var document = JsonDocument.Parse(buildRequest);
+        var arguments = document.RootElement.GetProperty("arguments");
+        Assert.Equal("desktop-dev", arguments
+            .GetProperty("profile")
+            .GetProperty("Object")
+            .GetProperty("id")
+            .GetProperty("String")
+            .GetString());
+        Assert.True(arguments
+            .GetProperty("options")
+            .GetProperty("Object")
+            .GetProperty("clean")
+            .GetProperty("Bool")
+            .GetBoolean());
+    }
+
+    [Fact]
+    public void StableIdTypes_ExposeEmptySentinels()
+    {
+        Assert.True(ComponentTypeRef.Empty.IsEmpty);
+        Assert.True(PropertyPath.Empty.IsEmpty);
+        Assert.True(WorldDocumentId.Empty.IsEmpty);
+        Assert.True(BuildProfileId.Empty.IsEmpty);
+        Assert.True(ViewportId.Empty.IsEmpty);
+    }
+
+    [Fact]
+    public void ViewportAuthoringSurface_ExposesOptionsAndEditorOnlyNodeState()
+    {
+        var options = new ViewportOptions();
+        var state = new NodeViewportState();
+        var worldMethods = typeof(WorldNodes).GetMethods(BindingFlags.Public | BindingFlags.Static);
+        var viewportProperties = typeof(Viewport).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+        Assert.True(options.ShowGrid);
+        Assert.True(options.ShowUiBounds);
+        Assert.True(options.ShowCameraFrames);
+        Assert.True(options.ShowSelectionOutlines);
+        Assert.True(state.VisibleInViewport);
+        Assert.True(state.Pickable);
+        Assert.False(state.Locked);
+        Assert.Contains(worldMethods, method => method.Name == "GetViewportState");
+        Assert.Contains(worldMethods, method => method.Name == "SetViewportState");
+        Assert.Contains(viewportProperties, property => property.Name == "Options");
+    }
+
+    [Fact]
+    public void AssetDatabaseSurface_IncludesPathLookupAndRefresh()
+    {
+        var methods = typeof(EditorAssets).GetMethods(BindingFlags.Public | BindingFlags.Static);
+
+        Assert.Contains(methods, method => method.Name == "GetAssetAtPath");
+        Assert.Contains(methods, method => method.Name == "GetPath");
+        Assert.Contains(
+            methods,
+            method =>
+            {
+                var parameters = method.GetParameters();
+                return method.Name == "Refresh"
+                    && method.ReturnType == typeof(AssetRefreshResult)
+                    && parameters.Length == 1
+                    && parameters[0].ParameterType == typeof(AssetRefreshOptions);
+            });
+        Assert.DoesNotContain(methods, method => method.Name == "Refresh" && method.GetParameters().Length == 0);
+    }
+
+    [Fact]
+    public void EditorSurface_IncludesImporterAndGizmoExtensionPoints()
+    {
+        Assert.True(typeof(AssetImporter).IsAbstract);
+        Assert.True(typeof(AssetPostprocessor).IsAbstract);
+        Assert.True(typeof(EditorGizmo).IsAbstract);
+        Assert.True(typeof(EditorOverlay).IsAbstract);
+    }
+
+    private sealed class RecordingBridge : IEditorBridge
+    {
+        public Dictionary<string, object?> ReturnValues { get; } = new();
+
+        public List<(string Api, IReadOnlyDictionary<string, object?> Arguments)> Calls { get; } = new();
+
+        public T Invoke<T>(string api, IReadOnlyDictionary<string, object?> arguments)
+        {
+            Calls.Add((api, arguments));
+            if (ReturnValues.TryGetValue(api, out var value))
+            {
+                return (T)value!;
+            }
+
+            return default!;
+        }
+
+        public void Invoke(string api, IReadOnlyDictionary<string, object?> arguments)
+        {
+            Calls.Add((api, arguments));
+        }
+    }
+
+    private sealed class MountedWindow : EditorWindow
+    {
+        public bool EnabledCalled { get; private set; }
+
+        public bool CreatedCalled { get; private set; }
+
+        public bool DisabledCalled { get; private set; }
+
+        public override void OnEnable()
+        {
+            EnabledCalled = true;
+        }
+
+        public override void CreateGUI()
+        {
+            CreatedCalled = true;
+        }
+
+        public override void OnDisable()
+        {
+            DisabledCalled = true;
+        }
+    }
+
+    private sealed class SampleInspectorEditor : InspectorEditor
+    {
+        public static int Invocations { get; private set; }
+
+        public static void Reset() => Invocations = 0;
+
+        public override void OnInspectorGUI(InspectorContext context)
+        {
+            Invocations++;
+        }
+    }
+
+    private sealed class TestPreviewProvider : AssetPreviewProvider
+    {
+        public override AssetPreviewProviderDescriptor Descriptor =>
+            new("acacia.tests.preview", "Test Preview", new[] { ".css" }, 0);
+
+        public override AssetPreview CreatePreview(AssetInfo asset) =>
+            new(asset.Id, 0, 0, Texture: null);
+    }
+
+    private sealed class TestOverlay : EditorOverlay
+    {
+    }
+
+    private sealed class TestGizmo : EditorGizmo
+    {
+        public static int WorldGuiCalls { get; private set; }
+
+        public static int DrawCalls { get; private set; }
+
+        public static void Reset()
+        {
+            WorldGuiCalls = 0;
+            DrawCalls = 0;
+        }
+
+        public override void OnWorldGUI(WorldGuiContext context)
+        {
+            WorldGuiCalls++;
+        }
+
+        public override void OnDrawGizmos(Viewport viewport)
+        {
+            DrawCalls++;
+        }
+    }
+
+    public sealed class StartupPlugin : EditorPlugin
+    {
+        public const string CommandId = "acacia.tests.plugin.command";
+        public const string WindowId = "acacia.tests.plugin.window";
+        public const string CreateNodeId = "acacia.tests.plugin.create-node";
+        public const string ToolId = "acacia.tests.plugin.tool";
+        public const string AssetActionId = "acacia.tests.plugin.asset-action";
+        public const string OverlayId = "acacia.tests.plugin.overlay";
+        public const string InspectorId = "acacia.tests.plugin.inspector";
+        public const string ComponentStableId = "StartupPluginComponent";
+
+        public static int EnableCount { get; private set; }
+        public static int DisableCount { get; private set; }
+        public static int CommandCount { get; private set; }
+        public static int DisableCommandCount { get; private set; }
+        public static ComponentTypeRef ComponentType => new(ComponentStableId, "Startup Plugin Component");
+
+        public static void Reset()
+        {
+            EnableCount = 0;
+            DisableCount = 0;
+            CommandCount = 0;
+            DisableCommandCount = 0;
+        }
+
+        public override void OnEnable(EditorPluginContext editor)
+        {
+            EnableCount++;
+            editor.Commands.Register(
+                new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
+                _ => CommandCount++);
+            editor.Menus.Add(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
+            editor.Shortcuts.Bind(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
+            editor.Windows.Register(
+                new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
+                () => new MountedWindow());
+            editor.Creation.RegisterNode(new NodeCreationDescriptor(
+                CreateNodeId,
+                "Create/Test Plugin Node2D",
+                "Test Plugin Node2D",
+                NodeDimension.D2,
+                Array.Empty<ComponentTypeRef>(),
+                "rectangle-group",
+                10,
+                NodeCreationPlacement.Transform2D));
+            editor.Viewports.RegisterTool(new EditorToolDescriptor(
+                ToolId,
+                "Plugin Move",
+                ViewportTool.Move,
+                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                "move",
+                10));
+            editor.Assets.RegisterAction(
+                new AssetActionDescriptor(
+                    AssetActionId,
+                    "Assets/Test Plugin Action",
+                    "Test Plugin Action",
+                    new[] { ".css" },
+                    "document-text",
+                    10),
+                _ => { });
+            editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
+            editor.Assets.RegisterImporter(() => new SampleManagedImporter());
+            editor.Assets.RegisterPostprocessor(() => new RecordingAssetPostprocessor());
+            editor.Inspectors.Register(
+                new InspectorEditorDescriptor(
+                    InspectorId,
+                    ComponentType,
+                    "Startup Plugin Inspector"),
+                () => new SampleInspectorEditor());
+            editor.Viewports.RegisterOverlay(
+                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
+                () => new TestOverlay());
+            editor.Viewports.RegisterGizmo(ComponentType, () => new TestGizmo());
+            editor.Build.RegisterProcessor(() => new SampleBuildProcessor());
+        }
+
+        public override void OnDisable(EditorPluginContext editor)
+        {
+            DisableCommandCount = EditorCommands.GetRegisteredCommands().Count;
+            DisableCount++;
+        }
+    }
+}

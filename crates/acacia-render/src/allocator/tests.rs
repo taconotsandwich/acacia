@@ -1,0 +1,488 @@
+use super::*;
+use crate::graph::RenderGraph;
+use acacia_gpu::TextureHandle;
+
+fn try_init_gpu() -> Option<&'static GpuDevice> {
+    use std::mem::ManuallyDrop;
+    use std::sync::OnceLock;
+    static GPU: OnceLock<Option<ManuallyDrop<GpuDevice>>> = OnceLock::new();
+    GPU.get_or_init(|| match GpuDevice::new(None) {
+        Ok(device) => Some(ManuallyDrop::new(device)),
+        Err(_) => {
+            eprintln!("skipping GPU test: no adapter available");
+            None
+        }
+    })
+    .as_ref()
+    .map(|d| &**d)
+}
+
+#[test]
+fn viewport_relative_allocation() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("test", |b| {
+        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("color");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let color_id = graph.resource_names["color"];
+    assert!(allocs.texture_handle(color_id).is_some());
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn half_scale_allocation() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("bloom", |b| {
+        b.write_color_scaled("bloom_out", wgpu::TextureFormat::Rgba16Float, 0.5);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("bloom_out");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let bloom_id = graph.resource_names["bloom_out"];
+    assert!(allocs.texture_handle(bloom_id).is_some());
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn fixed_size_allocation() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("shadow", |b| {
+        b.write_color_fixed("shadow_map", wgpu::TextureFormat::Depth32Float, 2048, 2048);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("shadow_map");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let shadow_id = graph.resource_names["shadow_map"];
+    assert!(allocs.texture_handle(shadow_id).is_some());
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.set_sample_count(4);
+    graph.add_pass("geometry", |b| {
+        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+    });
+    graph.set_output("hdr");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let hdr_id = graph.resource_names["hdr"];
+    let depth_id = graph.resource_names["depth"];
+    let hdr_sampled = allocs.texture_handle(hdr_id).unwrap();
+    let hdr_attachment = allocs.attachment_handle(hdr_id).unwrap();
+    let depth_attachment = allocs.attachment_handle(depth_id).unwrap();
+
+    assert_eq!(textures.sample_count(hdr_sampled).unwrap(), 1);
+    assert_eq!(textures.sample_count(hdr_attachment).unwrap(), 4);
+    assert_eq!(textures.sample_count(depth_attachment).unwrap(), 4);
+    assert_eq!(allocs.resolve_target_handle(hdr_id), Some(hdr_sampled));
+
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.set_sample_count(4);
+    graph.add_pass("post", |b| {
+        b.write_color("bloomed_hdr", wgpu::TextureFormat::Rgba16Float);
+    });
+    graph.set_output("bloomed_hdr");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let bloom_id = graph.resource_names["bloomed_hdr"];
+    let bloom_sampled = allocs.texture_handle(bloom_id).unwrap();
+    let bloom_attachment = allocs.attachment_handle(bloom_id).unwrap();
+
+    assert_eq!(textures.sample_count(bloom_sampled).unwrap(), 1);
+    assert_eq!(textures.sample_count(bloom_attachment).unwrap(), 1);
+    assert_eq!(allocs.resolve_target_handle(bloom_id), None);
+
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn buffer_allocation() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_compute_pass("cluster", |b| {
+        b.write_buffer("clusters", wgpu::BufferUsages::STORAGE, 4096);
+    });
+    graph.add_pass("lighting", |b| {
+        b.read_buffer("clusters");
+        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("hdr");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let cluster_id = graph.resource_names["clusters"];
+    match allocs.get(cluster_id) {
+        Some(PhysicalResource::Buffer(_)) => {}
+        other => panic!("expected Buffer, got {other:?}"),
+    }
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn buffer_allocation_reuses_buffer_pool() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_compute_pass("cluster", |b| {
+        b.write_buffer("clusters", wgpu::BufferUsages::STORAGE, 4096);
+    });
+    graph.add_pass("lighting", |b| {
+        b.read_buffer("clusters");
+        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("hdr");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+    let cluster_id = graph.resource_names["clusters"];
+    let compiled = graph.compile().unwrap();
+
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+    let first = allocs.buffer_handle(cluster_id).unwrap();
+    assert_eq!(buffer_pool.in_use_count(), 1);
+    allocs.release_all(&mut pool, &mut buffer_pool);
+    assert_eq!(buffer_pool.in_use_count(), 0);
+    assert_eq!(buffer_pool.available_count(), 1);
+
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+    let second = allocs.buffer_handle(cluster_id).unwrap();
+    assert_eq!(first, second);
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn imported_passthrough() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    // Create a real texture to import
+    let imported_handle = textures.create(
+        gpu,
+        &TextureDescriptor {
+            label: "imported",
+            size: wgpu::Extent3d {
+                width: 1920,
+                height: 1080,
+                depth_or_array_layers: 1,
+            },
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.import_texture("swap", imported_handle);
+    graph.add_pass("out", |b| {
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    let swap_id = graph.resource_names["swap"];
+    match allocs.get(swap_id) {
+        Some(PhysicalResource::Imported(h)) => assert_eq!(*h, imported_handle),
+        other => panic!("expected Imported, got {other:?}"),
+    }
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn release_returns_to_pool() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("test", |b| {
+        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("out", |b| {
+        b.read("color");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+
+    assert_eq!(pool.in_use_count(), 1);
+    allocs.release_all(&mut pool, &mut buffer_pool);
+    assert_eq!(pool.in_use_count(), 0);
+    assert_eq!(pool.available_count(), 1);
+}
+
+#[test]
+fn usage_flag_accumulation() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("writer", |b| {
+        b.write_color("tex", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("reader", |b| {
+        b.read("tex");
+        b.write_color("out", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("final", |b| {
+        b.read("out");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+
+    // Check accumulated usage for "tex"
+    let tex_id = graph.resource_names["tex"];
+    let usage = accumulate_texture_usage(&graph, &compiled, tex_id);
+    assert!(usage.contains(wgpu::TextureUsages::RENDER_ATTACHMENT));
+    assert!(usage.contains(wgpu::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(wgpu::TextureUsages::COPY_SRC));
+
+    let _allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        gpu,
+    )
+    .unwrap();
+}
+
+#[test]
+fn compute_writer_requires_storage_binding_usage() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_compute_pass("depth_copy", |b| {
+        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("consume", |b| {
+        b.read("depth_linear");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let depth_id = graph.resource_names["depth_linear"];
+    let usage = accumulate_texture_usage(&graph, &compiled, depth_id);
+
+    assert!(usage.contains(wgpu::TextureUsages::STORAGE_BINDING));
+    assert!(usage.contains(wgpu::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(wgpu::TextureUsages::COPY_SRC));
+    assert!(!usage.contains(wgpu::TextureUsages::RENDER_ATTACHMENT));
+}
+
+#[test]
+fn mixed_render_and_compute_writers_union_usage_flags() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("render_write", |b| {
+        b.write_color("target", wgpu::TextureFormat::Rgba16Float);
+    });
+    graph.add_compute_pass("compute_overwrite", |b| {
+        b.write_color("target", wgpu::TextureFormat::Rgba16Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("consume", |b| {
+        b.read("target");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let target_id = graph.resource_names["target"];
+    let usage = accumulate_texture_usage(&graph, &compiled, target_id);
+
+    assert!(usage.contains(wgpu::TextureUsages::RENDER_ATTACHMENT));
+    assert!(usage.contains(wgpu::TextureUsages::STORAGE_BINDING));
+    assert!(usage.contains(wgpu::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(wgpu::TextureUsages::COPY_SRC));
+}

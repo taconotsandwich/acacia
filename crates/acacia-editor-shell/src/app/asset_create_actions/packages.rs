@@ -48,7 +48,7 @@ pub(super) fn wire_package_asset_create_actions(
         feature = "editor-package-acacia-render3d",
         feature = "editor-package-acacia-ui"
     ))]
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     #[cfg(feature = "editor-package-acacia-render")]
     bridge.on_create_material({

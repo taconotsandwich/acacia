@@ -12,9 +12,9 @@ pub(super) fn wire_node_asset_inspector_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_edit_node_asset_field({
+    actions.on_edit_node_asset_field({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |asset, node, field, value| {

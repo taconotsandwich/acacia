@@ -4,7 +4,7 @@
 //! `_acacia_scripts_v1` symbol is emitted with `export_scripts!()`, and the
 //! manifest that symbol returns is round-tripped through the real host-side
 //! [`NativeScriptRegistry`]. Everything the macros are responsible for is
-//! asserted against: derived names, migration rename, callback masks matching
+//! asserted against: derived names, callback masks matching
 //! the implemented traits, automatic (linkme) registration, the construct/drop
 //! thunks, per-callback dispatch, declared-access lists, and zero-callback
 //! scripts.
@@ -13,12 +13,12 @@ use std::alloc::{alloc, dealloc, Layout};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::{encode_fields, AuthoredValue};
 use acacia_script_rs::{
     combine, export_scripts, script, Awake, Callback, ComponentIds, FieldKind, FixedUpdate,
     LateUpdate, NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx,
     ScriptName, Start, Update,
 };
+use acacia_scripting_core::{encode_fields, AuthoredValue};
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
@@ -108,13 +108,6 @@ struct Holder {
     _internal: bool,
 }
 
-/// A migration rename: the derived name is *replaced* by `legacy::Widget`.
-#[script(rename = "legacy::Widget")]
-#[derive(Default, Clone)]
-struct Renamed {
-    _value: i32,
-}
-
 /// Declares access on all four axes (and no callbacks).
 #[script(access(
     read(Position, Velocity),
@@ -154,7 +147,7 @@ export_scripts!();
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types declared above.
-const SCRIPT_COUNT: usize = 6;
+const SCRIPT_COUNT: usize = 5;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -202,9 +195,6 @@ fn manifest_registers_every_script() {
             "{ty} should be registered under its derived name"
         );
     }
-    // The renamed script registers under its replacement name, not the derived.
-    assert!(registry.contains(id_of("legacy::Widget")));
-    assert!(!registry.contains(id_of(&derived("Renamed"))));
 }
 
 #[test]
@@ -212,9 +202,6 @@ fn names_are_derived_from_crate_and_ident() {
     let registry = load();
     let full = registry.get(id_of(&derived("Full"))).unwrap();
     assert_eq!(full.name().as_str(), derived("Full"));
-
-    let widget = registry.get(id_of("legacy::Widget")).unwrap();
-    assert_eq!(widget.name().as_str(), "legacy::Widget");
 }
 
 #[test]

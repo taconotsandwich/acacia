@@ -44,7 +44,7 @@ pub(super) fn wire_inspector_field_actions(
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     playing: &Rc<RefCell<bool>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_rename_node({
         let host = Rc::clone(host);

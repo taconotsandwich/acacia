@@ -1,0 +1,296 @@
+impl AcaciaApp {
+    fn create_native_window(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        id: AcaciaWindowId,
+        descriptor: &WindowDescriptor,
+    ) -> bool {
+        if self.windows.contains_key(&id) {
+            return true;
+        }
+
+        let fullscreen = match descriptor.fullscreen {
+            FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
+            _ => None,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let config = self.player_config();
+
+        // On mobile (iOS/Android) the platform sizes the window to the device
+        // screen. Requesting an explicit inner size makes winit report the
+        // requested logical size scaled by the device factor (e.g. 1920x1080
+        // -> 5760x3240 at 3x) instead of the real drawable, which would
+        // configure the render surface and camera aspect ratio for the wrong
+        // resolution and diverge from the device-space coordinates that touch
+        // events arrive in. Web only requests the configured size for the
+        // explicit Project policy; Browser and Manual let the page or embed own
+        // canvas CSS size.
+        #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(unused_mut))]
+        let mut attrs = Window::default_attributes()
+            .with_title(descriptor.title.clone())
+            .with_resizable(descriptor.resizable)
+            .with_fullscreen(fullscreen);
+
+        #[cfg(all(
+            not(any(target_os = "ios", target_os = "android")),
+            not(target_arch = "wasm32")
+        ))]
+        {
+            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if matches!(
+            config.web_canvas_resize_policy,
+            WebCanvasResizePolicy::Project
+        ) {
+            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        let attrs = attrs.with_canvas(self.canvas.clone()).with_append(false);
+
+        let window = match event_loop.create_window(attrs) {
+            Ok(window) => Arc::new(window),
+            Err(err) => {
+                eprintln!("failed to create window: {err}");
+                return false;
+            }
+        };
+
+        #[cfg(target_arch = "wasm32")]
+        let canvas_metrics = self
+            .canvas
+            .clone()
+            .or_else(|| window.canvas())
+            .map(|canvas| sync_canvas_backing_metrics(&canvas, &config));
+
+        window.set_cursor_visible(descriptor.cursor_visible);
+        let grab = match descriptor.cursor_grab {
+            CursorLockMode::None => CursorGrabMode::None,
+            CursorLockMode::Locked => CursorGrabMode::Locked,
+            CursorLockMode::Confined => CursorGrabMode::Confined,
+        };
+        let _ = window.set_cursor_grab(grab);
+
+        if id == PRIMARY_WINDOW_ID {
+            // Make the launch window active so keyboard/click input works
+            // immediately on platforms that separate hover tracking from focus.
+            window.focus_window();
+        }
+
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            #[cfg(not(target_arch = "wasm32"))]
+            let size = window.inner_size();
+            #[cfg(target_arch = "wasm32")]
+            let size = canvas_metrics
+                .map(|metrics| metrics.size)
+                .unwrap_or_else(|| window.inner_size());
+            let extra_usage = self.surface_extra_usage(id);
+            #[cfg(target_arch = "wasm32")]
+            let reused_primary_surface = if id == PRIMARY_WINDOW_ID {
+                if let Some(mut surface) = self.pending_primary_surface.take() {
+                    surface.resize(gpu, size.width.max(1), size.height.max(1));
+                    self.surfaces.insert(id, surface);
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            #[cfg(not(target_arch = "wasm32"))]
+            let reused_primary_surface = false;
+            if !reused_primary_surface {
+                match Surface::new_with_usage(
+                    gpu,
+                    window.clone(),
+                    size.width.max(1),
+                    size.height.max(1),
+                    extra_usage,
+                ) {
+                    Ok(surface) => {
+                        self.surfaces.insert(id, surface);
+                    }
+                    Err(e) => {
+                        eprintln!("failed to create surface for window {}: {e}", id.0);
+                    }
+                }
+            };
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        let size = window.inner_size();
+        #[cfg(target_arch = "wasm32")]
+        let size = canvas_metrics
+            .map(|metrics| metrics.size)
+            .unwrap_or_else(|| window.inner_size());
+        #[cfg(not(target_arch = "wasm32"))]
+        let scale_factor = window.scale_factor();
+        #[cfg(target_arch = "wasm32")]
+        let scale_factor = canvas_metrics
+            .map(|metrics| metrics.scale_factor)
+            .unwrap_or_else(|| window.scale_factor());
+        self.native_window_ids.insert(window.id(), id);
+        self.windows.insert(id, window);
+        self.update_window_state(id, |state| {
+            state.width = size.width.max(1);
+            state.height = size.height.max(1);
+            state.scale_factor = scale_factor;
+            state.title = descriptor.title.clone();
+            state.fullscreen = descriptor.fullscreen;
+            state.resizable = descriptor.resizable;
+            state.vsync = descriptor.vsync;
+            state.cursor_visible = descriptor.cursor_visible;
+            state.cursor_grab = descriptor.cursor_grab;
+            state.text_input_enabled = false;
+        });
+        true
+    }
+
+    fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        self.surfaces.remove(&id);
+        if let Some(window) = self.windows.remove(&id) {
+            self.native_window_ids.remove(&window.id());
+        }
+        self.remove_window_state(id);
+    }
+
+    fn remove_window_state(&mut self, id: AcaciaWindowId) {
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            windows.remove(id);
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn request_web_redraw(&self) {
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+            window.request_redraw();
+        }
+    }
+
+    /// Extra surface texture-usage flags for the active render mode. Headless
+    /// frame capture reads the primary window's presented texture back to the
+    /// CPU, which requires `COPY_SRC`; every other surface stays present-only.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn surface_extra_usage(&self, id: AcaciaWindowId) -> wgpu::TextureUsages {
+        if id == PRIMARY_WINDOW_ID && self.capture.is_some() {
+            wgpu::TextureUsages::COPY_SRC
+        } else {
+            wgpu::TextureUsages::empty()
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn surface_extra_usage(&self, _id: AcaciaWindowId) -> wgpu::TextureUsages {
+        wgpu::TextureUsages::empty()
+    }
+
+    /// Rebuild the render surface for an existing window if it isn't already
+    /// live. `create_native_window` builds the surface alongside the window on
+    /// first launch; this is the mobile re-resume path, where the platform tore
+    /// the surface down (dropped in `suspended`) but kept the window. A no-op
+    /// when the surface already exists or the GPU/window aren't ready yet.
+    fn ensure_surface_for(&mut self, id: AcaciaWindowId) {
+        if self.surfaces.contains_key(&id) {
+            return;
+        }
+        let Some(window) = self.windows.get(&id).cloned() else {
+            return;
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let size = window.inner_size();
+        #[cfg(target_arch = "wasm32")]
+        let size = {
+            let config = self.player_config();
+            self.canvas
+                .clone()
+                .or_else(|| window.canvas())
+                .map(|canvas| sync_canvas_backing_metrics(&canvas, &config).size)
+                .unwrap_or_else(|| window.inner_size())
+        };
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            let extra_usage = self.surface_extra_usage(id);
+            match Surface::new_with_usage(
+                gpu,
+                window.clone(),
+                size.width.max(1),
+                size.height.max(1),
+                extra_usage,
+            ) {
+                Ok(surface) => {
+                    self.surfaces.insert(id, surface);
+                }
+                Err(e) => eprintln!("failed to create surface for window {}: {e}", id.0),
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn frame_target_size(&self) -> PhysicalSize<u32> {
+        self.windows
+            .get(&PRIMARY_WINDOW_ID)
+            .map(|window| window.inner_size())
+            .unwrap_or_default()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn frame_target_size(&self) -> PhysicalSize<u32> {
+        self.canvas
+            .as_ref()
+            .map(|canvas| PhysicalSize::new(canvas.width().max(1), canvas.height().max(1)))
+            .unwrap_or_else(|| {
+                self.windows
+                    .get(&PRIMARY_WINDOW_ID)
+                    .map(|window| window.inner_size())
+                    .unwrap_or_default()
+            })
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn sync_primary_canvas_backing_size(&mut self) {
+        let Some(canvas) = self.canvas.clone().or_else(|| {
+            self.windows
+                .get(&PRIMARY_WINDOW_ID)
+                .and_then(|window| window.canvas())
+        }) else {
+            return;
+        };
+        let config = self.player_config();
+        let metrics = sync_canvas_backing_metrics(&canvas, &config);
+        let width = metrics.size.width.max(1);
+        let height = metrics.size.height.max(1);
+        let scale_factor = metrics.scale_factor;
+        let current_state = self
+            .app
+            .world
+            .get_resource::<WindowState>()
+            .map(|state| (state.width, state.height, state.scale_factor));
+
+        if current_state.is_some_and(|(current_width, current_height, current_scale)| {
+            current_width == width
+                && current_height == height
+                && (current_scale - scale_factor).abs() <= f64::EPSILON
+        }) {
+            return;
+        }
+
+        self.update_window_state(PRIMARY_WINDOW_ID, |state| {
+            state.width = width;
+            state.height = height;
+            state.scale_factor = scale_factor;
+            state.minimized = false;
+            state.resized = true;
+        });
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            if let Some(surface) = self.surfaces.get_mut(&PRIMARY_WINDOW_ID) {
+                surface.resize(gpu, width, height);
+            }
+        }
+        self.push_window_event(
+            PRIMARY_WINDOW_ID,
+            WindowEventKind::Resized { width, height },
+        );
+        self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Minimized(false));
+    }
+
+}

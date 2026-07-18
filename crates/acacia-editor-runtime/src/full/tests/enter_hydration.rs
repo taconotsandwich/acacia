@@ -1,0 +1,182 @@
+use super::*;
+
+#[test]
+fn enter_loads_world_and_reports_logs() {
+    let world = falling_body_world(10.0);
+    let mut backend = RuntimePlayBackend::new();
+
+    let result = backend.enter(&world, Path::new(".")).unwrap();
+    assert!(backend.is_active());
+    assert_eq!(result.frame, 0);
+    assert!(result.logs.iter().any(|log| log.message.contains("loaded")));
+
+    // The freshly loaded world reads back at the authored height.
+    let readback = backend.snapshot().unwrap();
+    assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+}
+
+#[test]
+fn enter_hydrates_ui_documents_for_live_play_snapshots() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-ui"], "");
+    let asset_id = AssetId::new();
+    let ui_dir = project.path().join("assets/ui");
+    std::fs::create_dir_all(&ui_dir).unwrap();
+    std::fs::write(
+        ui_dir.join("hud.html"),
+        "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
+    )
+    .unwrap();
+    std::fs::write(
+        project.path().join("assets.registry"),
+        format!(
+            "schema = 1\n\n[[assets]]\nid = \"{}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n",
+            asset_id
+        ),
+    )
+    .unwrap();
+
+    let world = ui_canvas_world(asset_id);
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+    backend.step(1).unwrap();
+
+    let snapshots = backend.ui_canvas_snapshots().unwrap();
+    assert_eq!(snapshots.len(), 1);
+    assert!(snapshots[0].document.dom.query_selector("#probe").is_some());
+}
+
+#[test]
+fn enter_loads_multi_root_world() {
+    let world = two_root_world();
+    let mut backend = RuntimePlayBackend::new();
+
+    let result = backend.enter(&world, Path::new(".")).unwrap();
+
+    assert_eq!(result.frame, 0);
+    assert!(result
+        .logs
+        .iter()
+        .any(|log| log.message.contains("loaded 2 entities")));
+    let readback = backend.snapshot().unwrap();
+    assert_eq!(
+        readback
+            .nodes
+            .iter()
+            .filter(|node| node.parent.is_none())
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn enter_hydrates_authored_layer_settings_at_play_start() {
+    use acacia_ecs::tags::{CollisionMatrices, LayerNames};
+
+    // Author a project with custom layer names and a 3D collision matrix that
+    // disables the (0,1) layer pair, exactly as the editor would write it.
+    let project = tempfile::tempdir().unwrap();
+    let settings_dir = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    let mut rows_3d = [u32::MAX; 32];
+    rows_3d[0] = u32::MAX & !(1 << 1);
+    rows_3d[1] = u32::MAX & !(1 << 0);
+    let contents = format!(
+        "layer_names = \"Default,Gameplay,,UI\"\ncollision_matrix_3d = [{}]\n",
+        rows_3d
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
+
+    let world = falling_body_world(10.0);
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+
+    // The play world picked up the authored settings at play start: layer
+    // names resolve and the collision matrix bridge carries the disabled pair.
+    let world = &backend.session.as_ref().unwrap().app.world;
+    let names = world.resource::<LayerNames>();
+    assert_eq!(names.get(1), Some("Gameplay"));
+    assert_eq!(names.get(3), Some("UI"));
+    let matrices = world.resource::<CollisionMatrices>();
+    assert_eq!(matrices.matrix_3d[0] & (1 << 1), 0, "(0,1) disabled in 3D");
+    assert_eq!(matrices.matrix_3d[1] & (1 << 0), 0, "(1,0) disabled in 3D");
+    // An absent 2D matrix stays at the all-collide default.
+    assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn scripting_play_app_loads_authored_input_settings() {
+    let project = tempfile::tempdir().unwrap();
+    let settings_dir = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("input.acaciadata"),
+        r#"
+type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 120
+
+[input.schemes.KeyboardMouse]
+devices = ["Keyboard", "Mouse"]
+
+[input.maps.Player.actions.Move]
+type = "Vector2"
+
+[[input.maps.Player.actions.Move.bindings]]
+scheme = "KeyboardMouse"
+composite = "ArrowKeys"
+
+[input.maps.Player.actions.Click]
+type = "Button"
+
+[[input.maps.Player.actions.Click.bindings]]
+scheme = "KeyboardMouse"
+path = "Mouse/LeftButton"
+"#,
+    )
+    .unwrap();
+
+    let mut app = RuntimePlayBackend::build_scripting_app();
+    load_all_settings(&mut app.world, project.path());
+
+    let input = app.world.resource::<InputResource>();
+    assert_eq!(
+        input.action_maps.active_scheme.as_deref(),
+        Some("KeyboardMouse")
+    );
+    let player = input
+        .action_maps
+        .maps
+        .get("Player")
+        .expect("Player action map loaded");
+    assert!(
+        player.actions.contains_key("Move"),
+        "Player/Move action loaded"
+    );
+    assert!(
+        player.actions.contains_key("Click"),
+        "Player/Click action loaded"
+    );
+}
+
+#[test]
+fn enter_without_settings_dir_keeps_default_layers() {
+    use acacia_ecs::tags::LayerNames;
+
+    // No settings/project/ at all: play still starts and the world keeps the
+    // default layer names (the hydration call is a no-op for a missing dir).
+    let project = tempfile::tempdir().unwrap();
+    let world = falling_body_world(10.0);
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+
+    let world = &backend.session.as_ref().unwrap().app.world;
+    let names = world.resource::<LayerNames>();
+    assert_eq!(names.get(0), Some("Default"));
+    assert_eq!(names.get(1), None);
+}

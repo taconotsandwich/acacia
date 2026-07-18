@@ -1,0 +1,244 @@
+/// `PreRender`: build (or rebuild on format change) [`VfxRenderResources`].
+/// Silent no-op without a `GpuDevice`. Runs before the view-uniform and
+/// instance-upload prep systems (which depend on these resources) and before
+/// the `Render` phase that executes the billboard pass.
+pub fn prepare_vfx_render_resources_system(world: &mut World) {
+    let (color_format, depth_format, sample_count) = target_formats(world);
+
+    if let Some(existing) = world.get_resource::<VfxRenderResources>() {
+        if existing.matches(color_format, depth_format, sample_count) {
+            return;
+        }
+    }
+    if world.get_resource::<GpuDevice>().is_none() {
+        return;
+    }
+    let resources = {
+        let gpu = world.get_resource::<GpuDevice>().unwrap();
+        VfxRenderResources::new(gpu, color_format, depth_format, sample_count)
+    };
+    world.insert_resource(resources);
+}
+
+/// `PreRender`: pick the active 3D camera and write the view uniform.
+/// Creates [`VfxViewBuffer`] lazily once [`VfxRenderResources`] exists. Runs
+/// in `PreRender` (after `Update`-phase simulation) so the per-frame stretch
+/// factor reflects this frame's live particle state.
+pub fn prepare_vfx_view_uniform_system(world: &mut World) {
+    if world.get_resource::<VfxViewBuffer>().is_none() {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return;
+        };
+        let Some(resources) = world.get_resource::<VfxRenderResources>() else {
+            return;
+        };
+        let buffer = VfxViewBuffer::new(gpu, &resources.view_bgl);
+        world.insert_resource(buffer);
+    }
+
+    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        return;
+    };
+    let Some(view) = world.get_resource::<VfxViewBuffer>() else {
+        return;
+    };
+
+    if let Some((camera, transform)) = active_camera(world) {
+        let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
+        gpu.queue()
+            .write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    #[cfg(feature = "particles2d")]
+    {
+        if let Some((camera, camera_pos)) = active_camera_2d(world) {
+            let screen = world
+                .get_resource::<ScreenSize>()
+                .copied()
+                .unwrap_or_default();
+            let ppu = world
+                .get_resource::<PixelsPerUnit>()
+                .copied()
+                .unwrap_or_default();
+            let uniform = build_view_uniform_2d(
+                &camera,
+                camera_pos,
+                &screen,
+                &ppu,
+                max_active_stretch_2d(world),
+            );
+            gpu.queue()
+                .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+        }
+    }
+}
+
+/// `PreRender`: for every CPU 3D or 2D particle emitter that is playing/paused with
+/// live particles, build a (optionally sorted) instance list and upload it
+/// into that emitter's cached GPU buffer.
+///
+/// Runs in `PreRender`, after the `Update`-phase simulation systems, so the
+/// uploaded instance buffers reflect *this* frame's particle state (positions,
+/// counts) rather than the previous frame's — particles spawned this frame are
+/// visible the same frame instead of one frame late.
+///
+/// Sorting:
+/// * [`crate::effect::SortMode::PerParticle`] → back-to-front by camera
+///   distance (correct alpha blending).
+/// * `PerEmitter` / `None` → no per-particle reorder (emitter-vs-emitter
+///   ordering is a follow-up; particle insertion order is used).
+pub fn prepare_vfx_instances_system(world: &mut World) {
+    if world.get_resource::<VfxRenderResources>().is_none() {
+        return;
+    }
+    if world.get_resource::<GpuDevice>().is_none() {
+        return;
+    }
+
+    let camera_pos_3d = active_camera(world)
+        .map(|(_, xf)| camera_world_position(&xf))
+        .unwrap_or(Vec3::ZERO);
+    #[cfg(feature = "particles2d")]
+    let camera_pos_2d = active_camera_2d(world)
+        .map(|(_, pos)| camera2d_world_position(pos))
+        .unwrap_or(Vec3::ZERO);
+
+    let mut scratch = world
+        .remove_resource::<VfxInstancePrepScratch>()
+        .unwrap_or_default();
+    scratch.begin_frame();
+
+    // Collect the work first (immutable world borrow), then upload (needs the
+    // resources mutably + the queue). Two-phase to satisfy the borrow checker
+    // and keep the world reads cheap. The scratch resource keeps the upload
+    // lists and per-emitter instance vectors allocated across frames.
+    // Every CPU emitter that still exists this frame (any state). Used to drop
+    // cache entries for despawned / component-removed emitters so their GPU
+    // buffers don't leak.
+    // Emitters that produced instances this frame (the only ones that should
+    // be drawn). Everything cached but absent here gets its draw count zeroed.
+
+    let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+                continue;
+            };
+            if emitter.backend != ParticleBackend::Cpu {
+                continue;
+            }
+            let key = EmitterKey::three_d(entity);
+            // The emitter exists (it's a CPU emitter we track), so it must not
+            // be dropped from the cache even if it has nothing to draw.
+            scratch.existing.insert(key);
+            if emitter.state() == EmitterState::Stopped {
+                continue;
+            }
+            if emitter.particle_count() == 0 {
+                continue;
+            }
+
+            let effect = resolve_effect(world, emitter);
+            let grid = sheet_grid(&effect);
+            {
+                let upload = scratch.next_upload(key);
+                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
+                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                    sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                }
+
+                // Buffer capacity tracks the emitter's max_particles (its buffer
+                // capacity), so a single allocation serves the emitter's lifetime.
+                upload.max_particles = emitter
+                    .particles()
+                    .capacity()
+                    .max(emitter.max_particles)
+                    .max(upload.instances.len() as u32);
+            }
+            scratch.live.insert(key);
+        }
+    }
+
+    #[cfg(feature = "particles2d")]
+    {
+        let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+        for table in world.archetypes().tables_iter() {
+            if !table.has_component(emitter2d_tid) {
+                continue;
+            }
+            for &entity in table.entities() {
+                let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                    continue;
+                };
+                if emitter.backend != ParticleBackend::Cpu {
+                    continue;
+                }
+                let key = EmitterKey::two_d(entity);
+                scratch.existing.insert(key);
+                if emitter.state() == EmitterState::Stopped {
+                    continue;
+                }
+                if emitter.particle_count() == 0 {
+                    continue;
+                }
+
+                let effect = resolve_effect_2d(world, emitter);
+                let grid = sheet_grid(&effect);
+                {
+                    let upload = scratch.next_upload(key);
+                    instance::build_instances_into(
+                        emitter.particles(),
+                        grid,
+                        &mut upload.instances,
+                    );
+                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                    }
+
+                    upload.max_particles = emitter
+                        .particles()
+                        .capacity()
+                        .max(emitter.max_particles)
+                        .max(upload.instances.len() as u32);
+                }
+                scratch.live.insert(key);
+            }
+        }
+    }
+
+    // Upload phase: take the resources out, write buffers, reconcile stale
+    // draw counts, put them back. We must run even when `uploads` is empty:
+    // an emitter that just stopped or drained this frame leaves a non-zero
+    // cached count whose buffer the draw loop would otherwise replay forever
+    // (ghost particles). Skip only when there is genuinely nothing cached and
+    // nothing to upload.
+    let mut resources = world
+        .remove_resource::<VfxRenderResources>()
+        .expect("VfxRenderResources confirmed present above");
+    if scratch.active_uploads_empty() && resources.emitter_instances.is_empty() {
+        world.insert_resource(resources);
+        world.insert_resource(scratch);
+        return;
+    }
+    {
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .expect("GpuDevice confirmed present above");
+        let device = gpu.device();
+        let queue = gpu.queue();
+        for up in scratch.active_uploads() {
+            let entry = resources.ensure_emitter_buffer(device, up.key, up.max_particles);
+            queue.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances));
+            entry.count = up.instances.len() as u32;
+        }
+    }
+    // Zero draw counts for stopped/drained emitters and drop entries for
+    // emitters that no longer exist, so the draw loop only ever issues draws
+    // for buffers uploaded this frame.
+    resources.reconcile_draw_counts(&scratch.live, &scratch.existing);
+    world.insert_resource(resources);
+    world.insert_resource(scratch);
+}

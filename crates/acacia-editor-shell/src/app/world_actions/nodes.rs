@@ -21,7 +21,7 @@ pub(super) fn wire_world_node_actions(
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_node_preset({
         let host = Rc::clone(host);

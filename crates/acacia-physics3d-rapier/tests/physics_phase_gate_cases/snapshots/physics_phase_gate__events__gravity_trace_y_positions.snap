@@ -1,0 +1,14 @@
+---
+source: crates/acacia-physics3d-rapier/tests/physics_phase_gate_cases/events.rs
+assertion_line: 177
+expression: trace
+---
+[
+    100.0,
+    96.58,
+    86.34,
+    69.29,
+    45.43,
+    14.76,
+    -22.73,
+]

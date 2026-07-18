@@ -10,9 +10,9 @@ use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::sync_inspector_surfaces;
 
 pub(super) fn wire_reference_picker_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let bridge = window.global::<EditorBridge>();
+    let actions = window.global::<crate::EditorActions>();
 
-    bridge.on_reference_picker_opened({
+    actions.on_reference_picker_opened({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |kind, asset_kind| {
@@ -29,7 +29,7 @@ pub(super) fn wire_reference_picker_actions(window: &MainWindow, host: &Rc<RefCe
         }
     });
 
-    bridge.on_reference_filter_changed({
+    actions.on_reference_filter_changed({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |value| {
@@ -42,7 +42,7 @@ pub(super) fn wire_reference_picker_actions(window: &MainWindow, host: &Rc<RefCe
         }
     });
 
-    bridge.on_reference_toggle_folder({
+    actions.on_reference_toggle_folder({
         let host = Rc::clone(host);
         let weak = window.as_weak();
         move |path| {

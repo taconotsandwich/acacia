@@ -1,0 +1,324 @@
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+using Acacia.SourceGenerator;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public partial class SourceGeneratorTests
+{
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_RegistersSealedRuntimeScriptsByWorldName()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public sealed class Player : AcaciaScript, IUpdate
+                {
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRuntimeNameTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult registration = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptRegistration.g.cs");
+        GeneratedSourceResult factory = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptFactory.g.cs");
+
+        string registrationSource = registration.SourceText.ToString();
+        string factorySource = factory.SourceText.ToString();
+
+        Assert.Contains("ScriptRuntime.RegisterManagedScriptFactory<global::MyGame.Player>", registrationSource);
+        Assert.Contains(", \"MyGame.Player\",", registrationSource);
+        Assert.DoesNotContain(", \"Player\",", registrationSource);
+        Assert.Contains("case \"MyGame.Player\":", factorySource);
+        Assert.DoesNotContain("case \"Player\":", factorySource);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_RequireComponent_UsesNativeDescriptorKeysForRenamedWrappers()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [RequireComponent(typeof(ParticleSystem3D))]
+                [RequireComponent(typeof(NavMeshAgent3D))]
+                [RequireComponent(typeof(NavMeshSurface3D))]
+                [RequireComponent(typeof(NavMeshObstacle3D))]
+                [RequireComponent(typeof(BoxCollider3D))]
+                [RequireComponent(typeof(CircleCollider2D))]
+                [RequireComponent(typeof(SkinnedMeshRenderer3D))]
+                [RequireComponent(typeof(Decal3D))]
+                [RequireComponent(typeof(ParticleSystem2D))]
+                [RequireComponent(typeof(ParticleSystemRenderer3D))]
+                public sealed partial class RequiresNativeWrappers : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        Assert.Contains("acacia.particles3d.ParticleSystem3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshAgent", source);
+        Assert.Contains("acacia.navigation3d.NavMeshSurface", source);
+        Assert.Contains("acacia.navigation3d.NavMeshObstacle", source);
+        Assert.Contains("acacia.physics3d.Collider3D", source);
+        Assert.Contains("acacia.physics2d.Collider2D", source);
+        Assert.Contains("acacia.render3d.SkinnedMeshRenderer3D", source);
+        Assert.Contains("acacia.render3d.Decal3D", source);
+        Assert.Contains("acacia.particles2d.ParticleSystem2D", source);
+        Assert.DoesNotContain("acacia.render3d.ParticleSystem3D", source);
+        Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);
+        Assert.DoesNotContain("acacia.component.BoxCollider3D", source);
+        Assert.DoesNotContain("acacia.component.CircleCollider2D", source);
+        Assert.DoesNotContain("acacia.component.SkinnedMeshRenderer3D", source);
+        Assert.DoesNotContain("acacia.component.Decal3D", source);
+        Assert.DoesNotContain("acacia.component.ParticleSystem2D", source);
+    }
+
+    [Fact]
+    public void RequireComponent_CustomNamesMatchingInternalDescriptors_AreNotSpecialMapped()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public sealed class LocalTransform3D : Component {}
+                public sealed class LocalTransform2D : Component {}
+                public sealed class GlobalTransform3D : Component {}
+                public sealed class Layers : Component {}
+                public sealed class Parent : Component {}
+                public sealed class Children : Component {}
+                public sealed class Name : Component {}
+                public sealed class GameTag : Component {}
+                public sealed class Disabled : Component {}
+                public sealed class DisabledByParent : Component {}
+                public sealed class ParticleEmitter : Component {}
+                public sealed class ParticleEmitter2D : Component {}
+                public sealed class SpriteRenderer : Component {}
+                public sealed class Tilemap : Component {}
+                public sealed class ColliderProps : Component {}
+                public sealed class ColliderProps2D : Component {}
+                public sealed class NavMeshAgent : Component {}
+                public sealed class NavMeshSurface : Component {}
+                public sealed class NavMeshObstacle : Component {}
+
+                [RequireComponent(typeof(LocalTransform3D))]
+                [RequireComponent(typeof(LocalTransform2D))]
+                [RequireComponent(typeof(GlobalTransform3D))]
+                [RequireComponent(typeof(Layers))]
+                [RequireComponent(typeof(Parent))]
+                [RequireComponent(typeof(Children))]
+                [RequireComponent(typeof(Name))]
+                [RequireComponent(typeof(GameTag))]
+                [RequireComponent(typeof(Disabled))]
+                [RequireComponent(typeof(DisabledByParent))]
+                [RequireComponent(typeof(ParticleEmitter))]
+                [RequireComponent(typeof(ParticleEmitter2D))]
+                [RequireComponent(typeof(SpriteRenderer))]
+                [RequireComponent(typeof(Tilemap))]
+                [RequireComponent(typeof(ColliderProps))]
+                [RequireComponent(typeof(ColliderProps2D))]
+                [RequireComponent(typeof(NavMeshAgent))]
+                [RequireComponent(typeof(NavMeshSurface))]
+                [RequireComponent(typeof(NavMeshObstacle))]
+                public sealed partial class RequiresCustomNames : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentCustomNamesTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        string[] customNames =
+        {
+            "LocalTransform3D",
+            "LocalTransform2D",
+            "GlobalTransform3D",
+            "Layers",
+            "Parent",
+            "Children",
+            "Name",
+            "GameTag",
+            "Disabled",
+            "DisabledByParent",
+            "ParticleEmitter",
+            "ParticleEmitter2D",
+            "SpriteRenderer",
+            "Tilemap",
+            "ColliderProps",
+            "ColliderProps2D",
+            "NavMeshAgent",
+            "NavMeshSurface",
+            "NavMeshObstacle",
+        };
+
+        foreach (string name in customNames)
+            Assert.Contains($"acacia.component.{name}", source);
+
+        string[] removedMappings =
+        {
+            "acacia.core.GlobalTransform3D",
+            "acacia.core.Layers",
+            "acacia.core.Parent",
+            "acacia.core.Children",
+            "acacia.core.Name",
+            "acacia.core.GameTag",
+            "acacia.core.Disabled",
+            "acacia.core.DisabledByParent",
+            "acacia.render2d.Tilemap",
+            "acacia.physics3d.ColliderProps",
+            "acacia.physics2d.ColliderProps2D",
+        };
+
+        foreach (string mapping in removedMappings)
+            Assert.DoesNotContain(mapping, source);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            namespace MyGame
+            {
+                [Options]
+                public partial class GameOptions
+                {
+                    public float MasterVolume { get; set; } = 1.0f;
+                    public int QualityLevel { get; set; } = 2;
+                }
+
+                [System.Serializable]
+                public class PlayerStats
+                {
+                    public int Health { get; set; } = 100;
+                    public double Xp { get; set; }
+                }
+
+                public class PlayerSave
+                {
+                    public string CurrentLevel { get; set; } = "";
+                    public int[] UnlockedAchievements { get; set; } = System.Array.Empty<int>();
+                    public System.Collections.Generic.List<int> Scores { get; set; } = new();
+                    public PlayerStats Stats { get; set; } = new PlayerStats();
+                }
+
+                public static class Boot
+                {
+                    public static void Register()
+                    {
+                        SaveSystem.Register<PlayerSave>();
+                        SaveSystem.Write(0, new PlayerSave());
+                        _ = SaveSystem.Read<PlayerSave>(0);
+                        _ = SaveSystem.ReadOrDefault<PlayerSave>(0);
+                    }
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "PersistenceGeneratorTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
+        string source = generated.SourceText.ToString();
+
+        Assert.Contains("PersistenceRegistry.RegisterOptions<global::MyGame.GameOptions>", source);
+        Assert.Contains("PersistenceRegistry.RegisterSave<global::MyGame.PlayerSave>", source);
+        Assert.Contains("new PersistenceTypeSchema(", source);
+        Assert.Contains("PersistenceFieldKind.Float32", source);
+        Assert.Contains("\"master_volume\"", source);
+        Assert.Contains("\"unlocked_achievements\"", source);
+        Assert.Contains("\"scores\"", source);
+        Assert.Contains("value.MasterVolume", source);
+        Assert.Contains("value.Stats", source);
+        Assert.DoesNotContain("System.Reflection", source);
+        Assert.DoesNotContain("GetProperties", source);
+        Assert.DoesNotContain("GetFields", source);
+        Assert.DoesNotContain("GetProperty", source);
+        Assert.DoesNotContain("GetField", source);
+    }
+}

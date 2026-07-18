@@ -1,0 +1,246 @@
+use super::emit::emit_node;
+use super::*;
+
+pub fn compile_descriptor(
+    descriptor: &AnimationGraphDescriptor,
+) -> Result<CompiledAnimationGraph, DescriptorCompileError> {
+    if descriptor.nodes.is_empty() {
+        return Err(DescriptorCompileError::EmptyGraph);
+    }
+    if descriptor.output.0 == 0 {
+        return Err(DescriptorCompileError::EmptyOutput);
+    }
+
+    let (parameter_layout, parameter_bindings) = build_parameter_layout(&descriptor.parameters)?;
+    let slots = build_slots(&descriptor.slots)?;
+    let node_by_id = build_node_map(&descriptor.nodes)?;
+    if !node_by_id.contains_key(&descriptor.output) {
+        return Err(DescriptorCompileError::UnknownNodeId(descriptor.output.0));
+    }
+
+    let sorted_ids = topological_sort(&descriptor.nodes, &node_by_id)?;
+    let mut slot_by_node: HashMap<AnimationNodeId, u8> = HashMap::new();
+    let mut node_index_by_id: HashMap<AnimationNodeId, u16> = HashMap::new();
+    let mut state_offset = 0u32;
+    let mut clip_references = Vec::new();
+    let mut nodes = Vec::with_capacity(sorted_ids.len() + 1);
+    let mut metadata = Vec::with_capacity(sorted_ids.len() + 1);
+
+    for node_id in sorted_ids {
+        let source = node_by_id[&node_id];
+        let out = slot_by_node.len() as u8;
+        let node_index = nodes.len() as u16;
+        slot_by_node.insert(node_id, out);
+        node_index_by_id.insert(node_id, node_index);
+
+        nodes.push(emit_node(
+            source,
+            out,
+            &slot_by_node,
+            &node_index_by_id,
+            &slots,
+            &parameter_bindings,
+            &mut state_offset,
+            &mut clip_references,
+        )?);
+        metadata.push(StateDebugInfo {
+            node_name: format!("{}_{}", source.kind_name(), source.id().0),
+            editor_position: [0.0, 0.0],
+            node_type: source.kind_name().to_string(),
+        });
+    }
+
+    let output_slot = *slot_by_node
+        .get(&descriptor.output)
+        .ok_or(DescriptorCompileError::UnknownNodeId(descriptor.output.0))?;
+    nodes.push(GraphNode::Output { input: output_slot });
+    metadata.push(StateDebugInfo {
+        node_name: "Output".to_string(),
+        editor_position: [0.0, 0.0],
+        node_type: "Output".to_string(),
+    });
+
+    Ok(CompiledAnimationGraph {
+        nodes,
+        parameter_layout,
+        clip_references,
+        max_concurrent_poses: slot_by_node.len() as u8,
+        state_size: state_offset,
+        state_metadata: metadata,
+    })
+}
+
+fn build_parameter_layout(
+    parameters: &[AnimationParameterDescriptor],
+) -> Result<
+    (
+        ParameterLayout,
+        HashMap<AnimationParameterId, ParameterBinding>,
+    ),
+    DescriptorCompileError,
+> {
+    let mut layout = ParameterLayout::default();
+    let mut bindings = HashMap::new();
+    let mut names = HashSet::new();
+
+    for parameter in parameters {
+        if parameter.id.0 == 0 || bindings.contains_key(&parameter.id) {
+            return Err(DescriptorCompileError::DuplicateParameterId(parameter.id.0));
+        }
+        if parameter.name.trim().is_empty() || !names.insert(parameter.name.clone()) {
+            return Err(DescriptorCompileError::DuplicateParameterName(
+                parameter.name.clone(),
+            ));
+        }
+
+        let binding = match parameter.default_value {
+            AnimationParameterDefault::Float(_) => {
+                let index = layout.float_names.len() as u16;
+                layout.float_names.insert(parameter.name.clone(), index);
+                ParameterBinding {
+                    kind: ParameterKind::Float,
+                    index,
+                }
+            }
+            AnimationParameterDefault::Bool(_) => {
+                let index = layout.bool_names.len() as u16;
+                layout.bool_names.insert(parameter.name.clone(), index);
+                ParameterBinding {
+                    kind: ParameterKind::Bool,
+                    index,
+                }
+            }
+            AnimationParameterDefault::Int(_) => {
+                let index = layout.int_names.len() as u16;
+                layout.int_names.insert(parameter.name.clone(), index);
+                ParameterBinding {
+                    kind: ParameterKind::Int,
+                    index,
+                }
+            }
+            AnimationParameterDefault::Trigger => {
+                let index = layout.trigger_names.len() as u16;
+                layout.trigger_names.insert(parameter.name.clone(), index);
+                ParameterBinding {
+                    kind: ParameterKind::Trigger,
+                    index,
+                }
+            }
+            AnimationParameterDefault::Vec3(_) => {
+                let index = layout.vec3_names.len() as u16;
+                layout.vec3_names.insert(parameter.name.clone(), index);
+                ParameterBinding {
+                    kind: ParameterKind::Vec3,
+                    index,
+                }
+            }
+        };
+        bindings.insert(parameter.id, binding);
+    }
+
+    Ok((layout, bindings))
+}
+
+fn build_slots(
+    slots: &[AnimationSlotDescriptor],
+) -> Result<HashMap<AnimationSlotId, String>, DescriptorCompileError> {
+    let mut ids = HashMap::new();
+    let mut names = HashSet::new();
+    for slot in slots {
+        if slot.id.0 == 0 || ids.contains_key(&slot.id) {
+            return Err(DescriptorCompileError::DuplicateSlotId(slot.id.0));
+        }
+        if slot.name.trim().is_empty() || !names.insert(slot.name.clone()) {
+            return Err(DescriptorCompileError::DuplicateSlotName(slot.name.clone()));
+        }
+        ids.insert(slot.id, slot.name.clone());
+    }
+    Ok(ids)
+}
+
+fn build_node_map(
+    nodes: &[AnimationNodeDescriptor],
+) -> Result<HashMap<AnimationNodeId, &AnimationNodeDescriptor>, DescriptorCompileError> {
+    let mut map = HashMap::new();
+    for node in nodes {
+        let id = node.id();
+        if id.0 == 0 || map.insert(id, node).is_some() {
+            return Err(DescriptorCompileError::DuplicateNodeId(id.0));
+        }
+    }
+    Ok(map)
+}
+
+fn topological_sort(
+    nodes: &[AnimationNodeDescriptor],
+    node_by_id: &HashMap<AnimationNodeId, &AnimationNodeDescriptor>,
+) -> Result<Vec<AnimationNodeId>, DescriptorCompileError> {
+    let mut dependency_count: HashMap<AnimationNodeId, usize> = HashMap::new();
+    let mut dependents: HashMap<AnimationNodeId, Vec<AnimationNodeId>> = HashMap::new();
+
+    for node in nodes {
+        let id = node.id();
+        let dependencies = node_dependencies(node);
+        for dep in &dependencies {
+            if !node_by_id.contains_key(dep) {
+                return Err(DescriptorCompileError::UnknownNodeId(dep.0));
+            }
+            dependents.entry(*dep).or_default().push(id);
+        }
+        dependency_count.insert(id, dependencies.len());
+    }
+
+    let mut ready: Vec<_> = dependency_count
+        .iter()
+        .filter_map(|(id, count)| (*count == 0).then_some(*id))
+        .collect();
+    ready.sort_by_key(|id| id.0);
+
+    let mut sorted = Vec::with_capacity(nodes.len());
+    while !ready.is_empty() {
+        let id = ready.remove(0);
+        sorted.push(id);
+        if let Some(children) = dependents.get(&id) {
+            for child in children {
+                let count = dependency_count
+                    .get_mut(child)
+                    .expect("known dependent node");
+                *count -= 1;
+                if *count == 0 {
+                    ready.push(*child);
+                    ready.sort_by_key(|id| id.0);
+                }
+            }
+        }
+    }
+
+    if sorted.len() != nodes.len() {
+        return Err(DescriptorCompileError::CycleDetected);
+    }
+    Ok(sorted)
+}
+
+fn node_dependencies(node: &AnimationNodeDescriptor) -> Vec<AnimationNodeId> {
+    match node {
+        AnimationNodeDescriptor::Clip { .. } | AnimationNodeDescriptor::MotionMatch { .. } => {
+            Vec::new()
+        }
+        AnimationNodeDescriptor::Blend { a, b, .. } => vec![*a, *b],
+        AnimationNodeDescriptor::BlendSpace1D { .. }
+        | AnimationNodeDescriptor::BlendSpace2D { .. } => Vec::new(),
+        AnimationNodeDescriptor::AdditiveBlend { base, additive, .. } => vec![*base, *additive],
+        AnimationNodeDescriptor::LayerBlend { base, overlay, .. } => vec![*base, *overlay],
+        AnimationNodeDescriptor::StateMachine { states, .. } => {
+            states.iter().map(|state| state.pose).collect()
+        }
+        AnimationNodeDescriptor::Select { branches, .. } => branches.clone(),
+        AnimationNodeDescriptor::Mirror { input, .. }
+        | AnimationNodeDescriptor::Inertialize { input, .. }
+        | AnimationNodeDescriptor::IKTwoBone { input, .. }
+        | AnimationNodeDescriptor::IKChain { input, .. }
+        | AnimationNodeDescriptor::LookAt { input, .. }
+        | AnimationNodeDescriptor::FootPlacement { input, .. }
+        | AnimationNodeDescriptor::FullBodyIK { input, .. } => vec![*input],
+        AnimationNodeDescriptor::MontageSlot { source, .. } => vec![*source],
+    }
+}

@@ -1,0 +1,467 @@
+use super::*;
+
+pub(super) fn emit_node(
+    node: &AnimationNodeDescriptor,
+    out: u8,
+    slot_by_node: &HashMap<AnimationNodeId, u8>,
+    node_index_by_id: &HashMap<AnimationNodeId, u16>,
+    slots: &HashMap<AnimationSlotId, String>,
+    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
+    state_offset: &mut u32,
+    clip_references: &mut Vec<AssetId>,
+) -> Result<GraphNode, DescriptorCompileError> {
+    match node {
+        AnimationNodeDescriptor::Clip {
+            clip_id,
+            speed_parameter,
+            ..
+        } => {
+            push_unique_asset(clip_references, *clip_id);
+            let cursor_offset = alloc_state(state_offset, 4);
+            Ok(GraphNode::SampleClip {
+                clip_id: *clip_id,
+                cursor_offset,
+                speed_param: speed_parameter
+                    .map(|id| resolve_parameter(parameters, id, ParameterKind::Float))
+                    .transpose()?,
+                out,
+            })
+        }
+        AnimationNodeDescriptor::Blend {
+            a,
+            b,
+            alpha_parameter,
+            ..
+        } => Ok(GraphNode::Blend {
+            a: node_slot(slot_by_node, *a)?,
+            b: node_slot(slot_by_node, *b)?,
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            out,
+        }),
+        AnimationNodeDescriptor::BlendSpace1D {
+            parameter, entries, ..
+        } => {
+            let mut compiled_entries = Vec::with_capacity(entries.len());
+            for entry in entries {
+                push_unique_asset(clip_references, entry.clip_id);
+                compiled_entries.push(BlendEntry1D {
+                    position: entry.position,
+                    clip_id: entry.clip_id,
+                    cursor_offset: alloc_state(state_offset, 4),
+                });
+            }
+            Ok(GraphNode::BlendSpace1D {
+                entries: compiled_entries,
+                param: resolve_parameter(parameters, *parameter, ParameterKind::Float)?,
+                sync: None,
+                out,
+            })
+        }
+        AnimationNodeDescriptor::BlendSpace2D {
+            x_parameter,
+            y_parameter,
+            entries,
+            ..
+        } => {
+            let mut compiled_entries = Vec::with_capacity(entries.len());
+            for entry in entries {
+                push_unique_asset(clip_references, entry.clip_id);
+                compiled_entries.push(BlendEntry2D {
+                    position: entry.position,
+                    clip_id: entry.clip_id,
+                    cursor_offset: alloc_state(state_offset, 4),
+                });
+            }
+            Ok(GraphNode::BlendSpace2D {
+                entries: compiled_entries,
+                param_x: resolve_parameter(parameters, *x_parameter, ParameterKind::Float)?,
+                param_y: resolve_parameter(parameters, *y_parameter, ParameterKind::Float)?,
+                sync: None,
+                out,
+            })
+        }
+        AnimationNodeDescriptor::AdditiveBlend {
+            base,
+            additive,
+            alpha_parameter,
+            ..
+        } => Ok(GraphNode::AdditiveBlend {
+            base: node_slot(slot_by_node, *base)?,
+            additive: node_slot(slot_by_node, *additive)?,
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            out,
+        }),
+        AnimationNodeDescriptor::LayerBlend {
+            base,
+            overlay,
+            mask,
+            alpha_parameter,
+            ..
+        } => Ok(GraphNode::LayerBlend {
+            base: node_slot(slot_by_node, *base)?,
+            overlay: node_slot(slot_by_node, *overlay)?,
+            mask: mask.clone(),
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            out,
+        }),
+        AnimationNodeDescriptor::StateMachine {
+            id,
+            states,
+            transitions,
+        } => {
+            let compiled_states = compile_states(*id, states, node_index_by_id)?;
+            let compiled_transitions =
+                compile_transitions(*id, transitions, &compiled_states, parameters)?;
+            Ok(GraphNode::StateMachine {
+                states: compiled_states,
+                transitions: compiled_transitions,
+                state_offset: alloc_state(state_offset, STATE_MACHINE_STATE_BYTES),
+                out,
+            })
+        }
+        AnimationNodeDescriptor::Select {
+            condition_parameter,
+            branches,
+            ..
+        } => Ok(GraphNode::Select {
+            condition_param: resolve_parameter(
+                parameters,
+                *condition_parameter,
+                ParameterKind::Int,
+            )?,
+            branches: branches
+                .iter()
+                .map(|branch| node_slot(slot_by_node, *branch))
+                .collect::<Result<_, _>>()?,
+            out,
+        }),
+        AnimationNodeDescriptor::Mirror {
+            input,
+            mirror_map_id,
+            ..
+        } => Ok(GraphNode::Mirror {
+            input: node_slot(slot_by_node, *input)?,
+            mirror_map_id: *mirror_map_id,
+            out,
+        }),
+        AnimationNodeDescriptor::Inertialize {
+            input, duration, ..
+        } => Ok(GraphNode::Inertialize {
+            input: node_slot(slot_by_node, *input)?,
+            duration: *duration,
+            state_offset: alloc_state(state_offset, 64),
+            out,
+        }),
+        AnimationNodeDescriptor::IKTwoBone { input, config, .. } => Ok(GraphNode::IKTwoBone {
+            input: node_slot(slot_by_node, *input)?,
+            config: TwoBoneIKConfig {
+                root_bone: config.root_bone,
+                mid_bone: config.mid_bone,
+                tip_bone: config.tip_bone,
+                target_param: resolve_parameter(
+                    parameters,
+                    config.target_parameter,
+                    ParameterKind::Vec3,
+                )?,
+                pole_param: resolve_parameter(
+                    parameters,
+                    config.pole_parameter,
+                    ParameterKind::Vec3,
+                )?,
+                blend_weight: resolve_parameter(
+                    parameters,
+                    config.weight_parameter,
+                    ParameterKind::Float,
+                )?,
+            },
+            out,
+        }),
+        AnimationNodeDescriptor::IKChain { input, config, .. } => Ok(GraphNode::IKChain {
+            input: node_slot(slot_by_node, *input)?,
+            config: ChainIKConfig {
+                bone_chain: config.bone_chain.clone(),
+                target_param: resolve_parameter(
+                    parameters,
+                    config.target_parameter,
+                    ParameterKind::Vec3,
+                )?,
+                pole_param: config
+                    .pole_parameter
+                    .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                    .transpose()?,
+                blend_weight: resolve_parameter(
+                    parameters,
+                    config.weight_parameter,
+                    ParameterKind::Float,
+                )?,
+                max_iterations: config.max_iterations,
+                convergence_threshold: config.convergence_threshold,
+                solver: config.solver,
+            },
+            out,
+        }),
+        AnimationNodeDescriptor::LookAt { input, config, .. } => Ok(GraphNode::LookAt {
+            input: node_slot(slot_by_node, *input)?,
+            config: LookAtConfig {
+                bone_chain: config.bone_chain.clone(),
+                chain_weights: config.chain_weights.clone(),
+                target_param: resolve_parameter(
+                    parameters,
+                    config.target_parameter,
+                    ParameterKind::Vec3,
+                )?,
+                clamp_horizontal: config.clamp_horizontal,
+                clamp_vertical: config.clamp_vertical,
+                speed: config.speed,
+            },
+            out,
+        }),
+        AnimationNodeDescriptor::FootPlacement { input, config, .. } => {
+            Ok(GraphNode::FootPlacement {
+                input: node_slot(slot_by_node, *input)?,
+                config: config.clone(),
+                state_offset: alloc_state(state_offset, 32),
+                out,
+            })
+        }
+        AnimationNodeDescriptor::FullBodyIK {
+            input,
+            effectors,
+            bone_settings,
+            solver,
+            ..
+        } => Ok(GraphNode::FullBodyIK {
+            input: node_slot(slot_by_node, *input)?,
+            config: FullBodyIKConfig {
+                effectors: effectors
+                    .iter()
+                    .map(|effector| {
+                        Ok(FBIKEffector {
+                            bone_index: effector.bone_index,
+                            target_position_param: resolve_parameter(
+                                parameters,
+                                effector.target_position_parameter,
+                                ParameterKind::Vec3,
+                            )?,
+                            target_rotation_param: resolve_parameter(
+                                parameters,
+                                effector.target_rotation_parameter,
+                                ParameterKind::Vec3,
+                            )?,
+                            position_alpha: effector.position_alpha,
+                            rotation_alpha: effector.rotation_alpha,
+                            strength: effector.strength,
+                            chain_depth: effector.chain_depth,
+                        })
+                    })
+                    .collect::<Result<_, DescriptorCompileError>>()?,
+                bone_settings: bone_settings.clone(),
+                solver: solver.clone(),
+            },
+            out,
+        }),
+        AnimationNodeDescriptor::MotionMatch {
+            database_id,
+            config,
+            ..
+        } => Ok(GraphNode::MotionMatch {
+            db_id: *database_id,
+            config: config.clone(),
+            state_offset: alloc_state(state_offset, 16),
+            out,
+        }),
+        AnimationNodeDescriptor::MontageSlot {
+            slot, source, mask, ..
+        } => Ok(GraphNode::MontageSlot {
+            slot_name: slots
+                .get(slot)
+                .ok_or(DescriptorCompileError::UnknownSlotId(slot.0))?
+                .clone(),
+            source: node_slot(slot_by_node, *source)?,
+            out,
+            mask: mask.clone(),
+        }),
+    }
+}
+
+fn compile_states(
+    node_id: AnimationNodeId,
+    states: &[AnimationStateDescriptor],
+    node_index_by_id: &HashMap<AnimationNodeId, u16>,
+) -> Result<Vec<State>, DescriptorCompileError> {
+    if states.is_empty() {
+        return Err(DescriptorCompileError::InvalidNodeInput {
+            node: node_id.0,
+            reason: "state machine requires at least one state".to_string(),
+        });
+    }
+
+    let mut names = HashSet::new();
+    states
+        .iter()
+        .map(|state| {
+            if state.name.trim().is_empty() || !names.insert(state.name.clone()) {
+                return Err(DescriptorCompileError::InvalidState {
+                    node: node_id.0,
+                    state: state.name.clone(),
+                });
+            }
+            let index = *node_index_by_id
+                .get(&state.pose)
+                .ok_or(DescriptorCompileError::UnknownNodeId(state.pose.0))?;
+            Ok(State {
+                name: state.name.clone(),
+                sub_graph_range: index..index + 1,
+                tags: state.tags.clone(),
+            })
+        })
+        .collect()
+}
+
+fn compile_transitions(
+    node_id: AnimationNodeId,
+    transitions: &[AnimationTransitionDescriptor],
+    states: &[State],
+    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
+) -> Result<Vec<Transition>, DescriptorCompileError> {
+    transitions
+        .iter()
+        .map(|transition| {
+            let target = state_index(states, &transition.target).ok_or_else(|| {
+                DescriptorCompileError::InvalidState {
+                    node: node_id.0,
+                    state: transition.target.clone(),
+                }
+            })?;
+            let source = match &transition.source {
+                AnimationTransitionSourceDescriptor::Any => TransitionSource::Any,
+                AnimationTransitionSourceDescriptor::State(name) => {
+                    TransitionSource::State(state_index(states, name).ok_or_else(|| {
+                        DescriptorCompileError::InvalidState {
+                            node: node_id.0,
+                            state: name.clone(),
+                        }
+                    })?)
+                }
+            };
+            Ok(Transition {
+                source,
+                target,
+                condition: compile_condition(&transition.condition, parameters)?,
+                duration: transition.duration,
+                priority: transition.priority,
+                interruptible: transition.interruptible,
+            })
+        })
+        .collect()
+}
+
+fn state_index(states: &[State], name: &str) -> Option<u16> {
+    states
+        .iter()
+        .position(|state| state.name == name)
+        .map(|index| index as u16)
+}
+
+fn compile_condition(
+    condition: &AnimationConditionDescriptor,
+    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
+) -> Result<TransitionCondition, DescriptorCompileError> {
+    Ok(match condition {
+        AnimationConditionDescriptor::Bool {
+            parameter,
+            expected,
+        } => TransitionCondition::BoolParam {
+            index: resolve_parameter(parameters, *parameter, ParameterKind::Bool)?,
+            expected: *expected,
+        },
+        AnimationConditionDescriptor::Float {
+            parameter,
+            op,
+            threshold,
+        } => TransitionCondition::FloatCompare {
+            index: resolve_parameter(parameters, *parameter, ParameterKind::Float)?,
+            op: compile_compare_op(*op),
+            threshold: *threshold,
+        },
+        AnimationConditionDescriptor::Int {
+            parameter,
+            op,
+            threshold,
+        } => TransitionCondition::IntCompare {
+            index: resolve_parameter(parameters, *parameter, ParameterKind::Int)?,
+            op: compile_compare_op(*op),
+            threshold: *threshold,
+        },
+        AnimationConditionDescriptor::Trigger { parameter } => TransitionCondition::Trigger {
+            index: resolve_parameter(parameters, *parameter, ParameterKind::Trigger)?,
+        },
+        AnimationConditionDescriptor::ClipEnded => TransitionCondition::ClipEnded,
+        AnimationConditionDescriptor::And(children) => TransitionCondition::And(
+            children
+                .iter()
+                .map(|child| compile_condition(child, parameters))
+                .collect::<Result<_, _>>()?,
+        ),
+        AnimationConditionDescriptor::Or(children) => TransitionCondition::Or(
+            children
+                .iter()
+                .map(|child| compile_condition(child, parameters))
+                .collect::<Result<_, _>>()?,
+        ),
+        AnimationConditionDescriptor::Not(child) => {
+            TransitionCondition::Not(Box::new(compile_condition(child, parameters)?))
+        }
+    })
+}
+
+fn compile_compare_op(op: AnimationCompareOp) -> CompareOp {
+    match op {
+        AnimationCompareOp::Greater => CompareOp::Greater,
+        AnimationCompareOp::Less => CompareOp::Less,
+        AnimationCompareOp::GreaterOrEqual => CompareOp::GreaterEqual,
+        AnimationCompareOp::LessOrEqual => CompareOp::LessEqual,
+        AnimationCompareOp::Equal => CompareOp::Equal,
+        AnimationCompareOp::NotEqual => CompareOp::NotEqual,
+    }
+}
+
+fn resolve_parameter(
+    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
+    id: AnimationParameterId,
+    expected: ParameterKind,
+) -> Result<u16, DescriptorCompileError> {
+    let binding = parameters
+        .get(&id)
+        .ok_or(DescriptorCompileError::UnknownParameterId(id.0))?;
+    if binding.kind != expected {
+        return Err(DescriptorCompileError::ParameterKindMismatch {
+            id: id.0,
+            expected,
+            actual: binding.kind,
+        });
+    }
+    Ok(binding.index)
+}
+
+fn node_slot(
+    slots: &HashMap<AnimationNodeId, u8>,
+    id: AnimationNodeId,
+) -> Result<u8, DescriptorCompileError> {
+    slots
+        .get(&id)
+        .copied()
+        .ok_or(DescriptorCompileError::UnknownNodeId(id.0))
+}
+
+fn alloc_state(state_offset: &mut u32, size: u32) -> u32 {
+    let offset = *state_offset;
+    *state_offset += size;
+    offset
+}
+
+fn push_unique_asset(assets: &mut Vec<AssetId>, asset: AssetId) {
+    if !assets.contains(&asset) {
+        assets.push(asset);
+    }
+}

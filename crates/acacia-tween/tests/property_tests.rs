@@ -305,7 +305,10 @@ fn registry_round_trip() {
     assert_eq!(colors, vec![(tint_tid, 0u32, "Tint.color")]);
 
     // Last-write-wins for duplicate (type, offset).
-    reg.register_float(health_tid, 0, "Health.value.v2");
-    assert_eq!(reg.get_float_name(health_tid, 0), Some("Health.value.v2"));
+    reg.register_float(health_tid, 0, "Health.value.updated");
+    assert_eq!(
+        reg.get_float_name(health_tid, 0),
+        Some("Health.value.updated")
+    );
     assert_eq!(reg.float_bindings().count(), 1);
 }

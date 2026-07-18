@@ -269,27 +269,6 @@ fn full_editor_profile_expands_all_optional_catalog_packages() {
 }
 
 #[test]
-fn bundled_template_presets_are_the_3d_and_2d_profiles_in_order() {
-    let presets = bundled_template_presets().unwrap();
-    let ids = presets
-        .iter()
-        .map(|preset| preset.id.as_str())
-        .collect::<Vec<_>>();
-    let labels = presets
-        .iter()
-        .map(|preset| preset.label.as_str())
-        .collect::<Vec<_>>();
-
-    assert_eq!(ids, ["3d", "2d", "core"]);
-    assert_eq!(labels, ["Default (3D)", "2D", "Core"]);
-}
-
-#[test]
-fn default_template_id_is_the_3d_profile() {
-    assert_eq!(default_template_id().unwrap(), "3d");
-}
-
-#[test]
 fn editor_package_build_manifest_reports_missing_packages() {
     let full = resolve_engine_packages(["acacia-render3d"]).unwrap();
     let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
@@ -300,6 +279,38 @@ fn editor_package_build_manifest_reports_missing_packages() {
         manifest.missing_packages(&full),
         vec!["acacia-render".to_string(), "acacia-render3d".to_string()]
     );
+}
+
+#[test]
+fn editor_package_build_manifest_parser_accepts_only_v1() {
+    let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+    let manifest = EditorPackageBuildManifest::new("core", &core);
+    let text = serde_json::to_string(&manifest).unwrap();
+    assert_eq!(
+        parse_editor_package_build_manifest_v1(&text).unwrap(),
+        manifest
+    );
+
+    let mut unsupported = serde_json::to_value(&manifest).unwrap();
+    unsupported["schema"] = serde_json::json!(99);
+    assert!(matches!(
+        parse_editor_package_build_manifest_v1(&unsupported.to_string()),
+        Err(EditorPackageBuildManifestV1ParseError::UnsupportedSchema { actual: 99 })
+    ));
+
+    let mut missing = serde_json::to_value(&manifest).unwrap();
+    missing.as_object_mut().unwrap().remove("schema");
+    assert!(matches!(
+        parse_editor_package_build_manifest_v1(&missing.to_string()),
+        Err(EditorPackageBuildManifestV1ParseError::InvalidJson(_))
+    ));
+
+    let mut inexact = serde_json::to_value(&manifest).unwrap();
+    inexact["unexpected"] = serde_json::json!(true);
+    assert!(matches!(
+        parse_editor_package_build_manifest_v1(&inexact.to_string()),
+        Err(EditorPackageBuildManifestV1ParseError::InvalidJson(_))
+    ));
 }
 
 #[test]
@@ -365,6 +376,7 @@ fn feature_sync_module_delegates_to_focused_submodules() {
     let feature_sync_src = include_str!("feature_sync.rs");
     let cargo_manifest_src = include_str!("feature_sync/cargo_manifest.rs");
     let contracts_src = include_str!("feature_sync/contracts.rs");
+    let profile_contracts_src = include_str!("feature_sync/contracts/profiles.rs");
     let editor_build_plan_src = include_str!("editor_build_plan.rs");
 
     for module in ["mod cargo_manifest;", "mod contracts;"] {
@@ -388,8 +400,12 @@ fn feature_sync_module_delegates_to_focused_submodules() {
         "contract reports must not live in feature_sync"
     );
     assert!(
-        contracts_src.contains("fn managed_define_contract_report"),
-        "contracts module must own the managed-define contract report"
+        contracts_src.contains("mod profiles;"),
+        "contracts must register its focused profile contracts"
+    );
+    assert!(
+        profile_contracts_src.contains("fn managed_define_contract_report"),
+        "profile contracts must own the managed-define report"
     );
 
     assert!(

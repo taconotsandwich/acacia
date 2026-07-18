@@ -1,12 +1,9 @@
 //! Optional 2D lighting for Acacia games.
 //!
-//! Phase 1 — components, node descriptors, and plugin scaffold.
-//! Phase 2 — GPU light buffer, per-frame upload, and fullscreen render pass.
-//! Phase 3 — sprite normal-map MRT; directional lights sample per-pixel normals.
-//! Phase 4 — point light CPU culling (via [`Light2DViewport`]) and per-pixel
-//!            point-light shading with distance attenuation and falloff.
-//! Phase 5 — shadow casting from `ShadowCaster2D` polygons via a 1D-per-light
-//!            shadow map generated in a compute pass.
+//! The lighting pipeline provides component descriptors, per-frame GPU light
+//! upload, sprite normal-map rendering, viewport-culling for point lights, and
+//! fullscreen shading with distance attenuation and falloff. `ShadowCaster2D`
+//! polygons feed a compute-generated 1D shadow map for each shadowed light.
 //!
 //! Components:
 //! - [`PointLight2D`] — point emitter with radius and falloff.
@@ -14,7 +11,7 @@
 //! - [`AmbientLight2D`] — constant background light (per-entity component).
 //! - [`ShadowCaster2D`] — closed polygon occluder in local space.
 //! - [`Light2DActive`] — marker resource signalling to the sprite renderer that
-//!   the light2d pass is installed (used in Phase 3 to enable normal-map MRT).
+//!   the light2d pass is installed so it can enable normal-map MRT.
 //! - [`Light2DViewport`] — per-frame camera viewport data written by the sprite
 //!   layer; used for point-light CPU culling and GPU world-pos reconstruction.
 //!
@@ -53,8 +50,8 @@ use acacia_render::{RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.
 ///
-/// Inserts [`Light2DActive`] into the world so downstream systems (the sprite
-/// render feature in Phase 3) can detect that the lighting pass is active.
+/// Inserts [`Light2DActive`] into the world so downstream systems such as the
+/// sprite render feature can detect that the lighting pass is active.
 ///
 /// Mirror of [`acacia_light::LightPlugin`] for the 2D subsystem.
 pub struct Light2DPlugin;

@@ -5,19 +5,25 @@ pub(crate) use acacia_api_desc::FieldType;
 use acacia_api_desc::{ComponentDescriptor, DescriptorValue};
 #[cfg(test)]
 use acacia_node::script_table_enabled;
+use acacia_node::NodeFile;
 #[cfg(test)]
 use acacia_node::Transform2DData;
 #[cfg(test)]
 use acacia_node::SCRIPT_METADATA_TABLE;
 #[cfg(test)]
 use acacia_node::{NodeError, NodeInstanceResolver};
-use acacia_node::{NodeFile, NODE_FILE_FORMAT_V1};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
 use std::collections::{HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = 256;
 const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+
+/// The node-file `format_version` the editor writes. v1 is the strict authored
+/// format where each node's `dimension` key is authoritative (see
+/// `V1 node-dimensionality invariant`). Mirrors `acacia_node::load`'s
+/// `MAX_FORMAT_VERSION`.
+const NODE_FILE_FORMAT_VERSION: u32 = 1;
 
 #[path = "state/asset_model.rs"]
 mod asset_model;

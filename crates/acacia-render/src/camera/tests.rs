@@ -1,0 +1,216 @@
+use super::*;
+
+fn default_camera() -> Camera3D {
+    Camera3D {
+        projection: Projection::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 0.1,
+            far: 100.0,
+        },
+        ..Default::default()
+    }
+}
+
+fn identity_transform() -> GlobalTransform3D {
+    GlobalTransform3D::identity()
+}
+
+#[test]
+fn viewport_aspect_tracks_target_size() {
+    let full = CameraViewport::FULL;
+    assert!((full.aspect(1920, 1080) - 1920.0 / 1080.0).abs() < 1.0e-3);
+    assert!((full.aspect(800, 600) - 800.0 / 600.0).abs() < 1.0e-3);
+    let half = CameraViewport {
+        x: 0.5,
+        y: 0.0,
+        width: 0.5,
+        height: 1.0,
+    };
+    assert!((half.aspect(1000, 1000) - 0.5).abs() < 1.0e-2);
+}
+
+#[test]
+fn perspective_projection_matrix_is_finite() {
+    let cam = default_camera();
+    let proj = cam.projection_matrix();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(proj.col(i)[j].is_finite());
+        }
+    }
+}
+
+#[test]
+fn orthographic_projection_matrix_is_finite() {
+    let cam = Camera3D {
+        projection: Projection::Orthographic {
+            left: -10.0,
+            right: 10.0,
+            bottom: -10.0,
+            top: 10.0,
+            near: 0.1,
+            far: 100.0,
+        },
+        ..Default::default()
+    };
+    let proj = cam.projection_matrix();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(proj.col(i)[j].is_finite());
+        }
+    }
+}
+
+#[test]
+fn view_matrix_at_origin_looking_pos_z() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let view = cam.view_matrix(&transform);
+    // At identity the camera looks along +Z (the node-forward convention).
+    let expected = Mat4::look_at_rh(Vec3::ZERO, Vec3::Z, Vec3::Y);
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(
+                (view.col(i)[j] - expected.col(i)[j]).abs() < 1e-5,
+                "view[{i}][{j}] = {} != {}",
+                view.col(i)[j],
+                expected.col(i)[j]
+            );
+        }
+    }
+}
+
+#[test]
+fn near_far_accessors() {
+    let cam = default_camera();
+    assert_eq!(cam.near(), 0.1);
+    assert_eq!(cam.far(), 100.0);
+}
+
+#[test]
+fn frustum_contains_sphere_inside() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let frustum = cam.frustum(&transform);
+    // Sphere at +5 Z (in front of the camera) should be visible
+    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, 5.0), 1.0));
+}
+
+#[test]
+fn frustum_rejects_sphere_behind() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let frustum = cam.frustum(&transform);
+    // Sphere behind the camera at -100 Z should be rejected
+    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -100.0), 1.0));
+}
+
+#[test]
+fn frustum_rejects_sphere_far_left() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let frustum = cam.frustum(&transform);
+    // Sphere far to the left
+    assert!(!frustum.contains_sphere(Vec3::new(-1000.0, 0.0, -5.0), 1.0));
+}
+
+#[test]
+fn frustum_contains_sphere_on_edge() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let frustum = cam.frustum(&transform);
+    // Sphere exactly on the near plane (conservative: should include)
+    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, -0.1), 0.5));
+}
+
+#[test]
+fn frustum_rejects_sphere_beyond_far() {
+    let cam = default_camera();
+    let transform = identity_transform();
+    let frustum = cam.frustum(&transform);
+    // Sphere beyond far plane
+    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -200.0), 1.0));
+}
+
+#[test]
+fn projection_matches_glam_reference() {
+    let fov_y = std::f32::consts::FRAC_PI_4;
+    let aspect = 16.0 / 9.0;
+    let near = 0.1;
+    let far = 500.0;
+    let cam = Camera3D {
+        projection: Projection::Perspective {
+            fov_y,
+            aspect,
+            near,
+            far,
+        },
+        ..Default::default()
+    };
+    let expected = Mat4::perspective_rh(fov_y, aspect, near, far);
+    let got = cam.projection_matrix();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(
+                (got.col(i)[j] - expected.col(i)[j]).abs() < 1e-6,
+                "proj[{i}][{j}] mismatch"
+            );
+        }
+    }
+}
+
+#[test]
+fn default_camera_output_metadata_is_full_target() {
+    let cam = Camera3D::default();
+    assert_eq!(cam.clear_mode, CameraClearMode::Skybox);
+    assert_eq!(cam.clear_color, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(cam.viewport, CameraViewport::FULL);
+    assert_eq!(cam.culling_mask, u32::MAX);
+    assert_eq!(cam.target_texture, 0);
+    assert_eq!(cam.render_type, CameraRenderType::Base);
+}
+
+#[test]
+fn viewport_converts_to_pixel_rect() {
+    let viewport = CameraViewport {
+        x: 0.25,
+        y: 0.5,
+        width: 0.5,
+        height: 0.25,
+    };
+    assert_eq!(
+        viewport.pixel_rect(1920, 1080),
+        CameraViewportPixels {
+            x: 480,
+            y: 540,
+            width: 960,
+            height: 270,
+        }
+    );
+}
+
+#[test]
+fn viewport_sanitizes_invalid_values_to_full_target() {
+    let viewport = CameraViewport {
+        x: f32::NAN,
+        y: 0.0,
+        width: 0.5,
+        height: 0.5,
+    };
+    assert_eq!(viewport.sanitized(), CameraViewport::FULL);
+}
+
+#[test]
+fn current_camera_output_state_tracks_skybox_clear() {
+    let output = CurrentRenderCameraOutput {
+        clear_mode: CameraClearMode::Skybox,
+        clears_color: true,
+        clears_depth: true,
+        draws_skybox: true,
+    };
+    assert_eq!(output.clear_mode, CameraClearMode::Skybox);
+    assert!(output.clears_color);
+    assert!(output.clears_depth);
+    assert!(output.draws_skybox);
+}

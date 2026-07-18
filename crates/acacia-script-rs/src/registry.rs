@@ -21,7 +21,7 @@
 //!   the error names *both* claimants ([`RegistryError::DuplicateScript`]).
 //! - Rust-vs-C# collisions cannot be seen from here (this crate must not depend
 //!   on the managed store), so registration takes an optional [`ForeignClaims`]
-//!   seam the boot wiring (commit 8) fills with the managed store's names; a
+//!   seam the boot wiring fills with the managed store's names; a
 //!   collision names both claimants and both languages
 //!   ([`RegistryError::ForeignCollision`]).
 
@@ -32,14 +32,18 @@ use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use crate::abi::{
     AccessList, CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
-    FieldMeta, ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
+    FieldMeta, ScriptManifest, ScriptRecord, SCRIPT_ABI_V1,
 };
-use crate::identity::{ScriptName, ScriptNameError};
+use crate::identity::ScriptName;
 use crate::mask::Callback;
+
+mod error;
+
+pub use error::RegistryError;
 
 /// One authored `#[field]`'s host-side metadata: the safe mirror of a
 /// [`FieldMeta`]. The editor's native behaviour manifest is built from these
-/// (Wave S commit 10), so each carries the field's authored key and its
+/// so each carries the field's authored key and its
 /// validated [`FieldKind`].
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ScriptFieldInfo {
@@ -64,7 +68,7 @@ pub struct ForeignClaim {
 /// by another language's store.
 ///
 /// The registry cannot see the managed (C#) table - it must not depend on
-/// `acacia-scripting-ffi` - so the boot wiring (commit 8) passes an
+/// `acacia-scripting-ffi` - so the boot wiring passes an
 /// implementation that answers "is this id already claimed, and by whom?". Any
 /// `Fn(ScriptTypeId) -> Option<ForeignClaim>` is a valid seam (blanket impl), or
 /// use the ready-made [`ForeignClaimTable`].
@@ -238,7 +242,7 @@ impl ScriptTypeEntry {
     }
 
     /// Whether the script declares no access on any axis (an *exclusive*
-    /// script). Used by the scheduler in commit 11.
+    /// script). Used by the scheduler to select exclusive execution.
     pub fn is_exclusive(&self) -> bool {
         self.component_reads.is_empty()
             && self.component_writes.is_empty()
@@ -256,7 +260,7 @@ impl ScriptTypeEntry {
     /// mapped to the real engine ids ([`ComponentTypeId`]s and resource
     /// [`TypeId`](std::any::TypeId)s), plus the implicit `&mut self` write of its
     /// own column. Built at wiring by [`crate::access::resolve_script_access`] and
-    /// consumed by the parallel runner (commit 12) for conflict detection.
+    /// consumed by the parallel runner for conflict detection.
     ///
     /// `None` for an *exclusive* script ([`Self::is_exclusive`]): a script with no
     /// declared access is run alone, so no `Access` is built for it. Also `None`
@@ -305,7 +309,7 @@ impl NativeScriptRegistry {
 
     /// Register every script declared in `manifest`.
     ///
-    /// `foreign` is the optional cross-language collision seam (commit 8 passes
+    /// `foreign` is the optional cross-language collision seam (boot wiring passes
     /// the managed store's claimed names). Validation is all-or-nothing: on any
     /// error the registry is left exactly as it was.
     ///
@@ -322,9 +326,9 @@ impl NativeScriptRegistry {
         manifest: &ScriptManifest,
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<(), RegistryError> {
-        if manifest.abi_version != SCRIPT_ABI_VERSION {
+        if manifest.abi_version != SCRIPT_ABI_V1 {
             return Err(RegistryError::AbiVersionMismatch {
-                expected: SCRIPT_ABI_VERSION,
+                expected: SCRIPT_ABI_V1,
                 found: manifest.abi_version,
             });
         }
@@ -618,132 +622,6 @@ unsafe fn read_access_list(list: &AccessList) -> Result<Vec<String>, RegistryErr
     }
     Ok(out)
 }
-
-/// A hard registration failure. Every variant carries enough context to name
-/// the offending script(s) and what disagreed.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum RegistryError {
-    /// The manifest was built against a different ABI version.
-    AbiVersionMismatch {
-        /// The version the host understands ([`SCRIPT_ABI_VERSION`]).
-        expected: u32,
-        /// The version the plugin declared.
-        found: u32,
-    },
-    /// The manifest's structure was invalid (null pointer where a payload was
-    /// promised, non-UTF-8 bytes, etc.).
-    MalformedManifest {
-        /// What was wrong.
-        reason: String,
-    },
-    /// A record's name did not parse as `<crate>::<TypeIdent>`.
-    InvalidName {
-        /// The raw name string the record carried.
-        raw: String,
-        /// Why it was rejected.
-        source: ScriptNameError,
-    },
-    /// A record's callback mask disagreed with its thunk slots for `callback`.
-    MaskThunkMismatch {
-        /// The offending script's name.
-        script: String,
-        /// The callback whose mask bit and thunk slot disagreed.
-        callback: Callback,
-        /// Whether the mask declared the callback.
-        mask_declares: bool,
-        /// Whether a (non-null) thunk was present.
-        thunk_present: bool,
-    },
-    /// Two Rust script records hash to the same [`ScriptTypeId`].
-    DuplicateScript {
-        /// The colliding id.
-        id: ScriptTypeId,
-        /// The name that claimed the id first.
-        first: String,
-        /// The name that collided with it.
-        second: String,
-    },
-    /// A Rust script collides with a foreign-language script on [`ScriptTypeId`].
-    ForeignCollision {
-        /// The colliding id.
-        id: ScriptTypeId,
-        /// The Rust script's name.
-        rust_name: String,
-        /// The foreign claimant's name.
-        foreign_name: String,
-        /// The foreign claimant's language.
-        foreign_language: &'static str,
-    },
-    /// [`NativeScriptRegistry::assign_component_type_id`] was called for an id
-    /// that is not registered.
-    NotRegistered {
-        /// The unknown script id.
-        id: ScriptTypeId,
-    },
-}
-
-impl std::fmt::Display for RegistryError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AbiVersionMismatch { expected, found } => write!(
-                f,
-                "script manifest ABI version mismatch: host understands v{expected}, \
-                 plugin was built for v{found}"
-            ),
-            Self::MalformedManifest { reason } => {
-                write!(f, "malformed script manifest: {reason}")
-            }
-            Self::InvalidName { raw, source } => {
-                write!(f, "script name `{raw}` is invalid: {source}")
-            }
-            Self::MaskThunkMismatch {
-                script,
-                callback,
-                mask_declares,
-                thunk_present,
-            } => {
-                let name = callback.trait_name();
-                if *mask_declares && !*thunk_present {
-                    write!(
-                        f,
-                        "script `{script}` declares callback `{name}` in its mask \
-                         but its {name} thunk slot is null"
-                    )
-                } else {
-                    // The only other disagreement: thunk present, mask clear.
-                    debug_assert!(!*mask_declares && *thunk_present);
-                    write!(
-                        f,
-                        "script `{script}` provides a {name} thunk but its mask \
-                         does not declare callback `{name}`"
-                    )
-                }
-            }
-            Self::DuplicateScript { id, first, second } => write!(
-                f,
-                "two Rust scripts collide on script id {}: `{first}` and `{second}` \
-                 hash to the same id",
-                id.0
-            ),
-            Self::ForeignCollision {
-                id,
-                rust_name,
-                foreign_name,
-                foreign_language,
-            } => write!(
-                f,
-                "Rust script `{rust_name}` collides with {foreign_language} script \
-                 `{foreign_name}`: both claim script id {}",
-                id.0
-            ),
-            Self::NotRegistered { id } => {
-                write!(f, "no Rust script registered for script id {}", id.0)
-            }
-        }
-    }
-}
-
-impl std::error::Error for RegistryError {}
 
 #[cfg(test)]
 mod tests;

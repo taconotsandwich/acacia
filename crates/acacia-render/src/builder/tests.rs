@@ -1,0 +1,218 @@
+use super::*;
+
+fn test_graph() -> RenderGraph {
+    RenderGraph::new(1920, 1080)
+}
+
+#[test]
+fn write_color_creates_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    assert_eq!(graph.resource_count(), 1);
+}
+
+#[test]
+fn write_depth_creates_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+    });
+    assert_eq!(graph.resource_count(), 1);
+}
+
+#[test]
+fn write_color_scaled_creates_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.write_color_scaled("bloom", wgpu::TextureFormat::Rgba16Float, 0.5);
+    });
+    assert_eq!(graph.resource_count(), 1);
+    match &graph.resources[0].desc {
+        VirtualResourceDesc::Texture { sizing, .. } => {
+            assert_eq!(*sizing, ResourceSizing::ViewportRelative(0.5));
+        }
+        _ => panic!("expected Texture"),
+    }
+}
+
+#[test]
+fn write_color_fixed_creates_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.write_color_fixed("shadow", wgpu::TextureFormat::Depth32Float, 2048, 2048);
+    });
+    match &graph.resources[0].desc {
+        VirtualResourceDesc::Texture { sizing, .. } => {
+            assert_eq!(
+                *sizing,
+                ResourceSizing::Fixed {
+                    width: 2048,
+                    height: 2048
+                }
+            );
+        }
+        _ => panic!("expected Texture"),
+    }
+}
+
+#[test]
+fn read_links_resource_to_pass() {
+    let mut graph = test_graph();
+    graph.add_pass("writer", |builder| {
+        builder.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("reader", |builder| {
+        builder.read("color");
+    });
+    let readers = &graph.resources[0].readers;
+    assert_eq!(readers.len(), 1);
+    assert_eq!(readers[0], PassId(1));
+}
+
+#[test]
+fn try_read_reports_missing_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("reader", |builder| {
+        let err = builder
+            .try_read("missing")
+            .expect_err("missing resource should be an error");
+        assert!(matches!(err, RenderGraphError::ResourceNotFound(name) if name == "missing"));
+    });
+}
+
+#[test]
+fn write_buffer_creates_buffer_resource() {
+    let mut graph = test_graph();
+    graph.add_compute_pass("cluster", |builder| {
+        builder.write_buffer("clusters", wgpu::BufferUsages::STORAGE, 4096);
+    });
+    assert_eq!(graph.resource_count(), 1);
+    match &graph.resources[0].desc {
+        VirtualResourceDesc::Buffer { usage, size } => {
+            assert!(usage.contains(wgpu::BufferUsages::STORAGE));
+            assert_eq!(*size, 4096);
+        }
+        _ => panic!("expected Buffer"),
+    }
+}
+
+#[test]
+fn try_write_buffer_reports_duplicate_resource() {
+    let mut graph = test_graph();
+    graph.add_compute_pass("writer", |builder| {
+        builder
+            .try_write_buffer("data", wgpu::BufferUsages::STORAGE, 1024)
+            .expect("first write should succeed");
+        let err = builder
+            .try_write_buffer("data", wgpu::BufferUsages::STORAGE, 1024)
+            .expect_err("duplicate write should be an error");
+        assert!(matches!(err, RenderGraphError::DuplicateResource(name) if name == "data"));
+    });
+}
+
+#[test]
+fn read_buffer_links_resource() {
+    let mut graph = test_graph();
+    graph.add_compute_pass("writer", |builder| {
+        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 1024);
+    });
+    graph.add_pass("reader", |builder| {
+        builder.read_buffer("data");
+    });
+    let pass = &graph.passes[1];
+    assert_eq!(pass.buffer_reads.len(), 1);
+}
+
+#[test]
+fn write_to_existing_resource() {
+    let mut graph = test_graph();
+    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.add_pass("composite", |builder| {
+        builder.write_to("swapchain");
+    });
+    assert_eq!(graph.resources[0].writer, Some(PassId(0)));
+}
+
+#[test]
+fn try_write_to_reports_missing_resource() {
+    let mut graph = test_graph();
+    graph.add_pass("composite", |builder| {
+        let err = builder
+            .try_write_to("swapchain")
+            .expect_err("missing target should be an error");
+        assert!(matches!(err, RenderGraphError::ResourceNotFound(name) if name == "swapchain"));
+    });
+}
+
+#[test]
+fn write_color_to_existing_creates_ordering_dependency() {
+    let mut graph = test_graph();
+    graph.add_pass("tonemap", |builder| {
+        builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+    });
+    graph.add_pass("gizmos", |builder| {
+        builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+    });
+    // gizmos should have an implicit read on ldr for ordering
+    let gizmos_reads = &graph.passes[1].reads;
+    assert_eq!(gizmos_reads.len(), 1);
+    // ldr's writer should now be gizmos
+    assert_eq!(graph.resources[0].writer, Some(PassId(1)));
+}
+
+#[test]
+fn write_to_cleared_preserves_writer_chain_without_reading() {
+    let mut graph = test_graph();
+    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.add_pass("composite", |builder| {
+        builder.write_to("swapchain");
+    });
+    graph.add_pass("clear_overlay_base", |builder| {
+        builder.write_to_cleared("swapchain");
+    });
+
+    assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
+    assert!(graph.passes[1].reads.is_empty());
+    assert_eq!(graph.resources[0].writer, Some(PassId(1)));
+}
+
+#[test]
+fn set_execute_stores_render_callback() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.set_execute(|_ctx, _res| {});
+    });
+    assert!(graph.render_callbacks.contains_key(&PassId(0)));
+}
+
+#[test]
+fn set_compute_execute_stores_compute_callback() {
+    let mut graph = test_graph();
+    graph.add_compute_pass("test", |builder| {
+        builder.set_compute_execute(|_ctx, _res| {});
+    });
+    assert!(graph.compute_callbacks.contains_key(&PassId(0)));
+}
+
+#[test]
+#[should_panic(expected = "duplicate resource name")]
+fn duplicate_buffer_name_panics() {
+    let mut graph = test_graph();
+    graph.add_compute_pass("a", |builder| {
+        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 1024);
+    });
+    graph.add_compute_pass("b", |builder| {
+        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 2048);
+    });
+}
+
+#[test]
+#[should_panic(expected = "not found in graph")]
+fn read_nonexistent_resource_panics() {
+    let mut graph = test_graph();
+    graph.add_pass("test", |builder| {
+        builder.read("does_not_exist");
+    });
+}

@@ -1,4 +1,4 @@
-const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 5;
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_V1 = __ACACIA_MANAGED_ABI_V1__;
 
 export function installAcaciaWebBridge(rust) {
   const bridge = new AcaciaWebBridge(rust);
@@ -212,8 +212,8 @@ class AcaciaManagedBridge {
     this.dotnetApi = dotnetApi;
     this.exports = resolveManagedExports(exportsRoot);
     const managedVersion = Number(this.exports.BrowserManagedVersion());
-    if (managedVersion !== ACACIA_MANAGED_ABI_VERSION) {
-      throw new Error(`Acacia managed browser ABI mismatch: expected ${ACACIA_MANAGED_ABI_VERSION}, got ${managedVersion}`);
+    if (managedVersion !== ACACIA_MANAGED_ABI_V1) {
+      throw new Error(`Acacia managed browser ABI mismatch: expected v1, got ${managedVersion}`);
     }
     this.rust = rust;
     this.responseAllocations = new Map();
