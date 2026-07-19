@@ -5,6 +5,7 @@ mod application;
 #[path = "descriptors/assets.rs"]
 mod assets;
 #[cfg(any(
+    feature = "editor-package-acacia-graph",
     feature = "editor-package-acacia-navigation2d",
     feature = "editor-package-acacia-navigation3d",
     feature = "editor-package-acacia-render",
@@ -46,6 +47,7 @@ const DESCRIPTOR_PROVIDERS: &[DescriptorProvider] = &[
     headless::descriptor,
     application::descriptor,
     #[cfg(any(
+        feature = "editor-package-acacia-graph",
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d",
         feature = "editor-package-acacia-render",

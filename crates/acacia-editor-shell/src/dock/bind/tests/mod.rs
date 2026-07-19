@@ -2,7 +2,7 @@ use super::*;
 use crate::dock::persist;
 use crate::dock::projection::zone_to_int;
 use crate::dock::registry::{
-    ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
+    ASSETS, ASSET_PREVIEW, GAME_VIEW, GRAPH, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
     WORLD_HIERARCHY,
 };
 use slint::Model;

@@ -43,6 +43,7 @@ pub fn edit_css_stylesheet_field_journaled(
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -55,7 +56,7 @@ pub fn edit_css_stylesheet_field_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
@@ -65,6 +66,7 @@ pub fn edit_css_stylesheet_field_journaled(
     );
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),

@@ -138,6 +138,7 @@ acacia-window = [
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
+acacia-graph = ["acacia-ui"]
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }

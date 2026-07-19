@@ -183,12 +183,41 @@ export component FloatingPanelWindow inherits Window {
                 }
             }
             MenuSeparator { }
+            // Copy/Paste exist only while this window's Graph canvas is the active
+            // edit context; the callbacks fire on the floating bridge and the
+            // forwarders route them to MAIN. KEEP IN SYNC WITH ui/main.slint.
+            if EditorBridge.graph-edit-context-active: MenuItem {
+                title: "Copy";
+                shortcut: @keys(Control + C);
+                enabled: !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.graph-copy();
+                }
+            }
+            if EditorBridge.graph-edit-context-active: MenuItem {
+                title: "Paste";
+                shortcut: @keys(Control + V);
+                enabled: EditorBridge.graph-clipboard-has-fragment
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.graph-paste(
+                        (EditorBridge.graph-px-width / 2 - EditorBridge.graph-pan-x * 1px) / EditorBridge.graph-zoom / 1px,
+                        (EditorBridge.graph-px-height / 2 - EditorBridge.graph-pan-y * 1px) / EditorBridge.graph-zoom / 1px);
+                }
+            }
+            // Duplicate is shared: in the Graph edit context it duplicates the
+            // Graph selection; otherwise it keeps its exact node-tree behavior.
             MenuItem {
                 title: "Duplicate";
                 shortcut: @keys(Control + D);
-                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: (EditorBridge.graph-edit-context-active || EditorBridge.has-selection)
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
                 activated => {
-                    EditorActions.duplicate-node();
+                    if (EditorBridge.graph-edit-context-active) {
+                        EditorBridge.graph-duplicate();
+                    } else {
+                        EditorActions.duplicate-node();
+                    }
                 }
             }
             MenuItem {
@@ -335,6 +364,12 @@ export component FloatingPanelWindow inherits Window {
                     title: "New Material";
                     activated => {
                         EditorActions.create-material();
+                    }
+                }
+                if EditorBridge.can-create-shader-graph: MenuItem {
+                    title: "New Shader Graph";
+                    activated => {
+                        EditorActions.create-shader-graph();
                     }
                 }
                 Menu {

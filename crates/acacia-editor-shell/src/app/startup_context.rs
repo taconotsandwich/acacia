@@ -82,6 +82,8 @@ pub(super) fn create_startup_context() -> Result<StartupContext, Box<dyn std::er
         sync_package_capabilities_for_project(&bridge, project_root.as_path());
     }
     sync_all_surfaces(&window, &snapshot);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    super::graph_surface::sync_graph_surface(&window, &host);
 
     Ok(StartupContext {
         smoke_mode,

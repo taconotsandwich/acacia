@@ -130,6 +130,7 @@ fn edit_animation_clip_document_journaled(
     let registry_toml = registry.to_toml()?;
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -152,13 +153,14 @@ fn edit_animation_clip_document_journaled(
     } else {
         let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
     }
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "animation");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),

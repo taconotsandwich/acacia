@@ -35,6 +35,9 @@ fn service_set_project_setting_writes_and_undo_restores() {
 
     let undone = service.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    let replay = undone.history_replay.as_ref().unwrap();
+    assert!(replay.affected_asset_ids.is_empty());
+    assert_eq!(replay.affected_paths, vec![path.clone()]);
     assert_eq!(std::fs::read(&path).unwrap(), before);
 
     // Redo re-applies the edit.

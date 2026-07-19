@@ -1,4 +1,5 @@
 use super::{project, EditorProjectError};
+use crate::{EditorHistoryReplay, EditorTransactionId};
 
 #[derive(Debug, Default)]
 pub(super) struct AssetOperationJournal {
@@ -14,48 +15,48 @@ impl AssetOperationJournal {
 
     pub(super) fn undo_if_matches(
         &mut self,
-        label: Option<&str>,
-    ) -> Result<bool, EditorProjectError> {
-        let Some(label) = label else {
-            return Ok(false);
+        transaction_id: Option<EditorTransactionId>,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let Some(transaction_id) = transaction_id else {
+            return Ok(None);
         };
         let Some(operation) = self.undo_stack.last() else {
-            return Ok(false);
+            return Ok(None);
         };
-        if operation.label != label {
-            return Ok(false);
+        if operation.transaction_id != transaction_id {
+            return Ok(None);
         }
         let operation = operation.clone();
-        operation.undo()?;
+        let replay = operation.undo()?;
         let operation = self
             .undo_stack
             .pop()
             .expect("last operation checked above should exist");
         self.redo_stack.push(operation);
-        Ok(true)
+        Ok(Some(replay))
     }
 
     pub(super) fn redo_if_matches(
         &mut self,
-        label: Option<&str>,
-    ) -> Result<bool, EditorProjectError> {
-        let Some(label) = label else {
-            return Ok(false);
+        transaction_id: Option<EditorTransactionId>,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let Some(transaction_id) = transaction_id else {
+            return Ok(None);
         };
         let Some(operation) = self.redo_stack.last() else {
-            return Ok(false);
+            return Ok(None);
         };
-        if operation.label != label {
-            return Ok(false);
+        if operation.transaction_id != transaction_id {
+            return Ok(None);
         }
         let operation = operation.clone();
-        operation.redo()?;
+        let replay = operation.redo()?;
         let operation = self
             .redo_stack
             .pop()
             .expect("last operation checked above should exist");
         self.undo_stack.push(operation);
-        Ok(true)
+        Ok(Some(replay))
     }
 }
 
@@ -63,8 +64,8 @@ impl AssetOperationJournal {
 /// [`AssetOperationJournal`] but for `settings/project/<key>.acaciadata` files,
 /// which are *not* registry assets and need no reimport: each operation just
 /// restores the prior bytes (or deletes a file the edit created). Like the asset
-/// journal, an undo/redo only fires when the engine command journal's next label
-/// matches the operation that recorded it, so the two journals stay in lockstep.
+/// journal, an undo/redo only fires when the engine command journal's next
+/// transaction id matches the operation that recorded it.
 #[derive(Debug, Default)]
 pub(super) struct SettingsOperationJournal {
     undo_stack: Vec<project::SettingsFileRewrite>,
@@ -79,47 +80,47 @@ impl SettingsOperationJournal {
 
     pub(super) fn undo_if_matches(
         &mut self,
-        label: Option<&str>,
-    ) -> Result<bool, EditorProjectError> {
-        let Some(label) = label else {
-            return Ok(false);
+        transaction_id: Option<EditorTransactionId>,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let Some(transaction_id) = transaction_id else {
+            return Ok(None);
         };
         let Some(operation) = self.undo_stack.last() else {
-            return Ok(false);
+            return Ok(None);
         };
-        if operation.label != label {
-            return Ok(false);
+        if operation.transaction_id != transaction_id {
+            return Ok(None);
         }
         let operation = operation.clone();
-        operation.undo()?;
+        let replay = operation.undo()?;
         let operation = self
             .undo_stack
             .pop()
             .expect("last operation checked above should exist");
         self.redo_stack.push(operation);
-        Ok(true)
+        Ok(Some(replay))
     }
 
     pub(super) fn redo_if_matches(
         &mut self,
-        label: Option<&str>,
-    ) -> Result<bool, EditorProjectError> {
-        let Some(label) = label else {
-            return Ok(false);
+        transaction_id: Option<EditorTransactionId>,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let Some(transaction_id) = transaction_id else {
+            return Ok(None);
         };
         let Some(operation) = self.redo_stack.last() else {
-            return Ok(false);
+            return Ok(None);
         };
-        if operation.label != label {
-            return Ok(false);
+        if operation.transaction_id != transaction_id {
+            return Ok(None);
         }
         let operation = operation.clone();
-        operation.redo()?;
+        let replay = operation.redo()?;
         let operation = self
             .redo_stack
             .pop()
             .expect("last operation checked above should exist");
         self.undo_stack.push(operation);
-        Ok(true)
+        Ok(Some(replay))
     }
 }

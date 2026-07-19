@@ -21,6 +21,7 @@ default = [
     "acacia-terrain",
     "acacia-ui",
     "acacia-audio",
+    "acacia-graph",
     "acacia-video",
     "acacia-physics2d",
     "acacia-physics3d",
@@ -80,6 +81,13 @@ acacia-terrain = [
     "acacia-terrain/runtime",
 ]
 acacia-ui = ["acacia-window"]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph",
+    "dep:acacia-graph-view-build",
+    "dep:acacia-shader",
+    "acacia-shader/graph-authoring",
+]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
@@ -135,6 +143,9 @@ scripting-rs = ["acacia-core"]
 acacia-core = { path = "../acacia-core" }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -182,6 +193,7 @@ serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
 insta = { workspace = true }
 tempfile.workspace = true

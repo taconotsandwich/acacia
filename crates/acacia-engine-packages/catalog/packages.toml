@@ -278,6 +278,26 @@ editor_runtime_feature_entries = ["dep:acacia-audio", "acacia-runtime/acacia-aud
 editor_shell_feature_entries = ["dep:acacia-audio", "acacia-editor?/editor-package-acacia-audio", "acacia-editor-manifest/editor-package-acacia-audio", "acacia-editor-runtime/editor-package-acacia-audio"]
 
 [[packages]]
+id = "acacia-graph"
+display_name = "Graph"
+description = "Immutable runtime graph presentation assets and telemetry, plus build/editor graph authoring support."
+kind = "optional"
+domain = "feature"
+server_runtime_features = []
+requires = ["acacia-ui"]
+crates = ["acacia-graph", "acacia-graph-view", "acacia-graph-view-build", "acacia-graph-view-ui"]
+runtime_features = ["acacia-graph"]
+editor_features = ["editor-package-acacia-graph"]
+runtime_feature_entries = ["dep:acacia-graph-view-ui", "acacia-script-cs?/acacia-graph"]
+import_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view-build", "dep:acacia-shader", "acacia-shader/graph-authoring"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-graph"]
+scripting_ffi_feature_entries = []
+editor_feature_entries = ["dep:acacia-graph", "acacia-import/acacia-graph", "dep:acacia-shader", "acacia-shader/graph-authoring"]
+editor_manifest_feature_entries = []
+editor_runtime_feature_entries = ["dep:acacia-graph-view", "acacia-runtime/acacia-graph"]
+editor_shell_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view", "acacia-editor?/editor-package-acacia-graph", "acacia-editor-manifest/editor-package-acacia-graph", "acacia-editor-runtime/editor-package-acacia-graph"]
+
+[[packages]]
 id = "acacia-video"
 display_name = "Video"
 description = "Video assets, playback components, video textures, UI output, world output, and audio routing."

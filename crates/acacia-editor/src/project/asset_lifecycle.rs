@@ -478,10 +478,11 @@ fn asset_lifecycle_state(
 
     let importer = importers.get_for_file(&source_file);
     let input_files = importer.input_files_for(&source_file, &project_dir.join("assets"));
+    let importer_fingerprint_salt = importer.fingerprint_salt(&source_file)?;
     let current_fingerprint = compute_input_fingerprint(
         &source_file,
         &input_files,
-        importer.version(),
+        &importer_fingerprint_salt,
         &active_profile,
     )?;
     if current_fingerprint == manifest_entry.input_fingerprint {

@@ -142,17 +142,26 @@ impl EditorService {
     }
 
     pub fn undo(&mut self) -> EditorCommandResult {
-        let next_label = self.state.next_undo_label().map(str::to_string);
-        match self.asset_journal.undo_if_matches(next_label.as_deref()) {
-            Ok(_) => {}
+        let transaction_id = self.state.next_undo_transaction_id();
+        let mut filesystem_replays = Vec::new();
+        match self.asset_journal.undo_if_matches(transaction_id) {
+            Ok(Some(replay)) => filesystem_replays.push(replay),
+            Ok(None) => {}
             Err(err) => return self.report_project_error("Undo failed", "history", err),
         }
-        match self.settings_journal.undo_if_matches(next_label.as_deref()) {
-            Ok(_) => {
-                self.state.undo();
+        match self.settings_journal.undo_if_matches(transaction_id) {
+            Ok(Some(replay)) => filesystem_replays.push(replay),
+            Ok(None) => {}
+            Err(err) => return self.report_project_error("Undo failed", "history", err),
+        }
+        let history_replay = self.state.undo().map(|mut replay| {
+            for filesystem_replay in filesystem_replays {
+                replay.absorb_filesystem(filesystem_replay);
             }
-            Err(err) => return self.report_project_error("Undo failed", "history", err),
-        }
+            replay
+        });
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.reload_graph_after_history_replay(history_replay.as_ref());
         EditorCommandResult::succeeded(
             "Undo requested.",
             "history",
@@ -163,20 +172,30 @@ impl EditorService {
                 EditorRefreshHint::History,
             ],
         )
+        .with_history_replay(history_replay)
     }
 
     pub fn redo(&mut self) -> EditorCommandResult {
-        let next_label = self.state.next_redo_label().map(str::to_string);
-        match self.asset_journal.redo_if_matches(next_label.as_deref()) {
-            Ok(_) => {}
+        let transaction_id = self.state.next_redo_transaction_id();
+        let mut filesystem_replays = Vec::new();
+        match self.asset_journal.redo_if_matches(transaction_id) {
+            Ok(Some(replay)) => filesystem_replays.push(replay),
+            Ok(None) => {}
             Err(err) => return self.report_project_error("Redo failed", "history", err),
         }
-        match self.settings_journal.redo_if_matches(next_label.as_deref()) {
-            Ok(_) => {
-                self.state.redo();
+        match self.settings_journal.redo_if_matches(transaction_id) {
+            Ok(Some(replay)) => filesystem_replays.push(replay),
+            Ok(None) => {}
+            Err(err) => return self.report_project_error("Redo failed", "history", err),
+        }
+        let history_replay = self.state.redo().map(|mut replay| {
+            for filesystem_replay in filesystem_replays {
+                replay.absorb_filesystem(filesystem_replay);
             }
-            Err(err) => return self.report_project_error("Redo failed", "history", err),
-        }
+            replay
+        });
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.reload_graph_after_history_replay(history_replay.as_ref());
         EditorCommandResult::succeeded(
             "Redo requested.",
             "history",
@@ -187,5 +206,6 @@ impl EditorService {
                 EditorRefreshHint::History,
             ],
         )
+        .with_history_replay(history_replay)
     }
 }

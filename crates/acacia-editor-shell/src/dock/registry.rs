@@ -13,6 +13,9 @@ pub const ASSET_STRUCTURE: &str = "asset-structure";
 pub const VIEWPORT: &str = "viewport";
 pub const ASSET_PREVIEW: &str = "asset-preview";
 pub const GAME_VIEW: &str = "game-view";
+/// Editor/build Graph authoring surface. The source model remains package-owned
+/// and editor-only; this panel is only the projection/manipulation host.
+pub const GRAPH: &str = "graph";
 pub const INSPECTOR: &str = "inspector";
 pub const ASSETS: &str = "assets";
 pub const LOG: &str = "log";
@@ -108,6 +111,14 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         role: PanelRole::Render,
         default_region: Region::Center,
         owner: PanelOwner::ProjectPackage("acacia-render"),
+    },
+    PanelDescriptor {
+        id: GRAPH,
+        title: "Graph",
+        closable: true,
+        role: PanelRole::Render,
+        default_region: Region::Center,
+        owner: PanelOwner::ProjectPackage("acacia-graph"),
     },
     PanelDescriptor {
         id: INSPECTOR,
@@ -259,6 +270,7 @@ pub fn short_title_for(id: &str) -> &str {
         VIEWPORT => "View",
         ASSET_PREVIEW => "Preview",
         GAME_VIEW => "Game",
+        GRAPH => "Graph",
         INSPECTOR => "Inspect",
         ASSETS => "Assets",
         LOG => "Log",
@@ -342,7 +354,8 @@ pub fn default_tree() -> DockTree {
 
 pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTree {
     let left = leaf_for_available_tabs(availability, &[WORLD_HIERARCHY, ASSET_STRUCTURE]);
-    let render = leaf_for_available_tabs(availability, &[VIEWPORT, ASSET_PREVIEW, GAME_VIEW]);
+    let render =
+        leaf_for_available_tabs(availability, &[VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW]);
     let tools = leaf_for_available_tabs(
         availability,
         &[
@@ -415,6 +428,7 @@ mod tests {
         assert!(!mounted.contains(&VIEWPORT.to_string()));
         assert!(!mounted.contains(&ASSET_PREVIEW.to_string()));
         assert!(!mounted.contains(&GAME_VIEW.to_string()));
+        assert!(!mounted.contains(&GRAPH.to_string()));
         assert!(mounted.contains(&DEBUGGER.to_string()));
         assert!(mounted.contains(&PROFILER.to_string()));
         assert!(mounted.contains(&WORLD_HIERARCHY.to_string()));
@@ -441,6 +455,29 @@ mod tests {
             &vec![WORLD_HIERARCHY.to_string(), ASSET_STRUCTURE.to_string()]
         );
         assert_eq!(*selected, 0, "World Hierarchy is the first authoring view");
+    }
+
+    #[test]
+    fn graph_is_a_package_owned_render_panel() {
+        let descriptor = descriptor(GRAPH).expect("Graph descriptor");
+        assert_eq!(descriptor.title, "Graph");
+        assert_eq!(descriptor.role, PanelRole::Render);
+        assert_eq!(descriptor.default_region, Region::Center);
+        assert_eq!(descriptor.owner, PanelOwner::ProjectPackage("acacia-graph"));
+
+        let tree = default_tree();
+        assert!(tree.is_mounted(GRAPH));
+    }
+
+    #[test]
+    fn graph_panel_availability_follows_the_graph_package() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-graph"]).unwrap();
+        let availability = PanelAvailability::for_packages(&packages);
+        assert!(availability.contains(GRAPH));
+
+        let without_graph = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
+        let availability = PanelAvailability::for_packages(&without_graph);
+        assert!(!availability.contains(GRAPH));
     }
 
     #[test]

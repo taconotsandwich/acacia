@@ -3,7 +3,7 @@ source: crates/acacia-editor/tests/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 140,
+  "describedRouteCount": 154,
   "protocolVersion": 1,
   "replay": {
     "entryCount": 7,
@@ -404,6 +404,212 @@ expression: value
       "protocolVersion": 1,
       "returns": "string: the generated WGSL fragment shader",
       "routeId": "Acacia.Editor.Authoring.ShaderGraph.Compile",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "object: { assetId, snapshot }",
+      "routeId": "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "asset",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph snapshot object",
+      "routeId": "Acacia.Editor.Authoring.Graph.Open",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph snapshot object",
+      "routeId": "Acacia.Editor.Authoring.Graph.Reload",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "null",
+      "routeId": "Acacia.Editor.Authoring.Graph.Close",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "query",
+      "protocolVersion": 1,
+      "returns": "Graph snapshot object, or null when no Graph is open",
+      "routeId": "Acacia.Editor.Authoring.Graph.Snapshot",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "kind",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string|null"
+        },
+        {
+          "name": "additive",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "object: { pan, zoom, selection, primary }",
+      "routeId": "Acacia.Editor.Authoring.Graph.Select",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "kind",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "[f64;2]"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object",
+      "routeId": "Acacia.Editor.Authoring.Graph.CreateNode",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "[f64;2]"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object",
+      "routeId": "Acacia.Editor.Authoring.Graph.MoveNode",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object, or null when selection is empty",
+      "routeId": "Acacia.Editor.Authoring.Graph.DeleteSelection",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "from",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object",
+      "routeId": "Acacia.Editor.Authoring.Graph.ConnectPorts",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "edge",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object",
+      "routeId": "Acacia.Editor.Authoring.Graph.DisconnectEdge",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "property",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "Graph edit outcome object",
+      "routeId": "Acacia.Editor.Authoring.Graph.SetNodeProperty",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "pan",
+          "required": true,
+          "type": "[f64;2]"
+        },
+        {
+          "name": "zoom",
+          "required": true,
+          "type": "f64"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "object: { pan, zoom, selection, primary }",
+      "routeId": "Acacia.Editor.Authoring.Graph.SetViewport",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "command",
+      "protocolVersion": 1,
+      "returns": "object: { pan, zoom, selection, primary }",
+      "routeId": "Acacia.Editor.Authoring.Graph.FrameSelection",
       "schemaVersion": 1
     },
     {
@@ -2304,5 +2510,5 @@ expression: value
       "schemaVersion": 1
     }
   ],
-  "supportedRouteCount": 140
+  "supportedRouteCount": 154
 }

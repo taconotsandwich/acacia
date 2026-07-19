@@ -123,6 +123,7 @@ impl EditorState {
         after.viewport_status = format!("Moved node: {source_name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Move {source_name}"),
             before: self.current_world_state(),
             after,
@@ -198,6 +199,7 @@ impl EditorState {
         after.viewport_status = format!("Reparented node: {child_name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Reparent {child_name}"),
             before: self.current_world_state(),
             after,
@@ -251,6 +253,7 @@ impl EditorState {
         after.viewport_status = format!("Reordered node: {node_name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Reorder {node_name}"),
             before: self.current_world_state(),
             after,

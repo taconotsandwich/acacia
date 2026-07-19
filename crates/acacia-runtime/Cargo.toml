@@ -284,6 +284,11 @@ scripting-rs = [
     # consumes) when acacia-node compiles with `scripting`.
     "acacia-node/scripting",
 ]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph-view-ui",
+    "acacia-script-cs?/acacia-graph",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -304,6 +309,7 @@ acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-line = { path = "../acacia-line", optional = true }

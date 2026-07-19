@@ -119,6 +119,10 @@ acacia-http = [
 ]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
+acacia-graph = [
+    "acacia-ui",
+    "acacia-scripting-ffi/acacia-graph",
+]
 
 [dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }

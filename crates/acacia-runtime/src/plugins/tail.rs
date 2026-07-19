@@ -9,6 +9,13 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin);
     }
+    // GraphView projects immutable baked graph assets through ordinary UI, so
+    // its loader and projection system are installed only after UiPlugin has
+    // created the document/canvas resources it consumes.
+    #[cfg(all(feature = "acacia-graph", not(feature = "server")))]
+    if config.has_package("acacia-graph") {
+        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
+    }
     // After `UiPlugin` so `ui_overlay` already exists: the cutscene splices in
     // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
     // `CameraNearPlane` video draws over the scene but under the HUD. No-op
@@ -35,6 +42,10 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ));
+    }
+    #[cfg(feature = "acacia-graph")]
+    if config.has_package("acacia-graph") {
+        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
     }
     // Same as the 3D tail: splice the cutscene under the UI overlay so a 2D
     // project with a `CameraNearPlane` video also presents it.

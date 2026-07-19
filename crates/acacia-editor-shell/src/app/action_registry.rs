@@ -21,6 +21,8 @@ use super::build_actions::wire_build_actions;
 use super::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
 use super::console_actions::wire_console_actions;
 use super::game_view::wire_game_view_actions;
+#[cfg(feature = "editor-package-acacia-graph")]
+use super::graph_actions::wire_graph_actions;
 use super::inspector_actions::wire_inspector_actions;
 use super::play_actions::wire_play_actions;
 use super::play_session::PlaySessionState;
@@ -108,6 +110,8 @@ pub(super) fn wire_actions(
     );
 
     wire_game_view_actions(window);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    wire_graph_actions(window, host);
 
     #[cfg(feature = "editor-package-acacia-animation")]
     wire_animation_actions(window, host);

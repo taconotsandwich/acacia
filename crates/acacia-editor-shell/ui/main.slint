@@ -186,12 +186,43 @@ export component MainWindow inherits Window {
                 }
             }
             MenuSeparator { }
+            // Copy/Paste exist only while the Graph canvas is the active edit
+            // context (there is no node-tree copy/paste). Paste enables on stored
+            // clipboard state and targets the viewport centre, converted from the
+            // panel's own pan/zoom to surface space (the space graph-paste expects).
+            if EditorBridge.graph-edit-context-active: MenuItem {
+                title: "Copy";
+                shortcut: @keys(Control + C);
+                enabled: !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.graph-copy();
+                }
+            }
+            if EditorBridge.graph-edit-context-active: MenuItem {
+                title: "Paste";
+                shortcut: @keys(Control + V);
+                enabled: EditorBridge.graph-clipboard-has-fragment
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.graph-paste(
+                        (EditorBridge.graph-px-width / 2 - EditorBridge.graph-pan-x * 1px) / EditorBridge.graph-zoom / 1px,
+                        (EditorBridge.graph-px-height / 2 - EditorBridge.graph-pan-y * 1px) / EditorBridge.graph-zoom / 1px);
+                }
+            }
+            // Duplicate is shared: in the Graph edit context it duplicates the
+            // Graph selection (fixed [40,40] nudge); otherwise it keeps its exact
+            // node-tree behavior.
             MenuItem {
                 title: "Duplicate";
                 shortcut: @keys(Control + D);
-                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                enabled: (EditorBridge.graph-edit-context-active || EditorBridge.has-selection)
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
                 activated => {
-                    EditorActions.duplicate-node();
+                    if (EditorBridge.graph-edit-context-active) {
+                        EditorBridge.graph-duplicate();
+                    } else {
+                        EditorActions.duplicate-node();
+                    }
                 }
             }
             MenuItem {
@@ -345,6 +376,12 @@ export component MainWindow inherits Window {
                     title: "New Material";
                     activated => {
                         EditorActions.create-material();
+                    }
+                }
+                if EditorBridge.can-create-shader-graph: MenuItem {
+                    title: "New Shader Graph";
+                    activated => {
+                        EditorActions.create-shader-graph();
                     }
                 }
                 Menu {

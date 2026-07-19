@@ -1,0 +1,6 @@
+type = "Graph"
+schema = "acacia.graph.v1"
+format_version = 1
+graph_id = "not-a-uuid"
+domain = "acacia.test"
+domain_version = 1

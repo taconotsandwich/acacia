@@ -93,6 +93,7 @@ impl EditorState {
         after.selection = SelectionState::node(new_id.clone());
         after.viewport_status = format!("Instantiated node asset {node_asset_path}.");
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Instantiate node asset {node_asset_path}"),
             before: self.current_world_state(),
             after,

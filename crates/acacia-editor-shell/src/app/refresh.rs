@@ -29,6 +29,8 @@ pub(super) fn apply_refresh(
 ) {
     let snapshot = host.borrow().service().snapshot();
     sync_hints_surfaces(window, &snapshot, hints);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    super::graph_surface::sync_graph_surface(window, host);
     // Mirror the current selection into the viewport so the transform gizmo
     // follows it. Cheap (just the id string); the gizmo reads the world position
     // from the preview world each frame, so this only needs to run on changes.

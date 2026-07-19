@@ -45,7 +45,10 @@ pub use style::{
     stylesheet_rules, UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleSourceKind,
     UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
 };
-pub use templates::{insert_ui_element_template, UiElementTemplate};
+pub use templates::{
+    insert_ui_element_template, insert_ui_element_template_with_registry,
+    UiElementTemplateDescriptor, UiElementTemplateRegistry,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum UiDocumentError {
@@ -69,6 +72,10 @@ pub enum UiDocumentError {
     UnsupportedField(String),
     #[error("unsupported UI element template '{0}'")]
     UnsupportedTemplate(String),
+    #[error("UI element template/tag name '{0}' is invalid")]
+    InvalidTemplateName(String),
+    #[error("UI element template descriptor '{0}' is already registered")]
+    TemplateConflict(String),
     #[error("stylesheet rule {0} does not exist")]
     MissingStylesheetRule(usize),
     #[error("stylesheet declaration {declaration} does not exist in rule {rule}")]

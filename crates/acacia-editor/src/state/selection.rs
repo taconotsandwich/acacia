@@ -154,6 +154,7 @@ impl EditorState {
         }
 
         self.execute_command(EditorCommand::Selection {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Select node {}", node.name),
             before,
             before_status: self.viewport_status.clone(),
@@ -256,6 +257,7 @@ impl EditorState {
         }
 
         self.execute_command(EditorCommand::Selection {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Select asset {}", asset.name),
             before,
             before_status: self.viewport_status.clone(),
@@ -306,6 +308,7 @@ impl EditorState {
         }
 
         self.execute_command(EditorCommand::Selection {
+            transaction_id: crate::EditorTransactionId::new(),
             label: "Clear selection".to_string(),
             before,
             before_status: self.viewport_status.clone(),
@@ -328,6 +331,7 @@ impl EditorState {
         }
 
         self.execute_command(EditorCommand::Tool {
+            transaction_id: crate::EditorTransactionId::new(),
             before: self.active_tool.clone(),
             after: tool.clone(),
             label: format!("Set tool {}", tool.label()),

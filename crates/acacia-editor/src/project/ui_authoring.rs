@@ -87,6 +87,7 @@ pub fn edit_ui_document_element_field_journaled(
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -99,13 +100,14 @@ pub fn edit_ui_document_element_field_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI element {element_id}.{field}."), "ui");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),
@@ -160,6 +162,7 @@ pub fn insert_ui_document_element_template_journaled(
     if after_bytes == before_bytes {
         return Ok((
             AssetFilesystemOperation {
+                transaction_id: crate::EditorTransactionId::new(),
                 label,
                 project_dir,
                 before_registry_toml: registry_toml.clone(),
@@ -174,7 +177,7 @@ pub fn insert_ui_document_element_template_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
@@ -182,6 +185,7 @@ pub fn insert_ui_document_element_template_journaled(
 
     Ok((
         AssetFilesystemOperation {
+            transaction_id,
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -311,6 +315,7 @@ fn rewrite_ui_document_element_journaled(
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -323,13 +328,14 @@ fn rewrite_ui_document_element_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(report, "ui");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),
@@ -381,6 +387,7 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     if after_bytes == before_bytes {
         return Ok((
             AssetFilesystemOperation {
+                transaction_id: crate::EditorTransactionId::new(),
                 label,
                 project_dir,
                 before_registry_toml: registry_toml.clone(),
@@ -395,7 +402,7 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
@@ -403,6 +410,7 @@ pub fn prepare_ui_document_authoring_ids_journaled(
 
     Ok((
         AssetFilesystemOperation {
+            transaction_id,
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),

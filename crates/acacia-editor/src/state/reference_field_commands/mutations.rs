@@ -318,6 +318,7 @@ impl EditorState {
         after.nodes[root_index] = next_root;
         after.viewport_status = format!("{verb} {label_name} {}.", owner.name());
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("{verb} {label_name} {}", owner.name()),
             before: self.current_world_state(),
             after,

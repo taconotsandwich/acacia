@@ -110,7 +110,7 @@ pub(super) fn descriptor(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => route_descriptor(
             route,
             "command+value",
-            "Insert one authored HTML/CSS UI element template into a UIDocument. The inserted element receives an explicit data-acacia-id and the matching CSS class/style block.",
+            "Insert one authored HTML/custom element into a UIDocument. Built-in descriptor keys receive default classes/CSS; any other valid tag is inserted generically. Every element receives an explicit data-acacia-id.",
             vec![
                 route_arg("asset", "string AssetId", true, "UIDocument asset id."),
                 route_arg(
@@ -123,11 +123,11 @@ pub(super) fn descriptor(route: &str) -> Option<EditorHostValue> {
                     "template",
                     "string",
                     true,
-                    "Template key: panel, label, button, image, or video.",
+                    "Built-in descriptor key (panel, label, button, image, input, toggle, slider, video) or any valid HTML/custom tag name.",
                 ),
             ],
             "string inserted data-acacia-id",
-            vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
+            vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the tag name is invalid, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
 
         "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => route_descriptor(

@@ -2,11 +2,14 @@ use std::path::PathBuf;
 
 use acacia_core::AssetId;
 
+use crate::{EditorHistoryReplay, EditorTransactionId};
+
 use super::paths::{apply_asset_file_moves, write_project_file_atomically};
 use super::{import_project_file, EditorProjectError, ProjectImportOptions};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {
+    pub transaction_id: EditorTransactionId,
     pub label: String,
     pub(super) project_dir: PathBuf,
     pub(super) before_registry_toml: String,
@@ -54,7 +57,7 @@ impl AssetFilesystemOperation {
                 .any(|rewrite| rewrite.before_bytes != rewrite.after_bytes)
     }
 
-    pub fn undo(&self) -> Result<(), EditorProjectError> {
+    pub fn undo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
         apply_asset_file_moves(
             self.moves
                 .iter()
@@ -81,10 +84,10 @@ impl AssetFilesystemOperation {
             }
             self.reimport_rewritten(&self.rewrite_undo_path(&rewrite.reimport_file))?;
         }
-        Ok(())
+        Ok(self.replay_metadata(true))
     }
 
-    pub fn redo(&self) -> Result<(), EditorProjectError> {
+    pub fn redo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
         apply_asset_file_moves(self.moves.iter().cloned())?;
         std::fs::write(
             self.project_dir.join("assets.registry"),
@@ -95,7 +98,36 @@ impl AssetFilesystemOperation {
             write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
             self.reimport_rewritten(&rewrite.reimport_file)?;
         }
-        Ok(())
+        Ok(self.replay_metadata(false))
+    }
+
+    fn replay_metadata(&self, undo: bool) -> EditorHistoryReplay {
+        let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
+        if self.before_registry_toml != self.after_registry_toml {
+            replay.add_path(self.project_dir.join("assets.registry"));
+        }
+        for file_move in &self.moves {
+            // Both names are useful to open sessions: one disappeared and the
+            // other appeared during this replay.
+            replay.add_path(file_move.from.clone());
+            replay.add_path(file_move.to.clone());
+        }
+        for rewrite in &self.rewrites {
+            replay.add_asset(rewrite.asset_id);
+            let file = if undo {
+                self.rewrite_undo_path(&rewrite.file)
+            } else {
+                rewrite.file.clone()
+            };
+            let reimport_file = if undo {
+                self.rewrite_undo_path(&rewrite.reimport_file)
+            } else {
+                rewrite.reimport_file.clone()
+            };
+            replay.add_path(file);
+            replay.add_path(reimport_file);
+        }
+        replay
     }
 
     fn rewrite_undo_path(&self, path: &std::path::Path) -> PathBuf {
@@ -127,11 +159,12 @@ impl AssetFilesystemOperation {
 /// An undoable in-place rewrite of a single `settings/project/<key>.acaciadata`
 /// file. Parallel to [`AssetFileRewrite`] but with no registry or reimport:
 /// settings files are plain TOML the runtime loads per provider, so undo/redo
-/// only restore the file bytes (or delete a file the edit created). The `label`
-/// matches the engine command-history entry [`EditorState::record_settings_edit`]
-/// stamped, so the service journal fires this in lockstep with `state.undo()`.
+/// only restore the file bytes (or delete a file the edit created). The
+/// `transaction_id` matches the engine command-history entry stamped by
+/// [`EditorState::record_settings_edit`], so labels remain display-only.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingsFileRewrite {
+    pub transaction_id: EditorTransactionId,
     pub label: String,
     /// Absolute path to the rewritten `.acaciadata` file.
     pub(super) file: PathBuf,
@@ -148,7 +181,7 @@ impl SettingsFileRewrite {
         self.before_bytes != self.after_bytes
     }
 
-    pub fn undo(&self) -> Result<(), EditorProjectError> {
+    pub fn undo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
         if self.created {
             if self.file.exists() {
                 std::fs::remove_file(&self.file)?;
@@ -156,12 +189,16 @@ impl SettingsFileRewrite {
         } else {
             write_project_file_atomically(&self.file, &self.before_bytes)?;
         }
-        Ok(())
+        let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
+        replay.add_path(self.file.clone());
+        Ok(replay)
     }
 
-    pub fn redo(&self) -> Result<(), EditorProjectError> {
+    pub fn redo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
         write_project_file_atomically(&self.file, &self.after_bytes)?;
-        Ok(())
+        let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
+        replay.add_path(self.file.clone());
+        Ok(replay)
     }
 }
 

@@ -135,7 +135,7 @@ fn drop_panel_edge_ignores_cross_role_target_leaf() {
         .layout
         .leaves
         .iter()
-        .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+        .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
         .unwrap();
     state.drop_panel(target, INSPECTOR, 0.05, 0.5);
     assert_eq!(state.tree, before);
@@ -265,7 +265,7 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
         .layout
         .leaves
         .iter()
-        .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+        .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
         .unwrap();
     let r = a.layout.leaves[target].rect.clone();
     // A left-edge cursor in the body.
@@ -320,7 +320,7 @@ fn drop_panel_zone_edge_ignores_cross_role_target() {
         .layout
         .leaves
         .iter()
-        .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+        .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
         .unwrap();
     state.drop_panel_zone(
         target,

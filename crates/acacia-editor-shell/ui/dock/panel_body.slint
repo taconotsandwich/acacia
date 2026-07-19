@@ -13,6 +13,7 @@ import { BuildPanel } from "../panels/build.slint";
 import { ViewportPanel } from "../panels/viewport.slint";
 import { AssetPreviewPanel } from "../panels/asset_preview.slint";
 import { GameViewPanel } from "../panels/game_view.slint";
+import { GraphPanel } from "../panels/graph.slint";
 import { TasksPanel } from "../panels/tasks.slint";
 
 // The dynamic-content dispatch: render the panel component matching `panel-id`,
@@ -142,6 +143,12 @@ export component PanelBody inherits Rectangle {
         width: root.width;
         height: root.height;
     }
+    if panel-id == "graph": GraphPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
     if panel-id != "world-hierarchy"
         && panel-id != "asset-structure"
         && panel-id != "inspector"
@@ -155,7 +162,8 @@ export component PanelBody inherits Rectangle {
         && panel-id != "animation"
         && panel-id != "viewport"
         && panel-id != "asset-preview"
-        && panel-id != "game-view": Rectangle {
+        && panel-id != "game-view"
+        && panel-id != "graph": Rectangle {
         x: 0;
         y: 0;
         width: root.width;

@@ -17,8 +17,9 @@ use super::{EditorProjectError, SettingsFileRewrite};
 /// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
 /// keys, comments, and ordering survive, written atomically, and the file (and
 /// scoped settings directory) is created if absent. The edit records a command in
-/// the engine history (label-matched to the returned [`SettingsFileRewrite`]) so
-/// `EditorService::undo` reaches the file journal in order.
+/// the engine history with the same opaque transaction id as the returned
+/// [`SettingsFileRewrite`] so `EditorService::undo` reaches the file journal in
+/// order.
 pub fn set_project_setting_journaled(
     state: &mut EditorState,
     field_key: &str,
@@ -132,6 +133,7 @@ pub fn set_project_setting_journaled(
         // No-op: the file already holds this value (and was not freshly created,
         // since a created file starts empty and differs from any written bytes).
         return Ok(SettingsFileRewrite {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             file: settings_path,
             created: false,
@@ -141,13 +143,14 @@ pub fn set_project_setting_journaled(
     }
 
     write_project_file_atomically(&settings_path, &after_bytes)?;
-    state.record_settings_edit(label.clone());
+    let transaction_id = state.record_settings_edit(label.clone());
     state.report_info(
         format!("Edited setting {category_key}/{field_part}."),
         "settings",
     );
 
     Ok(SettingsFileRewrite {
+        transaction_id,
         label,
         file: settings_path,
         created,

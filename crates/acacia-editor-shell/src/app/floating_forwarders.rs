@@ -91,6 +91,19 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             });
         }};
     }
+    // Only the graph block below needs a 3-arg bridge-to-bridge forward; keep the
+    // macro's presence tied to it so a scriptless/graphless build stays warning-free.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    macro_rules! forward_state3 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident) => {{
+            let weak = window.as_weak();
+            state.$on(move |$a, $b, $c| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c);
+                }
+            });
+        }};
+    }
     macro_rules! forward_state7 {
         ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
             let weak = window.as_weak();
@@ -476,6 +489,8 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_create_folder, invoke_create_folder);
     #[cfg(feature = "editor-package-acacia-render")]
     forward0!(on_create_material, invoke_create_material);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    forward0!(on_create_shader_graph, invoke_create_shader_graph);
     forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
     #[cfg(feature = "editor-package-acacia-animation")]
     forward0!(on_create_animation_clip, invoke_create_animation_clip);
@@ -518,6 +533,43 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
     forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
     forward0!(on_export_trace, invoke_export_trace);
+    // Graph canvas callbacks live on EditorBridge (like the viewport's pointer /
+    // key callbacks), so they forward bridge-to-bridge via the forward_state
+    // macros; only create-shader-graph above is an EditorActions action.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    {
+        forward_state3!(
+            on_graph_select_element,
+            invoke_graph_select_element,
+            kind,
+            id,
+            additive
+        );
+        forward_state0!(on_graph_delete_selection, invoke_graph_delete_selection);
+        forward_state3!(on_graph_create_node, invoke_graph_create_node, kind, x, y);
+        forward_state3!(on_graph_move_node, invoke_graph_move_node, id, x, y);
+        forward_state2!(on_graph_connect_ports, invoke_graph_connect_ports, from, to);
+        forward_state1!(on_graph_disconnect_edge, invoke_graph_disconnect_edge, id);
+        forward_state3!(on_graph_set_viewport, invoke_graph_set_viewport, x, y, zoom);
+        forward_state0!(on_graph_frame_selection, invoke_graph_frame_selection);
+        // Copy/paste/duplicate: a floating window's Edit menu or context menu
+        // fires these on its own bridge; forward them to MAIN, which owns the
+        // service and the clipboard. The paste target is a surface-space point in
+        // the graph's own coordinates (window-independent), so it forwards raw.
+        forward_state0!(on_graph_copy, invoke_graph_copy);
+        forward_state2!(on_graph_paste, invoke_graph_paste, x, y);
+        forward_state0!(on_graph_duplicate, invoke_graph_duplicate);
+        // The enum dropdown is main-owned transient state (its props are never
+        // mirrored to floating windows, like the create popover's filter/highlight),
+        // so a floating window never opens it. Forwarding the select keeps the graph
+        // callback set complete and correct should that state ever be mirrored: it
+        // reads main's own enum-field node/property props and commits there.
+        forward_state1!(
+            on_graph_enum_field_select,
+            invoke_graph_enum_field_select,
+            value
+        );
+    }
     // Panel-tab drag: a tab dragged in a FLOATING window (either its own
     // drag-back tab strip, finding E26, or -- for completeness -- any future
     // floating tab strip) streams its window-relative coordinates to MAIN, which

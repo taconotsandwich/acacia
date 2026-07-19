@@ -3,6 +3,8 @@ use super::{EditorCommandResult, EditorRefreshHint, EditorService};
 impl EditorService {
     pub fn select_node(&mut self, id: &str) -> EditorCommandResult {
         self.state.select_node(id);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
         EditorCommandResult::succeeded(
             "Node selection updated.",
             "editor",
@@ -17,6 +19,8 @@ impl EditorService {
     /// Select multiple nodes at once (the first becomes the active node).
     pub fn select_nodes(&mut self, ids: &[String]) -> EditorCommandResult {
         self.state.select_nodes(ids);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
         EditorCommandResult::succeeded(
             "Node selection updated.",
             "editor",
@@ -30,6 +34,10 @@ impl EditorService {
 
     pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
         self.state.select_asset(id);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        if let Err(error) = self.sync_graph_for_selected_asset(id) {
+            return self.report_graph_selection_error(error);
+        }
         EditorCommandResult::succeeded(
             "Asset selection updated.",
             "editor",
@@ -48,6 +56,8 @@ impl EditorService {
     /// afterwards restores the normal inspector.
     pub fn select_project_settings(&mut self) -> EditorCommandResult {
         self.state.select_project_settings();
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
         EditorCommandResult::succeeded(
             "Project settings selected.",
             "editor",
@@ -70,11 +80,33 @@ impl EditorService {
 
     pub fn clear_selection(&mut self) -> EditorCommandResult {
         self.state.clear_selection();
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
         EditorCommandResult::succeeded(
             "Selection cleared.",
             "editor",
             vec![
                 EditorRefreshHint::World,
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    #[cfg(feature = "editor-package-acacia-graph")]
+    fn report_graph_selection_error(
+        &mut self,
+        error: crate::graph_authoring::GraphAuthoringError,
+    ) -> EditorCommandResult {
+        let message = format!("Asset selected, but Graph open failed: {error}");
+        self.state.report_error(&message, "graph");
+        EditorCommandResult::failed(
+            message,
+            "graph",
+            super::EditorCommandErrorKind::Asset,
+            vec![
                 EditorRefreshHint::Assets,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,

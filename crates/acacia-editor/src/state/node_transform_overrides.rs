@@ -91,6 +91,7 @@ impl EditorState {
             return Ok(());
         }
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("{verb} {label_name} transform"),
             before,
             after,

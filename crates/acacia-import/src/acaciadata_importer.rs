@@ -19,6 +19,8 @@ use acacia_asset::{
 };
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d", test))]
 use acacia_core::AssetId;
+#[cfg(feature = "acacia-graph")]
+use acacia_graph::GraphCompilerRegistry;
 #[cfg(feature = "acacia-render2d")]
 use acacia_render2d::{
     sprite_asset::{StoredAnimationClip2D, STORED_ANIMATION_CLIP_2D_SCHEMA_V1},
@@ -236,13 +238,40 @@ fn animation_curve_f32_from_document(
 pub struct AcaciaDataImporter {
     render2d_enabled: bool,
     animation_enabled: bool,
+    /// Domain compilers used to bake authored `type = "Graph"` sources. `Graph`
+    /// stays reserved even when this registry is empty: an unmatched domain
+    /// fails with an explicit error rather than copying the topology through.
+    #[cfg(feature = "acacia-graph")]
+    graph_compilers: GraphCompilerRegistry,
 }
 
 impl AcaciaDataImporter {
-    pub const fn for_packages(render2d_enabled: bool, animation_enabled: bool) -> Self {
+    pub fn for_packages(render2d_enabled: bool, animation_enabled: bool) -> Self {
         Self {
             render2d_enabled,
             animation_enabled,
+            #[cfg(feature = "acacia-graph")]
+            graph_compilers: GraphCompilerRegistry::new(),
+        }
+    }
+
+    /// Attach the domain compilers that bake authored `Graph` sources. The
+    /// `.acaciadata` envelope always reserves `Graph`; supplying compilers here
+    /// selects which domains can actually be compiled to runtime assets.
+    #[cfg(feature = "acacia-graph")]
+    pub fn with_graph_compilers(mut self, compilers: GraphCompilerRegistry) -> Self {
+        self.graph_compilers = compilers;
+        self
+    }
+
+    fn import_graph(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        #[cfg(feature = "acacia-graph")]
+        {
+            crate::acaciadata_graph::import_graph(ctx, &self.graph_compilers)
+        }
+        #[cfg(not(feature = "acacia-graph"))]
+        {
+            unsupported_typed_acaciadata(ctx, "Graph", "acacia-graph")
         }
     }
 
@@ -303,11 +332,31 @@ impl Importer for AcaciaDataImporter {
         ACACIADATA_IMPORTER_V1
     }
 
+    fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {
+        // The default salt is the importer version. A `Graph` source additionally
+        // selects a domain compiler, so its salt folds in the authored domain and
+        // that compiler's version — a compiler bump then invalidates an otherwise
+        // unchanged source. Other typed envelopes are fully described by the
+        // importer version and their type discriminator.
+        let type_name =
+            read_acaciadata_type_header_v1(source).unwrap_or_else(|_| "TextAsset".to_owned());
+        let selected = match type_name.as_str() {
+            #[cfg(feature = "acacia-graph")]
+            "Graph" => format!(
+                "handler:Graph:{}",
+                crate::acaciadata_graph::graph_fingerprint_salt(&self.graph_compilers, source)?
+            ),
+            other => format!("type:{other}"),
+        };
+        Ok(format!("{ACACIADATA_IMPORTER_V1}|{selected}"))
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         match read_acaciadata_type_header_v1(source)?.as_str() {
             "AnimationClip2D" => self.import_animation_clip_2d(ctx),
             "AnimationClip3D" => self.import_animation_clip_3d(ctx),
+            "Graph" => self.import_graph(ctx),
             type_name => copy_typed_acaciadata(ctx, type_name.to_string()),
         }
     }
@@ -614,5 +663,32 @@ mod tests {
         assert_eq!(result.outputs.len(), 1);
         assert_eq!(result.outputs[0].type_name, "MaterialAsset");
         assert_eq!(fs::read_to_string(&result.output_path).unwrap(), contents);
+    }
+
+    /// `Graph` is an authoring type: without the `acacia-graph` package it must
+    /// still be reserved and refuse to copy the topology through as a runtime
+    /// asset.
+    #[test]
+    #[cfg(not(feature = "acacia-graph"))]
+    fn graph_remains_reserved_when_package_support_is_not_compiled() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("graph.acaciadata");
+        fs::write(&source, b"type = \"Graph\"\nschema = \"acacia.graph.v1\"\n").unwrap();
+        let mut context = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            dir.path().join("cache").to_string_lossy().to_string(),
+        );
+
+        let error = AcaciaDataImporter::default()
+            .import(&mut context)
+            .err()
+            .expect("Graph source must never copy through")
+            .to_string();
+        assert!(
+            error.contains("requires engine package acacia-graph"),
+            "{error}"
+        );
+        assert!(!Path::new(&context.cache_path(context.asset_id)).exists());
     }
 }

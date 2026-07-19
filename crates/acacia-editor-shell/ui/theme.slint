@@ -294,6 +294,125 @@ export struct AnimationKeyRow {
     duration-s: float,
 }
 
+// Editor-only Graph projection rows. They are derived from the stable-id Graph
+// document and mirror hit geometry around the ordinary HTML surface; they are
+// not a second serialized graph model and are never exposed to runtime code.
+export struct GraphNodeRow {
+    id: string,
+    title: string,
+    kind: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+    // Index range of this node's rows in the flat graph-port-rows / graph-property-rows
+    // models: the projection fills those vectors grouped per node, so each node owns a
+    // contiguous slice [start, start + count). The Slint node subtree renders exactly
+    // its own ports/props by indexing that slice (graph-port-rows[port-start + i]),
+    // which is what makes a topmost node cleanly occlude an earlier overlapping one.
+    port-start: int,
+    port-count: int,
+    prop-start: int,
+    prop-count: int,
+}
+
+export struct GraphPortRow {
+    id: string,
+    node-id: string,
+    label: string,
+    direction: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    anchor-x: float,
+    anchor-y: float,
+    selected: bool,
+    tint: color,
+    connected: bool,
+    type-key: string,
+    type-label: string,
+}
+
+// A single property row inside a node's body panel. Slint models cannot nest, so
+// -- exactly like GraphPortRow -- each row carries its own ABSOLUTE surface-space
+// geometry (x/y/width) rather than a child list under GraphNodeRow. A later commit
+// renders these natively and routes edits through the property-id commit callback;
+// this struct is the data model only.
+export struct GraphPropertyRow {
+    node-id: string,
+    property-id: string,
+    label: string,
+    x: float,
+    y: float,
+    width: float,
+    control-kind: string,
+    value: string,
+    checked: bool,
+    component-count: int,
+    value-x: string,
+    value-y: string,
+    value-z: string,
+    value-w: string,
+    swatch: color,
+    is-color: bool,
+}
+
+export struct GraphWireRow {
+    id: string,
+    commands: string,
+    selected: bool,
+    tint: color,
+}
+
+export struct GraphGroupRow {
+    id: string,
+    title: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+}
+
+export struct GraphNoteRow {
+    id: string,
+    title: string,
+    text: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+}
+
+export struct GraphCreateRow {
+    kind: string,
+    label: string,
+    category: string,
+}
+
+// One selectable option in the enum-value dropdown popover. `value` is the full
+// descriptor key committed through the by-text setter, `label` its short display
+// label, and `selected` marks the property's current value (the white accent row).
+export struct GraphEnumRow {
+    label: string,
+    value: string,
+    selected: bool,
+}
+
+// One drag-time alignment guide, in surface coordinates. `orientation` is
+// "vertical" (a column at `position` on the x axis) or "horizontal" (a row at
+// `position` on the y axis); the guide spans `span-from`..`span-to` along the
+// cross axis, covering both the dragged element and the element it aligned to.
+export struct GraphGuideRow {
+    orientation: string,
+    position: float,
+    span-from: float,
+    span-to: float,
+}
+
 // High-contrast palette shared across every panel. Kept monochrome except for
 // error-text/warn-text: those two colors carry real severity meaning (Log and
 // Debugger rows branch on level to pick them) and used to be indistinguishable

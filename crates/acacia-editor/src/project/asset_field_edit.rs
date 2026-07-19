@@ -69,6 +69,7 @@ pub(super) fn set_project_material_field_journaled(
     let after_bytes = after_text.into_bytes();
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit material {asset_id}.{field_key}"),
             project_dir,
             before_registry_toml: registry.to_toml()?,
@@ -82,13 +83,14 @@ pub(super) fn set_project_material_field_journaled(
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
     let registry_toml = registry.to_toml()?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit material {asset_id}.{field_key}"),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Edit material {asset_id}.{field_key}"),
         project_dir,
         before_registry_toml: registry_toml.clone(),
@@ -145,6 +147,7 @@ pub(super) fn set_project_data_field_journaled(
     let after_bytes = after_text.into_bytes();
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit data {asset_id}.{field_key}"),
             project_dir,
             before_registry_toml: registry.to_toml()?,
@@ -158,13 +161,14 @@ pub(super) fn set_project_data_field_journaled(
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
     let registry_toml = registry.to_toml()?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit data {asset_id}.{field_key}"),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Edit data {asset_id}.{field_key}"),
         project_dir,
         before_registry_toml: registry_toml.clone(),

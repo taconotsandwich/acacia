@@ -168,6 +168,14 @@ mod dock_tooltips;
 mod floating_drag;
 mod floating_wiring;
 mod focus_and_scroll;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_canvas;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_menus_and_minimap;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_origin;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_popovers;
 mod icons_and_declarations;
 mod inspector_wiring;
 mod live_routes_and_surfaces;

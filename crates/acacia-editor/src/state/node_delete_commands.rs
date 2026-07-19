@@ -57,6 +57,7 @@ impl EditorState {
         after.viewport_status = format!("Deleted node: {}", node.name);
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Delete node {}", node.name),
             before: self.current_world_state(),
             after,
@@ -147,6 +148,7 @@ impl EditorState {
         after.viewport_status = status;
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             before: self.current_world_state(),
             after,

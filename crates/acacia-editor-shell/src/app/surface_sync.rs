@@ -149,6 +149,46 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
     target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
+    target.set_graph_has_document(source.get_graph_has_document());
+    target.set_graph_asset_name(source.get_graph_asset_name());
+    target.set_graph_domain_label(source.get_graph_domain_label());
+    target.set_graph_status_label(source.get_graph_status_label());
+    target.set_graph_diagnostic_label(source.get_graph_diagnostic_label());
+    target.set_graph_surface_width(source.get_graph_surface_width());
+    target.set_graph_surface_height(source.get_graph_surface_height());
+    target.set_graph_origin_x(source.get_graph_origin_x());
+    target.set_graph_origin_y(source.get_graph_origin_y());
+    target.set_graph_node_rows(source.get_graph_node_rows());
+    target.set_graph_port_rows(source.get_graph_port_rows());
+    target.set_graph_wire_rows(source.get_graph_wire_rows());
+    target.set_graph_group_rows(source.get_graph_group_rows());
+    target.set_graph_note_rows(source.get_graph_note_rows());
+    target.set_graph_property_rows(source.get_graph_property_rows());
+    target.set_graph_create_rows(source.get_graph_create_rows());
+    target.set_graph_pan_x(source.get_graph_pan_x());
+    target.set_graph_pan_y(source.get_graph_pan_y());
+    target.set_graph_zoom(source.get_graph_zoom());
+    // Minimap content bounds are pushed on the main bridge during the graph sync
+    // (from graph_bounds); mirror them so a floating window's minimap fits the
+    // same region as the main window's.
+    target.set_graph_content_x(source.get_graph_content_x());
+    target.set_graph_content_y(source.get_graph_content_y());
+    target.set_graph_content_width(source.get_graph_content_width());
+    target.set_graph_content_height(source.get_graph_content_height());
+    target.set_graph_pending_port_id(source.get_graph_pending_port_id());
+    // The snap toggle is a persistent view setting, so mirror it. The transient
+    // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
+    // like the hover props, so they are deliberately NOT mirrored.
+    target.set_graph_snap_enabled(source.get_graph_snap_enabled());
+    // The minimap visibility toggle is a persistent view setting, so mirror it
+    // main->floating exactly like the snap toggle.
+    target.set_graph_minimap_visible(source.get_graph_minimap_visible());
+    // Clipboard availability is service-owned (shared across windows), so mirror
+    // it to keep Paste enablement correct in floated windows. The companion
+    // graph-edit-context-active is per-window focus and is deliberately NOT
+    // mirrored -- each window's FocusScope reports its own canvas focus.
+    target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
+    target.set_can_create_shader_graph(source.get_can_create_shader_graph());
     // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
     // their coordinates there), so mirror the active flag + dragged panel id back
     // to every floating bridge: a floating window's tab `moved`/release logic

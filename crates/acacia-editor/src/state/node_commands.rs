@@ -124,6 +124,7 @@ impl EditorState {
         after.viewport_status = format!("Created node: {node_name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Create node {node_name}"),
             before: self.current_world_state(),
             after,
@@ -223,6 +224,7 @@ impl EditorState {
         after.viewport_status = status;
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             before: self.current_world_state(),
             after,
@@ -378,6 +380,7 @@ impl EditorState {
         after.viewport_status = format!("Renamed node: {name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Rename node {old_name}"),
             before: self.current_world_state(),
             after,
@@ -404,6 +407,7 @@ impl EditorState {
         after.viewport_status = format!("Set {label_name} active state to {active}.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Set {label_name} active state"),
             before: self.current_world_state(),
             after,

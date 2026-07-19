@@ -1,3 +1,5 @@
+#[cfg(feature = "acacia-graph")]
+mod acaciadata_graph;
 pub mod acaciadata_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod aseprite_importer;

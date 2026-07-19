@@ -315,7 +315,10 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
 #[test]
 fn package_capability_sync_sets_asset_creation_flags() {
     let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-render2d", "acacia-ui"]);
+    write_package_test_project(
+        temp.path(),
+        &["acacia-render2d", "acacia-ui", "acacia-graph"],
+    );
 
     let capabilities = editor_package_capabilities_for_project(temp.path());
 
@@ -324,6 +327,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
         EditorPackageCapabilities {
             can_open_build_window: false,
             can_create_material: true,
+            can_create_shader_graph: true,
             can_create_animation_clip: false,
             can_create_timeline: false,
             can_create_ui_document: true,
@@ -346,6 +350,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
         EditorPackageCapabilities {
             can_open_build_window: true,
             can_create_material: true,
+            can_create_shader_graph: false,
             can_create_animation_clip: true,
             can_create_timeline: true,
             can_create_ui_document: false,

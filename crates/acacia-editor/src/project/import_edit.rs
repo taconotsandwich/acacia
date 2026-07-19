@@ -80,6 +80,7 @@ pub(super) fn set_project_asset_import_field_journaled(
 
     if existed && after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit import {asset_id}.{field_key}"),
             project_dir: project_dir.to_path_buf(),
             before_registry_toml: registry.to_toml()?,
@@ -93,13 +94,14 @@ pub(super) fn set_project_asset_import_field_journaled(
     let _ = import_project_file(project_dir, source_file, ProjectImportOptions::new(true));
 
     let registry_toml = registry.to_toml()?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit import {asset_id}.{field_key}"),
         asset_entries_from_registry(project_dir, registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited import {asset_id}.{field_key}."), "assets");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Edit import {asset_id}.{field_key}"),
         project_dir: project_dir.to_path_buf(),
         before_registry_toml: registry_toml.clone(),

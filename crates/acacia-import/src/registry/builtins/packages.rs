@@ -1,4 +1,8 @@
 use acacia_asset::PlatformProfile;
+#[cfg(feature = "acacia-graph")]
+use acacia_graph::GraphCompilerRegistry;
+#[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
+use std::sync::Arc;
 
 use crate::registry::ImporterRegistry;
 
@@ -7,6 +11,8 @@ const PACKAGE_ANIMATION: &str = "acacia-animation";
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-render")]
 const PACKAGE_RENDER: &str = "acacia-render";
+#[cfg(feature = "acacia-graph")]
+const PACKAGE_GRAPH: &str = "acacia-graph";
 const PACKAGE_RENDER2D: &str = "acacia-render2d";
 #[cfg(feature = "acacia-render3d")]
 const PACKAGE_RENDER3D: &str = "acacia-render3d";
@@ -147,12 +153,27 @@ fn register_acaciadata_importer(
     registry: &mut ImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
-    registry.register(
-        crate::acaciadata_importer::AcaciaDataImporter::for_packages(
-            package_enabled(PACKAGE_RENDER2D),
-            package_enabled(PACKAGE_ANIMATION),
-        ),
+    // `.acaciadata` is the common authored-data envelope. Graph source uses it
+    // even in projects that enable neither animation nor render2d, so its
+    // importer is an unconditional authoring/build boundary.
+    let importer = crate::acaciadata_importer::AcaciaDataImporter::for_packages(
+        package_enabled(PACKAGE_RENDER2D),
+        package_enabled(PACKAGE_ANIMATION),
     );
+
+    #[cfg(feature = "acacia-graph")]
+    let importer = {
+        let mut graph_compilers = GraphCompilerRegistry::new();
+        #[cfg(feature = "acacia-render")]
+        if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
+            graph_compilers
+                .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
+                .expect("the built-in Shader Graph compiler domain is unique and valid");
+        }
+        importer.with_graph_compilers(graph_compilers)
+    };
+
+    registry.register(importer);
 }
 
 #[cfg(feature = "acacia-render2d")]

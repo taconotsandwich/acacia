@@ -117,6 +117,7 @@ impl EditorState {
         after.viewport_status = format!("Attached script {script_name} to {label_name}.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Attach script {script_name} to {label_name}"),
             before: self.current_world_state(),
             after,
@@ -161,6 +162,7 @@ impl EditorState {
         after.viewport_status = format!("Detached script {attached_key} from {label_name}.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Detach script {attached_key} from {label_name}"),
             before: self.current_world_state(),
             after,
@@ -225,6 +227,7 @@ impl EditorState {
         };
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: if enabled {
                 format!("Enable script {attached_key} on {label_name}")
             } else {

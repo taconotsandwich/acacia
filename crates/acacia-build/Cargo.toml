@@ -21,6 +21,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 # runtime graph, so pulling the wgpu-bearing tool crate here is acceptable.
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-storage = { path = "../acacia-storage" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 semver = { workspace = true }

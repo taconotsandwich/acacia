@@ -22,6 +22,8 @@ impl EditorService {
     ) {
         match project::refresh_project_assets_with_options(&mut self.state, options) {
             Ok(outcome) => {
+                #[cfg(feature = "editor-package-acacia-graph")]
+                self.sync_graph_session_after_assets_changed();
                 let message = match options.mode {
                     project::ProjectAssetRefreshMode::ScanOnly => {
                         "Asset registry refreshed.".to_string()
@@ -180,6 +182,7 @@ impl EditorService {
                         EditorRefreshHint::Console,
                         EditorRefreshHint::Jobs,
                     ],
+                    history_replay: None,
                 }
             }
             Err(err) => self.report_project_error("Stale asset reimport failed", "assets", err),
@@ -224,6 +227,8 @@ impl EditorService {
                 ];
                 if operation.has_effect() {
                     self.asset_journal.push(operation);
+                    #[cfg(feature = "editor-package-acacia-graph")]
+                    self.sync_graph_session_after_assets_changed();
                     EditorCommandResult::succeeded(
                         format!("Renamed asset {asset_id}."),
                         "assets",
@@ -252,6 +257,8 @@ impl EditorService {
                 ];
                 if operation.has_effect() {
                     self.asset_journal.push(operation);
+                    #[cfg(feature = "editor-package-acacia-graph")]
+                    self.sync_graph_session_after_assets_changed();
                     EditorCommandResult::succeeded(
                         format!("Moved asset {asset_id}."),
                         "assets",
@@ -275,6 +282,8 @@ impl EditorService {
                 if operation.has_effect() {
                     self.asset_journal.push(operation);
                 }
+                #[cfg(feature = "editor-package-acacia-graph")]
+                self.sync_graph_session_after_assets_changed();
                 EditorCommandResult::succeeded(
                     "Deleted selected asset.",
                     "assets",

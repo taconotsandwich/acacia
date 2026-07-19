@@ -1,5 +1,12 @@
 pub mod error;
 pub mod graph;
+// Build-time adapter and private lowering IR. Both stay behind the explicit
+// authoring feature so runtime/default users do not depend on graph sources.
+#[cfg(feature = "graph-authoring")]
+mod graph_authoring;
+#[cfg(feature = "graph-authoring")]
+#[allow(dead_code)]
+mod graph_compiler;
 pub mod preprocessor;
 pub mod registry;
 pub mod source_map;
@@ -8,6 +15,11 @@ pub mod variant_cache;
 
 pub use error::ShaderError;
 pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
+#[cfg(feature = "graph-authoring")]
+pub use graph_authoring::{
+    shader_graph_domain, ShaderGraphCompiler, ShaderGraphDescriptorKeys,
+    SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION,
+};
 pub use preprocessor::{preprocess, PreprocessOutput};
 pub use registry::{
     content_key, validate_composed_wgsl, validate_variant_set, ComposedVariant, ShaderVariantSet,

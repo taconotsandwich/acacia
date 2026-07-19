@@ -155,6 +155,7 @@ impl EditorState {
         after.nodes[index] = next_root;
         after.viewport_status = format!("Reverted all overrides on {label_name}.");
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Revert all overrides on {label_name}"),
             before: self.current_world_state(),
             after,
@@ -340,6 +341,7 @@ impl EditorState {
         after.nodes[index] = next_root;
         after.viewport_status = format!("{verb} {label_name} {component}.{field}.");
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("{verb} {label_name} {component}.{field}"),
             before: self.current_world_state(),
             after,

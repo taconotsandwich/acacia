@@ -73,6 +73,7 @@ impl EditorState {
         after.viewport_status = format!("Attached {} to {label_name}.", descriptor.display_name);
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Attach {} to {label_name}", descriptor.display_name),
             before: self.current_world_state(),
             after,
@@ -116,6 +117,7 @@ impl EditorState {
         after.viewport_status = format!("Removed {} from {label_name}.", descriptor.display_name);
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Remove {} from {label_name}", descriptor.display_name),
             before: self.current_world_state(),
             after,
@@ -174,6 +176,7 @@ impl EditorState {
         after.viewport_status = format!("Reset {} on {label_name}.", descriptor.display_name);
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Reset {} on {label_name}", descriptor.display_name),
             before: self.current_world_state(),
             after,

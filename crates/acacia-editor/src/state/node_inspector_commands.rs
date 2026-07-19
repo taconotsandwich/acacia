@@ -50,6 +50,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} inspector.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} inspector"),
             before: self.current_world_state(),
             after,
@@ -208,6 +209,7 @@ impl EditorState {
             format!("Edited {} transform.", self.nodes[index].label_for_status());
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {} transform", self.nodes[index].label_for_status()),
             before: self.current_world_state(),
             after,

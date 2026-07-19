@@ -52,6 +52,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} transform.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} transform"),
             before: self.current_world_state(),
             after,
@@ -98,6 +99,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} transform.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} transform"),
             before: self.current_world_state(),
             after,
@@ -148,6 +150,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} transform.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} transform"),
             before: self.current_world_state(),
             after,
@@ -235,6 +238,7 @@ impl EditorState {
                 after.selection = SelectionState::node(node_id.to_string());
                 after.viewport_status = format!("Edited {label_name} transform.");
                 self.execute_command(EditorCommand::World {
+                    transaction_id: crate::EditorTransactionId::new(),
                     label: format!("Edit {label_name} transform"),
                     before,
                     after,
@@ -268,6 +272,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} transform.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} transform"),
             before,
             after,

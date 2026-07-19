@@ -345,6 +345,7 @@ pub fn move_project_asset_journaled(
     if source_file_path == target_path {
         state.report_info(format!("Asset already at {target_path}"), "assets");
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Move asset {source_file_path}"),
             project_dir,
             before_registry_toml: before_registry_toml.clone(),
@@ -379,7 +380,7 @@ pub fn move_project_asset_journaled(
     let after_registry = registry_from_entries(entries)?;
     let after_registry_toml = after_registry.to_toml()?;
     write_asset_registry(&registry_path, &after_registry)?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Move asset {source_file_path}"),
         asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
     );
@@ -390,6 +391,7 @@ pub fn move_project_asset_journaled(
     }
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Move asset {source_file_path}"),
         project_dir,
         before_registry_toml,
@@ -415,7 +417,7 @@ pub fn set_project_asset_labels(
     entry.labels = normalize_asset_labels(labels);
     let registry = registry_from_entries(entries)?;
     write_asset_registry(&registry_path, &registry)?;
-    state.replace_assets_undoable(
+    let _ = state.replace_assets_undoable(
         format!("Set labels for asset {asset_id}"),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
@@ -486,13 +488,14 @@ pub fn delete_project_asset_journaled(
     let after_registry = registry_from_entries(entries)?;
     let after_registry_toml = after_registry.to_toml()?;
     write_asset_registry(&registry_path, &after_registry)?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Delete asset {asset_id}"),
         asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Removed asset {asset_id}"), "assets");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Delete asset {asset_id}"),
         project_dir,
         before_registry_toml,

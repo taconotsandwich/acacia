@@ -2,6 +2,8 @@
 mod control;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod dock;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
