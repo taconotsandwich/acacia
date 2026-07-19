@@ -7,8 +7,8 @@
 //! ## Scheduling
 //!
 //! The 3D and 2D simulate systems run in `Update` under the `"ParticleSimulate"`
-//! set. The particle spec places simulation *after* the script `Update()` pass
-//! so script-driven emission (`emitter.Emit(n)`) takes effect the same frame.
+//! set, after the script `Update()` pass, so script-driven emission
+//! (`emitter.Emit(n)`) takes effect the same frame.
 //! There is no shared, named script-update set in the engine schedule today
 //! (the scripting plugin runs its update as an exclusive system), so this
 //! plugin adds the systems to a named set in `Update` without an explicit
@@ -90,7 +90,7 @@ impl Plugin for VfxPlugin {
             server.register_loader(crate::loader::ParticleEffectLoader);
         }
 
-        // Global particle budget, shared by all emitters (spec default 100k).
+        // Global particle budget shared by all emitters.
         if app.world.get_resource::<VfxBudget>().is_none() {
             app.add_resource(VfxBudget::default());
         }
@@ -155,10 +155,10 @@ impl VfxRenderPlugin {
 impl Plugin for VfxRenderPlugin {
     fn build(&self, app: &mut App) {
         // The billboard feature writes the swapchain graph output by default so
-        // particles are visible under `Plugins2D` (no material tonemap/composite
-        // stage to read an `"hdr"` texture to the screen). Record the same
-        // target in `VfxBillboardTarget` so the cached-pipeline lazy-init builds
-        // a pipeline whose color format matches the pass attachment.
+        // particles are visible in a pure-2D pipeline (no material
+        // tonemap/composite stage reads an `"hdr"` texture to the screen).
+        // Record the same target in `VfxBillboardTarget` so the cached-pipeline
+        // lazy-init builds a pipeline whose color format matches the pass.
         let billboard = VfxBillboardFeature::new();
         app.add_resource(VfxBillboardTarget::new(billboard.target().to_string()));
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {

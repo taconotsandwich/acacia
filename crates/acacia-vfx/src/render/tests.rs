@@ -309,10 +309,10 @@ mod tests {
 
     #[test]
     fn feature_defaults_to_swapchain_target() {
-        // The default target is the graph output (swapchain), NOT "hdr": under
-        // Plugins2D nothing composites an "hdr" texture to the screen, so the
-        // billboard pass must write the presentable target like the sprite /
-        // tilemap passes or particles are never visible.
+        // The default target is the graph output (swapchain), NOT "hdr": in a
+        // pure-2D pipeline nothing composites an "hdr" texture to the screen,
+        // so the billboard pass must write the presentable target like the
+        // sprite/tilemap passes or particles are never visible.
         let f = VfxBillboardFeature::new();
         assert_eq!(f.target(), acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
         assert_eq!(VFX_COLOR_TARGET, acacia_render::FRAME_TARGET_GRAPH_OUTPUT);

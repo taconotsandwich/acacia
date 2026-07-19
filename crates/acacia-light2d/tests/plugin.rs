@@ -1,6 +1,4 @@
 //! Integration tests for `Light2DPlugin`.
-//!
-//! Mirrors the style of `crates/acacia/tests/plugins_2d.rs`.
 
 use acacia_app::App;
 use acacia_light2d::{

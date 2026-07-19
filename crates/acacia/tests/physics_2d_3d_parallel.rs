@@ -1,7 +1,5 @@
-//! Integration test verifying `Physics3DPlugin` (3D) and `Physics2DPlugin` can
-//! coexist in the same `App` with disjoint archetypes. The spec phase-gate at
-//! the design notes calls
-//! this out as a top-level slice A invariant.
+//! Integration test verifying `Physics3DPlugin` and `Physics2DPlugin` can
+//! coexist in the same `App` with disjoint archetypes.
 
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};

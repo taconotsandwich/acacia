@@ -8,8 +8,8 @@
 /// depth-tested against the scene depth.
 ///
 /// By default the pass writes the always-imported graph output (the swapchain,
-/// [`VFX_COLOR_TARGET`]) so particles are visible in a pure-2D pipeline
-/// (`Plugins2D`) that has no `acacia-material` tonemap/composite stage to read
+/// [`VFX_COLOR_TARGET`]) so particles are visible in a pure-2D pipeline that
+/// has no `acacia-material` tonemap/composite stage to read
 /// an `"hdr"` texture back to the screen. Use [`Self::with_target`] with
 /// [`VFX_HDR_COLOR_TARGET`] to slot the pass into a 3D HDR chain instead.
 ///

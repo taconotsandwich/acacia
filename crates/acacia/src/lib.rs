@@ -1,7 +1,4 @@
-//! Acacia engine facade crate. Re-exports the public API and defines plugin
-//! groups that compose multiple sub-crates.
-
-pub mod plugins_2d;
+//! Acacia engine facade crate. Re-exports the public engine API.
 
 pub use acacia_app as app;
 pub use acacia_asset as asset;
@@ -28,5 +25,3 @@ pub use acacia_render2d as render2d;
 pub use acacia_tilemap as tilemap;
 pub use acacia_vfx as vfx;
 pub use acacia_window as window;
-
-pub use plugins_2d::Plugins2D;
