@@ -192,13 +192,17 @@ fn leak_script_bearing_plugins(app: &mut App, loaded_names: &[String]) {
     }
 }
 
-// Serializes every unit test that mutates the `script-plugin` fixture's
-// process-global counters. cargo runs unit tests in parallel and the fixture's
-// statics are shared across every load of the dylib in the test process, so the
-// counter-reading tests here and the boot test in `rust_scripts::tests` take
-// this lock to keep their exact-count assertions deterministic.
-#[cfg(all(test, feature = "scripting-rs"))]
-pub(crate) static SCRIPT_PLUGIN_COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+// Serializes unit tests that build or load native-plugin fixtures. Cargo runs
+// unit tests in parallel, but rebuilding a dylib while another test has it
+// loaded is unsafe, and the script fixture's process-global counters are shared
+// across every load in the test process.
+#[cfg(test)]
+pub(crate) fn lock_native_plugin_fixture() -> std::sync::MutexGuard<'static, ()> {
+    static NATIVE_PLUGIN_FIXTURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    NATIVE_PLUGIN_FIXTURE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 #[cfg(all(test, feature = "scripting-rs"))]
 mod tests;

@@ -17,7 +17,7 @@ use acacia_app::app::DylibRegistry;
 use acacia_app::App;
 use acacia_scripting_core::PendingScriptFields;
 
-use super::{setup_native_play_plugins, SCRIPT_PLUGIN_COUNTER_LOCK};
+use super::{lock_native_plugin_fixture, setup_native_play_plugins};
 
 /// The fixture's derived script name: `<crate>::<Type>`, hyphens normalized.
 const TICKER: &str = "script_plugin::Ticker";
@@ -106,9 +106,7 @@ fn stage_ticker(app: &mut App) -> acacia_core::Entity {
 /// library), then replay in a fresh session.
 #[test]
 fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
-    let _serialize = SCRIPT_PLUGIN_COUNTER_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _fixture_guard = lock_native_plugin_fixture();
     let dylib = build_fixture("script-plugin");
     let crate_dir = fixture_dir("script-plugin");
     let scripts_dir = tempfile::tempdir().expect("scripts dir");
@@ -250,6 +248,7 @@ fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
 /// wiring is a clean no-op.
 #[test]
 fn plain_plugin_loads_through_play_entry_and_is_not_leaked() {
+    let _fixture_guard = lock_native_plugin_fixture();
     let crate_dir = fixture_dir("test-plugin");
     build_fixture("test-plugin");
     let scripts_dir = tempfile::tempdir().expect("scripts dir");

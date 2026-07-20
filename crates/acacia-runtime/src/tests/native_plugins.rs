@@ -47,6 +47,7 @@ unsafe extern "C" fn mock_register(
 
 #[test]
 fn load_native_plugins_loads_and_notifies() {
+    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
     let built = build_fixture();
     let filename = acacia_dylib::dylib_filename("test-plugin");
 

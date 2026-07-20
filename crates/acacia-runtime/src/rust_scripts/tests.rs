@@ -90,9 +90,7 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
     // Serialize against the other tests that mutate the fixture's process-global
     // counters (the editor-play façade tests), so the exact-count assertions here
     // stay deterministic under cargo's parallel test runner.
-    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     let name = app
@@ -163,6 +161,7 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
 /// `ScriptTypeMap` resource is present, so the wiring runs with no foreign claims.
 #[test]
 fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
+    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
     let dylib = build_fixture("test-plugin");
     let mut app = App::new();
     let name = app
@@ -190,6 +189,7 @@ fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
 /// plugins' scripts dormant.
 #[test]
 fn static_plugin_name_without_host_scripts_symbol_is_a_noop() {
+    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
     let mut app = App::new();
     // No DylibRegistry (no dylib ever loaded), a declared static plugin name, and
     // no `_acacia_scripts_v1` in the test image: the static probe returns Ok(None),
@@ -211,9 +211,7 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     // out of the session registry). Left unsynchronized, that load/drop races the
     // reset->read counter windows of the count-asserting tests under cargo's
     // parallel runner - the coverage hole that made those tests flake.
-    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     app.load_dylib_plugin(&dylib)
