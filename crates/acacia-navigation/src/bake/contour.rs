@@ -68,7 +68,7 @@ pub(crate) fn trace_contours(
     // Precompute per-cell "is boundary" flags so we don't re-evaluate during
     // tracing.
     let mut boundary_flags = vec![0u8; chf.spans.len()];
-    for idx in 0..chf.spans.len() {
+    for (idx, boundary_flag) in boundary_flags.iter_mut().enumerate() {
         if chf.spans[idx].area == AREA_NOT_WALKABLE {
             continue;
         }
@@ -78,15 +78,14 @@ pub(crate) fn trace_contours(
         }
         for dir in 0..4 {
             let n_idx = chf.spans[idx].neighbors[dir];
-            let nr = if n_idx == NEIGHBOR_NONE {
-                OUTSIDE_REGION
-            } else if chf.spans[n_idx as usize].area == AREA_NOT_WALKABLE {
-                OUTSIDE_REGION
-            } else {
-                chf.spans[n_idx as usize].region_id
-            };
+            let nr =
+                if n_idx == NEIGHBOR_NONE || chf.spans[n_idx as usize].area == AREA_NOT_WALKABLE {
+                    OUTSIDE_REGION
+                } else {
+                    chf.spans[n_idx as usize].region_id
+                };
             if nr != r {
-                boundary_flags[idx] |= 1u8 << dir;
+                *boundary_flag |= 1u8 << dir;
             }
         }
     }
@@ -213,10 +212,10 @@ fn stitch_hole(outer: Vec<ContourVertex>, inner: Vec<ContourVertex>) -> Vec<Cont
     let mut best_d = f32::INFINITY;
     let mut best_i = 0usize;
     let mut best_j = 0usize;
-    for i in 0..outer.len() {
-        for j in 0..inner.len() {
-            let dx = (outer[i][0] - inner[j][0]) as f32;
-            let dz = (outer[i][2] - inner[j][2]) as f32;
+    for (i, outer_vertex) in outer.iter().enumerate() {
+        for (j, inner_vertex) in inner.iter().enumerate() {
+            let dx = (outer_vertex[0] - inner_vertex[0]) as f32;
+            let dz = (outer_vertex[2] - inner_vertex[2]) as f32;
             let d = dx * dx + dz * dz;
             if d < best_d {
                 best_d = d;
@@ -227,20 +226,14 @@ fn stitch_hole(outer: Vec<ContourVertex>, inner: Vec<ContourVertex>) -> Vec<Cont
     }
     // Build the stitched polygon: outer[0..=i] + inner[j..] + inner[..=j] + outer[i..].
     let mut out: Vec<ContourVertex> = Vec::with_capacity(outer.len() + inner.len() + 2);
-    for k in 0..=best_i {
-        out.push(outer[k]);
-    }
-    for k in 0..inner.len() {
-        let idx = (best_j + k) % inner.len();
-        out.push(inner[idx]);
-    }
+    out.extend_from_slice(&outer[..=best_i]);
+    out.extend_from_slice(&inner[best_j..]);
+    out.extend_from_slice(&inner[..best_j]);
     // Close the hole: duplicate the starting inner vertex and then duplicate
     // outer[best_i] before continuing along the outer loop.
     out.push(inner[best_j]);
     out.push(outer[best_i]);
-    for k in best_i + 1..outer.len() {
-        out.push(outer[k]);
-    }
+    out.extend_from_slice(&outer[best_i + 1..]);
     out
 }
 
@@ -477,8 +470,8 @@ fn douglas_peucker(
     let b = pts[end];
     let mut max_d = 0.0f32;
     let mut max_i = start;
-    for i in start + 1..end {
-        let d = perpendicular_distance(pts[i], a, b);
+    for (i, point) in pts.iter().enumerate().take(end).skip(start + 1) {
+        let d = perpendicular_distance(*point, a, b);
         if d > max_d {
             max_d = d;
             max_i = i;

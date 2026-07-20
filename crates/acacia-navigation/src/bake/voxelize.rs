@@ -603,11 +603,7 @@ fn build_compact(hf: &Heightfield, agent: &AgentType) -> CompactHeightfield {
                     for j in 0..n_count {
                         let n_idx = n_start + j;
                         let n_y = spans_snapshot[n_idx as usize].y;
-                        let dy = if n_y >= span_y {
-                            n_y - span_y
-                        } else {
-                            span_y - n_y
-                        };
+                        let dy = n_y.abs_diff(span_y);
                         if dy <= step_cells && dy < best_dy {
                             best_dy = dy;
                             best = Some(n_idx);

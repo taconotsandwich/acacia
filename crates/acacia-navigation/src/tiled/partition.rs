@@ -56,9 +56,11 @@ pub(super) fn partition_navmesh_into_tile(
 
     for (new_idx, &old_idx) in keep.iter().enumerate() {
         let poly = &polygons[old_idx as usize];
-        let mut new_poly = NavMeshPolygon::default();
-        new_poly.vertex_count = poly.vertex_count;
-        new_poly.area = poly.area;
+        let mut new_poly = NavMeshPolygon {
+            vertex_count: poly.vertex_count,
+            area: poly.area,
+            ..NavMeshPolygon::default()
+        };
         let take = poly.vertex_count.min(6) as usize;
         for slot in 0..take {
             let old_v = poly.vertex_indices[slot];

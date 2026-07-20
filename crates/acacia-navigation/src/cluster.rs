@@ -146,10 +146,9 @@ fn merge_small_clusters(navmesh: &mut NavMesh, mut cluster_count: usize) -> usiz
     }
     let n = navmesh.polygons.len();
 
-    // Bound iteration by `cluster_count` so a pathological merge graph (every
-    // cluster is small and isolated) cannot loop forever. Each successful
-    // merge strictly decreases the count.
-    for _ in 0..cluster_count {
+    // Each successful merge strictly decreases the count. A pass with no
+    // merge returns immediately, so this loop always makes progress.
+    while cluster_count > 1 {
         // Per-cluster polygon count.
         let mut sizes: Vec<usize> = vec![0; cluster_count];
         for &c in &navmesh.cluster_ids {
@@ -213,9 +212,6 @@ fn merge_small_clusters(navmesh: &mut NavMesh, mut cluster_count: usize) -> usiz
         }
         compact_cluster_ids(navmesh);
         cluster_count -= 1;
-        if cluster_count <= 1 {
-            return cluster_count;
-        }
     }
     cluster_count
 }

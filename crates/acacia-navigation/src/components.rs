@@ -507,21 +507,12 @@ impl Default for AreaModifierShape {
 /// Apply an area type override to a volume of the navmesh at bake time. The
 /// editor uses this to mark "road", "mud", or "water" patches without having
 /// to author per-triangle area overrides on the source geometry.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Component)]
 pub struct NavMeshAreaModifier {
     /// Area index applied to navmesh polygons that fall inside the volume.
     pub area: u8,
     /// Shape of the volume.
     pub shape: AreaModifierShape,
-}
-
-impl Default for NavMeshAreaModifier {
-    fn default() -> Self {
-        Self {
-            area: 0,
-            shape: AreaModifierShape::default(),
-        }
-    }
 }
 
 #[cfg(test)]

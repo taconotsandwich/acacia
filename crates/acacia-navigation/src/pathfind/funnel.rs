@@ -95,10 +95,7 @@ fn build_portals(
 
         // Find the shared edge: two vertex indices appearing in both polygons
         // as consecutive entries in the vertex_indices ring.
-        let (v0, v1) = match shared_edge(a, b) {
-            Some(e) => e,
-            None => return None,
-        };
+        let (v0, v1) = shared_edge(a, b)?;
         let p0 = vertices.get(v0 as usize).copied().unwrap_or(Vec3::ZERO);
         let p1 = vertices.get(v1 as usize).copied().unwrap_or(Vec3::ZERO);
 

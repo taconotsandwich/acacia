@@ -184,7 +184,7 @@ pub struct BakeHandle {
 
 enum BakeHandleState {
     /// Result already available (synchronous fast path or post-take).
-    Ready(Option<Result<NavMesh, BakeError>>),
+    Ready(Option<Box<Result<NavMesh, BakeError>>>),
     /// Background worker pending; channel resolves to the final result.
     Pending(flume::Receiver<Result<NavMesh, BakeError>>),
 }
@@ -193,7 +193,7 @@ impl BakeHandle {
     /// Construct a handle whose result is immediately available.
     pub(crate) fn ready(result: Result<NavMesh, BakeError>) -> Self {
         Self {
-            state: BakeHandleState::Ready(Some(result)),
+            state: BakeHandleState::Ready(Some(Box::new(result))),
         }
     }
 
@@ -217,7 +217,7 @@ impl BakeHandle {
     /// still pending or has already been consumed.
     pub fn try_take(&mut self) -> Option<Result<NavMesh, BakeError>> {
         match &mut self.state {
-            BakeHandleState::Ready(slot) => slot.take(),
+            BakeHandleState::Ready(slot) => slot.take().map(|result| *result),
             BakeHandleState::Pending(rx) => match rx.try_recv() {
                 Ok(result) => {
                     self.state = BakeHandleState::Ready(None);
@@ -237,7 +237,7 @@ impl BakeHandle {
     /// Block until the result is available, then consume it.
     pub fn wait(mut self) -> Result<NavMesh, BakeError> {
         match std::mem::replace(&mut self.state, BakeHandleState::Ready(None)) {
-            BakeHandleState::Ready(slot) => slot.unwrap_or_else(|| {
+            BakeHandleState::Ready(slot) => slot.map(|result| *result).unwrap_or_else(|| {
                 Err(BakeError::InternalError(
                     "bake handle consumed before completion".into(),
                 ))

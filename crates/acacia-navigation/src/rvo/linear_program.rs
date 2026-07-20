@@ -170,18 +170,16 @@ pub(crate) fn solve_lp_3d_fallback(
         // lifted space; the 2D LP processes them as ordinary half-planes
         // with the new normal `(prior.normal - plane.normal).normalize()`.
         let mut projected: Vec<OrcaPlane> = Vec::with_capacity(i);
-        for j in 0..i {
-            let prior = &planes[j];
+        for prior in planes.iter().take(i) {
             let det = plane.normal.perp_dot(prior.normal);
-            let new_point;
-            if det.abs() <= EPSILON {
+            let new_point = if det.abs() <= EPSILON {
                 if plane.normal.dot(prior.normal) > 0.0 {
                     // Parallel half-planes on the same side: prior is a
                     // weaker form of plane, skip.
                     continue;
                 }
                 // Anti-parallel: take the midpoint as the constraint point.
-                new_point = (plane.point + prior.point) * 0.5;
+                (plane.point + prior.point) * 0.5
             } else {
                 // Intersect prior's boundary line with plane's boundary line.
                 // Boundary lines: plane.point + s * perp(plane.normal),
@@ -189,8 +187,8 @@ pub(crate) fn solve_lp_3d_fallback(
                 // Take the intersection in `s`-coordinates.
                 let plane_dir = Vec2::new(-plane.normal.y, plane.normal.x);
                 let s = prior.normal.perp_dot(plane.point - prior.point) / det;
-                new_point = plane.point + plane_dir * s;
-            }
+                plane.point + plane_dir * s
+            };
             let new_normal = (prior.normal - plane.normal).normalize_or_zero();
             if new_normal.length_squared() > 0.0 {
                 projected.push(OrcaPlane {

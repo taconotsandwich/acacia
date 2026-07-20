@@ -513,7 +513,7 @@ fn polygon_ray_exit(
     for i in 0..count {
         let a = verts[i];
         let b = verts[(i + 1) % count];
-        let neighbor_index = if (i as usize) < poly.neighbors.len() {
+        let neighbor_index = if i < poly.neighbors.len() {
             poly.neighbors[i]
         } else {
             NavMeshPolygon::SENTINEL

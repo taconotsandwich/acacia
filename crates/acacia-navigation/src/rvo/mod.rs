@@ -17,7 +17,7 @@ use hashbrown::HashMap;
 
 use kdtree::KdTree2D;
 use linear_program::{solve_lp_2d, solve_lp_3d_fallback};
-use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, OrcaPlane};
+use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, AgentKinematics, OrcaPlane};
 
 /// Number of consecutive ticks an agent must be "stuck" (near-zero actual
 /// velocity while wanting a non-zero preferred velocity) before the
@@ -348,12 +348,16 @@ impl RvoSimulation {
             let (other_pos, other_vel, other_radius, other_priority) = snapshot[j];
             let share = priority_share(agent.priority, other_priority);
             let plane = compute_agent_orca_plane(
-                agent.position,
-                agent.velocity,
-                agent.radius,
-                other_pos,
-                other_vel,
-                other_radius,
+                AgentKinematics {
+                    position: agent.position,
+                    velocity: agent.velocity,
+                    radius: agent.radius,
+                },
+                AgentKinematics {
+                    position: other_pos,
+                    velocity: other_vel,
+                    radius: other_radius,
+                },
                 self.time_horizon,
                 share,
             );

@@ -83,9 +83,9 @@ pub(crate) fn build_detail_mesh(
         if extra_samples.is_empty() {
             // Fan from corner 0.
             for i in 1..verts.len() - 1 {
-                let a = (0u8).min(255);
-                let b = (i as u8).min(255);
-                let c = ((i + 1) as u8).min(255);
+                let a = local_index(0);
+                let b = local_index(i);
+                let c = local_index(i + 1);
                 detail_triangles.push([
                     safe_offset(local_base, a),
                     safe_offset(local_base, b),
@@ -105,12 +105,12 @@ pub(crate) fn build_detail_mesh(
             // Append the centroid as the last vertex.
             let centroid_local = local.len();
             detail_vertices.push(centroid);
-            let centroid_idx = centroid_local as u8;
+            let centroid_idx = local_index(centroid_local);
             // Triangle list: (centroid, corner_i, corner_(i+1)).
             for i in 0..verts.len() {
                 let a = centroid_idx;
-                let b = i as u8;
-                let c = ((i + 1) % verts.len()) as u8;
+                let b = local_index(i);
+                let c = local_index((i + 1) % verts.len());
                 detail_triangles.push([
                     safe_offset(local_base, a),
                     safe_offset(local_base, b),
@@ -122,10 +122,10 @@ pub(crate) fn build_detail_mesh(
             // two nearest corner verts (rough approximation; sufficient for
             // height queries since the fan covers the polygon).
             for (k, _s) in extra_samples.iter().enumerate() {
-                let sample_idx = (verts.len() + k) as u8;
+                let sample_idx = local_index(verts.len() + k);
                 let a = centroid_idx;
                 let b = sample_idx;
-                let c = ((k + 1) % extra_samples.len() + verts.len()) as u8;
+                let c = local_index((k + 1) % extra_samples.len() + verts.len());
                 detail_triangles.push([
                     safe_offset(local_base, a),
                     safe_offset(local_base, b),
@@ -152,6 +152,10 @@ fn safe_offset(base: u32, local: u8) -> u8 {
     } else {
         v as u8
     }
+}
+
+fn local_index(index: usize) -> u8 {
+    index.min(u8::MAX as usize) as u8
 }
 
 fn polygon_vertices(poly: &NavMeshPolygon, verts: &[Vec3]) -> Vec<Vec3> {

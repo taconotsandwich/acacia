@@ -362,16 +362,15 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
     // For each polygon, walk its edges and insert any candidate vertex
     // that lies strictly between the endpoints. Edges go from
     // `vertex_indices[e]` to `vertex_indices[(e + 1) % n]`.
-    let n_polys = polygons.len();
-    for pi in 0..n_polys {
-        let n = polygons[pi].vertex_count as usize;
+    for poly in polygons.iter_mut() {
+        let n = poly.vertex_count as usize;
         if n == 0 {
             continue;
         }
         let mut new_outline: Vec<u32> = Vec::with_capacity(n + 4);
         for e in 0..n {
-            let v0_idx = polygons[pi].vertex_indices[e];
-            let v1_idx = polygons[pi].vertex_indices[(e + 1) % n];
+            let v0_idx = poly.vertex_indices[e];
+            let v1_idx = poly.vertex_indices[(e + 1) % n];
             if v0_idx == NavMeshPolygon::SENTINEL || v1_idx == NavMeshPolygon::SENTINEL {
                 continue;
             }
@@ -465,7 +464,6 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon], vertices: &[Vec3]) {
             continue;
         }
         // Apply the new outline.
-        let poly = &mut polygons[pi];
         poly.vertex_indices = [NavMeshPolygon::SENTINEL; 6];
         poly.neighbors = [NavMeshPolygon::SENTINEL; 6];
         for (slot, &vi) in new_outline.iter().enumerate() {

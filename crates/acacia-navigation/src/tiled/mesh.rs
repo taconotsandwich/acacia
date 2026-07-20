@@ -46,6 +46,9 @@ struct TiledNavMeshInner {
     tile_bvh: TileBvh,
 }
 
+type TileLoadResult = Result<Vec<u8>, TileSourceError>;
+type CompletedTileLoad = (TileCoord, TileLoadResult);
+
 /// State backing the streaming subsystem. See
 /// [`crate::tiled_streaming`] for the public types and
 /// [`TiledNavMesh::tick_streaming`] for the driving routine.
@@ -70,11 +73,11 @@ struct StreamingState {
     /// into each spawned load future; the receiver is drained on every
     /// [`tick_streaming`](TiledNavMesh::tick_streaming) call via
     /// `try_recv` so the tick is non-blocking.
-    completed_rx: Option<UnboundedReceiver<(TileCoord, Result<Vec<u8>, TileSourceError>)>>,
+    completed_rx: Option<UnboundedReceiver<CompletedTileLoad>>,
     /// Sender half kept alive alongside the receiver so an empty channel
     /// does not synthesize spurious `Closed` errors when no loads are in
     /// flight.
-    completed_tx: Option<UnboundedSender<(TileCoord, Result<Vec<u8>, TileSourceError>)>>,
+    completed_tx: Option<UnboundedSender<CompletedTileLoad>>,
     /// Bytes source. `None` until [`TiledNavMesh::set_streaming_source`] is
     /// called.
     source: Option<Arc<dyn TileSource>>,

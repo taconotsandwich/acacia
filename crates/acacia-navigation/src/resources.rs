@@ -209,20 +209,15 @@ impl NavigationWorld {
         // links are included; `Arc` overhead and the BVH's internal heap
         // are excluded (the BVH's `Vec<NavBvhNode>` size is the dominant
         // contributor and we count it via its surface API).
-        let vertex_bytes = (mesh.vertices().len() * std::mem::size_of::<Vec3>()) as u64;
-        let polygon_bytes =
-            (mesh.polygons().len() * std::mem::size_of::<crate::navmesh::NavMeshPolygon>()) as u64;
+        let vertex_bytes = std::mem::size_of_val(mesh.vertices()) as u64;
+        let polygon_bytes = std::mem::size_of_val(mesh.polygons()) as u64;
         let area_bytes = mesh.area_ids().len() as u64;
-        let detail_vertex_bytes =
-            (mesh.detail_vertices().len() * std::mem::size_of::<Vec3>()) as u64;
-        let detail_triangle_bytes =
-            (mesh.detail_triangles().len() * std::mem::size_of::<[u8; 4]>()) as u64;
+        let detail_vertex_bytes = std::mem::size_of_val(mesh.detail_vertices()) as u64;
+        let detail_triangle_bytes = std::mem::size_of_val(mesh.detail_triangles()) as u64;
         // OffMeshLink contains a String, so we use size_of plus an
         // average-tag overhead approximation. Counting just size_of is a
         // safe under-estimate; the editor uses this as a rough indicator.
-        let off_mesh_bytes = (mesh.off_mesh_links().len()
-            * std::mem::size_of::<crate::off_mesh_link::OffMeshLink>())
-            as u64;
+        let off_mesh_bytes = std::mem::size_of_val(mesh.off_mesh_links()) as u64;
         let estimated_bytes = vertex_bytes
             + polygon_bytes
             + area_bytes

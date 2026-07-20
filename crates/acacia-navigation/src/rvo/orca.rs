@@ -29,6 +29,13 @@ pub struct OrcaPlane {
 
 const EPSILON: f32 = 1.0e-5;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct AgentKinematics {
+    pub position: Vec2,
+    pub velocity: Vec2,
+    pub radius: f32,
+}
+
 /// Construct the ORCA half-plane for agent A induced by neighbor B.
 ///
 /// `share` is the fraction of the avoidance displacement `u` borne by A. The
@@ -36,20 +43,16 @@ const EPSILON: f32 = 1.0e-5;
 /// weighted ORCA uses `priority_B / (priority_A + priority_B)`. Higher
 /// priority (lower numeric value) means A bears less of the displacement.
 pub(crate) fn compute_agent_orca_plane(
-    self_position: Vec2,
-    self_velocity: Vec2,
-    self_radius: f32,
-    other_position: Vec2,
-    other_velocity: Vec2,
-    other_radius: f32,
+    agent: AgentKinematics,
+    other: AgentKinematics,
     time_horizon: f32,
     share: f32,
 ) -> OrcaPlane {
     // Relative geometry from A's frame.
-    let relative_position = other_position - self_position;
-    let relative_velocity = self_velocity - other_velocity;
+    let relative_position = other.position - agent.position;
+    let relative_velocity = agent.velocity - other.velocity;
     let dist_sq = relative_position.length_squared();
-    let combined_radius = self_radius + other_radius;
+    let combined_radius = agent.radius + other.radius;
     let combined_radius_sq = combined_radius * combined_radius;
     let inv_tau = 1.0 / time_horizon.max(EPSILON);
 
@@ -83,20 +86,19 @@ pub(crate) fn compute_agent_orca_plane(
             // Cross product of `relative_position` and `relative_velocity`
             // identifies left vs. right leg.
             let cross = relative_position.perp_dot(relative_velocity);
-            let leg_direction;
-            if cross > 0.0 {
+            let leg_direction = if cross > 0.0 {
                 // Left leg.
-                leg_direction = Vec2::new(
+                Vec2::new(
                     relative_position.x * leg - relative_position.y * combined_radius,
                     relative_position.x * combined_radius + relative_position.y * leg,
-                ) / dist_sq;
+                ) / dist_sq
             } else {
                 // Right leg (mirrored).
-                leg_direction = Vec2::new(
+                Vec2::new(
                     relative_position.x * leg + relative_position.y * combined_radius,
                     -relative_position.x * combined_radius + relative_position.y * leg,
-                ) / dist_sq;
-            }
+                ) / dist_sq
+            };
             let dot_dir = relative_velocity.dot(leg_direction);
             u = leg_direction * dot_dir - relative_velocity;
             // Outward normal of the leg points perpendicular to the leg into
@@ -128,7 +130,7 @@ pub(crate) fn compute_agent_orca_plane(
     }
 
     OrcaPlane {
-        point: self_velocity + share * u,
+        point: agent.velocity + share * u,
         normal,
     }
 }
@@ -269,14 +271,18 @@ mod tests {
         // resulting half-plane forbids the agent's current velocity (2, 0)
         // -- the LP will drive it sideways to swerve around the obstacle.
         let plane = compute_agent_orca_plane(
-            Vec2::new(-2.0, 0.0), // self position
-            Vec2::new(2.0, 0.0),  // self velocity (+x)
-            0.5,                  // self radius
-            Vec2::new(2.0, 0.0),  // other position
-            Vec2::new(-2.0, 0.0), // other velocity (-x)
-            0.5,                  // other radius
-            1.5,                  // time horizon
-            0.5,                  // share
+            AgentKinematics {
+                position: Vec2::new(-2.0, 0.0),
+                velocity: Vec2::new(2.0, 0.0),
+                radius: 0.5,
+            },
+            AgentKinematics {
+                position: Vec2::new(2.0, 0.0),
+                velocity: Vec2::new(-2.0, 0.0),
+                radius: 0.5,
+            },
+            1.5, // time horizon
+            0.5, // share
         );
         // Normal must be a unit vector.
         assert!(

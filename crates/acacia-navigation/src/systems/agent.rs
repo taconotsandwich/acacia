@@ -25,13 +25,32 @@ const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 /// the link as soon as it is within this radius of the link's start point.
 const OFF_MESH_LINK_TRIGGER_RADIUS: f32 = 0.5;
 
+type AgentQuery3d<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static mut NavMeshAgent,
+        &'static GlobalTransform3D,
+    ),
+    Active,
+>;
+type AgentQuery2d<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static mut NavMeshAgent2D,
+        &'static GlobalTransform2D,
+    ),
+    Active,
+>;
+type AgentQueries<'w> = (AgentQuery3d<'w>, AgentQuery2d<'w>);
+
 /// Updates agent paths, steers each agent toward its next waypoint, fires
 /// off-mesh-link events when relevant, and publishes a preferred velocity
 /// into the RVO simulation. The actual avoidance step and transform
 /// integration happen in [`crate::systems::rvo::rvo_system`].
 pub fn nav_mesh_agent_system(
-    mut agents: Query<(Entity, &mut NavMeshAgent, &GlobalTransform3D), Active>,
-    mut agents_2d: Query<(Entity, &mut NavMeshAgent2D, &GlobalTransform2D), Active>,
+    (mut agents, mut agents_2d): AgentQueries<'_>,
     links: Query<&OffMeshLink, Active>,
     nav_world: Res<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,

@@ -17,8 +17,8 @@ pub(super) struct TileBvh {
 struct TileBvhNode {
     aabb_min: Vec3,
     aabb_max: Vec3,
-    /// >= 0 = escape index (internal node); < 0 = leaf index encoded as
-    /// `-(coord_index + 1)`.
+    /// Non-negative values are escape indices for internal nodes; negative
+    /// values encode leaf indices as `-(coord_index + 1)`.
     child_or_leaf: i32,
 }
 
