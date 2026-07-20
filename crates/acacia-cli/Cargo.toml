@@ -27,7 +27,7 @@ toml.workspace = true
 tempfile.workspace = true
 
 [features]
-default = []
+default = ["build", "run"]
 full = ["build", "run", "import", "editor"]
 build = ["dep:acacia-build"]
 run = ["build", "dep:acacia-run"]

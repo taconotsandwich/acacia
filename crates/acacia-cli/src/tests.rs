@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn minimal_cli_commands_parse_without_optional_features() {
+    let new_project = Cli::try_parse_from(["acacia", "new", "fixture"])
+        .expect("new should remain available without optional features");
+    assert!(matches!(new_project.command, Commands::New { .. }));
+
+    let merge = Cli::try_parse_from(["acacia", "merge-tool", "base", "ours", "theirs"])
+        .expect("merge-tool should remain available without optional features");
+    assert!(matches!(merge.command, Commands::MergeTool { .. }));
+
+    let packages = Cli::try_parse_from(["acacia", "pkg", "list"])
+        .expect("pkg should remain available without optional features");
+    assert!(matches!(
+        packages.command,
+        Commands::Pkg {
+            action: PkgAction::List { .. }
+        }
+    ));
+}
+
+#[test]
 fn package_override_path_subcommand_parses() {
     let cli = Cli::try_parse_from(["acacia", "pkg", "override-path", "--create"])
         .expect("package override path should parse");
