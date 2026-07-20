@@ -91,7 +91,7 @@
 
         assert!(fields.get_version(7, "Lookup").unwrap() > lookup_version);
         assert!(fields.get_version(7, "Tags").unwrap() > tags_version);
-        assert!(fields.collection_indexes.get(&7).is_none());
+        assert!(!fields.collection_indexes.contains_key(&7));
         let other = fields.get(8, "Other").unwrap();
         assert_eq!(other.bytes.as_ptr(), other_pointer);
         assert_eq!(other.version, other_version);
@@ -112,4 +112,3 @@
         assert!(result.is_err());
         assert!(fields.get(7, "Name").is_none());
     }
-
