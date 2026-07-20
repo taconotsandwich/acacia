@@ -14,8 +14,8 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureHandle, TextureStore};
-use acacia_image::ImageLoader;
-use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
+use acacia_image::{Image, ImageLoader, ATEX_MAGIC, ATEX_V1};
+use acacia_loader::{AssetServer, HandleState, MemoryProvider, TomlCatalog};
 use acacia_material::{
     load_skybox_cubemap, CameraUniformBuffer, SkyboxCubemapConfig, SkyboxLoadState,
     SkyboxPipelineRes,
@@ -29,8 +29,8 @@ const FACE_SIZE: u32 = 4;
 /// format) so the faces exercise the same decode path as built projects.
 fn atex_rgba8(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"ATEX");
-    bytes.extend_from_slice(&2u32.to_le_bytes());
+    bytes.extend_from_slice(ATEX_MAGIC);
+    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
     bytes.extend_from_slice(&width.to_le_bytes());
     bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
@@ -89,6 +89,11 @@ fn skybox_cubemap_builds_from_face_assets_and_tears_down() {
     let face_keys: [String; 6] =
         std::array::from_fn(|i| format!("project://assets/sky/face{i}.tex"));
     let server = face_server(&face_keys);
+    let face_handles: [_; 6] = std::array::from_fn(|index| {
+        server
+            .load_key::<Image>(&face_keys[index])
+            .expect("skybox face key resolves")
+    });
 
     let mut world = World::new();
     world.insert_resource(server);
@@ -100,7 +105,7 @@ fn skybox_cubemap_builds_from_face_assets_and_tears_down() {
     world.insert_resource(RenderTargetSettings::default());
     world.insert_resource(SkyboxLoadState::default());
     world.insert_resource(SkyboxCubemapConfig {
-        faces: face_keys,
+        faces: face_keys.clone(),
         intensity: 1.25,
     });
 
@@ -112,6 +117,18 @@ fn skybox_cubemap_builds_from_face_assets_and_tears_down() {
         .is_some_and(|skybox| skybox.enabled)
     {
         load_skybox_cubemap(&mut world);
+        if let Some((index, handle)) = face_handles.iter().enumerate().find(|(_, handle)| {
+            matches!(handle.state(), HandleState::Failed | HandleState::Missing)
+        }) {
+            let detail = handle.error().map_or_else(
+                || format!("{:?}", handle.state()),
+                |error| error.to_string(),
+            );
+            panic!(
+                "skybox face \"{}\" failed to load: {detail}",
+                face_keys[index]
+            );
+        }
         if start.elapsed() > std::time::Duration::from_secs(10) {
             panic!("skybox cubemap did not build within 10s");
         }
