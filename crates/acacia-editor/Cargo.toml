@@ -72,7 +72,6 @@ editor-package-acacia-terrain = [
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
     "acacia-import/acacia-ui",
-    "acacia-editor-play/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = ["acacia-import/acacia-audio"]
 editor-package-acacia-video = [

@@ -1,9 +1,8 @@
 //! Play-mode backend abstraction owned by the editor session and implemented by
 //! the runtime backend.
 //!
-//! The trait deals only in types the authoring host already understands
-//! ([`NodeFile`], paths, plain strings), so it is object-safe and adds no engine
-//! dependency to the editor session aggregate.
+//! The trait deals only in editor-owned data contracts, so it is object-safe
+//! and adds no engine-package dependency to the editor session aggregate.
 
 use std::path::Path;
 
@@ -125,11 +124,43 @@ pub struct PlayInputState {
     pub pending_events: usize,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PlayUiCanvasSnapshot {
     pub node_id: uuid::Uuid,
-    #[cfg(feature = "editor-package-acacia-ui")]
-    pub document: acacia_ui::UIDocument,
+    pub document: PlayUiDocumentSnapshot,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayUiDocumentSnapshot {
+    pub root: u32,
+    pub nodes: Vec<PlayUiNodeSnapshot>,
+}
+
+impl PlayUiDocumentSnapshot {
+    pub fn node_by_id(&self, id: &str) -> Option<&PlayUiNodeSnapshot> {
+        self.nodes
+            .iter()
+            .find(|node| node.id.as_deref() == Some(id))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayUiNodeSnapshot {
+    pub tag: String,
+    pub id: Option<String>,
+    pub classes: Vec<String>,
+    pub attributes: Vec<(String, String)>,
+    pub text_content: Option<String>,
+    pub children: Vec<u32>,
+    pub pseudo_state: PlayUiPseudoState,
+    pub scroll_offset: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PlayUiPseudoState {
+    pub hovered: bool,
+    pub active: bool,
+    pub focused: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

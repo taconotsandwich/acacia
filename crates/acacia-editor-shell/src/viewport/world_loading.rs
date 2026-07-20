@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::play::PlayUiDocumentSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render::camera::Camera3D;
@@ -206,7 +208,18 @@ impl ViewportRenderer {
                         snapshot.node_id
                     )
                 })?;
-                acacia_ui::systems::replace_canvas_state_document(state, &snapshot.document);
+                let dom = dom_from_play_snapshot(&snapshot.document).map_err(|error| {
+                    format!(
+                        "runtime UICanvas node {} has an invalid document snapshot: {error}",
+                        snapshot.node_id
+                    )
+                })?;
+                let document = acacia_ui::UIDocument {
+                    dom,
+                    stylesheets: state.stylesheets.clone(),
+                    css_hrefs: Vec::new(),
+                };
+                acacia_ui::systems::replace_canvas_state_document(state, &document);
             }
             Ok(())
         }
@@ -341,6 +354,89 @@ impl ViewportRenderer {
             }
         }
     }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn dom_from_play_snapshot(snapshot: &PlayUiDocumentSnapshot) -> Result<acacia_ui::DomTree, String> {
+    if snapshot.nodes.is_empty() {
+        return Err("document has no nodes".to_string());
+    }
+
+    let node_count = snapshot.nodes.len();
+    let root = snapshot.root as usize;
+    if root >= node_count {
+        return Err(format!(
+            "root {} is outside the {}-node document",
+            snapshot.root, node_count
+        ));
+    }
+
+    let mut parents = vec![None; node_count];
+    for (parent_index, node) in snapshot.nodes.iter().enumerate() {
+        let parent_index = u32::try_from(parent_index)
+            .map_err(|_| "document has more nodes than the snapshot format supports")?;
+        for &child in &node.children {
+            let child_index = child as usize;
+            if child_index >= node_count {
+                return Err(format!(
+                    "node {parent_index} references missing child {child}"
+                ));
+            }
+            if child == snapshot.root {
+                return Err(format!("root {} cannot be a child", snapshot.root));
+            }
+            if let Some(previous_parent) = parents[child_index].replace(parent_index) {
+                return Err(format!(
+                    "node {child} has multiple parents ({previous_parent} and {parent_index})"
+                ));
+            }
+        }
+    }
+
+    let mut visited = vec![false; node_count];
+    let mut pending = vec![snapshot.root];
+    while let Some(index) = pending.pop() {
+        let index_usize = index as usize;
+        if visited[index_usize] {
+            return Err(format!("node {index} is reachable more than once"));
+        }
+        visited[index_usize] = true;
+        pending.extend(snapshot.nodes[index_usize].children.iter().copied());
+    }
+    if let Some(index) = visited.iter().position(|visited| !visited) {
+        return Err(format!("node {index} is disconnected from the root"));
+    }
+
+    let nodes = snapshot
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(index, snapshot_node)| {
+            let mut node = acacia_ui::DomNode::new(&snapshot_node.tag);
+            node.id = snapshot_node.id.clone();
+            node.classes = snapshot_node.classes.clone();
+            node.attributes = snapshot_node.attributes.clone();
+            node.text_content = snapshot_node.text_content.clone();
+            node.parent = parents[index];
+            node.children = snapshot_node.children.clone();
+            if snapshot_node.pseudo_state.hovered {
+                node.pseudo_state.insert(acacia_ui::PseudoState::HOVER);
+            }
+            if snapshot_node.pseudo_state.active {
+                node.pseudo_state.insert(acacia_ui::PseudoState::ACTIVE);
+            }
+            if snapshot_node.pseudo_state.focused {
+                node.pseudo_state.insert(acacia_ui::PseudoState::FOCUS);
+            }
+            node.scroll_offset = snapshot_node.scroll_offset;
+            node
+        })
+        .collect();
+
+    Ok(acacia_ui::DomTree {
+        nodes,
+        root: snapshot.root,
+    })
 }
 
 /// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`

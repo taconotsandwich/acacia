@@ -70,7 +70,6 @@ editor-package-acacia-ui = [
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-runtime/acacia-ui",
-    "acacia-editor-play/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = [
     "dep:acacia-audio",

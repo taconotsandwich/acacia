@@ -43,7 +43,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
-    assert!(snapshots[0].document.dom.query_selector("#probe").is_some());
+    assert!(snapshots[0].document.node_by_id("probe").is_some());
 }
 
 #[test]

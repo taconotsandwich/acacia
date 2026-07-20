@@ -7,11 +7,7 @@ edition = "2021"
 name = "acacia_editor_play"
 path = "src/lib.rs"
 
-[features]
-editor-package-acacia-ui = ["dep:acacia-ui"]
-
 [dependencies]
 acacia-node = { path = "../acacia-node" }
-acacia-ui = { path = "../acacia-ui", optional = true }
 thiserror.workspace = true
 uuid.workspace = true

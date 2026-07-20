@@ -473,7 +473,6 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
- "acacia-ui",
  "thiserror 2.0.18",
  "uuid",
 ]

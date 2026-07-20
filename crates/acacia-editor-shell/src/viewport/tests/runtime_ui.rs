@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::play::{PlayUiDocumentSnapshot, PlayUiNodeSnapshot, PlayUiPseudoState};
+
 // --- 2D sprite/tilemap picking -----------------------------------------
 
 /// Loaded `TextureAtlas` handle. Picking never touches the atlas, but
@@ -119,6 +122,35 @@ pub(super) fn screen_space_canvas(document: Handle<acacia_ui::UIDocument>) -> ac
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
+fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui::UIDocument) -> PlayUiCanvasSnapshot {
+    PlayUiCanvasSnapshot {
+        node_id,
+        document: PlayUiDocumentSnapshot {
+            root: document.dom.root,
+            nodes: document
+                .dom
+                .nodes
+                .into_iter()
+                .map(|node| PlayUiNodeSnapshot {
+                    tag: node.tag,
+                    id: node.id,
+                    classes: node.classes,
+                    attributes: node.attributes,
+                    text_content: node.text_content,
+                    children: node.children,
+                    pseudo_state: PlayUiPseudoState {
+                        hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
+                        active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
+                        focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
+                    },
+                    scroll_offset: node.scroll_offset,
+                })
+                .collect(),
+        },
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
     let mut renderer = ViewportRenderer::new(160, 90);
@@ -149,7 +181,7 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
         .push(("style:display".to_string(), "none".to_string()));
 
     renderer
-        .apply_runtime_ui_snapshots(&[PlayUiCanvasSnapshot { node_id, document }])
+        .apply_runtime_ui_snapshots(&[play_ui_canvas_snapshot(node_id, document)])
         .expect("runtime UI snapshot applies");
 
     let store = renderer
@@ -203,13 +235,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 
     renderer
-        .apply_runtime_snapshot(
-            &live,
-            &[PlayUiCanvasSnapshot {
-                node_id,
-                document: runtime_doc,
-            }],
-        )
+        .apply_runtime_snapshot(&live, &[play_ui_canvas_snapshot(node_id, runtime_doc)])
         .expect("runtime snapshot applies");
 
     let transform = renderer

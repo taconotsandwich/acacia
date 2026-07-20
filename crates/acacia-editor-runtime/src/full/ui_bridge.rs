@@ -3,6 +3,9 @@ use std::path::Path;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor_play::{PlayUiDocumentSnapshot, PlayUiNodeSnapshot, PlayUiPseudoState};
+
 use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -30,14 +33,35 @@ pub(super) fn canvas_snapshots(
         })?;
         snapshots.push(PlayUiCanvasSnapshot {
             node_id,
-            document: acacia_ui::UIDocument {
-                dom: state.dom.clone(),
-                stylesheets: state.stylesheets.clone(),
-                css_hrefs: Vec::new(),
-            },
+            document: snapshot_document(&state.dom),
         });
     }
     Ok(snapshots)
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn snapshot_document(dom: &acacia_ui::DomTree) -> PlayUiDocumentSnapshot {
+    PlayUiDocumentSnapshot {
+        root: dom.root,
+        nodes: dom
+            .nodes
+            .iter()
+            .map(|node| PlayUiNodeSnapshot {
+                tag: node.tag.clone(),
+                id: node.id.clone(),
+                classes: node.classes.clone(),
+                attributes: node.attributes.clone(),
+                text_content: node.text_content.clone(),
+                children: node.children.clone(),
+                pseudo_state: PlayUiPseudoState {
+                    hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
+                    active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
+                    focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
+                },
+                scroll_offset: node.scroll_offset,
+            })
+            .collect(),
+    }
 }
 
 #[cfg(not(feature = "editor-package-acacia-ui"))]
