@@ -30,7 +30,7 @@ fn parse_empty_field_map() {
 }
 
 #[test]
-fn field_map_v1_parses_normalized_reference_contracts_types_and_role_bindings() {
+fn field_map_parses_normalized_reference_contracts_types_and_role_bindings() {
     let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
     assert_eq!(metadata.script_types.len(), 1);
     assert_eq!(metadata.reference_types.len(), 1);
@@ -79,13 +79,9 @@ fn field_map_v1_parses_normalized_reference_contracts_types_and_role_bindings() 
     let reference_type = resource.reference_type_by_name("Game.FireAbility").unwrap();
     assert!(reference_type.factory_eligible);
     assert_eq!(reference_type.field_blob.default_blob, 0i32.to_le_bytes());
-    assert_eq!(
-        resource
-            .reference_type_by_name("Game.LegacyFireAbility")
-            .unwrap()
-            .full_name,
-        "Game.FireAbility"
-    );
+    assert!(resource
+        .reference_type_by_name("Game.LegacyFireAbility")
+        .is_none());
     assert_eq!(
         resource
             .fixed_reference_contract(SerializedTypeOwnerKind::Script, 0x51, "Ability")
@@ -339,7 +335,7 @@ fn field_map_v1_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
 }
 
 #[test]
-fn field_map_v1_rejects_unsorted_and_unused_reference_contracts() {
+fn field_map_rejects_unsorted_and_unused_reference_contracts() {
     let mut unsorted = Vec::new();
     unsorted.extend_from_slice(MAGIC);
     unsorted.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
@@ -372,7 +368,6 @@ fn field_map_v1_rejects_unsorted_and_unused_reference_contracts() {
     unused.extend_from_slice(&implementer_id.to_le_bytes());
     unused.extend_from_slice(&MALFORMED_LAYOUT_FINGERPRINT.to_le_bytes());
     unused.extend_from_slice(&0u64.to_le_bytes());
-    unused.extend_from_slice(&0u16.to_le_bytes());
     unused.extend_from_slice(&0u32.to_le_bytes());
     unused.extend_from_slice(&1u32.to_le_bytes());
     unused.extend_from_slice(&0u16.to_le_bytes());

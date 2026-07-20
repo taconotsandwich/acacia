@@ -487,7 +487,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&0x51u64.to_le_bytes());
     data.extend_from_slice(&script_entry.layout_fingerprint.to_le_bytes());
     data.extend_from_slice(&script_entry.network_schema_id.to_le_bytes());
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
@@ -496,14 +495,12 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
-    data.extend_from_slice(&0u16.to_le_bytes());
 
     data.extend_from_slice(&3u16.to_le_bytes());
     data.extend_from_slice(&[DynamicFieldKind::List as u8, FIELD_TAG_REFERENCE_RID, 0, 0]);
     data.push(0);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Abilities");
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -520,18 +517,15 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
-    data.extend_from_slice(&0u16.to_le_bytes());
 
     data.extend_from_slice(&[DynamicFieldKind::List as u8, DYNAMIC_TAG_AGGREGATE, 0, 0]);
     data.push(0);
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     write_test_string(&mut data, "Nested");
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.push(FIELD_TAG_REFERENCE_RID);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
 
@@ -545,8 +539,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&implementer_id.to_le_bytes());
     data.extend_from_slice(&reference_layout_id.get().to_le_bytes());
     data.extend_from_slice(&0u64.to_le_bytes());
-    data.extend_from_slice(&1u16.to_le_bytes());
-    data.extend_from_slice(&xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0).to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
@@ -555,7 +547,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Power");
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     let reference_defaults = br#"{"Power":0}"#;
     data.extend_from_slice(&(reference_defaults.len() as u32).to_le_bytes());
