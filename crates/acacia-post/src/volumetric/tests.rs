@@ -2,6 +2,7 @@ use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
+use acacia_render::RenderGraphError;
 
 #[test]
 fn volumetric_id_and_name() {
@@ -162,7 +163,7 @@ fn froxel_linear_index_computation() {
 }
 
 #[test]
-fn dead_pass_elimination_removes_volumetric_when_unconsumed() {
+fn unconsumed_volumetric_result_is_rejected() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
@@ -184,16 +185,11 @@ fn dead_pass_elimination_removes_volumetric_when_unconsumed() {
     });
     graph.set_output("swapchain");
 
-    let compiled = graph.compile().expect("graph should compile");
-    let names = compiled_pass_names(&graph, &compiled);
-    assert!(
-        !names.contains(&"volumetric_scatter"),
-        "volumetric_scatter should be eliminated when result is unconsumed: {names:?}"
-    );
-    assert!(
-        !names.contains(&"volumetric_integrate"),
-        "volumetric_integrate should be eliminated when result is unconsumed: {names:?}"
-    );
+    assert!(matches!(
+        graph.compile(),
+        Err(RenderGraphError::OrphanWriter { pass, resource })
+            if pass == "volumetric_integrate" && resource == "volumetric_result"
+    ));
 }
 
 #[test]

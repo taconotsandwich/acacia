@@ -5,7 +5,7 @@ use acacia_gpu::TextureHandle;
 use acacia_material::{
     CompositeFeature, DecalFeature, DeferredLightingFeature, GBufferFeature, TonemapFeature,
 };
-use acacia_post::{DepthCopyFeature, HiZBuildFeature, SsaoFeature, SsrFeature, VolumetricFeature};
+use acacia_post::{DepthCopyFeature, SsaoFeature, SsrFeature, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
@@ -28,7 +28,6 @@ fn full_advanced_pipeline_compiles() {
     // Build features in pipeline order
     GBufferFeature.build(&mut graph, &world);
     DepthCopyFeature.build(&mut graph, &world);
-    HiZBuildFeature::default().build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
     DecalFeature.build(&mut graph, &world);
     VolumetricFeature::new().build(&mut graph, &world);
@@ -80,7 +79,6 @@ fn pipeline_without_ssao_eliminates_ssao_passes() {
 
     // Build without SSAO -- no SsaoFeature
     GBufferFeature.build(&mut graph, &world);
-    DepthCopyFeature.build(&mut graph, &world);
     // No SSAO feature
     DeferredLightingFeature.build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
