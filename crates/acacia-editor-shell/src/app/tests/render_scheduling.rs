@@ -208,6 +208,7 @@ fn ui_resources_explicitly_owns_and_routes_thumbnail_cache() {
     let application = include_str!("../application.rs");
     let action_context = include_str!("../action_context.rs");
     let ui_resources = include_str!("../ui_resources.rs");
+    let render_timer = include_str!("../render_timer.rs");
     let render_surfaces = include_str!("../render_coordinator/surfaces.rs");
     let model_thumbnails = include_str!("../background_work/model_thumbnails.rs");
     let surface_sync = include_str!("../surface_sync.rs");
@@ -235,12 +236,27 @@ fn ui_resources_explicitly_owns_and_routes_thumbnail_cache() {
         "the UI-resource aggregate must retain one application-owned identity"
     );
     assert!(action_context.contains("ui: UiResources,"));
+    assert!(action_context.contains("pub(super) fn ui(&self) -> &UiResources"));
     assert!(application.contains("let ui = UiResources::new();"));
     assert!(application.contains("actions.ui().thumbnails().clear_all();"));
 
-    assert!(render_surfaces.contains("thumbnails: &'a ThumbnailCache,"));
-    assert!(render_surfaces.contains("thumbnails: &ThumbnailCache,"));
-    assert!(render_surfaces.contains("input.thumbnails,"));
+    assert_eq!(
+        render_surfaces
+            .matches("pub(in crate::app) thumbnails: &'a ThumbnailCache,")
+            .count(),
+        1,
+        "the asset-preview drive must carry exactly one borrowed thumbnail capability"
+    );
+    assert!(
+        render_timer.contains("asset_preview: AssetPreviewSurfaceDrive {")
+            && render_timer.contains("thumbnails: actions.ui().thumbnails(),"),
+        "the render timer must route the application-owned cache into the narrow preview input"
+    );
+    assert!(
+        render_surfaces.contains("let AssetPreviewSurfaceDrive {")
+            && render_surfaces.contains("thumbnails.image_preview_for("),
+        "the asset-preview leaf must consume the thumbnail capability from its input"
+    );
     assert!(
         !render_surfaces.contains("UiResources"),
         "the render leaf must consume only the thumbnail capability it needs"
