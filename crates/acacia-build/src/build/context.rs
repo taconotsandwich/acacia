@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    platform_build_target, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
+    host_platform_package_id, platform_build_target, platform_build_targets,
+    resolve_engine_packages, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
 };
 use acacia_project::manifest::ProjectManifest;
 
@@ -18,6 +19,15 @@ impl BuildRole {
     pub fn is_server(self) -> bool {
         matches!(self, Self::Server)
     }
+}
+
+fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
+    packages.requested().iter().any(|package| {
+        package == PLATFORM_BUILD_PACKAGE
+            || platform_build_targets()
+                .iter()
+                .any(|target| package == target.package_id)
+    })
 }
 
 pub struct BuildContext {
@@ -100,6 +110,20 @@ impl BuildContext {
         });
         let manifest = ProjectManifest::load(&project_dir)?;
         let engine_packages = manifest.resolve_engine_packages()?;
+        let engine_packages = if TargetPlatform::detect_native_host() == Some(target)
+            && !has_configured_platform_package(&engine_packages)
+        {
+            resolve_engine_packages(
+                engine_packages
+                    .requested()
+                    .iter()
+                    .map(String::as_str)
+                    .chain(std::iter::once(host_platform_package_id())),
+            )
+            .map_err(acacia_project::manifest::ManifestError::from)?
+        } else {
+            engine_packages
+        };
         let mut build_dir = project_dir
             .join("build")
             .join(target.as_str())

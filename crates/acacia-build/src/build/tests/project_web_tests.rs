@@ -138,6 +138,59 @@ fn server_build_rejects_non_desktop_targets_before_building() {
     );
 }
 
+fn write_context_manifest(project_dir: &Path, enabled: &str) {
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"platform-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = {enabled}\n"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn build_context_adds_platform_only_for_an_unconfigured_native_host() {
+    let Some(host) = TargetPlatform::detect_native_host() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(dir.path(), "[]");
+
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, host).unwrap();
+    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, host).unwrap();
+    let host_package = acacia_engine_packages::host_platform_package_id();
+    assert!(client.engine_packages.contains(host_package));
+    assert!(client.engine_packages.contains("acacia-platform-build"));
+    validate_platform_build_package(host, &client.engine_packages).unwrap();
+    assert_eq!(server.engine_packages, client.engine_packages);
+    assert!(client.manifest.engine.packages.enabled.is_empty());
+}
+
+#[test]
+fn build_context_keeps_explicit_and_cross_platforms_strict() {
+    let cross = tempfile::tempdir().unwrap();
+    write_context_manifest(cross.path(), "[]");
+    let cross = BuildContext::new(cross.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    assert!(!cross.engine_packages.contains("acacia-platform-build"));
+    assert!(validate_platform_build_package(TargetPlatform::Web, &cross.engine_packages).is_err());
+
+    let Some(host) = TargetPlatform::detect_native_host() else {
+        return;
+    };
+    for enabled in [
+        "[\"acacia-platform-build\"]",
+        "[\"acacia-platform-web\"]",
+    ] {
+        let explicit = tempfile::tempdir().unwrap();
+        write_context_manifest(explicit.path(), enabled);
+        let explicit = BuildContext::new(explicit.path(), BuildProfile::Dev, host).unwrap();
+        assert!(!explicit
+            .engine_packages
+            .contains(acacia_engine_packages::host_platform_package_id()));
+        assert!(validate_platform_build_package(host, &explicit.engine_packages).is_err());
+    }
+}
+
 #[test]
 fn platform_build_validation_requires_concrete_platform_package() {
     let packages =
