@@ -91,19 +91,19 @@ fn delete_prompt_matches_the_offered_actions() {
 /// property that left such rows with no available action.
 #[test]
 fn delete_banner_gates_actions_on_remove_and_trash_booleans() {
-    let ui_src = include_str!("../../ui/main.slint");
+    let ui_src = include_str!("../../ui/workspace.slint");
     assert!(
         !ui_src.contains("pending-delete-external"),
-        "main.slint: the external-only delete gating must be replaced by the \
+        "workspace.slint: the external-only delete gating must be replaced by the \
          remove/trash booleans"
     );
     assert!(
-        ui_src.contains("if root.pending-delete-can-remove"),
-        "main.slint: Remove from List must be gated on pending-delete-can-remove"
+        ui_src.contains("if root.pending-delete-can-remove:"),
+        "workspace.slint: Remove from List must be gated on pending-delete-can-remove"
     );
     assert!(
-        ui_src.contains("if root.pending-delete-can-trash"),
-        "main.slint: Move to Trash must be gated on pending-delete-can-trash"
+        ui_src.contains("if root.pending-delete-can-trash:"),
+        "workspace.slint: Move to Trash must be gated on pending-delete-can-trash"
     );
 }
 
