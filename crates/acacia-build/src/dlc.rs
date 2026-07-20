@@ -142,7 +142,9 @@ mod tests {
         let path = dir.join(name);
         let mut s = String::new();
 
-        s.push_str("[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
+        s.push_str(
+            "schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n",
+        );
 
         for e in entries {
             s.push_str(&format!(
@@ -201,7 +203,12 @@ mod tests {
         let base_path = write_toml_catalog(
             dir.path(),
             "base.toml",
-            &[entry(base_id, "Texture", vec![], vec!["textures/hero.png"])],
+            &[entry(
+                base_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/textures/hero.png"],
+            )],
         );
         let dlc_path = write_toml_catalog(
             dir.path(),
@@ -210,7 +217,7 @@ mod tests {
                 dlc_id,
                 "Mesh",
                 vec![base_id],
-                vec!["meshes/sword.mesh"],
+                vec!["project://assets/meshes/sword.mesh"],
             )],
         );
 
@@ -226,12 +233,22 @@ mod tests {
         let base_path = write_toml_catalog(
             dir.path(),
             "base.toml",
-            &[entry(shared_id, "Texture", vec![], vec!["shared/asset"])],
+            &[entry(
+                shared_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/shared/asset"],
+            )],
         );
         let dlc_path = write_toml_catalog(
             dir.path(),
             "dlc.toml",
-            &[entry(shared_id, "Mesh", vec![], vec!["shared/asset"])],
+            &[entry(
+                shared_id,
+                "Mesh",
+                vec![],
+                vec!["project://assets/shared/asset"],
+            )],
         );
 
         let errors = validate_dlc(&dlc_path, &base_path).unwrap();
@@ -240,7 +257,7 @@ mod tests {
             errors[0],
             ValidationError::TypeMismatch {
                 asset_id: shared_id,
-                key: Some("shared/asset".to_string()),
+                key: Some("project://assets/shared/asset".to_string()),
                 base_type: "Texture".to_string(),
                 dlc_type: "Mesh".to_string(),
             }
@@ -257,7 +274,12 @@ mod tests {
         let base_path = write_toml_catalog(
             dir.path(),
             "base.toml",
-            &[entry(base_id, "Texture", vec![], vec![])],
+            &[entry(
+                base_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/textures/base.png"],
+            )],
         );
         let dlc_path = write_toml_catalog(
             dir.path(),
@@ -266,7 +288,7 @@ mod tests {
                 dlc_id,
                 "Mesh",
                 vec![missing_id],
-                vec!["meshes/broken.mesh"],
+                vec!["project://assets/meshes/broken.mesh"],
             )],
         );
 
@@ -276,7 +298,7 @@ mod tests {
             errors[0],
             ValidationError::UnsatisfiedDependency {
                 asset_id: dlc_id,
-                key: Some("meshes/broken.mesh".to_string()),
+                key: Some("project://assets/meshes/broken.mesh".to_string()),
                 missing_dep: missing_id,
             }
         );
@@ -292,7 +314,12 @@ mod tests {
         let base_path = write_toml_catalog(
             dir.path(),
             "base.toml",
-            &[entry(base_id, "Texture", vec![], vec!["textures/hero.png"])],
+            &[entry(
+                base_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/textures/hero.png"],
+            )],
         );
         // dlc_id_1 depends on base_id (cross-catalog), dlc_id_2 depends on dlc_id_1 (within DLC).
         let dlc_path = write_toml_catalog(
@@ -303,9 +330,14 @@ mod tests {
                     dlc_id_1,
                     "Material",
                     vec![base_id],
-                    vec!["materials/sword.mat"],
+                    vec!["project://assets/materials/sword.mat"],
                 ),
-                entry(dlc_id_2, "Mesh", vec![dlc_id_1], vec!["meshes/sword.mesh"]),
+                entry(
+                    dlc_id_2,
+                    "Mesh",
+                    vec![dlc_id_1],
+                    vec!["project://assets/meshes/sword.mesh"],
+                ),
             ],
         );
 
@@ -322,7 +354,12 @@ mod tests {
         let base_path = write_bin_catalog(
             dir.path(),
             "base.bin",
-            &[entry(base_id, "Texture", vec![], vec!["textures/hero.png"])],
+            &[entry(
+                base_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/textures/hero.png"],
+            )],
         );
         let dlc_path = write_bin_catalog(
             dir.path(),
@@ -331,7 +368,7 @@ mod tests {
                 dlc_id,
                 "Mesh",
                 vec![base_id],
-                vec!["meshes/sword.mesh"],
+                vec!["project://assets/meshes/sword.mesh"],
             )],
         );
 
@@ -347,12 +384,22 @@ mod tests {
         let base_path = write_bin_catalog(
             dir.path(),
             "base.bin",
-            &[entry(shared_id, "Texture", vec![], vec!["shared/asset"])],
+            &[entry(
+                shared_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/shared/asset"],
+            )],
         );
         let dlc_path = write_toml_catalog(
             dir.path(),
             "dlc.toml",
-            &[entry(shared_id, "Mesh", vec![], vec!["shared/asset"])],
+            &[entry(
+                shared_id,
+                "Mesh",
+                vec![],
+                vec!["project://assets/shared/asset"],
+            )],
         );
 
         let errors = validate_dlc(&dlc_path, &base_path).unwrap();
@@ -380,19 +427,29 @@ mod tests {
         let base_path = write_toml_catalog(
             dir.path(),
             "base.toml",
-            &[entry(shared_id, "Texture", vec![], vec!["shared/asset"])],
+            &[entry(
+                shared_id,
+                "Texture",
+                vec![],
+                vec!["project://assets/shared/asset"],
+            )],
         );
         // Two errors: type mismatch on shared_id, and unsatisfied dep on dlc_id.
         let dlc_path = write_toml_catalog(
             dir.path(),
             "dlc.toml",
             &[
-                entry(shared_id, "Mesh", vec![], vec!["shared/asset"]),
+                entry(
+                    shared_id,
+                    "Mesh",
+                    vec![],
+                    vec!["project://assets/shared/asset"],
+                ),
                 entry(
                     dlc_id,
                     "Material",
                     vec![missing_id],
-                    vec!["materials/bad.mat"],
+                    vec!["project://assets/materials/bad.mat"],
                 ),
             ],
         );
