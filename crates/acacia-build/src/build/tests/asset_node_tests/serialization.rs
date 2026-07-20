@@ -27,6 +27,7 @@ format_version = 1
 id = "20000000-0000-0000-0000-000000000001"
 name = "camera"
 order = 0
+dimension = "2d"
 
 [node.transform_2d]
 position = [10.0, 20.0]
@@ -77,6 +78,7 @@ format_version = 1
 id = "20000000-0000-0000-0000-000000000001"
 name = "root"
 order = 0
+dimension = "general"
 
 [node.scripts."Game.Player"]
 Speed = 4.0
@@ -124,6 +126,7 @@ format_version = 1
 id = "20000000-0000-0000-0000-000000000001"
 name = "root"
 order = 0
+dimension = "general"
 
 [node.scripts."my_game::Enemy"]
 speed = 9.0
@@ -171,6 +174,7 @@ format_version = 1
 id = "20000000-0000-0000-0000-000000000001"
 name = "root"
 order = 0
+dimension = "general"
 
 [node.scripts."my_game::Enemy"]
 speed = 9.0
@@ -271,6 +275,7 @@ format_version = 1
 id = "60000000-0000-0000-0000-000000000001"
 name = "root"
 order = 0
+dimension = "general"
 
 [node.scripts."Game.Marker"]
 "#,
@@ -281,7 +286,7 @@ order = 0
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let type_id = 8616584889046387480u64;
-    let layout_fingerprint = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+    let field_entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
         acacia_scripting_core::field_map::FieldBlobEntry {
             network_schema_id: 0,
             type_id,
@@ -294,17 +299,16 @@ order = 0
             dynamic_defaults: Vec::new(),
         },
     )
-    .unwrap()
-    .layout_fingerprint;
+    .unwrap();
     let mut field_map = b"ACSF".to_vec();
     field_map.extend_from_slice(&acacia_scripting_core::field_map::FIELD_MAP_V1.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
-    field_map.extend_from_slice(&type_id.to_le_bytes());
-    field_map.extend_from_slice(&layout_fingerprint.to_le_bytes());
-    field_map.extend_from_slice(&0u64.to_le_bytes());
-    field_map.extend_from_slice(&0u32.to_le_bytes());
-    field_map.extend_from_slice(&1u32.to_le_bytes());
+    field_map.extend_from_slice(&field_entry.type_id.to_le_bytes());
+    field_map.extend_from_slice(&field_entry.layout_fingerprint.to_le_bytes());
+    field_map.extend_from_slice(&field_entry.network_schema_id.to_le_bytes());
+    field_map.extend_from_slice(&field_entry.blob_size.to_le_bytes());
+    field_map.extend_from_slice(&field_entry.blob_alignment.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&2u32.to_le_bytes());
@@ -313,7 +317,9 @@ order = 0
     std::fs::write(output.join("field_map.bin"), field_map).unwrap();
     std::fs::write(
         output.join("behavior_manifest.json"),
-        r#"{"schemaVersion":1,"behaviors":[{"fullName":"Game.Marker","name":"Marker","typeId":8616584889046387480,"callbackMask":0,"dimension":"general"}]}"#,
+        format!(
+            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Marker","name":"Marker","typeId":{type_id},"callbackMask":0,"dimension":"general"}}]}}"#
+        ),
     )
     .unwrap();
 
@@ -351,6 +357,7 @@ format_version = 1
 [[node]]
 id = "40000000-0000-0000-0000-000000000001"
 name = "bad"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
