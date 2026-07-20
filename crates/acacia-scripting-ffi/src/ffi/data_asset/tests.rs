@@ -210,7 +210,7 @@ fn build_toml_catalog_string(
     groups: &[acacia_loader::catalog::GroupDescriptor],
     entries: &[acacia_loader::catalog::CatalogEntry],
 ) -> String {
-    let mut out = String::new();
+    let mut out = String::from("schema = 1\n\n");
     for g in groups {
         out.push_str(&format!(
             "[[groups]]\nid = {}\nfile = \"{}\"\ncompression = \"none\"\n\n",
@@ -251,13 +251,13 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
     let mut server = build_server_with(&[
         (
             id_data,
-            "mobs/rat.acaciadata",
+            "project://assets/mobs/rat.acaciadata",
             b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
             vec!["startup"],
         ),
         (
             id_other,
-            "sprites/rat.png",
+            "project://assets/sprites/rat.png",
             b"\x89PNG".to_vec(),
             vec!["startup"],
         ),
@@ -296,13 +296,13 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
     let server = build_server_with(&[
         (
             id_a,
-            "mobs/rat.acaciadata",
+            "project://assets/mobs/rat.acaciadata",
             b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
             vec!["startup"],
         ),
         (
             id_b,
-            "mobs/wolf.acaciadata",
+            "project://assets/mobs/wolf.acaciadata",
             b"type = \"MobStatsData\"\nhp = 40\n".to_vec(),
             vec!["level_2"],
         ),
@@ -347,7 +347,7 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
     let id = acacia_core::AssetId::new();
     let server = build_server_with(&[(
         id,
-        "mobs/rat.acaciadata",
+        "project://assets/mobs/rat.acaciadata",
         b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
         vec![],
     )]);
