@@ -539,7 +539,7 @@ fn parse_border_image_source_url_and_none() {
 }
 
 #[test]
-fn parse_border_image_repeat_accepts_v1_stretch_only() {
+fn parse_border_image_repeat_accepts_stretch_only() {
     assert!(matches!(
         single_property(".x { border-image-repeat: stretch; }"),
         CssProperty::BorderImageRepeat
@@ -579,15 +579,23 @@ fn parse_border_image_shorthand_slice_slash_width() {
 }
 
 #[test]
-fn parse_border_image_shorthand_with_outset_and_repeat_ignored() {
-    // outset (`/ 4`) and repeat (`round`) parse but do not error.
-    match single_property(".x { border-image: url(\"f.png\") 30 fill / 30px / 4 round; }") {
+fn parse_border_image_shorthand_with_outset_and_stretch() {
+    match single_property(".x { border-image: url(\"f.png\") 30 fill / 30px / 4 stretch; }") {
         CssProperty::BorderImage(bi) => {
             assert!(bi.fill);
             assert_eq!(bi.width.top, BorderImageWidthValue::Px(30.0));
         }
         other => panic!("expected BorderImage, got {other:?}"),
     }
+}
+
+#[test]
+fn parse_border_image_shorthand_rejects_unsupported_repeat() {
+    let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(
+        ".x { border-image: url(\"f.png\") 30 fill / 30px / 4 round; }",
+    );
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diagnostics.len(), 1);
 }
 
 #[test]

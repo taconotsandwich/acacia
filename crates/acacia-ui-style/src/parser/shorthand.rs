@@ -128,13 +128,13 @@ pub(super) fn parse_border_image_width<'i, 't>(
     Ok(sides_from_four(expand_four(values)?))
 }
 
-/// `border-image-repeat`: V1 supports only `stretch`, which is also the initial
+/// `border-image-repeat` supports only `stretch`, which is also the initial
 /// value, so nothing needs to be stored.
 pub(super) fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<(), ()> {
     input.expect_ident_matching("stretch").map_err(|_| ())
 }
 
-/// `border-image-outset`: parsed and ignored (v1 has no outset).
+/// `border-image-outset` is parsed and ignored because it has no stored value.
 pub(super) fn parse_border_image_outset_ignore<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<(), ()> {
