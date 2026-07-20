@@ -72,7 +72,9 @@ fn imports_fbx_with_external_texture() {
     // original reference at the staged copy.
     let sidecar = fs::read_to_string(imported.join("model.fbximport")).expect("staged sidecar");
     assert!(
-        sidecar.contains("\"textures/wood.png\" = \"imported/model/textures/wood.png\""),
+        sidecar.contains(
+            "\"textures/wood.png\" = \"project://assets/imported/model/textures/wood.png\""
+        ),
         "sidecar remaps the texture: {sidecar}"
     );
 
@@ -114,7 +116,8 @@ fn imports_obj_with_mtl_and_texture() {
     // image is remapped in the created sidecar.
     let sidecar = fs::read_to_string(imported.join("cube.objimport")).expect("staged sidecar");
     assert!(
-        sidecar.contains("\"red_diffuse.png\" = \"imported/cube/red_diffuse.png\""),
+        sidecar
+            .contains("\"red_diffuse.png\" = \"project://assets/imported/cube/red_diffuse.png\""),
         "sidecar remaps the texture: {sidecar}"
     );
     assert_eq!(
@@ -153,7 +156,9 @@ fn imports_gltf_with_external_buffer_and_image() {
     // remapped in the created `.gltfimport` sidecar.
     let sidecar = fs::read_to_string(imported.join("scene.gltfimport")).expect("staged sidecar");
     assert!(
-        sidecar.contains("\"textures/wood.png\" = \"imported/scene/textures/wood.png\""),
+        sidecar.contains(
+            "\"textures/wood.png\" = \"project://assets/imported/scene/textures/wood.png\""
+        ),
         "sidecar remaps the texture: {sidecar}"
     );
     assert_eq!(

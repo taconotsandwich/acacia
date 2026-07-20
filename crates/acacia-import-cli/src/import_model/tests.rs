@@ -72,14 +72,14 @@ mod tests {
         let mut textures = BTreeMap::new();
         textures.insert(
             "textures/albedo.png".to_string(),
-            "imported/Hero/textures/albedo.png".to_string(),
+            "project://assets/imported/Hero/textures/albedo.png".to_string(),
         );
 
         write_model_import_settings(&staged, &textures).expect("write settings");
 
         let text = std::fs::read_to_string(staged.with_extension("fbximport")).unwrap();
         assert!(text.contains("textures/albedo.png"));
-        assert!(text.contains("imported/Hero/textures/albedo.png"));
+        assert!(text.contains("project://assets/imported/Hero/textures/albedo.png"));
         assert!(!text.contains("550e8400-e29b-41d4-a716-446655440000"));
     }
 
@@ -93,7 +93,7 @@ mod tests {
         let mut textures = BTreeMap::new();
         textures.insert(
             "textures/wood.png".to_string(),
-            "imported/scene/textures/wood.png".to_string(),
+            "project://assets/imported/scene/textures/wood.png".to_string(),
         );
 
         write_model_import_settings(&staged, &textures).expect("write settings");
@@ -276,7 +276,7 @@ albedo_texture = "textures/hair.png"
         let settings = std::fs::read_to_string(staged_settings).expect("read staged settings");
         assert!(settings.contains("albedo_texture = \"textures/LapwingHair.png\""));
         assert!(settings.contains(
-            "\"textures/LapwingHair.png\" = \"imported/Lapwing/textures/LapwingHair.png\""
+            "\"textures/LapwingHair.png\" = \"project://assets/imported/Lapwing/textures/LapwingHair.png\""
         ));
 
         let registry_before =

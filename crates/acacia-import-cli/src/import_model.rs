@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::str::FromStr;
 
-use acacia_asset::project_import_cache_dir;
+use acacia_asset::{project_import_cache_dir, AssetKey};
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 use acacia_project::manifest::ProjectManifest;
@@ -128,13 +128,20 @@ pub fn cmd_import_model(
         if supported_texture_extension(&sidecar.staged_path) {
             let asset_id = pipeline.import_file_force(&sidecar.staged_path)?;
             imported_sidecar_ids.push(asset_id);
-            let staged_reference = sidecar
-                .staged_path
-                .strip_prefix(&asset_dir)
-                .unwrap_or(&sidecar.staged_path)
-                .to_string_lossy()
-                .replace('\\', "/");
-            imported_textures.insert(sidecar.reference.clone(), staged_reference);
+            let staged_relative_path =
+                sidecar.staged_path.strip_prefix(&asset_dir).map_err(|_| {
+                    CliError::Other(format!(
+                        "staged texture is outside the project asset directory: {}",
+                        sidecar.staged_path.display()
+                    ))
+                })?;
+            let staged_reference = staged_relative_path.to_string_lossy().replace('\\', "/");
+            let staged_key = AssetKey::project(&staged_reference).map_err(|error| {
+                CliError::Other(format!(
+                    "failed to author staged texture reference '{staged_reference}': {error}"
+                ))
+            })?;
+            imported_textures.insert(sidecar.reference.clone(), staged_key.to_string());
         }
     }
     write_model_import_settings(&staged.staged_path, &imported_textures)?;
