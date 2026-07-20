@@ -69,7 +69,7 @@ pub(super) fn validate_managed_play_response_shape(
     }
 
     let response_len = response_len as usize;
-    if response_len % MANAGED_PLAY_RESPONSE_RECORD_SIZE != 0 {
+    if !response_len.is_multiple_of(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
         return Err(format!(
             "managed play enter returned noncanonical response length {response_len}"
         ));
@@ -95,7 +95,10 @@ pub(super) fn validate_managed_play_response_records(
     requested: &[PendingScriptAttachKey],
     script_types: &acacia_scripting_core::ScriptTypeMap,
 ) -> Result<(), String> {
-    if response.len() % MANAGED_PLAY_RESPONSE_RECORD_SIZE != 0 {
+    if !response
+        .len()
+        .is_multiple_of(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+    {
         return Err(format!(
             "managed play enter returned noncanonical response length {}",
             response.len()

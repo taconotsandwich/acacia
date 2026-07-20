@@ -1,6 +1,8 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::managed_scripts::play::shutdown::run_managed_play_shutdown_sequence;
+use crate::managed_scripts::play::shutdown::{
+    run_managed_play_shutdown_sequence, ManagedPlayShutdownSteps,
+};
 
 #[derive(Default)]
 struct ShutdownSequenceState {
@@ -11,41 +13,43 @@ struct ShutdownSequenceState {
 fn run_test_shutdown_sequence(state: &mut ShutdownSequenceState) -> Result<usize, String> {
     run_managed_play_shutdown_sequence(
         state,
-        |state| {
-            state.steps.push("stop-services");
-            Ok(())
-        },
-        |state| {
-            state.steps.push("teardown-gameplay");
-            Ok(7)
-        },
-        |state| {
-            state.steps.push("recover-gameplay");
-            Ok(())
-        },
-        |state| {
-            state.steps.push("post-stop-services");
-            Ok(())
-        },
-        |state| {
-            state.steps.push("reset-native-state");
-            Ok(())
-        },
-        |state| {
-            state.steps.push("invoke-managed-exit");
-            if state.exit_status == 0 {
+        ManagedPlayShutdownSteps::<ShutdownSequenceState, usize> {
+            stop_services: Box::new(|state| {
+                state.steps.push("stop-services");
                 Ok(())
-            } else {
-                Err(format!("exit failed with {}", state.exit_status))
-            }
-        },
-        |state| {
-            state.steps.push("shutdown-runtime");
-            Ok(())
-        },
-        |state| {
-            state.steps.push("complete");
-            Ok(())
+            }),
+            teardown_gameplay: Box::new(|state| {
+                state.steps.push("teardown-gameplay");
+                Ok(7)
+            }),
+            recover_gameplay: Box::new(|state| {
+                state.steps.push("recover-gameplay");
+                Ok(())
+            }),
+            stop_reactivated_services: Box::new(|state| {
+                state.steps.push("post-stop-services");
+                Ok(())
+            }),
+            reset_native_state: Box::new(|state| {
+                state.steps.push("reset-native-state");
+                Ok(())
+            }),
+            invoke_managed_exit: Box::new(|state| {
+                state.steps.push("invoke-managed-exit");
+                if state.exit_status == 0 {
+                    Ok(())
+                } else {
+                    Err(format!("exit failed with {}", state.exit_status))
+                }
+            }),
+            shutdown_runtime: Box::new(|state| {
+                state.steps.push("shutdown-runtime");
+                Ok(())
+            }),
+            complete: Box::new(|state| {
+                state.steps.push("complete");
+                Ok(())
+            }),
         },
     )
 }
@@ -108,20 +112,22 @@ fn shutdown_gate_step(state: &mut ShutdownGateState, step: &'static str) -> Resu
 fn run_shutdown_gate_sequence(state: &mut ShutdownGateState) -> Result<usize, String> {
     run_managed_play_shutdown_sequence(
         state,
-        |state| shutdown_gate_step(state, "initial-stop"),
-        |state| {
-            shutdown_gate_step(state, "teardown")?;
-            if state.fail_step == Some("recover") {
-                return Err("teardown failed".to_string());
-            }
-            Ok(7)
+        ManagedPlayShutdownSteps::<ShutdownGateState, usize> {
+            stop_services: Box::new(|state| shutdown_gate_step(state, "initial-stop")),
+            teardown_gameplay: Box::new(|state| {
+                shutdown_gate_step(state, "teardown")?;
+                if state.fail_step == Some("recover") {
+                    return Err("teardown failed".to_string());
+                }
+                Ok(7)
+            }),
+            recover_gameplay: Box::new(|state| shutdown_gate_step(state, "recover")),
+            stop_reactivated_services: Box::new(|state| shutdown_gate_step(state, "post-stop")),
+            reset_native_state: Box::new(|state| shutdown_gate_step(state, "reset")),
+            invoke_managed_exit: Box::new(|state| shutdown_gate_step(state, "exit")),
+            shutdown_runtime: Box::new(|state| shutdown_gate_step(state, "runtime")),
+            complete: Box::new(|state| shutdown_gate_step(state, "complete")),
         },
-        |state| shutdown_gate_step(state, "recover"),
-        |state| shutdown_gate_step(state, "post-stop"),
-        |state| shutdown_gate_step(state, "reset"),
-        |state| shutdown_gate_step(state, "exit"),
-        |state| shutdown_gate_step(state, "runtime"),
-        |state| shutdown_gate_step(state, "complete"),
     )
 }
 
@@ -225,20 +231,22 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
     let panic = catch_unwind(AssertUnwindSafe(|| {
         let _ = run_managed_play_shutdown_sequence(
             &mut state,
-            |state| shutdown_gate_step(state, "initial-stop"),
-            |state| -> Result<usize, String> {
-                state.steps.push("teardown");
-                panic!("original teardown panic")
+            ManagedPlayShutdownSteps::<ShutdownGateState, usize> {
+                stop_services: Box::new(|state| shutdown_gate_step(state, "initial-stop")),
+                teardown_gameplay: Box::new(|state| -> Result<usize, String> {
+                    state.steps.push("teardown");
+                    panic!("original teardown panic")
+                }),
+                recover_gameplay: Box::new(|state| -> Result<(), String> {
+                    state.steps.push("recover");
+                    panic!("recovery panic")
+                }),
+                stop_reactivated_services: Box::new(|state| shutdown_gate_step(state, "post-stop")),
+                reset_native_state: Box::new(|state| shutdown_gate_step(state, "reset")),
+                invoke_managed_exit: Box::new(|state| shutdown_gate_step(state, "exit")),
+                shutdown_runtime: Box::new(|state| shutdown_gate_step(state, "runtime")),
+                complete: Box::new(|state| shutdown_gate_step(state, "complete")),
             },
-            |state| -> Result<(), String> {
-                state.steps.push("recover");
-                panic!("recovery panic")
-            },
-            |state| shutdown_gate_step(state, "post-stop"),
-            |state| shutdown_gate_step(state, "reset"),
-            |state| shutdown_gate_step(state, "exit"),
-            |state| shutdown_gate_step(state, "runtime"),
-            |state| shutdown_gate_step(state, "complete"),
         );
     }))
     .expect_err("teardown panic must resume");
@@ -261,7 +269,9 @@ mod http {
     use crate::managed_scripts::play::session::{
         invoke_managed_play_exit, reset_native_play_administrative_state, stop_native_play_services,
     };
-    use crate::managed_scripts::play::shutdown::run_managed_play_shutdown_sequence;
+    use crate::managed_scripts::play::shutdown::{
+        run_managed_play_shutdown_sequence, ManagedPlayShutdownSteps,
+    };
 
     static SERVER: Mutex<Option<acacia_http::HttpServer>> = Mutex::new(None);
     static STATUS: AtomicI32 = AtomicI32::new(0);
@@ -332,28 +342,30 @@ mod http {
         let mut run = || {
             run_managed_play_shutdown_sequence(
                 &mut world,
-                |world| stop_native_play_services(world),
-                |world| {
-                    if world.resource::<acacia_http::HttpServer>().status().state
-                        != acacia_http::HttpServerState::Stopped
-                    {
-                        return Err(
-                            "HTTP server remained active during gameplay teardown".to_string()
-                        );
-                    }
-                    Ok(11)
-                },
-                |_| Ok(()),
-                |world| stop_native_play_services(world),
-                |_| reset_native_play_administrative_state(),
-                |world| invoke_managed_play_exit(world),
-                |_| {
-                    shutdowns.set(shutdowns.get() + 1);
-                    Ok(())
-                },
-                |_| {
-                    completions.set(completions.get() + 1);
-                    Ok(())
+                ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
+                    stop_services: Box::new(stop_native_play_services),
+                    teardown_gameplay: Box::new(|world| {
+                        if world.resource::<acacia_http::HttpServer>().status().state
+                            != acacia_http::HttpServerState::Stopped
+                        {
+                            return Err(
+                                "HTTP server remained active during gameplay teardown".to_string()
+                            );
+                        }
+                        Ok(11)
+                    }),
+                    recover_gameplay: Box::new(|_| Ok(())),
+                    stop_reactivated_services: Box::new(stop_native_play_services),
+                    reset_native_state: Box::new(|_| reset_native_play_administrative_state()),
+                    invoke_managed_exit: Box::new(invoke_managed_play_exit),
+                    shutdown_runtime: Box::new(|_| {
+                        shutdowns.set(shutdowns.get() + 1);
+                        Ok(())
+                    }),
+                    complete: Box::new(|_| {
+                        completions.set(completions.get() + 1);
+                        Ok(())
+                    }),
                 },
             )
         };

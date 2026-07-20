@@ -183,7 +183,7 @@ fn invoke_managed_play_begin_generation(world: &acacia_ecs::World) -> Result<(),
     }
 }
 
-pub(super) fn stop_native_play_services(_world: &acacia_ecs::World) -> Result<(), String> {
+pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Result<(), String> {
     #[allow(unused_mut)]
     let mut errors: Vec<String> = Vec::new();
     #[cfg(feature = "acacia-net")]

@@ -22,35 +22,56 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
     } else {
         run_managed_play_shutdown_sequence(
             world,
-            |world| stop_native_play_services(world),
-            |world| {
-                drain_managed_reference_handles(world)?;
-                detach_all_managed_scripts(world)
+            ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
+                stop_services: Box::new(stop_native_play_services),
+                teardown_gameplay: Box::new(|world| {
+                    drain_managed_reference_handles(world)?;
+                    detach_all_managed_scripts(world)
+                }),
+                recover_gameplay: Box::new(|world| {
+                    discard_managed_play_gameplay(world).map(|_| ())
+                }),
+                stop_reactivated_services: Box::new(stop_native_play_services),
+                reset_native_state: Box::new(|world| {
+                    acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+                    reset_native_play_administrative_state()
+                }),
+                invoke_managed_exit: Box::new(invoke_managed_play_exit),
+                shutdown_runtime: Box::new(shutdown_managed_play_runtime),
+                complete: Box::new(complete_managed_play_shutdown),
             },
-            |world| discard_managed_play_gameplay(world).map(|_| ()),
-            |world| stop_native_play_services(world),
-            |world| {
-                acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
-                reset_native_play_administrative_state()
-            },
-            |world| invoke_managed_play_exit(world),
-            |world| shutdown_managed_play_runtime(world),
-            |world| complete_managed_play_shutdown(world),
         )
     }
 }
 
+type ManagedPlayShutdownStep<'a, C> = Box<dyn FnOnce(&mut C) -> Result<(), String> + 'a>;
+type ManagedPlayTeardownStep<'a, C, T> = Box<dyn FnOnce(&mut C) -> Result<T, String> + 'a>;
+
+pub(super) struct ManagedPlayShutdownSteps<'a, C, T> {
+    pub(super) stop_services: ManagedPlayShutdownStep<'a, C>,
+    pub(super) teardown_gameplay: ManagedPlayTeardownStep<'a, C, T>,
+    pub(super) recover_gameplay: ManagedPlayShutdownStep<'a, C>,
+    pub(super) stop_reactivated_services: ManagedPlayShutdownStep<'a, C>,
+    pub(super) reset_native_state: ManagedPlayShutdownStep<'a, C>,
+    pub(super) invoke_managed_exit: ManagedPlayShutdownStep<'a, C>,
+    pub(super) shutdown_runtime: ManagedPlayShutdownStep<'a, C>,
+    pub(super) complete: ManagedPlayShutdownStep<'a, C>,
+}
+
 pub(super) fn run_managed_play_shutdown_sequence<C, T>(
     context: &mut C,
-    stop_services: impl FnOnce(&mut C) -> Result<(), String>,
-    teardown_gameplay: impl FnOnce(&mut C) -> Result<T, String>,
-    recover_gameplay: impl FnOnce(&mut C) -> Result<(), String>,
-    stop_reactivated_services: impl FnOnce(&mut C) -> Result<(), String>,
-    reset_native_state: impl FnOnce(&mut C) -> Result<(), String>,
-    invoke_managed_exit: impl FnOnce(&mut C) -> Result<(), String>,
-    shutdown_runtime: impl FnOnce(&mut C) -> Result<(), String>,
-    complete: impl FnOnce(&mut C) -> Result<(), String>,
+    steps: ManagedPlayShutdownSteps<'_, C, T>,
 ) -> Result<T, String> {
+    let ManagedPlayShutdownSteps {
+        stop_services,
+        teardown_gameplay,
+        recover_gameplay,
+        stop_reactivated_services,
+        reset_native_state,
+        invoke_managed_exit,
+        shutdown_runtime,
+        complete,
+    } = steps;
     let mut errors = Vec::new();
     let mut first_panic: Option<Box<dyn std::any::Any + Send>> = None;
     let mut result = None;
@@ -220,16 +241,18 @@ fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), S
 fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
     run_managed_play_shutdown_sequence(
         world,
-        |world| stop_native_play_services(world),
-        |world| discard_managed_play_gameplay(world),
-        |world| discard_managed_play_gameplay(world).map(|_| ()),
-        |world| stop_native_play_services(world),
-        |world| {
-            acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
-            reset_native_play_administrative_state()
+        ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
+            stop_services: Box::new(stop_native_play_services),
+            teardown_gameplay: Box::new(discard_managed_play_gameplay),
+            recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
+            stop_reactivated_services: Box::new(stop_native_play_services),
+            reset_native_state: Box::new(|world| {
+                acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+                reset_native_play_administrative_state()
+            }),
+            invoke_managed_exit: Box::new(invoke_managed_play_exit),
+            shutdown_runtime: Box::new(shutdown_managed_play_runtime),
+            complete: Box::new(complete_managed_play_shutdown),
         },
-        |world| invoke_managed_play_exit(world),
-        |world| shutdown_managed_play_runtime(world),
-        |world| complete_managed_play_shutdown(world),
     )
 }

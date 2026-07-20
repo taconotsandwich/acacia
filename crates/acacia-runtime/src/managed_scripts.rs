@@ -54,7 +54,6 @@ pub(crate) fn run_registered_script_dispatch_scope(
         }
     };
     let accepted = scope.run(world, &mut callback);
-    drop(callback);
     if invocations == 0 {
         return if accepted {
             Err("ScriptDispatchScope omitted managed user callback")

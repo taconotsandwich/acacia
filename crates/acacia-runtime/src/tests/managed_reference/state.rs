@@ -70,17 +70,20 @@ fn managed_reference_node_file(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+type ManagedReferenceEntrySnapshot = (
+    u64,
+    u64,
+    u64,
+    Vec<u8>,
+    std::collections::BTreeMap<String, Vec<u8>>,
+    Vec<u64>,
+);
+
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ManagedReferenceTableSnapshot {
     owner: u64,
-    entries: Vec<(
-        u64,
-        u64,
-        u64,
-        Vec<u8>,
-        std::collections::BTreeMap<String, Vec<u8>>,
-        Vec<u64>,
-    )>,
+    entries: Vec<ManagedReferenceEntrySnapshot>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]

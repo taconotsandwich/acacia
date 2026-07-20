@@ -120,11 +120,11 @@ fn runtime_2d_only_tail_targets_graph_output() {
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert!(
-        ids.iter().any(|id| *id == "acacia::video_cutscene"),
+        ids.contains(&"acacia::video_cutscene"),
         "2D-only runtime tail must install video cutscene pass, got {ids:?}"
     );
     assert!(
-        ids.iter().any(|id| *id == "acacia::ui_overlay"),
+        ids.contains(&"acacia::ui_overlay"),
         "2D-only runtime tail must install UI overlay pass, got {ids:?}"
     );
     pipeline
