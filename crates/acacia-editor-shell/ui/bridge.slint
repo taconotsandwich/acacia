@@ -195,7 +195,7 @@ export global EditorBridge {
     in-out property <float> graph-pan-y;
     in-out property <float> graph-zoom: 1.0;
     in-out property <string> graph-pending-port-id;
-    // Wire currently under the pointer during an idle move. Commit 7's hit-test
+    // Wire currently under the pointer during an idle move. The hit-test
     // pass drives it; until then it stays "" so wire hover styling is inert.
     in-out property <string> graph-hovered-wire-id;
     // Transient hover classification from the hit-test pass. `graph-hover-kind` is
@@ -239,7 +239,7 @@ export global EditorBridge {
     // --- Copy / paste / duplicate ---
     // Whether the editor-internal Graph clipboard holds a fragment. Drives Paste
     // enablement in the Edit menu and canvas context menu. Refreshed after a copy
-    // or duplicate and on every graph sync. It reflects service-owned clipboard
+    // or duplicate and on every graph sync. It reflects session-owned clipboard
     // state (shared across windows), so it IS mirrored main->floating.
     in-out property <bool> graph-clipboard-has-fragment;
     // Whether the Graph canvas is the active edit context (its FocusScope holds
@@ -267,8 +267,8 @@ export global EditorBridge {
     // The create popover's search text changed. The handler re-ranks the cached
     // source options against the new filter, re-pushes `graph-create-rows` with the
     // surviving rows, and resets `graph-create-highlight` to the first row. Purely
-    // transient: it re-projects the popover row model from the thread-local source
-    // (no service borrow, no command, no reprojection), so -- like graph-hit-test --
+    // transient: it re-projects the popover row model from graph surface state
+    // (no session borrow, no command, no reprojection), so -- like graph-hit-test --
     // it never disturbs the pointer-capture invariant.
     callback graph-create-filter-changed(string);
     // Commit the chosen enum option and close the popover. The argument is the
@@ -320,7 +320,7 @@ export global EditorBridge {
         string /* text */);
     // Open the enum dropdown for a native node-body enum button. `surface-x`/`-y`
     // are the button's bottom-left anchor in surface coordinates (the same space
-    // the popover positions against, matching the raster field's bottom-left
+    // the popover positions against, matching the native field's bottom-left
     // anchor). The handler runs the pure option query and, when it yields options,
     // opens the existing enum popover anchored there; an empty set never opens, so
     // a stray click is inert. The popover then commits through
@@ -338,9 +338,9 @@ export global EditorBridge {
     in property <image> game-view-frame;
     in property <string> project-name: "No Project";
     in property <string> viewport-status;
-    // Toast overlay (see ui/toast.slint + app/toast.rs). MainWindow-scoped for
-    // v1: only MainWindow mounts a ToastLayer, so a toast fired while its
-    // triggering panel is floated is not shown there.
+    // Toast overlay (see ui/toast.slint + app/toast.rs). Only MainWindow mounts a
+    // ToastLayer, so a toast fired while its triggering panel is floated is shown
+    // on the main window.
     in property <[ToastEntry]> toast-rows;
     callback dismiss-toast(int);
     // Viewport authoring context. The main Viewport is the live world render;
@@ -515,7 +515,7 @@ export global EditorBridge {
     // Lives on the bridge (not a panel instance) so it survives every command
     // refresh and a re-tabbed/moved World Hierarchy panel keeps its filter/collapse
     // state. The sink's set_world_hierarchy reads these back when rebuilding the
-    // rows. The multi-selection set itself is NOT here: it is service-authoritative
+    // rows. The multi-selection set itself is NOT here: it is session-authoritative
     // (snapshot.selected-node-ids), so a Selection command's undo/redo shows through.
     in-out property <string> world-hierarchy-filter;
     in-out property <[string]> world-hierarchy-collapsed;
@@ -616,7 +616,7 @@ export global EditorBridge {
     // gizmo the viewport draws. 0 = Select (pick only, no gizmo), 1 = Move,
     // 2 = Rotate, 3 = Scale. Kept in sync both ways: the toolbar sets it via
     // set-tool, and the W/E/R/Q hotkeys write it back so the highlight follows.
-    in-out property <int> active-tool: 1;
+    in property <int> active-tool: 0;
 
     // --- Dock layout models (set by dock::bind after each solve) ---
     in property <[LeafSlot]> dock-leaves;

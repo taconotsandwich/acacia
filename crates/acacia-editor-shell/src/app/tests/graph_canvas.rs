@@ -1,7 +1,6 @@
 //! Graph canvas gesture contracts: FlatSlider capture-safe commits, node drag
 //! and drag-preview snapping, subtree port/property rendering, wire drag,
-//! marquee selection, and the transient hit-test hover path. Re-homed from the
-//! pre-V1 feature branch tip (645c046f).
+//! marquee selection, and the transient hit-test hover path.
 
 /// INVARIANT: FlatSlider never commits mid-gesture. Its intended consumer (the
 /// graph's native property rows) rebuilds its for-loop row models on every
@@ -100,10 +99,10 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
         .expect("Graph move handler must be wired");
     let move_handler = &actions[move_handler..];
     let move_call = move_handler
-        .find("service.move_graph_node")
+        .find("session.move_graph_node")
         .expect("Graph move handler must commit the authored move");
     let select_call = move_handler
-        .find("service.select_graph_element_by_id")
+        .find("session.select_graph_element_by_id")
         .expect("Graph move handler must select during the same refresh");
     assert!(move_call < select_call);
 }
@@ -114,7 +113,7 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
 /// committing mid-drag reprojects the row model and destroys the TouchArea's
 /// pointer capture, the same failure the defer-selection invariant guards against.
 /// The move is committed solely on release, and the handler itself stays
-/// non-committing (no service borrow, no run_command).
+/// non-committing (no session borrow, no run_command).
 #[test]
 fn graph_drag_preview_snaps_transiently_without_committing() {
     let panel = include_str!("../../../ui/panels/graph.slint");
@@ -156,7 +155,7 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
     );
 
     // The handler resolves the snap through the pure query and publishes only the
-    // transient preview props -- no service borrow, no committed command.
+    // transient preview props -- no session borrow, no committed command.
     let actions = include_str!("../graph_actions.rs");
     let start = actions
         .find("bridge.on_graph_drag_preview")
@@ -169,8 +168,8 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
         "graph-drag-preview must not commit a command or trigger a reprojection"
     );
     assert!(
-        !body.contains("service."),
-        "graph-drag-preview must not borrow the editor service"
+        !body.contains("actions.session()"),
+        "graph-drag-preview must not borrow the editor session"
     );
     assert!(
         body.contains("graph_drag_snap_surface"),
@@ -299,7 +298,7 @@ fn graph_wire_drag_commits_connection_only_on_release() {
     let up_branch = &panel[up_start..moved_start];
     assert!(
         up_branch.contains("EditorBridge.graph-connect-ports("),
-        "the release branch must commit the drag-to-connect through the service gate"
+        "the release branch must commit the drag-to-connect through the session gate"
     );
 
     let moved_end = panel[moved_start..]
@@ -321,7 +320,7 @@ fn graph_wire_drag_commits_connection_only_on_release() {
 /// the drop target. Dropping a wire on an incompatible port (a type/topology
 /// mismatch -- e.g. a color output onto a float input) must NOT cross the
 /// bridge: it stamps the transient wire-reject-port-id flash and commits
-/// nothing, closing the silent-rejection gap. Capacity and other service-side
+/// nothing, closing the silent-rejection gap. Capacity and other session-side
 /// refusals stay silent by design -- only the mismatch the Slint side can
 /// already see (mirrored from the preview's wire-compatible tint) is flashed.
 #[test]
@@ -351,7 +350,7 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
         .expect("the connect must sit behind the wire-hover-compatible gate");
     let connect = region
         .find("EditorBridge.graph-connect-ports(")
-        .expect("the drag-to-connect branch must commit through the service gate");
+        .expect("the drag-to-connect branch must commit through the session gate");
     assert!(
         gate < connect,
         "graph-connect-ports must be gated by the compatibility check, not fire on any port drop"
@@ -423,7 +422,7 @@ fn graph_marquee_commits_selection_only_on_release() {
     let release = &panel[release_start..release_end];
     assert!(
         release.contains("EditorBridge.graph-marquee-select("),
-        "the release branch must commit the set selection through the service gate"
+        "the release branch must commit the set selection through the session gate"
     );
 
     // Moved region: from the marquee-drag marker to the scroll-event handler. It
@@ -462,8 +461,8 @@ fn graph_marquee_commits_selection_only_on_release() {
         "the marquee handler must classify the band through the pure geometry query"
     );
     assert!(
-        body.contains("service.select_graph_elements"),
-        "the marquee handler must commit the set selection through the service"
+        body.contains("session.select_graph_elements"),
+        "the marquee handler must commit the set selection through the session"
     );
 }
 

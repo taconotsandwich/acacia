@@ -3,13 +3,13 @@
 //! origin and therefore every element rect. `reconcile_graph_origin_shift`
 //! slides the session pan by the opposite amount and persists it through the
 //! session viewport so the on-screen view never jumps after the commit lands.
-//! These tests drive the reconcile against a live service (no `MainWindow`
-//! harness exists in this crate) and read the projection + service view state
-//! directly. Re-homed from the pre-V1 feature branch tip (645c046f).
+//! These tests drive the reconcile against a live session (no `MainWindow`
+//! harness exists in this crate) and read the projection + session view state
+//! directly.
 
 use super::*;
 
-/// Build a live service with an open two-node graph at known positions and return the
+/// Build a live session with an open two-node graph at known positions and return the
 /// node ids. `anchor` sits at `anchor_pos` (the bounds-defining top-left corner);
 /// moving it further left/up forces a projection-origin shift. `filename` keys the
 /// asset path so two fixtures used in one test carry distinct (v4-random) asset ids.
@@ -18,7 +18,7 @@ fn open_graph_pan_fixture(
     anchor_pos: [f32; 2],
     other_pos: [f32; 2],
 ) -> (
-    EditorService,
+    EditorSession,
     tempfile::TempDir,
     acacia_graph::NodeId,
     acacia_graph::NodeId,
@@ -29,7 +29,7 @@ fn open_graph_pan_fixture(
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
-    let (mut service, _project) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _project) = EditorSession::create_project(&project_dir, None).unwrap();
     let rel = format!("assets/graphs/{filename}.acaciadata");
     let source_file = project_dir.join(&rel);
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
@@ -54,8 +54,8 @@ fn open_graph_pan_fixture(
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
     std::fs::write(&source_file, canonical.source_bytes()).unwrap();
 
-    service.refresh_assets();
-    let asset_id = service
+    session.refresh_assets();
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -63,26 +63,26 @@ fn open_graph_pan_fixture(
         .expect("the graph source must register as an asset")
         .id
         .clone();
-    service.select_asset(&asset_id);
+    session.select_asset(&asset_id);
     assert!(
-        service.graph_snapshot().is_some(),
+        session.graph_snapshot().is_some(),
         "selecting the graph asset must open a session"
     );
-    (service, temp, anchor, other)
+    (session, temp, anchor, other)
 }
 
 /// The projection origin the current snapshot would use (matches the value the real
 /// sync feeds `reconcile_graph_origin_shift`).
-fn graph_projection_origin(service: &EditorService) -> [f32; 2] {
-    let snapshot = service.graph_snapshot().unwrap();
+fn graph_projection_origin(session: &EditorSession) -> [f32; 2] {
+    let snapshot = session.graph_snapshot().unwrap();
     super::super::graph_surface::project_graph_snapshot(&snapshot)
         .unwrap()
         .origin
 }
 
 /// The surface-space rect of `node` in the current projection.
-fn graph_node_rect(service: &EditorService, node: acacia_graph::NodeId) -> (f32, f32) {
-    let snapshot = service.graph_snapshot().unwrap();
+fn graph_node_rect(session: &EditorSession, node: acacia_graph::NodeId) -> (f32, f32) {
+    let snapshot = session.graph_snapshot().unwrap();
     let projection = super::super::graph_surface::project_graph_snapshot(&snapshot).unwrap();
     let rect = projection
         .nodes
@@ -100,17 +100,19 @@ fn graph_node_rect(service: &EditorService, node: acacia_graph::NodeId) -> (f32,
 fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     use std::collections::BTreeMap;
 
-    let (mut service, _temp, anchor, reference) =
+    let (mut session, _temp, anchor, reference) =
         open_graph_pan_fixture("shift", [100.0, 100.0], [400.0, 300.0]);
+    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
     let zoom = 1.5_f32;
-    service.set_graph_viewport([64.0, -48.0], zoom);
+    session.set_graph_viewport([64.0, -48.0], zoom);
 
     // Baseline sync: seed the stored origin for this document; the first sync of a
     // document never compensates.
-    let origin_before = graph_projection_origin(&service);
-    let snapshot_before = service.graph_snapshot().unwrap();
+    let origin_before = graph_projection_origin(&session);
+    let snapshot_before = session.graph_snapshot().unwrap();
     let pan_seed = super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service,
+        &surface,
+        &mut session,
         &snapshot_before,
         origin_before,
     );
@@ -121,20 +123,20 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     );
 
     // The reference node's on-screen position under the seeded view.
-    let (ref_x0, ref_y0) = graph_node_rect(&service, reference);
+    let (ref_x0, ref_y0) = graph_node_rect(&session, reference);
     let screen0 = [pan_seed[0] + ref_x0 * zoom, pan_seed[1] + ref_y0 * zoom];
 
     // Move the bounds-defining node further left/up: bounds.min shrinks, so the origin
     // (GRAPH_MARGIN - bounds.min) grows.
     let mut positions = BTreeMap::new();
     positions.insert(anchor, [40.0, 30.0]);
-    let (result, _) = service.move_graph_nodes("Move anchor node", positions);
+    let (result, _) = session.move_graph_nodes("Move anchor node", positions);
     assert_eq!(
         result.status,
-        acacia_editor::service::EditorCommandStatus::Succeeded
+        acacia_editor::session::EditorCommandStatus::Succeeded
     );
 
-    let origin_after = graph_projection_origin(&service);
+    let origin_after = graph_projection_origin(&session);
     let delta = [
         origin_after[0] - origin_before[0],
         origin_after[1] - origin_before[1],
@@ -144,9 +146,10 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
         "moving the bounds-defining node left/up must grow the origin (delta {delta:?})"
     );
 
-    let snapshot_after = service.graph_snapshot().unwrap();
+    let snapshot_after = session.graph_snapshot().unwrap();
     let pan_after = super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service,
+        &surface,
+        &mut session,
         &snapshot_after,
         origin_after,
     );
@@ -155,12 +158,12 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
     assert!((pan_after[0] - (pan_seed[0] - delta[0] * zoom)).abs() < 1e-3);
     assert!((pan_after[1] - (pan_seed[1] - delta[1] * zoom)).abs() < 1e-3);
     // ... and it was persisted into the session, not merely returned to the caller.
-    let persisted = service.graph_snapshot().unwrap().view.pan;
+    let persisted = session.graph_snapshot().unwrap().view.pan;
     assert!((persisted[0] - pan_after[0]).abs() < 1e-3);
     assert!((persisted[1] - pan_after[1]).abs() < 1e-3);
 
     // (a) the reference node's on-screen position is unchanged within f32 epsilon.
-    let (ref_x1, ref_y1) = graph_node_rect(&service, reference);
+    let (ref_x1, ref_y1) = graph_node_rect(&session, reference);
     let screen1 = [pan_after[0] + ref_x1 * zoom, pan_after[1] + ref_y1 * zoom];
     assert!(
         (screen1[0] - screen0[0]).abs() < 1e-3,
@@ -178,36 +181,44 @@ fn graph_origin_shift_compensation_keeps_reference_node_fixed_and_shifts_pan() {
 fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
     use std::collections::BTreeMap;
 
-    let (mut service, _temp, anchor, _reference) =
+    let (mut session, _temp, anchor, _reference) =
         open_graph_pan_fixture("idem", [100.0, 100.0], [400.0, 300.0]);
-    service.set_graph_viewport([10.0, 20.0], 1.0);
+    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
+    session.set_graph_viewport([10.0, 20.0], 1.0);
 
     // Seed the origin.
-    let origin0 = graph_projection_origin(&service);
-    let snapshot0 = service.graph_snapshot().unwrap();
-    super::super::graph_surface::reconcile_graph_origin_shift(&mut service, &snapshot0, origin0);
+    let origin0 = graph_projection_origin(&session);
+    let snapshot0 = session.graph_snapshot().unwrap();
+    super::super::graph_surface::reconcile_graph_origin_shift(
+        &surface,
+        &mut session,
+        &snapshot0,
+        origin0,
+    );
 
     // Shift the origin and let the first post-edit sync compensate.
     let mut positions = BTreeMap::new();
     positions.insert(anchor, [20.0, 10.0]);
-    service.move_graph_nodes("Move anchor node", positions);
-    let origin1 = graph_projection_origin(&service);
-    let snapshot1 = service.graph_snapshot().unwrap();
+    session.move_graph_nodes("Move anchor node", positions);
+    let origin1 = graph_projection_origin(&session);
+    let snapshot1 = session.graph_snapshot().unwrap();
     let pan1 = super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service,
+        &surface,
+        &mut session,
         &snapshot1,
         origin1,
     );
 
     // A subsequent sync with no model change: same origin, so no further compensation.
-    let origin2 = graph_projection_origin(&service);
+    let origin2 = graph_projection_origin(&session);
     assert_eq!(
         origin2, origin1,
         "an unchanged model must not shift the origin"
     );
-    let snapshot2 = service.graph_snapshot().unwrap();
+    let snapshot2 = session.graph_snapshot().unwrap();
     let pan2 = super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service,
+        &surface,
+        &mut session,
         &snapshot2,
         origin2,
     );
@@ -222,26 +233,28 @@ fn graph_origin_shift_compensation_is_idempotent_without_a_model_change() {
 /// id, so a switch re-seeds without a bogus delta.
 #[test]
 fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
-    let (mut service_a, _temp_a, _anchor_a, _ref_a) =
+    let surface = super::super::graph_surface::state::GraphSurfaceState::new();
+    let (mut session_a, _temp_a, _anchor_a, _ref_a) =
         open_graph_pan_fixture("doc-a", [100.0, 100.0], [400.0, 300.0]);
     // Document B's bounds min is far from A's, so the two documents' origins differ.
-    let (mut service_b, _temp_b, _anchor_b, _ref_b) =
+    let (mut session_b, _temp_b, _anchor_b, _ref_b) =
         open_graph_pan_fixture("doc-b", [900.0, 800.0], [1200.0, 1000.0]);
 
-    service_a.set_graph_viewport([5.0, 5.0], 1.0);
-    let origin_a = graph_projection_origin(&service_a);
-    let snapshot_a = service_a.graph_snapshot().unwrap();
+    session_a.set_graph_viewport([5.0, 5.0], 1.0);
+    let origin_a = graph_projection_origin(&session_a);
+    let snapshot_a = session_a.graph_snapshot().unwrap();
     super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service_a,
+        &surface,
+        &mut session_a,
         &snapshot_a,
         origin_a,
     );
 
     // Now sync document B. Its asset id differs from A's, so the reconcile must take the
     // re-seed branch and leave B's pan exactly as it went in.
-    service_b.set_graph_viewport([70.0, -30.0], 1.0);
-    let origin_b = graph_projection_origin(&service_b);
-    let snapshot_b = service_b.graph_snapshot().unwrap();
+    session_b.set_graph_viewport([70.0, -30.0], 1.0);
+    let origin_b = graph_projection_origin(&session_b);
+    let snapshot_b = session_b.graph_snapshot().unwrap();
     assert_ne!(
         snapshot_a.asset_id, snapshot_b.asset_id,
         "the two documents must have distinct asset ids"
@@ -251,7 +264,8 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
         "the two documents must have distinct origins for a meaningful guard"
     );
     let pan_b = super::super::graph_surface::reconcile_graph_origin_shift(
-        &mut service_b,
+        &surface,
+        &mut session_b,
         &snapshot_b,
         origin_b,
     );
@@ -261,7 +275,7 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
         "a document switch must not compensate the new document's pan"
     );
     assert_eq!(
-        service_b.graph_snapshot().unwrap().view.pan,
+        session_b.graph_snapshot().unwrap().view.pan,
         [70.0, -30.0],
         "the switched-to document's session pan must be untouched"
     );

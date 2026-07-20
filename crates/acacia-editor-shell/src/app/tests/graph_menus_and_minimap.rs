@@ -1,7 +1,6 @@
 //! Graph context-menu, clipboard, and minimap contracts: disconnect menu
 //! actions and the pan-drag guard, clipboard wiring across every menu bar, the
-//! mirrored clipboard flag, and minimap navigation/bounds/toggle. Re-homed from
-//! the pre-V1 feature branch tip (645c046f).
+//! mirrored clipboard flag, and minimap navigation/bounds/toggle.
 
 use super::assets_and_builds::item_has_presence_condition;
 
@@ -50,15 +49,15 @@ fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
         "the menu must be gated on the pan-moved flag so a right-drag still pans"
     );
 
-    // Both new callbacks are wired to their disconnect service methods.
+    // Both callbacks are wired to their disconnect session methods.
     let actions = include_str!("../graph_actions.rs");
     assert!(actions.contains("on_graph_node_disconnect_all"));
-    assert!(actions.contains("service.disconnect_graph_node_edges"));
+    assert!(actions.contains("session.disconnect_graph_node_edges"));
     assert!(actions.contains("on_graph_port_disconnect"));
-    assert!(actions.contains("service.disconnect_graph_port_edges"));
+    assert!(actions.contains("session.disconnect_graph_port_edges"));
 }
 
-/// Commit 15: the Graph context menus gain clipboard actions. The canvas menu
+/// The Graph context menus provide clipboard actions. The canvas menu
 /// gains Paste (enabled on stored clipboard state, pasting at the recorded
 /// right-click point converted to surface space), and the node menu gains Copy
 /// and Duplicate on the current selection. The canvas FocusScope publishes the
@@ -112,11 +111,11 @@ fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
     );
 }
 
-/// Commit 15: the Graph clipboard actions must reach their service methods from
+/// The Graph clipboard actions must reach their session methods from
 /// exactly one hand-wired handler each, and copy/duplicate must re-publish the
 /// clipboard availability flag so Paste enablement never drifts.
 #[test]
-fn graph_clipboard_handlers_route_to_service_methods_once() {
+fn graph_clipboard_handlers_route_to_session_methods_once() {
     let actions = include_str!("../graph_actions.rs");
 
     for handler in ["on_graph_copy", "on_graph_paste", "on_graph_duplicate"] {
@@ -130,7 +129,7 @@ fn graph_clipboard_handlers_route_to_service_methods_once() {
     // Copy captures the selection and re-publishes the clipboard flag.
     let copy = &actions[actions.find("bridge.on_graph_copy(").unwrap()
         ..actions.find("bridge.on_graph_paste(").unwrap()];
-    assert!(copy.contains("service.copy_graph_selection()"));
+    assert!(copy.contains("session.copy_graph_selection()"));
     assert!(copy.contains("set_graph_clipboard_has_fragment"));
 
     // Paste derives the offset from the clipboard bounds, then commits the paste.
@@ -149,11 +148,11 @@ fn graph_clipboard_handlers_route_to_service_methods_once() {
 
     // Duplicate uses the fixed [40,40] nudge and re-publishes the clipboard flag.
     let duplicate = &actions[actions.find("bridge.on_graph_duplicate(").unwrap()..];
-    assert!(duplicate.contains("service.duplicate_graph_selection([40.0, 40.0])"));
+    assert!(duplicate.contains("session.duplicate_graph_selection([40.0, 40.0])"));
     assert!(duplicate.contains("set_graph_clipboard_has_fragment"));
 }
 
-/// Commit 15: the Edit menu's Graph Copy/Paste/Duplicate must be wired
+/// The Edit menu's Graph Copy/Paste/Duplicate must be wired
 /// IDENTICALLY in BOTH verbatim MenuBar copies (main.slint and the floating
 /// dock/region.slint). Copy/Paste appear only in the Graph edit context and
 /// route to the graph callbacks; Paste enables on stored clipboard state; the
@@ -226,13 +225,13 @@ fn graph_clipboard_edit_menu_items_are_wired_in_every_menu_bar() {
     }
 }
 
-/// Commit 15: clipboard availability is service-owned (shared across windows), so
+/// Clipboard availability is session-owned (shared across windows), so
 /// it is mirrored main->floating; the companion active-edit-context signal is
 /// per-window focus and must NOT be mirrored (mirroring would clobber a floated
 /// window's own canvas focus).
 #[test]
 fn graph_clipboard_flag_is_mirrored_but_edit_context_is_not() {
-    let sync = include_str!("../surface_sync.rs");
+    let sync = include_str!("../surface_projection.rs");
     assert!(
         sync.contains(
             "set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment())"
@@ -245,7 +244,7 @@ fn graph_clipboard_flag_is_mirrored_but_edit_context_is_not() {
     );
 }
 
-/// Commit 16 INVARIANT: the minimap navigation gesture obeys the same capture
+/// INVARIANT: the minimap navigation gesture obeys the same capture
 /// invariant as the background pan. A press or drag re-centers the viewport by
 /// writing the LOCAL pan props only; committing (reprojecting) mid-gesture would
 /// rebuild the row model and drop the TouchArea's pointer capture. The single
@@ -330,7 +329,7 @@ fn graph_minimap_navigation_commits_viewport_only_on_release() {
     );
 }
 
-/// Commit 16: the minimap's content bounds are pushed on every graph sync from
+/// The minimap's content bounds are pushed on every graph sync from
 /// the existing graph_bounds helper (shifted into surface space by the projection
 /// origin), and -- like the node rows and the visibility toggle -- mirrored to
 /// floating windows so a floated minimap frames the same region.
@@ -353,7 +352,7 @@ fn graph_minimap_content_bounds_pushed_on_sync_and_mirrored() {
         );
     }
 
-    let sync = include_str!("../surface_sync.rs");
+    let sync = include_str!("../surface_projection.rs");
     for setter in [
         "set_graph_content_x(source.get_graph_content_x())",
         "set_graph_content_y(source.get_graph_content_y())",
@@ -363,12 +362,12 @@ fn graph_minimap_content_bounds_pushed_on_sync_and_mirrored() {
     ] {
         assert!(
             sync.contains(setter),
-            "surface_sync.rs must mirror {setter} to floating windows"
+            "surface_projection.rs must mirror {setter} to floating windows"
         );
     }
 }
 
-/// Commit 16: the toolbar toggle drives the mirrored visibility flag and is drawn
+/// The toolbar toggle drives the mirrored visibility flag and is drawn
 /// with a genuine vendored Heroicon (20/solid `map`).
 #[test]
 fn graph_minimap_toggle_uses_map_heroicon() {

@@ -1,25 +1,24 @@
 //! Graph native property and popover contracts: property commit routing by
 //! component sign, enum popover open, native nav release-selection, the
 //! create-search filter path, and popover close paths re-homing window focus.
-//! Re-homed from the pre-V1 feature branch tip (645c046f).
 
 use super::*;
 
-/// Build a live service with an open single-node graph whose node carries the
+/// Build a live session with an open single-node graph whose node carries the
 /// given properties, and return the node id. Mirrors `open_graph_pan_fixture` but
 /// seeds real authored properties so the native node-body commit path can be
 /// driven against them.
 fn open_graph_property_fixture(
     filename: &str,
     node_props: &[(&str, acacia_graph::GraphValue)],
-) -> (EditorService, tempfile::TempDir, acacia_graph::NodeId) {
+) -> (EditorSession, tempfile::TempDir, acacia_graph::NodeId) {
     use acacia_graph::{
         descriptor, GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId,
     };
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
-    let (mut service, _project) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _project) = EditorSession::create_project(&project_dir, None).unwrap();
     let rel = format!("assets/graphs/{filename}.acaciadata");
     let source_file = project_dir.join(&rel);
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
@@ -46,8 +45,8 @@ fn open_graph_property_fixture(
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
     std::fs::write(&source_file, canonical.source_bytes()).unwrap();
 
-    service.refresh_assets();
-    let asset_id = service
+    session.refresh_assets();
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -55,21 +54,21 @@ fn open_graph_property_fixture(
         .expect("the graph source must register as an asset")
         .id
         .clone();
-    service.select_asset(&asset_id);
+    session.select_asset(&asset_id);
     assert!(
-        service.graph_snapshot().is_some(),
+        session.graph_snapshot().is_some(),
         "selecting the graph asset must open a session"
     );
-    (service, temp, node_id)
+    (session, temp, node_id)
 }
 
 /// Read a node's current authored property value from the live snapshot.
 fn graph_node_property(
-    service: &EditorService,
+    session: &EditorSession,
     node: acacia_graph::NodeId,
     property: &str,
 ) -> acacia_graph::GraphValue {
-    let snapshot = service.graph_snapshot().unwrap();
+    let snapshot = session.graph_snapshot().unwrap();
     snapshot
         .document
         .node(node)
@@ -83,14 +82,14 @@ fn graph_node_property(
 /// The native node-body commit callback (`graph-commit-property`) routes by the
 /// component sign to the two by-text setters: a negative component is a whole-value
 /// edit, a non-negative component splices a single channel. Driving the extracted
-/// router against a live service proves both arms land the intended transaction on
+/// router against a live session proves both arms land the intended transaction on
 /// the intended shape -- the same router the raster html-pointer/-key branches now
 /// share, so the two input worlds are one code path.
 #[test]
 fn graph_commit_property_routes_by_component_sign() {
     use acacia_graph::GraphValue;
 
-    let (mut service, _temp, node) = open_graph_property_fixture(
+    let (mut session, _temp, node) = open_graph_property_fixture(
         "commit",
         &[
             ("test.editor.scalar", GraphValue::F64(0.5)),
@@ -101,7 +100,7 @@ fn graph_commit_property_routes_by_component_sign() {
 
     // component < 0 -> whole-value setter (set_graph_node_property_by_text).
     let result = super::super::graph_actions::commit_graph_property_by_component(
-        &mut service,
+        &mut session,
         &node,
         "test.editor.scalar",
         -1,
@@ -112,7 +111,7 @@ fn graph_commit_property_routes_by_component_sign() {
         "the scalar whole-value commit must land"
     );
     assert_eq!(
-        graph_node_property(&service, node.parse().unwrap(), "test.editor.scalar"),
+        graph_node_property(&session, node.parse().unwrap(), "test.editor.scalar"),
         GraphValue::F64(0.75)
     );
 
@@ -121,7 +120,7 @@ fn graph_commit_property_routes_by_component_sign() {
     // the whole-value setter instead, parsing "9" as a 3-component Vec3 would fail
     // and the value would not change -- so [1, 9, 3] proves the per-channel route.
     let result = super::super::graph_actions::commit_graph_property_by_component(
-        &mut service,
+        &mut session,
         &node,
         "test.editor.vec3",
         1,
@@ -129,7 +128,7 @@ fn graph_commit_property_routes_by_component_sign() {
     );
     assert!(result.is_success(), "the per-channel commit must land");
     assert_eq!(
-        graph_node_property(&service, node.parse().unwrap(), "test.editor.vec3"),
+        graph_node_property(&session, node.parse().unwrap(), "test.editor.vec3"),
         GraphValue::Vec3([1.0, 9.0, 3.0])
     );
 }
@@ -146,14 +145,14 @@ fn graph_open_enum_handler_queries_options_and_opens_popover() {
 
     // Live: the query the handler runs returns the enum's options (at least the
     // node's current value, flagged selected).
-    let (service, _temp, node) = open_graph_property_fixture(
+    let (session, _temp, node) = open_graph_property_fixture(
         "enum",
         &[(
             "test.editor.mode",
             GraphValue::Enum(descriptor("test.editor.mode.linear").unwrap().key),
         )],
     );
-    let options = service.graph_node_property_options(&node.to_string(), "test.editor.mode");
+    let options = session.graph_node_property_options(&node.to_string(), "test.editor.mode");
     assert!(
         options.iter().any(|option| option.selected),
         "the option query must surface the node's current enum value"
@@ -250,7 +249,7 @@ fn graph_native_nav_selects_group_note_edge_only_on_release() {
 ///
 /// Typing into the search field drives `graph-create-filter-changed`, whose Rust
 /// handler must only re-rank the cached source options into the popover row model
-/// (`refresh_graph_create_rows`) -- never `run_command`, never a service borrow.
+/// (`refresh_graph_create_rows`) -- never `run_command`, never a session borrow.
 /// A `run_command` here would rebuild the graph row model on every keystroke and
 /// reproject the surface mid-popover. Every create route (a row click and the
 /// Enter/`+` fallback) must funnel through `create-node`, which is the sole caller
@@ -270,8 +269,8 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
         "graph-create-filter-changed must not commit a command or trigger a reprojection"
     );
     assert!(
-        !body.contains("service."),
-        "graph-create-filter-changed must not borrow the editor service (it re-ranks \
+        !body.contains("session."),
+        "graph-create-filter-changed must not borrow the editor session (it re-ranks \
              the cached source, not a fresh query)"
     );
     assert!(
@@ -281,14 +280,14 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
 
     // The re-rank runs through the pure, unit-tested ranking function, and the
     // source is cached rather than re-borrowed per keystroke.
-    let surface = include_str!("../graph_surface.rs");
+    let surface = include_str!("../graph_surface/state.rs");
     assert!(
         surface.contains("rank_graph_create_options"),
         "the popover rows must be ranked through the pure graph_projection helper"
     );
     assert!(
-        surface.contains("GRAPH_CREATE_SOURCE"),
-        "the unfiltered create options must be cached shell-side for the filter to re-rank"
+        surface.contains("create_source: RefCell<Vec<GraphNodeCreateOption>>"),
+        "the unfiltered create options must be owned shell-side for the filter to re-rank"
     );
 
     // Every creation path goes through create-node, the single caller of the
