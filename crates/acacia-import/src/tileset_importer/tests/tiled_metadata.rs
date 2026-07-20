@@ -19,6 +19,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     fs::write(
         &metadata_path,
         r#"{
+            "version": "1.10",
             "name": "Terrain",
             "tilewidth": 8,
             "tileheight": 8,
@@ -145,7 +146,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
     write_solid_png(&image_dir.join("dungeon.png"), 16, 8, [120, 80, 40, 255]);
     fs::write(
         metadata_dir.join("dungeon.tsx"),
-        r#"<tileset name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
+        r#"<tileset version="1.10" name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
             <image source="../images/dungeon.png"/>
             <tile id="1" class="door">
                 <properties><property name="locked" type="bool" value="true"/></properties>
@@ -215,6 +216,7 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
     fs::write(
         dir.join("terrain.tsj"),
         r#"{
+            "version": "1.10",
             "name": "Terrain",
             "tilewidth": 8,
             "tileheight": 8,
@@ -270,6 +272,7 @@ fn standalone_image_collection_error_is_explicit() {
     fs::write(
         dir.join("collection.tsj"),
         r#"{
+            "version": "1.10",
             "name": "Collection",
             "tilewidth": 8,
             "tileheight": 8,
