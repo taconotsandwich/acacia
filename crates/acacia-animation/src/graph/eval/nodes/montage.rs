@@ -17,7 +17,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 mask,
             } => {
                 copy_pose_slot(arena, *source, *out);
-                let source_delta = get_slot_root_motion(&slot_root_motion, *source);
+                let source_delta = get_slot_root_motion(slot_root_motion, *source);
                 copy_slot_sampled_clips(slot_sampled_clips, *source, *out);
                 let Some(sample) = ctx
                     .active_montages
@@ -64,7 +64,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     *out,
                     blend_root_motion(source_delta, montage_delta, sample.weight),
                 );
-                let source_samples = get_slot_sampled_clips(&slot_sampled_clips, *source);
+                let source_samples = get_slot_sampled_clips(slot_sampled_clips, *source);
                 let montage_samples = vec![SampledClipRange {
                     clip_id: sample.clip_id,
                     previous_cursor: sample.previous_cursor,

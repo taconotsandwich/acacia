@@ -499,12 +499,14 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             asset_server: Some(&server),
         },
         Entity::new(0, 1),
-        None,
-        None,
-        None,
-        1,
-        Some(&lod_config),
-        None,
+        AnimationRuntimeInputs {
+            physics_world: None,
+            entity_global: None,
+            tag_events: None,
+            motion_match_lod_level: 1,
+            motion_match_lod_config: Some(&lod_config),
+            motion_match_async_queries: None,
+        },
     );
 
     let query_counter = u16::from_le_bytes([

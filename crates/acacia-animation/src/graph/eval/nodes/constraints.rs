@@ -22,7 +22,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 } else {
                     copy_pose_slot(arena, *input, *out);
                 }
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
@@ -48,14 +48,14 @@ impl Evaluation<'_, '_, '_, '_> {
                 } else {
                     blend::lerp_blend(&pose_base, &pose_overlay, alpha, arena.slot_mut(*out));
                 }
-                let base_delta = get_slot_root_motion(&slot_root_motion, *base);
-                let overlay_delta = get_slot_root_motion(&slot_root_motion, *overlay);
+                let base_delta = get_slot_root_motion(slot_root_motion, *base);
+                let overlay_delta = get_slot_root_motion(slot_root_motion, *overlay);
                 set_slot_root_motion(
                     slot_root_motion,
                     *out,
                     blend_root_motion(base_delta, overlay_delta, alpha),
                 );
-                let samples = blend_slot_sampled_clips(&slot_sampled_clips, *base, *overlay, alpha);
+                let samples = blend_slot_sampled_clips(slot_sampled_clips, *base, *overlay, alpha);
                 set_slot_sampled_clips(slot_sampled_clips, *out, samples);
             }
 
@@ -71,7 +71,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     params.vec3(config.pole_param),
                     params.float(config.blend_weight),
                 );
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
@@ -100,7 +100,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         weight,
                     ),
                 }
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
@@ -115,7 +115,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     target,
                     ctx.delta_time,
                 );
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
@@ -125,7 +125,7 @@ impl Evaluation<'_, '_, '_, '_> {
             } => {
                 copy_pose_slot(arena, *input, *out);
                 apply_foot_placement(ctx.skeleton, arena.slot_mut(*out), config, ctx);
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }
@@ -133,7 +133,7 @@ impl Evaluation<'_, '_, '_, '_> {
             GraphNode::FullBodyIK { input, config, out } => {
                 copy_pose_slot(arena, *input, *out);
                 fbik::solve_full_body_ik(ctx.skeleton, arena.slot_mut(*out), config, params);
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }

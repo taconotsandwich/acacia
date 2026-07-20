@@ -90,12 +90,14 @@ pub fn animation_evaluate(
                 asset_server: Some(&server),
             },
             entity,
-            physics_world,
-            global.map(|transform| global_transform_to_mat4(*transform)),
-            Some(&mut tag_events),
-            lod_level,
-            Some(&motion_lod),
-            Some(&motion_async_queries),
+            AnimationRuntimeInputs {
+                physics_world,
+                entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
+                tag_events: Some(&mut tag_events),
+                motion_match_lod_level: lod_level,
+                motion_match_lod_config: Some(&motion_lod),
+                motion_match_async_queries: Some(&motion_async_queries),
+            },
         );
     }
 }
@@ -301,10 +303,10 @@ fn nearest_animation_target_bone(
     None
 }
 
-fn nearest_animation_controller<'a>(
+fn nearest_animation_controller(
     entity: Entity,
-    cache: &'a AnimationControllerOutputCache,
-) -> Option<&'a AnimationControllerSnapshot> {
+    cache: &AnimationControllerOutputCache,
+) -> Option<&AnimationControllerSnapshot> {
     nearest_animation_controller_entry(entity, cache).map(|(_, controller)| controller)
 }
 
@@ -315,10 +317,10 @@ fn nearest_animation_controller_entity(
     nearest_animation_controller_entry(entity, cache).map(|(entity, _)| entity)
 }
 
-fn nearest_animation_controller_entry<'a>(
+fn nearest_animation_controller_entry(
     entity: Entity,
-    cache: &'a AnimationControllerOutputCache,
-) -> Option<(Entity, &'a AnimationControllerSnapshot)> {
+    cache: &AnimationControllerOutputCache,
+) -> Option<(Entity, &AnimationControllerSnapshot)> {
     let mut current = cache.parents.get(&entity).copied();
     let mut depth = 0usize;
     while let Some(ancestor) = current {

@@ -1,5 +1,11 @@
 use super::*;
 
+type SyncedEntrySamples = (
+    Vec<(PoseBuffer, f32)>,
+    Vec<(RootMotionDelta, f32)>,
+    Vec<SampledClipRange>,
+);
+
 pub(super) fn blend_space_2d_weight(position: glam::Vec2, entry_position: glam::Vec2) -> f32 {
     if position == entry_position {
         return f32::INFINITY;
@@ -34,11 +40,7 @@ pub(super) fn sample_synced_entries_1d(
     sync: &SyncGroupConfig,
     state: &mut [u8],
     ctx: &EvalContext<'_>,
-) -> (
-    Vec<(PoseBuffer, f32)>,
-    Vec<(RootMotionDelta, f32)>,
-    Vec<SampledClipRange>,
-) {
+) -> SyncedEntrySamples {
     let Some((leader, _)) = entries
         .iter()
         .max_by(|(_, a_weight), (_, b_weight)| a_weight.total_cmp(b_weight))
@@ -92,11 +94,7 @@ pub(super) fn sample_synced_entries_2d(
     sync: &SyncGroupConfig,
     state: &mut [u8],
     ctx: &EvalContext<'_>,
-) -> (
-    Vec<(PoseBuffer, f32)>,
-    Vec<(RootMotionDelta, f32)>,
-    Vec<SampledClipRange>,
-) {
+) -> SyncedEntrySamples {
     let Some((leader, _)) = entries
         .iter()
         .max_by(|(_, a_weight), (_, b_weight)| a_weight.total_cmp(b_weight))

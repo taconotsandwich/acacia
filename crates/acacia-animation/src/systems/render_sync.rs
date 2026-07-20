@@ -189,11 +189,13 @@ fn destroy_morph_vertex_override(
     }
 }
 
+type MorphDeltas = (Vec<[f32; 3]>, Vec<[f32; 3]>);
+
 fn accumulate_morph_deltas(
     morphs: &MorphTargetData,
     weights: &MorphWeights,
     vertex_count: usize,
-) -> Option<(Vec<[f32; 3]>, Vec<[f32; 3]>)> {
+) -> Option<MorphDeltas> {
     let mut position_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
     let mut normal_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
     let mut any_weight = false;

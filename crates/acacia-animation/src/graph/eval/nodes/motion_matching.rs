@@ -133,7 +133,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         frames_until_query = 0;
                     }
                 } else if frames_until_query > 0 {
-                    frames_until_query -= 1;
+                    frames_until_query = frames_until_query.saturating_sub(1);
                 }
 
                 let Some(clip_id) = database.clip_ids.get(selected_clip_index as usize).copied()

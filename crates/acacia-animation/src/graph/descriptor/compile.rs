@@ -1,4 +1,4 @@
-use super::emit::emit_node;
+use super::emit::{emit_node, EmitNodeContext};
 use super::*;
 
 pub fn compile_descriptor(
@@ -36,12 +36,14 @@ pub fn compile_descriptor(
         nodes.push(emit_node(
             source,
             out,
-            &slot_by_node,
-            &node_index_by_id,
-            &slots,
-            &parameter_bindings,
-            &mut state_offset,
-            &mut clip_references,
+            EmitNodeContext {
+                slot_by_node: &slot_by_node,
+                node_index_by_id: &node_index_by_id,
+                slots: &slots,
+                parameters: &parameter_bindings,
+                state_offset: &mut state_offset,
+                clip_references: &mut clip_references,
+            },
         )?);
         metadata.push(StateDebugInfo {
             node_name: format!("{}_{}", source.kind_name(), source.id().0),

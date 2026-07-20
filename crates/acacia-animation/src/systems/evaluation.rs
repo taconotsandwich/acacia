@@ -14,6 +14,15 @@ pub struct AnimationEvalTargets<'a> {
     pub morph_weights: Option<&'a mut MorphWeights>,
 }
 
+struct AnimationRuntimeInputs<'a, 'w> {
+    physics_world: Option<&'a PhysicsWorld3D>,
+    entity_global: Option<Mat4>,
+    tag_events: Option<&'a mut EventWriter<'w, AnimationTagEvent>>,
+    motion_match_lod_level: u8,
+    motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
+    motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
+}
+
 type AnimationEvaluateItem<'a> = (
     Entity,
     &'a mut SkeletonRef,
@@ -172,7 +181,20 @@ pub fn evaluate_single_entity_with_outputs(
     entity: Entity,
 ) {
     evaluate_single_entity_with_runtime(
-        skeleton, graph, animator, targets, options, entity, None, None, None, 0, None, None,
+        skeleton,
+        graph,
+        animator,
+        targets,
+        options,
+        entity,
+        AnimationRuntimeInputs {
+            physics_world: None,
+            entity_global: None,
+            tag_events: None,
+            motion_match_lod_level: 0,
+            motion_match_lod_config: None,
+            motion_match_async_queries: None,
+        },
     );
 }
 
@@ -183,13 +205,16 @@ fn evaluate_single_entity_with_runtime(
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
-    physics_world: Option<&PhysicsWorld3D>,
-    entity_global: Option<Mat4>,
-    tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
-    motion_match_lod_level: u8,
-    motion_match_lod_config: Option<&MotionMatchLodConfig>,
-    motion_match_async_queries: Option<&MotionMatchAsyncQueries>,
+    runtime: AnimationRuntimeInputs<'_, '_>,
 ) {
+    let AnimationRuntimeInputs {
+        physics_world,
+        entity_global,
+        tag_events,
+        motion_match_lod_level,
+        motion_match_lod_config,
+        motion_match_async_queries,
+    } = runtime;
     let bone_count = skeleton.bone_count;
     let max_slots = if graph.max_concurrent_poses > 0 {
         graph.max_concurrent_poses
@@ -396,7 +421,7 @@ fn emit_sampled_clip_tag_events(
     entity: Entity,
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
-    mut tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
+    tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
 ) {
     let Some(server) = asset_server else {
         return;
@@ -426,7 +451,7 @@ fn emit_sampled_clip_tag_events(
                 }),
         );
 
-    if let Some(writer) = tag_events.as_deref_mut() {
+    if let Some(writer) = tag_events {
         for (tag_name, event_type, payload) in events {
             writer.send(AnimationTagEvent {
                 entity,

@@ -1,15 +1,27 @@
 use super::*;
 
+pub(super) struct EmitNodeContext<'a> {
+    pub(super) slot_by_node: &'a HashMap<AnimationNodeId, u8>,
+    pub(super) node_index_by_id: &'a HashMap<AnimationNodeId, u16>,
+    pub(super) slots: &'a HashMap<AnimationSlotId, String>,
+    pub(super) parameters: &'a HashMap<AnimationParameterId, ParameterBinding>,
+    pub(super) state_offset: &'a mut u32,
+    pub(super) clip_references: &'a mut Vec<AssetId>,
+}
+
 pub(super) fn emit_node(
     node: &AnimationNodeDescriptor,
     out: u8,
-    slot_by_node: &HashMap<AnimationNodeId, u8>,
-    node_index_by_id: &HashMap<AnimationNodeId, u16>,
-    slots: &HashMap<AnimationSlotId, String>,
-    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
-    state_offset: &mut u32,
-    clip_references: &mut Vec<AssetId>,
+    context: EmitNodeContext<'_>,
 ) -> Result<GraphNode, DescriptorCompileError> {
+    let EmitNodeContext {
+        slot_by_node,
+        node_index_by_id,
+        slots,
+        parameters,
+        state_offset,
+        clip_references,
+    } = context;
     match node {
         AnimationNodeDescriptor::Clip {
             clip_id,

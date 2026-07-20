@@ -51,14 +51,14 @@ impl Evaluation<'_, '_, '_, '_> {
                 let pose_a = arena.slot(*a).clone();
                 let pose_b = arena.slot(*b).clone();
                 blend::lerp_blend(&pose_a, &pose_b, alpha, arena.slot_mut(*out));
-                let delta_a = get_slot_root_motion(&slot_root_motion, *a);
-                let delta_b = get_slot_root_motion(&slot_root_motion, *b);
+                let delta_a = get_slot_root_motion(slot_root_motion, *a);
+                let delta_b = get_slot_root_motion(slot_root_motion, *b);
                 set_slot_root_motion(
                     slot_root_motion,
                     *out,
                     blend_root_motion(delta_a, delta_b, alpha),
                 );
-                let samples = blend_slot_sampled_clips(&slot_sampled_clips, *a, *b, alpha);
+                let samples = blend_slot_sampled_clips(slot_sampled_clips, *a, *b, alpha);
                 set_slot_sampled_clips(slot_sampled_clips, *out, samples);
             }
 
@@ -77,13 +77,13 @@ impl Evaluation<'_, '_, '_, '_> {
                 // Use skeleton rest pose as the additive reference.
                 let rest = crate::pose::PoseBuffer::from_rest_pose(ctx.skeleton);
                 blend::additive_blend(&pose_base, &pose_add, &rest, alpha, arena.slot_mut(*out));
-                let base_delta = get_slot_root_motion(&slot_root_motion, *base);
+                let base_delta = get_slot_root_motion(slot_root_motion, *base);
                 set_slot_root_motion(slot_root_motion, *out, base_delta);
                 let samples = combine_weighted_sampled_clips(
                     &[
-                        (get_slot_sampled_clips(&slot_sampled_clips, *base), 1.0),
+                        (get_slot_sampled_clips(slot_sampled_clips, *base), 1.0),
                         (
-                            get_slot_sampled_clips(&slot_sampled_clips, *additive),
+                            get_slot_sampled_clips(slot_sampled_clips, *additive),
                             alpha.clamp(0.0, 1.0),
                         ),
                     ],
@@ -104,7 +104,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 let clamped = (index.max(0) as usize).min(branches.len().saturating_sub(1));
                 let selected_slot = branches[clamped];
                 copy_pose_slot(arena, selected_slot, *out);
-                let delta = get_slot_root_motion(&slot_root_motion, selected_slot);
+                let delta = get_slot_root_motion(slot_root_motion, selected_slot);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, selected_slot, *out);
             }
@@ -143,7 +143,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     entry.inertialization.apply(arena.slot_mut(*out));
                     entry.inertialization.tick(ctx.delta_time);
                 }
-                let delta = get_slot_root_motion(&slot_root_motion, *input);
+                let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
             }

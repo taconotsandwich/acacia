@@ -145,7 +145,7 @@ impl Evaluation<'_, '_, '_, '_> {
                                 alpha,
                                 ctx.skeleton,
                                 arena,
-                                &slot_root_motion,
+                                slot_root_motion,
                             );
 
                             if candidate.duration > 0.0 {
@@ -219,7 +219,7 @@ impl Evaluation<'_, '_, '_, '_> {
                             state_output_slot(nodes, &states[previous_idx]).map(|slot| {
                                 (
                                     arena.slot(slot).clone(),
-                                    get_slot_root_motion(&slot_root_motion, slot),
+                                    get_slot_root_motion(slot_root_motion, slot),
                                 )
                             })
                         });
@@ -227,14 +227,14 @@ impl Evaluation<'_, '_, '_, '_> {
                         state_output_slot(nodes, &states[target_idx]).map(|slot| {
                             (
                                 arena.slot(slot).clone(),
-                                get_slot_root_motion(&slot_root_motion, slot),
+                                get_slot_root_motion(slot_root_motion, slot),
                             )
                         });
                     let previous_samples = state_output_slot(nodes, &states[previous_idx])
-                        .map(|slot| get_slot_sampled_clips(&slot_sampled_clips, slot))
+                        .map(|slot| get_slot_sampled_clips(slot_sampled_clips, slot))
                         .unwrap_or_default();
                     let target_samples = state_output_slot(nodes, &states[target_idx])
-                        .map(|slot| get_slot_sampled_clips(&slot_sampled_clips, slot))
+                        .map(|slot| get_slot_sampled_clips(slot_sampled_clips, slot))
                         .unwrap_or_default();
 
                     match (previous_pose_and_delta, target_pose_and_delta) {
@@ -310,7 +310,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         (read_u16(state, current_offset) as usize).min(states.len() - 1);
                     if let Some(active_slot) = state_output_slot(nodes, &states[active_idx]) {
                         copy_pose_slot(arena, active_slot, *out);
-                        let delta = get_slot_root_motion(&slot_root_motion, active_slot);
+                        let delta = get_slot_root_motion(slot_root_motion, active_slot);
                         set_slot_root_motion(slot_root_motion, *out, delta);
                         copy_slot_sampled_clips(slot_sampled_clips, active_slot, *out);
                     } else {
