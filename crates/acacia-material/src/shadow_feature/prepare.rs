@@ -379,8 +379,10 @@ pub fn prepare_shadows(
         &buffers,
         &state,
         &config,
-        use_cascade_array,
-        use_point_cube_array,
-        use_spot_array,
+        pipeline::ShadowSamplingPaths {
+            cascade_array: use_cascade_array,
+            point_cube_array: use_point_cube_array,
+            spot_array: use_spot_array,
+        },
     );
 }

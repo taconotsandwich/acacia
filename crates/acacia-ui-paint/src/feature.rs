@@ -92,7 +92,7 @@ mod render;
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
     render_ui_batches, render_ui_entries, screen_camera_entry_targets_current_camera,
-    screen_target_size, world_canvas_matrix,
+    screen_target_size, world_canvas_matrix, UiBatchRenderInput, UiEntryRenderInput,
 };
 
 pub struct UiOverlayFeature;
@@ -203,14 +203,16 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             render_ui_entries(
                 ctx.wgpu_pass(),
                 &overlay_list.entries,
-                draw_list,
-                pipeline_res,
-                gpu_buffers,
-                target_size,
+                UiEntryRenderInput {
+                    draw_list,
+                    pipeline_res,
+                    gpu_buffers,
+                    target_size,
+                    depth_attachment: false,
+                    queue: _res.gpu.queue(),
+                },
                 |entry| entry_targets_render_window(entry, render_window),
-                false,
                 |_| false,
-                _res.gpu.queue(),
             );
         });
     });
@@ -283,10 +285,14 @@ impl RenderFeature for UiScreenCameraFeature {
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &camera_list.entries,
-                    draw_list,
-                    pipeline_res,
-                    gpu_buffers,
-                    target_size,
+                    UiEntryRenderInput {
+                        draw_list,
+                        pipeline_res,
+                        gpu_buffers,
+                        target_size,
+                        depth_attachment: true,
+                        queue: _res.gpu.queue(),
+                    },
                     |entry| {
                         entry_targets_render_window(entry, render_window)
                             && screen_camera_entry_targets_current_camera(
@@ -296,9 +302,7 @@ impl RenderFeature for UiScreenCameraFeature {
                                 authoring_preview,
                             )
                     },
-                    true,
                     |entry| entry.depth_test,
-                    _res.gpu.queue(),
                 );
             });
         });
@@ -394,19 +398,21 @@ impl RenderFeature for UiWorldSpaceFeature {
                     render_ui_batches(
                         pass,
                         &draw_list.batches[start..end],
-                        pipeline_res,
-                        gpu_buffers,
-                        gpu_buffers.view_dynamic_offset(view_index),
-                        entry.depth_test,
-                        true,
-                        Some([
-                            0,
-                            0,
-                            screen.width.max(1) as i32,
-                            screen.height.max(1) as i32,
-                        ]),
-                        Some([0, 0, screen.width.max(1), screen.height.max(1)]),
-                        entry.layout_size,
+                        UiBatchRenderInput {
+                            pipeline_res,
+                            gpu_buffers,
+                            view_offset: gpu_buffers.view_dynamic_offset(view_index),
+                            depth_test: entry.depth_test,
+                            depth_attachment: true,
+                            target_rect: Some([
+                                0,
+                                0,
+                                screen.width.max(1) as i32,
+                                screen.height.max(1) as i32,
+                            ]),
+                            render_target: Some([0, 0, screen.width.max(1), screen.height.max(1)]),
+                            layout_size: entry.layout_size,
+                        },
                     );
                 }
             });

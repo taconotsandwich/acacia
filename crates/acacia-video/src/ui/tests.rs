@@ -1,7 +1,7 @@
 use super::*;
 use crate::clip::VideoClipLoader;
 use acacia_ecs::World;
-use acacia_ui::systems::build_canvas_state_from_doc;
+use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
 use acacia_ui::{parse_ui_document, RenderMode};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
@@ -44,19 +44,21 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let canvas = build_canvas_state_from_doc(
         &doc,
         None,
-        RenderMode::ScreenSpaceOverlay,
-        acacia_ui::CanvasScaleMode::ConstantPixelSize,
-        acacia_window::WindowId::PRIMARY,
-        0,
-        None,
-        None,
-        [960.0, 540.0],
-        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-        0.5,
-        1.0,
-        [0.0, 0.0],
-        false,
-        false,
+        UICanvasBuildConfig {
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::WindowId::PRIMARY,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [0.0, 0.0],
+            depth_test: false,
+            face_camera: false,
+        },
     );
     let entity = world.spawn();
     world
@@ -332,19 +334,21 @@ fn ui_video_system_syncs_video_to_audio_clock() {
     let canvas = acacia_ui::systems::build_canvas_state_from_doc(
         &doc,
         None,
-        acacia_ui::RenderMode::ScreenSpaceOverlay,
-        acacia_ui::CanvasScaleMode::ConstantPixelSize,
-        acacia_window::WindowId::PRIMARY,
-        0,
-        None,
-        None,
-        [960.0, 540.0],
-        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-        0.5,
-        1.0,
-        [0.0, 0.0],
-        false,
-        false,
+        UICanvasBuildConfig {
+            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::WindowId::PRIMARY,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [0.0, 0.0],
+            depth_test: false,
+            face_camera: false,
+        },
     );
     let entity = app.world.spawn();
     app.world
@@ -416,19 +420,21 @@ fn ui_video_system_seek_with_audio_restarts_at_new_position() {
     let canvas = acacia_ui::systems::build_canvas_state_from_doc(
         &doc,
         None,
-        acacia_ui::RenderMode::ScreenSpaceOverlay,
-        acacia_ui::CanvasScaleMode::ConstantPixelSize,
-        acacia_window::WindowId::PRIMARY,
-        0,
-        None,
-        None,
-        [960.0, 540.0],
-        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-        0.5,
-        1.0,
-        [0.0, 0.0],
-        false,
-        false,
+        UICanvasBuildConfig {
+            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::WindowId::PRIMARY,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [0.0, 0.0],
+            depth_test: false,
+            face_camera: false,
+        },
     );
     let entity = app.world.spawn();
     app.world

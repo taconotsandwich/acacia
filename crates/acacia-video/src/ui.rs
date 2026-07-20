@@ -23,7 +23,7 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_ui::{DomNode, DomTree, UiDocumentStore};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes};
+use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfaceRgbaUpload};
 use uuid::Uuid;
 
 use crate::clip::VideoClip;
@@ -375,10 +375,12 @@ pub fn video_ui_bind_system(world: &mut World) {
             gpu.device(),
             gpu.queue(),
             pipeline_res,
-            key,
-            frame.width,
-            frame.height,
-            &frame.rgba,
+            UiSurfaceRgbaUpload {
+                key,
+                width: frame.width,
+                height: frame.height,
+                rgba: &frame.rgba,
+            },
         );
     }
     buffers.clear_unused_surfaces(&scratch.live_surface_keys);

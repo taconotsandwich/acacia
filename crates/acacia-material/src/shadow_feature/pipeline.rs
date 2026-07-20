@@ -1,5 +1,11 @@
 use super::*;
 
+pub struct ShadowSamplingPaths {
+    pub cascade_array: bool,
+    pub point_cube_array: bool,
+    pub spot_array: bool,
+}
+
 /// GPU resources for the shadow depth pass and the shadow uniform consumed by
 /// the deferred lighting pass.
 pub struct ShadowDepthPipelineRes {
@@ -470,10 +476,13 @@ impl ShadowDepthPipelineRes {
         buffers: &BufferStore,
         state: &ShadowState,
         config: &ShadowConfig,
-        use_cascade_array: bool,
-        use_point_cube_array: bool,
-        use_spot_array: bool,
+        paths: ShadowSamplingPaths,
     ) {
+        let ShadowSamplingPaths {
+            cascade_array: use_cascade_array,
+            point_cube_array: use_point_cube_array,
+            spot_array: use_spot_array,
+        } = paths;
         let mut buf = ShadowBuffer {
             light_vp: [[[0.0; 4]; 4]; MAX_CASCADES],
             cascade_uv_rects: [[0.0; 4]; MAX_CASCADES],

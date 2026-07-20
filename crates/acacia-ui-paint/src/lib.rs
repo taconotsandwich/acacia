@@ -17,7 +17,7 @@ pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
-pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
+pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers, UiSurfaceRgbaUpload};
 pub use instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

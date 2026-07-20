@@ -25,6 +25,15 @@ struct UiGpuUploadScratch {
 
 impl Resource for UiGpuUploadScratch {}
 
+struct UiImageUploadInput<'a> {
+    asset_server: Option<&'a AssetServer>,
+    device: &'a wgpu::Device,
+    queue: &'a wgpu::Queue,
+    pipeline_res: &'a UiPipelineRes,
+    image_keys: &'a [String],
+    image_resolvers: Option<&'a UiImageResolvers>,
+}
+
 // ---------------------------------------------------------------------------
 // GPU upload: push draw list + glyph atlas to GPU
 // ---------------------------------------------------------------------------
@@ -164,19 +173,21 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
         resolve_referenced_ui_images_into(
             gpu_buffers,
-            if asset_server_ptr.is_null() {
-                None
-            } else {
-                Some(&*asset_server_ptr)
-            },
-            device,
-            queue,
-            pipeline_res,
-            &upload_scratch.image_keys,
-            if image_resolvers_ptr.is_null() {
-                None
-            } else {
-                Some(&*image_resolvers_ptr)
+            UiImageUploadInput {
+                asset_server: if asset_server_ptr.is_null() {
+                    None
+                } else {
+                    Some(&*asset_server_ptr)
+                },
+                device,
+                queue,
+                pipeline_res,
+                image_keys: &upload_scratch.image_keys,
+                image_resolvers: if image_resolvers_ptr.is_null() {
+                    None
+                } else {
+                    Some(&*image_resolvers_ptr)
+                },
             },
             &mut upload_scratch.resolved_image_uvs,
         );
@@ -306,19 +317,21 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
         resolve_referenced_ui_images_into(
             gpu_buffers,
-            if asset_server_ptr.is_null() {
-                None
-            } else {
-                Some(&*asset_server_ptr)
-            },
-            device,
-            queue,
-            pipeline_res,
-            &upload_scratch.image_keys,
-            if image_resolvers_ptr.is_null() {
-                None
-            } else {
-                Some(&*image_resolvers_ptr)
+            UiImageUploadInput {
+                asset_server: if asset_server_ptr.is_null() {
+                    None
+                } else {
+                    Some(&*asset_server_ptr)
+                },
+                device,
+                queue,
+                pipeline_res,
+                image_keys: &upload_scratch.image_keys,
+                image_resolvers: if image_resolvers_ptr.is_null() {
+                    None
+                } else {
+                    Some(&*image_resolvers_ptr)
+                },
             },
             &mut upload_scratch.resolved_image_uvs,
         );
@@ -413,14 +426,17 @@ fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[U
 
 fn resolve_referenced_ui_images_into(
     gpu_buffers: &mut UiGpuBuffers,
-    asset_server: Option<&AssetServer>,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    pipeline_res: &UiPipelineRes,
-    image_keys: &[String],
-    image_resolvers: Option<&UiImageResolvers>,
+    input: UiImageUploadInput<'_>,
     sprite_uvs: &mut HashMap<String, ResolvedUiImage>,
 ) {
+    let UiImageUploadInput {
+        asset_server,
+        device,
+        queue,
+        pipeline_res,
+        image_keys,
+        image_resolvers,
+    } = input;
     sprite_uvs.clear();
     let Some(asset_server) = asset_server else {
         return;

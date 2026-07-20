@@ -322,6 +322,14 @@ fn sampled_tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
+struct TextureCopyDispatch<'a> {
+    src: &'a wgpu::TextureView,
+    dst: &'a wgpu::TextureView,
+    extent: [u32; 2],
+    format: wgpu::TextureFormat,
+    shader_source: &'a str,
+}
+
 /// Record a dispatch that copies a `src` view into a same-`(width, height)`
 /// storage `dst` view of `format` onto the supplied compute pass, using the
 /// `shader` (a verbatim channel copy whose storage binding matches `format`).
@@ -334,13 +342,15 @@ fn sampled_tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 fn run_texture_copy(
     device: &wgpu::Device,
     pass: &mut wgpu::ComputePass<'_>,
-    src: &wgpu::TextureView,
-    dst: &wgpu::TextureView,
-    width: u32,
-    height: u32,
-    format: wgpu::TextureFormat,
-    shader_source: &str,
+    dispatch: TextureCopyDispatch<'_>,
 ) {
+    let TextureCopyDispatch {
+        src,
+        dst,
+        extent: [width, height],
+        format,
+        shader_source,
+    } = dispatch;
     let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("ssr_history_copy_bgl"),
         entries: &[

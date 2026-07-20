@@ -23,6 +23,60 @@ pub(super) struct UiCanvasSyncScratch {
 
 impl Resource for UiCanvasSyncScratch {}
 
+pub struct UICanvasBuildConfig {
+    pub mode: crate::canvas::RenderMode,
+    pub scale_mode: crate::canvas::CanvasScaleMode,
+    pub target_window: WindowId,
+    pub sort_order: i32,
+    pub target_camera: Option<acacia_core::Entity>,
+    pub world_placement: Option<acacia_core::Entity>,
+    pub reference_resolution: [f32; 2],
+    pub screen_match_mode: crate::canvas::CanvasScreenMatchMode,
+    pub match_width_or_height: f32,
+    pub pixels_per_unit: f32,
+    pub world_size: [f32; 2],
+    pub depth_test: bool,
+    pub face_camera: bool,
+}
+
+impl UICanvasBuildConfig {
+    fn from_canvas(canvas: &UICanvas) -> Self {
+        Self {
+            mode: canvas.mode,
+            scale_mode: canvas.scale_mode,
+            target_window: canvas.target_window,
+            sort_order: canvas.sort_order,
+            target_camera: canvas.target_camera,
+            world_placement: canvas.world_placement,
+            reference_resolution: canvas.reference_resolution,
+            screen_match_mode: canvas.screen_match_mode,
+            match_width_or_height: canvas.match_width_or_height,
+            pixels_per_unit: canvas.pixels_per_unit,
+            world_size: canvas.world_size,
+            depth_test: canvas.depth_test,
+            face_camera: canvas.face_camera,
+        }
+    }
+
+    fn from_state(state: &UICanvasState) -> Self {
+        Self {
+            mode: state.render_mode,
+            scale_mode: state.scale_mode,
+            target_window: state.target_window,
+            sort_order: state.sort_order,
+            target_camera: state.target_camera,
+            world_placement: state.world_placement,
+            reference_resolution: state.reference_resolution,
+            screen_match_mode: state.screen_match_mode,
+            match_width_or_height: state.match_width_or_height,
+            pixels_per_unit: state.pixels_per_unit,
+            world_size: state.world_size,
+            depth_test: state.depth_test,
+            face_camera: state.face_camera,
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Canvas sync: bridges UICanvas entities -> UiDocumentStore
 // ---------------------------------------------------------------------------
@@ -161,19 +215,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let state = build_canvas_state_from_doc(
                 doc,
                 document_key.as_deref(),
-                canvas.mode,
-                canvas.scale_mode,
-                canvas.target_window,
-                canvas.sort_order,
-                canvas.target_camera,
-                canvas.world_placement,
-                canvas.reference_resolution,
-                canvas.screen_match_mode,
-                canvas.match_width_or_height,
-                canvas.pixels_per_unit,
-                canvas.world_size,
-                canvas.depth_test,
-                canvas.face_camera,
+                UICanvasBuildConfig::from_canvas(canvas),
             );
             push_ui_event(
                 event_queue_ptr,
@@ -248,20 +290,23 @@ pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
 pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
     document_key: Option<&str>,
-    mode: crate::canvas::RenderMode,
-    scale_mode: crate::canvas::CanvasScaleMode,
-    target_window: WindowId,
-    sort_order: i32,
-    target_camera: Option<acacia_core::Entity>,
-    world_placement: Option<acacia_core::Entity>,
-    reference_resolution: [f32; 2],
-    screen_match_mode: crate::canvas::CanvasScreenMatchMode,
-    match_width_or_height: f32,
-    pixels_per_unit: f32,
-    world_size: [f32; 2],
-    depth_test: bool,
-    face_camera: bool,
+    config: UICanvasBuildConfig,
 ) -> UICanvasState {
+    let UICanvasBuildConfig {
+        mode,
+        scale_mode,
+        target_window,
+        sort_order,
+        target_camera,
+        world_placement,
+        reference_resolution,
+        screen_match_mode,
+        match_width_or_height,
+        pixels_per_unit,
+        world_size,
+        depth_test,
+        face_camera,
+    } = config;
     let mut dom = DomTree {
         nodes: doc.dom.nodes.clone(),
         root: doc.dom.root,
@@ -359,23 +404,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return;
     }
-    *state = build_canvas_state_from_doc(
-        doc,
-        document_key,
-        state.render_mode,
-        state.scale_mode,
-        state.target_window,
-        state.sort_order,
-        state.target_camera,
-        state.world_placement,
-        state.reference_resolution,
-        state.screen_match_mode,
-        state.match_width_or_height,
-        state.pixels_per_unit,
-        state.world_size,
-        state.depth_test,
-        state.face_camera,
-    );
+    *state = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
 }
 
 fn canvas_state_document_matches(

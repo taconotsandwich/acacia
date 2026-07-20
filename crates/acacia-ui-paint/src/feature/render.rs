@@ -1,18 +1,41 @@
 use super::*;
 
+pub(super) struct UiBatchRenderInput<'a> {
+    pub(super) pipeline_res: &'a UiPipelineRes,
+    pub(super) gpu_buffers: &'a UiGpuBuffers,
+    pub(super) view_offset: u32,
+    pub(super) depth_test: bool,
+    pub(super) depth_attachment: bool,
+    pub(super) target_rect: Option<[i32; 4]>,
+    pub(super) render_target: Option<[u32; 4]>,
+    pub(super) layout_size: [f32; 2],
+}
+
+pub(super) struct UiEntryRenderInput<'a> {
+    pub(super) draw_list: &'a UiDrawList,
+    pub(super) pipeline_res: &'a UiPipelineRes,
+    pub(super) gpu_buffers: &'a UiGpuBuffers,
+    pub(super) target_size: Option<(u32, u32)>,
+    pub(super) depth_attachment: bool,
+    pub(super) queue: &'a wgpu::Queue,
+}
+
 /// Render all UI batches into the current render pass.
 pub(super) fn render_ui_batches(
     pass: &mut wgpu::RenderPass<'_>,
     batches: &[UiBatch],
-    pipeline_res: &UiPipelineRes,
-    gpu_buffers: &UiGpuBuffers,
-    view_offset: u32,
-    depth_test: bool,
-    depth_attachment: bool,
-    target_rect: Option<[i32; 4]>,
-    render_target: Option<[u32; 4]>,
-    layout_size: [f32; 2],
+    input: UiBatchRenderInput<'_>,
 ) {
+    let UiBatchRenderInput {
+        pipeline_res,
+        gpu_buffers,
+        view_offset,
+        depth_test,
+        depth_attachment,
+        target_rect,
+        render_target,
+        layout_size,
+    } = input;
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
@@ -224,15 +247,18 @@ fn clamp_float_rect_to_render_target(
 pub(super) fn render_ui_entries(
     pass: &mut wgpu::RenderPass<'_>,
     entries: &[UiCanvasDrawEntry],
-    draw_list: &UiDrawList,
-    pipeline_res: &UiPipelineRes,
-    gpu_buffers: &UiGpuBuffers,
-    target_size: Option<(u32, u32)>,
+    input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
-    depth_attachment: bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
-    queue: &wgpu::Queue,
 ) {
+    let UiEntryRenderInput {
+        draw_list,
+        pipeline_res,
+        gpu_buffers,
+        target_size,
+        depth_attachment,
+        queue,
+    } = input;
     let render_target = target_size.map(|(width, height)| [0, 0, width, height]);
     for entry in entries {
         if entry.batch_count == 0 || !include_entry(entry) {
@@ -261,14 +287,16 @@ pub(super) fn render_ui_entries(
         render_ui_batches(
             pass,
             &draw_list.batches[start..end],
-            pipeline_res,
-            gpu_buffers,
-            view_offset,
-            depth_test(entry),
-            depth_attachment,
-            entry.screen_rect,
-            render_target,
-            entry.layout_size,
+            UiBatchRenderInput {
+                pipeline_res,
+                gpu_buffers,
+                view_offset,
+                depth_test: depth_test(entry),
+                depth_attachment,
+                target_rect: entry.screen_rect,
+                render_target,
+                layout_size: entry.layout_size,
+            },
         );
         if let Some((target_width, target_height)) = target_size {
             pass.set_scissor_rect(0, 0, target_width, target_height);

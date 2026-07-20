@@ -356,16 +356,20 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             continue;
         }
         if let Some(mut collected) = prepare_tilemap_with_prepared_tables(
-            tilemap,
-            &tileset,
-            &atlas,
-            atlas_index,
-            world_origin,
-            ppu,
-            range,
-            tilemap.revision(),
-            tile_geom,
-            tile_uvs,
+            TilemapPreparation {
+                tilemap,
+                tileset: &tileset,
+                atlas: &atlas,
+                atlas_index,
+                world_origin,
+                pixels_per_unit: ppu,
+                tilemap_revision: tilemap.revision(),
+            },
+            TilemapPreparedTables {
+                range,
+                tile_geom,
+                tile_uvs,
+            },
         ) {
             // The atlas asset's `gpu_texture` field is None for runtime-loaded
             // atlases; the actual handle lives in the shared

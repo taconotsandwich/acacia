@@ -112,6 +112,13 @@ pub struct ImageTextureEntry {
     pub bind_group: wgpu::BindGroup,
 }
 
+pub struct UiSurfaceRgbaUpload<'a> {
+    pub key: u32,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: &'a [u8],
+}
+
 pub struct UiGpuBuffers {
     pub view_buffer: Option<wgpu::Buffer>,
     pub rect_buffer: Option<wgpu::Buffer>,

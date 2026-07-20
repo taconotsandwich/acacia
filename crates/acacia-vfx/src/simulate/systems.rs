@@ -91,6 +91,11 @@ pub fn vfx_budget_begin_frame(
 // distance), and pass the tested visibility into `simulate_step_with`.
 // ---------------------------------------------------------------------------
 
+type Particle3dEventWriters<'w> = (
+    EventWriter<'w, ParticleDeathEvent>,
+    EventWriter<'w, ParticleCollisionEvent>,
+);
+
 /// `Update`-phase system: simulate every 3D CPU particle emitter.
 ///
 /// Reads `Res<Time>` for the frame delta and `Res<AssetServer>` to resolve each
@@ -114,8 +119,7 @@ pub fn particle_simulate_3d(
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
-    mut death_writer: EventWriter<'_, ParticleDeathEvent>,
-    mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
+    (mut death_writer, mut collision_writer): Particle3dEventWriters<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {

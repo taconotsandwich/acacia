@@ -39,19 +39,21 @@ fn ui_paint_preserves_image_then_child_text_order() {
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
-        CanvasScaleMode::ConstantPixelSize,
-        PRIMARY_WINDOW_ID,
-        0,
-        None,
-        None,
-        [960.0, 540.0],
-        CanvasScreenMatchMode::MatchWidthOrHeight,
-        0.5,
-        100.0,
-        [1.0, 1.0],
-        true,
-        false,
+        UICanvasBuildConfig {
+            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+        },
     );
 
     let mut world = World::new();
@@ -372,19 +374,21 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        crate::canvas::RenderMode::ScreenSpaceOverlay,
-        CanvasScaleMode::ConstantPixelSize,
-        PRIMARY_WINDOW_ID,
-        0,
-        None,
-        None,
-        [width as f32, height as f32],
-        CanvasScreenMatchMode::MatchWidthOrHeight,
-        0.5,
-        100.0,
-        [1.0, 1.0],
-        true,
-        false,
+        UICanvasBuildConfig {
+            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [width as f32, height as f32],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+        },
     );
 
     let mut world = World::new();
@@ -427,4 +431,3 @@ pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &
         .query_selector(selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }
-

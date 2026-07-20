@@ -130,15 +130,16 @@ fn store_ssr_history(
     run_texture_copy(
         device,
         pass,
-        resolved_view,
-        &history_view,
-        vp_width,
-        vp_height,
-        wgpu::TextureFormat::Rgba16Float,
-        include_str!(concat!(
-            env!("OUT_DIR"),
-            "/shaders/post/ssr_history_copy.wgsl"
-        )),
+        TextureCopyDispatch {
+            src: resolved_view,
+            dst: &history_view,
+            extent: [vp_width, vp_height],
+            format: wgpu::TextureFormat::Rgba16Float,
+            shader_source: include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/post/ssr_history_copy.wgsl"
+            )),
+        },
     );
 
     // This frame's depth -> prev_depth (R32Float, full-res), reusing the SSAO
@@ -148,15 +149,16 @@ fn store_ssr_history(
         run_texture_copy(
             device,
             pass,
-            depth_view,
-            &prev_depth_view,
-            vp_width,
-            vp_height,
-            wgpu::TextureFormat::R32Float,
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/post/ssao_history_copy.wgsl"
-            )),
+            TextureCopyDispatch {
+                src: depth_view,
+                dst: &prev_depth_view,
+                extent: [vp_width, vp_height],
+                format: wgpu::TextureFormat::R32Float,
+                shader_source: include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/post/ssao_history_copy.wgsl"
+                )),
+            },
         );
     }
 

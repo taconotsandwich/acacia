@@ -13,6 +13,7 @@ fn gpu_deferred_spot_shadow_darkens_receiver_fallback() {
 }
 
 fn run_deferred_spot_shadow(spot_array: bool) {
+    use acacia_material::shadow_feature::ShadowSamplingPaths;
     use acacia_material::{
         CameraUniformBuffer, CameraUniforms, DeferredLightingFeature, DeferredLightingPipelineRes,
         GBufferFeature, GpuLight, LightBuffer, PbrMaterial, PbrPipelineRes, ShadowDepthPipelineRes,
@@ -328,9 +329,11 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         &buffers,
         &shadow_state,
         &shadow_config,
-        false,
-        false,
-        spot_array,
+        ShadowSamplingPaths {
+            cascade_array: false,
+            point_cube_array: false,
+            spot_array,
+        },
     );
 
     // ---- Imported textures: shadow atlas + HDR readback target ----

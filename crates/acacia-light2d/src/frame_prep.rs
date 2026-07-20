@@ -23,6 +23,12 @@ use crate::shadow::ShadowPreparedFrame;
 /// `MAX_LIGHTS_2D` is the hard cap for all lights in the fullscreen pass.
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
+type Light2DQueries<'w> = (
+    Query<'w, &'static AmbientLight2D, Active>,
+    Query<'w, (&'static GlobalTransform2D, &'static DirectionalLight2D), Active>,
+    Query<'w, (Entity, &'static GlobalTransform2D, &'static PointLight2D), Active>,
+);
+
 /// Runs in `PreRender`. Collects all 2D light components, packs them into a
 /// `Vec<GpuLight2D>` (ambient first, then directional, then point), and
 /// uploads the result to `Light2DBuffer`.
@@ -35,9 +41,7 @@ pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 /// lazy GPU init completes). Mirrors `prepare_lights` in
 /// `crates/acacia-material/src/lit_plugin.rs:29-96`.
 pub fn prepare_lights_2d(
-    ambient_lights: Query<'_, &AmbientLight2D, Active>,
-    dir_lights: Query<'_, (&GlobalTransform2D, &DirectionalLight2D), Active>,
-    point_lights: Query<'_, (Entity, &GlobalTransform2D, &PointLight2D), Active>,
+    (ambient_lights, dir_lights, point_lights): Light2DQueries<'_>,
     viewport: Option<Res<Light2DViewport>>,
     shadow_frame: Option<Res<ShadowPreparedFrame>>,
     gpu: Option<Res<GpuDevice>>,

@@ -241,6 +241,22 @@ impl CollectedTilemap {
     }
 }
 
+struct TilemapPreparation<'a> {
+    tilemap: &'a Tilemap,
+    tileset: &'a Tileset,
+    atlas: &'a TextureAtlas,
+    atlas_index: u32,
+    world_origin: Vec2,
+    pixels_per_unit: f32,
+    tilemap_revision: u64,
+}
+
+struct TilemapPreparedTables {
+    range: TileRange,
+    tile_geom: Arc<[[f32; 4]]>,
+    tile_uvs: Arc<[[f32; 4]]>,
+}
+
 /// Pure CPU prep: compute the visible range, pack the tile buffer, build the
 /// uniform. Returns `None` when the tilemap is degenerate (zero-size grid,
 /// zero-size tiles) or when the viewport doesn't intersect the tilemap — the
@@ -294,32 +310,41 @@ fn prepare_tilemap_with_revision(
         tile_geom.as_ref(),
     );
     prepare_tilemap_with_prepared_tables(
+        TilemapPreparation {
+            tilemap,
+            tileset,
+            atlas,
+            atlas_index,
+            world_origin,
+            pixels_per_unit,
+            tilemap_revision,
+        },
+        TilemapPreparedTables {
+            range,
+            tile_geom,
+            tile_uvs: build_tile_uv_table(tileset, atlas).into(),
+        },
+    )
+}
+
+fn prepare_tilemap_with_prepared_tables(
+    preparation: TilemapPreparation<'_>,
+    tables: TilemapPreparedTables,
+) -> Option<CollectedTilemap> {
+    let TilemapPreparation {
         tilemap,
         tileset,
         atlas,
         atlas_index,
         world_origin,
         pixels_per_unit,
-        range,
         tilemap_revision,
+    } = preparation;
+    let TilemapPreparedTables {
+        range,
         tile_geom,
-        build_tile_uv_table(tileset, atlas).into(),
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn prepare_tilemap_with_prepared_tables(
-    tilemap: &Tilemap,
-    tileset: &Tileset,
-    atlas: &TextureAtlas,
-    atlas_index: u32,
-    world_origin: Vec2,
-    pixels_per_unit: f32,
-    range: TileRange,
-    tilemap_revision: u64,
-    tile_geom: Arc<[[f32; 4]]>,
-    tile_uvs: Arc<[[f32; 4]]>,
-) -> Option<CollectedTilemap> {
+        tile_uvs,
+    } = tables;
     if tilemap.is_empty() {
         return None;
     }

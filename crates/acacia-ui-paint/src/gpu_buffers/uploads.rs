@@ -14,11 +14,14 @@ impl UiGpuBuffers {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         pipeline_res: &UiPipelineRes,
-        key: u32,
-        width: u32,
-        height: u32,
-        rgba: &[u8],
+        upload: UiSurfaceRgbaUpload<'_>,
     ) {
+        let UiSurfaceRgbaUpload {
+            key,
+            width,
+            height,
+            rgba,
+        } = upload;
         if width == 0 || height == 0 || rgba.len() != (width as usize * height as usize * 4) {
             return;
         }

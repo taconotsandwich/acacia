@@ -82,6 +82,7 @@ use canvas_sync::resolve_css_href;
 use canvas_sync::UiCanvasSyncScratch;
 pub use canvas_sync::{
     build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
+    UICanvasBuildConfig,
 };
 #[cfg(test)]
 use gpu_upload::{nine_slice_instance_uvs, ordinary_image_resolution};

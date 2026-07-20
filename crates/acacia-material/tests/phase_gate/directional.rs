@@ -13,6 +13,7 @@ fn gpu_deferred_directional_shadow_darkens_receiver_fallback() {
 }
 
 fn run_deferred_directional_shadow(multiview: bool) {
+    use acacia_material::shadow_feature::ShadowSamplingPaths;
     use acacia_material::{
         CameraUniformBuffer, CameraUniforms, DeferredLightingFeature, DeferredLightingPipelineRes,
         GBufferFeature, GpuLight, LightBuffer, PbrMaterial, PbrPipelineRes, ShadowDepthPipelineRes,
@@ -340,9 +341,11 @@ fn run_deferred_directional_shadow(multiview: bool) {
         &buffers,
         &shadow_state,
         &shadow_config,
-        multiview,
-        false,
-        false,
+        ShadowSamplingPaths {
+            cascade_array: multiview,
+            point_cube_array: false,
+            spot_array: false,
+        },
     );
 
     // ---- Imported textures: shadow atlas + HDR readback target ----

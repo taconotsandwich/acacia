@@ -27,7 +27,7 @@ mod pipeline;
 mod prepare;
 mod render;
 
-pub use pipeline::ShadowDepthPipelineRes;
+pub use pipeline::{ShadowDepthPipelineRes, ShadowSamplingPaths};
 pub use prepare::prepare_shadows;
 pub use render::ShadowFeature;
 
