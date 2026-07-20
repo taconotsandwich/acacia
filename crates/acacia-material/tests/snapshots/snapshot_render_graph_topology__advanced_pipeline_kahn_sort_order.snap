@@ -3,18 +3,15 @@ source: crates/acacia-material/tests/snapshot_render_graph_topology.rs
 expression: names
 ---
 [
-  "light_cull",
   "gbuffer",
-  "volumetric_scatter",
   "depth_copy",
-  "volumetric_integrate",
-  "ssao",
   "decals",
   "ssr_hiz",
+  "ssao",
   "ssao_blur",
+  "deferred_lighting",
   "ssr",
   "ssr_composite",
-  "deferred_lighting",
   "tonemap",
   "composite"
 ]

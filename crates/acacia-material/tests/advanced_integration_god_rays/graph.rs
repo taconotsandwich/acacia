@@ -1,8 +1,6 @@
 use super::*;
 
-fn build_graph_with_volumetric_consumer(app: &App) -> RenderGraph {
-    let pipeline = app.world.resource::<RenderPipeline>();
-
+fn build_graph_with_volumetric_consumer() -> RenderGraph {
     let mut graph = RenderGraph::new(320, 180);
     let world = World::new();
 
@@ -14,32 +12,15 @@ fn build_graph_with_volumetric_consumer(app: &App) -> RenderGraph {
         b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 4096);
     });
 
-    pipeline.build_graph(&mut graph, &world);
-
+    VolumetricFeature::with_config(VolumetricConfig::default()).build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
-    // Downstream consumer that reads volumetric_result. Without this the
-    // volumetric chain would be culled by dead-pass elimination even when
-    // the feature is enabled.
-    graph.add_pass("volumetric_consumer", |b| {
-        b.read("volumetric_result");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
-    });
-
     graph.set_output("hdr");
     graph
 }
 
 #[test]
 fn volumetric_passes_present_when_enabled_with_consumer() {
-    let mut app = App::new();
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            volumetric: Some(VolumetricConfig::default()),
-            ..Default::default()
-        },
-    ));
-
-    let graph = build_graph_with_volumetric_consumer(&app);
+    let graph = build_graph_with_volumetric_consumer();
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
 
@@ -64,33 +45,6 @@ fn volumetric_passes_present_when_enabled_with_consumer() {
         scatter_pos < integrate_pos,
         "scatter ({scatter_pos}) must precede integrate ({integrate_pos}) in compiled order"
     );
-}
-
-#[test]
-fn volumetric_config_stored_as_resource_when_enabled() {
-    // The plugin contract: turning the volumetric option on stores the
-    // VolumetricConfig as a world resource so runtime systems (e.g. the
-    // future god-rays integration pass) can pick it up.
-    let cfg = VolumetricConfig {
-        density: 0.05,
-        scattering: 0.7,
-        absorption: 0.2,
-        ..VolumetricConfig::default()
-    };
-    let mut app = App::new();
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            volumetric: Some(cfg.clone()),
-            ..Default::default()
-        },
-    ));
-    let stored = app
-        .world
-        .get_resource::<VolumetricConfig>()
-        .expect("VolumetricConfig should be stored as a resource");
-    assert!((stored.density - cfg.density).abs() < f32::EPSILON);
-    assert!((stored.scattering - cfg.scattering).abs() < f32::EPSILON);
-    assert!((stored.absorption - cfg.absorption).abs() < f32::EPSILON);
 }
 
 // -- GPU-driven god-rays property test ---------------------------------------

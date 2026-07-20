@@ -253,15 +253,28 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     // exactly, except we import pre-filled GBuffer + shadow_atlas textures and
     // run for real on the GPU.
     let mut app = App::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(DeferredLightingFeature));
+    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(CompositeFeature));
+    app.add_resource(pipeline);
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
-            volumetric: Some(VolumetricConfig::default()),
-            hiz: Some(HiZConfig::default()),
             decals: true,
         },
     ));
+    {
+        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let lighting = pipeline
+            .feature_index("acacia::deferred_lighting")
+            .expect("full-stack pipeline has deferred lighting");
+        pipeline.insert_feature(
+            lighting,
+            Box::new(VolumetricFeature::with_config(VolumetricConfig::default())),
+        );
+    }
 
     let mut graph = RenderGraph::new(width, height);
     graph.import_texture("albedo", gbuffer.albedo);
@@ -310,9 +323,6 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     let pipeline = app.world.resource::<RenderPipeline>();
     pipeline.build_graph(&mut graph, &world);
 
-    DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
-    CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     graph

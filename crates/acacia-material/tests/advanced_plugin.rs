@@ -3,61 +3,47 @@
 //! without cycle or unresolved-resource errors.
 
 use acacia_app::App;
-use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, CompositeFeature, DeferredLightingFeature,
     GBufferFeature, TonemapFeature,
 };
-use acacia_post::{HiZConfig, SsaoConfig, SsrConfig, VolumetricConfig};
-use acacia_render::feature::RenderFeature;
+use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderPipeline;
 
-/// Build a graph populated with the base GBuffer/lighting/composite passes
-/// that the advanced features chain off of, plus a `light_buffer` producer
-/// for the volumetric scatter pass.
-fn base_graph() -> (RenderGraph, World) {
-    let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Volumetrics declares `light_buffer` as a required input; provide it
-    // via a dummy producer.
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
-    });
-
-    GBufferFeature.build(&mut graph, &world);
-
-    (graph, world)
+fn base_pipeline() -> RenderPipeline {
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(GBufferFeature));
+    pipeline.add_feature(Box::new(DeferredLightingFeature));
+    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline
 }
 
-fn finish_graph(graph: &mut RenderGraph, world: &World) {
-    DeferredLightingFeature.build(graph, world);
-    TonemapFeature::new().build(graph, world);
-
+fn build_graph(app: &App) -> RenderGraph {
+    let mut graph = RenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    CompositeFeature.build(graph, world);
+    app.world
+        .resource::<RenderPipeline>()
+        .build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");
+    graph
 }
 
 #[test]
 fn plugin_with_all_features_compiles_advanced_graph() {
     let mut app = App::new();
+    app.add_resource(base_pipeline());
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
-            volumetric: Some(VolumetricConfig::default()),
-            hiz: Some(HiZConfig::default()),
             decals: true,
         },
     ));
 
-    let (mut graph, world) = base_graph();
-    let pipeline = app.world.resource::<RenderPipeline>();
-    pipeline.build_graph(&mut graph, &world);
-    finish_graph(&mut graph, &world);
+    let graph = build_graph(&app);
 
     let compiled = graph
         .compile()
@@ -73,43 +59,37 @@ fn plugin_with_all_features_compiles_advanced_graph() {
     let ssao_blur = position("ssao_blur").expect("ssao_blur missing");
     let decals = position("decals").expect("decals missing");
     let lighting = position("deferred_lighting").expect("deferred_lighting missing");
+    let ssr = position("ssr").expect("ssr missing");
+    let ssr_composite = position("ssr_composite").expect("ssr_composite missing");
+    let tonemap = position("tonemap").expect("tonemap missing");
+    let composite = position("composite").expect("composite missing");
 
     assert!(gbuffer < depth_copy, "gbuffer must precede depth_copy");
     assert!(depth_copy < ssao, "depth_copy must precede ssao");
+    assert!(decals < ssao, "decals must precede ssao");
     assert!(ssao < ssao_blur, "ssao must precede ssao_blur");
     assert!(decals < lighting, "decals must precede deferred_lighting");
-
-    // hiz_build is registered by the plugin but has no consumer in this
-    // minimal test fixture, so dead-pass elimination strips it from the
-    // compiled graph. The plugin_registers_expected_feature_count test
-    // covers presence in the pipeline.
     assert!(
-        names.contains(&"volumetric_scatter"),
-        "volumetric_scatter missing: {names:?}"
+        lighting < ssr && ssr < ssr_composite && ssr_composite < tonemap && tonemap < composite,
+        "SSR must composite the lit HDR target before tonemapping: {names:?}"
     );
-    assert!(
-        names.contains(&"volumetric_integrate"),
-        "volumetric_integrate missing: {names:?}"
-    );
-    assert!(names.contains(&"ssr"), "ssr missing: {names:?}");
 }
 
 #[test]
 fn plugin_registers_expected_feature_count() {
     let mut app = App::new();
+    app.add_resource(base_pipeline());
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
-            volumetric: Some(VolumetricConfig::default()),
-            hiz: Some(HiZConfig::default()),
             decals: true,
         },
     ));
 
-    // depth_copy + hiz + ssao + decals + volumetric + ssr.
+    // Four base features plus depth_copy, ssao, decals, and SSR.
     let advanced = app.world.resource::<RenderPipeline>();
-    assert_eq!(advanced.feature_count(), 6);
+    assert_eq!(advanced.feature_count(), 8);
 
     let ids: Vec<&'static str> = advanced
         .feature_info()
@@ -117,16 +97,15 @@ fn plugin_registers_expected_feature_count() {
         .map(|info| info.id)
         .collect();
     assert!(ids.contains(&"acacia::depth_copy"));
-    assert!(ids.contains(&"acacia::hiz_build"));
     assert!(ids.contains(&"acacia::ssao"));
     assert!(ids.contains(&"acacia::decals"));
-    assert!(ids.contains(&"acacia::volumetric"));
     assert!(ids.contains(&"acacia::ssr"));
 }
 
 #[test]
-fn disabled_volumetric_omits_volumetric_passes_from_graph() {
+fn ssao_only_omits_unconfigured_advanced_passes() {
     let mut app = App::new();
+    app.add_resource(base_pipeline());
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
@@ -134,23 +113,14 @@ fn disabled_volumetric_omits_volumetric_passes_from_graph() {
         },
     ));
 
-    let (mut graph, world) = base_graph();
-    let pipeline = app.world.resource::<RenderPipeline>();
-    pipeline.build_graph(&mut graph, &world);
-    finish_graph(&mut graph, &world);
+    let graph = build_graph(&app);
 
     let compiled = graph
         .compile()
         .expect("graph without volumetrics should compile");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
 
-    assert!(
-        !names.contains(&"volumetric_scatter"),
-        "volumetric_scatter should be absent"
-    );
-    assert!(
-        !names.contains(&"volumetric_integrate"),
-        "volumetric_integrate should be absent"
-    );
+    assert!(!names.contains(&"ssr"), "SSR should be absent");
+    assert!(!names.contains(&"decals"), "decals should be absent");
     assert!(names.contains(&"ssao"), "ssao should still be present");
 }

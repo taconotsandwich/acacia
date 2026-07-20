@@ -1,31 +1,30 @@
 //! Advanced rendering plugin.
 //!
 //! Registers the opt-in advanced render-graph passes implemented in
-//! [`acacia_post`] (depth copy, HiZ pyramid, SSAO, SSR, volumetric lighting)
+//! [`acacia_post`] (depth copy, SSAO, SSR)
 //! and the [`DecalFeature`] from this crate. All features default to disabled
 //! so projects that do not configure them pay nothing at runtime.
 //!
 //! The registered pass DAG looks like:
 //!
 //! ```text
-//! gbuffer -> depth_copy -> hiz_build
-//!                       -> ssao -> ssao_blur ----.
-//!                       -> decals ---------------+-> deferred_lighting -> ...
-//! volumetric_scatter -> volumetric_integrate ----'
-//!                                                 \
-//!                                                  -> ssr -> ssr_composite
+//! gbuffer -> depth_copy -> ssao -> ssao_blur ----.
+//!                       -> decals ---------------+-> deferred_lighting
+//!                                                  |
+//!                                                  v
+//!                                                  ssr -> ssr_composite
 //! ```
 //!
-//! Anything that needs `depth_linear` (SSAO, SSR, HiZ, decals) implicitly
+//! Anything that needs `depth_linear` (SSAO, SSR, decals) implicitly
 //! requires [`DepthCopyFeature`]; the plugin registers it automatically when
 //! at least one such consumer is enabled.
 
 use acacia_app::{App, Plugin};
 use acacia_post::{
-    DepthCopyFeature, HiZBuildFeature, HiZConfig, SsaoConfig, SsaoFeature, SsaoTemporalState,
-    SsrConfig, SsrFeature, SsrTemporalState, VolumetricConfig, VolumetricFeature,
+    DepthCopyFeature, SsaoConfig, SsaoFeature, SsaoTemporalState, SsrConfig, SsrFeature,
+    SsrTemporalState,
 };
-use acacia_render::RenderPipeline;
+use acacia_render::{RenderFeature, RenderPipeline};
 
 use crate::decal_feature::DecalFeature;
 
@@ -41,10 +40,6 @@ pub struct AdvancedRenderingConfig {
     pub ssao: Option<SsaoConfig>,
     /// Enable Screen-Space Reflections.
     pub ssr: Option<SsrConfig>,
-    /// Enable froxel-based volumetric lighting.
-    pub volumetric: Option<VolumetricConfig>,
-    /// Enable hierarchical-Z pyramid construction (occlusion culling, SSR).
-    pub hiz: Option<HiZConfig>,
     /// Enable deferred decal projection onto the GBuffer.
     pub decals: bool,
 }
@@ -54,7 +49,19 @@ impl AdvancedRenderingConfig {
     /// case the plugin registers [`DepthCopyFeature`] so the read is
     /// satisfied.
     fn needs_depth_copy(&self) -> bool {
-        self.ssao.is_some() || self.ssr.is_some() || self.hiz.is_some() || self.decals
+        self.ssao.is_some() || self.ssr.is_some() || self.decals
+    }
+}
+
+fn insert_before_or_append(
+    pipeline: &mut RenderPipeline,
+    anchor: &str,
+    feature: Box<dyn RenderFeature>,
+) {
+    if let Some(index) = pipeline.feature_index(anchor) {
+        pipeline.insert_feature(index, feature);
+    } else {
+        pipeline.add_feature(feature);
     }
 }
 
@@ -62,10 +69,9 @@ impl AdvancedRenderingConfig {
 /// [`AdvancedRenderingConfig`].
 ///
 /// The plugin assumes that [`UnlitPlugin`] (or another plugin) has already
-/// created a [`RenderPipeline`] and the GBuffer/lighting passes. It only
-/// appends the additional passes; pass ordering is enforced by the render
-/// graph's data dependencies (e.g. SSAO reads `depth_linear`, so it runs
-/// after `depth_copy`).
+/// created a [`RenderPipeline`] and the GBuffer/lighting passes. Pre-lighting
+/// features are inserted before deferred lighting, while SSR is inserted
+/// before tonemapping so its HDR composite is visible in the final output.
 ///
 /// [`UnlitPlugin`]: crate::UnlitPlugin
 pub struct AdvancedRenderingPlugin {
@@ -103,27 +109,35 @@ impl Plugin for AdvancedRenderingPlugin {
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {
-            pipeline.add_feature(Box::new(DepthCopyFeature));
-        }
-
-        if let Some(hiz_cfg) = cfg.hiz.clone() {
-            pipeline.add_feature(Box::new(HiZBuildFeature::with_config(hiz_cfg)));
-        }
-
-        if let Some(ssao_cfg) = cfg.ssao.clone() {
-            pipeline.add_feature(Box::new(SsaoFeature::with_config(ssao_cfg)));
+            insert_before_or_append(
+                pipeline,
+                "acacia::deferred_lighting",
+                Box::new(DepthCopyFeature),
+            );
         }
 
         if cfg.decals {
-            pipeline.add_feature(Box::new(DecalFeature));
+            insert_before_or_append(
+                pipeline,
+                "acacia::deferred_lighting",
+                Box::new(DecalFeature),
+            );
         }
 
-        if let Some(vol_cfg) = cfg.volumetric.clone() {
-            pipeline.add_feature(Box::new(VolumetricFeature::with_config(vol_cfg)));
+        if let Some(ssao_cfg) = cfg.ssao.clone() {
+            insert_before_or_append(
+                pipeline,
+                "acacia::deferred_lighting",
+                Box::new(SsaoFeature::with_config(ssao_cfg)),
+            );
         }
 
         if let Some(ssr_cfg) = cfg.ssr.clone() {
-            pipeline.add_feature(Box::new(SsrFeature::with_config(ssr_cfg)));
+            insert_before_or_append(
+                pipeline,
+                "acacia::tonemap",
+                Box::new(SsrFeature::with_config(ssr_cfg)),
+            );
         }
 
         // Store the configs as resources so runtime systems can inspect them.
@@ -147,15 +161,22 @@ impl Plugin for AdvancedRenderingPlugin {
                 app.world.insert_resource(SsrTemporalState::new());
             }
         }
-        if let Some(vol_cfg) = cfg.volumetric.clone() {
-            app.world.insert_resource(vol_cfg);
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{CompositeFeature, DeferredLightingFeature, GBufferFeature, TonemapFeature};
+
+    fn base_pipeline() -> RenderPipeline {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(GBufferFeature));
+        pipeline.add_feature(Box::new(DeferredLightingFeature));
+        pipeline.add_feature(Box::new(TonemapFeature::new()));
+        pipeline.add_feature(Box::new(CompositeFeature));
+        pipeline
+    }
 
     #[test]
     fn empty_config_adds_no_features() {
@@ -196,35 +217,39 @@ mod tests {
     }
 
     #[test]
-    fn volumetric_does_not_pull_in_depth_copy() {
-        let mut app = App::new();
-        app.add_plugin(AdvancedRenderingPlugin::with_config(
-            AdvancedRenderingConfig {
-                volumetric: Some(VolumetricConfig::default()),
-                ..Default::default()
-            },
-        ));
-
-        let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 1);
-        assert!(app.world.get_resource::<VolumetricConfig>().is_some());
-    }
-
-    #[test]
     fn all_features_enabled_registers_full_set() {
         let mut app = App::new();
+        app.add_resource(base_pipeline());
         app.add_plugin(AdvancedRenderingPlugin::with_config(
             AdvancedRenderingConfig {
                 ssao: Some(SsaoConfig::default()),
                 ssr: Some(SsrConfig::default()),
-                volumetric: Some(VolumetricConfig::default()),
-                hiz: Some(HiZConfig::default()),
                 decals: true,
             },
         ));
 
-        // depth_copy + hiz + ssao + decals + volumetric + ssr = 6 features.
+        // Four base features plus depth_copy, ssao, decals, and SSR.
         let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 6);
+        assert_eq!(pipeline.feature_count(), 8);
+
+        let ids: Vec<&str> = pipeline
+            .feature_info()
+            .into_iter()
+            .map(|info| info.id)
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                "acacia::gbuffer",
+                "acacia::depth_copy",
+                "acacia::decals",
+                "acacia::ssao",
+                "acacia::deferred_lighting",
+                "acacia::ssr",
+                "acacia::tonemap",
+                "acacia::composite",
+            ]
+        );
+        assert!(pipeline.validate().is_ok());
     }
 }

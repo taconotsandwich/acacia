@@ -19,20 +19,17 @@
 
 use std::sync::OnceLock;
 
-use acacia_app::App;
 use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
 };
-use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature,
-};
+use acacia_material::{DeferredLightingFeature, GBufferFeature};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderFeature, RenderPipeline};
+use acacia_render::RenderFeature;
 
 #[path = "advanced_integration_god_rays/graph.rs"]
 mod graph;

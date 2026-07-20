@@ -1,8 +1,8 @@
 //! Full-stack smoke render test.
 //!
-//! Exercises the entire `AdvancedRenderingPlugin` set (SSAO, SSR, volumetric,
-//! HiZ, decals) together with the deferred PBR path and IBL resources by
-//! driving a real GPU render of a small scene and snapshotting the composite
+//! Exercises the entire `AdvancedRenderingPlugin` set (SSAO, SSR, decals), an
+//! explicitly wired volumetric pass, the deferred PBR path, and IBL resources
+//! by driving a real GPU render of a small scene and snapshotting the composite
 //! swap-chain output via MSSIM comparison against a checked-in PNG baseline.
 //!
 //! Approach
@@ -24,14 +24,14 @@
 //!     (exercises IBL specular and SSR),
 //!   * normals reconstructed so deferred_lighting / SSAO / SSR all see
 //!     plausible inputs,
-//!   * emissive.a packs an NDC depth so depth_copy + HiZ + SSAO + SSR all see
+//!   * emissive.a packs an NDC depth so depth_copy + SSAO + SSR all see
 //!     a coherent linear depth.
 //!
 //! This is the closest a single integration test can get to "the whole game
 //! scene rendered with everything on" without rebuilding the full ECS draw
-//! pipeline. Every advanced rendering pass appears in the compiled DAG; every
-//! pass executes on the GPU; the final composite output is what the test
-//! snapshots.
+//! pipeline. Every configured rendering pass appears in the compiled DAG;
+//! every pass executes on the GPU; the final composite output is what the
+//! test snapshots.
 //!
 //! Marked `#[ignore]` by default. Cross-adapter floating-point jitter through
 //! the SSAO GTAO kernel, SSR ray-march, volumetric Henyey-Greenstein, and IBL
@@ -54,14 +54,13 @@ use acacia_material::{
     DeferredLightingPipelineRes, FullscreenPipelineRes, GBufferFeature, GpuLight, LightBuffer,
     PbrPipelineRes, SkyboxPipelineRes, TonemapFeature,
 };
-use acacia_post::{HiZConfig, SsaoConfig, SsrConfig, VolumetricConfig};
+use acacia_post::{SsaoConfig, SsrConfig, VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::{Camera3D, CurrentRenderCameraOutput, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
 use acacia_render::skybox::Skybox;
 use acacia_render::{
-    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, RenderFeature, RenderPipeline,
-    RenderTargetSettings,
+    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, RenderPipeline, RenderTargetSettings,
 };
 use glam::{Mat4, Quat, Vec3};
 use image::{Rgb, RgbImage};
@@ -107,9 +106,9 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
     .as_ref()
 }
 
-/// Compile-time sanity check: `AdvancedRenderingPlugin::with_config(everything)`
-/// composes on top of the bare `RenderPipeline` without validation errors and
-/// adds every expected feature. Runs without a GPU adapter.
+/// Compile-time sanity check: the full supported `AdvancedRenderingPlugin`
+/// config composes on top of the bare `RenderPipeline` without validation
+/// errors and adds every expected feature. Runs without a GPU adapter.
 #[test]
 fn advanced_plugin_full_config_pipeline_validates() {
     let mut app = App::new();
@@ -130,15 +129,13 @@ fn advanced_plugin_full_config_pipeline_validates() {
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
-            volumetric: Some(VolumetricConfig::default()),
-            hiz: Some(HiZConfig::default()),
             decals: true,
         },
     ));
 
     let pipeline = app.world.resource::<RenderPipeline>();
-    // 4 base + depth_copy + hiz + ssao + decals + volumetric + ssr = 10.
-    assert_eq!(pipeline.feature_count(), 10);
+    // Four base features plus depth_copy, ssao, decals, and SSR.
+    assert_eq!(pipeline.feature_count(), 8);
     pipeline
         .validate()
         .expect("full advanced + base PBR pipeline must validate");

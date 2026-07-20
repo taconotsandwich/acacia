@@ -17,48 +17,38 @@
 //! --test snapshot_render_graph_topology` to bless intentional churn.
 
 use acacia_app::App;
-use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, CompositeFeature, DeferredLightingFeature,
     GBufferFeature, TonemapFeature,
 };
-use acacia_post::{HiZConfig, SsaoConfig, SsrConfig, VolumetricConfig};
+use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderFeature, RenderPipeline};
+use acacia_render::RenderPipeline;
+
+fn base_pipeline() -> RenderPipeline {
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(GBufferFeature));
+    pipeline.add_feature(Box::new(DeferredLightingFeature));
+    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline
+}
 
 /// Builds the full advanced-rendering graph end-to-end:
 ///
-///   * `light_cull` (stub) → produces `light_buffer` so the volumetric
-///     scatter pass has a producer it can read.
 ///   * `gbuffer` writes albedo/normal/metallic_roughness/depth/motion.
 ///   * The advanced pass set added by `AdvancedRenderingPlugin`.
-///   * `deferred_lighting` is the natural downstream consumer of
-///     `ao_blurred` (SSAO) and `volumetric_result` (volumetric_integrate);
-///     `ssr_composite` is the natural consumer of `ssr_result`. Adding
-///     `deferred_lighting` + `tonemap` therefore keeps the entire advanced
-///     branch alive through dead-pass elimination, without any synthetic
-///     consumers.
+///   * `deferred_lighting` consumes `ao_blurred` (SSAO), and `ssr_composite`
+///     consumes the lit HDR target and `ssr_result`.
 ///   * `composite` writes to the swapchain.
 fn build_full_advanced_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
-    });
-
-    GBufferFeature.build(&mut graph, &world);
-
-    let pipeline = app.world.resource::<RenderPipeline>();
-    pipeline.build_graph(&mut graph, &world);
-
-    DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    let pipeline = app.world.resource::<RenderPipeline>();
+    pipeline.build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");
     graph
 }
@@ -73,12 +63,11 @@ fn build_full_advanced_graph(app: &App) -> RenderGraph {
 #[test]
 fn full_advanced_pipeline_pass_order_snapshot() {
     let mut app = App::new();
+    app.add_resource(base_pipeline());
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
-            volumetric: Some(VolumetricConfig::default()),
-            hiz: Some(HiZConfig::default()),
             decals: true,
         },
     ));
