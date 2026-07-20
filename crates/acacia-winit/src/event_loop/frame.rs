@@ -135,12 +135,11 @@ impl AcaciaApp {
         #[cfg(not(target_os = "ios"))]
         if requested_exit_code(&self.app).is_some() {
             event_loop.exit();
-            return;
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
-            window.request_redraw();
+        } else {
+            #[cfg(target_arch = "wasm32")]
+            if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+                window.request_redraw();
+            }
         }
     }
 

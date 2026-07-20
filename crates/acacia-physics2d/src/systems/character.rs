@@ -44,7 +44,7 @@ impl CharacterMotionBuffer2D {
 
     pub fn drain(&mut self) -> Vec<(Entity, Vec2)> {
         let mut drained = Vec::with_capacity(self.motions.len());
-        drained.extend(self.motions.drain(..));
+        drained.append(&mut self.motions);
         drained
     }
 
@@ -284,7 +284,7 @@ pub fn character_move_2d(
         };
 
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
-            &controller,
+            controller,
             transform.position,
             motion,
             physics_world,

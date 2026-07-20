@@ -260,9 +260,11 @@ impl TerrainStreamingSourceIndex {
                 }
             }
         }
-        (nearest_squared <= self.max_distance_squared)
-            .then(|| nearest_squared.sqrt())
-            .unwrap_or(f32::INFINITY)
+        if nearest_squared <= self.max_distance_squared {
+            nearest_squared.sqrt()
+        } else {
+            f32::INFINITY
+        }
     }
 
     fn cell_for(point: (f32, f32), cell_size: f32) -> (i32, i32) {

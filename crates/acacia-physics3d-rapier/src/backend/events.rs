@@ -152,7 +152,7 @@ impl RapierBackend3D {
     /// Drain and return all pending collision events (Enter, Stay, Exit) since the last call.
     pub fn drain_collision_events(&mut self) -> Vec<CollisionEvent3D> {
         let mut drained = Vec::with_capacity(self.pending_collision_events.len());
-        drained.extend(self.pending_collision_events.drain(..));
+        drained.append(&mut self.pending_collision_events);
         drained
     }
 
@@ -164,7 +164,7 @@ impl RapierBackend3D {
     /// Drain and return all pending trigger events since the last call.
     pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent3D> {
         let mut drained = Vec::with_capacity(self.pending_trigger_events.len());
-        drained.extend(self.pending_trigger_events.drain(..));
+        drained.append(&mut self.pending_trigger_events);
         drained
     }
 

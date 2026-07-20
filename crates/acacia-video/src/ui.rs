@@ -176,7 +176,7 @@ pub fn ui_video_system(world: &mut World) {
             }
 
             // (Re)create the playback when missing or when `src` changed.
-            let needs_load = state.playbacks.get(&id).map_or(true, |pb| pb.src != src);
+            let needs_load = state.playbacks.get(&id).is_none_or(|pb| pb.src != src);
             if needs_load {
                 match load_clip(server, &src) {
                     Ok(handle) => {

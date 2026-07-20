@@ -303,7 +303,7 @@ pub fn video_world_system(world: &mut World) {
         let clip_id = vp.clip.id();
         if clip_id == AssetId::NIL {
             vp.clip_handle = None;
-        } else if vp.clip_handle.as_ref().map_or(true, |h| h.id() != clip_id) {
+        } else if vp.clip_handle.as_ref().is_none_or(|h| h.id() != clip_id) {
             vp.clip_handle = server.and_then(|s| resolve_clip(s, clip_id));
         }
         let Some(clip_handle) = vp.clip_handle.clone() else {
@@ -327,7 +327,7 @@ pub fn video_world_system(world: &mut World) {
         let recreate = vp
             .live
             .as_ref()
-            .map_or(true, |l| l.clip.id() != clip_handle.id());
+            .is_none_or(|l| l.clip.id() != clip_handle.id());
         if recreate {
             vp.live = Some(VideoPlayback::new(clip_handle.clone(), String::new()));
         }

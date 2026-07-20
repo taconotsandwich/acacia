@@ -90,15 +90,9 @@ impl Default for AmbientLight2D {
 /// each frame. Concave polygons are supported — the shadow ray-cast operates
 /// on all edges. An empty `shape` disables shadow casting without removing
 /// the component.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct ShadowCaster2D {
     pub shape: Vec<Vec2>,
-}
-
-impl Default for ShadowCaster2D {
-    fn default() -> Self {
-        Self { shape: Vec::new() }
-    }
 }
 
 /// Marker resource inserted by `Light2DPlugin`.

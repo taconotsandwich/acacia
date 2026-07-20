@@ -103,7 +103,7 @@ impl Plugin for Light2DPlugin {
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             let output_target = light2d_output_target(pipeline);
-            pipeline.add_feature(Box::new(Shadow2DRenderFeature::default()));
+            pipeline.add_feature(Box::new(Shadow2DRenderFeature));
             pipeline.add_feature(Box::new(Light2DRenderFeature::with_target(output_target)));
         }
     }

@@ -78,17 +78,9 @@ impl AudioSourceSettings {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct AudioSource3D {
     pub settings: AudioSourceSettings,
-}
-
-impl Default for AudioSource3D {
-    fn default() -> Self {
-        Self {
-            settings: AudioSourceSettings::default(),
-        }
-    }
 }
 
 impl std::ops::Deref for AudioSource3D {
@@ -105,17 +97,9 @@ impl std::ops::DerefMut for AudioSource3D {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct AudioSource2D {
     pub settings: AudioSourceSettings,
-}
-
-impl Default for AudioSource2D {
-    fn default() -> Self {
-        Self {
-            settings: AudioSourceSettings::default(),
-        }
-    }
 }
 
 impl std::ops::Deref for AudioSource2D {

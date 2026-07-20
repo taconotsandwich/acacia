@@ -52,8 +52,8 @@ pub fn bake_light_probes(
         .map(|&position| {
             let mut irradiance = ambient;
             for light in directionals {
-                for channel in 0..3 {
-                    irradiance[channel] += light.color[channel] * light.intensity;
+                for (irradiance_channel, color_channel) in irradiance.iter_mut().zip(light.color) {
+                    *irradiance_channel += color_channel * light.intensity;
                 }
             }
             for light in points {
@@ -67,8 +67,8 @@ pub fn bake_light_probes(
                     1.0
                 };
                 let attenuation = window / (1.0 + dist_sq);
-                for channel in 0..3 {
-                    irradiance[channel] += light.color[channel] * light.intensity * attenuation;
+                for (irradiance_channel, color_channel) in irradiance.iter_mut().zip(light.color) {
+                    *irradiance_channel += color_channel * light.intensity * attenuation;
                 }
             }
             ProbeSample {

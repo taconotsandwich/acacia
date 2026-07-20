@@ -247,7 +247,7 @@ impl PhysicsWorld2D {
     /// Drain and return all pending joint-break events since the last drain.
     pub fn drain_joint_break_events(&mut self) -> Vec<JointBreakEvent2D> {
         let mut drained = Vec::with_capacity(self.pending_joint_break_events.len());
-        drained.extend(self.pending_joint_break_events.drain(..));
+        drained.append(&mut self.pending_joint_break_events);
         drained
     }
 

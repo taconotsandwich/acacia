@@ -92,7 +92,7 @@ fn drain_window_commands_into_scratch(
     scratch: &mut Vec<WindowCommand>,
 ) {
     scratch.clear();
-    scratch.extend(commands.queue.drain(..));
+    scratch.append(&mut commands.queue);
 }
 
 #[cfg(any(not(target_os = "ios"), test))]
