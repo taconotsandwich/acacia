@@ -19,10 +19,12 @@ impl ImportPipeline {
 
         for file_path in &importable_files {
             let registry_path = self.registry_asset_path(file_path);
-            self.registry.register_with_type(
-                &registry_path,
-                acacia_asset::asset_type_for_path(&registry_path),
-            )?;
+            if self.registry.lookup_by_path(&registry_path).is_none() {
+                self.registry.register_with_type(
+                    &registry_path,
+                    acacia_asset::asset_type_for_path(&registry_path),
+                )?;
+            }
         }
 
         for file_path in importable_files {
@@ -114,10 +116,13 @@ impl ImportPipeline {
 
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let id = self.registry.register_with_type(
-            &registry_path,
-            acacia_asset::asset_type_for_path(&registry_path),
-        )?;
+        let id = match self.registry.lookup_by_path(&registry_path) {
+            Some(entry) => entry.id,
+            None => self.registry.register_with_type(
+                &registry_path,
+                acacia_asset::asset_type_for_path(&registry_path),
+            )?,
+        };
 
         if !options.force
             && !self

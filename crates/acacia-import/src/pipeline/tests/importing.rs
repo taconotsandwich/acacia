@@ -113,6 +113,39 @@ fn import_file_records_typed_subasset_outputs() {
 }
 
 #[test]
+fn skipped_import_preserves_importer_output_type() {
+    let asset_dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+
+    let source_path = asset_dir.join("hero.multi");
+    fs::write(&source_path, b"source").expect("write source");
+
+    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    pipeline.register_importer(MultiOutputImporter);
+
+    pipeline.import_all().expect("first import");
+    assert_eq!(
+        pipeline
+            .registry()
+            .lookup_by_path("assets/hero.multi")
+            .and_then(|entry| entry.type_name.as_deref()),
+        Some("Mesh")
+    );
+
+    pipeline.import_all().expect("unchanged import");
+    assert_eq!(
+        pipeline
+            .registry()
+            .lookup_by_path("assets/hero.multi")
+            .and_then(|entry| entry.type_name.as_deref()),
+        Some("Mesh")
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
 fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
