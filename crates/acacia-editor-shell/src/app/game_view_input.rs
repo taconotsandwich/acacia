@@ -1,8 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor::play::PlayModeBackend;
-use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
@@ -10,22 +8,21 @@ use crate::{EditorBridge, MainWindow};
 use super::game_view::game_view_point_to_buffer_px;
 use super::viewport_input::ViewportInput;
 use super::viewport_play_input::{play_key_name, play_text_input, update_play_buttons};
+use super::ActionContext;
 
 pub(super) fn wire_game_view_input(
     window: &MainWindow,
+    context: &ActionContext,
     input: &Rc<RefCell<ViewportInput>>,
-    playing: &Rc<RefCell<bool>>,
-    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
 ) {
     let bridge = window.global::<EditorBridge>();
 
     bridge.on_game_view_pointer({
         let input = Rc::clone(input);
-        let playing = Rc::clone(playing);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |button, kind, x, y| {
-            if !*playing.borrow() {
+            if !context.session().borrow().play_session_state().is_active() {
                 return;
             }
             let (bx, by) = match weak.upgrade() {
@@ -36,17 +33,19 @@ pub(super) fn wire_game_view_input(
                 let mut input = input.borrow_mut();
                 update_play_buttons(&mut input.play_buttons, button.as_str(), kind.as_str())
             };
-            let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
+            let _ = context
+                .session()
+                .borrow_mut()
+                .send_play_pointer(bx, by, &buttons);
         }
     });
 
     bridge.on_game_view_moved({
         let input = Rc::clone(input);
-        let playing = Rc::clone(playing);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |x, y| {
-            if !*playing.borrow() {
+            if !context.session().borrow().play_session_state().is_active() {
                 return;
             }
             let (bx, by) = match weak.upgrade() {
@@ -54,21 +53,23 @@ pub(super) fn wire_game_view_input(
                 None => (x, y),
             };
             let buttons = input.borrow().play_buttons.clone();
-            let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
+            let _ = context
+                .session()
+                .borrow_mut()
+                .send_play_pointer(bx, by, &buttons);
         }
     });
 
     bridge.on_game_view_key({
         let input = Rc::clone(input);
-        let playing = Rc::clone(playing);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         move |text, pressed| {
-            if !*playing.borrow() {
+            if !context.session().borrow().play_session_state().is_active() {
                 return;
             }
             if pressed {
                 if let Some(text_input) = play_text_input(text.as_str()) {
-                    let _ = play_backend.borrow_mut().send_text(&text_input);
+                    let _ = context.session().borrow_mut().send_play_text(&text_input);
                 }
             }
             let Some(key) = play_key_name(text.as_str()) else {
@@ -85,7 +86,7 @@ pub(super) fn wire_game_view_input(
                 }
                 input.play_keys.clone()
             };
-            let _ = play_backend.borrow_mut().send_input(&keys);
+            let _ = context.session().borrow_mut().send_play_input(&keys);
         }
     });
 }

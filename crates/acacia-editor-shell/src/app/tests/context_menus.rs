@@ -198,19 +198,34 @@ fn refresh_funnels_park_text_focus_before_target_swaps() {
             .unwrap_or_else(|| panic!("`{name}`: no top-level closing brace"));
         &surface_sync_src[start..start + len]
     };
-    for funnel in ["fn sync_all_surfaces(", "fn sync_hints_surfaces("] {
+    for (funnel, sink) in [
+        (
+            "fn sync_all_surfaces(",
+            "dock::sinks::sync_all(window, snapshot, thumbnails)",
+        ),
+        (
+            "fn sync_hints_surfaces(",
+            "dock::sinks::sync_hints(window, snapshot, hints, thumbnails)",
+        ),
+    ] {
         let body = fn_body(funnel);
-        let park_pos = body.find("park_text_focus_before_target_change(window, snapshot)");
-        let sink_pos = body.find("THUMBS.with");
+        assert!(
+            body.contains("floating_windows: &FloatingWindows")
+                && body.contains("thumbnails: &ThumbnailCache"),
+            "{funnel} must receive only its narrow UI capabilities"
+        );
+        assert!(
+            body.contains("floating_windows"),
+            "{funnel} must pass the explicit floating-window registry to focus parking"
+        );
+        let park_pos = body.find("park_text_focus_before_target_change(");
+        let sink_pos = body.find(sink);
         match (park_pos, sink_pos) {
             (Some(park), Some(sink)) => assert!(
                 park < sink,
                 "{funnel} must park text focus BEFORE its sinks swap the rows"
             ),
-            _ => panic!(
-                "{funnel} must call park_text_focus_before_target_change(window, snapshot) \
-                     ahead of its THUMBS sink sync"
-            ),
+            _ => panic!("{funnel} must park text focus ahead of its explicit thumbnail-cache sink"),
         }
     }
     // The park itself: gate on the shared focus flag, fire only when the

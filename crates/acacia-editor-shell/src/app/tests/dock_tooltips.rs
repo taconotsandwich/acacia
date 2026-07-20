@@ -126,11 +126,11 @@ fn tooltip_bubble_is_invisible_reporter() {
 /// every other window's overlay.
 #[test]
 fn tooltip_globals_not_view_synced() {
-    let surface_sync_src = include_str!("../surface_sync.rs");
-    let start = surface_sync_src
+    let projection_src = include_str!("../surface_projection.rs");
+    let start = projection_src
         .find("fn copy_bridge_view_state")
         .expect("copy_bridge_view_state must exist");
-    let body = &surface_sync_src[start..];
+    let body = &projection_src[start..];
     // Every other function in this file is `pub(super) fn` (not bare `fn`), so
     // that is the real next-declaration marker; a plain `\nfn ` search never
     // matches and silently falls through to end-of-file. That would let this
@@ -141,8 +141,8 @@ fn tooltip_globals_not_view_synced() {
     let end = body
         .find("\npub(super) fn ")
         .map(|n| start + n)
-        .unwrap_or(surface_sync_src.len());
-    let body = &surface_sync_src[start..end];
+        .unwrap_or(projection_src.len());
+    let body = &projection_src[start..end];
     // Needles assembled at runtime so this test's own source (scanned via
     // include_str! of surface_sync.rs) does not contain the contiguous strings.
     for setter in [

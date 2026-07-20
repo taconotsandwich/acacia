@@ -254,14 +254,23 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     let asset_create_core_src = include_str!("../asset_create_actions/core.rs");
     let asset_create_packages_src = include_str!("../asset_create_actions/packages.rs");
     assert!(
-        asset_actions_src.contains("wire_asset_create_actions(window, host);"),
+        asset_actions_src.contains("wire_asset_create_actions(window, actions);"),
         "generic asset actions must delegate create-menu wiring to asset_create_actions"
     );
     assert!(
-        asset_create_actions_src.contains("core::wire_core_asset_create_actions(window, host);")
+        asset_create_actions_src.contains("core::wire_core_asset_create_actions(window, actions);")
             && asset_create_actions_src
-                .contains("packages::wire_package_asset_create_actions(window, host);"),
+                .contains("packages::wire_package_asset_create_actions(window, actions);"),
         "asset create coordinator must delegate core and package create callbacks"
+    );
+    assert!(
+        !asset_actions_src.contains("play_backend")
+            && !asset_create_actions_src.contains("play_backend")
+            && !asset_actions_src.contains("playing: &Rc<RefCell<bool>>")
+            && !asset_create_actions_src.contains("playing: &Rc<RefCell<bool>>")
+            && !asset_actions_src.contains("Rc<RefCell<PlaySessionState>>")
+            && !asset_create_actions_src.contains("Rc<RefCell<PlaySessionState>>"),
+        "asset creation wiring must obtain play state only through the EditorSession"
     );
     for callback in [
         "on_create_folder",

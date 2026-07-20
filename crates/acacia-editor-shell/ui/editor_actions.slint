@@ -136,7 +136,7 @@ export global EditorActions {
     // row already carries the bare name), so the Rust wire maps it straight onto
     // the array path. `index` is the element row's `array-index` (ignored for
     // "insert", which always appends; the wire no-op-guards "move-up" at index 0).
-    // Move-down on the last element is left to the service, which rejects
+    // Move-down on the last element is left to the session, which rejects
     // out-of-range moves and reports the error to the log (the row count is
     // not available here to guard against).
     callback edit-array(string, string, string, string, string, int);
@@ -197,7 +197,7 @@ export global EditorActions {
     callback save-world();
     // --- File menu: world-document lifecycle ---
     // Each prompts to save unsaved changes (native dialog, Rust-side) before
-    // swapping the active world, then runs the matching service command whose
+    // swapping the active world, then runs the matching session command whose
     // World refresh hint rebuilds the viewport like undo/redo. Save reuses
     // `save-world` above; `can-save` doubles as "a document is open" (it derives
     // from `can_save_world`), so the File menu gates Save / Save As / Close on it.
@@ -210,7 +210,7 @@ export global EditorActions {
     callback file-close-world();
     // File > Exit: the menu-driven equivalent of the OS window-close button.
     // Runs the same unsaved-changes guard as `on_close_requested` before
-    // hiding the window (which ends the process, the shell being single-window).
+    // hiding owned floating panels and the main window.
     callback file-exit();
     // --- File menu: project switching (open-in-new-window) ---
     // The shell is single-project, so switching projects spawns a fresh editor
@@ -354,6 +354,7 @@ export global EditorActions {
     callback set-log-options(bool, bool, bool, bool);
     callback clear-log();
     callback submit-command(string);
+    callback dispatch-live-control(string) -> string;
     // Profiler panel actions wired in main.rs. These bypass the editor command
     // path — profiler data is live engine telemetry, not an undoable edit.
     // select-frame pins the detail view to a frame number (and drops Live).

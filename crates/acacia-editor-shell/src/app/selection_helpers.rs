@@ -67,7 +67,7 @@ pub(super) fn viewport_selection_toggle(
 }
 
 /// Pick the active node after a selection change. It must be a member of the new
-/// set so the service invariant (the active node is always part of the
+/// set so the session invariant (the active node is always part of the
 /// multi-selection set) holds: the clicked id when it survived, else a remaining
 /// member, else the clicked id as the single active selection when Ctrl-remove
 /// emptied the set.

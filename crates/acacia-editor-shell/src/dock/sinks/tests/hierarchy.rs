@@ -198,7 +198,7 @@ fn flatten_multi_selection_highlights_active_and_every_set_member() {
     ];
     let selected = HashSet::from(["a".to_string(), "b".to_string()]);
 
-    // The set is service-authoritative and carries the active node (the service
+    // The set is session-authoritative and carries the active node (the session
     // invariant), so every member highlights.
     let rows = flatten_hierarchy(&nodes, "a", &HashSet::new(), &selected, "", &HashMap::new());
     let highlighted = rows
@@ -210,7 +210,7 @@ fn flatten_multi_selection_highlights_active_and_every_set_member() {
 
     // A single selection (set holds only the active node) highlights just that
     // row. The active id always highlights on its own -- there is no gate on the
-    // set containing it, since the service guarantees membership.
+    // set containing it, since the session guarantees membership.
     let rows = flatten_hierarchy(
         &nodes,
         "a",

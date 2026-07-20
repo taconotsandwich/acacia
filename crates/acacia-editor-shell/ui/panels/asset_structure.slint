@@ -358,7 +358,7 @@ export component AssetStructurePanel inherits Rectangle {
                                         self.focus();
                                     }
                                     // Enter commits the new id through the undoable
-                                    // service path, then leaves rename mode.
+                                    // session path, then leaves rename mode.
                                     accepted(value) => {
                                         EditorActions.rename-ui-element(value);
                                         EditorBridge.renaming-ui-element-id = "";

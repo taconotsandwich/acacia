@@ -1,7 +1,3 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
@@ -12,19 +8,14 @@ use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 use super::viewport_preview::is_ui_document_preview_asset;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
-use super::{request_viewport_frames, VIEWPORT_SINGLE_FRAME_REQUEST};
+use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_asset_structure_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    asset_preview_frame_requests: &Rc<RefCell<u8>>,
-) {
+pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<EditorBridge>();
     let actions = window.global::<crate::EditorActions>();
 
     actions.on_asset_structure_filter_changed({
-        let host = Rc::clone(host);
-        let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
+        let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
@@ -33,15 +24,16 @@ pub(super) fn wire_asset_structure_actions(
             window
                 .global::<EditorBridge>()
                 .set_asset_structure_filter(value);
-            let snapshot = host.borrow().service().snapshot();
-            sync_hierarchies_surfaces(&window, &snapshot);
-            request_viewport_frames(&asset_preview_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            context
+                .render()
+                .request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     actions.on_toggle_asset_structure_expand({
-        let host = Rc::clone(host);
-        let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
@@ -56,15 +48,16 @@ pub(super) fn wire_asset_structure_actions(
                 collapsed.push(id);
             }
             bridge.set_asset_structure_collapsed(string_model(collapsed));
-            let snapshot = host.borrow().service().snapshot();
-            sync_hierarchies_surfaces(&window, &snapshot);
-            request_viewport_frames(&asset_preview_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            context
+                .render()
+                .request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     actions.on_select_asset_structure_row({
-        let host = Rc::clone(host);
-        let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
@@ -74,7 +67,7 @@ pub(super) fn wire_asset_structure_actions(
             #[cfg(feature = "editor-package-acacia-ui")]
             let asset = bridge.get_asset_structure_selected_asset_id();
             bridge.set_asset_structure_selected_id(id.clone());
-            let snapshot = host.borrow().service().snapshot();
+            let snapshot = context.session().borrow().snapshot();
             #[cfg(feature = "editor-package-acacia-ui")]
             if snapshot
                 .assets
@@ -84,16 +77,17 @@ pub(super) fn wire_asset_structure_actions(
                 bridge.set_ui_document_selected_asset_id(asset);
                 bridge.set_ui_document_selected_element_id(id);
             }
-            sync_hierarchies_surfaces(&window, &snapshot);
-            sync_inspector_surfaces(&window, &snapshot);
-            request_viewport_frames(&asset_preview_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            context
+                .render()
+                .request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     #[cfg(feature = "editor-package-acacia-ui")]
     bridge.on_set_asset_preview_ui_mode({
-        let host = Rc::clone(host);
-        let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
+        let context = context.clone();
         let weak = window.as_weak();
         move |mode| {
             let Some(window) = weak.upgrade() else {
@@ -102,12 +96,11 @@ pub(super) fn wire_asset_structure_actions(
             let mode = mode.clamp(0, 3);
             let bridge = window.global::<EditorBridge>();
             bridge.set_asset_preview_ui_mode(mode);
-            let snapshot = host.borrow().service().snapshot();
-            sync_hierarchies_surfaces(&window, &snapshot);
-            request_viewport_frames(
-                &asset_preview_frame_requests,
-                VIEWPORT_SETTLE_FRAME_REQUESTS,
-            );
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            context
+                .render()
+                .request_asset_preview(VIEWPORT_SETTLE_FRAME_REQUESTS);
         }
     });
 }

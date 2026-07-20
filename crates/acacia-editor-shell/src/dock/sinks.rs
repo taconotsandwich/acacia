@@ -48,9 +48,9 @@ use std::rc::Rc;
 use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
 #[cfg(test)]
 use acacia_editor::asset_tree::FolderNode;
-use acacia_editor::service::EditorRefreshHint;
+use acacia_editor::session::EditorRefreshHint;
 #[cfg(test)]
-use acacia_editor::service::{EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
+use acacia_editor::session::{EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
 #[cfg(test)]
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor::state::EditorPanelSnapshot;
@@ -273,6 +273,12 @@ pub fn sync_hierarchies(window: &impl BridgeSurface, snapshot: &EditorPanelSnaps
 pub fn sync_inspector(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
     let bridge = window.editor_bridge();
     set_inspector(&bridge, snapshot);
+}
+
+pub fn sync_console(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
+    let bridge = window.editor_bridge();
+    set_log(&bridge, snapshot);
+    set_debugger(&bridge, snapshot);
 }
 
 /// Collect a Slint `[string]` model into a set of owned ids.

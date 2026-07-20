@@ -2,76 +2,95 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
 use acacia_project::manifest::ProjectManifest;
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportRenderer};
 use crate::MainWindow;
 
+use super::background_work::THUMBNAIL_RENDER_SIZE;
 use super::console::{push_console_error, push_missing_runtime_data_notice};
+use super::floating_windows::FloatingWindows;
 use super::gpu_context::EditorGpuContext;
-use super::model_thumbnails::THUMBNAIL_RENDER_SIZE;
 use super::project_paths::loaded_project_root;
+use super::render_coordinator::VisibleRenderers;
 use super::viewport_surfaces::sync_viewport_view_mode;
 
 pub(super) struct StartupRenderers {
-    pub(super) renderer: Rc<RefCell<ViewportRenderer>>,
-    pub(super) asset_preview_renderer: Rc<RefCell<ViewportRenderer>>,
-    pub(super) play_renderer: Rc<RefCell<ViewportRenderer>>,
-    /// Dedicated small (128x128) offscreen renderer that draws rendered 3D
-    /// thumbnails for imported models (C5).
-    pub(super) thumbnail_renderer: Rc<RefCell<ViewportRenderer>>,
+    visible: VisibleRenderers,
+    thumbnail_renderer: ViewportRenderer,
+}
+
+impl StartupRenderers {
+    pub(super) fn into_domains(self) -> (VisibleRenderers, ViewportRenderer) {
+        (self.visible, self.thumbnail_renderer)
+    }
 }
 
 pub(super) fn create_startup_renderers(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
     gpu_context: Option<&EditorGpuContext>,
 ) -> StartupRenderers {
-    let renderer = Rc::new(RefCell::new(create_viewport_renderer(
-        super::VIEWPORT_WIDTH,
-        super::VIEWPORT_HEIGHT,
-        gpu_context,
-    )));
-    let asset_preview_renderer = Rc::new(RefCell::new(create_viewport_renderer(
-        super::VIEWPORT_WIDTH,
-        super::VIEWPORT_HEIGHT,
-        gpu_context,
-    )));
-    let play_renderer = Rc::new(RefCell::new(create_viewport_renderer(
-        super::VIEWPORT_WIDTH,
-        super::VIEWPORT_HEIGHT,
-        gpu_context,
-    )));
-    let thumbnail_renderer = Rc::new(RefCell::new(create_viewport_renderer(
-        THUMBNAIL_RENDER_SIZE,
-        THUMBNAIL_RENDER_SIZE,
-        gpu_context,
-    )));
+    let mut renderer =
+        create_viewport_renderer(super::VIEWPORT_WIDTH, super::VIEWPORT_HEIGHT, gpu_context);
+    let mut asset_preview_renderer =
+        create_viewport_renderer(super::VIEWPORT_WIDTH, super::VIEWPORT_HEIGHT, gpu_context);
+    let mut play_renderer =
+        create_viewport_renderer(super::VIEWPORT_WIDTH, super::VIEWPORT_HEIGHT, gpu_context);
+    let mut thumbnail_renderer =
+        create_viewport_renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE, gpu_context);
 
-    if loaded_project_supports_render(host) {
-        configure_project_assets_for_renderer(window, host, &renderer, "viewport");
-        configure_project_assets_for_renderer(window, host, &play_renderer, "game view");
+    let active_tool = session.borrow().snapshot().active_tool;
+    let index = super::viewport_input::apply_active_tool(&mut renderer, &active_tool);
+    super::viewport_surfaces::sync_active_tool_surfaces(window, floating_windows, index);
+
+    if loaded_project_supports_render(session) {
         configure_project_assets_for_renderer(
             window,
-            host,
-            &asset_preview_renderer,
+            session,
+            floating_windows,
+            &mut renderer,
+            "viewport",
+        );
+        configure_project_assets_for_renderer(
+            window,
+            session,
+            floating_windows,
+            &mut play_renderer,
+            "game view",
+        );
+        configure_project_assets_for_renderer(
+            window,
+            session,
+            floating_windows,
+            &mut asset_preview_renderer,
             "asset preview",
         );
         configure_project_assets_for_renderer(
             window,
-            host,
-            &thumbnail_renderer,
+            session,
+            floating_windows,
+            &mut thumbnail_renderer,
             "model thumbnails",
         );
-        load_startup_world(window, host, &renderer, &play_renderer);
+        load_startup_world(
+            window,
+            session,
+            floating_windows,
+            &mut renderer,
+            &mut play_renderer,
+        );
     }
 
     StartupRenderers {
-        renderer,
-        asset_preview_renderer,
-        play_renderer,
+        visible: VisibleRenderers {
+            viewport: renderer,
+            asset_preview: asset_preview_renderer,
+            game_view: play_renderer,
+        },
         thumbnail_renderer,
     }
 }
@@ -90,8 +109,8 @@ fn create_viewport_renderer(
     ViewportRenderer::new(width, height)
 }
 
-fn loaded_project_supports_render(host: &Rc<RefCell<EditorHost>>) -> bool {
-    let Some(open_project_root) = loaded_project_root(host) else {
+fn loaded_project_supports_render(session: &Rc<RefCell<EditorSession>>) -> bool {
+    let Some(open_project_root) = loaded_project_root(session) else {
         return true;
     };
     let manifest = match ProjectManifest::load(&open_project_root) {
@@ -116,53 +135,53 @@ fn loaded_project_supports_render(host: &Rc<RefCell<EditorHost>>) -> bool {
 
 fn configure_project_assets_for_renderer(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    renderer: &mut ViewportRenderer,
     source: &str,
 ) {
-    let Some(open_project_root) = loaded_project_root(host) else {
+    let Some(open_project_root) = loaded_project_root(session) else {
         return;
     };
-    let mut renderer = renderer.borrow_mut();
     renderer.set_mesh_cache_dir(
         acacia_asset::project_import_cache_dir(&open_project_root).join("desktop"),
     );
     renderer.set_project_root(open_project_root.clone());
-    if let Err(err) = configure_viewport_project_assets(&mut renderer, &open_project_root) {
-        push_missing_runtime_data_notice(window, host, err, source);
+    if let Err(err) = configure_viewport_project_assets(renderer, &open_project_root) {
+        push_missing_runtime_data_notice(window, session, floating_windows, err, source);
     }
 }
 
 fn load_startup_world(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
-    play_renderer: &Rc<RefCell<ViewportRenderer>>,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    renderer: &mut ViewportRenderer,
+    play_renderer: &mut ViewportRenderer,
 ) {
-    match load_initial_world(host) {
+    match load_initial_world(session) {
         Ok(Some(world)) => {
-            let loaded_viewport_mode = {
-                let mut renderer = renderer.borrow_mut();
-                match renderer.set_world(&world) {
-                    Ok(()) => Some(renderer.view_mode()),
-                    Err(err) => {
-                        push_console_error(
-                            window,
-                            host,
-                            format!("viewport world load failed: {err}"),
-                            "viewport",
-                        );
-                        None
-                    }
+            let loaded_viewport_mode = match renderer.set_world(&world) {
+                Ok(()) => Some(renderer.view_mode()),
+                Err(err) => {
+                    push_console_error(
+                        window,
+                        session,
+                        floating_windows,
+                        format!("viewport world load failed: {err}"),
+                        "viewport",
+                    );
+                    None
                 }
             };
             if let Some(mode) = loaded_viewport_mode {
-                sync_viewport_view_mode(window, mode);
+                sync_viewport_view_mode(window, floating_windows, mode);
             }
-            if let Err(err) = play_renderer.borrow_mut().reload_runtime_world(&world) {
+            if let Err(err) = play_renderer.reload_runtime_world(&world) {
                 push_console_error(
                     window,
-                    host,
+                    session,
+                    floating_windows,
                     format!("game view world load failed: {err}"),
                     "game view",
                 );
@@ -172,7 +191,8 @@ fn load_startup_world(
         Err(err) => {
             push_console_error(
                 window,
-                host,
+                session,
+                floating_windows,
                 format!("viewport world load failed: {err}"),
                 "viewport",
             );
@@ -183,9 +203,9 @@ fn load_startup_world(
 /// Load the world to display in the viewport. Honors an
 /// `ACACIA_EDITOR_WORLD_FILE` path override (a NodeFile `.toml`, handy for
 /// dogfooding a specific node tree); otherwise serializes the editor's current
-/// world from the host.
+/// world from the session.
 pub(super) fn load_initial_world(
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
 ) -> Result<Option<NodeFile>, String> {
     if let Some(path) = std::env::var_os("ACACIA_EDITOR_WORLD_FILE") {
         let text = std::fs::read_to_string(&path)
@@ -194,7 +214,7 @@ pub(super) fn load_initial_world(
             .map_err(|err| format!("failed to parse ACACIA_EDITOR_WORLD_FILE: {err}"))?;
         return Ok(Some(world));
     }
-    match host.borrow().service().to_node_file() {
+    match session.borrow().to_node_file() {
         Ok(world) => Ok(Some(world)),
         Err(err) => Err(format!("could not serialize the editor world: {err}")),
     }
@@ -249,20 +269,6 @@ pub(super) fn viewport_content_ready(stats: &ViewportDebugStats) -> bool {
     !expects_2d_content
         || stats.prepared_viewable_atlases > 0
         || stats.prepared_tile_viewable_atlases > 0
-}
-
-pub(super) fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
-    if stats.asset_loading > 0 {
-        return true;
-    }
-    if stats.asset_failed > 0 || stats.asset_missing > 0 {
-        return false;
-    }
-
-    let expects_2d_content = stats.asset_preload_sprites > 0 || stats.asset_preload_tilesets > 0;
-    expects_2d_content
-        && stats.prepared_viewable_atlases == 0
-        && stats.prepared_tile_viewable_atlases == 0
 }
 
 /// Non-blank flag + mean luminance (0..=1) of a tightly packed RGBA8 buffer, used

@@ -2,8 +2,8 @@
 //!
 //! A dedicated fourth [`ViewportRenderer`] (its own 128x128 wgpu device) renders
 //! each imported model into a small image that replaces the flat Mesh/Model
-//! placeholder in the asset grid. The pipeline is driven off the viewport timer,
-//! one model at a time:
+//! placeholder in the asset grid. The background-work coordinator drives the
+//! pipeline one model at a time:
 //!
 //! 1. `renderable_thumbnail_targets` selects the top-level Mesh/Model rows the
 //!    user sees that carry a `<source>#node.acacia` sibling (real materials). A
@@ -27,20 +27,18 @@ use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorRefreshHint;
+use acacia_editor::session::EditorRefreshHint;
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::AssetEntry;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
+use crate::thumbnails::ThumbnailCache;
 use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
-use super::surface_sync::sync_hints_surfaces;
-use super::viewport_preview::thumbnail_preview_world;
-use super::THUMBS;
-
-/// The dedicated thumbnail renderer's square edge, in pixels (its own device).
-pub(super) const THUMBNAIL_RENDER_SIZE: u32 = 128;
+use super::super::floating_windows::FloatingWindows;
+use super::super::surface_sync::sync_hints_surfaces;
+use super::super::viewport_preview::thumbnail_preview_world;
 
 /// Completed Game View frames to settle before capturing, so the model's GPU
 /// mesh/material uploads are present in the captured frame regardless of any
@@ -48,7 +46,7 @@ pub(super) const THUMBNAIL_RENDER_SIZE: u32 = 128;
 const THUMBNAIL_SETTLE_FRAMES: u8 = 3;
 
 /// Minimum wait between idle rescans of the asset set for newly renderable
-/// models, so an otherwise-idle editor does not snapshot the service every tick.
+/// models, so an otherwise-idle editor does not snapshot the session every tick.
 const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 type ThumbnailKey = (String, String);
@@ -184,11 +182,12 @@ impl ThumbnailQueue {
 /// unavailable (`gpu_ready() == false`).
 pub(super) fn drive_thumbnail_surface(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
+    session: &Rc<RefCell<EditorSession>>,
+    renderer: &mut ViewportRenderer,
     queue: &mut ThumbnailQueue,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
 ) {
-    let mut renderer = renderer.borrow_mut();
     if !renderer.gpu_ready() {
         // Graceful degradation: no fourth device, so keep the placeholders.
         return;
@@ -214,7 +213,9 @@ pub(super) fn drive_thumbnail_surface(
                         width,
                         height,
                         window,
-                        host,
+                        session,
+                        floating_windows,
+                        thumbnails,
                     );
                 } else {
                     // Kick the next settle frame (readback is now clear).
@@ -240,19 +241,17 @@ pub(super) fn drive_thumbnail_surface(
             return;
         }
         queue.last_rescan = Some(now);
-        let snapshot = host.borrow().service().snapshot();
+        let snapshot = session.borrow().snapshot();
         let targets = renderable_thumbnail_targets(&snapshot.assets);
-        THUMBS.with(|thumbs| {
-            let live = queue.enqueue_missing(&targets, |key| thumbs.has_render(&key.0, &key.1));
-            thumbs.retain_renders(&live);
-        });
+        let live = queue.enqueue_missing(&targets, |key| thumbnails.has_render(&key.0, &key.1));
+        thumbnails.retain_renders(&live);
     }
 
     let Some(target) = queue.pending.pop_front() else {
         return;
     };
     start_capture(
-        &mut renderer,
+        renderer,
         &mut queue.queued,
         &mut queue.failed,
         &mut queue.in_flight,
@@ -324,7 +323,9 @@ fn finish_capture(
     width: u32,
     height: u32,
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
 ) {
     let key = in_flight.target.key();
     queued.remove(&key);
@@ -334,8 +335,8 @@ fn finish_capture(
         .and_then(|bytes| rgba_to_image(bytes, width, height));
     match image {
         Some(image) => {
-            THUMBS.with(|thumbs| thumbs.insert_render(&key.0, &key.1, image));
-            refresh_asset_browser(window, host);
+            thumbnails.insert_render(&key.0, &key.1, image);
+            refresh_asset_browser(window, session, floating_windows, thumbnails);
         }
         None => {
             failed.insert(key);
@@ -352,10 +353,22 @@ fn rgba_to_image(bytes: &[u8], width: u32, height: u32) -> Option<Image> {
 }
 
 /// Rebuild the asset browser rows so a freshly cached render replaces its
-/// placeholder. The `Assets` hint re-reads `THUMBS` while building each row.
-fn refresh_asset_browser(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let snapshot = host.borrow().service().snapshot();
-    sync_hints_surfaces(window, &snapshot, &[EditorRefreshHint::Assets]);
+/// placeholder. The `Assets` hint re-reads the owned thumbnail cache while
+/// building each row.
+fn refresh_asset_browser(
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
+) {
+    let snapshot = session.borrow().snapshot();
+    sync_hints_surfaces(
+        window,
+        &snapshot,
+        &[EditorRefreshHint::Assets],
+        floating_windows,
+        thumbnails,
+    );
 }
 
 #[cfg(test)]

@@ -141,7 +141,7 @@ export component FieldValueEditors inherits Rectangle {
     // row's value-widget edges. `field-key` arrives as "field[i]"; the wire
     // strips the suffix to recover the bare array path. Move-up is disabled (and
     // no-op-guarded in the wire) at index 0; move-down on the last element is
-    // rejected by the service (the row count is not known here).
+    // rejected by the session (the row count is not known here).
     if root.array-element-row: Rectangle {
         x: root.structure-strip-x;
         y: root.control-y;

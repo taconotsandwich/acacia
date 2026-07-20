@@ -5,10 +5,9 @@
 // the Rust-side `push_toast` (see app/toast.rs) to enqueue one; the live queue
 // is mirrored onto `EditorBridge.toast-rows` and each chip fires
 // `dismiss-toast` on click (the auto-dismiss timer calls the same removal
-// path). v1 is MainWindow-scoped only: `FloatingPanelWindow` does not mount
-// this layer, so a toast fired while its triggering panel is floated is not
-// shown there -- a named follow-up, not a silent drop (the queue still holds
-// it and the next MainWindow paint shows it).
+// path). `FloatingPanelWindow` does not mount this layer, so a toast fired while
+// its triggering panel is floated appears on MainWindow (the queue still holds
+// it until the next MainWindow paint).
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";

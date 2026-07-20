@@ -1,23 +1,20 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandStatus;
+use acacia_editor::session::EditorCommandStatus;
 use slint::{CloseRequestResponse, ComponentHandle};
 
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
 use super::surface_sync::set_text_input_focused_surfaces;
-use super::toast::{push_toast, ToastKind};
+use super::toast::ToastKind;
 use super::world_lifecycle::world_is_dirty;
+use super::ActionContext;
 
 /// Shared unsaved-changes guard for both the OS close button and File > Exit.
 /// A clean world proceeds immediately; a dirty one raises a Yes/No/Cancel
 /// prompt: Yes saves (and keeps the window open if the save fails, so a failed
 /// save never silently discards edits), No discards, Cancel stays.
-fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseRequestResponse {
-    if !world_is_dirty(host) {
+fn confirm_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestResponse {
+    if !world_is_dirty(context) {
         return CloseRequestResponse::HideWindow;
     }
     match rfd::MessageDialog::new()
@@ -28,13 +25,16 @@ fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseReq
         .show()
     {
         rfd::MessageDialogResult::Yes => {
-            let result = run_command(host, window, |service| service.save_world());
+            let result = run_command(context, window, |session| session.save_world());
             if result.status == EditorCommandStatus::Failed {
                 // Save failed (error already on the console); keep the
                 // window open so the user does not lose their edits.
                 CloseRequestResponse::KeepWindowShown
             } else {
-                push_toast(window, ToastKind::Info, "World saved");
+                context
+                    .ui()
+                    .toasts()
+                    .push(window, ToastKind::Info, "World saved");
                 CloseRequestResponse::HideWindow
             }
         }
@@ -43,7 +43,15 @@ fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseReq
     }
 }
 
-pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+fn prepare_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestResponse {
+    let response = confirm_quit(context, window);
+    if response == CloseRequestResponse::HideWindow {
+        context.ui().floating_windows().hide_all_windows();
+    }
+    response
+}
+
+pub(super) fn wire_shell_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<EditorBridge>();
     let actions = window.global::<crate::EditorActions>();
 
@@ -51,44 +59,44 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // hook -- the floating panels keep their own handler that re-docks instead
     // of closing. Shares `confirm_quit` with File > Exit below.
     window.window().on_close_requested({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return CloseRequestResponse::HideWindow;
             };
-            confirm_quit(&host, &window)
+            prepare_quit(&context, &window)
         }
     });
 
     // File > Exit: the menu-driven equivalent of the OS close button. The
     // native close-requested hook only fires from an OS window-manager
     // gesture, so a menu item needs its own path to the same guard; hiding the
-    // main window then ends the process (the shell is single-window).
+    // main window and its owned floating panels then ends the process.
     actions.on_file_exit({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if confirm_quit(&host, &window) == CloseRequestResponse::HideWindow {
+            if prepare_quit(&context, &window) == CloseRequestResponse::HideWindow {
                 let _ = window.window().hide();
             }
         }
     });
 
     // Escape shortcut: drop the active node selection. `clear_selection` empties
-    // the service-authoritative multi-selection set as well, so the cleared
+    // the session-authoritative multi-selection set as well, so the cleared
     // hierarchy highlight shows on the next snapshot without any bridge mirror.
     actions.on_clear_selection({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&host, &window, |service| service.clear_selection());
+            run_command(&context, &window, |session| session.clear_selection());
         }
     });
 
@@ -124,10 +132,11 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // every floating panel window, not just the emitting one. Floating windows
     // forward their `set-text-focus` here, so this is the single fan-out point.
     bridge.on_set_text_focus({
+        let context = context.clone();
         let weak = window.as_weak();
         move |focused| {
             if let Some(window) = weak.upgrade() {
-                set_text_input_focused_surfaces(&window, focused);
+                set_text_input_focused_surfaces(&window, context.ui().floating_windows(), focused);
             }
         }
     });

@@ -1,7 +1,3 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use acacia_editor::state::DropPosition;
 use slint::{ComponentHandle, Model, SharedString};
 
@@ -12,20 +8,21 @@ use super::super::model_helpers::{id_vec, string_model};
 use super::super::selection_helpers::{active_after_selection, compute_selection};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
+use super::super::ActionContext;
 
-pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &ActionContext) {
     let actions = window.global::<crate::EditorActions>();
 
     actions.on_select_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            set_viewport_context_kind_surfaces(&window, "world");
+            set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let id = id.to_string();
-            run_command(&host, &window, move |service| service.select_node(&id));
+            run_command(&context, &window, move |session| session.select_node(&id));
         }
     });
 
@@ -38,40 +35,40 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
     // Reparent, the inspector) points at the row actually clicked. If it is not a
     // member, replace the selection with that one row (today's plain select).
     actions.on_select_node_for_context({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            set_viewport_context_kind_surfaces(&window, "world");
+            set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let id = id.to_string();
-            let selected = host.borrow().service().snapshot().selected_node_ids;
+            let selected = context.session().borrow().snapshot().selected_node_ids;
             if selected.iter().any(|node_id| node_id == &id) {
                 let mut ordered = vec![id.clone()];
                 ordered.extend(selected.into_iter().filter(|node_id| node_id != &id));
-                run_command(&host, &window, move |service| {
-                    service.select_nodes(&ordered)
+                run_command(&context, &window, move |session| {
+                    session.select_nodes(&ordered)
                 });
             } else {
-                run_command(&host, &window, move |service| service.select_node(&id));
+                run_command(&context, &window, move |session| session.select_node(&id));
             }
         }
     });
 
     actions.on_select_node_at({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id, additive, range| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let bridge = window.global::<EditorBridge>();
-            set_viewport_context_kind_surfaces(&window, "world");
+            set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let id = id.to_string();
-            // The multi-selection set is service-authoritative; read the base set
+            // The multi-selection set is session-authoritative; read the base set
             // from the same snapshot that carries the active node.
-            let base = host.borrow().service().snapshot().selected_node_ids;
+            let base = context.session().borrow().snapshot().selected_node_ids;
             let visible = bridge
                 .get_world_hierarchy_rows()
                 .iter()
@@ -85,20 +82,20 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
             let next_active = active_after_selection(&next, &id);
             let mut ordered = vec![next_active.clone()];
             ordered.extend(next.into_iter().filter(|node_id| node_id != &next_active));
-            run_command(&host, &window, move |service| {
-                service.select_nodes(&ordered)
+            run_command(&context, &window, move |session| {
+                session.select_nodes(&ordered)
             });
         }
     });
 
     actions.on_toggle_expand({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            set_viewport_context_kind_surfaces(&window, "world");
+            set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let bridge = window.global::<EditorBridge>();
             let id = id.to_string();
             let mut collapsed = id_vec(&bridge.get_world_hierarchy_collapsed());
@@ -108,13 +105,13 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
                 collapsed.push(id);
             }
             bridge.set_world_hierarchy_collapsed(string_model(collapsed));
-            let snapshot = host.borrow().service().snapshot();
-            sync_hierarchies_surfaces(&window, &snapshot);
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }
     });
 
     actions.on_drop_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |source_id, target_index, zone| {
             let Some(window) = weak.upgrade() else {
@@ -135,14 +132,14 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
                 2 => DropPosition::After,
                 _ => DropPosition::Inside,
             };
-            run_command(&host, &window, move |service| {
-                service.move_node(&source_id, &target_id, position)
+            run_command(&context, &window, move |session| {
+                session.move_node(&source_id, &target_id, position)
             });
         }
     });
 
     actions.on_world_hierarchy_filter_changed({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
@@ -151,9 +148,9 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
             window
                 .global::<EditorBridge>()
                 .set_world_hierarchy_filter(value);
-            set_viewport_context_kind_surfaces(&window, "world");
-            let snapshot = host.borrow().service().snapshot();
-            sync_hierarchies_surfaces(&window, &snapshot);
+            set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
+            let snapshot = context.session().borrow().snapshot();
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }
     });
 }

@@ -72,7 +72,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
         assert!(menu.contains(call), "{title} must call `{call}`");
     }
     // Element operations act on the right-clicked (now selected) element and
-    // dispatch through the service via their own bridge callbacks.
+    // dispatch through the session via their own bridge callbacks.
     for (title, call) in [
         ("Rename", "EditorBridge.renaming-ui-element-id ="),
         ("Duplicate", "EditorActions.duplicate-ui-element("),

@@ -3,15 +3,17 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use acacia_editor::{host::EditorHost, state::EditorPanelSnapshot};
+use acacia_editor::{session::EditorSession, state::EditorPanelSnapshot};
 use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
+use crate::thumbnails::ThumbnailCache;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{thumbnails, EditorBridge, MainWindow};
 
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+use super::floating_windows::FloatingWindows;
 use super::managed_declarations::managed_window_panels;
 use super::smoke_checks::{smoke_assert_dock_float_round_trip, smoke_assert_inspector_paths};
 use super::viewport_startup::{
@@ -21,10 +23,12 @@ use super::viewport_startup::{
 
 pub(super) fn run_smoke_mode(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     project_root: &Rc<PathBuf>,
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     snapshot: &EditorPanelSnapshot,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Smoke mode: prove the snapshot-to-panel wiring and the engine render
     // path end-to-end without opening a window.
@@ -72,7 +76,7 @@ pub(super) fn run_smoke_mode(
         mounted = dock.is_viewport_mounted(),
     );
     smoke_assert_dock_float_round_trip(&mut dock, &window)?;
-    smoke_assert_inspector_paths(&host, &window)?;
+    smoke_assert_inspector_paths(session, window, floating_windows, thumbnails)?;
 
     let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
     renderer
@@ -84,7 +88,7 @@ pub(super) fn run_smoke_mode(
             format!("acacia-editor-shell smoke: {err}"),
         )
     })?;
-    let Some(world) = load_initial_world(&host).map_err(|err| {
+    let Some(world) = load_initial_world(&session).map_err(|err| {
         std::io::Error::new(
             std::io::ErrorKind::Other,
             format!("acacia-editor-shell smoke: {err}"),

@@ -1,42 +1,38 @@
-use std::cell::RefCell;
 #[cfg(test)]
 use std::path::Path;
-use std::rc::Rc;
 
-use acacia_console::{ConsoleTracingLayer, LogCollector};
-use acacia_editor::project::BuildCancelHandle;
-use acacia_editor::service::EditorJobId;
 #[cfg(test)]
-use acacia_editor::service::{EditorCommandResult, EditorService};
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
-use slint::ComponentHandle;
 #[cfg(test)]
-use slint::Model;
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::EnvFilter;
+use slint::{ComponentHandle, Model};
 
+#[cfg(test)]
 use crate::dock::bind::DockState;
+#[cfg(test)]
 use crate::*;
-use acacia_editor_runtime::RuntimePlayBackend;
 
+mod action_context;
 mod action_registry;
 #[cfg(feature = "editor-package-acacia-animation")]
 mod animation_actions;
 mod app_state;
+mod application;
 mod asset_actions;
 mod asset_create_actions;
+#[cfg(feature = "editor-package-acacia-ui")]
+mod asset_preview_input;
 mod asset_structure_actions;
-mod bootstrap;
+mod background_work;
 mod build_actions;
-mod build_jobs;
 mod command_helpers;
 mod console;
 mod console_actions;
 mod dock_actions;
 mod dock_floating;
 mod floating_forwarders;
+mod floating_windows;
 mod game_view;
 mod game_view_input;
 mod gpu_context;
@@ -44,7 +40,6 @@ mod gpu_context;
 mod graph_actions;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_surface;
-mod import_watcher;
 mod inspector_actions;
 mod inspector_component_actions;
 mod inspector_helpers;
@@ -56,14 +51,12 @@ mod inspector_ui_actions;
 mod live_capture;
 mod live_control;
 mod live_editor_control;
+mod live_endpoint;
 mod live_game_view_control;
 mod live_response;
-mod live_route;
-mod live_server;
 mod live_timeline_control;
 mod managed_declarations;
 mod model_helpers;
-mod model_thumbnails;
 mod play_actions;
 mod play_runtime;
 mod play_session;
@@ -72,24 +65,26 @@ mod project_actions;
 mod project_capabilities;
 mod project_paths;
 mod project_settings;
+mod project_window;
 mod recent_projects;
 mod refresh;
+mod render_coordinator;
 mod render_timer;
-mod render_timer_surfaces;
 mod script_build;
 mod selection_helpers;
-mod shared_state;
 mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;
-mod startup_context;
 mod startup_host;
 mod startup_packages;
+mod surface_projection;
 mod surface_sync;
 mod template_presets;
 #[cfg(feature = "editor-package-acacia-timeline")]
 mod timeline_actions;
 mod toast;
+mod ui_resources;
+mod viewport_context;
 mod viewport_input;
 mod viewport_play_input;
 mod viewport_preview;
@@ -101,17 +96,14 @@ mod window_lifecycle;
 mod world_actions;
 mod world_lifecycle;
 
-use self::action_registry::wire_actions;
+use self::action_context::ActionContext;
 use self::app_state::*;
-use self::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
+use self::application::EditorApplication;
 #[cfg(test)]
 use self::command_helpers::note_settings_apply_on_next_play;
 #[cfg(test)]
 use self::command_helpers::parse_labels;
 use self::console::{push_console_entry_synced, push_console_error};
-use self::dock_actions::wire_dock;
-use self::dock_floating::restore_floating_panels;
-use self::game_view::seed_game_view_profiles;
 #[cfg(test)]
 use self::game_view::{
     game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,
@@ -121,15 +113,13 @@ use self::game_view::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 #[cfg(test)]
-use self::live_response::encode_png;
+use self::live_control::{resolve_control_route, ControlRoute};
 #[cfg(test)]
-use self::live_route::{parse_live_route, LiveRoute, LiveSurface, PlayAction};
-use self::managed_declarations::managed_window_panels;
+use self::live_response::encode_png;
 #[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 #[cfg(test)]
 use self::play_session::play_can_step_one_state;
-use self::play_session::PlaySessionState;
 #[cfg(test)]
 use self::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
 #[cfg(test)]
@@ -139,10 +129,6 @@ use self::project_capabilities::{
     render_authoring_capabilities_for_project, sync_build_targets_for_project,
     EditorPackageCapabilities,
 };
-use self::project_capabilities::{
-    panel_availability_for_project, sync_package_capabilities_for_project,
-};
-use self::project_paths::loaded_project_root;
 #[cfg(test)]
 use self::project_paths::{node_asset_stem, unique_asset_stem};
 #[cfg(test)]
@@ -152,29 +138,24 @@ use self::project_paths::{
 };
 #[cfg(test)]
 use self::project_settings::project_settings_categories;
-use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
-use self::shared_state::{editor_surface_should_render, request_viewport_frames, REFLECT, THUMBS};
-use self::startup_context::create_startup_context;
+use self::render_coordinator::RenderCoordinator;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
-use self::template_presets::seed_new_project_template_presets;
 #[cfg(test)]
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
 #[cfg(test)]
 use self::toast::{append_toast, remove_toast, ToastKind};
-use self::viewport_input::{wire_viewport_input, ViewportInput};
 #[cfg(test)]
 use self::viewport_play_input::{play_key_name, play_text_input};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use self::viewport_preview::ui_document_preview_world;
-use self::viewport_preview::ViewportPreviewKey;
-use self::viewport_startup::{create_startup_renderers, summarize};
-use self::viewport_surfaces::sync_viewport_context_from_dock;
-use self::window_lifecycle::request_startup_maximize;
+use self::viewport_startup::summarize;
+#[cfg(test)]
+use acacia_editor_protocol::routes::{LiveArguments, PlayAction, TimelineScrubAction};
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    bootstrap::run()
+    EditorApplication::new()?.run()
 }
 
 #[cfg(test)]

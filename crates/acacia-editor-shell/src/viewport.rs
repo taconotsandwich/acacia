@@ -90,7 +90,7 @@ use acacia_core::Entity;
 #[cfg(test)]
 use acacia_ecs::LocalTransform2D;
 #[cfg(test)]
-use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
+use acacia_editor::play::PlayUiCanvasSnapshot;
 #[cfg(test)]
 use acacia_gizmos::GizmoAxis;
 use acacia_gizmos::GizmoTool;

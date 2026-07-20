@@ -17,8 +17,17 @@ required-features = [
     "editor-package-acacia-ui",
 ]
 
+[[test]]
+name = "normal_close"
+path = "tests/normal_close.rs"
+required-features = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-render",
+]
+
 [dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
@@ -89,7 +98,9 @@ objc2-app-kit = { version = "=0.3.2", features = ["NSScreen", "NSWindow", "NSVie
 raw-window-handle = "=0.6.2"
 
 [dev-dependencies]
+acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 bincode = { workspace = true }
+syn = { version = "=2.0.118", features = ["full", "parsing", "visit"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 

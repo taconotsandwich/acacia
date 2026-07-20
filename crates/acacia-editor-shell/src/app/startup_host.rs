@@ -1,28 +1,28 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorService;
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
 
 use super::project_settings::project_settings_categories;
 
-pub(super) fn build_startup_host(
+pub(super) fn build_startup_editor(
     project_root: &Path,
     strict: bool,
-) -> Result<EditorHost, Box<dyn std::error::Error>> {
-    match build_host(project_root) {
-        Ok(host) => Ok(host),
+) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+    match build_editor(project_root) {
+        Ok(editor) => Ok(editor),
         Err(err) if strict => Err(err),
         Err(err) => {
-            let mut host = EditorHost::with_service(EditorService::new());
-            host.set_component_manifest_resolver(resolve_component_manifest_for_project);
-            host.set_component_manifest(build_builtin_manifest());
-            host.service_mut().push_console_entry(ConsoleEntry::error(
+            let mut session = EditorSession::new();
+            session.set_component_manifest_resolver(resolve_component_manifest_for_project);
+            session.set_component_manifest(build_builtin_manifest());
+            session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {err}"),
                 "project",
             ));
-            Ok(host)
+            Ok((EditorHost::new(), session))
         }
     }
 }
@@ -31,8 +31,10 @@ pub(super) fn build_startup_host(
 /// component manifest is injected after construction so the inspector renders
 /// typed component rows, and it is re-applied by the host across project
 /// open/create. Opening is read-only display; the world is never saved.
-fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Error>> {
-    let (service, _info) = EditorService::open_project(project_root).map_err(|err| {
+fn build_editor(
+    project_root: &Path,
+) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+    let (session, _info) = EditorSession::open_project(project_root).map_err(|err| {
         std::io::Error::new(
             std::io::ErrorKind::Other,
             format!(
@@ -41,11 +43,10 @@ fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Err
             ),
         )
     })?;
-    let service = service.with_settings_categories(project_settings_categories());
-    let mut host = EditorHost::with_service(service);
-    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
-    host.set_component_manifest(resolve_component_manifest_for_project(project_root)?);
-    Ok(host)
+    let mut session = session.with_settings_categories(project_settings_categories());
+    session.set_component_manifest_resolver(resolve_component_manifest_for_project);
+    session.set_component_manifest(resolve_component_manifest_for_project(project_root)?);
+    Ok((EditorHost::new(), session))
 }
 
 fn resolve_component_manifest_for_project(

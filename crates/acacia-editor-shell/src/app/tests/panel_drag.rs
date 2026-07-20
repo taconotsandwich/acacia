@@ -8,11 +8,11 @@ use super::floating_wiring::forwarder_block;
 /// so dragging a tab in a floating window would be inert.
 #[test]
 fn panel_drag_state_is_synced_to_floating_windows() {
-    let surface_sync_src = include_str!("../surface_sync.rs");
-    let start = surface_sync_src
+    let projection_src = include_str!("../surface_projection.rs");
+    let start = projection_src
         .find("fn copy_bridge_view_state")
         .expect("copy_bridge_view_state must exist");
-    let body = &surface_sync_src[start..];
+    let body = &projection_src[start..];
     // Every other function in this file is `pub(super) fn` (not bare `fn`), so
     // that is the real next-declaration marker; a plain `\nfn ` search never
     // matches and silently falls through to end-of-file, letting later
@@ -20,8 +20,8 @@ fn panel_drag_state_is_synced_to_floating_windows() {
     let end = body
         .find("\npub(super) fn ")
         .map(|n| start + n)
-        .unwrap_or(surface_sync_src.len());
-    let body = &surface_sync_src[start..end];
+        .unwrap_or(projection_src.len());
+    let body = &projection_src[start..end];
     for setter in [
         "set_panel_drag_active(source.get_panel_drag_active())",
         "set_panel_drag_panel_id(source.get_panel_drag_panel_id())",

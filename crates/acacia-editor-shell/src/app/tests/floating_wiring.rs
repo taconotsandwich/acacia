@@ -1,4 +1,5 @@
 use super::assets_and_builds::item_has_presence_condition;
+use super::source_contract::{count_sequence, production_tokens};
 
 /// Pull the `kebab-case` callback names a Slint MenuBar block fires through one
 /// global. Property writes (for example `renaming-node-id = …`) are skipped.
@@ -49,18 +50,61 @@ fn floating_panel_lifecycle_is_split_from_dock_callbacks() {
     let app_src = include_str!("../../app.rs");
     let dock_actions_src = include_str!("../dock_actions.rs");
     let dock_floating_src = include_str!("../dock_floating.rs");
+    let floating_windows_src = include_str!("../floating_windows.rs");
+    let toast_src = include_str!("../toast.rs");
+    let ui_resources_src = include_str!("../ui_resources.rs");
+    let action_context_src = include_str!("../action_context.rs");
 
     assert!(
-        app_src.contains("mod dock_floating;"),
-        "floating panel lifecycle must have a focused app module"
+        app_src.contains("mod dock_floating;")
+            && app_src.contains("mod floating_windows;")
+            && app_src.contains("mod ui_resources;"),
+        "floating registry, construction, and cohesive UI ownership must be split"
     );
     for token in [
-        "FLOATING_WINDOWS",
-        "for_each_floating_window",
-        "find_floating_window_map",
-        "restore_floating_panels",
-        "show_floating_panel_inner",
-        "order_window_front",
+        "pub(super) struct FloatingWindows {",
+        "pub(super) fn for_each(",
+        "pub(super) fn find_map",
+        "fn weak_snapshot(&self) -> Vec<slint::Weak<FloatingPanelWindow>>",
+        "pending_drop: Rc<RefCell<Vec<PendingFloatingDrop>>>",
+        "Rc::downgrade(&self.pending_drop)",
+        ".position(|pending| pending.id == id)",
+        ".map(|index| pending_drop.swap_remove(index))",
+        "drop(removed)",
+        "std::mem::take(&mut *self.pending_drop.borrow_mut())",
+    ] {
+        assert!(
+            floating_windows_src.contains(token),
+            "floating_windows must own registry lifetime token `{token}`"
+        );
+        assert!(
+            !dock_actions_src.contains(token) && !dock_floating_src.contains(token),
+            "floating registry token `{token}` must not leak into callers"
+        );
+    }
+    let floating_tokens = production_tokens(floating_windows_src);
+    assert_eq!(
+        count_sequence(&floating_tokens, &["self", ".", "weak_snapshot", "(", ")"]),
+        2,
+        "for_each and find_map must both traverse a completed weak snapshot"
+    );
+    assert_eq!(
+        count_sequence(
+            &floating_tokens,
+            &["self", ".", "windows", ".", "borrow", "(", ")"]
+        ),
+        1,
+        "only weak_snapshot may immutably borrow the live registry"
+    );
+    assert_eq!(
+        count_sequence(&floating_tokens, &["as_weak", "(", ")"]),
+        1,
+        "weak_snapshot must release the registry borrow before caller callbacks"
+    );
+    for token in [
+        "pub(super) fn restore_panels(",
+        "fn show_panel_inner(",
+        "fn order_window_front(",
     ] {
         assert!(
             dock_floating_src.contains(token),
@@ -71,6 +115,100 @@ fn floating_panel_lifecycle_is_split_from_dock_callbacks() {
             "dock action callbacks must not own floating lifecycle token `{token}`"
         );
     }
+    assert!(
+        !floating_windows_src.contains("console::")
+            && !floating_windows_src.contains("surface_sync::")
+            && !dock_floating_src.contains("console::")
+            && !dock_floating_src.contains("surface_sync::")
+            && !dock_floating_src.contains("dock_actions::"),
+        "the floating registry and constructor must not depend back on consumers"
+    );
+    for field in ["floating_windows: FloatingWindows,", "toasts: ToastQueue,"] {
+        assert!(
+            ui_resources_src.contains(field),
+            "UiResources must exclusively retain `{field}`"
+        );
+    }
+    assert!(
+        ui_resources_src.contains("floating_windows: FloatingWindows::new(),")
+            && ui_resources_src.contains("toasts: ToastQueue::new(),")
+            && action_context_src.contains("ui: UiResources,")
+            && action_context_src.contains("fn ui(&self) -> &UiResources"),
+        "ActionContext must expose one preconstructed UiResources owner"
+    );
+    for (name, source) in [
+        ("dock_floating.rs", dock_floating_src),
+        ("floating_windows.rs", floating_windows_src),
+        ("toast.rs", toast_src),
+        ("ui_resources.rs", ui_resources_src),
+    ] {
+        assert!(
+            !source.contains("thread_local!"),
+            "{name} must not retain an ambient thread-local UI registry"
+        );
+    }
+    assert!(
+        !dock_floating_src.contains("FLOATING_WINDOWS")
+            && !toast_src.contains("TOASTS")
+            && !toast_src.contains("NEXT_TOAST_ID"),
+        "the UiResources cutover must not retain legacy floating/toast registries"
+    );
+}
+
+#[test]
+fn failed_floating_construction_rolls_back_at_each_caller() {
+    let dock_actions = include_str!("../dock_actions.rs");
+    let dock_floating = include_str!("../dock_floating.rs");
+    let helper = &dock_actions[dock_actions
+        .find("pub(super) fn rollback_failed_float(")
+        .expect("failed-float rollback owner")..];
+    let redock = helper
+        .find("state.dock_floating_panel(panel)")
+        .expect("failed-float rollback must redock");
+    let report = helper
+        .find("push_console_error(")
+        .expect("failed-float rollback must report");
+    assert!(
+        redock < report,
+        "rollback must restore DockState before reporting"
+    );
+
+    let callers = [
+        (
+            "application startup restore",
+            include_str!("../application.rs"),
+            "for (panel, error) in floating_restore_errors {",
+        ),
+        (
+            "panel toggle",
+            include_str!("../dock_actions/panels.rs"),
+            "if let Err(error) = context.ui().floating_windows().show_panel(",
+        ),
+        (
+            "panel drag",
+            include_str!("../dock_actions/drag.rs"),
+            "if let Err(error) = context.ui().floating_windows().show_panel(",
+        ),
+    ];
+    for (caller, source, error_branch) in callers {
+        let branch = source
+            .find(error_branch)
+            .unwrap_or_else(|| panic!("missing {caller} error branch"));
+        let rollback = source
+            .find("rollback_failed_float(")
+            .unwrap_or_else(|| panic!("missing {caller} rollback"));
+        assert!(branch < rollback, "{caller} must rollback its failed float");
+        assert_eq!(
+            source.matches("rollback_failed_float(").count(),
+            1,
+            "{caller} must have one failed-float rollback"
+        );
+    }
+    assert!(
+        !dock_floating.contains("rollback_failed_float")
+            && !dock_floating.contains("push_console_error"),
+        "the floating constructor must return errors without depending on callers"
+    );
 }
 
 /// Every callback the floating window's MenuBar fires must have a matching

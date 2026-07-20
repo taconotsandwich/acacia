@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_editor::asset_tree::{asset_parent_folder, immediate_child_folder};
-use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::AssetEntry;
 
 /// Resolve the currently selected asset into its project-relative path and the
@@ -12,10 +12,10 @@ use acacia_editor::state::AssetEntry;
 /// relative path is kept for the console message; the absolute path is what the
 /// OS integration (`opener`) is handed.
 pub(super) fn selected_asset_paths(
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     project_root: &Path,
 ) -> Option<(String, PathBuf)> {
-    let snapshot = host.borrow().service().snapshot();
+    let snapshot = session.borrow().snapshot();
     let relative = snapshot
         .assets
         .iter()
@@ -43,21 +43,6 @@ pub(super) fn project_path_matches_current(candidate: &Path, current: &Path) -> 
     }
 }
 
-/// Launch a second editor process pointed at `project_root` via the
-/// `ACACIA_EDITOR_PROJECT` env var, leaving the current window open (VS Code-style
-/// open-in-new-window). The shell is structurally single-project -- the project
-/// root is frozen into the action closures, viewport cache dirs, and dock layout
-/// at startup -- so switching projects spawns a fresh process rather than
-/// reloading this one. On a macOS app-bundle run `current_exe` resolves inside
-/// the `.app`; spawning that bare binary is fine (it is what dev runs do).
-pub(super) fn spawn_editor_for_project(project_root: &Path) -> std::io::Result<()> {
-    let exe = std::env::current_exe()?;
-    std::process::Command::new(exe)
-        .env("ACACIA_EDITOR_PROJECT", project_root)
-        .spawn()
-        .map(|_child| ())
-}
-
 /// Default the New Project dialog's location field to the folder containing the
 /// current project, so a freshly created project lands as a sibling of the open
 /// one. Falls back to the project root itself when it has no parent (e.g. a
@@ -73,7 +58,7 @@ pub(super) fn default_new_project_location(project_root: &Path) -> PathBuf {
 
 /// Pick a collision-free asset stem under the fixed target `folder` (the
 /// prefix-less stored form, e.g. `"materials"`). The "Create" menu calls
-/// `service.create_*` with a default name, and none of those methods uniquify --
+/// `session.create_*` with a default name, and none of those methods uniquify --
 /// a name clash returns `AssetPathExists`. This scans the registered `assets`
 /// for immediate children of `folder` and returns the first of `base`, `base2`,
 /// `base3`, ... whose stem is unused. Comparison is case-insensitive so the
@@ -163,7 +148,7 @@ pub(super) fn project_relative_path(project_root: &Path, picked: &Path) -> Optio
 
 /// Resolve the project-relative argument for "Open World" from a file the user
 /// picked. Unlike asset import (which falls back to the absolute path so the
-/// service can reject it with a console error), opening a world rejects an
+/// session can reject it with a console error), opening a world rejects an
 /// outside-project pick up front and returns the message the console shows, so
 /// the picked path never reaches `open_world` as an un-canonicalizable absolute.
 pub(super) fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, String> {
@@ -190,7 +175,7 @@ pub(super) fn save_world_as_filename_seed(document_path: Option<&str>) -> String
         .unwrap_or_else(|| "untitled.acacia".to_string())
 }
 
-pub(super) fn loaded_project_root(host: &Rc<RefCell<EditorHost>>) -> Option<PathBuf> {
-    let path = host.borrow().service().project_path().to_string();
+pub(super) fn loaded_project_root(session: &Rc<RefCell<EditorSession>>) -> Option<PathBuf> {
+    let path = session.borrow().project_path().to_string();
     (!path.is_empty()).then(|| PathBuf::from(path))
 }

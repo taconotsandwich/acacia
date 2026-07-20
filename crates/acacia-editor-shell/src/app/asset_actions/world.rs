@@ -1,19 +1,15 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::{EditorCommandResult, EditorRefreshHint};
+use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
-use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
 use super::super::command_helpers::{merge_command_hints, run_command};
 use super::super::console::push_console_entry_synced;
+use super::super::ActionContext;
 
 /// Marker prefix carried in an asset drag's plain-text payload. Slint 1.17
-/// made drag payloads opaque `data-transfer` values built and read host-side;
+/// made drag payloads opaque `data-transfer` values built and read session-side;
 /// this prefix replaces the pre-1.17 `application/x-acacia-asset` mime-type
 /// check with the same single constant marker.
 const ASSET_DRAG_MARKER: &str = "application/x-acacia-asset:";
@@ -88,25 +84,21 @@ pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -
     }
 }
 
-pub(super) fn wire_asset_world_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
-) {
+pub(super) fn wire_asset_world_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));
 
     bridge.on_instantiate_node_asset({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let (asset_path, asset_kind, selected_node) = {
-                let snapshot = host.borrow().service().snapshot();
+                let snapshot = context.session().borrow().snapshot();
                 let (path, kind) = snapshot
                     .assets
                     .iter()
@@ -119,15 +111,15 @@ pub(super) fn wire_asset_world_actions(
                 return;
             }
             let parent = (!selected_node.is_empty()).then_some(selected_node);
-            run_command(&host, &window, move |service| {
-                match service.instantiate_node_asset(&asset_path, parent) {
+            run_command(&context, &window, move |session| {
+                match session.instantiate_node_asset(&asset_path, parent) {
                     Ok(new_node_id) => {
                         let mut result = EditorCommandResult::succeeded(
                             format!("Instantiated node asset {asset_path}."),
                             "world",
                             vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                         );
-                        merge_command_hints(&mut result, service.select_node(&new_node_id));
+                        merge_command_hints(&mut result, session.select_node(&new_node_id));
                         result
                     }
                     Err(result) => result,
@@ -137,7 +129,7 @@ pub(super) fn wire_asset_world_actions(
     });
 
     bridge.on_drop_asset_onto_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset_id, target_node_id| {
             let Some(window) = weak.upgrade() else {
@@ -146,7 +138,7 @@ pub(super) fn wire_asset_world_actions(
             let asset_id = asset_id.to_string();
             let target_node_id = target_node_id.to_string();
             let (asset_path, asset_kind, drop) = {
-                let snapshot = host.borrow().service().snapshot();
+                let snapshot = context.session().borrow().snapshot();
                 let (path, kind) = snapshot
                     .assets
                     .iter()
@@ -159,7 +151,8 @@ pub(super) fn wire_asset_world_actions(
             if asset_path.is_empty() {
                 push_console_entry_synced(
                     &window,
-                    &host,
+                    context.session(),
+                    context.ui().floating_windows(),
                     ConsoleEntry::warn("Dropped asset is no longer in the project.", "world"),
                 );
                 return;
@@ -168,7 +161,8 @@ pub(super) fn wire_asset_world_actions(
                 if target_node_id.is_empty() {
                     push_console_entry_synced(
                         &window,
-                        &host,
+                        context.session(),
+                        context.ui().floating_windows(),
                         ConsoleEntry::warn("Drop a script onto a node to attach it.", "world"),
                     );
                     return;
@@ -179,7 +173,7 @@ pub(super) fn wire_asset_world_actions(
                 // compiled behavior's fully-qualified name the same way Add
                 // Component's attach path expects.
                 let full_name = {
-                    let snapshot = host.borrow().service().snapshot();
+                    let snapshot = context.session().borrow().snapshot();
                     let stem = std::path::Path::new(&asset_path)
                         .file_stem()
                         .and_then(|stem| stem.to_str())
@@ -193,7 +187,8 @@ pub(super) fn wire_asset_world_actions(
                 let Some(full_name) = full_name else {
                     push_console_entry_synced(
                         &window,
-                        &host,
+                        context.session(),
+                        context.ui().floating_windows(),
                         ConsoleEntry::warn(
                             "Script is not compiled yet; run Build Scripts to attach it.",
                             "world",
@@ -201,23 +196,23 @@ pub(super) fn wire_asset_world_actions(
                     );
                     return;
                 };
-                run_command(&host, &window, move |service| {
-                    service.attach_script_to_node(&target_node_id, &full_name)
+                run_command(&context, &window, move |session| {
+                    session.attach_script_to_node(&target_node_id, &full_name)
                 });
                 return;
             }
             match drop {
                 WorldAssetDrop::InstantiateNode(node_path) => {
                     let parent = (!target_node_id.is_empty()).then_some(target_node_id);
-                    run_command(&host, &window, move |service| {
-                        match service.instantiate_node_asset(&node_path, parent) {
+                    run_command(&context, &window, move |session| {
+                        match session.instantiate_node_asset(&node_path, parent) {
                             Ok(new_node_id) => {
                                 let mut result = EditorCommandResult::succeeded(
                                     format!("Instantiated node asset {node_path}."),
                                     "world",
                                     vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                                 );
-                                merge_command_hints(&mut result, service.select_node(&new_node_id));
+                                merge_command_hints(&mut result, session.select_node(&new_node_id));
                                 result
                             }
                             Err(result) => result,
@@ -228,16 +223,17 @@ pub(super) fn wire_asset_world_actions(
                     asset_id: mesh_asset_id,
                     base_name,
                 } => {
-                    run_command(&host, &window, move |service| {
+                    run_command(&context, &window, move |session| {
                         let (result, _) =
-                            service.create_mesh_node_for_existing_asset(&base_name, &mesh_asset_id);
+                            session.create_mesh_node_for_existing_asset(&base_name, &mesh_asset_id);
                         result
                     });
                 }
                 WorldAssetDrop::Unsupported => {
                     push_console_entry_synced(
                         &window,
-                        &host,
+                        context.session(),
+                        context.ui().floating_windows(),
                         ConsoleEntry::warn(
                             "Only node or model assets can be dropped into the hierarchy.",
                             "world",
@@ -249,8 +245,7 @@ pub(super) fn wire_asset_world_actions(
     });
 
     bridge.on_drop_asset_onto_viewport({
-        let host = Rc::clone(host);
-        let renderer = Rc::clone(renderer);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset_id, x, y| {
             let Some(window) = weak.upgrade() else {
@@ -258,7 +253,7 @@ pub(super) fn wire_asset_world_actions(
             };
             let asset_id = asset_id.to_string();
             let (asset_path, drop) = {
-                let snapshot = host.borrow().service().snapshot();
+                let snapshot = context.session().borrow().snapshot();
                 let path = snapshot
                     .assets
                     .iter()
@@ -271,23 +266,24 @@ pub(super) fn wire_asset_world_actions(
             if asset_path.is_empty() {
                 push_console_entry_synced(
                     &window,
-                    &host,
+                    context.session(),
+                    context.ui().floating_windows(),
                     ConsoleEntry::warn("Dropped asset is no longer in the project.", "world"),
                 );
                 return;
             }
-            let position = renderer.borrow().drop_position_at(x as f32, y as f32);
+            let position = context.render().viewport_drop_position(x, y);
             match drop {
                 WorldAssetDrop::InstantiateNode(node_path) => {
-                    run_command(&host, &window, move |service| {
-                        match service.instantiate_node_asset_at(&node_path, None, position) {
+                    run_command(&context, &window, move |session| {
+                        match session.instantiate_node_asset_at(&node_path, None, position) {
                             Ok(new_node_id) => {
                                 let mut result = EditorCommandResult::succeeded(
                                     format!("Instantiated node asset {node_path}."),
                                     "world",
                                     vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                                 );
-                                merge_command_hints(&mut result, service.select_node(&new_node_id));
+                                merge_command_hints(&mut result, session.select_node(&new_node_id));
                                 result
                             }
                             Err(result) => result,
@@ -298,8 +294,8 @@ pub(super) fn wire_asset_world_actions(
                     asset_id: mesh_asset_id,
                     base_name,
                 } => {
-                    run_command(&host, &window, move |service| {
-                        let (result, _) = service.create_mesh_node_for_existing_asset_at(
+                    run_command(&context, &window, move |session| {
+                        let (result, _) = session.create_mesh_node_for_existing_asset_at(
                             &base_name,
                             &mesh_asset_id,
                             position,
@@ -310,7 +306,8 @@ pub(super) fn wire_asset_world_actions(
                 WorldAssetDrop::Unsupported => {
                     push_console_entry_synced(
                         &window,
-                        &host,
+                        context.session(),
+                        context.ui().floating_windows(),
                         ConsoleEntry::warn(
                             "Only node or model assets can be dropped into the viewport.",
                             "world",

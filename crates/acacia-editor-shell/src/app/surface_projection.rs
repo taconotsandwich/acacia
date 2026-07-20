@@ -1,0 +1,122 @@
+use acacia_editor::state::EditorPanelSnapshot;
+use slint::ComponentHandle;
+
+use crate::thumbnails::ThumbnailCache;
+use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
+
+pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_world_hierarchy_filter(source.get_world_hierarchy_filter());
+    target.set_world_hierarchy_collapsed(source.get_world_hierarchy_collapsed());
+    // Multi-selection is session-authoritative and arrives through the sinks.
+    target.set_world_hierarchy_anchor_id(source.get_world_hierarchy_anchor_id());
+    target.set_world_hierarchy_drag_active(source.get_world_hierarchy_drag_active());
+    target.set_world_hierarchy_drag_source_id(source.get_world_hierarchy_drag_source_id());
+    target.set_world_hierarchy_drag_source_index(source.get_world_hierarchy_drag_source_index());
+    target.set_world_hierarchy_drag_target_index(source.get_world_hierarchy_drag_target_index());
+    target.set_world_hierarchy_drag_zone(source.get_world_hierarchy_drag_zone());
+    target.set_asset_structure_filter(source.get_asset_structure_filter());
+    target.set_asset_structure_collapsed(source.get_asset_structure_collapsed());
+    target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
+    target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
+    target.set_asset_structure_authorable(source.get_asset_structure_authorable());
+    target.set_viewport_context_kind(source.get_viewport_context_kind());
+    target.set_viewport_context_label(source.get_viewport_context_label());
+    target.set_viewport_context_detail(source.get_viewport_context_detail());
+    target.set_viewport_context_message(source.get_viewport_context_message());
+    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
+    target.set_viewport_view_mode(source.get_viewport_view_mode());
+    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
+    target.set_asset_preview_label(source.get_asset_preview_label());
+    target.set_asset_preview_detail(source.get_asset_preview_detail());
+    target.set_asset_preview_message(source.get_asset_preview_message());
+    target.set_asset_preview_has_preview(source.get_asset_preview_has_preview());
+    target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
+    target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
+    target.set_asset_preview_frame(source.get_asset_preview_frame());
+    target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
+    target.set_graph_has_document(source.get_graph_has_document());
+    target.set_graph_asset_name(source.get_graph_asset_name());
+    target.set_graph_domain_label(source.get_graph_domain_label());
+    target.set_graph_status_label(source.get_graph_status_label());
+    target.set_graph_diagnostic_label(source.get_graph_diagnostic_label());
+    target.set_graph_surface_width(source.get_graph_surface_width());
+    target.set_graph_surface_height(source.get_graph_surface_height());
+    target.set_graph_origin_x(source.get_graph_origin_x());
+    target.set_graph_origin_y(source.get_graph_origin_y());
+    target.set_graph_node_rows(source.get_graph_node_rows());
+    target.set_graph_port_rows(source.get_graph_port_rows());
+    target.set_graph_wire_rows(source.get_graph_wire_rows());
+    target.set_graph_group_rows(source.get_graph_group_rows());
+    target.set_graph_note_rows(source.get_graph_note_rows());
+    target.set_graph_property_rows(source.get_graph_property_rows());
+    target.set_graph_create_rows(source.get_graph_create_rows());
+    target.set_graph_pan_x(source.get_graph_pan_x());
+    target.set_graph_pan_y(source.get_graph_pan_y());
+    target.set_graph_zoom(source.get_graph_zoom());
+    target.set_graph_content_x(source.get_graph_content_x());
+    target.set_graph_content_y(source.get_graph_content_y());
+    target.set_graph_content_width(source.get_graph_content_width());
+    target.set_graph_content_height(source.get_graph_content_height());
+    target.set_graph_pending_port_id(source.get_graph_pending_port_id());
+    target.set_graph_snap_enabled(source.get_graph_snap_enabled());
+    target.set_graph_minimap_visible(source.get_graph_minimap_visible());
+    target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
+    target.set_can_create_shader_graph(source.get_can_create_shader_graph());
+    // The main window owns panel dragging; floating bridges mirror its state.
+    target.set_panel_drag_active(source.get_panel_drag_active());
+    target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
+    target.set_panel_drag_title(source.get_panel_drag_title());
+    target.set_assets_list_view(source.get_assets_list_view());
+    target.set_component_filter(source.get_component_filter());
+    target.set_reference_filter(source.get_reference_filter());
+    target.set_reference_kind(source.get_reference_kind());
+    target.set_reference_asset_kind(source.get_reference_asset_kind());
+    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
+    target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
+    target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
+    target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());
+    target.set_active_tool(source.get_active_tool());
+    target.set_reparent_mark_status(source.get_reparent_mark_status());
+    target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
+    target.set_can_create_world_2d(source.get_can_create_world_2d());
+    target.set_can_create_world_3d(source.get_can_create_world_3d());
+    target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
+    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
+    target.set_is_playing(source.get_is_playing());
+    target.set_is_paused(source.get_is_paused());
+    target.set_play_state_label(source.get_play_state_label());
+    target.set_can_enter_play(source.get_can_enter_play());
+    target.set_can_stop_play(source.get_can_stop_play());
+    target.set_can_pause_play(source.get_can_pause_play());
+    target.set_can_step_frame(source.get_can_step_frame());
+    target.set_is_building(source.get_is_building());
+    target.set_text_input_focused(source.get_text_input_focused());
+    target.set_game_view_profiles(source.get_game_view_profiles());
+    target.set_game_view_profile_index(source.get_game_view_profile_index());
+    target.set_game_view_profile_aspect(source.get_game_view_profile_aspect());
+    target.set_game_view_stats(source.get_game_view_stats());
+    target.set_game_view_frame(source.get_game_view_frame());
+    target.set_game_view_camera_status(source.get_game_view_camera_status());
+}
+
+pub(super) fn bind_menu_models(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_window_menu(source.get_window_menu());
+    target.set_recent_project_rows(source.get_recent_project_rows());
+    target.set_node_create_menu_entries(source.get_node_create_menu_entries());
+    target.set_managed_menu_items(source.get_managed_menu_items());
+}
+
+pub(super) fn sync_all_surfaces_to_floating(
+    window: &MainWindow,
+    floating: &FloatingPanelWindow,
+    snapshot: &EditorPanelSnapshot,
+    thumbnails: &ThumbnailCache,
+) {
+    let source = window.global::<EditorBridge>();
+    let target = floating.global::<EditorBridge>();
+    copy_bridge_view_state(&source, &target);
+    dock::sinks::sync_all(floating, snapshot, thumbnails);
+    target.set_viewport_frame(source.get_viewport_frame());
+    target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());
+    target.set_game_view_frame(source.get_game_view_frame());
+}

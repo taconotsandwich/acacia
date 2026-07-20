@@ -119,43 +119,43 @@ fn viewport_toggle_plain_empty_space_preserves_selection() {
 }
 
 /// Create three top-level world nodes in a fresh project, returning their ids.
-/// Mirrors what the hierarchy/viewport tests need: a real service whose snapshot
-/// carries the service-authoritative multi-selection set.
-fn service_with_three_top_level_nodes(
+/// Mirrors what the hierarchy/viewport tests need: a real session whose snapshot
+/// carries the session-authoritative multi-selection set.
+fn session_with_three_top_level_nodes(
     project_dir: &Path,
-) -> (EditorService, String, String, String) {
-    let (mut service, _info) =
-        EditorService::create_project(project_dir, None).expect("create project");
-    service.new_world(None);
-    let make = |service: &mut EditorService| {
-        service
+) -> (EditorSession, String, String, String) {
+    let (mut session, _info) =
+        EditorSession::create_project(project_dir, None).expect("create project");
+    session.new_world(None);
+    let make = |session: &mut EditorSession| {
+        session
             .create_node_with_options(None, NewNodeParent::TopLevel, None, NodeDimension::D3)
             .1
             .expect("created node id")
     };
-    let a = make(&mut service);
-    let b = make(&mut service);
-    let c = make(&mut service);
-    (service, a, b, c)
+    let a = make(&mut session);
+    let b = make(&mut session);
+    let c = make(&mut session);
+    (session, a, b, c)
 }
 
 /// The world-hierarchy `on_select_node_at` handler feeds an ordered, active-first
-/// id list to `EditorService::select_nodes` (the clicked row first, the rest of
+/// id list to `EditorSession::select_nodes` (the clicked row first, the rest of
 /// the multi-selection after). This walks the exact composition the handler runs
-/// -- `compute_selection` grows the snapshot's service-authoritative set, then
+/// -- `compute_selection` grows the snapshot's session-authoritative set, then
 /// `active_after_selection` picks the active node and the list is rebuilt
-/// active-first -- against a real service, asserting the snapshot the sinks
+/// active-first -- against a real session, asserting the snapshot the sinks
 /// render: the clicked node is active and the full set is tracked in order.
 #[test]
-fn hierarchy_multi_select_orders_service_selected_ids_active_first() {
+fn hierarchy_multi_select_orders_session_selected_ids_active_first() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut service, a, b, c) =
-        service_with_three_top_level_nodes(&temp.path().join("multi-select-project"));
+    let (mut session, a, b, c) =
+        session_with_three_top_level_nodes(&temp.path().join("multi-select-project"));
 
     // Seed a two-node multi-selection (a active). The snapshot is the base the
     // handler reads -- there is no bridge-side selection store any more.
-    service.select_nodes(&[a.clone(), b.clone()]);
-    let base = service.snapshot().selected_node_ids;
+    session.select_nodes(&[a.clone(), b.clone()]);
+    let base = session.snapshot().selected_node_ids;
     assert_eq!(base, vec![a.clone(), b.clone()]);
 
     // Ctrl-click c: the handler grows the set, then reorders active-first before
@@ -164,9 +164,9 @@ fn hierarchy_multi_select_orders_service_selected_ids_active_first() {
     let next_active = active_after_selection(&next, &c);
     let mut ordered = vec![next_active.clone()];
     ordered.extend(next.into_iter().filter(|id| id != &next_active));
-    service.select_nodes(&ordered);
+    session.select_nodes(&ordered);
 
-    let snapshot = service.snapshot();
+    let snapshot = session.snapshot();
     // The clicked row is active and drives the inspector...
     assert_eq!(snapshot.selected_node_id, c);
     // ...and the whole set is tracked, active-first, exactly as passed.
@@ -180,18 +180,18 @@ fn hierarchy_multi_select_orders_service_selected_ids_active_first() {
 /// A plain (non-modifier) pick of a row that is already part of a multi-selection
 /// -- the viewport's plain click-pick, and the hierarchy row's plain
 /// `select-node` -- collapses the selection to just that node. Because the set is
-/// service-authoritative, the collapse shows through the snapshot the sinks
+/// session-authoritative, the collapse shows through the snapshot the sinks
 /// render; previously a bridge-side set lingered, leaving a phantom multi-row
 /// highlight and wrongly enabling the single-selection-only Rename / Save as Node
 /// Asset gates.
 #[test]
 fn plain_select_of_multi_selection_member_collapses_snapshot_selection() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut service, a, b, c) =
-        service_with_three_top_level_nodes(&temp.path().join("collapse-project"));
+    let (mut session, a, b, c) =
+        session_with_three_top_level_nodes(&temp.path().join("collapse-project"));
 
-    service.select_nodes(&[a.clone(), b.clone(), c.clone()]);
-    let snapshot = service.snapshot();
+    session.select_nodes(&[a.clone(), b.clone(), c.clone()]);
+    let snapshot = session.snapshot();
     assert_eq!(
         snapshot.selected_node_ids,
         vec![a.clone(), b.clone(), c.clone()]
@@ -200,8 +200,8 @@ fn plain_select_of_multi_selection_member_collapses_snapshot_selection() {
 
     // Plain-pick member b (what the shell now issues for a viewport plain click):
     // the set collapses to just b.
-    service.select_node(&b);
-    let snapshot = service.snapshot();
+    session.select_node(&b);
+    let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, b);
     assert_eq!(snapshot.selected_node_ids, vec![b.clone()]);
     // Rename / Save as Node Asset gate on this being 1 again.
@@ -218,21 +218,21 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
     use std::collections::HashSet;
 
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut service, a, b, c) =
-        service_with_three_top_level_nodes(&temp.path().join("context-preserve-project"));
+    let (mut session, a, b, c) =
+        session_with_three_top_level_nodes(&temp.path().join("context-preserve-project"));
 
-    service.select_nodes(&[a.clone(), b.clone(), c.clone()]);
+    session.select_nodes(&[a.clone(), b.clone(), c.clone()]);
 
     // The precise sequence on_select_node_for_context runs when the clicked id
     // (b) is a member of the current selection: rebuild the set clicked-first and
     // re-select.
-    let selected = service.snapshot().selected_node_ids;
+    let selected = session.snapshot().selected_node_ids;
     assert!(selected.iter().any(|id| id == &b));
     let mut ordered = vec![b.clone()];
     ordered.extend(selected.into_iter().filter(|id| id != &b));
-    service.select_nodes(&ordered);
+    session.select_nodes(&ordered);
 
-    let snapshot = service.snapshot();
+    let snapshot = session.snapshot();
     // The active node moved onto the clicked row (single-target menu actions and
     // the inspector follow the active id)...
     assert_eq!(snapshot.selected_node_id, b);
@@ -256,18 +256,18 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
 #[test]
 fn context_click_outside_selection_replaces_with_clicked_row() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut service, a, b, c) =
-        service_with_three_top_level_nodes(&temp.path().join("context-replace-project"));
+    let (mut session, a, b, c) =
+        session_with_three_top_level_nodes(&temp.path().join("context-replace-project"));
 
-    service.select_nodes(&[a.clone(), b.clone()]);
+    session.select_nodes(&[a.clone(), b.clone()]);
 
     // The clicked id (c) is not a member, so the handler falls to the plain
-    // replace branch (`service.select_node`).
-    let selected = service.snapshot().selected_node_ids;
+    // replace branch (`session.select_node`).
+    let selected = session.snapshot().selected_node_ids;
     assert!(!selected.iter().any(|id| id == &c));
-    service.select_node(&c);
+    session.select_node(&c);
 
-    let snapshot = service.snapshot();
+    let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, c);
     assert_eq!(snapshot.selected_node_ids, vec![c]);
     assert_eq!(snapshot.inspector_selection_count, 1);

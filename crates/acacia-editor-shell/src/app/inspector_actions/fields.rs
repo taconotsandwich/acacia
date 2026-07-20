@@ -1,9 +1,4 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandResult;
-use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
@@ -11,10 +6,12 @@ use crate::{EditorBridge, MainWindow};
 use super::super::command_helpers::{
     apply_live_node_edit, note_settings_apply_on_next_play, run_command,
 };
+use super::super::floating_windows::FloatingWindows;
 use super::super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, inspector_row_stamp,
 };
 use super::super::surface_sync::set_inspector_field_error_surfaces;
+use super::super::ActionContext;
 
 /// Report a field commit's outcome onto the shared inspector-field-error
 /// bridge state: a failure stamps the row so its widget (FlatField/ChannelField)
@@ -24,6 +21,7 @@ use super::super::surface_sync::set_inspector_field_error_surfaces;
 /// successful edit anywhere clears a still-showing earlier failure.
 fn report_field_commit(
     window: &MainWindow,
+    floating_windows: &FloatingWindows,
     result: &EditorCommandResult,
     target_id: &str,
     target_type: &str,
@@ -31,23 +29,18 @@ fn report_field_commit(
     field_key: &str,
 ) {
     if result.is_success() {
-        set_inspector_field_error_surfaces(window, "", "");
+        set_inspector_field_error_surfaces(window, floating_windows, "", "");
     } else {
         let stamp = inspector_row_stamp(target_id, target_type, component, field_key);
-        set_inspector_field_error_surfaces(window, &stamp, &result.message);
+        set_inspector_field_error_surfaces(window, floating_windows, &stamp, &result.message);
     }
 }
 
-pub(super) fn wire_inspector_field_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
-    playing: &Rc<RefCell<bool>>,
-) {
+pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_rename_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |name| {
             let Some(window) = weak.upgrade() else {
@@ -61,15 +54,14 @@ pub(super) fn wire_inspector_field_actions(
                 return;
             }
             let name = name.to_string();
-            run_command(&host, &window, move |service| {
-                service.rename_node(&node_id, &name)
+            run_command(&context, &window, move |session| {
+                session.rename_node(&node_id, &name)
             });
         }
     });
 
     bridge.on_edit_transform_field({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |field, value| {
             let Some(window) = weak.upgrade() else {
@@ -86,24 +78,24 @@ pub(super) fn wire_inspector_field_actions(
             let value = value.to_string();
             let live_node_id = node_id.clone();
             let field_for_report = field.clone();
-            let result = run_command(&host, &window, move |service| {
-                service.set_node_transform_field(&node_id, &field, &value)
+            let result = run_command(&context, &window, move |session| {
+                session.set_node_transform_field(&node_id, &field, &value)
             });
             report_field_commit(
                 &window,
+                context.ui().floating_windows(),
                 &result,
                 &live_node_id,
                 "node",
                 "",
                 &field_for_report,
             );
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 
     bridge.on_edit_component_field({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |component, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -122,24 +114,24 @@ pub(super) fn wire_inspector_field_actions(
             let live_node_id = node_id.clone();
             let component_for_report = component.clone();
             let field_for_report = field.clone();
-            let result = run_command(&host, &window, move |service| {
-                service.set_node_component_field(&node_id, &component, &field, &value)
+            let result = run_command(&context, &window, move |session| {
+                session.set_node_component_field(&node_id, &component, &field, &value)
             });
             report_field_commit(
                 &window,
+                context.ui().floating_windows(),
                 &result,
                 &live_node_id,
                 "node",
                 &component_for_report,
                 &field_for_report,
             );
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 
     bridge.on_edit_array({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |route, node_id, component, field_key, op, index| {
             let Some(window) = weak.upgrade() else {
@@ -156,20 +148,19 @@ pub(super) fn wire_inspector_field_actions(
             let component = component.to_string();
             let path = array_path_from_field_key(&field_key).to_string();
             let live_node_id = node_id.clone();
-            let result = run_command(&host, &window, move |service| {
+            let result = run_command(&context, &window, move |session| {
                 if route == "script" {
-                    service.mutate_node_script_array(&node_id, &component, &path, array_op)
+                    session.mutate_node_script_array(&node_id, &component, &path, array_op)
                 } else {
-                    service.mutate_node_component_array(&node_id, &component, &path, array_op)
+                    session.mutate_node_component_array(&node_id, &component, &path, array_op)
                 }
             });
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 
     bridge.on_edit_script_field({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |script, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -188,24 +179,24 @@ pub(super) fn wire_inspector_field_actions(
             let live_node_id = node_id.clone();
             let script_for_report = script.clone();
             let field_for_report = field.clone();
-            let result = run_command(&host, &window, move |service| {
-                service.set_node_script_field(&node_id, &script, &field, &value)
+            let result = run_command(&context, &window, move |session| {
+                session.set_node_script_field(&node_id, &script, &field, &value)
             });
             report_field_commit(
                 &window,
+                context.ui().floating_windows(),
                 &result,
                 &live_node_id,
                 "node",
                 &script_for_report,
                 &field_for_report,
             );
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 
     bridge.on_edit_reference_type({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |owner, field, type_id, script| {
             let Some(window) = weak.upgrade() else {
@@ -227,11 +218,11 @@ pub(super) fn wire_inspector_field_actions(
             let live_node_id = node_id.clone();
             let owner_for_report = owner.clone();
             let field_for_report = field.clone();
-            let result = run_command(&host, &window, move |service| {
+            let result = run_command(&context, &window, move |session| {
                 if script {
-                    service.set_node_script_reference_type(&node_id, &owner, &field, selected_type)
+                    session.set_node_script_reference_type(&node_id, &owner, &field, selected_type)
                 } else {
-                    service.set_node_component_reference_type(
+                    session.set_node_component_reference_type(
                         &node_id,
                         &owner,
                         &field,
@@ -241,18 +232,19 @@ pub(super) fn wire_inspector_field_actions(
             });
             report_field_commit(
                 &window,
+                context.ui().floating_windows(),
                 &result,
                 &live_node_id,
                 "node",
                 &owner_for_report,
                 &field_for_report,
             );
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 
     bridge.on_edit_asset_field({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |field, value| {
             let Some(window) = weak.upgrade() else {
@@ -269,11 +261,12 @@ pub(super) fn wire_inspector_field_actions(
             let value = value.to_string();
             let asset_id_for_report = asset_id.clone();
             let field_for_report = field.clone();
-            let result = run_command(&host, &window, move |service| {
-                service.set_asset_field(&asset_id, &field, &value)
+            let result = run_command(&context, &window, move |session| {
+                session.set_asset_field(&asset_id, &field, &value)
             });
             report_field_commit(
                 &window,
+                context.ui().floating_windows(),
                 &result,
                 &asset_id_for_report,
                 "asset",
@@ -284,19 +277,18 @@ pub(super) fn wire_inspector_field_actions(
     });
 
     bridge.on_edit_project_setting({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let playing = Rc::clone(playing);
         move |field, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let field = field.to_string();
             let value = value.to_string();
-            let playing_now = *playing.borrow();
-            run_command(&host, &window, move |service| {
-                let result = service.set_project_setting(&field, &value);
-                note_settings_apply_on_next_play(service, &result, playing_now);
+            let playing_now = context.session().borrow().play_session_state().is_active();
+            run_command(&context, &window, move |session| {
+                let result = session.set_project_setting(&field, &value);
+                note_settings_apply_on_next_play(session, &result, playing_now);
                 result
             });
         }

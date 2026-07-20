@@ -8,8 +8,8 @@
 //! fingerprint) reuse it.
 //!
 //! Thumbnails live only here, never on the editor snapshot/state, so those stay
-//! `PartialEq`-clean. Decoding runs in the sync layer after the host borrow is
-//! released, so it never overlaps a `host.borrow_mut()`.
+//! `PartialEq`-clean. Decoding runs in the shell sync layer and remains separate
+//! from editor-session mutation.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,6 @@ use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 const THUMB_SIZE: u32 = 64;
 const PREVIEW_MAX_EDGE: u32 = 4096;
 
-#[derive(Default)]
 pub struct ThumbnailCache {
     /// Decoded image previews keyed by `(asset_id, import_fingerprint)`.
     images: RefCell<HashMap<(String, String), Image>>,
@@ -39,6 +38,15 @@ pub struct ThumbnailCache {
 }
 
 impl ThumbnailCache {
+    pub(crate) fn new() -> Self {
+        Self {
+            images: RefCell::new(HashMap::new()),
+            previews: RefCell::new(HashMap::new()),
+            placeholders: RefCell::new(HashMap::new()),
+            renders: RefCell::new(HashMap::new()),
+        }
+    }
+
     /// Return a preview for `asset`. Image assets decode their source under
     /// `{project_path}/assets/...`; everything else falls back to a per-kind
     /// placeholder. Always returns a usable image.
@@ -128,6 +136,14 @@ impl ThumbnailCache {
         self.renders.borrow_mut().clear();
     }
 
+    /// Release every cached Slint image before UI thread-local teardown.
+    pub fn clear_all(&self) {
+        self.images.borrow_mut().clear();
+        self.previews.borrow_mut().clear();
+        self.placeholders.borrow_mut().clear();
+        self.renders.borrow_mut().clear();
+    }
+
     fn placeholder_for_kind(&self, kind: &str) -> Image {
         if let Some(image) = self.placeholders.borrow().get(kind) {
             return image.clone();
@@ -137,6 +153,13 @@ impl ThumbnailCache {
             .borrow_mut()
             .insert(kind.to_string(), image.clone());
         image
+    }
+}
+
+#[cfg(test)]
+impl Default for ThumbnailCache {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

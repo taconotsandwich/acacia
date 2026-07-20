@@ -129,9 +129,9 @@ fn list_views_have_no_inert_per_row_wheel_scaffolding() {
 /// own single window and its own copy of the hook; covered by its own test.)
 #[test]
 fn wheel_scroll_hook_is_installed_on_every_editor_window() {
-    let startup_src = include_str!("../startup_context.rs");
+    let application_src = include_str!("../application.rs");
     assert!(
-        startup_src.contains("install_wheel_scroll_hook(window.window());"),
+        application_src.contains("install_wheel_scroll_hook(window.window());"),
         "the main editor window must install the wheel-scroll hook at startup"
     );
 

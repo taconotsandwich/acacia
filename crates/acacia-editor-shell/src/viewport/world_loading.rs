@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
+use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render::camera::Camera3D;
@@ -161,7 +161,7 @@ impl ViewportRenderer {
 
     pub fn apply_runtime_ui_snapshots(
         &mut self,
-        snapshots: &[RuntimeUiCanvasSnapshot],
+        snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         #[cfg(not(feature = "editor-package-acacia-ui"))]
         {
@@ -219,7 +219,7 @@ impl ViewportRenderer {
     pub fn apply_runtime_snapshot(
         &mut self,
         live: &NodeFile,
-        ui_snapshots: &[RuntimeUiCanvasSnapshot],
+        ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         for node in &live.nodes {
             let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {

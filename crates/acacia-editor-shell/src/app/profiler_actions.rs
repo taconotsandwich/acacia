@@ -1,51 +1,41 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use slint::ComponentHandle;
 
 use crate::MainWindow;
 
-use crate::viewport_contract::ViewportRenderer;
+use super::ActionContext;
 
-use super::ProfilerUiState;
-
-pub(super) fn wire_profiler_actions(
-    window: &MainWindow,
-    profiler_ui: &Rc<RefCell<ProfilerUiState>>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
-) {
+pub(super) fn wire_profiler_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     // Pin the detail view to the clicked frame and stop following live.
     bridge.on_select_frame({
-        let profiler_ui = Rc::clone(profiler_ui);
+        let context = context.clone();
         move |frame| {
-            let mut ui = profiler_ui.borrow_mut();
+            let mut ui = context.profiler_ui().borrow_mut();
             ui.selected = Some(frame.max(0) as u64);
             ui.follow_live = false;
         }
     });
 
     bridge.on_toggle_follow_live({
-        let profiler_ui = Rc::clone(profiler_ui);
+        let context = context.clone();
         move |on| {
-            profiler_ui.borrow_mut().follow_live = on;
+            context.profiler_ui().borrow_mut().follow_live = on;
         }
     });
 
     bridge.on_toggle_profiling({
-        let profiler_ui = Rc::clone(profiler_ui);
-        let renderer = Rc::clone(renderer);
+        let context = context.clone();
         move |on| {
-            profiler_ui.borrow_mut().enabled = on;
-            renderer.borrow_mut().set_profiling_enabled(on);
+            context.profiler_ui().borrow_mut().enabled = on;
+            context.render().set_profiling_enabled(on);
         }
     });
 
     // Export the captured frames as a Chrome/Perfetto trace via a native save
     // dialog, mirroring the asset Move flow.
     bridge.on_export_trace({
-        let renderer = Rc::clone(renderer);
+        let context = context.clone();
         move || {
             let Some(picked) = rfd::FileDialog::new()
                 .set_file_name("profile.json")
@@ -53,7 +43,7 @@ pub(super) fn wire_profiler_actions(
             else {
                 return;
             };
-            let trace = renderer.borrow().export_trace();
+            let trace = context.render().export_trace();
             if let Err(err) = std::fs::write(&picked, trace) {
                 eprintln!(
                     "acacia-editor-shell: failed to write trace to {}: {err}",

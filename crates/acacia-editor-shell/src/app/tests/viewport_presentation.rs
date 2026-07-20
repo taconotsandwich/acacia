@@ -1,7 +1,7 @@
 #[test]
 fn live_surface_timer_forwards_gpu_images_without_cpu_pixel_buffers() {
     let timer = include_str!("../render_timer.rs");
-    let surfaces = include_str!("../render_timer_surfaces.rs");
+    let surfaces = include_str!("../render_coordinator/surfaces.rs");
 
     assert!(!timer.contains("SharedPixelBuffer"));
     assert!(!surfaces.contains("poll_pending_frame"));

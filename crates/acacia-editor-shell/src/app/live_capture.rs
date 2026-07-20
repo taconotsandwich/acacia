@@ -1,41 +1,45 @@
-use std::time::Duration;
-
-use acacia_editor::play::PlayModeBackend;
+use acacia_editor_protocol::EditorHostResponse;
 use base64::Engine as _;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
+use super::action_context::ActionContext;
 use super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
-use super::live_response::{encode_png, live_error_json, live_success_json};
-use super::live_route::LiveSurface;
-use super::play_session::{set_play_session_state, PlaySessionState};
+use super::live_response::{encode_png, live_error_response, live_success_response};
+use super::render_coordinator::GameViewCapture;
+use super::summarize;
 use super::viewport_surfaces::game_view_size_from_surfaces;
-use super::{summarize, LiveHandles};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LiveSurface {
+    Viewport,
+    GameView,
+}
 
 /// Render a live editor view surface and return it as a base64 PNG. An explicit
 /// width/height resizes that offscreen target for this capture; the next
 /// render-timer tick restores the on-screen panel size.
 pub(super) fn live_render_frame(
     window: &MainWindow,
-    handles: &LiveHandles,
+    actions: &ActionContext,
     surface: LiveSurface,
     width: Option<u32>,
     height: Option<u32>,
-) -> String {
+) -> EditorHostResponse {
     let captured = match surface {
-        LiveSurface::Viewport => live_render_viewport_frame(window, handles, width, height),
-        LiveSurface::GameView => live_render_game_view_frame(window, handles, width, height),
+        LiveSurface::Viewport => live_render_viewport_frame(window, actions, width, height),
+        LiveSurface::GameView => live_render_game_view_frame(window, actions, width, height),
     };
     let (bytes, width, height) = match captured {
         Ok(captured) => captured,
-        Err(err) => return live_error_json(&err),
+        Err(err) => return live_error_response(&err),
     };
     match encode_png(&bytes, width, height) {
         Ok(png) => {
             let (non_blank, mean_luma) = summarize(&bytes);
             let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
-            live_success_json(serde_json::json!({
+            live_success_response(serde_json::json!({
                 "width": width,
                 "height": height,
                 "nonBlank": non_blank,
@@ -43,120 +47,84 @@ pub(super) fn live_render_frame(
                 "pngBase64": encoded,
             }))
         }
-        Err(err) => live_error_json(&format!("render_frame encode failed: {err}")),
+        Err(err) => live_error_response(&format!("render_frame encode failed: {err}")),
     }
 }
 
 fn live_render_viewport_frame(
     window: &MainWindow,
-    handles: &LiveHandles,
+    actions: &ActionContext,
     width: Option<u32>,
     height: Option<u32>,
 ) -> Result<(Vec<u8>, u32, u32), String> {
-    let mut renderer = handles.renderer.borrow_mut();
-    let original_size = (renderer.width(), renderer.height());
-    let original_scale = renderer.scale_factor();
-    let resized_for_capture = width.is_some() && height.is_some();
-    if let (Some(width), Some(height)) = (width, height) {
-        renderer.resize(width.clamp(1, 4096), height.clamp(1, 4096));
-    }
     let scale = window.window().scale_factor();
-    let (game_width_logical, game_height_logical) = game_view_size_from_surfaces(window);
+    let (game_width_logical, game_height_logical) =
+        game_view_size_from_surfaces(window, actions.ui().floating_windows());
     let game_surface =
         ViewportSurfaceMetrics::from_logical(game_width_logical, game_height_logical, scale);
+    let (fallback_width, fallback_height) =
+        capture_size(width, height, actions.render().viewport_size());
     let fallback_surface = Some(ViewportSurfaceMetrics {
-        device_width: renderer.width(),
-        device_height: renderer.height(),
+        device_width: fallback_width,
+        device_height: fallback_height,
     });
-    let bridge = window.global::<EditorBridge>();
-    if let Some(metrics) = game_view_render_metrics_with_fallback(
+    let preview_target = game_view_render_metrics_with_fallback(
         game_surface,
         fallback_surface,
-        bridge.get_game_view_profile_index(),
+        window
+            .global::<EditorBridge>()
+            .get_game_view_profile_index(),
         scale,
-    ) {
-        let (target_width, target_height) = metrics.size();
-        renderer.set_screen_camera_preview_target(
-            target_width,
-            target_height,
-            metrics.scale_factor,
-        );
-    } else {
-        renderer.clear_screen_camera_preview_target();
-    }
-    let mut bytes = renderer.render();
-    if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
-        bytes = frame;
-    }
-    let captured_size = (renderer.width(), renderer.height());
-    if resized_for_capture {
-        renderer.resize_display(original_size.0, original_size.1, original_scale);
-    }
-    Ok((bytes, captured_size.0, captured_size.1))
+    );
+    actions
+        .render()
+        .capture_viewport(width, height, preview_target)
 }
 
 fn live_render_game_view_frame(
-    window: &MainWindow,
-    handles: &LiveHandles,
+    _window: &MainWindow,
+    actions: &ActionContext,
     width: Option<u32>,
     height: Option<u32>,
 ) -> Result<(Vec<u8>, u32, u32), String> {
-    let mut renderer = handles.play_renderer.borrow_mut();
-    let original_size = (renderer.width(), renderer.height());
-    let original_scale = renderer.scale_factor();
-    let resized_for_capture = width.is_some() && height.is_some();
-    if let (Some(width), Some(height)) = (width, height) {
-        renderer.resize(width.clamp(1, 4096), height.clamp(1, 4096));
-    }
-    if *handles.playing.borrow() {
-        let maybe_live = {
-            let mut backend = handles.play_backend.borrow_mut();
-            if backend.is_active() {
-                backend
-                    .set_viewport_size(renderer.width(), renderer.height())
-                    .map_err(|err| format!("game view resize failed: {err}"))?;
-                let live = backend
-                    .snapshot()
-                    .map_err(|err| format!("game view snapshot failed: {err}"))?;
-                let ui_canvases = backend
-                    .ui_canvas_snapshots()
-                    .map_err(|err| format!("game view UI snapshot failed: {err}"))?;
-                Some((live, ui_canvases))
-            } else {
-                None
-            }
+    let (capture_width, capture_height) =
+        capture_size(width, height, actions.render().game_view_size());
+    if actions.session().borrow().play_session_state().is_active() {
+        let frame = {
+            let mut session = actions.session().borrow_mut();
+            session.set_play_viewport_size(capture_width, capture_height)?;
+            session.play_frame()?
         };
-        if let Some((live, ui_canvases)) = maybe_live {
-            renderer
-                .apply_runtime_snapshot(&live, &ui_canvases)
-                .map_err(|err| format!("game view snapshot apply failed: {err}"))?;
-        } else {
-            set_play_session_state(
-                window,
-                &handles.play_state,
-                &handles.playing,
-                &handles.paused,
-                PlaySessionState::Stopped,
-            );
-        }
+        actions
+            .render()
+            .capture_game_view(width, height, GameViewCapture::Play(&frame))
     } else {
-        let world = handles
-            .host
+        let world = actions
+            .session()
             .borrow()
-            .service()
             .to_node_file()
             .map_err(|err| format!("game view serialize failed: {err}"))?;
-        renderer
-            .reload_runtime_world(&world)
-            .map_err(|err| format!("game view reload failed: {err}"))?;
+        actions
+            .render()
+            .capture_game_view(width, height, GameViewCapture::Authoring(&world))
     }
-    let mut bytes = renderer.render_runtime();
-    if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
-        bytes = frame;
+}
+
+fn capture_size(width: Option<u32>, height: Option<u32>, current: (u32, u32)) -> (u32, u32) {
+    match (width, height) {
+        (Some(width), Some(height)) => (width.clamp(1, 4096), height.clamp(1, 4096)),
+        _ => current,
     }
-    let captured_size = (renderer.width(), renderer.height());
-    if resized_for_capture {
-        renderer.resize_display(original_size.0, original_size.1, original_scale);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capture_size;
+
+    #[test]
+    fn explicit_capture_size_drives_hidden_surface_fallback() {
+        assert_eq!(capture_size(Some(640), Some(360), (1280, 720)), (640, 360));
+        assert_eq!(capture_size(Some(0), Some(5000), (1280, 720)), (1, 4096));
+        assert_eq!(capture_size(Some(640), None, (1280, 720)), (1280, 720));
     }
-    Ok((bytes, captured_size.0, captured_size.1))
 }

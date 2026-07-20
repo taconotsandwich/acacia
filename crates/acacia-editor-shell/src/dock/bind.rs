@@ -4,7 +4,7 @@
 //! side talks in solve-order indices (which leaf, which splitter); this layer
 //! resolves those back to tree paths through the cached layout, applies the
 //! mutation, re-solves against the current area, and pushes fresh
-//! [`LeafSlot`]/[`SplitterSlot`] models into the [`EditorBridge`] global.
+//! [`LeafSlot`]/[`SplitterSlot`] models into the [`crate::EditorBridge`] global.
 
 use std::{collections::HashMap, path::PathBuf, rc::Rc};
 

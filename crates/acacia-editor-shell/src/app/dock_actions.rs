@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor::host::EditorHost;
-
+use super::console::push_console_error;
+use super::ActionContext;
 use crate::dock::bind::DockState;
 use crate::MainWindow;
 
@@ -10,16 +10,10 @@ mod drag;
 mod layout;
 mod panels;
 
-pub(super) fn wire_dock(
-    window: &MainWindow,
-    dock: &Rc<RefCell<DockState>>,
-    host: &Rc<RefCell<EditorHost>>,
-    managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
-    viewport_frame_requests: &Rc<RefCell<u8>>,
-) {
-    layout::wire_dock_layout_actions(window, dock, host, viewport_frame_requests);
-    panels::wire_dock_panel_actions(window, dock, host, managed_editor);
-    drag::wire_panel_drag_actions(window, dock, host);
+pub(super) fn wire_dock(window: &MainWindow, actions: &ActionContext) {
+    layout::wire_dock_layout_actions(window, actions);
+    panels::wire_dock_panel_actions(window, actions);
+    drag::wire_panel_drag_actions(window, actions);
 }
 
 fn with_dock(dock: &Rc<RefCell<DockState>>, window: &MainWindow, f: impl FnOnce(&mut DockState)) {
@@ -36,6 +30,24 @@ pub(super) fn with_dock_save(
     with_dock_save_result(dock, window, |state| {
         f(state);
     });
+}
+
+pub(super) fn rollback_failed_float(
+    window: &MainWindow,
+    actions: &ActionContext,
+    panel: &str,
+    error: String,
+) {
+    with_dock_save(actions.dock(), window, |state| {
+        state.dock_floating_panel(panel);
+    });
+    push_console_error(
+        window,
+        actions.session(),
+        actions.ui().floating_windows(),
+        error,
+        "dock",
+    );
 }
 
 fn with_dock_save_result<T>(

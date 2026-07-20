@@ -478,7 +478,7 @@ pub(super) fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
 /// Resolve a stored reference UUID to its display label. An empty id is the
 /// unset state and reads "None" (matching the picker's clear entry); when a
 /// non-empty id matches no candidate (a dangling or unknown reference) the raw
-/// id is surfaced as "missing: <id>" so the bare UUID only ever appears in
+/// id is surfaced as "missing: \<id\>" so the bare UUID only ever appears in
 /// this exception path.
 fn resolve_reference_label<'a, T: 'a>(
     id: &str,

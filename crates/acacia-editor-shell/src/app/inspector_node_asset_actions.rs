@@ -1,21 +1,15 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
+use super::ActionContext;
 
-pub(super) fn wire_node_asset_inspector_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-) {
+pub(super) fn wire_node_asset_inspector_actions(window: &MainWindow, context: &ActionContext) {
     let actions = window.global::<crate::EditorActions>();
 
     actions.on_edit_node_asset_field({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, node, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -28,8 +22,8 @@ pub(super) fn wire_node_asset_inspector_actions(
             let node = node.to_string();
             let field = field.to_string();
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.set_node_asset_node_field(&asset, &node, &field, &value)
+            run_command(&context, &window, move |session| {
+                session.set_node_asset_node_field(&asset, &node, &field, &value)
             });
         }
     });

@@ -1,10 +1,18 @@
-use super::*;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::time::{Duration, Instant};
 
-pub(in crate::app) type ImportDependencyIndex = HashMap<String, Vec<String>>;
+use acacia_core::AssetId;
+use acacia_editor::project::ProjectImportOutcome;
+use acacia_editor::session::EditorJobId;
+use acacia_editor::state::AssetEntry;
+
+use super::MODEL_SIDECARS;
+
+pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
 
 /// A terminal outcome of the background worker, sent back to the UI thread and
 /// drained by the viewport tick.
-pub(in crate::app) enum ImportWorkerMessage {
+pub(super) enum ImportWorkerMessage {
     /// The worker began the batch. Flips the (queued) job to running.
     Started { job_id: EditorJobId, count: usize },
     /// The worker finished the batch: `outcomes` imported, `failures` did not.
@@ -13,6 +21,7 @@ pub(in crate::app) enum ImportWorkerMessage {
         outcomes: Vec<ProjectImportOutcome>,
         failures: Vec<ImportFailure>,
         dependency_index: Result<ImportDependencyIndex, String>,
+        cancelled: bool,
     },
     DependencyIndexRefreshed {
         dependency_index: Result<ImportDependencyIndex, String>,
@@ -23,23 +32,23 @@ pub(in crate::app) enum ImportWorkerMessage {
 }
 
 /// A single file that failed to import, with the source path for the console.
-pub(in crate::app) struct ImportFailure {
-    pub(in crate::app) path: String,
-    pub(in crate::app) error: String,
+pub(super) struct ImportFailure {
+    pub(super) path: String,
+    pub(super) error: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(in crate::app) struct ImportedAssetChanges {
-    pub(in crate::app) changed: Vec<AssetId>,
-    pub(in crate::app) removed: Vec<AssetId>,
+pub(in crate::app::background_work) struct ImportedAssetChanges {
+    pub(in crate::app::background_work) changed: Vec<AssetId>,
+    pub(in crate::app::background_work) removed: Vec<AssetId>,
 }
 
 impl ImportedAssetChanges {
-    pub(in crate::app) fn is_empty(&self) -> bool {
+    pub(in crate::app::background_work) fn is_empty(&self) -> bool {
         self.changed.is_empty() && self.removed.is_empty()
     }
 
-    pub(in crate::app) fn extend(&mut self, other: Self) {
+    pub(in crate::app::background_work) fn extend(&mut self, other: Self) {
         self.changed.extend(other.changed);
         self.removed.extend(other.removed);
         self.changed.sort_by_key(ToString::to_string);
@@ -49,18 +58,21 @@ impl ImportedAssetChanges {
     }
 }
 
-pub(in crate::app) struct ImportedAssetFingerprintTracker {
+pub(in crate::app::background_work) struct ImportedAssetFingerprintTracker {
     fingerprints: HashMap<AssetId, String>,
 }
 
 impl ImportedAssetFingerprintTracker {
-    pub(in crate::app) fn new(assets: &[AssetEntry]) -> Self {
+    pub(in crate::app::background_work) fn new(assets: &[AssetEntry]) -> Self {
         Self {
             fingerprints: asset_fingerprints(assets),
         }
     }
 
-    pub(in crate::app) fn update(&mut self, assets: &[AssetEntry]) -> ImportedAssetChanges {
+    pub(in crate::app::background_work) fn update(
+        &mut self,
+        assets: &[AssetEntry],
+    ) -> ImportedAssetChanges {
         let next = asset_fingerprints(assets);
         let mut changes = ImportedAssetChanges {
             changed: next
@@ -83,7 +95,7 @@ impl ImportedAssetFingerprintTracker {
     }
 }
 
-pub(in crate::app) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
+pub(super) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
     assets
         .iter()
         .filter_map(|asset| {
@@ -96,7 +108,7 @@ pub(in crate::app) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<Asset
         .collect()
 }
 
-pub(in crate::app) fn imported_asset_changes(
+pub(super) fn imported_asset_changes(
     before: &[AssetEntry],
     after: &[AssetEntry],
 ) -> ImportedAssetChanges {
@@ -141,26 +153,26 @@ pub(in crate::app) fn imported_asset_changes(
 /// How a filesystem event routes: ignore it, import this path, or reimport the
 /// model source(s) a settings sidecar belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::app) enum EventClass {
+pub(super) enum EventClass {
     Ignore,
     Import(String),
     Sidecar(Vec<String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::app) enum EventState {
+pub(super) enum EventState {
     Present,
     Removed,
 }
 
 /// Per-path debounce map. Keys are project-relative paths (`assets/hero.fbx`).
-pub(in crate::app) struct ImportDebouncer {
+pub(super) struct ImportDebouncer {
     window: Duration,
     pending: HashMap<String, Instant>,
 }
 
 impl ImportDebouncer {
-    pub(in crate::app) fn new(window: Duration) -> Self {
+    pub(super) fn new(window: Duration) -> Self {
         Self {
             window,
             pending: HashMap::new(),
@@ -168,13 +180,13 @@ impl ImportDebouncer {
     }
 
     /// Record (or reset) an event for `path` seen at `at`.
-    pub(in crate::app) fn note(&mut self, path: String, at: Instant) {
+    pub(super) fn note(&mut self, path: String, at: Instant) {
         self.pending.insert(path, at);
     }
 
     /// Remove and return the paths that have been quiescent (no event within the
     /// window) as of `now`, in deterministic (sorted) order.
-    pub(in crate::app) fn take_quiescent(&mut self, now: Instant) -> Vec<String> {
+    pub(super) fn take_quiescent(&mut self, now: Instant) -> Vec<String> {
         let mut ready: Vec<String> = self
             .pending
             .iter()
@@ -192,11 +204,7 @@ impl ImportDebouncer {
     /// worker is already `in_flight`. While one is in flight the quiescent paths
     /// stay in the map and are returned on a later call — they queue, they do
     /// not spawn a second worker.
-    pub(in crate::app) fn next_batch(
-        &mut self,
-        now: Instant,
-        in_flight: bool,
-    ) -> Option<Vec<String>> {
+    pub(super) fn next_batch(&mut self, now: Instant, in_flight: bool) -> Option<Vec<String>> {
         if in_flight {
             return None;
         }
@@ -204,22 +212,22 @@ impl ImportDebouncer {
         (!batch.is_empty()).then_some(batch)
     }
 
-    pub(in crate::app) fn has_pending(&self) -> bool {
+    pub(super) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
     }
 
-    pub(in crate::app) fn pending_paths(&self) -> BTreeSet<String> {
+    pub(super) fn pending_paths(&self) -> BTreeSet<String> {
         self.pending.keys().cloned().collect()
     }
 }
 
 #[derive(Default)]
-pub(in crate::app) struct DeferredDependencyEvents {
+pub(super) struct DeferredDependencyEvents {
     handled_after_event: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl DeferredDependencyEvents {
-    pub(in crate::app) fn defer_paths(
+    pub(super) fn defer_paths(
         &mut self,
         paths: impl IntoIterator<Item = String>,
         handled_after_event: &BTreeSet<String>,
@@ -232,16 +240,13 @@ impl DeferredDependencyEvents {
         }
     }
 
-    pub(in crate::app) fn note_later_targets(&mut self, targets: &BTreeSet<String>) {
+    pub(super) fn note_later_targets(&mut self, targets: &BTreeSet<String>) {
         for handled in self.handled_after_event.values_mut() {
             handled.extend(targets.iter().cloned());
         }
     }
 
-    pub(in crate::app) fn resolve_after_refresh(
-        &mut self,
-        index: &ImportDependencyIndex,
-    ) -> Vec<String> {
+    pub(super) fn resolve_after_refresh(&mut self, index: &ImportDependencyIndex) -> Vec<String> {
         let mut targets = BTreeSet::new();
         for (path, handled) in std::mem::take(&mut self.handled_after_event) {
             if let Some(owners) = index.get(&path) {
@@ -257,7 +262,7 @@ impl DeferredDependencyEvents {
     }
 }
 
-pub(in crate::app) fn apply_dependency_index_refresh(
+pub(super) fn apply_dependency_index_refresh(
     current: &mut ImportDependencyIndex,
     deferred: &mut DeferredDependencyEvents,
     refreshed: Result<ImportDependencyIndex, String>,
@@ -269,7 +274,7 @@ pub(in crate::app) fn apply_dependency_index_refresh(
 
 /// The lowercased final extension of a path's file name, or `None` for a dotfile
 /// / no-extension name.
-pub(in crate::app) fn extension_of(rel_path: &str) -> Option<String> {
+pub(super) fn extension_of(rel_path: &str) -> Option<String> {
     let name = rel_path.rsplit('/').next().unwrap_or(rel_path);
     let (stem, ext) = name.rsplit_once('.')?;
     if stem.is_empty() {
@@ -279,7 +284,7 @@ pub(in crate::app) fn extension_of(rel_path: &str) -> Option<String> {
 }
 
 /// Replace a path's final extension (`hero.gltfimport` + `glb` -> `hero.glb`).
-pub(in crate::app) fn replace_extension(rel_path: &str, new_ext: &str) -> String {
+pub(super) fn replace_extension(rel_path: &str, new_ext: &str) -> String {
     match rel_path.rsplit_once('.') {
         Some((stem, _)) => format!("{stem}.{new_ext}"),
         None => format!("{rel_path}.{new_ext}"),
@@ -288,7 +293,7 @@ pub(in crate::app) fn replace_extension(rel_path: &str, new_ext: &str) -> String
 
 /// Registry/output artifacts, hidden files, and editor temp / atomic-rename
 /// scratch files that must never trigger an import.
-pub(in crate::app) fn is_ignored_path(rel_path: &str) -> bool {
+pub(super) fn is_ignored_path(rel_path: &str) -> bool {
     let name = rel_path.rsplit('/').next().unwrap_or(rel_path);
     // Hidden files and any hidden directory in the path (covers `.acacia-cache`
     // defensively, though it is outside the watch root).
@@ -313,10 +318,7 @@ pub(in crate::app) fn is_ignored_path(rel_path: &str) -> bool {
 }
 
 /// Classify a filesystem event on a project-relative path.
-pub(in crate::app) fn classify_event(
-    rel_path: &str,
-    importable_exts: &HashSet<String>,
-) -> EventClass {
+pub(super) fn classify_event(rel_path: &str, importable_exts: &HashSet<String>) -> EventClass {
     if is_ignored_path(rel_path) {
         return EventClass::Ignore;
     }
@@ -338,7 +340,7 @@ pub(in crate::app) fn classify_event(
 }
 
 #[cfg(test)]
-pub(in crate::app) fn event_import_targets(
+pub(super) fn event_import_targets(
     rel_path: &str,
     state: EventState,
     importable_exts: &HashSet<String>,
@@ -358,7 +360,7 @@ pub(in crate::app) fn event_import_targets(
     targets
 }
 
-pub(in crate::app) fn direct_event_targets(
+pub(super) fn direct_event_targets(
     rel_path: &str,
     state: EventState,
     importable_exts: &HashSet<String>,
@@ -386,19 +388,19 @@ pub(in crate::app) fn direct_event_targets(
 }
 
 /// Console label for a queued auto-import job.
-pub(in crate::app) fn auto_import_label(batch: &[String]) -> String {
+pub(super) fn auto_import_label(batch: &[String]) -> String {
     match batch {
         [single] => format!("Auto-import {}", asset_file_name(single)),
         many => format!("Auto-import {} assets", many.len()),
     }
 }
 
-pub(in crate::app) fn asset_file_name(rel_path: &str) -> &str {
+pub(super) fn asset_file_name(rel_path: &str) -> &str {
     rel_path.rsplit('/').next().unwrap_or(rel_path)
 }
 
 /// The completion message for a fully-successful batch.
-pub(in crate::app) fn completed_message(outcomes: &[ProjectImportOutcome]) -> String {
+pub(super) fn completed_message(outcomes: &[ProjectImportOutcome]) -> String {
     match outcomes {
         [single] => format!("Auto-imported {}.", asset_file_name(&single.source_path)),
         many => format!("Auto-imported {} assets.", many.len()),

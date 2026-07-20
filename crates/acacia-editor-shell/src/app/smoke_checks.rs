@@ -1,13 +1,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor::host::EditorHost;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::SectionKind;
 use slint::{ComponentHandle, Model};
 
-use super::command_helpers::run_command;
+use super::floating_windows::FloatingWindows;
+use super::surface_sync::sync_hints_surfaces;
 use crate::dock;
 use crate::dock::bind::DockState;
+use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, MainWindow};
 
 fn smoke_error(message: impl Into<String>) -> std::io::Error {
@@ -15,6 +17,25 @@ fn smoke_error(message: impl Into<String>) -> std::io::Error {
         std::io::ErrorKind::Other,
         format!("acacia-editor-shell smoke: {}", message.into()),
     )
+}
+
+fn run_smoke_command(
+    session: &Rc<RefCell<EditorSession>>,
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
+    command: impl FnOnce(&mut EditorSession) -> EditorCommandResult,
+) -> EditorCommandResult {
+    let result = command(&mut session.borrow_mut());
+    let snapshot = session.borrow().snapshot();
+    sync_hints_surfaces(
+        window,
+        &snapshot,
+        &result.refresh_hints,
+        floating_windows,
+        thumbnails,
+    );
+    result
 }
 
 pub(super) fn smoke_assert_dock_float_round_trip(
@@ -70,11 +91,13 @@ pub(super) fn smoke_assert_dock_float_round_trip(
 }
 
 pub(super) fn smoke_assert_inspector_paths(
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
 ) -> Result<(), std::io::Error> {
     let (node_id, node_name, project_name, requires_script_node) = {
-        let snapshot = host.borrow().service().snapshot();
+        let snapshot = session.borrow().snapshot();
         let requires_script_node = snapshot.project_name == "acacia-browser-quest";
         let scripted = snapshot.nodes.iter().find(|node| !node.scripts.is_empty());
         if requires_script_node && scripted.is_none() {
@@ -94,9 +117,9 @@ pub(super) fn smoke_assert_inspector_paths(
         )
     };
 
-    let result = run_command(host, window, {
+    let result = run_smoke_command(session, window, floating_windows, thumbnails, {
         let node_id = node_id.clone();
-        move |service| service.select_node(&node_id)
+        move |session| session.select_node(&node_id)
     });
     if !result.is_success() {
         return Err(smoke_error(format!(
@@ -105,7 +128,7 @@ pub(super) fn smoke_assert_inspector_paths(
         )));
     }
 
-    let node_snapshot = host.borrow().service().snapshot();
+    let node_snapshot = session.borrow().snapshot();
     let bridge = window.global::<EditorBridge>();
     let node_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
     let node_field_rows: usize = node_snapshot
@@ -127,7 +150,7 @@ pub(super) fn smoke_assert_inspector_paths(
 
     if node_snapshot.selected_node_id != node_id {
         return Err(smoke_error(
-            "node selection did not reach the service snapshot",
+            "node selection did not reach the session snapshot",
         ));
     }
     if !node_snapshot.selected_asset_id.is_empty() {
@@ -175,7 +198,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
 
     let (asset_id, asset_name, asset_kind) = {
-        let snapshot = host.borrow().service().snapshot();
+        let snapshot = session.borrow().snapshot();
         let asset = snapshot
             .assets
             .iter()
@@ -184,9 +207,9 @@ pub(super) fn smoke_assert_inspector_paths(
         (asset.id.clone(), asset.name.clone(), asset.kind.clone())
     };
 
-    let result = run_command(host, window, {
+    let result = run_smoke_command(session, window, floating_windows, thumbnails, {
         let asset_id = asset_id.clone();
-        move |service| service.select_asset(&asset_id)
+        move |session| session.select_asset(&asset_id)
     });
     if !result.is_success() {
         return Err(smoke_error(format!(
@@ -195,7 +218,7 @@ pub(super) fn smoke_assert_inspector_paths(
         )));
     }
 
-    let asset_snapshot = host.borrow().service().snapshot();
+    let asset_snapshot = session.borrow().snapshot();
     let asset_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
     let asset_field_rows: usize = asset_snapshot
         .inspector_sections
@@ -205,7 +228,7 @@ pub(super) fn smoke_assert_inspector_paths(
 
     if asset_snapshot.selected_asset_id != asset_id {
         return Err(smoke_error(
-            "asset selection did not reach the service snapshot",
+            "asset selection did not reach the session snapshot",
         ));
     }
     if !asset_snapshot.selected_node_id.is_empty() {
@@ -247,9 +270,13 @@ pub(super) fn smoke_assert_inspector_paths(
         ));
     }
 
-    let result = run_command(host, window, move |service| {
-        service.select_project_settings()
-    });
+    let result = run_smoke_command(
+        session,
+        window,
+        floating_windows,
+        thumbnails,
+        move |session| session.select_project_settings(),
+    );
     if !result.is_success() {
         return Err(smoke_error(format!(
             "project-settings selection failed: {}",
@@ -257,7 +284,7 @@ pub(super) fn smoke_assert_inspector_paths(
         )));
     }
 
-    let settings_snapshot = host.borrow().service().snapshot();
+    let settings_snapshot = session.borrow().snapshot();
     let settings_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
     let settings_field_rows: usize = settings_snapshot
         .inspector_sections
@@ -267,7 +294,7 @@ pub(super) fn smoke_assert_inspector_paths(
 
     if settings_snapshot.inspector_target_type != "project-settings" {
         return Err(smoke_error(
-            "project-settings selection did not reach the service snapshot",
+            "project-settings selection did not reach the session snapshot",
         ));
     }
     if !settings_snapshot.selected_node_id.is_empty()

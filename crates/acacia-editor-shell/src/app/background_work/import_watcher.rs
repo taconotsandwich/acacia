@@ -15,7 +15,7 @@
 //!   ([`ImportWatcher::in_flight`]). New quiescent batches stay in the debounce
 //!   map and are picked up once the slot frees — they queue, they never spawn a
 //!   second concurrent worker.
-//! - **Import lock.** The worker holds [`EditorService::import_lock`] around each
+//! - **Import lock.** The worker holds [`EditorSession::import_lock`] around each
 //!   file's registry read-modify-write, the same lock the UI-thread manual
 //!   imports take, so the two paths serialize (closing a latent last-writer-wins
 //!   race on `assets.registry`).
@@ -26,28 +26,30 @@
 //!   `<project>/.acacia-cache`, a sibling of `assets`, so it is outside the watch
 //!   root by construction.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use std::cell::RefCell;
 
-use acacia_core::AssetId;
-use acacia_editor::host::EditorHost;
-use acacia_editor::project::{self, ProjectImportOptions, ProjectImportOutcome};
-use acacia_editor::service::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorRefreshHint,
+use acacia_editor::project;
+use acacia_editor::session::EditorSession;
+use acacia_editor::session::{
+    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
 };
-use acacia_editor::state::AssetEntry;
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{AssetWatcher, WatchEvent};
 
+use crate::thumbnails::ThumbnailCache;
 use crate::MainWindow;
 
-use super::console::push_console_entry_synced;
-use super::surface_sync::sync_hints_surfaces;
+use super::super::console::push_console_entry_synced;
+use super::super::floating_windows::FloatingWindows;
+use super::super::surface_sync::sync_hints_surfaces;
 
 /// Per-path quiescence window: a path must see no new event for this long before
 /// it is imported. Middle of the plan's 300-500ms range: long enough to collapse
@@ -64,15 +66,19 @@ const MODEL_SIDECARS: &[(&str, &[&str])] = &[
     ("objimport", &["obj"]),
 ];
 
-mod events;
-pub(super) use events::*;
+pub(super) mod events;
+use events::*;
+mod workers;
+#[cfg(test)]
+use workers::visit_until_cancelled;
+use workers::{spawn_dependency_index_refresh, spawn_import_worker};
 
 /// Owns the OS watch, the debounce map, the single in-flight slot, and the
-/// worker channel. Moved into the viewport timer closure, which drives it once
-/// per tick via [`ImportWatcher::tick`].
+/// worker channel. The background-work coordinator drives it once per UI tick
+/// via [`ImportWatcher::tick`].
 pub(super) struct ImportWatcher {
     watcher: AssetWatcher,
-    /// The project directory (== `EditorService::project_path`), used to resolve
+    /// The project directory (== `EditorSession::project_path`), used to resolve
     /// relative paths for the worker and to probe sidecar model siblings.
     project_dir: PathBuf,
     /// The canonical `<project>/assets` directory, used to strip event prefixes.
@@ -84,8 +90,32 @@ pub(super) struct ImportWatcher {
     import_lock: Arc<Mutex<()>>,
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
     rx: std::sync::mpsc::Receiver<ImportWorkerMessage>,
-    in_flight: Option<EditorJobId>,
+    in_flight: Option<ImportFlight>,
     dependency_index_retry_in_flight: bool,
+    worker_threads: Vec<JoinHandle<()>>,
+}
+
+struct ImportFlight {
+    job_id: EditorJobId,
+    cancel: Arc<AtomicBool>,
+}
+
+impl ImportFlight {
+    fn matches(&self, job_id: EditorJobId) -> bool {
+        self.job_id == job_id
+    }
+
+    fn request_cancel(&self, job_id: EditorJobId) -> bool {
+        if !self.matches(job_id) {
+            return false;
+        }
+        self.cancel.store(true, Ordering::SeqCst);
+        true
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
 }
 
 impl ImportWatcher {
@@ -114,6 +144,7 @@ impl ImportWatcher {
             rx,
             in_flight: None,
             dependency_index_retry_in_flight: false,
+            worker_threads: Vec::new(),
         })
     }
 
@@ -132,16 +163,20 @@ impl ImportWatcher {
     pub(super) fn tick(
         &mut self,
         window: &MainWindow,
-        host: &Rc<RefCell<EditorHost>>,
+        session: &Rc<RefCell<EditorSession>>,
+        floating_windows: &FloatingWindows,
+        thumbnails: &ThumbnailCache,
     ) -> ImportedAssetChanges {
         let now = Instant::now();
-        let changes = self.drain_worker_messages(window, host, now);
+        reap_finished_threads(&mut self.worker_threads);
+        let changes =
+            self.drain_worker_messages(window, session, floating_windows, thumbnails, now);
         self.drain_fs_events(now);
         if let Some(batch) = self.debouncer.next_batch(
             now,
             self.in_flight.is_some() || self.dependency_index_retry_in_flight,
         ) {
-            self.spawn_batch(window, host, batch);
+            self.spawn_batch(window, session, floating_windows, thumbnails, batch);
         }
         changes
     }
@@ -199,56 +234,117 @@ impl ImportWatcher {
     fn spawn_batch(
         &mut self,
         window: &MainWindow,
-        host: &Rc<RefCell<EditorHost>>,
+        session: &Rc<RefCell<EditorSession>>,
+        floating_windows: &FloatingWindows,
+        thumbnails: &ThumbnailCache,
         batch: Vec<String>,
     ) {
         let job_id = {
-            let mut host = host.borrow_mut();
-            host.service_mut()
-                .enqueue_job(EditorJobKind::ImportAssets, auto_import_label(&batch))
+            let mut session = session.borrow_mut();
+            session.enqueue_job(EditorJobKind::ImportAssets, auto_import_label(&batch))
         };
-        self.in_flight = Some(job_id);
-        sync_hints(window, host, &[EditorRefreshHint::Jobs]);
-        spawn_import_worker(
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.in_flight = Some(ImportFlight {
+            job_id,
+            cancel: Arc::clone(&cancel),
+        });
+        sync_hints(
+            window,
+            session,
+            floating_windows,
+            thumbnails,
+            &[EditorRefreshHint::Jobs],
+        );
+        let worker = spawn_import_worker(
             self.tx.clone(),
             job_id,
             self.project_dir.clone(),
             Arc::clone(&self.import_lock),
+            cancel,
             batch,
         );
+        self.worker_threads.push(worker);
+    }
+
+    pub(super) fn request_cancel(&mut self, job_id: EditorJobId) -> bool {
+        self.in_flight
+            .as_ref()
+            .is_some_and(|flight| flight.request_cancel(job_id))
+    }
+
+    fn owns_flight(&self, job_id: EditorJobId) -> bool {
+        self.in_flight
+            .as_ref()
+            .is_some_and(|flight| flight.matches(job_id))
+    }
+
+    fn flight_cancelled(&self, job_id: EditorJobId) -> bool {
+        self.in_flight
+            .as_ref()
+            .filter(|flight| flight.matches(job_id))
+            .is_some_and(ImportFlight::is_cancelled)
+    }
+
+    fn finish_flight(&mut self, job_id: EditorJobId) -> bool {
+        if !self.owns_flight(job_id) {
+            return false;
+        }
+        self.in_flight = None;
+        true
     }
 
     fn drain_worker_messages(
         &mut self,
         window: &MainWindow,
-        host: &Rc<RefCell<EditorHost>>,
+        session: &Rc<RefCell<EditorSession>>,
+        floating_windows: &FloatingWindows,
+        thumbnails: &ThumbnailCache,
         now: Instant,
     ) -> ImportedAssetChanges {
         let mut changes = ImportedAssetChanges::default();
         while let Ok(message) = self.rx.try_recv() {
             match message {
                 ImportWorkerMessage::Started { job_id, count } => {
+                    if !self.owns_flight(job_id)
+                        || self.flight_cancelled(job_id)
+                        || job_status(session, job_id) == Some(EditorJobStatus::Cancelled)
                     {
-                        let mut host = host.borrow_mut();
-                        host.service_mut().start_job(job_id);
+                        continue;
+                    }
+                    {
+                        let mut session = session.borrow_mut();
+                        session.start_job(job_id);
                     }
                     push_console_entry_synced(
                         window,
-                        host,
+                        session,
+                        floating_windows,
                         ConsoleEntry::info(
                             format!("Auto-importing {count} asset(s) in the background."),
                             "assets",
                         ),
                     );
-                    sync_hints(window, host, &[EditorRefreshHint::Jobs]);
+                    sync_hints(
+                        window,
+                        session,
+                        floating_windows,
+                        thumbnails,
+                        &[EditorRefreshHint::Jobs],
+                    );
                 }
                 ImportWorkerMessage::Completed {
                     job_id,
                     outcomes,
                     failures,
                     dependency_index,
+                    cancelled,
                 } => {
-                    self.in_flight = None;
+                    let cancelled = cancelled
+                        || self.flight_cancelled(job_id)
+                        || job_status(session, job_id) == Some(EditorJobStatus::Cancelled);
+                    if !self.finish_flight(job_id) {
+                        continue;
+                    }
                     match apply_dependency_index_refresh(
                         &mut self.dependency_index,
                         &mut self.deferred_dependency_events,
@@ -262,7 +358,8 @@ impl ImportWatcher {
                         Err(error) => {
                             push_console_entry_synced(
                                 window,
-                                host,
+                                session,
+                                floating_windows,
                                 ConsoleEntry::warn(
                                     format!(
                                         "Auto-import dependency tracking refresh failed: {error}"
@@ -275,17 +372,18 @@ impl ImportWatcher {
                     }
                     // Reload the registry the worker already wrote, preserving
                     // undo history, and log the per-asset / batch line.
-                    let before = host.borrow().service().snapshot().assets;
+                    let before = session.borrow().snapshot().assets;
                     {
-                        let mut host = host.borrow_mut();
-                        host.service_mut().apply_background_import(&outcomes);
+                        let mut session = session.borrow_mut();
+                        session.apply_background_import(&outcomes);
                     }
-                    let after = host.borrow().service().snapshot().assets;
+                    let after = session.borrow().snapshot().assets;
                     changes.extend(imported_asset_changes(&before, &after));
                     for failure in &failures {
                         push_console_entry_synced(
                             window,
-                            host,
+                            session,
+                            floating_windows,
                             ConsoleEntry::warn(
                                 format!(
                                     "Auto-import failed for {}: {}",
@@ -295,19 +393,18 @@ impl ImportWatcher {
                             ),
                         );
                     }
-                    {
-                        let mut host = host.borrow_mut();
-                        let service = host.service_mut();
+                    if !cancelled {
+                        let mut session = session.borrow_mut();
                         if failures.is_empty() {
-                            service.complete_job(job_id, completed_message(&outcomes));
+                            session.complete_job(job_id, completed_message(&outcomes));
                         } else if outcomes.is_empty() {
-                            service.fail_job(
+                            session.fail_job(
                                 job_id,
                                 EditorCommandErrorKind::Asset,
                                 "Auto-import failed.",
                             );
                         } else {
-                            service.complete_job(
+                            session.complete_job(
                                 job_id,
                                 format!(
                                     "Auto-imported {}, {} failed.",
@@ -319,7 +416,9 @@ impl ImportWatcher {
                     }
                     sync_hints(
                         window,
-                        host,
+                        session,
+                        floating_windows,
+                        thumbnails,
                         &[
                             EditorRefreshHint::Assets,
                             EditorRefreshHint::Jobs,
@@ -328,21 +427,32 @@ impl ImportWatcher {
                     );
                 }
                 ImportWorkerMessage::Failed { job_id, error } => {
-                    self.in_flight = None;
+                    let cancelled = self.flight_cancelled(job_id)
+                        || job_status(session, job_id) == Some(EditorJobStatus::Cancelled);
+                    if !self.finish_flight(job_id) {
+                        continue;
+                    }
                     push_console_entry_synced(
                         window,
-                        host,
+                        session,
+                        floating_windows,
                         ConsoleEntry::warn(format!("Auto-import worker failed: {error}"), "assets"),
                     );
-                    {
-                        let mut host = host.borrow_mut();
-                        host.service_mut().fail_job(
+                    if !cancelled {
+                        let mut session = session.borrow_mut();
+                        session.fail_job(
                             job_id,
                             EditorCommandErrorKind::Unknown,
                             "Auto-import failed.",
                         );
                     }
-                    sync_hints(window, host, &[EditorRefreshHint::Jobs]);
+                    sync_hints(
+                        window,
+                        session,
+                        floating_windows,
+                        thumbnails,
+                        &[EditorRefreshHint::Jobs],
+                    );
                 }
                 ImportWorkerMessage::DependencyIndexRefreshed { dependency_index } => {
                     self.dependency_index_retry_in_flight = false;
@@ -359,7 +469,8 @@ impl ImportWatcher {
                         Err(error) => {
                             push_console_entry_synced(
                                 window,
-                                host,
+                                session,
+                                floating_windows,
                                 ConsoleEntry::warn(
                                     format!(
                                         "Auto-import dependency tracking retry failed: {error}"
@@ -367,7 +478,13 @@ impl ImportWatcher {
                                     "assets",
                                 ),
                             );
-                            sync_hints(window, host, &[EditorRefreshHint::Console]);
+                            sync_hints(
+                                window,
+                                session,
+                                floating_windows,
+                                thumbnails,
+                                &[EditorRefreshHint::Console],
+                            );
                         }
                     }
                 }
@@ -381,102 +498,78 @@ impl ImportWatcher {
             return;
         }
         self.dependency_index_retry_in_flight = true;
-        spawn_dependency_index_refresh(self.tx.clone(), self.project_dir.clone());
+        let worker = spawn_dependency_index_refresh(self.tx.clone(), self.project_dir.clone());
+        self.worker_threads.push(worker);
+    }
+
+    pub(super) fn shutdown(&mut self) {
+        cancel_and_join_threads(&mut self.in_flight, &mut self.worker_threads);
+        self.dependency_index_retry_in_flight = false;
     }
 }
 
-fn sync_hints(window: &MainWindow, host: &Rc<RefCell<EditorHost>>, hints: &[EditorRefreshHint]) {
-    let snapshot = host.borrow().service().snapshot();
-    sync_hints_surfaces(window, &snapshot, hints);
+impl Drop for ImportWatcher {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
 }
 
-/// Run a debounced batch import on a detached thread. Each file's registry
-/// read-modify-write is bracketed by the shared import lock (dropped between
-/// files so a UI-thread manual import can interleave, and so a large model's
-/// import does not hold the lock across the whole batch). The blocking work is
-/// wrapped in `catch_unwind` so a panicking importer resolves the job as
-/// `Failed` rather than leaving it stuck `Running`. Sends are best-effort: a
-/// gone receiver means the editor is shutting down.
-fn spawn_import_worker(
-    tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
+fn reap_finished_threads(worker_threads: &mut Vec<JoinHandle<()>>) -> usize {
+    let mut reaped = 0;
+    let mut active = Vec::with_capacity(worker_threads.len());
+    for worker in worker_threads.drain(..) {
+        if worker.is_finished() {
+            let _ = worker.join();
+            reaped += 1;
+        } else {
+            active.push(worker);
+        }
+    }
+    *worker_threads = active;
+    reaped
+}
+
+fn cancel_and_join_threads(
+    in_flight: &mut Option<ImportFlight>,
+    worker_threads: &mut Vec<JoinHandle<()>>,
+) {
+    if let Some(flight) = in_flight.as_ref() {
+        flight.request_cancel(flight.job_id);
+    }
+    for worker in worker_threads.drain(..) {
+        let _ = worker.join();
+    }
+    *in_flight = None;
+}
+
+fn job_status(
+    session: &Rc<RefCell<EditorSession>>,
     job_id: EditorJobId,
-    project_dir: PathBuf,
-    import_lock: Arc<Mutex<()>>,
-    batch: Vec<String>,
-) {
-    std::thread::spawn(move || {
-        let _ = tx.send(ImportWorkerMessage::Started {
-            job_id,
-            count: batch.len(),
-        });
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut outcomes = Vec::new();
-            let mut failures = Vec::new();
-            for rel in &batch {
-                let source_file = project_dir.join(rel);
-                // The file may have been deleted between the event and now
-                // (create-then-delete scratch that slipped the filter): skip it
-                // silently rather than reporting a spurious failure.
-                if !source_file.is_file() {
-                    continue;
-                }
-                let outcome = {
-                    let _guard = import_lock
-                        .lock()
-                        .unwrap_or_else(|poison| poison.into_inner());
-                    project::import_project_file_headless(
-                        &project_dir,
-                        &source_file,
-                        ProjectImportOptions::new(true),
-                    )
-                };
-                match outcome {
-                    Ok(outcome) => outcomes.push(outcome),
-                    Err(error) => failures.push(ImportFailure {
-                        path: rel.clone(),
-                        error: error.to_string(),
-                    }),
-                }
-            }
-            let dependency_index = project::project_import_dependency_index(&project_dir)
-                .map_err(|error| error.to_string());
-            (outcomes, failures, dependency_index)
-        }));
-        let message = match result {
-            Ok((outcomes, failures, dependency_index)) => ImportWorkerMessage::Completed {
-                job_id,
-                outcomes,
-                failures,
-                dependency_index,
-            },
-            Err(_) => ImportWorkerMessage::Failed {
-                job_id,
-                error: "the auto-import worker thread panicked".to_string(),
-            },
-        };
-        let _ = tx.send(message);
-    });
+) -> Option<EditorJobStatus> {
+    session
+        .borrow()
+        .jobs()
+        .iter()
+        .find(|job| job.id == job_id)
+        .map(|job| job.status.clone())
 }
 
-fn spawn_dependency_index_refresh(
-    tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
-    project_dir: PathBuf,
+fn sync_hints(
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
+    hints: &[EditorRefreshHint],
 ) {
-    std::thread::spawn(move || {
-        let dependency_index = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            project::project_import_dependency_index(&project_dir)
-                .map_err(|error| error.to_string())
-        }))
-        .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()));
-        let _ = tx.send(ImportWorkerMessage::DependencyIndexRefreshed { dependency_index });
-    });
+    let snapshot = session.borrow().snapshot();
+    sync_hints_surfaces(window, &snapshot, hints, floating_windows, thumbnails);
 }
 
 /// Build the auto-import watcher for the open project, or `None` (logged) if the
 /// importer set cannot be resolved or the OS watch cannot be established — the
 /// editor runs fine without auto-import.
 pub(super) fn build_import_watcher(
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     project_dir: &Path,
 ) -> Option<ImportWatcher> {
     let importable_exts = match project::project_importable_extensions(project_dir) {
@@ -486,7 +579,7 @@ pub(super) fn build_import_watcher(
             return None;
         }
     };
-    let import_lock = host.borrow().service().import_lock();
+    let import_lock = session.borrow().import_lock();
     let dependency_index = match project::project_import_dependency_index(project_dir) {
         Ok(index) => index,
         Err(error) => {

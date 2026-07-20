@@ -9,7 +9,7 @@ use crate::{EditorBridge, HierarchyRow};
 pub(super) fn set_world_hierarchy(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     // Collapse and filter are bridge-owned view state (they survive every command
     // refresh); read them back here when rebuilding the rows. The multi-selection
-    // set is NOT view state: it is service-authoritative, so take it from the
+    // set is NOT view state: it is session-authoritative, so take it from the
     // snapshot the sink is already rendering.
     let collapsed = id_set(&bridge.get_world_hierarchy_collapsed());
     let selected_ids: HashSet<String> = snapshot.selected_node_ids.iter().cloned().collect();
@@ -115,8 +115,8 @@ pub(super) fn node_kind_icon_token(node: &Node) -> &'static str {
 /// prefix to match attached script names.
 ///
 /// A row is highlighted when it is the active node (`active_id`) or any member of
-/// the multi-selection set (`selected_ids`). The set is service-authoritative and
-/// carries the active node as a member (the service invariant), so no gate on
+/// the multi-selection set (`selected_ids`). The set is session-authoritative and
+/// carries the active node as a member (the session invariant), so no gate on
 /// "the set contains the active node" is needed: the active node always highlights
 /// and the set only ever widens the highlight to its fellow members.
 pub(super) fn flatten_hierarchy(

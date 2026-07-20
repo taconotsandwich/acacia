@@ -509,8 +509,8 @@ fn reload_world_preserves_editor_camera() {
 
 #[test]
 fn play_snapshot_overlay_preserves_geometry() {
-    use acacia_editor::host::overlay_live_transforms;
     use acacia_editor::play::PlayModeBackend;
+    use acacia_editor::session::overlay_live_transforms;
     use acacia_editor_runtime::RuntimePlayBackend;
 
     // Run the real play runtime, snapshot its live world (the physics tier drops
@@ -544,7 +544,7 @@ fn play_snapshot_overlay_preserves_geometry() {
 
 #[test]
 fn play_overlay_applies_live_transform() {
-    use acacia_editor::host::overlay_live_transforms;
+    use acacia_editor::session::overlay_live_transforms;
 
     // A live snapshot that moved the Box: overlaying its transform onto the
     // authoring world (which keeps authored components) must move only the node

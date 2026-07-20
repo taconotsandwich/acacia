@@ -1,19 +1,16 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandStatus;
+use acacia_editor::session::EditorCommandStatus;
 
 use crate::MainWindow;
 
 use super::command_helpers::run_command;
-use super::toast::{push_toast, ToastKind};
+use super::toast::ToastKind;
+use super::ActionContext;
 
 /// Whether the current world has unsaved edits. Read straight off the live
 /// snapshot so the dirty prompt (File menu actions, quit) reflects the same
 /// `is-world-dirty` the toolbar Save button gates on.
-pub(super) fn world_is_dirty(host: &Rc<RefCell<EditorHost>>) -> bool {
-    host.borrow().service().snapshot().is_world_dirty
+pub(super) fn world_is_dirty(context: &ActionContext) -> bool {
+    context.session().borrow().snapshot().is_world_dirty
 }
 
 /// Resolve a discarding world action (New / Open / Close / quit) against the
@@ -27,11 +24,8 @@ pub(super) fn world_is_dirty(host: &Rc<RefCell<EditorHost>>) -> bool {
 /// proceeds; Cancel aborts. The dialog is the shell's only modal surface (there
 /// is no in-window modal infrastructure), so it blocks the UI thread like the
 /// file pickers do.
-pub(super) fn confirm_discard_unsaved_world(
-    host: &Rc<RefCell<EditorHost>>,
-    window: &MainWindow,
-) -> bool {
-    if !world_is_dirty(host) {
+pub(super) fn confirm_discard_unsaved_world(context: &ActionContext, window: &MainWindow) -> bool {
+    if !world_is_dirty(context) {
         return true;
     }
     match rfd::MessageDialog::new()
@@ -42,13 +36,16 @@ pub(super) fn confirm_discard_unsaved_world(
         .show()
     {
         rfd::MessageDialogResult::Yes => {
-            let result = run_command(host, window, |service| service.save_world());
+            let result = run_command(context, window, |session| session.save_world());
             if result.status == EditorCommandStatus::Failed {
                 // `save_world` already routed its error to the console; just abort
                 // the swap so the user does not silently lose their edits.
                 return false;
             }
-            push_toast(window, ToastKind::Info, "World saved");
+            context
+                .ui()
+                .toasts()
+                .push(window, ToastKind::Info, "World saved");
             true
         }
         rfd::MessageDialogResult::No => true,

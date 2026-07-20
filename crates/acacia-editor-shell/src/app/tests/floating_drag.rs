@@ -175,7 +175,7 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
         "clear_panel_drag must invalidate the tooltip claim, not just clear the text"
     );
     assert!(
-        body.contains("for_each_floating_window"),
+        body.contains("floating_windows.for_each(|floating| {"),
         "the tooltip clear must run on every floating window too, not just MAIN"
     );
 }
@@ -221,7 +221,7 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
         .map(|n| start + 1 + n)
         .unwrap_or(drag_src.len());
     assert!(
-        drag_src[start..end].contains("clear_panel_drag(&window)"),
+        drag_src[start..end].contains("clear_panel_drag(&window, context.ui().floating_windows())"),
         "the cancel handler must route into the same clear_panel_drag reset the \
          dropped path uses"
     );

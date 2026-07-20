@@ -24,7 +24,7 @@ pub(super) fn array_path_from_field_key(field_key: &str) -> &str {
 /// [`ComponentArrayOp`]. "insert" appends (index ignored); "remove" removes the
 /// element at `index`; "move-up"/"move-down" shift it by one. Move-up at index 0
 /// is a no-op (returns `None`) so the row's top element cannot move off the top;
-/// move-down past the last element is left to the service, which rejects an
+/// move-down past the last element is left to the session, which rejects an
 /// out-of-range `to` and reports it (the array length is not known here). An
 /// unknown op or a negative index for a positional op returns `None`.
 pub(super) fn component_array_op_from(op: &str, index: i32) -> Option<ComponentArrayOp> {
@@ -55,7 +55,7 @@ pub(super) fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
     mask & (1u32 << bit) != 0
 }
 
-/// Compose the "Marked: <name>" cue shown after the reparent source is set,
+/// Compose the "Marked: \<name\>" cue shown after the reparent source is set,
 /// falling back to a generic label when the node has no display name.
 pub(super) fn reparent_mark_status(selected_name: &str) -> String {
     if selected_name.is_empty() {

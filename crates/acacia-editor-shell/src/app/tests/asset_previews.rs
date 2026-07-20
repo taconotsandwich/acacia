@@ -4,7 +4,8 @@ use super::*;
 fn asset_preview_context_has_real_preview_paths() {
     let app_src = include_str!("../../app.rs");
     let app_state_src = include_str!("../app_state.rs");
-    let bootstrap_src = include_str!("../bootstrap.rs");
+    let application_src = include_str!("../application.rs");
+    let render_coordinator_src = include_str!("../render_coordinator.rs");
     let render_timer_src = include_str!("../render_timer.rs");
     let preview_src = [
         include_str!("../viewport_preview.rs"),
@@ -14,7 +15,7 @@ fn asset_preview_context_has_real_preview_paths() {
     let viewport_startup_src = include_str!("../viewport_startup.rs");
     let viewport_surfaces_src = include_str!("../viewport_surfaces.rs");
     let shell_src = format!(
-        "{app_src}\n{app_state_src}\n{bootstrap_src}\n{render_timer_src}\n{preview_src}\n{viewport_startup_src}\n{viewport_surfaces_src}"
+        "{app_src}\n{app_state_src}\n{application_src}\n{render_coordinator_src}\n{render_timer_src}\n{preview_src}\n{viewport_startup_src}\n{viewport_surfaces_src}"
     );
     let sinks_src = include_str!("../../dock/sinks.rs");
     for token in [
@@ -22,7 +23,7 @@ fn asset_preview_context_has_real_preview_paths() {
         "fn sync_authoring_viewport_preview",
         "fn sync_asset_preview",
         "asset_preview_renderer",
-        "asset_preview_frame_requests",
+        "asset_preview_requests",
         "fn sync_asset_preview_frame_surfaces",
         "fn asset_preview_target_asset",
         "fn asset_preview_world",
@@ -146,7 +147,9 @@ fn ui_document_asset_preview_is_ui_package_gated() {
         include_str!("../viewport_preview/worlds.rs"),
     ]
     .concat();
+    let preview_input_src = include_str!("../asset_preview_input.rs");
     let app_src = include_str!("../../app.rs");
+    let application_src = include_str!("../application.rs");
 
     for token in [
         "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
@@ -154,13 +157,35 @@ fn ui_document_asset_preview_is_ui_package_gated() {
         "#[cfg(feature = \"editor-package-acacia-ui\")]\nfn ui_document_preview_surface_world",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\n#[cfg_attr(not(test), allow(dead_code))]\npub(in crate::app) fn ui_document_preview_world",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\n    UiDocument",
-        "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::{UiDocumentPreviewMode",
     ] {
         assert!(
             preview_src.contains(token),
             "viewport preview source must keep UI preview token `{token}` package-gated"
         );
     }
+    assert!(
+        app_src
+            .contains("#[cfg(feature = \"editor-package-acacia-ui\")]\nmod asset_preview_input;"),
+        "asset preview input must compile only with the UI editor package"
+    );
+    assert!(
+        application_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::asset_preview_input::wire_asset_preview_input;"
+        ) && application_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-ui\")]\n        wire_asset_preview_input(&window, &actions);"
+        ),
+        "both the asset preview input import and composition-root wiring must be UI-gated"
+    );
+    assert!(
+        preview_input_src.contains("use super::action_context::ActionContext;")
+            && preview_input_src.contains("fn wire_asset_preview_input("),
+        "UI preview input must own its action callback boundary"
+    );
+    assert!(
+        !preview_src.contains("ActionContext")
+            && !preview_src.contains("fn wire_asset_preview_input("),
+        "viewport preview data construction must remain independent of action wiring"
+    );
     assert!(
         app_src.contains("#[cfg(all(test, feature = \"editor-package-acacia-ui\"))]\nuse self::viewport_preview::ui_document_preview_world;"),
         "app tests must not import UIDocument preview builders without the UI package"
@@ -330,7 +355,7 @@ fn ui_document_selection_preserves_asset_preview_content_and_transform() {
         .find("renderer.set_ui_selection_highlight(preview.ui_selection.clone());")
         .expect("element selection must update the live preview highlight");
     let cache_hit_pos = sync
-        .find("preview_content_matches(active_key.borrow().as_ref(), &preview.key)")
+        .find("preview_content_matches(active_key.as_ref(), &preview.key)")
         .expect("asset preview sync must retain its content cache guard");
     assert!(
         highlight_pos < cache_hit_pos,

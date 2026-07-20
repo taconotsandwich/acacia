@@ -31,6 +31,12 @@ impl EditorGpuContext {
                 return Ok(None);
             }
         };
+        // Slint retains this queue in its thread-local platform context. Prime
+        // wgpu's lock-tracing thread local before Slint installs that context so
+        // the context (and its final queue clone) is destroyed first at normal
+        // process exit. Otherwise the reverse destructor order makes Queue::drop
+        // access an already-destroyed wgpu thread local and abort the process.
+        let _ = gpu.queue().submit(std::iter::empty());
         slint::BackendSelector::new()
             .require_wgpu_28(slint::wgpu_28::WGPUConfiguration::Manual {
                 instance: gpu.instance().clone(),
@@ -45,5 +51,13 @@ impl EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
     pub(super) fn gpu(&self) -> &GpuDevice {
         &self.gpu
+    }
+
+    #[cfg(feature = "editor-package-acacia-render")]
+    pub(super) fn exercise_close_probe(&self) {
+        // This happens after Slint installs its context. It makes the normal-close
+        // regression deterministic: removing the startup prime above would again
+        // register wgpu's tracing TLS too late and make the subprocess abort.
+        let _ = self.gpu.queue().submit(std::iter::empty());
     }
 }

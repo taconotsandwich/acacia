@@ -73,35 +73,35 @@ fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
 /// `apply_script_build_result_with_live_reload`.
 #[test]
 fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
-    let build_jobs_src = include_str!("../build_jobs.rs");
+    let builds_src = include_str!("../background_work/builds.rs");
 
     assert!(
-        build_jobs_src.contains("let descriptor_warning = outcome.descriptor_warning.clone();"),
+        builds_src.contains("let warning = outcome.descriptor_warning.clone();"),
         "the descriptor warning must be captured before `outcome` moves into \
          apply_script_build_result_with_live_reload"
     );
 
-    let success_arm_start = build_jobs_src
-        .find("BuildScriptsCompletion::Success { job_id, outcome } =>")
+    let success_arm_start = builds_src
+        .find("BuildScriptsCompletion::Success { outcome, .. } =>")
         .expect("BuildScriptsCompletion::Success arm not found");
     let success_arm_end = success_arm_start
-        + build_jobs_src[success_arm_start..]
+        + builds_src[success_arm_start..]
             .find("BuildScriptsCompletion::Failure")
             .expect("BuildScriptsCompletion::Failure arm not found after Success");
-    let success_arm = &build_jobs_src[success_arm_start..success_arm_end];
+    let success_arm = &builds_src[success_arm_start..success_arm_end];
 
     let succeeded_gate = success_arm
-        .find("if succeeded {")
-        .expect("the toast must be gated on the build having succeeded");
+        .find("} else {")
+        .expect("the toast must be gated on the build result having succeeded");
     let toast_pos = success_arm
-        .find("push_toast(window, ToastKind::Warn, warning);")
-        .expect("build_jobs.rs must raise a ToastKind::Warn toast for descriptor_warning");
+        .find("tick.toasts.push(tick.window, ToastKind::Warn, warning);")
+        .expect("builds.rs must raise a ToastKind::Warn toast for descriptor_warning");
     assert!(
         succeeded_gate < toast_pos,
-        "the warn toast must be inside the `if succeeded` block"
+        "the warn toast must be inside the successful-result branch"
     );
     assert!(
-        success_arm[..toast_pos].contains("if let Some(warning) = descriptor_warning {"),
+        success_arm[..toast_pos].contains("if let Some(warning) = warning {"),
         "the warn toast must be gated on descriptor_warning being present"
     );
 }
@@ -269,7 +269,7 @@ fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once(
             .expect("on_create_script wiring never closes");
     let script_fn_body = &core_src[script_fn_start..script_fn_end];
     assert!(
-        script_fn_body.contains("let result = run_command(&host, &window,"),
+        script_fn_body.contains("let result = run_command("),
         "on_create_script must capture the run_command result instead of discarding it"
     );
     let stamp_pos = script_fn_body

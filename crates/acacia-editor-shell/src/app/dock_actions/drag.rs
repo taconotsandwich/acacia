@@ -1,22 +1,13 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use slint::{ComponentHandle, SharedString};
 
 use crate::dock;
-use crate::dock::bind::DockState;
 use crate::{EditorBridge, MainWindow};
 
-use super::{with_dock_save, with_dock_save_result};
-use crate::app::dock_floating::show_floating_panel;
+use super::{rollback_failed_float, with_dock_save, with_dock_save_result};
 use crate::app::surface_sync::clear_panel_drag;
+use crate::app::ActionContext;
 
-pub(super) fn wire_panel_drag_actions(
-    window: &MainWindow,
-    dock: &Rc<RefCell<DockState>>,
-    host: &Rc<RefCell<EditorHost>>,
-) {
+pub(super) fn wire_panel_drag_actions(window: &MainWindow, context: &ActionContext) {
     let actions = window.global::<crate::EditorActions>();
 
     actions.on_panel_drag_started({
@@ -37,7 +28,7 @@ pub(super) fn wire_panel_drag_actions(
     });
 
     actions.on_panel_drag_moved({
-        let dock = Rc::clone(dock);
+        let context = context.clone();
         let weak = window.as_weak();
         move |x, y| {
             let Some(window) = weak.upgrade() else {
@@ -47,7 +38,7 @@ pub(super) fn wire_panel_drag_actions(
             bridge.set_panel_drag_x(x);
             bridge.set_panel_drag_y(y);
             let panel = bridge.get_panel_drag_panel_id().to_string();
-            let state = dock.borrow();
+            let state = context.dock().borrow();
             let (ax, ay) = state.window_to_area(x, y);
             match state.leaf_at(ax, ay) {
                 Some(leaf) => {
@@ -78,18 +69,18 @@ pub(super) fn wire_panel_drag_actions(
     // avatar/preview overlay painted and every tab tooltip suppressed until the
     // next successful drag cleared them.
     actions.on_panel_drag_cancelled({
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            clear_panel_drag(&window);
+            clear_panel_drag(&window, context.ui().floating_windows());
         }
     });
 
     actions.on_panel_drag_dropped({
-        let dock = Rc::clone(dock);
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |x, y| {
             let Some(window) = weak.upgrade() else {
@@ -100,7 +91,7 @@ pub(super) fn wire_panel_drag_actions(
                 .get_panel_drag_panel_id()
                 .to_string();
             let target = {
-                let state = dock.borrow();
+                let state = context.dock().borrow();
                 let (ax, ay) = state.window_to_area(x, y);
                 state.leaf_at(ax, ay).and_then(|leaf| {
                     state
@@ -108,22 +99,30 @@ pub(super) fn wire_panel_drag_actions(
                         .map(|zone| (leaf, zone))
                 })
             };
-            clear_panel_drag(&window);
+            clear_panel_drag(&window, context.ui().floating_windows());
             if panel.is_empty() {
                 return;
             }
             match target {
                 Some((leaf, zone)) => {
-                    with_dock_save(&dock, &window, |state| {
+                    with_dock_save(context.dock(), &window, |state| {
                         state.drop_panel_zone(leaf, panel.as_str(), zone)
                     });
                 }
                 None => {
-                    let did_float = with_dock_save_result(&dock, &window, |state| {
+                    let did_float = with_dock_save_result(context.dock(), &window, |state| {
                         state.float_panel(panel.as_str())
                     });
                     if did_float {
-                        show_floating_panel(&window, &dock, &host, panel.as_str());
+                        if let Err(error) = context.ui().floating_windows().show_panel(
+                            &window,
+                            context.dock(),
+                            context.session(),
+                            context.ui().thumbnails(),
+                            panel.as_str(),
+                        ) {
+                            rollback_failed_float(&window, &context, panel.as_str(), error);
+                        }
                     }
                 }
             }

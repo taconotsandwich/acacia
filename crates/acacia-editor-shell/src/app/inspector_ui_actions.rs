@@ -1,7 +1,3 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use acacia_editor::state::DropPosition;
 use slint::{ComponentHandle, Model, SharedString};
 
@@ -9,18 +5,13 @@ use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
-use super::{apply_refresh, request_viewport_frames, VIEWPORT_SINGLE_FRAME_REQUEST};
+use super::{apply_refresh, ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_ui_document_inspector_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    asset_preview_frame_requests: &Rc<RefCell<u8>>,
-) {
+pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &ActionContext) {
     let actions = window.global::<crate::EditorActions>();
 
     actions.on_select_ui_element({
-        let host = Rc::clone(host);
-        let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
             let Some(window) = weak.upgrade() else {
@@ -31,15 +22,17 @@ pub(super) fn wire_ui_document_inspector_actions(
             bridge.set_asset_structure_selected_id(element.clone());
             bridge.set_ui_document_selected_asset_id(asset);
             bridge.set_ui_document_selected_element_id(element);
-            let snapshot = host.borrow().service().snapshot();
-            sync_inspector_surfaces(&window, &snapshot);
-            sync_hierarchies_surfaces(&window, &snapshot);
-            request_viewport_frames(&asset_preview_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            let snapshot = context.session().borrow().snapshot();
+            sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+            context
+                .render()
+                .request_asset_preview(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     actions.on_edit_ui_element_field({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -54,14 +47,14 @@ pub(super) fn wire_ui_document_inspector_actions(
             let element = element.to_string();
             let field = field.to_string();
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.set_ui_document_element_field(&asset, &element, &field, &value)
+            run_command(&context, &window, move |session| {
+                session.set_ui_document_element_field(&asset, &element, &field, &value)
             });
         }
     });
 
     actions.on_edit_ui_stylesheet_field({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, href, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -74,14 +67,14 @@ pub(super) fn wire_ui_document_inspector_actions(
             let href = href.to_string();
             let field = field.to_string();
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.set_ui_document_stylesheet_field(&asset, &href, &field, &value)
+            run_command(&context, &window, move |session| {
+                session.set_ui_document_stylesheet_field(&asset, &href, &field, &value)
             });
         }
     });
 
     actions.on_edit_ui_style_property({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, property, value| {
             let Some(window) = weak.upgrade() else {
@@ -96,14 +89,14 @@ pub(super) fn wire_ui_document_inspector_actions(
             let element = element.to_string();
             let property = property.to_string();
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.set_ui_document_style_property(&asset, &element, &property, &value)
+            run_command(&context, &window, move |session| {
+                session.set_ui_document_style_property(&asset, &element, &property, &value)
             });
         }
     });
 
     actions.on_edit_css_stylesheet_field({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, field, value| {
             let Some(window) = weak.upgrade() else {
@@ -115,14 +108,14 @@ pub(super) fn wire_ui_document_inspector_actions(
             let asset = asset.to_string();
             let field = field.to_string();
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.set_css_stylesheet_field(&asset, &field, &value)
+            run_command(&context, &window, move |session| {
+                session.set_css_stylesheet_field(&asset, &field, &value)
             });
         }
     });
 
     actions.on_insert_ui_template({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, parent, template| {
             let Some(window) = weak.upgrade() else {
@@ -133,9 +126,8 @@ pub(super) fn wire_ui_document_inspector_actions(
             let parent_id = parent.to_string();
             let template_key = template.to_string();
             let (result, inserted_id) = {
-                let mut host = host.borrow_mut();
-                host.service_mut()
-                    .insert_ui_document_template(&asset_id, &parent_id, &template_key)
+                let mut session = context.session().borrow_mut();
+                session.insert_ui_document_template(&asset_id, &parent_id, &template_key)
             };
             if result.is_success() {
                 if let Some(inserted_id) = inserted_id {
@@ -150,12 +142,12 @@ pub(super) fn wire_ui_document_inspector_actions(
                         .set_asset_structure_selected_id(SharedString::from(inserted_id.as_str()));
                 }
             }
-            apply_refresh(&window, &host, &result.refresh_hints);
+            apply_refresh(&window, &context, &result.refresh_hints);
         }
     });
 
     actions.on_drop_ui_element({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |source_id, target_index, zone| {
             let Some(window) = weak.upgrade() else {
@@ -180,14 +172,14 @@ pub(super) fn wire_ui_document_inspector_actions(
                 2 => DropPosition::After,
                 _ => DropPosition::Inside,
             };
-            run_command(&host, &window, move |service| {
-                service.move_ui_element(&asset_id, &source_id, &target_id, position)
+            run_command(&context, &window, move |session| {
+                session.move_ui_element(&asset_id, &source_id, &target_id, position)
             });
         }
     });
 
     actions.on_delete_ui_element({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
             let Some(window) = weak.upgrade() else {
@@ -198,14 +190,14 @@ pub(super) fn wire_ui_document_inspector_actions(
             if asset.is_empty() || element.is_empty() {
                 return;
             }
-            run_command(&host, &window, move |service| {
-                service.delete_ui_element(&asset, &element)
+            run_command(&context, &window, move |session| {
+                session.delete_ui_element(&asset, &element)
             });
         }
     });
 
     actions.on_duplicate_ui_element({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
             let Some(window) = weak.upgrade() else {
@@ -218,9 +210,8 @@ pub(super) fn wire_ui_document_inspector_actions(
                 return;
             }
             let (result, new_id) = {
-                let mut host = host.borrow_mut();
-                host.service_mut()
-                    .duplicate_ui_element(&asset_id, &element_id)
+                let mut session = context.session().borrow_mut();
+                session.duplicate_ui_element(&asset_id, &element_id)
             };
             if result.is_success() {
                 if let Some(new_id) = new_id {
@@ -232,12 +223,12 @@ pub(super) fn wire_ui_document_inspector_actions(
                     bridge.set_asset_structure_selected_id(SharedString::from(new_id.as_str()));
                 }
             }
-            apply_refresh(&window, &host, &result.refresh_hints);
+            apply_refresh(&window, &context, &result.refresh_hints);
         }
     });
 
     actions.on_rename_ui_element({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
@@ -250,28 +241,28 @@ pub(super) fn wire_ui_document_inspector_actions(
                 return;
             }
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                service.rename_ui_element_id(&asset, &element, &value)
+            run_command(&context, &window, move |session| {
+                session.rename_ui_element_id(&asset, &element, &value)
             });
         }
     });
 
     actions.on_prepare_ui_document_authoring({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |asset| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let asset_id = asset.to_string();
-            run_command(&host, &window, move |service| {
-                service.prepare_ui_document_authoring_ids(&asset_id)
+            run_command(&context, &window, move |session| {
+                session.prepare_ui_document_authoring_ids(&asset_id)
             });
         }
     });
 
     actions.on_toggle_ui_document_section({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -279,8 +270,8 @@ pub(super) fn wire_ui_document_inspector_actions(
             };
             let bridge = window.global::<EditorBridge>();
             bridge.set_ui_document_section_collapsed(!bridge.get_ui_document_section_collapsed());
-            let snapshot = host.borrow().service().snapshot();
-            sync_inspector_surfaces(&window, &snapshot);
+            let snapshot = context.session().borrow().snapshot();
+            sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }
     });
 }

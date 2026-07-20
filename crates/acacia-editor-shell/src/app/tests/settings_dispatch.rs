@@ -1,7 +1,7 @@
 use super::*;
 
 /// The inspector's `on_edit_asset_field` handler routes an asset-target edit
-/// to `EditorService::set_asset_field` with the row's raw `field_key` and the
+/// to `EditorSession::set_asset_field` with the row's raw `field_key` and the
 /// committed value. This exercises that exact call against a real material
 /// project the way the wired handler does: it must rewrite the source file,
 /// succeed, and return the World/Assets/Inspector/Console/History refresh
@@ -10,20 +10,20 @@ use super::*;
 fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("dispatch-project");
-    let (mut service, _info) =
-        EditorService::create_project(&project_dir, None).expect("create project");
-    let (create_result, material_id) = service.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
+    let (mut session, _info) =
+        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (create_result, material_id) = session.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
     assert!(create_result.is_success(), "material create should succeed");
     let asset_id = material_id.expect("created material id");
 
     // The shell sets the asset as the inspector target before any field edit;
     // mirror that so the dispatch context matches the live handler.
-    let select = service.select_asset(&asset_id);
+    let select = session.select_asset(&asset_id);
     assert!(select.is_success(), "asset selection should succeed");
 
     // This is the precise call `on_edit_asset_field` makes: the raw TOML key
     // (`base_color`, no "Material" prefix) and the committed value.
-    let result = service.set_asset_field(&asset_id, "base_color", "1, 0, 0, 1");
+    let result = session.set_asset_field(&asset_id, "base_color", "1, 0, 0, 1");
     assert!(
         result.is_success(),
         "asset-field dispatch should succeed: {}",
@@ -40,7 +40,7 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
     );
 
     // The edited key reaches the on-disk material source verbatim.
-    let source_rel = service
+    let source_rel = session
         .snapshot()
         .assets
         .into_iter()
@@ -55,8 +55,8 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
     );
 
     // An unknown key is rejected to the console without panicking, matching the
-    // handler's reliance on the service to validate rather than the shell.
-    let rejected = service.set_asset_field(&asset_id, "not_a_material_field", "1");
+    // handler's reliance on the session to validate rather than the shell.
+    let rejected = session.set_asset_field(&asset_id, "not_a_material_field", "1");
     assert!(
         !rejected.is_success(),
         "unknown asset field should be rejected, not applied"
@@ -65,7 +65,7 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
 
 /// The Window-menu `on_select_project_settings` handler and the inspector's
 /// `on_edit_project_setting` handler dispatch to
-/// `EditorService::select_project_settings` / `set_project_setting`, with the
+/// `EditorSession::select_project_settings` / `set_project_setting`, with the
 /// shell's real injected provider categories. This walks that exact path:
 /// the shell injects `project_settings_categories`, selects the
 /// project-settings target (so the inspector renders one section per
@@ -78,20 +78,20 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
 fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("settings-project");
-    let (service, _info) =
-        EditorService::create_project(&project_dir, None).expect("create project");
+    let (session, _info) =
+        EditorSession::create_project(&project_dir, None).expect("create project");
     // Exactly what `build_host` injects: the production provider categories.
-    let mut service = service.with_settings_categories(project_settings_categories());
+    let mut session = session.with_settings_categories(project_settings_categories());
 
     // `on_select_project_settings` switches the inspector to the settings
     // target; the sections it renders are the injected categories, so Physics
     // (a shell-linked provider) must be present.
-    let select = service.select_project_settings();
+    let select = session.select_project_settings();
     assert!(
         select.is_success(),
         "select project settings should succeed"
     );
-    let snapshot = service.snapshot();
+    let snapshot = session.snapshot();
     assert_eq!(snapshot.inspector_target_type, "project-settings");
     assert!(
         snapshot
@@ -124,7 +124,7 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     // The precise call `on_edit_project_setting` makes: the category-qualified
     // field key the inspector row carries (`physics/gravity`) and the committed
     // value. Gravity is a Vec3 row, committed as a comma-separated triple.
-    let result = service.set_project_setting("physics/gravity", "0, -20, 0");
+    let result = session.set_project_setting("physics/gravity", "0, -20, 0");
     assert!(
         result.is_success(),
         "project-setting dispatch should succeed: {}",
@@ -151,8 +151,8 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     );
 
     // An unknown qualified key is rejected without mutating, matching the
-    // handler's reliance on the service to validate.
-    let rejected = service.set_project_setting("physics/not_a_field", "1");
+    // handler's reliance on the session to validate.
+    let rejected = session.set_project_setting("physics/not_a_field", "1");
     assert!(
         !rejected.is_success(),
         "unknown project-setting field should be rejected, not applied"
@@ -163,18 +163,18 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
 /// it must drop a console hint after a *successful* settings edit while a play
 /// session is active, and stay silent otherwise (not playing, or a failed /
 /// no-op edit). Mirrors what the `on_edit_project_setting` wire does after the
-/// service write.
+/// session write.
 #[test]
 fn settings_edit_while_playing_hints_applies_on_next_play() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("hint-project");
-    let (service, _info) =
-        EditorService::create_project(&project_dir, None).expect("create project");
-    let mut service = service.with_settings_categories(project_settings_categories());
+    let (session, _info) =
+        EditorSession::create_project(&project_dir, None).expect("create project");
+    let mut session = session.with_settings_categories(project_settings_categories());
 
     let hint = "Settings change applies on next play.";
-    let console_has_hint = |service: &EditorService| {
-        service
+    let console_has_hint = |session: &EditorSession| {
+        session
             .snapshot()
             .console_entries
             .iter()
@@ -182,19 +182,19 @@ fn settings_edit_while_playing_hints_applies_on_next_play() {
     };
 
     // Not playing: a successful edit drops no hint.
-    let edit = service.set_project_setting("physics/gravity", "0, -20, 0");
-    note_settings_apply_on_next_play(&mut service, &edit, false);
+    let edit = session.set_project_setting("physics/gravity", "0, -20, 0");
+    note_settings_apply_on_next_play(&mut session, &edit, false);
     assert!(
-        !console_has_hint(&service),
+        !console_has_hint(&session),
         "no hint should appear when nothing is playing"
     );
 
     // Playing + successful edit: the hint is surfaced.
-    let edit = service.set_project_setting("physics/gravity", "0, -15, 0");
+    let edit = session.set_project_setting("physics/gravity", "0, -15, 0");
     assert!(edit.is_success());
-    note_settings_apply_on_next_play(&mut service, &edit, true);
+    note_settings_apply_on_next_play(&mut session, &edit, true);
     assert!(
-        console_has_hint(&service),
+        console_has_hint(&session),
         "a successful edit while playing should hint that it applies next play"
     );
 
@@ -205,10 +205,10 @@ fn settings_edit_while_playing_hints_applies_on_next_play() {
         EditorCommandErrorKind::Validation,
         vec![EditorRefreshHint::Console],
     );
-    let before = service.snapshot().console_entries.len();
-    note_settings_apply_on_next_play(&mut service, &failed, true);
+    let before = session.snapshot().console_entries.len();
+    note_settings_apply_on_next_play(&mut session, &failed, true);
     assert_eq!(
-        service.snapshot().console_entries.len(),
+        session.snapshot().console_entries.len(),
         before,
         "a failed edit must not emit the apply-on-next-play hint"
     );

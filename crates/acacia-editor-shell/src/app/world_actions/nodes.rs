@@ -1,11 +1,5 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
 
-use crate::managed_editor::ManagedEditorDeclarations;
 use crate::{EditorBridge, MainWindow};
 
 use super::super::command_helpers::{
@@ -14,25 +8,20 @@ use super::super::command_helpers::{
 use super::super::console::push_console_error;
 use super::super::project_paths::{node_asset_stem, unique_asset_stem};
 use super::super::surface_sync::sync_hierarchies_surfaces;
+use super::super::ActionContext;
 
-pub(super) fn wire_world_node_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
-    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
-) {
+pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_node_preset({
-        let host = Rc::clone(host);
-        let managed_editor = Rc::clone(managed_editor);
+        let context = context.clone();
         let weak = window.as_weak();
         move |key| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let key = key.to_string();
-            let managed_editor = managed_editor.borrow();
+            let managed_editor = context.managed_editor().borrow();
             let Some(declaration) = managed_editor
                 .node_creations
                 .iter()
@@ -40,7 +29,8 @@ pub(super) fn wire_world_node_actions(
             else {
                 push_console_error(
                     &window,
-                    &host,
+                    context.session(),
+                    context.ui().floating_windows(),
                     format!("Create node failed: managed declaration '{key}' is not loaded."),
                     "world nodes",
                 );
@@ -49,7 +39,8 @@ pub(super) fn wire_world_node_actions(
             let Some(dimension) = declaration.dimension_kind() else {
                 push_console_error(
                     &window,
-                    &host,
+                    context.session(),
+                    context.ui().floating_windows(),
                     format!(
                         "Create node failed: managed declaration '{}' has unsupported dimension '{}'.",
                         declaration.id, declaration.dimension
@@ -64,13 +55,13 @@ pub(super) fn wire_world_node_actions(
                 .iter()
                 .map(|component| component.stable_id.clone())
                 .collect::<Vec<_>>();
-            run_command(&host, &window, move |service| {
+            run_command(&context, &window, move |session| {
                 let components = component_names
                     .iter()
                     .map(String::as_str)
                     .collect::<Vec<_>>();
                 let (result, _) =
-                    service.create_node_with_preset(&base_name, &components, dimension);
+                    session.create_node_with_preset(&base_name, &components, dimension);
                 result
             });
         }
@@ -86,7 +77,7 @@ pub(super) fn wire_world_node_actions(
     // the acacia-render3d package.
     #[cfg(feature = "editor-package-acacia-render3d")]
     bridge.on_create_primitive_mesh_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |shape| {
             let Some(window) = weak.upgrade() else {
@@ -109,50 +100,50 @@ pub(super) fn wire_world_node_actions(
                 "capsule" => "Capsule",
                 _ => "Mesh",
             };
-            let assets = host.borrow().service().snapshot().assets;
+            let assets = context.session().borrow().snapshot().assets;
             let name = unique_asset_stem(&assets, "meshes", base);
-            run_command(&host, &window, move |service| {
-                let (result, _) = service.create_primitive_mesh_node(&shape, &name);
+            run_command(&context, &window, move |session| {
+                let (result, _) = session.create_primitive_mesh_node(&shape, &name);
                 result
             });
         }
     });
 
     bridge.on_duplicate_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let ids = host.borrow().service().snapshot().selected_node_ids;
+            let ids = context.session().borrow().snapshot().selected_node_ids;
             if ids.is_empty() {
                 return;
             }
-            let result = run_command(&host, &window, move |service| {
+            let result = run_command(&context, &window, move |session| {
                 let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
-                let (result, _created) = service.duplicate_nodes(&refs);
+                let (result, _created) = session.duplicate_nodes(&refs);
                 result
             });
             if result.is_success() {
                 // The state layer owns selecting the copies: `duplicate_nodes`
                 // leaves every fresh copy root selected with the last one active.
                 // Just rebuild the surfaces from the new snapshot.
-                let snapshot = host.borrow().service().snapshot();
-                sync_hierarchies_surfaces(&window, &snapshot);
+                let snapshot = context.session().borrow().snapshot();
+                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
             }
         }
     });
 
     bridge.on_save_node_asset({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let (node_id, assets, node_name) = {
-                let snapshot = host.borrow().service().snapshot();
+                let snapshot = context.session().borrow().snapshot();
                 (
                     snapshot.selected_node_id,
                     snapshot.assets,
@@ -163,18 +154,18 @@ pub(super) fn wire_world_node_actions(
                 return;
             }
             let name = unique_asset_stem(&assets, "node-assets", &node_asset_stem(&node_name));
-            run_command(&host, &window, move |service| {
-                let (result, path) = service.create_node_asset(&node_id, &name);
+            run_command(&context, &window, move |session| {
+                let (result, path) = session.create_node_asset(&node_id, &name);
                 let asset_id = path
-                    .map(|path| asset_id_for_path(service, &path))
+                    .map(|path| asset_id_for_path(session, &path))
                     .unwrap_or_default();
-                reveal_created_asset(service, result, "node-assets", &asset_id)
+                reveal_created_asset(session, result, "node-assets", &asset_id)
             });
         }
     });
 
     bridge.on_apply_node_asset({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -187,14 +178,14 @@ pub(super) fn wire_world_node_actions(
             if entity.is_empty() {
                 return;
             }
-            run_command(&host, &window, move |service| {
-                service.apply_node_asset_overrides(&entity)
+            run_command(&context, &window, move |session| {
+                session.apply_node_asset_overrides(&entity)
             });
         }
     });
 
     bridge.on_unpack_node_instance({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -207,40 +198,39 @@ pub(super) fn wire_world_node_actions(
             if entity.is_empty() {
                 return;
             }
-            run_command(&host, &window, move |service| {
-                service.unpack_node_instance(&entity)
+            run_command(&context, &window, move |session| {
+                session.unpack_node_instance(&entity)
             });
         }
     });
 
     bridge.on_delete_node({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let ids = host.borrow().service().snapshot().selected_node_ids;
+            let ids = context.session().borrow().snapshot().selected_node_ids;
             if ids.is_empty() {
                 return;
             }
-            let result = run_command(&host, &window, move |service| {
+            let result = run_command(&context, &window, move |session| {
                 let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
-                service.delete_nodes(&refs)
+                session.delete_nodes(&refs)
             });
             if result.is_success() {
                 // The state layer's fallback selection (parent, else a surviving
-                // sibling) already collapsed the service-authoritative set
+                // sibling) already collapsed the session-authoritative set
                 // correctly (finding E29); just rebuild the surfaces.
-                let snapshot = host.borrow().service().snapshot();
-                sync_hierarchies_surfaces(&window, &snapshot);
+                let snapshot = context.session().borrow().snapshot();
+                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
             }
         }
     });
 
     bridge.on_set_node_active({
-        let host = Rc::clone(host);
-        let play_backend = Rc::clone(play_backend);
+        let context = context.clone();
         let weak = window.as_weak();
         move |id, active| {
             let Some(window) = weak.upgrade() else {
@@ -248,10 +238,10 @@ pub(super) fn wire_world_node_actions(
             };
             let id = id.to_string();
             let live_node_id = id.clone();
-            let result = run_command(&host, &window, move |service| {
-                service.set_node_active(&id, active)
+            let result = run_command(&context, &window, move |session| {
+                session.set_node_active(&id, active)
             });
-            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 }

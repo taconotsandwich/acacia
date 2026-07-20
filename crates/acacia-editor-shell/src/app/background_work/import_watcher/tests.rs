@@ -1,7 +1,93 @@
 use super::*;
 
+use std::collections::HashMap;
+
+use acacia_core::AssetId;
+use acacia_editor::project::ProjectImportOutcome;
+use acacia_editor::state::AssetEntry;
+
 fn exts(list: &[&str]) -> HashSet<String> {
     list.iter().map(|e| e.to_string()).collect()
+}
+
+#[test]
+fn worker_reaping_joins_only_finished_threads() {
+    let finished = std::thread::spawn(|| {});
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let active = std::thread::spawn(move || {
+        let _ = release_rx.recv();
+    });
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !finished.is_finished() && Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert!(finished.is_finished());
+
+    let mut workers = vec![finished, active];
+    assert_eq!(reap_finished_threads(&mut workers), 1);
+    assert_eq!(workers.len(), 1);
+
+    release_tx.send(()).expect("release active worker");
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !workers[0].is_finished() && Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert_eq!(reap_finished_threads(&mut workers), 1);
+    assert!(workers.is_empty());
+}
+
+#[test]
+fn cancellation_stops_before_the_next_batch_item() {
+    let cancel = AtomicBool::new(false);
+    let mut visited = Vec::new();
+
+    let cancelled = visit_until_cancelled(&[1, 2, 3], &cancel, |item| {
+        visited.push(*item);
+        cancel.store(true, Ordering::SeqCst);
+    });
+
+    assert!(cancelled);
+    assert_eq!(visited, vec![1]);
+}
+
+#[test]
+fn cancellation_retains_the_import_flight_until_terminal_delivery() {
+    let job_id = EditorJobId::from_u64(42);
+    let other = EditorJobId::from_u64(43);
+    let flight = ImportFlight {
+        job_id,
+        cancel: Arc::new(AtomicBool::new(false)),
+    };
+    let in_flight = Some(flight);
+
+    assert!(!in_flight.as_ref().expect("flight").request_cancel(other));
+    assert!(in_flight.as_ref().expect("flight").request_cancel(job_id));
+    assert!(in_flight.as_ref().expect("flight").is_cancelled());
+    assert_eq!(in_flight.as_ref().expect("flight").job_id, job_id);
+}
+
+#[test]
+fn shutdown_cancels_and_joins_live_import_threads() {
+    let job_id = EditorJobId::from_u64(44);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let worker_cancel = Arc::clone(&cancel);
+    let (settled_tx, settled_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        while !worker_cancel.load(Ordering::SeqCst) {
+            std::thread::yield_now();
+        }
+        settled_tx.send(()).expect("report settled worker");
+    });
+    let mut in_flight = Some(ImportFlight { job_id, cancel });
+    let mut workers = vec![worker];
+
+    cancel_and_join_threads(&mut in_flight, &mut workers);
+
+    settled_rx
+        .try_recv()
+        .expect("shutdown must wait for the cancelled worker");
+    assert!(in_flight.is_none());
+    assert!(workers.is_empty());
 }
 
 #[test]

@@ -1,37 +1,28 @@
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
-use acacia_editor::host::EditorHost;
-use acacia_editor::recent::{LauncherService, RecentProjectStatus};
+use acacia_editor::recent::RecentProjectStatus;
 use slint::{ComponentHandle, SharedString};
 
 use crate::{new_project, EditorBridge, MainWindow};
 
 use super::super::console::{push_console_error, push_console_info};
-use super::super::project_paths::{
-    default_new_project_location, project_path_matches_current, spawn_editor_for_project,
-};
+use super::super::project_paths::{default_new_project_location, project_path_matches_current};
+use super::super::project_window::ProjectWindowError;
 use super::super::recent_projects::refresh_recent_project_rows;
 use super::super::template_presets::default_new_project_template_id;
+use super::super::ActionContext;
 
-pub(super) fn wire_project_file_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    project_root: &Rc<PathBuf>,
-    launcher: &Rc<LauncherService>,
-) {
+pub(super) fn wire_project_file_actions(window: &MainWindow, context: &ActionContext) {
     let actions = window.global::<crate::EditorActions>();
 
     // File > Open Project. Picks a directory, validates+records it through the
-    // launcher, then opens it in a NEW editor window (the shell is structurally
+    // host, then opens it in a NEW editor window (the shell is structurally
     // single-project, so this window stays open -- there is no save prompt, the
     // current document is untouched). A non-project pick is reported via a native
     // info dialog. Refreshes the Recent Projects rows on success.
     actions.on_file_open_project({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let launcher = Rc::clone(launcher);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -39,9 +30,12 @@ pub(super) fn wire_project_file_actions(
             let Some(picked) = rfd::FileDialog::new().pick_folder() else {
                 return;
             };
-            let result = match launcher.open_project(&picked) {
+            let result = match context
+                .project_windows()
+                .open(&context.session().borrow(), &picked)
+            {
                 Ok(result) => result,
-                Err(err) => {
+                Err(ProjectWindowError::Project(err)) => {
                     rfd::MessageDialog::new()
                         .set_level(rfd::MessageLevel::Info)
                         .set_title("Open Project")
@@ -53,33 +47,39 @@ pub(super) fn wire_project_file_actions(
                         .show();
                     return;
                 }
+                Err(ProjectWindowError::Spawn { source, .. }) => {
+                    push_console_error(
+                        &window,
+                        context.session(),
+                        context.ui().floating_windows(),
+                        format!("Failed to open a new editor window: {source}"),
+                        "project",
+                    );
+                    refresh_recent_project_rows(
+                        &window,
+                        context.ui().floating_windows(),
+                        &context.session().borrow(),
+                    );
+                    return;
+                }
             };
-            let opened_dir = result
-                .project
-                .as_ref()
-                .map(|entry| PathBuf::from(&entry.path))
-                .unwrap_or(picked);
             let opened_name = result
                 .project
                 .as_ref()
                 .map(|entry| entry.name.clone())
-                .unwrap_or_else(|| opened_dir.display().to_string());
-            if let Err(err) = spawn_editor_for_project(&opened_dir) {
-                push_console_error(
-                    &window,
-                    &host,
-                    format!("Failed to open a new editor window: {err}"),
-                    "project",
-                );
-            } else {
-                push_console_info(
-                    &window,
-                    &host,
-                    format!("Opened {opened_name} in a new editor window."),
-                    "project",
-                );
-            }
-            refresh_recent_project_rows(&window, &launcher);
+                .unwrap_or_else(|| picked.display().to_string());
+            push_console_info(
+                &window,
+                context.session(),
+                context.ui().floating_windows(),
+                format!("Opened {opened_name} in a new editor window."),
+                "project",
+            );
+            refresh_recent_project_rows(
+                &window,
+                context.ui().floating_windows(),
+                &context.session().borrow(),
+            );
         }
     });
 
@@ -89,7 +89,7 @@ pub(super) fn wire_project_file_actions(
     // raises the dialog. The actual scaffolding happens on Confirm.
     actions.on_file_new_project({
         let weak = window.as_weak();
-        let project_root = Rc::clone(project_root);
+        let context = context.clone();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -97,7 +97,7 @@ pub(super) fn wire_project_file_actions(
             let bridge = window.global::<EditorBridge>();
             bridge.set_new_project_name(SharedString::from(""));
             bridge.set_new_project_location(SharedString::from(
-                default_new_project_location(project_root.as_path())
+                default_new_project_location(context.project_root().as_path())
                     .display()
                     .to_string(),
             ));
@@ -148,9 +148,8 @@ pub(super) fn wire_project_file_actions(
     // like Open Project. A validation or scaffold failure sets the inline error
     // text and leaves the dialog open so the user can correct it.
     actions.on_new_project_confirm({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let launcher = Rc::clone(launcher);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -172,49 +171,59 @@ pub(super) fn wire_project_file_actions(
                 }
             };
 
-            let result = match launcher.create_project(&validated.project_dir, Some(template_id)) {
+            let result = match context.project_windows().create(
+                &context.session().borrow(),
+                &validated.project_dir,
+                Some(template_id),
+            ) {
                 Ok(result) => result,
-                Err(err) => {
+                Err(ProjectWindowError::Project(err)) => {
                     bridge.set_new_project_error(SharedString::from(format!(
                         "Could not create the project:\n{err}"
                     )));
                     return;
                 }
+                Err(ProjectWindowError::Spawn { source, .. }) => {
+                    bridge.set_new_project_error(SharedString::from(""));
+                    bridge.set_new_project_dialog_open(false);
+                    push_console_error(
+                        &window,
+                        context.session(),
+                        context.ui().floating_windows(),
+                        format!("Failed to open the new project in a new editor window: {source}"),
+                        "project",
+                    );
+                    refresh_recent_project_rows(
+                        &window,
+                        context.ui().floating_windows(),
+                        &context.session().borrow(),
+                    );
+                    return;
+                }
             };
 
-            let created_dir = result
-                .project
-                .as_ref()
-                .map(|entry| PathBuf::from(&entry.path))
-                .unwrap_or(validated.project_dir);
             let created_name = result
                 .project
                 .as_ref()
                 .map(|entry| entry.name.clone())
                 .unwrap_or(validated.name);
 
-            // Scaffolding succeeded; close the dialog before spawning so a spawn
-            // failure surfaces against a clean editor (the project exists either
-            // way and is now in recents).
+            // Scaffolding and the sibling-window launch succeeded.
             bridge.set_new_project_error(SharedString::from(""));
             bridge.set_new_project_dialog_open(false);
 
-            if let Err(err) = spawn_editor_for_project(&created_dir) {
-                push_console_error(
-                    &window,
-                    &host,
-                    format!("Failed to open the new project in a new editor window: {err}"),
-                    "project",
-                );
-            } else {
-                push_console_info(
-                    &window,
-                    &host,
-                    format!("Created {created_name} and opened it in a new editor window."),
-                    "project",
-                );
-            }
-            refresh_recent_project_rows(&window, &launcher);
+            push_console_info(
+                &window,
+                context.session(),
+                context.ui().floating_windows(),
+                format!("Created {created_name} and opened it in a new editor window."),
+                "project",
+            );
+            refresh_recent_project_rows(
+                &window,
+                context.ui().floating_windows(),
+                &context.session().borrow(),
+            );
         }
     });
 
@@ -223,16 +232,16 @@ pub(super) fn wire_project_file_actions(
     // and pruned. Re-opening the project already open is a no-op info line.
     // Otherwise records the open and spawns a new editor window like Open Project.
     actions.on_file_open_recent_project({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let launcher = Rc::clone(launcher);
-        let project_root = Rc::clone(project_root);
         move |path| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let path = PathBuf::from(path.to_string());
-            if launcher.validate_project_path(&path) != RecentProjectStatus::Valid {
+            if context.session().borrow().validate_recent_project(&path)
+                != RecentProjectStatus::Valid
+            {
                 rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Info)
                     .set_title("Open Recent Project")
@@ -243,56 +252,80 @@ pub(super) fn wire_project_file_actions(
                     ))
                     .set_buttons(rfd::MessageButtons::Ok)
                     .show();
-                if let Err(err) = launcher.prune_unavailable_recent_projects() {
+                if let Err(err) = context.session().borrow().prune_recent_projects() {
                     eprintln!("acacia-editor-shell: pruning recents failed: {err}");
                 }
-                refresh_recent_project_rows(&window, &launcher);
+                refresh_recent_project_rows(
+                    &window,
+                    context.ui().floating_windows(),
+                    &context.session().borrow(),
+                );
                 return;
             }
-            if project_path_matches_current(&path, project_root.as_path()) {
+            if project_path_matches_current(&path, context.project_root().as_path()) {
                 push_console_info(
                     &window,
-                    &host,
+                    context.session(),
+                    context.ui().floating_windows(),
                     "Project is already open.".to_string(),
                     "project",
                 );
                 return;
             }
-            let opened_name = match launcher.open_project(&path) {
+            let opened_name = match context
+                .project_windows()
+                .open(&context.session().borrow(), &path)
+            {
                 Ok(result) => result
                     .project
                     .as_ref()
                     .map(|entry| entry.name.clone())
                     .unwrap_or_else(|| path.display().to_string()),
-                Err(err) => {
+                Err(ProjectWindowError::Project(err)) => {
                     // Validation passed above, so a failure here is unexpected;
                     // report it and bail rather than spawning a doomed window.
                     push_console_error(
                         &window,
-                        &host,
+                        context.session(),
+                        context.ui().floating_windows(),
                         format!("Could not open recent project: {err}"),
                         "project",
                     );
-                    refresh_recent_project_rows(&window, &launcher);
+                    refresh_recent_project_rows(
+                        &window,
+                        context.ui().floating_windows(),
+                        &context.session().borrow(),
+                    );
+                    return;
+                }
+                Err(ProjectWindowError::Spawn { source, .. }) => {
+                    push_console_error(
+                        &window,
+                        context.session(),
+                        context.ui().floating_windows(),
+                        format!("Failed to open a new editor window: {source}"),
+                        "project",
+                    );
+                    refresh_recent_project_rows(
+                        &window,
+                        context.ui().floating_windows(),
+                        &context.session().borrow(),
+                    );
                     return;
                 }
             };
-            if let Err(err) = spawn_editor_for_project(&path) {
-                push_console_error(
-                    &window,
-                    &host,
-                    format!("Failed to open a new editor window: {err}"),
-                    "project",
-                );
-            } else {
-                push_console_info(
-                    &window,
-                    &host,
-                    format!("Opened {opened_name} in a new editor window."),
-                    "project",
-                );
-            }
-            refresh_recent_project_rows(&window, &launcher);
+            push_console_info(
+                &window,
+                context.session(),
+                context.ui().floating_windows(),
+                format!("Opened {opened_name} in a new editor window."),
+                "project",
+            );
+            refresh_recent_project_rows(
+                &window,
+                context.ui().floating_windows(),
+                &context.session().borrow(),
+            );
         }
     });
 
@@ -300,15 +333,19 @@ pub(super) fn wire_project_file_actions(
     // menu rows.
     actions.on_file_clear_recent_projects({
         let weak = window.as_weak();
-        let launcher = Rc::clone(launcher);
+        let context = context.clone();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if let Err(err) = launcher.clear_recent_projects() {
+            if let Err(err) = context.session().borrow().clear_recent_projects() {
                 eprintln!("acacia-editor-shell: clearing recents failed: {err}");
             }
-            refresh_recent_project_rows(&window, &launcher);
+            refresh_recent_project_rows(
+                &window,
+                context.ui().floating_windows(),
+                &context.session().borrow(),
+            );
         }
     });
 }

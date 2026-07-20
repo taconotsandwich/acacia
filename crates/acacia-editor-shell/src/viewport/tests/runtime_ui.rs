@@ -149,7 +149,7 @@ fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
         .push(("style:display".to_string(), "none".to_string()));
 
     renderer
-        .apply_runtime_ui_snapshots(&[RuntimeUiCanvasSnapshot { node_id, document }])
+        .apply_runtime_ui_snapshots(&[PlayUiCanvasSnapshot { node_id, document }])
         .expect("runtime UI snapshot applies");
 
     let store = renderer
@@ -205,7 +205,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     renderer
         .apply_runtime_snapshot(
             &live,
-            &[RuntimeUiCanvasSnapshot {
+            &[PlayUiCanvasSnapshot {
                 node_id,
                 document: runtime_doc,
             }],

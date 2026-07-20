@@ -1,9 +1,4 @@
-use std::cell::RefCell;
-use std::path::PathBuf;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandStatus;
+use acacia_editor::session::EditorCommandStatus;
 use acacia_editor::state::NodeDimension;
 use slint::{ComponentHandle, SharedString};
 
@@ -15,58 +10,77 @@ use super::super::project_capabilities::{can_create_world_dimension, dimension_t
 use super::super::project_paths::{
     project_relative_path, save_world_as_filename_seed, world_open_argument,
 };
-use super::super::toast::{push_toast, ToastKind};
+use super::super::toast::ToastKind;
+use super::super::viewport_input::sync_active_tool_projection;
 use super::super::world_lifecycle::confirm_discard_unsaved_world;
+use super::super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_world_file_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    project_root: &Rc<PathBuf>,
-) {
+pub(super) fn wire_world_file_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_undo({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&host, &window, |service| service.undo());
+            run_command(&context, &window, |session| session.undo());
+            sync_active_tool_projection(
+                context.session(),
+                &window,
+                context.render(),
+                context.ui().floating_windows(),
+            );
+            context
+                .render()
+                .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     bridge.on_redo({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&host, &window, |service| service.redo());
+            run_command(&context, &window, |session| session.redo());
+            sync_active_tool_projection(
+                context.session(),
+                &window,
+                context.render(),
+                context.ui().floating_windows(),
+            );
+            context
+                .render()
+                .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
     bridge.on_save_world({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let result = run_command(&host, &window, |service| service.save_world());
+            let result = run_command(&context, &window, |session| session.save_world());
             // Ctrl+S previously completed (or failed) with no confirmation
             // surface at all beyond the console (buried) and the viewport
             // caption (swallowed while a selection is active) -- see finding
             // E16/X1.
             if result.status == EditorCommandStatus::Failed {
-                push_toast(
+                context.ui().toasts().push(
                     &window,
                     ToastKind::Error,
                     format!("Save failed: {}", result.message),
                 );
             } else {
-                push_toast(&window, ToastKind::Info, "World saved");
+                context
+                    .ui()
+                    .toasts()
+                    .push(&window, ToastKind::Info, "World saved");
             }
         }
     });
@@ -75,13 +89,13 @@ pub(super) fn wire_world_file_actions(
     // root dimension. An unrecognized token is a hard editor error: it must not
     // fall back to a different root kind.
     bridge.on_file_new_world_kind({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |kind| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&host, &window) {
+            if !confirm_discard_unsaved_world(&context, &window) {
                 return;
             }
             let Some(root_dimension) = NodeDimension::from_serialized_key(&kind) else {
@@ -101,8 +115,8 @@ pub(super) fn wire_world_file_actions(
                     )));
                 return;
             }
-            run_command(&host, &window, move |service| {
-                service.new_world_with_root(None, root_dimension)
+            run_command(&context, &window, move |session| {
+                session.new_world_with_root(None, root_dimension)
             });
         }
     });
@@ -111,31 +125,36 @@ pub(super) fn wire_world_file_actions(
     // The pick is rebased to a project-relative path; an outside-project pick is
     // rejected up front with a console error (worlds must live under the project).
     bridge.on_file_open_world({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let project_root = Rc::clone(project_root);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&host, &window) {
+            if !confirm_discard_unsaved_world(&context, &window) {
                 return;
             }
-            let root = Rc::clone(&project_root);
+            let root = context.project_root();
             let Some(picked) = rfd::FileDialog::new()
                 .set_directory(root.as_path())
                 .pick_file()
             else {
                 return;
             };
-            let rel = match world_open_argument(&root, &picked) {
+            let rel = match world_open_argument(root.as_path(), &picked) {
                 Ok(rel) => rel,
                 Err(message) => {
-                    push_console_error(&window, &host, message, "project");
+                    push_console_error(
+                        &window,
+                        context.session(),
+                        context.ui().floating_windows(),
+                        message,
+                        "project",
+                    );
                     return;
                 }
             };
-            run_command(&host, &window, move |service| service.open_world(&rel));
+            run_command(&context, &window, move |session| session.open_world(&rel));
         }
     });
 
@@ -144,15 +163,15 @@ pub(super) fn wire_world_file_actions(
     // the document there. Outside-project picks fall through to an absolute path
     // so `save_world_as` reports the rejection via the console.
     bridge.on_file_save_world_as({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
-        let project_root = Rc::clone(project_root);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let root = Rc::clone(&project_root);
-            let seed = save_world_as_filename_seed(host.borrow().service().world_document_path());
+            let root = context.project_root();
+            let seed =
+                save_world_as_filename_seed(context.session().borrow().world_document_path());
             let Some(picked) = rfd::FileDialog::new()
                 .set_directory(root.as_path())
                 .set_file_name(&seed)
@@ -160,25 +179,27 @@ pub(super) fn wire_world_file_actions(
             else {
                 return;
             };
-            let arg = project_relative_path(&root, &picked)
+            let arg = project_relative_path(root.as_path(), &picked)
                 .unwrap_or_else(|| picked.to_string_lossy().into_owned());
-            run_command(&host, &window, move |service| service.save_world_as(&arg));
+            run_command(&context, &window, move |session| {
+                session.save_world_as(&arg)
+            });
         }
     });
 
     // File > Close World. Prompts to save, then drops the active world document.
     // The World refresh hint rebuilds the (now empty) viewport.
     bridge.on_file_close_world({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if !confirm_discard_unsaved_world(&host, &window) {
+            if !confirm_discard_unsaved_world(&context, &window) {
                 return;
             }
-            run_command(&host, &window, |service| service.close_world_document());
+            run_command(&context, &window, |session| session.close_world_document());
         }
     });
 }

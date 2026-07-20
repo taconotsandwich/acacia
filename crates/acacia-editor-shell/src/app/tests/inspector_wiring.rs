@@ -107,7 +107,7 @@ fn node_asset_inspector_actions_are_not_ui_package_owned() {
         "Node asset inspector actions must be available without the UI package"
     );
     assert!(
-        inspector_actions_src.contains("wire_node_asset_inspector_actions(window, host);"),
+        inspector_actions_src.contains("wire_node_asset_inspector_actions(window, actions);"),
         "main inspector wiring must register Node asset edit actions unconditionally"
     );
     assert!(
@@ -159,7 +159,7 @@ fn reference_picker_actions_are_split_from_inspector_mutations() {
         "reference picker actions must have a focused app module"
     );
     assert!(
-        inspector_actions_src.contains("wire_reference_picker_actions(window, host);"),
+        inspector_actions_src.contains("wire_reference_picker_actions(window, actions);"),
         "main inspector wiring must delegate reference picker callbacks"
     );
     for callback in [
@@ -187,8 +187,9 @@ fn serialized_reference_type_picker_commits_exact_type_id_for_script_or_componen
 
     let fields = include_str!("../inspector_actions/fields.rs");
     assert!(fields.contains("bridge.on_edit_reference_type"));
-    assert!(fields.contains("service.set_node_script_reference_type("));
-    assert!(fields.contains("service.set_node_component_reference_type("));
+    assert!(fields.contains(".set_node_script_reference_type("));
+    assert!(fields.contains(".set_node_component_reference_type("));
+    assert!(!fields.contains("EditorService"));
     assert!(fields.contains("(type_id != 0).then_some(type_id)"));
 }
 
@@ -203,7 +204,7 @@ fn layer_mask_actions_are_split_from_inspector_mutations() {
         "layer-mask actions must have a focused app module"
     );
     assert!(
-        inspector_actions_src.contains("wire_layer_mask_actions(window, host, playing);"),
+        inspector_actions_src.contains("wire_layer_mask_actions(window, actions);"),
         "main inspector wiring must delegate layer-mask callbacks"
     );
     for callback in ["on_layer_mask_bit_set", "on_edit_layer_mask_bit"] {
@@ -229,7 +230,7 @@ fn component_inspector_actions_are_split_from_generic_inspector_wiring() {
         "component inspector actions must have a focused app module"
     );
     assert!(
-        inspector_actions_src.contains("wire_component_inspector_actions(window, host);"),
+        inspector_actions_src.contains("wire_component_inspector_actions(window, actions);"),
         "main inspector wiring must delegate component mutation callbacks"
     );
     for callback in [
@@ -259,16 +260,23 @@ fn inspector_actions_are_split_by_domain() {
     let reparent_src = include_str!("../inspector_actions/reparent.rs");
 
     for delegate in [
-        "fields::wire_inspector_field_actions(window, host, play_backend, playing);",
-        "view::wire_inspector_view_actions(window, host);",
-        "overrides::wire_instance_override_actions(window, host);",
-        "reparent::wire_inspector_reparent_actions(window, host);",
+        "fields::wire_inspector_field_actions(window, actions);",
+        "view::wire_inspector_view_actions(window, actions);",
+        "overrides::wire_instance_override_actions(window, actions);",
+        "reparent::wire_inspector_reparent_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
             "inspector action coordinator must delegate `{delegate}`"
         );
     }
+    assert!(
+        !coordinator_src.contains("play_backend")
+            && !coordinator_src.contains("playing: &Rc<RefCell<bool>>")
+            && !coordinator_src.contains("Rc<RefCell<PlaySessionState>>")
+            && !coordinator_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+        "inspector wiring must receive the EditorSession, never raw play authorities"
+    );
 
     for callback in [
         "on_rename_node",
@@ -337,9 +345,9 @@ fn build_actions_are_split_by_domain() {
     let tasks_src = include_str!("../build_actions/tasks.rs");
 
     for delegate in [
-        "window::wire_build_window_actions(window, project_root, dock);",
-        "platform::wire_platform_build_actions(",
-        "tasks::wire_build_task_actions(window, host, active_build, build_tx);",
+        "window::wire_build_window_actions(window, actions);",
+        "platform::wire_platform_build_actions(window, actions);",
+        "tasks::wire_build_task_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
@@ -391,9 +399,9 @@ fn dock_actions_are_split_by_domain() {
     let drag_src = include_str!("../dock_actions/drag.rs");
 
     for delegate in [
-        "layout::wire_dock_layout_actions(window, dock, host, viewport_frame_requests);",
-        "panels::wire_dock_panel_actions(window, dock, host, managed_editor);",
-        "drag::wire_panel_drag_actions(window, dock, host);",
+        "layout::wire_dock_layout_actions(window, actions);",
+        "panels::wire_dock_panel_actions(window, actions);",
+        "drag::wire_panel_drag_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
@@ -453,8 +461,8 @@ fn play_actions_are_split_by_domain() {
     let control_src = include_str!("../play_actions/control.rs");
 
     for delegate in [
-        "session::wire_play_session_actions(",
-        "control::wire_play_control_actions(",
+        "session::wire_play_session_actions(window, actions);",
+        "control::wire_play_control_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
@@ -509,9 +517,9 @@ fn animation_and_timeline_actions_are_package_split() {
     );
     assert!(
         action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-animation\")]\nuse super::animation_actions::wire_animation_actions;")
-            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-animation\")]\n    wire_animation_actions(window, host);")
+            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-animation\")]\n    wire_animation_actions(window, actions);")
             && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-timeline\")]\nuse super::timeline_actions::wire_timeline_actions;")
-            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-timeline\")]\n    wire_timeline_actions(window, host);"),
+            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-timeline\")]\n    wire_timeline_actions(window, actions);"),
         "action registry must wire Animation and Timeline callbacks under separate package features"
     );
     for token in [
@@ -569,9 +577,9 @@ fn timeline_actions_are_split_by_domain() {
     let scrub_src = include_str!("../timeline_actions/scrub.rs");
 
     for delegate in [
-        "create::wire_timeline_create_actions(window, host);",
-        "edit::wire_timeline_edit_actions(window, host);",
-        "scrub::wire_timeline_scrub_actions(window, host);",
+        "create::wire_timeline_create_actions(window, actions);",
+        "edit::wire_timeline_edit_actions(window, actions);",
+        "scrub::wire_timeline_scrub_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),

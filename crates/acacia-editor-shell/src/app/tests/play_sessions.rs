@@ -32,37 +32,6 @@ fn play_step_gates_separate_running_from_paused() {
 }
 
 #[test]
-fn play_failures_remain_stoppable_while_backend_cleanup_is_pending() {
-    let cleanup_pending = play_failure_state(true);
-    assert_eq!(cleanup_pending, PlaySessionState::Stopping);
-    assert!(cleanup_pending.can_stop());
-    assert!(!cleanup_pending.can_enter());
-    assert!(!play_should_step_state(cleanup_pending));
-
-    let ownership_released = play_failure_state(false);
-    assert_eq!(ownership_released, PlaySessionState::Failed);
-    assert!(!ownership_released.can_stop());
-    assert!(ownership_released.can_enter());
-}
-
-#[test]
-fn play_cleanup_failures_preserve_backend_errors_and_ownership_mismatch() {
-    assert_eq!(
-        play_cleanup_failure(
-            "exit-play",
-            Some("managed drain timed out".to_string()),
-            true,
-        ),
-        Some("exit-play cleanup failed: managed drain timed out".to_string())
-    );
-    assert_eq!(
-        play_cleanup_failure("enter-play", None, true),
-        Some("enter-play cleanup did not release the runtime session".to_string())
-    );
-    assert_eq!(play_cleanup_failure("exit-play", None, false), None);
-}
-
-#[test]
 fn viewport_consumes_play_snapshot_for_every_active_play_state() {
     for state in [
         PlaySessionState::Starting,
@@ -175,40 +144,80 @@ fn play_chrome_state_exposes_exact_transport_capabilities() {
 }
 
 #[test]
-fn app_bootstrap_lifecycle_is_split_from_app_root() {
+fn editor_application_is_the_sole_lifecycle_root() {
     let app_root = include_str!("../../app.rs")
         .split("\n#[cfg(test)]\nmod tests;")
         .next()
         .expect("app root source prefix");
-    let bootstrap = include_str!("../bootstrap.rs");
+    let application = include_str!("../application.rs");
+    let app_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app");
 
     assert!(
-        app_root.contains("mod bootstrap;"),
-        "app root must register a focused bootstrap module"
+        app_root.contains("mod application;"),
+        "app root must register the cohesive application lifecycle module"
     );
     assert!(
-        app_root.contains("bootstrap::run()"),
-        "public app entry point must delegate to bootstrap"
+        app_root.contains("use self::application::EditorApplication;")
+            && app_root.contains("EditorApplication::new()?.run()"),
+        "public app entry point must delegate exclusively to EditorApplication"
     );
     assert!(
-        !app_root.contains("let startup = create_startup_context()?;"),
-        "app root must not own editor startup lifecycle"
+        !app_root.contains("MainWindow::new()?")
+            && !app_root.contains("LiveEndpoint::start(")
+            && !app_root.contains("window.run()"),
+        "the app facade must not retain lifecycle ownership"
     );
     assert!(
-        !app_root.contains("window.run()?;"),
-        "app root must not own the UI run loop"
+        !app_dir.join("bootstrap.rs").exists()
+            && !app_dir.join("startup_context.rs").exists()
+            && !app_root.contains("mod bootstrap;")
+            && !app_root.contains("mod startup_context;"),
+        "the atomic lifecycle cutover must not retain split bootstrap or startup-context layers"
     );
     assert!(
-        bootstrap.contains("pub(super) fn run()"),
-        "bootstrap module must own the app lifecycle entry point"
+        application
+            .matches("pub(super) struct EditorApplication")
+            .count()
+            == 1
+            && application.contains("impl EditorApplication {")
+            && application.contains("pub(super) fn new()")
+            && application.contains("pub(super) fn run(mut self)"),
+        "one concrete EditorApplication must own construction and execution"
     );
     assert!(
-        bootstrap.contains("let startup = create_startup_context()?;"),
-        "bootstrap module must own startup context creation"
+        application.contains("let window = MainWindow::new()?;")
+            && application.contains("let (host, session) = build_startup_editor(")
+            && application.contains("LiveEndpoint::start(")
+            && application.contains("window\n            .run()"),
+        "EditorApplication must own startup, remote control, and the UI run loop"
     );
     assert!(
-        bootstrap.contains("window.run()?;"),
-        "bootstrap module must own the UI run loop"
+        application.contains("self.shutdown();\n        result")
+            && application.contains("impl Drop for EditorApplication")
+            && application.contains("self.shutdown();"),
+        "normal and fallback teardown must converge on the same application shutdown"
+    );
+    assert!(
+        application.contains("state: Option<ApplicationState>")
+            && application.contains("window: Option<MainWindow>")
+            && application.contains("live_endpoint: Option<LiveEndpoint>"),
+        "the application aggregate must retain its lifecycle-owned state"
+    );
+    assert!(
+        application.contains(".install_play_backend(RuntimePlayBackend::new())"),
+        "the session must uniquely own the visible runtime backend"
+    );
+    assert!(
+        application.contains(
+            "sync_play_session_state(\n            &window,\n            ui.floating_windows(),\n            session.borrow().play_session_state(),\n        )"
+        ),
+        "the shell must project play state from the session"
+    );
+    assert!(
+        !application.contains("Rc::new(RefCell::new(PlaySessionState::Stopped))")
+            && !application.contains("Rc<RefCell<RuntimePlayBackend>>")
+            && !application.contains("Rc<RefCell<EditorApplication>>"),
+        "the shell must not create a second play authority"
     );
 }
 

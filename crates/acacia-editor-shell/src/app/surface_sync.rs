@@ -1,22 +1,33 @@
-use acacia_editor::service::EditorRefreshHint;
+use acacia_editor::session::EditorRefreshHint;
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow, Tooltips};
+use crate::thumbnails::ThumbnailCache;
+use crate::{dock, EditorBridge, MainWindow, Tooltips};
 
-use super::dock_floating::for_each_floating_window;
+use super::floating_windows::FloatingWindows;
+use super::surface_projection::copy_bridge_view_state;
+use super::viewport_input::active_tool_index;
+use super::viewport_surfaces::sync_active_tool_surfaces;
 use super::window_lifecycle::set_main_window_document_edited;
-use super::THUMBS;
 
-pub(super) fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
-    park_text_focus_before_target_change(window, snapshot);
-    THUMBS.with(|thumbs| {
-        dock::sinks::sync_all(window, snapshot, thumbs);
-        sync_floating_view_state(window);
-        for_each_floating_window(|floating| {
-            dock::sinks::sync_all(floating, snapshot, thumbs);
-        });
+pub(super) fn sync_all_surfaces(
+    window: &MainWindow,
+    snapshot: &EditorPanelSnapshot,
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
+) {
+    park_text_focus_before_target_change(window, snapshot, floating_windows);
+    dock::sinks::sync_all(window, snapshot, thumbnails);
+    sync_floating_view_state(window, floating_windows);
+    floating_windows.for_each(|floating| {
+        dock::sinks::sync_all(floating, snapshot, thumbnails);
     });
+    sync_active_tool_surfaces(
+        window,
+        floating_windows,
+        active_tool_index(&snapshot.active_tool),
+    );
     set_main_window_document_edited(window, snapshot.is_world_dirty);
 }
 
@@ -38,7 +49,11 @@ pub(super) fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnaps
 /// identity-stamped in the field widgets themselves (`commit-stamp` captured at
 /// typing time, see FlatField in widgets.slint): a stale commit is dropped, so
 /// a target swap discards an uncommitted edit rather than misdirecting it.
-fn park_text_focus_before_target_change(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+fn park_text_focus_before_target_change(
+    window: &MainWindow,
+    snapshot: &EditorPanelSnapshot,
+    floating_windows: &FloatingWindows,
+) {
     let bridge = window.global::<EditorBridge>();
     if !bridge.get_text_input_focused() {
         return;
@@ -52,7 +67,7 @@ fn park_text_focus_before_target_change(window: &MainWindow, snapshot: &EditorPa
     // window focus is per-window in Slint: park them all so the owning window's
     // field blurs now. The non-owning windows just re-arm their shortcut roots.
     window.invoke_give_root_focus();
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         floating.invoke_give_root_focus();
     });
 }
@@ -61,6 +76,8 @@ pub(super) fn sync_hints_surfaces(
     window: &MainWindow,
     snapshot: &EditorPanelSnapshot,
     hints: &[EditorRefreshHint],
+    floating_windows: &FloatingWindows,
+    thumbnails: &ThumbnailCache,
 ) {
     if hints.iter().any(|hint| {
         matches!(
@@ -68,31 +85,53 @@ pub(super) fn sync_hints_surfaces(
             EditorRefreshHint::Inspector | EditorRefreshHint::Assets
         )
     }) {
-        park_text_focus_before_target_change(window, snapshot);
+        park_text_focus_before_target_change(window, snapshot, floating_windows);
     }
-    THUMBS.with(|thumbs| {
-        dock::sinks::sync_hints(window, snapshot, hints, thumbs);
-        sync_floating_view_state(window);
-        for_each_floating_window(|floating| {
-            dock::sinks::sync_hints(floating, snapshot, hints, thumbs);
-        });
+    dock::sinks::sync_hints(window, snapshot, hints, thumbnails);
+    sync_floating_view_state(window, floating_windows);
+    floating_windows.for_each(|floating| {
+        dock::sinks::sync_hints(floating, snapshot, hints, thumbnails);
     });
+    sync_active_tool_surfaces(
+        window,
+        floating_windows,
+        active_tool_index(&snapshot.active_tool),
+    );
     set_main_window_document_edited(window, snapshot.is_world_dirty);
 }
 
-pub(super) fn sync_hierarchies_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+pub(super) fn sync_hierarchies_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    snapshot: &EditorPanelSnapshot,
+) {
     dock::sinks::sync_hierarchies(window, snapshot);
-    sync_floating_view_state(window);
-    for_each_floating_window(|floating| {
+    sync_floating_view_state(window, floating_windows);
+    floating_windows.for_each(|floating| {
         dock::sinks::sync_hierarchies(floating, snapshot);
     });
 }
 
-pub(super) fn sync_inspector_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+pub(super) fn sync_inspector_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    snapshot: &EditorPanelSnapshot,
+) {
     dock::sinks::sync_inspector(window, snapshot);
-    sync_floating_view_state(window);
-    for_each_floating_window(|floating| {
+    sync_floating_view_state(window, floating_windows);
+    floating_windows.for_each(|floating| {
         dock::sinks::sync_inspector(floating, snapshot);
+    });
+}
+
+pub(super) fn sync_console_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    snapshot: &EditorPanelSnapshot,
+) {
+    dock::sinks::sync_console(window, snapshot);
+    floating_windows.for_each(|floating| {
+        dock::sinks::sync_console(floating, snapshot);
     });
 }
 
@@ -101,169 +140,20 @@ pub(super) fn sync_profiler_surfaces(
     snapshot: &acacia_profiler::ProfilerSnapshot,
     follow_live: bool,
     enabled: bool,
+    floating_windows: &FloatingWindows,
 ) {
     dock::sinks::sync_profiler(window, snapshot, follow_live, enabled);
-    sync_floating_view_state(window);
-    for_each_floating_window(|floating| {
+    sync_floating_view_state(window, floating_windows);
+    floating_windows.for_each(|floating| {
         dock::sinks::sync_profiler(floating, snapshot, follow_live, enabled);
     });
 }
 
-fn sync_floating_view_state(window: &MainWindow) {
+fn sync_floating_view_state(window: &MainWindow, floating_windows: &FloatingWindows) {
     let source = window.global::<EditorBridge>();
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         let target = floating.global::<EditorBridge>();
         copy_bridge_view_state(&source, &target);
-    });
-}
-
-pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_world_hierarchy_filter(source.get_world_hierarchy_filter());
-    target.set_world_hierarchy_collapsed(source.get_world_hierarchy_collapsed());
-    // The multi-selection set is service-authoritative (snapshot.selected-node-ids);
-    // floating windows rebuild their rows from that same snapshot via their sinks,
-    // so there is no bridge selection property to mirror here.
-    target.set_world_hierarchy_anchor_id(source.get_world_hierarchy_anchor_id());
-    target.set_world_hierarchy_drag_active(source.get_world_hierarchy_drag_active());
-    target.set_world_hierarchy_drag_source_id(source.get_world_hierarchy_drag_source_id());
-    target.set_world_hierarchy_drag_source_index(source.get_world_hierarchy_drag_source_index());
-    target.set_world_hierarchy_drag_target_index(source.get_world_hierarchy_drag_target_index());
-    target.set_world_hierarchy_drag_zone(source.get_world_hierarchy_drag_zone());
-    target.set_asset_structure_filter(source.get_asset_structure_filter());
-    target.set_asset_structure_collapsed(source.get_asset_structure_collapsed());
-    target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
-    target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
-    target.set_asset_structure_authorable(source.get_asset_structure_authorable());
-    target.set_viewport_context_kind(source.get_viewport_context_kind());
-    target.set_viewport_context_label(source.get_viewport_context_label());
-    target.set_viewport_context_detail(source.get_viewport_context_detail());
-    target.set_viewport_context_message(source.get_viewport_context_message());
-    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
-    target.set_viewport_view_mode(source.get_viewport_view_mode());
-    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
-    target.set_asset_preview_label(source.get_asset_preview_label());
-    target.set_asset_preview_detail(source.get_asset_preview_detail());
-    target.set_asset_preview_message(source.get_asset_preview_message());
-    target.set_asset_preview_has_preview(source.get_asset_preview_has_preview());
-    target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
-    target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
-    target.set_asset_preview_frame(source.get_asset_preview_frame());
-    target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
-    target.set_graph_has_document(source.get_graph_has_document());
-    target.set_graph_asset_name(source.get_graph_asset_name());
-    target.set_graph_domain_label(source.get_graph_domain_label());
-    target.set_graph_status_label(source.get_graph_status_label());
-    target.set_graph_diagnostic_label(source.get_graph_diagnostic_label());
-    target.set_graph_surface_width(source.get_graph_surface_width());
-    target.set_graph_surface_height(source.get_graph_surface_height());
-    target.set_graph_origin_x(source.get_graph_origin_x());
-    target.set_graph_origin_y(source.get_graph_origin_y());
-    target.set_graph_node_rows(source.get_graph_node_rows());
-    target.set_graph_port_rows(source.get_graph_port_rows());
-    target.set_graph_wire_rows(source.get_graph_wire_rows());
-    target.set_graph_group_rows(source.get_graph_group_rows());
-    target.set_graph_note_rows(source.get_graph_note_rows());
-    target.set_graph_property_rows(source.get_graph_property_rows());
-    target.set_graph_create_rows(source.get_graph_create_rows());
-    target.set_graph_pan_x(source.get_graph_pan_x());
-    target.set_graph_pan_y(source.get_graph_pan_y());
-    target.set_graph_zoom(source.get_graph_zoom());
-    // Minimap content bounds are pushed on the main bridge during the graph sync
-    // (from graph_bounds); mirror them so a floating window's minimap fits the
-    // same region as the main window's.
-    target.set_graph_content_x(source.get_graph_content_x());
-    target.set_graph_content_y(source.get_graph_content_y());
-    target.set_graph_content_width(source.get_graph_content_width());
-    target.set_graph_content_height(source.get_graph_content_height());
-    target.set_graph_pending_port_id(source.get_graph_pending_port_id());
-    // The snap toggle is a persistent view setting, so mirror it. The transient
-    // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
-    // like the hover props, so they are deliberately NOT mirrored.
-    target.set_graph_snap_enabled(source.get_graph_snap_enabled());
-    // The minimap visibility toggle is a persistent view setting, so mirror it
-    // main->floating exactly like the snap toggle.
-    target.set_graph_minimap_visible(source.get_graph_minimap_visible());
-    // Clipboard availability is service-owned (shared across windows), so mirror
-    // it to keep Paste enablement correct in floated windows. The companion
-    // graph-edit-context-active is per-window focus and is deliberately NOT
-    // mirrored -- each window's FocusScope reports its own canvas focus.
-    target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
-    target.set_can_create_shader_graph(source.get_can_create_shader_graph());
-    // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
-    // their coordinates there), so mirror the active flag + dragged panel id back
-    // to every floating bridge: a floating window's tab `moved`/release logic
-    // compares `panel-drag-panel-id` against its own tab, and its tooltip gates on
-    // `panel-drag-active`. The preview/avatar overlay itself lives only in
-    // MainWindow, so the hovered-leaf/zone/rect fields are main-only.
-    target.set_panel_drag_active(source.get_panel_drag_active());
-    target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
-    target.set_panel_drag_title(source.get_panel_drag_title());
-    target.set_assets_list_view(source.get_assets_list_view());
-    target.set_component_filter(source.get_component_filter());
-    target.set_reference_filter(source.get_reference_filter());
-    target.set_reference_kind(source.get_reference_kind());
-    target.set_reference_asset_kind(source.get_reference_asset_kind());
-    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
-    target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
-    target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
-    target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());
-    target.set_active_tool(source.get_active_tool());
-    target.set_reparent_mark_status(source.get_reparent_mark_status());
-    target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
-    target.set_can_create_world_2d(source.get_can_create_world_2d());
-    target.set_can_create_world_3d(source.get_can_create_world_3d());
-    target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
-    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
-    target.set_is_playing(source.get_is_playing());
-    target.set_is_paused(source.get_is_paused());
-    target.set_play_state_label(source.get_play_state_label());
-    target.set_can_enter_play(source.get_can_enter_play());
-    target.set_can_stop_play(source.get_can_stop_play());
-    target.set_can_pause_play(source.get_can_pause_play());
-    target.set_can_step_frame(source.get_can_step_frame());
-    target.set_is_building(source.get_is_building());
-    target.set_text_input_focused(source.get_text_input_focused());
-    target.set_game_view_profiles(source.get_game_view_profiles());
-    target.set_game_view_profile_index(source.get_game_view_profile_index());
-    target.set_game_view_profile_aspect(source.get_game_view_profile_aspect());
-    target.set_game_view_stats(source.get_game_view_stats());
-    target.set_game_view_frame(source.get_game_view_frame());
-    target.set_game_view_camera_status(source.get_game_view_camera_status());
-}
-
-/// Seed a freshly-created floating window's MenuBar models from the main window's
-/// bridge. The scalar gating/label properties the MenuBar reads (undo-label,
-/// can-undo, is-playing, has-selection, inspector-can-rename, text-input-focused,
-/// …) are already mirrored by [`copy_bridge_view_state`] and the snapshot sinks;
-/// this covers the two models the MenuBar iterates that those paths do not touch.
-///
-/// `window-menu` is shared by handle: the dock's `push_models` mutates the same
-/// persistent `Rc<VecModel>` in place (never swapping the `ModelRc`), so handing
-/// the floating bridge that same `ModelRc` keeps its Window menu live across every
-/// later dock mutation with no re-push. `recent-project-rows` is replaced wholesale
-/// on each launcher mutation, so this only seeds the current handle; the live feed
-/// comes from `refresh_recent_project_rows`, which re-mirrors to every floating
-/// window on open / open-recent / clear.
-pub(super) fn bind_menu_models(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_window_menu(source.get_window_menu());
-    target.set_recent_project_rows(source.get_recent_project_rows());
-    target.set_node_create_menu_entries(source.get_node_create_menu_entries());
-    target.set_managed_menu_items(source.get_managed_menu_items());
-}
-
-pub(super) fn sync_all_surfaces_to_floating(
-    window: &MainWindow,
-    floating: &FloatingPanelWindow,
-    snapshot: &EditorPanelSnapshot,
-) {
-    THUMBS.with(|thumbs| {
-        let source = window.global::<EditorBridge>();
-        let target = floating.global::<EditorBridge>();
-        copy_bridge_view_state(&source, &target);
-        dock::sinks::sync_all(floating, snapshot, thumbs);
-        target.set_viewport_frame(source.get_viewport_frame());
-        target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());
-        target.set_game_view_frame(source.get_game_view_frame());
     });
 }
 
@@ -272,11 +162,15 @@ pub(super) fn sync_all_surfaces_to_floating(
 /// `!text-input-focused` gates must agree across every window: a field focused in
 /// any window (or the root scope reclaiming focus) drives every menu bar through
 /// this one fan-out, so the flag never goes stale on a non-emitting window.
-pub(super) fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool) {
+pub(super) fn set_text_input_focused_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    focused: bool,
+) {
     window
         .global::<EditorBridge>()
         .set_text_input_focused(focused);
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         floating
             .global::<EditorBridge>()
             .set_text_input_focused(focused);
@@ -289,7 +183,7 @@ pub(super) fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool
 /// every surface keeps a drag started in a floating window from leaving a stale
 /// active flag behind. The hovered leaf/zone reset to -1 so a re-armed drag starts
 /// with no spurious preview.
-pub(super) fn clear_panel_drag(window: &MainWindow) {
+pub(super) fn clear_panel_drag(window: &MainWindow, floating_windows: &FloatingWindows) {
     let reset_drag = |bridge: &EditorBridge<'_>| {
         bridge.set_panel_drag_active(false);
         bridge.set_panel_drag_panel_id(SharedString::new());
@@ -318,7 +212,7 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
     };
     reset_drag(&window.global::<EditorBridge>());
     reset_tooltip(&window.global::<Tooltips>());
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         reset_drag(&floating.global::<EditorBridge>());
         reset_tooltip(&floating.global::<Tooltips>());
     });
@@ -327,9 +221,13 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
 /// Mirror the background-build flag onto the main window and every floating panel
 /// so the Build Scripts entry points and the Play button gate consistently
 /// wherever the File menu / toolbar is shown.
-pub(super) fn set_is_building_surfaces(window: &MainWindow, building: bool) {
+pub(super) fn set_is_building_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    building: bool,
+) {
     window.global::<EditorBridge>().set_is_building(building);
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         floating.global::<EditorBridge>().set_is_building(building);
     });
 }
@@ -339,7 +237,12 @@ pub(super) fn set_is_building_surfaces(window: &MainWindow, building: bool) {
 /// shows wherever that row is displayed. `stamp` is the failing row's
 /// `row-stamp` identity ("" clears the error); `message` is the human-readable
 /// text shown in the field's tooltip.
-pub(super) fn set_inspector_field_error_surfaces(window: &MainWindow, stamp: &str, message: &str) {
+pub(super) fn set_inspector_field_error_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    stamp: &str,
+    message: &str,
+) {
     let stamp = SharedString::from(stamp);
     let message = SharedString::from(message);
     let set = |bridge: &EditorBridge<'_>| {
@@ -347,17 +250,21 @@ pub(super) fn set_inspector_field_error_surfaces(window: &MainWindow, stamp: &st
         bridge.set_inspector_field_error_message(message.clone());
     };
     set(&window.global::<EditorBridge>());
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         set(&floating.global::<EditorBridge>());
     });
 }
 
-pub(super) fn sync_game_view_camera_status_surfaces(window: &MainWindow, status: String) {
+pub(super) fn sync_game_view_camera_status_surfaces(
+    window: &MainWindow,
+    floating_windows: &FloatingWindows,
+    status: String,
+) {
     let status = SharedString::from(status);
     window
         .global::<EditorBridge>()
         .set_game_view_camera_status(status.clone());
-    for_each_floating_window(|floating| {
+    floating_windows.for_each(|floating| {
         floating
             .global::<EditorBridge>()
             .set_game_view_camera_status(status.clone());

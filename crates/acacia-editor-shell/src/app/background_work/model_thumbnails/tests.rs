@@ -118,10 +118,11 @@ fn enqueue_returns_the_live_key_set_for_eviction() {
 }
 #[cfg(all(test, feature = "editor-package-acacia-render"))]
 mod gpu_tests {
-    use super::super::super::viewport_preview::{
+    use super::super::super::super::viewport_preview::{
         thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
     };
-    use super::super::super::viewport_startup::summarize;
+    use super::super::super::super::viewport_startup::summarize;
+    use super::super::super::THUMBNAIL_RENDER_SIZE;
     use super::*;
     use acacia_asset::{profile_cache_path, project_import_cache_dir};
     use acacia_core::AssetId;

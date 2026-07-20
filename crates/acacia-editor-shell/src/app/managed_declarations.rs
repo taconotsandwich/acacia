@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_manifest::build_builtin_manifest;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -12,6 +12,7 @@ use crate::managed_editor::{self, ManagedEditorDeclarations};
 use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
 
 use super::console::push_console_entry_synced;
+use super::floating_windows::FloatingWindows;
 
 pub(super) fn load_managed_editor_declarations(
     extra_plugin_assembly: Option<&Path>,
@@ -45,16 +46,16 @@ pub(super) fn load_managed_editor_declarations(
 /// the previous declarations are left in place.
 pub(super) fn reload_managed_editor_declarations_after_build(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
+    floating_windows: &FloatingWindows,
     script_assembly_path: &Path,
 ) {
     match load_managed_editor_declarations(Some(script_assembly_path)) {
         Ok(declarations) => {
             *managed_editor.borrow_mut() = declarations;
-            let manifest = host
+            let manifest = session
                 .borrow()
-                .service()
                 .component_manifest()
                 .cloned()
                 .unwrap_or_else(build_builtin_manifest);
@@ -66,7 +67,8 @@ pub(super) fn reload_managed_editor_declarations_after_build(
         Err(err) => {
             push_console_entry_synced(
                 window,
-                host,
+                session,
+                floating_windows,
                 ConsoleEntry::warn(
                     format!("Reloading managed editor plugins after Build Scripts failed: {err}"),
                     "managed editor",

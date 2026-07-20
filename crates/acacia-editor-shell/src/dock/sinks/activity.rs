@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_editor::service::{
+use acacia_editor::session::{
     EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState,
 };
 use acacia_editor::state::{

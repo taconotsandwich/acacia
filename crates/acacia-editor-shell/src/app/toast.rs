@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -13,7 +14,7 @@ pub(super) enum ToastKind {
     Info,
     // A non-fatal caution: the action went through, but the result needs a
     // second look (e.g. a Build Scripts run that succeeded but produced a
-    // descriptor-manifest warning -- see `build_jobs::drain_script_build_completions`).
+    // descriptor-manifest warning -- see the background build coordinator).
     Warn,
     Error,
 }
@@ -38,9 +39,7 @@ pub(super) struct ToastRecord {
 }
 
 /// Append a new toast to `entries`, assigning it the next id from `next_id`
-/// (post-incrementing) and returning that id. Split out of `push_toast` as a
-/// pure function so the id-assignment/append behaviour is unit-testable
-/// without a live window.
+/// (post-incrementing) and returning that id.
 pub(super) fn append_toast(
     entries: &mut Vec<ToastRecord>,
     next_id: &mut i32,
@@ -65,70 +64,70 @@ struct ToastQueueState {
     entries: Vec<ToastRecord>,
 }
 
-thread_local! {
-    /// The live MainWindow toast queue, mirroring the `REFLECT`/`THUMBS`
-    /// thread-locals in `shared_state.rs`: UI-thread-only state threaded
-    /// across bridge callback closures. MainWindow-scoped only for v1 (see
-    /// `push_toast`'s doc comment).
-    static TOASTS: RefCell<ToastQueueState> = RefCell::new(ToastQueueState::default());
+pub(super) struct ToastQueue {
+    state: Rc<RefCell<ToastQueueState>>,
+}
+
+impl ToastQueue {
+    pub(super) fn new() -> Self {
+        Self {
+            state: Rc::new(RefCell::new(ToastQueueState::default())),
+        }
+    }
+
+    pub(super) fn clear(&self) {
+        let mut state = self.state.borrow_mut();
+        state.entries.clear();
+        state.next_id = 0;
+    }
+
+    pub(super) fn push(&self, window: &MainWindow, kind: ToastKind, message: impl Into<String>) {
+        let id = {
+            let mut state = self.state.borrow_mut();
+            let ToastQueueState { next_id, entries } = &mut *state;
+            append_toast(entries, next_id, kind, message.into())
+        };
+        publish_toast_rows(window, &self.state);
+
+        let state = Rc::downgrade(&self.state);
+        let weak_window = window.as_weak();
+        slint::Timer::single_shot(TOAST_AUTO_DISMISS, move || {
+            let (Some(state), Some(window)) = (state.upgrade(), weak_window.upgrade()) else {
+                return;
+            };
+            remove_toast(&mut state.borrow_mut().entries, id);
+            publish_toast_rows(&window, &state);
+        });
+    }
+
+    pub(super) fn wire_actions(&self, window: &MainWindow) {
+        let bridge = window.global::<EditorBridge>();
+        let state = Rc::downgrade(&self.state);
+        let weak_window = window.as_weak();
+        bridge.on_dismiss_toast(move |id| {
+            let (Some(state), Some(window)) = (state.upgrade(), weak_window.upgrade()) else {
+                return;
+            };
+            remove_toast(&mut state.borrow_mut().entries, id);
+            publish_toast_rows(&window, &state);
+        });
+    }
 }
 
 const TOAST_AUTO_DISMISS: Duration = Duration::from_secs(4);
 
-/// Surface a transient, auto-dismissing toast in the MainWindow's toast
-/// overlay. This is the one-line entry point any subsystem calls to give the
-/// user hard-to-miss confirmation of a success/failure that the console (Log
-/// panel, buried) and the status-bar caption (silently swallowed while a
-/// selection is active) both fail to surface -- see dogfood finding X1.
-///
-/// Scoped to MainWindow only: the toast overlay is not mounted in
-/// `FloatingPanelWindow`, so a toast fired while the relevant panel is floated
-/// will not be visible there. This is a named follow-up (floating-panel toast
-/// parity), not a silent gap -- the queue still holds the entry and the next
-/// MainWindow paint shows it once docked.
-pub(super) fn push_toast(window: &MainWindow, kind: ToastKind, message: impl Into<String>) {
-    let id = TOASTS.with(|cell| {
-        let mut state = cell.borrow_mut();
-        let ToastQueueState { next_id, entries } = &mut *state;
-        append_toast(entries, next_id, kind, message.into())
-    });
-    publish_toast_rows(window);
-
-    let weak = window.as_weak();
-    slint::Timer::single_shot(TOAST_AUTO_DISMISS, move || {
-        if let Some(window) = weak.upgrade() {
-            TOASTS.with(|cell| remove_toast(&mut cell.borrow_mut().entries, id));
-            publish_toast_rows(&window);
-        }
-    });
-}
-
-fn publish_toast_rows(window: &MainWindow) {
-    let rows: Vec<ToastEntry> = TOASTS.with(|cell| {
-        cell.borrow()
-            .entries
-            .iter()
-            .map(|entry| ToastEntry {
-                id: entry.id,
-                text: SharedString::from(entry.text.as_str()),
-                kind: SharedString::from(entry.kind.as_str()),
-            })
-            .collect()
-    });
+fn publish_toast_rows(window: &MainWindow, state: &RefCell<ToastQueueState>) {
+    let rows: Vec<ToastEntry> = state
+        .borrow()
+        .entries
+        .iter()
+        .map(|entry| ToastEntry {
+            id: entry.id,
+            text: SharedString::from(entry.text.as_str()),
+            kind: SharedString::from(entry.kind.as_str()),
+        })
+        .collect();
     window
         .global::<EditorBridge>()
         .set_toast_rows(ModelRc::new(VecModel::from(rows)));
-}
-
-/// Wire the toast overlay's dismiss callback (a chip's click). Shares the same
-/// removal path the auto-dismiss timer in `push_toast` uses.
-pub(super) fn wire_toast_actions(window: &MainWindow) {
-    let bridge = window.global::<EditorBridge>();
-    let weak = window.as_weak();
-    bridge.on_dismiss_toast(move |id| {
-        if let Some(window) = weak.upgrade() {
-            TOASTS.with(|cell| remove_toast(&mut cell.borrow_mut().entries, id));
-            publish_toast_rows(&window);
-        }
-    });
 }

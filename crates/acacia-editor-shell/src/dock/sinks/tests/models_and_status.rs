@@ -67,21 +67,21 @@ fn task_status_label_maps_every_job_status() {
 
 #[test]
 fn task_rows_map_snapshot_jobs_with_status_and_progress() {
-    use acacia_editor::service::{EditorCommandErrorKind, EditorJobKind, EditorService};
+    use acacia_editor::session::{EditorCommandErrorKind, EditorJobKind, EditorSession};
 
-    let mut service = EditorService::new();
-    let running = service.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
-    service.start_job(running);
-    service.update_job_progress(running, 40, "Compiling.");
-    let failed = service.enqueue_job(EditorJobKind::ImportAssets, "Import");
-    service.start_job(failed);
-    service.fail_job(
+    let mut session = EditorSession::new();
+    let running = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+    session.start_job(running);
+    session.update_job_progress(running, 40, "Compiling.");
+    let failed = session.enqueue_job(EditorJobKind::ImportAssets, "Import");
+    session.start_job(failed);
+    session.fail_job(
         failed,
         EditorCommandErrorKind::ExternalTool,
         "Import failed.",
     );
 
-    let snapshot = service.snapshot();
+    let snapshot = session.snapshot();
     let rows = task_rows(&snapshot);
     assert_eq!(rows.len(), 2);
 

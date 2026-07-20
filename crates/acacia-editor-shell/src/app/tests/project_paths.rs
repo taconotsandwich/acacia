@@ -124,7 +124,7 @@ fn array_op_maps_moves_and_guards_top_of_list() {
         component_array_op_from("move-down", 2),
         Some(ComponentArrayOp::Move { from: 2, to: 3 })
     );
-    // Move-up at the top of the list is a no-op (the service guards the
+    // Move-up at the top of the list is a no-op (the session guards the
     // bottom; the row count is not available to guard it in the wire).
     assert_eq!(component_array_op_from("move-up", 0), None);
 }

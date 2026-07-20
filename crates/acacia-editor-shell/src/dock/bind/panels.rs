@@ -119,7 +119,7 @@ impl DockState {
 
     /// Drop a panel onto the leaf at solve-order `leaf_index` at an already-resolved
     /// [`DropPosition`]. The hand-rolled drag computes the zone live (via
-    /// [`DockState::hover_zone`]) for its preview, so the dropped handler reuses it
+    /// [`Self::hover_zone_for_panel`]) for its preview, so the dropped handler reuses it
     /// rather than re-classifying from a normalized point.
     pub fn drop_panel_zone(&mut self, leaf_index: usize, panel: &str, position: DropPosition) {
         if !self.is_known_panel(panel) || self.is_floating(panel) {

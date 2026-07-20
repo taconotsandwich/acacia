@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
-use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
+use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
@@ -86,7 +86,7 @@ impl ViewportRenderer {
     pub fn apply_runtime_snapshot(
         &mut self,
         _live: &NodeFile,
-        ui_snapshots: &[RuntimeUiCanvasSnapshot],
+        ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         if ui_snapshots.is_empty() {
             Ok(())

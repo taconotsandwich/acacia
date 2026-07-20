@@ -12,7 +12,7 @@ import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint"
 // strip shows the playhead time and the track/clip counts. Data comes from the
 // EditorBridge global (populated by dock::sinks::set_timeline only for selected
 // timeline contexts); edits commit through the timeline-* authoring callbacks,
-// which main.rs routes to the headless EditorService timeline routes.
+// which main.rs routes to the headless EditorSession timeline routes.
 //
 // Layout: the toolbar, ruler, lanes, and transport are positioned ABSOLUTELY off
 // the panel's own rect (PanelBody gives TimelinePanel a concrete width/height),

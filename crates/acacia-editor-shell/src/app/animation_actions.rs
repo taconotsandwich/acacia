@@ -1,20 +1,17 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandResult;
+use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
 use super::project_paths::unique_asset_stem;
+use super::ActionContext;
 
-pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+pub(super) fn wire_animation_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_animation_clip({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -29,28 +26,28 @@ pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<Edit
                 );
                 return;
             }
-            let assets = host.borrow().service().snapshot().assets;
+            let assets = context.session().borrow().snapshot().assets;
             let name = unique_asset_stem(&assets, "animations", "AnimationClip");
-            run_command(&host, &window, move |service| {
-                let (result, path) = service.create_animation_clip(&name, 1.0, 30.0);
+            run_command(&context, &window, move |session| {
+                let (result, path) = session.create_animation_clip(&name, 1.0, 30.0);
                 let asset_id = path
-                    .map(|path| asset_id_for_path(service, &path))
+                    .map(|path| asset_id_for_path(session, &path))
                     .unwrap_or_default();
-                reveal_created_asset(service, result, "animations", &asset_id)
+                reveal_created_asset(session, result, "animations", &asset_id)
             });
         }
     });
 
     bridge.on_animation_set_sample_rate({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                let Some(view) = service.snapshot().animation_panel else {
+            run_command(&context, &window, move |session| {
+                let Some(view) = session.snapshot().animation_panel else {
                     return EditorCommandResult::no_op(
                         "Select an animation clip asset to edit sample rate.",
                         "animation",
@@ -66,10 +63,10 @@ pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<Edit
                 }
                 match view.clip_kind.as_str() {
                     "AnimationClip2D" => {
-                        service.animation_clip2d_set_sample_rate(&view.asset_id, &value)
+                        session.animation_clip2d_set_sample_rate(&view.asset_id, &value)
                     }
                     "AnimationClip3D" => {
-                        service.animation_clip3d_set_sample_rate(&view.asset_id, &value)
+                        session.animation_clip3d_set_sample_rate(&view.asset_id, &value)
                     }
                     _ => EditorCommandResult::no_op(
                         "Selected animation clip kind has no sample-rate editor.",
@@ -82,15 +79,15 @@ pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<Edit
     });
 
     bridge.on_animation_set_key_duration({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move |index, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let value = value.to_string();
-            run_command(&host, &window, move |service| {
-                let Some(view) = service.snapshot().animation_panel else {
+            run_command(&context, &window, move |session| {
+                let Some(view) = session.snapshot().animation_panel else {
                     return EditorCommandResult::no_op(
                         "Select an animation clip asset to edit key duration.",
                         "animation",
@@ -111,7 +108,7 @@ pub(super) fn wire_animation_actions(window: &MainWindow, host: &Rc<RefCell<Edit
                         Vec::new(),
                     );
                 };
-                service.animation_clip2d_set_key_duration(&view.asset_id, key_index, &value)
+                session.animation_clip2d_set_key_duration(&view.asset_id, key_index, &value)
             });
         }
     });

@@ -1,19 +1,16 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::host::EditorHost;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
 use super::super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
 use super::super::project_paths::unique_asset_stem;
+use super::super::ActionContext;
 
-pub(super) fn wire_timeline_create_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+pub(super) fn wire_timeline_create_actions(window: &MainWindow, context: &ActionContext) {
     let bridge = window.global::<crate::EditorActions>();
 
     bridge.on_create_timeline({
-        let host = Rc::clone(host);
+        let context = context.clone();
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -23,14 +20,14 @@ pub(super) fn wire_timeline_create_actions(window: &MainWindow, host: &Rc<RefCel
                 tracing::warn!("Timeline creation is unavailable: acacia-timeline is not enabled");
                 return;
             }
-            let assets = host.borrow().service().snapshot().assets;
+            let assets = context.session().borrow().snapshot().assets;
             let name = unique_asset_stem(&assets, "timelines", "Timeline");
-            run_command(&host, &window, move |service| {
-                let (result, path) = service.create_timeline(&name, 5.0);
+            run_command(&context, &window, move |session| {
+                let (result, path) = session.create_timeline(&name, 5.0);
                 let asset_id = path
-                    .map(|path| asset_id_for_path(service, &path))
+                    .map(|path| asset_id_for_path(session, &path))
                     .unwrap_or_default();
-                reveal_created_asset(service, result, "timelines", &asset_id)
+                reveal_created_asset(session, result, "timelines", &asset_id)
             });
         }
     });

@@ -110,6 +110,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     ]
     .concat();
     let viewport_input_src = include_str!("../viewport_input.rs");
+    let viewport_context_src = include_str!("../viewport_context.rs");
     let viewport_surfaces_src = include_str!("../viewport_surfaces.rs");
     let sinks_src = include_str!("../../dock/sinks.rs");
     let preview_sink_src = include_str!("../../dock/sinks/preview.rs");
@@ -213,9 +214,10 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     assert!(
         viewport_surfaces_src.contains("fn is_known_viewport_context_kind")
             && viewport_surfaces_src.contains("kind == \"world\"")
-            && viewport_surfaces_src.contains("sync_hierarchies_surfaces(window, &snapshot);")
+            && viewport_context_src
+                .contains("sync_hierarchies_surfaces(window, floating_windows, &snapshot);")
             && floating_forwarders_src.contains("forward_state1!(on_set_viewport_context"),
-        "Viewport surface helpers must validate the world-only context and rebuild hierarchy targets"
+        "Viewport presentation must validate the world-only context while context orchestration rebuilds hierarchy targets"
     );
     assert!(
         sinks_src.contains("mod preview")
@@ -238,8 +240,16 @@ fn game_view_input_is_split_from_world_viewport_input() {
         "Game View input forwarding must have a focused app module"
     );
     assert!(
-        viewport_input_src.contains("wire_game_view_input(window, input, playing, play_backend);"),
+        viewport_input_src.contains("wire_game_view_input(window, context, input);"),
         "world viewport input wiring must delegate Game View input forwarding"
+    );
+    assert!(
+        !viewport_input_src.contains("play_backend")
+            && !viewport_input_src.contains("playing: &Rc<RefCell<bool>>")
+            && !game_view_input_src.contains("playing: &Rc<RefCell<bool>>")
+            && !game_view_input_src.contains("Rc<RefCell<PlaySessionState>>")
+            && !game_view_input_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+        "viewport input wiring must use ActionContext instead of raw play authorities"
     );
     for callback in [
         "on_game_view_pointer",
@@ -268,8 +278,7 @@ fn asset_structure_actions_are_split_from_world_hierarchy_actions() {
         "Asset Structure callbacks must have a focused app module"
     );
     assert!(
-        world_actions_src
-            .contains("wire_asset_structure_actions(window, host, asset_preview_frame_requests);"),
+        world_actions_src.contains("wire_asset_structure_actions(window, actions);"),
         "world action wiring must delegate Asset Structure callbacks"
     );
     for callback in [
@@ -297,16 +306,23 @@ fn world_actions_are_split_by_domain() {
     let nodes_src = include_str!("../world_actions/nodes.rs");
 
     for delegate in [
-        "context::wire_world_context_actions(window, host, viewport_frame_requests);",
-        "nodes::wire_world_node_actions(window, host, play_backend, managed_editor);",
-        "hierarchy::wire_world_hierarchy_actions(window, host);",
-        "wire_asset_structure_actions(window, host, asset_preview_frame_requests);",
+        "context::wire_world_context_actions(window, actions);",
+        "nodes::wire_world_node_actions(window, actions);",
+        "hierarchy::wire_world_hierarchy_actions(window, actions);",
+        "wire_asset_structure_actions(window, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
             "world action coordinator must delegate `{delegate}`"
         );
     }
+    assert!(
+        !coordinator_src.contains("play_backend")
+            && !coordinator_src.contains("playing: &Rc<RefCell<bool>>")
+            && !coordinator_src.contains("Rc<RefCell<PlaySessionState>>")
+            && !coordinator_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+        "world authoring wiring must receive the EditorSession, never raw play authorities"
+    );
 
     for callback in ["on_run_managed_command", "on_set_viewport_context"] {
         assert!(

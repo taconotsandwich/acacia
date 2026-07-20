@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_core::AssetId;
-use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_node::Transform2DData;
@@ -66,41 +66,6 @@ fn preview_content_matches(
     active_key == Some(preview_key)
 }
 
-/// Wire click-to-select for the rendered UIDocument Asset Preview.
-///
-/// The panel converts a click into a normalized preview-texture coordinate and
-/// emits `preview-pick-element`; here the preview renderer hit-tests that point
-/// against its single canvas and drives the same selection path the Asset
-/// Structure outline uses, so a preview click and an outline click are
-/// indistinguishable downstream. A miss changes nothing, matching the outline's
-/// empty-space left-click.
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn wire_asset_preview_input(
-    window: &MainWindow,
-    asset_preview_renderer: &Rc<RefCell<ViewportRenderer>>,
-) {
-    let bridge = window.global::<EditorBridge>();
-    let renderer = Rc::clone(asset_preview_renderer);
-    let weak = window.as_weak();
-    bridge.on_preview_pick_element(move |nx, ny| {
-        let Some(window) = weak.upgrade() else {
-            return;
-        };
-        let bridge = window.global::<EditorBridge>();
-        if !bridge.get_asset_preview_ui_document() {
-            return;
-        }
-        if let Some(id) = renderer
-            .borrow()
-            .ui_document_element_at_normalized([nx, ny])
-        {
-            window
-                .global::<crate::EditorActions>()
-                .invoke_select_asset_structure_row(slint::SharedString::from(id.as_str()));
-        }
-    });
-}
-
 #[cfg(feature = "editor-package-acacia-ui")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct UiDocumentCanvasPreviewSettings {
@@ -140,14 +105,13 @@ impl UiDocumentCanvasPreviewSettings {
 }
 
 pub(super) fn sync_authoring_viewport_preview(
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     renderer: &mut ViewportRenderer,
-    active_key: &Rc<RefCell<Option<ViewportPreviewKey>>>,
+    active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
-    let snapshot = host.borrow().service().snapshot();
-    let world = host
+    let snapshot = session.borrow().snapshot();
+    let world = session
         .borrow()
-        .service()
         .to_node_file()
         .map_err(|err| format!("viewport world serialize failed: {err}"))?;
     let preview = ViewportPreviewWorld {
@@ -158,23 +122,23 @@ pub(super) fn sync_authoring_viewport_preview(
         ui_selection: None,
     };
     renderer.set_selection(preview.selection.clone());
-    if preview_content_matches(active_key.borrow().as_ref(), &preview.key) {
+    if preview_content_matches(active_key.as_ref(), &preview.key) {
         return Ok(false);
     }
 
     renderer.reload_world(&preview.world)?;
     renderer.set_selection(preview.selection);
-    *active_key.borrow_mut() = Some(preview.key);
+    *active_key = Some(preview.key);
     Ok(true)
 }
 
 pub(super) fn sync_asset_preview(
     window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
+    session: &Rc<RefCell<EditorSession>>,
     renderer: &mut ViewportRenderer,
-    active_key: &Rc<RefCell<Option<ViewportPreviewKey>>>,
+    active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
-    let snapshot = host.borrow().service().snapshot();
+    let snapshot = session.borrow().snapshot();
     let bridge = window.global::<EditorBridge>();
     let preview = asset_preview_world(&bridge, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
@@ -184,7 +148,7 @@ pub(super) fn sync_asset_preview(
     // non-UI asset clears any prior element highlight.
     #[cfg(feature = "editor-package-acacia-ui")]
     renderer.set_ui_selection_highlight(preview.ui_selection.clone());
-    if preview_content_matches(active_key.borrow().as_ref(), &preview.key) {
+    if preview_content_matches(active_key.as_ref(), &preview.key) {
         return Ok(false);
     }
 
@@ -194,7 +158,7 @@ pub(super) fn sync_asset_preview(
         renderer.reload_world(&preview.world)?;
     }
     renderer.set_selection(preview.selection);
-    *active_key.borrow_mut() = Some(preview.key);
+    *active_key = Some(preview.key);
     Ok(true)
 }
 
