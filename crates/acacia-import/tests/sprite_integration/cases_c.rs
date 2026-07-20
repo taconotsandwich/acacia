@@ -17,7 +17,7 @@ fn sibling_normal_sidecar_populates_stored_sprite_normal_map() {
         asset_dir.join("textures/hero.png.spriteimport"),
         r#"
 [texture]
-sibling_normal = "textures/hero_n.png"
+sibling_normal = "project://assets/textures/hero_n.png"
 
 [sprite]
 mode = "single"

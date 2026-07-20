@@ -168,10 +168,10 @@ loop_mode = "Loop"
 direction = "forward"
 
 [[frames]]
-sprite = "textures/hero.png#sprite/idle0"
+sprite = "project://assets/textures/hero.png#sprite/idle0"
 
 [[frames]]
-sprite = "textures/hero.png#sprite/idle1"
+sprite = "project://assets/textures/hero.png#sprite/idle1"
 "#,
     )
     .expect("anim file");
