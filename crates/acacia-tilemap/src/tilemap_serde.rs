@@ -453,6 +453,7 @@ SizeY = 4
 TileData = "{tile_data_id}"
 SortLayer = 1
 SortOrder = -2
+Projection = "Isometric"
 "#
         );
         let value: toml::Value = toml::from_str(&toml_text).expect("parse canonical TOML");
@@ -467,5 +468,6 @@ SortOrder = -2
         assert_eq!(m.size(), UVec2::new(8, 4));
         assert_eq!(m.sort_layer, 1);
         assert_eq!(m.sort_order, -2);
+        assert_eq!(m.projection(), Projection::Isometric);
     }
 }
