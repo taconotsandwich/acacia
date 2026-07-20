@@ -55,9 +55,8 @@ pub fn hydrate_ui_document_assets(
         let handles: Vec<_> = world
             .iter_all_instances::<acacia_ui::UICanvas>()
             .iter()
-            .filter_map(|(_entity, canvas)| {
-                (canvas.document.id() == asset_id).then(|| canvas.document.clone())
-            })
+            .filter(|(_entity, canvas)| canvas.document.id() == asset_id)
+            .map(|(_entity, canvas)| canvas.document.clone())
             .collect();
         for handle in handles {
             match handle.state() {

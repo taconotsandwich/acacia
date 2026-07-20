@@ -181,7 +181,7 @@ fn clear_animation_selected_key(bridge: &EditorBridge) {
 /// time axis stays legible across short and long timelines. Always includes 0;
 /// a non-positive duration yields just `[0.0]`.
 pub(super) fn timeline_ruler_ticks(duration: f32) -> Vec<f32> {
-    if !(duration > 0.0) {
+    if duration.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         return vec![0.0];
     }
     const STEPS: [f32; 12] = [

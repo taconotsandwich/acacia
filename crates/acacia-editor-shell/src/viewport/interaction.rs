@@ -74,7 +74,7 @@ impl ViewportRenderer {
                 continue;
             };
             if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, transform) {
-                if nearest.map_or(true, |(best, _)| t < best) {
+                if nearest.is_none_or(|(best, _)| t < best) {
                     nearest = Some((t, entity));
                 }
             }
@@ -92,7 +92,7 @@ impl ViewportRenderer {
                     continue;
                 };
                 if let Some(t) = ray_canvas3d_world(origin, dir, transform, canvas.world_size) {
-                    if nearest.map_or(true, |(best, _)| t < best) {
+                    if nearest.is_none_or(|(best, _)| t < best) {
                         nearest = Some((t, entity));
                     }
                 }

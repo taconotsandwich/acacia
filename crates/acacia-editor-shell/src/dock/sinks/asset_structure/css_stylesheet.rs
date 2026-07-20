@@ -89,9 +89,11 @@ fn selected_css_structure_row(
     if requested_asset_id == asset_id && css_structure_id_exists(rules, requested_id) {
         return requested_id.to_string();
     }
-    (!rules.is_empty())
-        .then(|| "selector:0".to_string())
-        .unwrap_or_default()
+    if rules.is_empty() {
+        String::new()
+    } else {
+        "selector:0".to_string()
+    }
 }
 
 pub fn css_structure_id_exists(

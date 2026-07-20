@@ -77,9 +77,7 @@ impl ViewportRenderer {
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
-        if self.editor_2d_view_rect().is_none() {
-            return None;
-        }
+        self.editor_2d_view_rect()?;
         let (entity, camera, position) = self.active_runtime_camera2d()?;
         self.screen_camera_authoring_rect_for_2d_values(&camera, position)
             .map(|rect| (entity, rect))

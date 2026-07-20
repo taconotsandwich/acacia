@@ -182,10 +182,8 @@ pub(super) fn inspector_section_rows_for_mode(
     options: &InspectorOptions<'_>,
     include_internal: bool,
 ) -> Vec<InspectorRow> {
-    if is_internal_node_section(section) {
-        if !include_internal {
-            return Vec::new();
-        }
+    if is_internal_node_section(section) && !include_internal {
+        return Vec::new();
     }
     let mut rows = vec![section_header_row(section)];
     if !section.collapsed {

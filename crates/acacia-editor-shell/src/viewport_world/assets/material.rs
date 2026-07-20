@@ -227,7 +227,7 @@ fn insert_material_from_bytes(
             Err(_) => false,
         },
     };
-    inserted.then(|| ctx.dependencies)
+    inserted.then_some(ctx.dependencies)
 }
 
 /// Read the `type` envelope key from `.acaciadata` material bytes. Returns

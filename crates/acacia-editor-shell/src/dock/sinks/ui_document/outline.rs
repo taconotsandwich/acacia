@@ -8,7 +8,7 @@ use crate::InspectorRow;
 use super::super::asset_structure::selected_asset;
 use super::super::blank_inspector_row;
 
-pub fn ui_document_target_asset<'a>(snapshot: &'a EditorPanelSnapshot) -> Option<&'a AssetEntry> {
+pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
     if let Some(asset) = selected_asset(snapshot).filter(|asset| is_ui_document_asset(asset)) {
         return Some(asset);
     }
@@ -76,15 +76,12 @@ pub(super) fn read_ui_document_source(
 
 pub(super) fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
     let project_dir = Path::new(project_path);
-    for candidate in [
+    [
         project_dir.join(source),
         project_dir.join("assets").join(source),
-    ] {
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
 }
 
 pub(super) fn selected_ui_element<'a>(

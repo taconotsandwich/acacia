@@ -168,25 +168,6 @@ pub(super) fn dimension_title(dimension: NodeDimension) -> &'static str {
     }
 }
 
-#[cfg(test)]
-mod navigation_overlay_tests {
-    use super::*;
-
-    #[test]
-    fn navigation_overlay_requires_navigation_and_3d_rendering() {
-        let navigation_only =
-            acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
-        assert!(!packages_support_navigation_overlay(&navigation_only));
-
-        let supported = acacia_engine_packages::resolve_engine_packages([
-            "acacia-navigation3d",
-            "acacia-render3d",
-        ])
-        .unwrap();
-        assert!(packages_support_navigation_overlay(&supported));
-    }
-}
-
 /// The host platform's `acacia` build target token.
 pub(super) fn host_target_token() -> &'static str {
     if cfg!(target_os = "windows") {
@@ -214,4 +195,23 @@ pub(super) fn host_target_index(project_root: &Path) -> Option<i32> {
                 .and_then(|target| platform_build_target(target.token))
                 .map(|_| 0)
         })
+}
+
+#[cfg(test)]
+mod navigation_overlay_tests {
+    use super::*;
+
+    #[test]
+    fn navigation_overlay_requires_navigation_and_3d_rendering() {
+        let navigation_only =
+            acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
+        assert!(!packages_support_navigation_overlay(&navigation_only));
+
+        let supported = acacia_engine_packages::resolve_engine_packages([
+            "acacia-navigation3d",
+            "acacia-render3d",
+        ])
+        .unwrap();
+        assert!(packages_support_navigation_overlay(&supported));
+    }
 }

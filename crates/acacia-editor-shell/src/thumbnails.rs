@@ -312,8 +312,8 @@ mod tests {
     fn is_image_path_matches_supported_extensions() {
         assert!(is_image_path("textures/hero.png"));
         assert!(is_image_path("ui/buttons/ok.JPG"));
-        assert!(is_image_path("model.glb#mesh/Main") == false);
-        assert!(is_image_path("audio/step.wav") == false);
+        assert!(!is_image_path("model.glb#mesh/Main"));
+        assert!(!is_image_path("audio/step.wav"));
         assert!(is_image_path("a/b.exr"));
     }
 
@@ -372,9 +372,9 @@ mod tests {
         assert!(is_video_asset("Unknown", "footage/scene.avi"));
         // `.avid` is a phantom: the importer never emits it (the magic `AVID` is
         // content, not a file extension), so it is not a video source by name.
-        assert!(is_video_asset("Unknown", "cache/clip.avid") == false);
-        assert!(is_video_asset("Texture", "textures/hero.png") == false);
-        assert!(is_video_asset("Mesh", "model.glb#mesh/Main") == false);
+        assert!(!is_video_asset("Unknown", "cache/clip.avid"));
+        assert!(!is_video_asset("Texture", "textures/hero.png"));
+        assert!(!is_video_asset("Mesh", "model.glb#mesh/Main"));
     }
 
     /// A single-frame GIF, larger than the thumbnail box, so the poster decode

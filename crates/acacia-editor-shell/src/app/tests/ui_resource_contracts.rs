@@ -354,7 +354,7 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
     let action_state = retained_fields(context, "pub(super) struct ActionState {");
     assert!(action_state.contains("pub(super) ui: UiResources,"));
     let smoke_state = retained_fields(application, "enum ApplicationState {");
-    assert!(smoke_state.contains("Smoke {") && smoke_state.contains("ui: UiResources,"));
+    assert!(smoke_state.contains("Smoke {") && smoke_state.contains("ui: Box<UiResources>,"));
     assert!(application.contains("let ui = UiResources::new();"));
     assert!(application.contains("ActionContext::compose(ActionState {"));
     assert!(application.contains("managed_editor,\n            ui,"));

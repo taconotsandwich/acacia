@@ -57,7 +57,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     // final, deterministic tiebreak.
     let mut best: Option<(Pick2dKey, Entity)> = None;
     let mut consider = |key: Pick2dKey, entity: Entity| {
-        if best.map_or(true, |(best_key, _)| key > best_key) {
+        if best.is_none_or(|(best_key, _)| key > best_key) {
             best = Some((key, entity));
         }
     };

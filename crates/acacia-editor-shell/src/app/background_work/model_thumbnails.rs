@@ -207,11 +207,9 @@ pub(super) fn drive_thumbnail_surface(
                 if ready {
                     let in_flight = queue.in_flight.take().expect("in_flight present");
                     finish_capture(
-                        &mut queue.queued,
-                        &mut queue.failed,
+                        queue,
                         in_flight,
-                        width,
-                        height,
+                        [width, height],
                         window,
                         session,
                         floating_windows,
@@ -317,29 +315,27 @@ fn mark_failed(
 }
 
 fn finish_capture(
-    queued: &mut HashSet<ThumbnailKey>,
-    failed: &mut HashSet<ThumbnailKey>,
+    queue: &mut ThumbnailQueue,
     in_flight: InFlight,
-    width: u32,
-    height: u32,
+    size: [u32; 2],
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
     floating_windows: &FloatingWindows,
     thumbnails: &ThumbnailCache,
 ) {
     let key = in_flight.target.key();
-    queued.remove(&key);
+    queue.queued.remove(&key);
     let image = in_flight
         .last_frame
         .as_deref()
-        .and_then(|bytes| rgba_to_image(bytes, width, height));
+        .and_then(|bytes| rgba_to_image(bytes, size[0], size[1]));
     match image {
         Some(image) => {
             thumbnails.insert_render(&key.0, &key.1, image);
             refresh_asset_browser(window, session, floating_windows, thumbnails);
         }
         None => {
-            failed.insert(key);
+            queue.failed.insert(key);
         }
     }
 }

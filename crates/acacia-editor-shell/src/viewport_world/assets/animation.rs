@@ -239,7 +239,7 @@ fn sync_animation_assets(
 }
 
 fn should_sync(id: AssetId, affected: Option<&HashSet<AssetId>>) -> bool {
-    id != AssetId::NIL && affected.map_or(true, |affected| affected.contains(&id))
+    id != AssetId::NIL && affected.is_none_or(|affected| affected.contains(&id))
 }
 
 fn decode_asset<L: AssetLoader>(

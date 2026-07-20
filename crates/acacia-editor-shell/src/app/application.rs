@@ -61,7 +61,7 @@ enum ApplicationState {
         managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
         snapshot: Box<EditorPanelSnapshot>,
         project_root: Rc<PathBuf>,
-        ui: UiResources,
+        ui: Box<UiResources>,
     },
     Interactive {
         actions: ActionContext,
@@ -153,7 +153,7 @@ impl EditorApplication {
                     managed_editor,
                     snapshot: Box::new(snapshot),
                     project_root,
-                    ui,
+                    ui: Box::new(ui),
                 }),
                 viewport_timer: None,
                 live_endpoint: None,

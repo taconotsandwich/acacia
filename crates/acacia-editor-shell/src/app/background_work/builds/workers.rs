@@ -12,7 +12,7 @@ pub(super) enum BuildScriptsCompletion {
     },
     Failure {
         job_id: EditorJobId,
-        error: EditorProjectError,
+        error: Box<EditorProjectError>,
     },
     Cancelled {
         job_id: EditorJobId,
@@ -39,19 +39,19 @@ pub(super) fn spawn_build_scripts_thread(
     std::thread::spawn(move || {
         let result = std::panic::catch_unwind({
             let cancel = cancel.clone();
-            move || project::run_build_scripts_blocking(&params, &cancel)
+            move || project::run_build_scripts_blocking(&params, &cancel).map_err(Box::new)
         });
         let completion = match result {
             Ok(Ok(outcome)) => BuildScriptsCompletion::Success { job_id, outcome },
-            Ok(Err(EditorProjectError::BuildCancelled)) => {
+            Ok(Err(error)) if matches!(error.as_ref(), EditorProjectError::BuildCancelled) => {
                 BuildScriptsCompletion::Cancelled { job_id }
             }
             Ok(Err(error)) => BuildScriptsCompletion::Failure { job_id, error },
             Err(_) => BuildScriptsCompletion::Failure {
                 job_id,
-                error: EditorProjectError::DotnetBuildFailed(
+                error: Box::new(EditorProjectError::DotnetBuildFailed(
                     "the script build thread panicked".to_string(),
-                ),
+                )),
             },
         };
         let _ = tx.send(completion);
@@ -71,8 +71,7 @@ pub(super) fn spawn_platform_build_thread(
                 let _ = line_tx.send(PlatformBuildMessage::Line { job_id, line });
             })
         }));
-        let result =
-            result.unwrap_or_else(|_| Err(project::PlatformBuildError::Failed { code: None }));
+        let result = result.unwrap_or(Err(project::PlatformBuildError::Failed { code: None }));
         let _ = tx.send(PlatformBuildMessage::Done { job_id, result });
     })
 }

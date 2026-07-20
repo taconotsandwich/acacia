@@ -157,9 +157,7 @@ fn collect_docked_panels(
                 if !availability.contains(tab) {
                     return None;
                 }
-                let Some(descriptor) = registry::descriptor(tab) else {
-                    return None;
-                };
+                let descriptor = registry::descriptor(tab)?;
                 if docked.iter().any(|seen| seen == tab) {
                     return None;
                 }

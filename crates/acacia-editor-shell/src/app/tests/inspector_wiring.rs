@@ -136,13 +136,13 @@ fn node_asset_inspector_actions_are_not_ui_package_owned() {
         "on_toggle_ui_document_section",
         "on_create_ui_document",
     ] {
-        let gated = format!("#[cfg(feature = \"editor-package-acacia-ui\")]\n    forward");
+        let gated = "#[cfg(feature = \"editor-package-acacia-ui\")]\n    forward";
         let callback_index = floating_forwarders_src
             .find(callback)
             .unwrap_or_else(|| panic!("floating forwarders must mention `{callback}`"));
         let prefix_start = callback_index.saturating_sub(80);
         assert!(
-            floating_forwarders_src[prefix_start..callback_index].contains(gated.as_str()),
+            floating_forwarders_src[prefix_start..callback_index].contains(gated),
             "floating forwarder `{callback}` must be UI-package gated"
         );
     }

@@ -65,7 +65,7 @@ pub(super) fn run_smoke_mode(
     let mut dock = DockState::new();
     dock.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
     dock.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
-    dock.push_models(&window);
+    dock.push_models(window);
     let bridge = window.global::<EditorBridge>();
     let leaves = slint::Model::row_count(&bridge.get_dock_leaves());
     let splitters = slint::Model::row_count(&bridge.get_dock_splitters());
@@ -75,37 +75,27 @@ pub(super) fn run_smoke_mode(
      window_menu={window_menu} viewport_mounted={mounted}",
         mounted = dock.is_viewport_mounted(),
     );
-    smoke_assert_dock_float_round_trip(&mut dock, &window)?;
+    smoke_assert_dock_float_round_trip(&mut dock, window)?;
     smoke_assert_inspector_paths(session, window, floating_windows, thumbnails)?;
 
     let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
     renderer
         .set_mesh_cache_dir(acacia_asset::project_import_cache_dir(project_root).join("desktop"));
     renderer.set_project_root(project_root.as_ref().to_path_buf());
-    configure_viewport_project_assets(&mut renderer, project_root.as_ref()).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("acacia-editor-shell smoke: {err}"),
-        )
-    })?;
-    let Some(world) = load_initial_world(&session).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("acacia-editor-shell smoke: {err}"),
-        )
-    })?
+    configure_viewport_project_assets(&mut renderer, project_root.as_ref())
+        .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?;
+    let Some(world) = load_initial_world(session)
+        .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?
     else {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        return Err(std::io::Error::other(
             "acacia-editor-shell smoke: no startup world could be loaded",
         )
         .into());
     };
     renderer.set_world(&world).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("acacia-editor-shell smoke: set_world failed: {err}"),
-        )
+        std::io::Error::other(format!(
+            "acacia-editor-shell smoke: set_world failed: {err}"
+        ))
     })?;
     let mut bytes = Vec::new();
     for _ in 0..240 {

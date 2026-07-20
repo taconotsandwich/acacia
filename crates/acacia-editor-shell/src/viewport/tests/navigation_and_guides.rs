@@ -109,7 +109,7 @@ fn editor_2d_grid_draws_world_axes() {
         acacia_render2d::Rect2::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
     );
 
-    let axis_intersection = ((3 * width + 3) * 4) as usize;
+    let axis_intersection = (3 * width + 3) * 4;
     assert!(
         frame[axis_intersection] > 0
             || frame[axis_intersection + 1] > 0
@@ -190,15 +190,12 @@ fn draw_screen_rect_marks_the_requested_edges() {
         &mut frame,
         width as u32,
         height as u32,
-        1,
-        2,
-        4,
-        3,
+        [1, 2, 4, 3],
         [255, 0, 0, 255],
     );
 
-    let top_left = ((2 * width + 1) * 4) as usize;
-    let bottom_right = ((5 * width + 5) * 4) as usize;
+    let top_left = (2 * width + 1) * 4;
+    let bottom_right = (5 * width + 5) * 4;
     assert_eq!(frame[top_left], 255);
     assert_eq!(frame[bottom_right], 255);
 }

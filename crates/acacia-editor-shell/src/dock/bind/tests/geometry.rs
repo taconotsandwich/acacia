@@ -195,7 +195,7 @@ fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
     });
     let tree_before = state.tree.clone();
     let leaf_index = 0;
-    let r = state.layout.leaves[leaf_index].rect.clone();
+    let r = state.layout.leaves[leaf_index].rect;
     // Body center -> Center.
     let bx = r.x + r.w / 2.0;
     let by = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
@@ -267,7 +267,7 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
         .iter()
         .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
         .unwrap();
-    let r = a.layout.leaves[target].rect.clone();
+    let r = a.layout.leaves[target].rect;
     // A left-edge cursor in the body.
     let cx = r.x + 0.05 * r.w;
     let cy = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;

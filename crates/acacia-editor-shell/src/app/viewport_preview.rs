@@ -117,7 +117,7 @@ pub(super) fn sync_authoring_viewport_preview(
     let preview = ViewportPreviewWorld {
         key: ViewportPreviewKey::World,
         world,
-        selection: (!snapshot.selected_node_id.is_empty()).then(|| snapshot.selected_node_id),
+        selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
         #[cfg(feature = "editor-package-acacia-ui")]
         ui_selection: None,
     };
@@ -264,15 +264,12 @@ fn ui_document_source_path(path: &str) -> Option<String> {
 
 fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
     let project_dir = Path::new(project_path);
-    for candidate in [
+    [
         project_dir.join(source),
         project_dir.join("assets").join(source),
-    ] {
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
 }
 
 fn viewport_source_stamp(path: &Path) -> Result<ViewportSourceStamp, String> {

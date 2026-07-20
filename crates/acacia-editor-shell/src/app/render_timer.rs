@@ -18,7 +18,10 @@ use acacia_editor::session::PlayFrame;
 
 use super::play_runtime::step_play_world;
 use super::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
-use super::render_coordinator::surfaces::{VisibleSurfaceDrive, VisibleSurfaceTick};
+use super::render_coordinator::surfaces::{
+    AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
+    WorldViewportSurfaceDrive,
+};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_input::ViewportInput;
 use super::viewport_surfaces::{
@@ -41,7 +44,7 @@ pub(super) fn start_viewport_timer(
         Duration::from_millis(EDITOR_VIEWPORT_FRAME_INTERVAL_MS),
         {
             let actions = actions.clone();
-            let input = Rc::clone(&input);
+            let input = Rc::clone(input);
             move || {
                 let Some(window) = weak.upgrade() else {
                     return;
@@ -144,26 +147,39 @@ pub(super) fn start_viewport_timer(
                     game_view_camera_status: play_camera_status,
                     renderer_advanced,
                 } = render.drive_visible_surfaces(VisibleSurfaceDrive {
-                    window: &window,
-                    session,
-                    thumbnails: actions.ui().thumbnails(),
-                    viewport_visible,
-                    asset_preview_visible,
-                    game_view_visible,
-                    world_surface,
-                    asset_surface,
-                    play_render_surface,
-                    scale,
-                    profiler_drives_render,
-                    camera_flying,
-                    fly_dir,
-                    dt,
-                    preview_target: shared_game_view_render_surface,
-                    live_frame: live_frame.as_ref(),
-                    viewport_live_snapshot_enabled,
-                    viewport_live_frame_available,
-                    playing: playing_now,
-                    stepping,
+                    world: WorldViewportSurfaceDrive {
+                        session,
+                        visible: viewport_visible,
+                        surface: world_surface,
+                        scale,
+                        profiler_drives_render,
+                        camera_flying,
+                        fly_dir,
+                        dt,
+                        preview_target: shared_game_view_render_surface,
+                        live_frame: live_frame.as_ref(),
+                        live_snapshot_enabled: viewport_live_snapshot_enabled,
+                        live_frame_available: viewport_live_frame_available,
+                        playing: playing_now,
+                    },
+                    asset_preview: AssetPreviewSurfaceDrive {
+                        window: &window,
+                        session,
+                        thumbnails: actions.ui().thumbnails(),
+                        visible: asset_preview_visible,
+                        surface: asset_surface,
+                        scale,
+                        preview_target: shared_game_view_render_surface,
+                        playing: playing_now,
+                    },
+                    game_view: GameViewSurfaceDrive {
+                        session,
+                        visible: game_view_visible,
+                        render_surface: play_render_surface,
+                        stepping,
+                        live_frame: live_frame.as_ref(),
+                        playing: playing_now,
+                    },
                 });
                 if let Some(err) = surface_play_error {
                     play_error = Some(err);

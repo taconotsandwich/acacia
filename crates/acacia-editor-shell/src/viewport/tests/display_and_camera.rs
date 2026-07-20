@@ -262,9 +262,9 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
     assert_eq!(target.target_size, [960, 448]);
     assert_eq!(target.target_scale_factor, 1.0);
     assert_eq!(target.rect[0], 160);
-    assert!((target.rect[1] as i32 - 136).abs() <= 1);
+    assert!((target.rect[1] - 136).abs() <= 1);
     assert_eq!(target.rect[2], 960);
-    assert!((target.rect[3] as i32 - 448).abs() <= 1);
+    assert!((target.rect[3] - 448).abs() <= 1);
     assert_ne!(target.rect, [0, 0, 1280, 720]);
 }
 

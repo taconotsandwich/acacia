@@ -85,10 +85,10 @@ impl ViewportRenderer {
         camera: &Camera3D,
         transform: &GlobalTransform3D,
         editor_view_proj: Mat4,
-        width: f32,
-        height: f32,
         color: [u8; 4],
     ) {
+        let width = self.width.max(1) as f32;
+        let height = self.height.max(1) as f32;
         let camera_view_proj = camera.projection_matrix() * camera.view_matrix(transform);
         let inv = camera_view_proj.inverse();
         let corners = [

@@ -97,7 +97,7 @@ pub(super) fn resolve_linked_stylesheet_file(
         || href.contains('?')
         || href.contains('#')
         || !href_path.is_relative()
-        || extension.to_ascii_lowercase() != "css"
+        || !extension.eq_ignore_ascii_case("css")
     {
         return Err("Only project-local relative .css stylesheet hrefs are editable.".to_string());
     }

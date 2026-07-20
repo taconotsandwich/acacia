@@ -13,10 +13,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, MainWindow};
 
 fn smoke_error(message: impl Into<String>) -> std::io::Error {
-    std::io::Error::new(
-        std::io::ErrorKind::Other,
-        format!("acacia-editor-shell smoke: {}", message.into()),
-    )
+    std::io::Error::other(format!("acacia-editor-shell smoke: {}", message.into()))
 }
 
 fn run_smoke_command(

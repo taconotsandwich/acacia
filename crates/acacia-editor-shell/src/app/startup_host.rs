@@ -35,13 +35,10 @@ fn build_editor(
     project_root: &Path,
 ) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
     let (session, _info) = EditorSession::open_project(project_root).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!(
-                "could not open editor project at {}: {err}",
-                project_root.display()
-            ),
-        )
+        std::io::Error::other(format!(
+            "could not open editor project at {}: {err}",
+            project_root.display()
+        ))
     })?;
     let mut session = session.with_settings_categories(project_settings_categories());
     session.set_component_manifest_resolver(resolve_component_manifest_for_project);

@@ -97,15 +97,12 @@ pub(super) fn selected_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEnt
 
 fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
     let project_dir = Path::new(project_path);
-    for candidate in [
+    [
         project_dir.join(source),
         project_dir.join("assets").join(source),
-    ] {
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
 }
 
 #[cfg(test)]

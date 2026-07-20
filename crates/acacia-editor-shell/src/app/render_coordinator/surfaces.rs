@@ -47,15 +47,15 @@ struct GameViewSurfaceTick {
 }
 
 pub(in crate::app) struct VisibleSurfaceDrive<'a> {
-    pub(in crate::app) window: &'a MainWindow,
+    pub(in crate::app) world: WorldViewportSurfaceDrive<'a>,
+    pub(in crate::app) asset_preview: AssetPreviewSurfaceDrive<'a>,
+    pub(in crate::app) game_view: GameViewSurfaceDrive<'a>,
+}
+
+pub(in crate::app) struct WorldViewportSurfaceDrive<'a> {
     pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
-    pub(in crate::app) thumbnails: &'a ThumbnailCache,
-    pub(in crate::app) viewport_visible: bool,
-    pub(in crate::app) asset_preview_visible: bool,
-    pub(in crate::app) game_view_visible: bool,
-    pub(in crate::app) world_surface: Option<ViewportSurfaceMetrics>,
-    pub(in crate::app) asset_surface: Option<ViewportSurfaceMetrics>,
-    pub(in crate::app) play_render_surface: Option<RenderBufferMetrics>,
+    pub(in crate::app) visible: bool,
+    pub(in crate::app) surface: Option<ViewportSurfaceMetrics>,
     pub(in crate::app) scale: f32,
     pub(in crate::app) profiler_drives_render: bool,
     pub(in crate::app) camera_flying: bool,
@@ -63,10 +63,29 @@ pub(in crate::app) struct VisibleSurfaceDrive<'a> {
     pub(in crate::app) dt: f32,
     pub(in crate::app) preview_target: Option<RenderBufferMetrics>,
     pub(in crate::app) live_frame: Option<&'a PlayFrame>,
-    pub(in crate::app) viewport_live_snapshot_enabled: bool,
-    pub(in crate::app) viewport_live_frame_available: bool,
+    pub(in crate::app) live_snapshot_enabled: bool,
+    pub(in crate::app) live_frame_available: bool,
     pub(in crate::app) playing: bool,
+}
+
+pub(in crate::app) struct AssetPreviewSurfaceDrive<'a> {
+    pub(in crate::app) window: &'a MainWindow,
+    pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
+    pub(in crate::app) thumbnails: &'a ThumbnailCache,
+    pub(in crate::app) visible: bool,
+    pub(in crate::app) surface: Option<ViewportSurfaceMetrics>,
+    pub(in crate::app) scale: f32,
+    pub(in crate::app) preview_target: Option<RenderBufferMetrics>,
+    pub(in crate::app) playing: bool,
+}
+
+pub(in crate::app) struct GameViewSurfaceDrive<'a> {
+    pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
+    pub(in crate::app) visible: bool,
+    pub(in crate::app) render_surface: Option<RenderBufferMetrics>,
     pub(in crate::app) stepping: bool,
+    pub(in crate::app) live_frame: Option<&'a PlayFrame>,
+    pub(in crate::app) playing: bool,
 }
 
 pub(in crate::app) struct VisibleSurfaceTick {
@@ -87,6 +106,11 @@ impl RenderCoordinator {
         &self,
         input: VisibleSurfaceDrive<'_>,
     ) -> VisibleSurfaceTick {
+        let VisibleSurfaceDrive {
+            world: world_input,
+            asset_preview: asset_input,
+            game_view: game_input,
+        } = input;
         let mut state = self.state_mut();
         let RenderState {
             viewport,
@@ -100,45 +124,21 @@ impl RenderCoordinator {
             timeline_scrub,
         } = &mut *state;
         let world = drive_world_viewport_surface(
-            input.session,
+            world_input,
             viewport,
             viewport_requests,
             active_viewport_preview,
-            input.viewport_visible,
-            input.world_surface,
-            input.scale,
-            input.profiler_drives_render,
-            input.camera_flying,
-            input.fly_dir,
-            input.dt,
-            input.preview_target,
-            input.live_frame,
-            input.viewport_live_snapshot_enabled,
-            input.viewport_live_frame_available,
-            input.playing,
         );
         let asset = drive_asset_preview_surface(
-            input.window,
-            input.session,
-            input.thumbnails,
+            asset_input,
             asset_preview,
             asset_preview_requests,
             active_asset_preview,
-            input.asset_preview_visible,
-            input.asset_surface,
-            input.scale,
-            input.preview_target,
-            input.playing,
         );
         let game = drive_game_view_surface(
-            input.session,
+            game_input,
             game_view,
             game_view_requests,
-            input.game_view_visible,
-            input.play_render_surface,
-            input.stepping,
-            input.live_frame,
-            input.playing,
             timeline_scrub.is_active(),
         );
         VisibleSurfaceTick {
@@ -157,23 +157,26 @@ impl RenderCoordinator {
 }
 
 fn drive_world_viewport_surface(
-    session: &Rc<RefCell<EditorSession>>,
+    input: WorldViewportSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
     active_key: &mut Option<ViewportPreviewKey>,
-    visible: bool,
-    surface: Option<ViewportSurfaceMetrics>,
-    scale: f32,
-    profiler_drives_render: bool,
-    camera_flying: bool,
-    fly_dir: Vec3,
-    dt: f32,
-    preview_target: Option<RenderBufferMetrics>,
-    live_frame: Option<&PlayFrame>,
-    live_snapshot_enabled: bool,
-    live_frame_available: bool,
-    playing: bool,
 ) -> WorldViewportSurfaceTick {
+    let WorldViewportSurfaceDrive {
+        session,
+        visible,
+        surface,
+        scale,
+        profiler_drives_render,
+        camera_flying,
+        fly_dir,
+        dt,
+        preview_target,
+        live_frame,
+        live_snapshot_enabled,
+        live_frame_available,
+        playing,
+    } = input;
     let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
     let drive_continuously = profiler_drives_render || camera_flying || content_pending;
     let mut size_changed = false;
@@ -255,18 +258,21 @@ fn drive_world_viewport_surface(
 }
 
 fn drive_asset_preview_surface(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    thumbnails: &ThumbnailCache,
+    input: AssetPreviewSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
     active_key: &mut Option<ViewportPreviewKey>,
-    visible: bool,
-    surface: Option<ViewportSurfaceMetrics>,
-    scale: f32,
-    preview_target: Option<RenderBufferMetrics>,
-    playing: bool,
 ) -> AssetPreviewSurfaceTick {
+    let AssetPreviewSurfaceDrive {
+        window,
+        session,
+        thumbnails,
+        visible,
+        surface,
+        scale,
+        preview_target,
+        playing,
+    } = input;
     if visible {
         let snapshot = session.borrow().snapshot();
         if let Some(asset) = selected_static_image_preview_asset(&snapshot) {
@@ -373,16 +379,19 @@ fn drive_asset_preview_surface(
 }
 
 fn drive_game_view_surface(
-    session: &Rc<RefCell<EditorSession>>,
+    input: GameViewSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
-    visible: bool,
-    render_surface: Option<RenderBufferMetrics>,
-    stepping: bool,
-    live_frame: Option<&PlayFrame>,
-    playing: bool,
     scrubbing: bool,
 ) -> GameViewSurfaceTick {
+    let GameViewSurfaceDrive {
+        session,
+        visible,
+        render_surface,
+        stepping,
+        live_frame,
+        playing,
+    } = input;
     let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
     let drive_continuously = (stepping && visible) || content_pending;
     let live_frame_available = live_frame.is_some();

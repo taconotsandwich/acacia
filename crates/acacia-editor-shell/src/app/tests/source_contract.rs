@@ -158,8 +158,8 @@ fn enclosing_brace(tokens: &[String], index: usize) -> Option<usize> {
 
 fn closing_brace(tokens: &[String], open: usize) -> usize {
     let mut depth = 1usize;
-    for index in open + 1..tokens.len() {
-        match tokens[index].as_str() {
+    for (index, token) in tokens.iter().enumerate().skip(open + 1) {
+        match token.as_str() {
             "{" => depth += 1,
             "}" => {
                 depth -= 1;
@@ -469,14 +469,13 @@ fn use_statements(tokens: &[String]) -> Vec<(usize, &[String])> {
     tokens
         .iter()
         .enumerate()
-        .filter_map(|(index, token)| {
-            (token == "use" && !macro_bodies[index]).then(|| {
-                let end = tokens[index..]
-                    .iter()
-                    .position(|token| token == ";")
-                    .map_or(tokens.len(), |end| index + end);
-                (index, &tokens[index..end])
-            })
+        .filter(|(index, token)| token.as_str() == "use" && !macro_bodies[*index])
+        .map(|(index, _token)| {
+            let end = tokens[index..]
+                .iter()
+                .position(|token| token == ";")
+                .map_or(tokens.len(), |end| index + end);
+            (index, &tokens[index..end])
         })
         .collect()
 }
@@ -501,7 +500,7 @@ fn visibility_before_parenthesis(tokens: &[String], use_index: usize) -> bool {
     false
 }
 
-fn imported_subject_before<'a>(statement: &'a [String], index: usize) -> Option<&'a str> {
+fn imported_subject_before(statement: &[String], index: usize) -> Option<&str> {
     statement[..index].iter().rev().find_map(|token| {
         let token = token.as_str();
         (token

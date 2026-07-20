@@ -298,7 +298,6 @@ fn graph_minimap_navigation_commits_viewport_only_on_release() {
     // commit site.
     let moved_marker = minimap
         .find("moved =>")
-        .map(|offset| offset)
         .expect("the minimap must have a moved handler");
     let release = &minimap[release_marker..moved_marker];
     assert!(

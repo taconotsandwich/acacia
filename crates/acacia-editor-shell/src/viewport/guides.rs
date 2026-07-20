@@ -47,7 +47,7 @@ impl ViewportRenderer {
                     continue;
                 }
                 let position = self.camera2d_position(entity);
-                let camera_rect = acacia_render2d::viewport_rect(&camera, position, &screen, &ppu);
+                let camera_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
                 let color = if Some(entity) == selected {
                     EDITOR_GUIDE_CAMERA_SELECTED
                 } else {
@@ -61,8 +61,6 @@ impl ViewportRenderer {
         let Some(view_proj) = self.editor_view_projection_3d() else {
             return;
         };
-        let width = self.width.max(1) as f32;
-        let height = self.height.max(1) as f32;
         for (entity, camera) in self.app.world.iter_all_instances::<Camera3D>() {
             if entity == self.camera {
                 continue;
@@ -75,7 +73,7 @@ impl ViewportRenderer {
             } else {
                 EDITOR_GUIDE_CAMERA
             };
-            self.draw_camera3d_frustum(frame, camera, transform, view_proj, width, height, color);
+            self.draw_camera3d_frustum(frame, camera, transform, view_proj, color);
         }
     }
 
@@ -125,7 +123,7 @@ impl ViewportRenderer {
                         EDITOR_GUIDE_SCREEN_CANVAS
                     };
                     if let Some([x, y, w, h]) = self.screen_canvas_authoring_rect(canvas) {
-                        draw_screen_rect(frame, self.width, self.height, x, y, w, h, color);
+                        draw_screen_rect(frame, self.width, self.height, [x, y, w, h], color);
                     }
                 }
             }

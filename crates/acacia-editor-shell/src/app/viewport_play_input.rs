@@ -43,7 +43,7 @@ pub(super) fn play_key_name(text: &str) -> Option<String> {
     }
     play_named_key(trimmed)
         .map(str::to_string)
-        .or_else(|| (!play_text_input(text).is_some()).then(|| trimmed.to_string()))
+        .or_else(|| play_text_input(text).is_none().then(|| trimmed.to_string()))
 }
 
 fn play_named_key(trimmed: &str) -> Option<&'static str> {

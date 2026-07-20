@@ -65,12 +65,10 @@ pub(in super::super) fn draw_screen_rect(
     frame: &mut [u8],
     width: u32,
     height: u32,
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
+    rect: [u32; 4],
     color: [u8; 4],
 ) {
+    let [x, y, w, h] = rect;
     if width == 0 || height == 0 || w == 0 || h == 0 {
         return;
     }

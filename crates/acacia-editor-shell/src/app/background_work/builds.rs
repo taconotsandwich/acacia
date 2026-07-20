@@ -370,7 +370,7 @@ impl BuildWork {
                     let kind = tick
                         .session
                         .borrow_mut()
-                        .apply_script_build_result(Err(error))
+                        .apply_script_build_result(Err(*error))
                         .error_kind
                         .unwrap_or(EditorCommandErrorKind::ExternalTool);
                     tick.session

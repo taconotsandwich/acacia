@@ -182,12 +182,10 @@ impl GraphProjector {
         let bounds = graph_bounds(graph);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
-            .max(MIN_SURFACE_WIDTH)
-            .min(MAX_SURFACE_EXTENT)
+            .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
             .ceil() as u32;
         let surface_height = (bounds.height + GRAPH_MARGIN * 2.0)
-            .max(MIN_SURFACE_HEIGHT)
-            .min(MAX_SURFACE_EXTENT)
+            .clamp(MIN_SURFACE_HEIGHT, MAX_SURFACE_EXTENT)
             .ceil() as u32;
 
         // Edge-order independent: a port is connected if it terminates any edge.
