@@ -304,9 +304,12 @@ fn deserialize_thunk_applies_authored_fields() {
     // A no-`#[field]` script: an empty payload is OK and changes nothing.
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     let mut mv = Mover::default();
-    // SAFETY: live instance; an empty (null, len 0) payload.
-    let status =
-        unsafe { (mover.deserialize())((&mut mv as *mut Mover).cast(), std::ptr::null(), 0) };
+    let empty = encode_fields(&[]);
+    // SAFETY: live instance; `empty` is a canonical empty field-TLV payload and
+    // is valid for its length.
+    let status = unsafe {
+        (mover.deserialize())((&mut mv as *mut Mover).cast(), empty.as_ptr(), empty.len())
+    };
     assert!(status.is_ok());
     assert_eq!(mv.ticks, 0);
 
