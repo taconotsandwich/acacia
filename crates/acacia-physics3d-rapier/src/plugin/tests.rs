@@ -500,8 +500,8 @@ fn apply_collision_matrix_system_copies_bridge_into_runtime_matrix() {
     let mut app = make_app();
     let mut bridge = CollisionMatrices::default();
     // Disable the (1,2) pair.
-    bridge.matrix_3d[1] = u32::MAX & !(1 << 2);
-    bridge.matrix_3d[2] = u32::MAX & !(1 << 1);
+    bridge.matrix_3d[1] = !(1 << 2);
+    bridge.matrix_3d[2] = !(1 << 1);
     app.world.insert_resource(bridge);
 
     // One tick runs the apply system inside PhysicsCleanup before sync.
@@ -517,8 +517,8 @@ fn disabled_layer_pair_produces_no_contact() {
     let mut app = make_app();
     // Author a matrix that disables collisions between layers 1 and 2.
     let mut bridge = CollisionMatrices::default();
-    bridge.matrix_3d[1] = u32::MAX & !(1 << 2);
-    bridge.matrix_3d[2] = u32::MAX & !(1 << 1);
+    bridge.matrix_3d[1] = !(1 << 2);
+    bridge.matrix_3d[2] = !(1 << 1);
     app.world.insert_resource(bridge);
 
     let a = spawn_layered_body(&mut app, Vec3::ZERO, 1);
