@@ -130,11 +130,7 @@ pub(crate) fn parse_object(
     }
 
     // Detect shape from children
-    let mut shape_override: Option<ObjectShape> = if let Some(g) = gid {
-        Some(ObjectShape::Tile { gid: g })
-    } else {
-        None
-    };
+    let mut shape_override: Option<ObjectShape> = gid.map(|gid| ObjectShape::Tile { gid });
     let mut properties: BTreeMap<String, PropertyValue> = BTreeMap::new();
 
     loop {

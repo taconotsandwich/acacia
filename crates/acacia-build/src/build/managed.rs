@@ -87,7 +87,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {
             let paths = refresh_project_directory_build_props(
-                &ctx,
+                ctx,
                 Some(&csproj),
                 &package_script_projects,
             )?;
@@ -128,7 +128,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
 
     reset_empty_script_output(&output_dir)?;
     let engine_paths =
-        refresh_project_directory_build_props(&ctx, Some(&csproj), &package_script_projects)?;
+        refresh_project_directory_build_props(ctx, Some(&csproj), &package_script_projects)?;
     let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
     let package_defines = managed_engine_package_defines(ctx);
 

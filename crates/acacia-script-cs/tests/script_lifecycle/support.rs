@@ -267,7 +267,6 @@ fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDisp
         unsafe { std::mem::transmute(pointer) };
     ScriptDispatcher {
         dispatch_packet: Some(dispatch_packet),
-        ..ScriptDispatcher::new()
     }
 }
 

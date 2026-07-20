@@ -89,10 +89,7 @@ fn handle_message(proxy: &mut ShellProxy, line: &str) -> Option<String> {
     let method = message.get("method").and_then(Value::as_str).unwrap_or("");
 
     // Notifications carry no id and never get a response.
-    if id.is_none() {
-        return None;
-    }
-    let id = id.unwrap_or(Value::Null);
+    let id = id?;
 
     let result = match method {
         "initialize" => Ok(initialize_result(&message)),

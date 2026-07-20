@@ -136,7 +136,7 @@ fn assign_msl_resource_slots(
     let mut bound: Vec<(naga::ResourceBinding, &naga::GlobalVariable)> = module
         .global_variables
         .iter()
-        .filter_map(|(_, var)| var.binding.clone().map(|binding| (binding, var)))
+        .filter_map(|(_, var)| var.binding.map(|binding| (binding, var)))
         .collect();
     bound.sort_by_key(|(binding, _)| (binding.group, binding.binding));
 

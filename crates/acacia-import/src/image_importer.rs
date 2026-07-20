@@ -118,13 +118,10 @@ impl Importer for ImageImporter {
         // color-space, fall back to Linear — normal-vector data must not be
         // gamma-encoded.
         let sidecar_color_space = resolved.as_ref().and_then(|r| {
-            r.texture.color_space.or_else(|| {
-                if matches!(r.texture.normal_map, Some(true)) {
-                    Some(crate::sprite_settings::SidecarColorSpace::Linear)
-                } else {
-                    None
-                }
-            })
+            r.texture
+                .color_space
+                .or(matches!(r.texture.normal_map, Some(true))
+                    .then_some(crate::sprite_settings::SidecarColorSpace::Linear))
         });
         let input_color_space = sidecar_color_space
             .map(|cs| match cs {

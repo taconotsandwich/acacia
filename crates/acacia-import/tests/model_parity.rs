@@ -320,16 +320,18 @@ fn local_transforms_agree_and_marker_is_the_handedness_arbiter() {
             .transform_3d
             .as_ref()
             .expect("marker transform");
-        for axis in 0..3 {
+        for (axis, (&position, &expected)) in
+            marker.position.iter().zip(expected.iter()).enumerate()
+        {
             assert!(
-                (marker.position[axis] - expected[axis]).abs() < EPS,
+                (position - expected).abs() < EPS,
                 "{label} marker axis {axis} = {} (expected {}); a handedness/axis flip is present",
-                marker.position[axis],
-                expected[axis]
+                position,
+                expected
             );
             assert_eq!(
-                marker.position[axis].signum(),
-                expected[axis].signum(),
+                position.signum(),
+                expected.signum(),
                 "{label} marker axis {axis} has the wrong SIGN -- handedness diverged"
             );
         }

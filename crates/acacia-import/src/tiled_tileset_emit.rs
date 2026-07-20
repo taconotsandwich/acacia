@@ -133,8 +133,7 @@ pub(crate) fn emit_tiled_tileset_assets(
         ctx,
         &ids,
         scope,
-        image_width,
-        image_height,
+        [image_width, image_height],
         &emissions,
         &common,
         cache_parent,
@@ -258,12 +257,12 @@ fn emit_sprite_outputs(
     ctx: &ImportContext,
     ids: &AssetIds,
     scope: &TiledTilesetAssetScope,
-    width: u32,
-    height: u32,
+    image_size: [u32; 2],
     emissions: &[SpriteEmission],
     common: &StoredSpriteCommon,
     cache_parent: &Path,
 ) -> Result<Vec<ImportOutput>, AssetRegistryError> {
+    let [width, height] = image_size;
     let mut outputs = Vec::with_capacity(emissions.len() + 1);
     let mut atlas_entries = Vec::with_capacity(emissions.len());
 

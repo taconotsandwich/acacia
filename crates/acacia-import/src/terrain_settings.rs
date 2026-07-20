@@ -38,17 +38,12 @@ pub enum TerrainImportRole {
 /// (rather than deriving `Deserialize`/`Serialize` on the engine type
 /// directly) so the TOML schema stays decoupled from the engine's internal
 /// representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TerrainHeightmapFormat {
+    #[default]
     R16Unorm,
     R32Float,
-}
-
-impl Default for TerrainHeightmapFormat {
-    fn default() -> Self {
-        Self::R16Unorm
-    }
 }
 
 impl From<TerrainHeightmapFormat> for acacia_terrain::HeightmapFormat {

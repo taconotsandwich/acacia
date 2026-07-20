@@ -127,14 +127,13 @@ fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf
 }
 
 fn resolve_xcodebuild() -> Result<PathBuf, CliError> {
-    which("xcodebuild").map(PathBuf::from).ok_or_else(|| {
+    which("xcodebuild").ok_or_else(|| {
         CliError::Other("could not find `xcodebuild` on PATH; install Xcode".to_string())
     })
 }
 
 fn resolve_xcrun() -> Result<PathBuf, CliError> {
     which("xcrun")
-        .map(PathBuf::from)
         .ok_or_else(|| CliError::Other("could not find `xcrun` on PATH; install Xcode".to_string()))
 }
 

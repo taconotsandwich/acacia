@@ -174,8 +174,8 @@ impl Importer for AsepriteImporter {
                 let ny = (key.origin.1 as f32 + pivot.1 as f32) / canvas_h_f;
                 let nx = nx.clamp(0.0, 1.0);
                 let ny = ny.clamp(0.0, 1.0);
-                for f in start..num_frames as usize {
-                    frame_overrides[f].pivot = Some([nx, ny]);
+                for frame in &mut frame_overrides[start..] {
+                    frame.pivot = Some([nx, ny]);
                 }
             }
             if let Some(s9) = key.slice9.as_ref() {
@@ -184,8 +184,8 @@ impl Importer for AsepriteImporter {
                 let right = key.size.0 as f32 - left - s9.center_width as f32;
                 let bottom = key.size.1 as f32 - top - s9.center_height as f32;
                 let border = [left.max(0.0), top.max(0.0), right.max(0.0), bottom.max(0.0)];
-                for f in start..num_frames as usize {
-                    frame_overrides[f].border = Some(border);
+                for frame in &mut frame_overrides[start..] {
+                    frame.border = Some(border);
                 }
             }
         }

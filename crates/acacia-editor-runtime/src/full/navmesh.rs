@@ -19,12 +19,12 @@ pub(super) fn bake(
                 "navmesh bake requires non-empty vertices and indices",
             ));
         }
-        if vertices.len() % 3 != 0 {
+        if !vertices.len().is_multiple_of(3) {
             return Err(PlayError::backend(
                 "navmesh bake 'vertices' length must be a multiple of 3 (flat x,y,z triples)",
             ));
         }
-        if indices.len() % 3 != 0 {
+        if !indices.len().is_multiple_of(3) {
             return Err(PlayError::backend(
                 "navmesh bake 'indices' length must be a multiple of 3 (triangles)",
             ));

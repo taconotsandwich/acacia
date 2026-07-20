@@ -157,7 +157,7 @@ fn push_positions(bin: &mut Vec<u8>, positions: &[[f32; 3]]) {
 }
 
 fn pad_to_four(bin: &mut Vec<u8>) {
-    while bin.len() % 4 != 0 {
+    while !bin.len().is_multiple_of(4) {
         bin.push(0);
     }
 }

@@ -224,22 +224,6 @@ fn parse_material_pipeline(value: &str) -> Result<MaterialPipeline, AssetRegistr
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn material_pipeline_rejects_noncanonical_aliases() {
-        assert_eq!(
-            parse_material_pipeline("stylized").unwrap(),
-            MaterialPipeline::Stylized
-        );
-        for value in ["toon", "Stylized", " stylized "] {
-            assert!(parse_material_pipeline(value).is_err(), "{value}");
-        }
-    }
-}
-
 fn validate_material_override(
     material_name: &str,
     value: &MaterialSettingsFile,
@@ -368,4 +352,20 @@ fn validate_alpha_mode(material_name: &str, value: &str) -> Result<(), AssetRegi
 
 pub(crate) fn normalize_texture_reference(reference: &str) -> String {
     reference.trim().replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn material_pipeline_rejects_noncanonical_aliases() {
+        assert_eq!(
+            parse_material_pipeline("stylized").unwrap(),
+            MaterialPipeline::Stylized
+        );
+        for value in ["toon", "Stylized", " stylized "] {
+            assert!(parse_material_pipeline(value).is_err(), "{value}");
+        }
+    }
 }

@@ -115,7 +115,7 @@ fn per_tile_collision_and_properties_carried_to_stored_tileset() {
 
     write_solid_png(&dir.join("tiles.png"), 64, 64, [0, 128, 255, 255]);
     fs::write(
-        &dir.join("tiles.tilesetimport"),
+        dir.join("tiles.tilesetimport"),
         r#"
 [tileset]
 mode = "grid"
@@ -185,7 +185,7 @@ fn explicit_mode_tile_size_is_the_authored_cell_size_not_the_max_rect() {
     // One cell-sized floor and one oversized (anchored) tree: the tree's
     // 64x192 rect must NOT leak into the tileset's placement pitch.
     fs::write(
-        &dir.join("tiles.tilesetimport"),
+        dir.join("tiles.tilesetimport"),
         r#"
 [tileset]
 mode = "explicit"
@@ -244,7 +244,7 @@ fn explicit_mode_without_cell_size_is_rejected() {
 
     write_solid_png(&dir.join("tiles.png"), 64, 64, [200, 0, 0, 255]);
     fs::write(
-        &dir.join("tiles.tilesetimport"),
+        dir.join("tiles.tilesetimport"),
         r#"
 [tileset]
 mode = "explicit"
@@ -321,7 +321,7 @@ fn missing_mode_returns_required_error() {
     // the source-missing error.
     write_solid_png(&dir.join("terrain.png"), 16, 16, [0, 0, 0, 255]);
     fs::write(
-        &dir.join("terrain.tilesetimport"),
+        dir.join("terrain.tilesetimport"),
         b"[tileset]\nname_prefix = \"wall\"\n",
     )
     .expect("write descriptor");
@@ -353,7 +353,7 @@ fn missing_source_image_returns_error() {
 
     // Write the descriptor but NO sibling PNG.
     fs::write(
-        &dir.join("ghost.tilesetimport"),
+        dir.join("ghost.tilesetimport"),
         "[tileset]\nmode = \"grid\"\ncell_size = [16, 16]\n",
     )
     .expect("write descriptor");
@@ -397,7 +397,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     write_solid_png(&dir.join("tiles.png"), 32, 16, [100, 100, 100, 255]);
     fs::write(
-        &dir.join("tiles.tilesetimport"),
+        dir.join("tiles.tilesetimport"),
         "[tileset]\nmode = \"grid\"\ncell_size = [16, 16]\n",
     )
     .expect("write descriptor");

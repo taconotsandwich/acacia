@@ -239,7 +239,7 @@ mod tests {
         for idx in [0u16, 1, 2] {
             bin.extend_from_slice(&idx.to_le_bytes());
         }
-        while bin.len() % 4 != 0 {
+        while !bin.len().is_multiple_of(4) {
             bin.push(0);
         }
         let pos_off = bin.len();
@@ -257,7 +257,7 @@ mod tests {
         let img_off = bin.len();
         let img_len = png.len();
         bin.extend_from_slice(png);
-        while bin.len() % 4 != 0 {
+        while !bin.len().is_multiple_of(4) {
             bin.push(0);
         }
 

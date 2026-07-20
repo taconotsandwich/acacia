@@ -120,7 +120,7 @@ fn finalize_bone_track(
         };
     }
 
-    let has_step = interps.iter().any(|i| *i == Interp::Step);
+    let has_step = interps.contains(&Interp::Step);
     if mode == CubicSplineMode::Keyframes && !has_step {
         return ModelBoneTrack {
             bone_index: bone,
@@ -298,7 +298,9 @@ fn span_pair(pair: (Option<&f32>, Option<&f32>)) -> Option<(f32, f32)> {
 }
 
 fn sample_grid(t0: f32, t1: f32, rate: f32) -> Vec<f32> {
-    if !(t1 > t0) || !(rate > 0.0) {
+    if t1.partial_cmp(&t0) != Some(std::cmp::Ordering::Greater)
+        || rate.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+    {
         return vec![t0];
     }
     let step = 1.0 / rate;

@@ -79,8 +79,8 @@ fn enter_hydrates_authored_layer_settings_at_play_start() {
     let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     let mut rows_3d = [u32::MAX; 32];
-    rows_3d[0] = u32::MAX & !(1 << 1);
-    rows_3d[1] = u32::MAX & !(1 << 0);
+    rows_3d[0] = !(1_u32 << 1);
+    rows_3d[1] = !1_u32;
     let contents = format!(
         "layer_names = \"Default,Gameplay,,UI\"\ncollision_matrix_3d = [{}]\n",
         rows_3d

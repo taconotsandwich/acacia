@@ -175,8 +175,8 @@ pub fn slice_explicit(
         let [x, y, w, h] = rect;
         if w == 0
             || h == 0
-            || x.checked_add(w).map_or(true, |r| r > img_w)
-            || y.checked_add(h).map_or(true, |b| b > img_h)
+            || x.checked_add(w).is_none_or(|r| r > img_w)
+            || y.checked_add(h).is_none_or(|b| b > img_h)
         {
             return Err(TilesetSettingsError::TileOutOfBounds { id: ov.id, rect });
         }

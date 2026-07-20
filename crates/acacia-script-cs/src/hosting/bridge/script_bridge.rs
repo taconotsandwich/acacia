@@ -47,7 +47,6 @@ fn resolve_dispatchers(
     Ok((
         ScriptDispatcher {
             dispatch_packet: Some(dispatch_packet),
-            ..ScriptDispatcher::new()
         },
         DataDispatcher {
             load: Some(load_data_asset),

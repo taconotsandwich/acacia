@@ -261,17 +261,21 @@ impl<'a> Builder<'a> {
             }
         }
 
-        let mut ext = MaterialExt::default();
-        ext.samplers = samplers;
-        ext.double_sided = match pipeline {
-            MaterialPipeline::Stylized => over.as_ref().and_then(|o| o.double_sided).or(Some(true)),
-            _ => over.as_ref().and_then(|o| o.double_sided).or_else(|| {
-                if material.double_sided() {
-                    Some(true)
-                } else {
-                    None
+        let mut ext = MaterialExt {
+            samplers,
+            double_sided: match pipeline {
+                MaterialPipeline::Stylized => {
+                    over.as_ref().and_then(|o| o.double_sided).or(Some(true))
                 }
-            }),
+                _ => over.as_ref().and_then(|o| o.double_sided).or_else(|| {
+                    if material.double_sided() {
+                        Some(true)
+                    } else {
+                        None
+                    }
+                }),
+            },
+            ..Default::default()
         };
         if tt_rotation != 0.0 {
             ext.uv_rotation = Some(tt_rotation);
