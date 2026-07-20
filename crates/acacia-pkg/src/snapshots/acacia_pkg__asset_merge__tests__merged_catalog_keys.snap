@@ -4,7 +4,7 @@ expression: keys
 ---
 [
   "assets/main_world",
+  "assets/player_model",
   "pkg://pixel-fx/bloom_shader",
-  "pkg://pixel-fx/vignette_shader",
-  "assets/player_model"
+  "pkg://pixel-fx/vignette_shader"
 ]
