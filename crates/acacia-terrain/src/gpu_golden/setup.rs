@@ -26,9 +26,10 @@ pub(super) struct SetupOpts {
     /// triplanar vs planar sampling produce visibly different pixels.
     /// Takes precedence over `layer_albedo_fill` when set.
     pub(super) layer_albedo_two_tone: Option<([u8; 4], [u8; 4])>,
-    /// Precomputed per-vertex normal map bytes (RGBA8, `resolution^2 * 4`).
-    /// Non-empty flips `use_precomputed_normals` on via the upload system.
-    pub(super) normal_map: Vec<u8>,
+    /// Optional override for the derived per-vertex normal map bytes (RGBA8,
+    /// `resolution^2 * 4`). When absent, the fixture uses the canonical normal
+    /// map rebuilt from `heightmap`.
+    pub(super) normal_map: Option<Vec<u8>>,
     /// Runtime render toggles (triplanar / inline debug overlay). Inserted
     /// as a world resource when set; absent means spec defaults.
     pub(super) render_settings: Option<TerrainRenderSettings>,
@@ -49,7 +50,7 @@ impl Default for SetupOpts {
             hole_mask: None,
             layer_albedo_fill: None,
             layer_albedo_two_tone: None,
-            normal_map: Vec::new(),
+            normal_map: None,
             render_settings: None,
         }
     }
@@ -68,16 +69,16 @@ pub(super) fn ramp_heightmap(resolution: u32, max_height: f32) -> Vec<u8> {
     v
 }
 
-/// Encode a constant world-space normal as an RGBA8 precomputed normal map
-/// (`(n + 1) / 2 * 255`, alpha 255), `resolution^2` texels.
-pub(super) fn normal_map_constant(resolution: u32, n: [f32; 3]) -> Vec<u8> {
+/// Build an explicit RGBA8 normal-map override containing a constant
+/// world-space normal (`(n + 1) / 2 * 255`, alpha 255), `resolution^2` texels.
+pub(super) fn normal_map_constant(resolution: u32, n: [f32; 3]) -> Option<Vec<u8>> {
     let enc = |c: f32| (((c * 0.5) + 0.5) * 255.0).round().clamp(0.0, 255.0) as u8;
     let texel = [enc(n[0]), enc(n[1]), enc(n[2]), 255u8];
     let mut v = Vec::with_capacity((resolution * resolution * 4) as usize);
     for _ in 0..(resolution * resolution) {
         v.extend_from_slice(&texel);
     }
-    v
+    Some(v)
 }
 
 /// Build an `R32Float` heightmap of constant height.
@@ -154,7 +155,8 @@ pub(super) fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_cor
     );
     world.add_component(terrain_entity, storage);
 
-    let tile_data = TerrainTileData {
+    let normal_map_override = opts.normal_map;
+    let mut tile_data = TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: opts.heightmap,
         heightmap_mips: Vec::new(),
@@ -163,8 +165,18 @@ pub(super) fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_cor
             .hole_mask
             .unwrap_or_else(|| HoleMask::new(opts.resolution)),
         detail_density: Vec::new(),
-        normal_map: opts.normal_map,
+        normal_map: Vec::new(),
     };
+    crate::tile_loader::rebuild_derived_tile_data(
+        &mut tile_data,
+        HeightmapFormat::R32Float,
+        opts.height_range,
+        opts.tile_world_size,
+    )
+    .expect("GPU golden fixture must build canonical derived terrain data");
+    if let Some(normal_map) = normal_map_override {
+        tile_data.normal_map = normal_map;
+    }
     let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
     tile_handle.set_loading();
     tile_handle.set_loaded(tile_data);

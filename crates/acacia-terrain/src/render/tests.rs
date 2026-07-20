@@ -4,6 +4,7 @@ use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::hole_mask::HoleMask;
 use crate::render_resources::TerrainRenderResources;
+use crate::tile_loader::rebuild_derived_tile_data;
 use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation};
 use crate::upload_system::upload_active_tiles_system;
 use crate::view_buffer::prepare_terrain_view_uniform_system;
@@ -266,7 +267,7 @@ fn gbuffer_render_writes_visible_terrain_pixels_on_real_adapter() {
     for _ in 0..(resolution * resolution) {
         heightmap.extend_from_slice(&0.0f32.to_le_bytes());
     }
-    let tile_data = TerrainTileData {
+    let mut tile_data = TerrainTileData {
         coord: glam::UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -275,6 +276,8 @@ fn gbuffer_render_writes_visible_terrain_pixels_on_real_adapter() {
         detail_density: Vec::new(),
         normal_map: Vec::new(),
     };
+    rebuild_derived_tile_data(&mut tile_data, HeightmapFormat::R32Float, (0.0, 8.0), 64.0)
+        .expect("terrain GBuffer fixture must build canonical derived terrain data");
     let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
     tile_handle.set_loading();
     tile_handle.set_loaded(tile_data);
