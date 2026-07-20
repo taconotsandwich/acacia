@@ -122,7 +122,8 @@ fn custom_properties_round_trip_all_types() {
     let PropertyValue::Float(f) = map.properties["my_float"] else {
         panic!("expected float");
     };
-    assert!((f - 3.14).abs() < 1e-6);
+    let expected = "3.14".parse::<f64>().expect("valid Tiled float");
+    assert!((f - expected).abs() < 1e-6);
     assert_eq!(map.properties["my_bool"], PropertyValue::Bool(true));
     assert_eq!(
         map.properties["my_file"],
@@ -159,7 +160,8 @@ fn custom_properties_round_trip_all_types_tmx() {
     let PropertyValue::Float(f) = map.properties["my_float"] else {
         panic!("expected float");
     };
-    assert!((f - 3.14).abs() < 1e-6);
+    let expected = "3.14".parse::<f64>().expect("valid Tiled float");
+    assert!((f - expected).abs() < 1e-6);
     assert_eq!(map.properties["my_bool"], PropertyValue::Bool(true));
     assert_eq!(
         map.properties["my_file"],
