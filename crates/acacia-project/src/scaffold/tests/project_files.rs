@@ -153,7 +153,7 @@ fn generated_project_audio_buses_match_default_graph() {
     create_package_project(
         &project_path,
         "audio-bus-test",
-        &["acacia-render3d", "acacia-audio"],
+        &["acacia-render3d", "acacia-audio", "acacia-script-cs"],
     );
 
     let content =
@@ -404,7 +404,10 @@ fn generates_directory_build_props_when_paths_provided() {
         &project_path,
         "props-test",
         PackageScaffoldOptions {
-            engine_packages: vec!["acacia-render3d".to_string()],
+            engine_packages: vec![
+                "acacia-render3d".to_string(),
+                "acacia-script-cs".to_string(),
+            ],
             skip_git_init: true,
             engine_paths: Some(&paths),
             ..Default::default()
@@ -530,7 +533,11 @@ fn managed_package_projects_are_modules_in_the_single_entry_graph() {
 fn creates_sln_file() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("sln-test");
-    create_package_project(&project_path, "my-game", &["acacia-render3d"]);
+    create_package_project(
+        &project_path,
+        "my-game",
+        &["acacia-render3d", "acacia-script-cs"],
+    );
 
     let sln_path = project_path.join("MyGame.sln");
     assert!(sln_path.exists(), ".sln file should exist");
