@@ -121,6 +121,7 @@ format_version = 1
 [[node]]
 id = "{node_id}"
 name = "Root"
+dimension = "3d"
 "#
     );
 
