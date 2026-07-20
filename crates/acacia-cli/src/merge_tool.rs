@@ -41,6 +41,7 @@ format_version = 1
 id = "00000000-0000-0000-0000-000000000010"
 name = "{node_name}"
 order = 0
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
