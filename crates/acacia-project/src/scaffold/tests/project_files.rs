@@ -304,6 +304,56 @@ fn gitconfig_has_merge_driver() {
 }
 
 #[test]
+fn default_scaffold_initializes_git_with_project_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("git-init-test");
+
+    create_project(
+        &project_path,
+        "git-init-test",
+        ScaffoldOptions::default(),
+    )
+    .unwrap();
+
+    assert!(project_path.join(".git").is_dir());
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&project_path)
+        .args(["config", "--local", "--get", "include.path"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), "../.gitconfig");
+}
+
+#[test]
+fn git_initialization_reports_missing_executable() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = init_git_with_program(
+        dir.path(),
+        OsStr::new("acacia-test-missing-git-executable"),
+    )
+    .unwrap_err();
+
+    assert!(matches!(error, ProjectError::Io(_)));
+}
+
+#[test]
+fn git_initialization_reports_failed_process() {
+    let output = std::process::Command::new("git")
+        .arg("acacia-test-invalid-subcommand")
+        .output()
+        .unwrap();
+    let error = require_git_success("initialize", output).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ProjectError::Other(message)
+            if message.starts_with("git failed to initialize project:")
+    ));
+}
+
+#[test]
 fn settings_files_have_type_field() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("settings-test");

@@ -275,22 +275,39 @@ fn project_has_csharp(project_dir: &Path) -> Result<bool, ProjectError> {
 }
 
 fn init_git(project_dir: &Path) -> Result<(), ProjectError> {
-    let git_init = std::process::Command::new("git")
+    init_git_with_program(project_dir, OsStr::new("git"))
+}
+
+fn init_git_with_program(project_dir: &Path, git_program: &OsStr) -> Result<(), ProjectError> {
+    let output = std::process::Command::new(git_program)
         .arg("init")
         .arg(project_dir)
-        .output();
+        .output()?;
+    require_git_success("initialize", output)?;
 
-    if let Ok(output) = git_init {
-        if output.status.success() {
-            let git_config_path = project_dir.join(".git/config");
-            if git_config_path.exists() {
-                let mut config = std::fs::read_to_string(&git_config_path)?;
-                config.push_str("\n[include]\n    path = ../.gitconfig\n");
-                std::fs::write(&git_config_path, config)?;
-            }
-        }
+    let output = std::process::Command::new(git_program)
+        .arg("-C")
+        .arg(project_dir)
+        .args(["config", "--local", "include.path", "../.gitconfig"])
+        .output()?;
+    require_git_success("configure", output)
+}
+
+fn require_git_success(action: &str, output: std::process::Output) -> Result<(), ProjectError> {
+    if output.status.success() {
+        return Ok(());
     }
-    Ok(())
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let detail = stderr.trim();
+    let detail = if detail.is_empty() {
+        "git exited without an error message"
+    } else {
+        detail
+    };
+    Err(ProjectError::Other(format!(
+        "git failed to {action} project: {detail}"
+    )))
 }
 
 pub fn create_project_with_packages(
