@@ -8,7 +8,7 @@ pub enum CliError {
 
     #[cfg(feature = "run")]
     #[error(transparent)]
-    Run(#[from] acacia_run::RunError),
+    Run(Box<acacia_run::RunError>),
 
     #[cfg(feature = "editor")]
     #[error(transparent)]
@@ -29,4 +29,11 @@ pub enum CliError {
 
     #[error("{0}")]
     Other(String),
+}
+
+#[cfg(feature = "run")]
+impl From<acacia_run::RunError> for CliError {
+    fn from(error: acacia_run::RunError) -> Self {
+        Self::Run(Box::new(error))
+    }
 }
