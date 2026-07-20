@@ -1,8 +1,8 @@
-use crate::host::{
-    command_response, string_arg, EditorHost, EditorHostRequest, EditorHostResponse,
-};
+use crate::host::{command_response, string_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn set_component_field_route(
         &mut self,
         request: &EditorHostRequest,
@@ -23,10 +23,9 @@ impl EditorHost {
             Ok(value) => value,
             Err(response) => return response,
         };
-        self.service.select_node(&entity);
+        self.select_node(&entity);
         command_response(
-            self.service
-                .set_selected_node_component_field(&component, &field, &value),
+            self.set_selected_node_component_field(&component, &field, &value),
             None,
         )
     }
@@ -51,10 +50,9 @@ impl EditorHost {
             Ok(value) => value,
             Err(response) => return response,
         };
-        self.service.select_node(&entity);
+        self.select_node(&entity);
         command_response(
-            self.service
-                .set_selected_node_script_field(&script, &field, &value),
+            self.set_selected_node_script_field(&script, &field, &value),
             None,
         )
     }

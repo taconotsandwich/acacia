@@ -1,56 +1,17 @@
+use crate::session::EditorSession;
 use crate::{
     asset_tree::normalize_folder_arg,
     host::{
         asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value,
         command_response, list_string_arg, object_string_field, optional_string_arg, string_arg,
-        EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
-    service::{EditorCommandResult, EditorCommandStatus},
+    session::{EditorCommandResult, EditorCommandStatus},
+};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-pub(super) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Assets.EditorAssets.Import" => Some(host.import_asset_route(request)),
-        "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => {
-            Some(host.commit_managed_import_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.Refresh" => Some(host.refresh_assets_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.Reimport" => Some(host.reimport_asset_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.Rename" => Some(host.rename_asset_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.Move" => Some(host.move_asset_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.Delete" => Some(host.delete_asset_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.CreateFolder" => {
-            Some(host.create_asset_folder_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.DeleteFolder" => {
-            Some(host.delete_asset_folder_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.SetLabels" => Some(host.set_asset_labels_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.SetField" => Some(host.set_asset_field_route(request)),
-        "Acacia.Editor.Assets.NodeAssets.SetNodeField" => {
-            Some(host.set_node_asset_node_field_route(request))
-        }
-        #[cfg(feature = "editor-package-acacia-ui")]
-        "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => {
-            Some(host.set_css_stylesheet_field_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
-        | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => Some(command_response(
-            EditorCommandResult::no_op(
-                "Asset editing batch boundary recorded.",
-                "assets",
-                Vec::new(),
-            ),
-            None,
-        )),
-        _ => None,
-    }
-}
-
-impl EditorHost {
+impl EditorSession {
     pub(super) fn import_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => path,
@@ -62,13 +23,11 @@ impl EditorHost {
             .and_then(EditorHostValue::as_bool)
             .unwrap_or(false);
         let importer_id = optional_string_arg(request, "importerId");
-        let result = self
-            .service
-            .import_asset_with_options(&path, force, importer_id.as_deref());
+        let result = self.import_asset_with_options(&path, force, importer_id.as_deref());
         let value = if result.status == EditorCommandStatus::Failed {
             None
         } else {
-            asset_by_path(&self.service.snapshot(), &path).map(|asset| asset.id.into())
+            asset_by_path(&self.snapshot(), &path).map(|asset| asset.id.into())
         };
         command_response(result, value)
     }
@@ -81,7 +40,7 @@ impl EditorHost {
             Ok(options) => options,
             Err(response) => return response,
         };
-        let (result, outcome) = self.service.refresh_assets_with_options(options);
+        let (result, outcome) = self.refresh_assets_with_options(options);
         let value = outcome.map(asset_refresh_outcome_value);
         command_response(result, value)
     }
@@ -98,7 +57,7 @@ impl EditorHost {
             Ok(labels) => labels,
             Err(response) => return response,
         };
-        command_response(self.service.set_asset_labels(&id, labels), None)
+        command_response(self.set_asset_labels(&id, labels), None)
     }
 
     pub(super) fn set_asset_field_route(
@@ -117,7 +76,7 @@ impl EditorHost {
             Ok(value) => value,
             Err(response) => return response,
         };
-        command_response(self.service.set_asset_field(&id, &field, &value), None)
+        command_response(self.set_asset_field(&id, &field, &value), None)
     }
 
     pub(super) fn set_node_asset_node_field_route(
@@ -141,8 +100,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_node_asset_node_field(&asset, &node, &field, &value),
+            self.set_node_asset_node_field(&asset, &node, &field, &value),
             None,
         )
     }
@@ -164,11 +122,7 @@ impl EditorHost {
             Ok(value) => value,
             Err(response) => return response,
         };
-        command_response(
-            self.service
-                .set_css_stylesheet_field(&asset, &field, &value),
-            None,
-        )
+        command_response(self.set_css_stylesheet_field(&asset, &field, &value), None)
     }
 
     pub(super) fn reimport_asset_route(
@@ -179,7 +133,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        let result = self.service.reimport_asset(&id);
+        let result = self.reimport_asset(&id);
         command_response(result, Some(id.into()))
     }
 
@@ -192,7 +146,7 @@ impl EditorHost {
             Ok(new_name) => new_name,
             Err(response) => return response,
         };
-        command_response(self.service.rename_asset(&id, &new_name), None)
+        command_response(self.rename_asset(&id, &new_name), None)
     }
 
     pub(super) fn move_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -204,7 +158,7 @@ impl EditorHost {
             Ok(target_folder) => target_folder,
             Err(response) => return response,
         };
-        command_response(self.service.move_asset(&id, &target_folder), None)
+        command_response(self.move_asset(&id, &target_folder), None)
     }
 
     pub(super) fn delete_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -212,7 +166,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        command_response(self.service.delete_asset(&id), None)
+        command_response(self.delete_asset(&id), None)
     }
 
     pub(super) fn create_asset_folder_route(
@@ -227,7 +181,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        command_response(self.service.create_asset_folder(&parent, &name), None)
+        command_response(self.create_asset_folder(&parent, &name), None)
     }
 
     pub(super) fn delete_asset_folder_route(
@@ -238,7 +192,7 @@ impl EditorHost {
             Ok(path) => normalize_folder_arg(&path),
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let folder_path = match asset_folder_path(&snapshot, &path) {
             Ok(path) => path,
             Err(response) => return response,
@@ -248,7 +202,7 @@ impl EditorHost {
                 EditorCommandResult::succeeded(
                     format!("Deleted asset folder {path}."),
                     "assets",
-                    vec![crate::service::EditorRefreshHint::Assets],
+                    vec![crate::session::EditorRefreshHint::Assets],
                 ),
                 None,
             ),
@@ -323,7 +277,7 @@ impl EditorHost {
         }
 
         let first_asset_id = parsed_outputs[0].asset_id.clone();
-        let result = self.service.register_managed_asset_outputs(&parsed_outputs);
+        let result = self.register_managed_asset_outputs(&parsed_outputs);
         let value = (result.status != EditorCommandStatus::Failed)
             .then_some(EditorHostValue::String(first_asset_id));
         command_response(result, value)

@@ -2,9 +2,10 @@ use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 use acacia_api_manifest::DescriptorManifest;
 
 use crate::{
-    host::{object, EditorHostErrorKind, EditorHostResponse, EditorHostValue},
+    host::object,
     state::{EditorPanelSnapshot, Node},
 };
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 #[path = "schema/value.rs"]
 mod value;

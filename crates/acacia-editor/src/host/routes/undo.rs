@@ -1,26 +1,27 @@
-use crate::host::{
-    command_response, nullable_string_response, EditorHost, EditorHostRequest, EditorHostResponse,
-};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{routes::UndoRoute, EditorHostRequest, EditorHostResponse};
+
+use crate::host::{command_response, nullable_string_response};
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Undo.EditorUndo.CanUndo" => Some(EditorHostResponse::success(Some(
-            host.service.snapshot().can_undo.into(),
-        ))),
-        "Acacia.Editor.Undo.EditorUndo.CanRedo" => Some(EditorHostResponse::success(Some(
-            host.service.snapshot().can_redo.into(),
-        ))),
-        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel" => {
-            Some(nullable_string_response(host.service.snapshot().undo_label))
+    host: &mut EditorSession,
+    route: UndoRoute,
+    _request: &EditorHostRequest,
+) -> EditorHostResponse {
+    match route {
+        UndoRoute::UndoEditorUndoCanUndo => {
+            EditorHostResponse::success(Some(host.snapshot().can_undo.into()))
         }
-        "Acacia.Editor.Undo.EditorUndo.NextRedoLabel" => {
-            Some(nullable_string_response(host.service.snapshot().redo_label))
+        UndoRoute::UndoEditorUndoCanRedo => {
+            EditorHostResponse::success(Some(host.snapshot().can_redo.into()))
         }
-        "Acacia.Editor.Undo.EditorUndo.Undo" => Some(command_response(host.service.undo(), None)),
-        "Acacia.Editor.Undo.EditorUndo.Redo" => Some(command_response(host.service.redo(), None)),
-        _ => None,
+        UndoRoute::UndoEditorUndoNextUndoLabel => {
+            nullable_string_response(host.snapshot().undo_label)
+        }
+        UndoRoute::UndoEditorUndoNextRedoLabel => {
+            nullable_string_response(host.snapshot().redo_label)
+        }
+        UndoRoute::UndoEditorUndoUndo => command_response(host.undo(), None),
+        UndoRoute::UndoEditorUndoRedo => command_response(host.redo(), None),
     }
 }

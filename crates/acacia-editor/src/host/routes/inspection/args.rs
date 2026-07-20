@@ -1,45 +1,66 @@
-use crate::host::{
-    object, object_string_field, optional_string_arg, EditorHostErrorKind, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
+use crate::host::object_string_field;
+use crate::session::InspectorEditorDescriptor;
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 pub(super) fn node_targets_arg(
     request: &EditorHostRequest,
 ) -> Result<Vec<String>, EditorHostResponse> {
-    if let Some(node) = optional_string_arg(request, "node") {
-        return Ok(vec![node]);
-    }
-
-    let Some(value) = request.arguments.get("nodes") else {
-        return Err(EditorHostResponse::error(
+    match (
+        request.arguments.get("node"),
+        request.arguments.get("nodes"),
+    ) {
+        (Some(_), Some(_)) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
             format!(
-                "Route '{}' requires string argument 'node' or list argument 'nodes'.",
+                "Route '{}' accepts either 'node' or 'nodes', not both.",
                 request.api
             ),
-        ));
-    };
-    let EditorHostValue::List(values) = value else {
-        return Err(EditorHostResponse::error(
+        )),
+        (Some(EditorHostValue::String(node)), None) if !node.is_empty() => Ok(vec![node.clone()]),
+        (Some(_), None) => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires 'node' to be a non-empty string.",
+                request.api
+            ),
+        )),
+        (None, Some(EditorHostValue::List(nodes))) if nodes.is_empty() => {
+            Err(EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' requires 'nodes' not to be empty.", request.api),
+            ))
+        }
+        (None, Some(EditorHostValue::List(nodes))) => nodes
+            .iter()
+            .map(|node| {
+                node.as_str()
+                    .filter(|node| !node.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| {
+                        EditorHostResponse::error(
+                            EditorHostErrorKind::InvalidArguments,
+                            format!(
+                                "Route '{}' requires every 'nodes' item to be a non-empty string.",
+                                request.api
+                            ),
+                        )
+                    })
+            })
+            .collect(),
+        (None, Some(_)) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
             format!("Route '{}' requires 'nodes' to be a list.", request.api),
-        ));
-    };
-
-    values
-        .iter()
-        .map(|value| {
-            value.as_str().map(str::to_string).ok_or_else(|| {
-                EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!(
-                        "Route '{}' requires every 'nodes' item to be a string.",
-                        request.api
-                    ),
-                )
-            })
-        })
-        .collect()
+        )),
+        (None, None) => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires exactly one of 'node' or 'nodes'.",
+                request.api
+            ),
+        )),
+    }
 }
 
 pub(super) fn component_type_arg(
@@ -105,7 +126,7 @@ fn property_path_value(value: &EditorHostValue) -> Option<String> {
 
 pub(super) fn inspector_editor_descriptor_arg(
     request: &EditorHostRequest,
-) -> Result<EditorHostValue, EditorHostResponse> {
+) -> Result<InspectorEditorDescriptor, EditorHostResponse> {
     let Some(EditorHostValue::Object(fields)) = request.arguments.get("descriptor") else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
@@ -136,16 +157,10 @@ pub(super) fn inspector_editor_descriptor_arg(
         .get("priority")
         .and_then(EditorHostValue::as_i64)
         .unwrap_or_default();
-    Ok(object([
-        ("id", id.into()),
-        (
-            "componentType",
-            object([
-                ("stableId", component_type.clone().into()),
-                ("displayName", component_type.into()),
-            ]),
-        ),
-        ("displayName", display_name.into()),
-        ("priority", EditorHostValue::I64(priority)),
-    ]))
+    Ok(InspectorEditorDescriptor {
+        id,
+        component_type,
+        display_name,
+        priority,
+    })
 }

@@ -6,21 +6,21 @@ fn host_route_asset_job_undo_workflow() {
     let project_dir = temp.path().join("sample-project");
     let recents = temp.path().join("recents.toml");
     let launcher = LauncherService::with_recents_path(&recents);
-    let mut host = EditorHost::with_parts(EditorService::new(), launcher);
+    let mut host = EditorFixture::with_launcher(launcher);
 
     let created = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(created.is_success());
-    assert_eq!(host.service().snapshot().project_name, "sample-project");
+    assert_eq!(host.session.snapshot().project_name, "sample-project");
 
     let asset_path = project_dir.join("assets/custom/host.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "host").unwrap();
 
     let enqueued = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Service.Jobs.EnqueueImportAsset")
+        EditorHostRequest::new("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
             .with_argument("path", "assets/custom/host.txt".into())
             .with_argument("label", "Import host asset".into()),
     );
@@ -28,13 +28,12 @@ fn host_route_asset_job_undo_workflow() {
         panic!("expected import job id");
     };
     let ran = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Service.Jobs.Run")
-            .with_argument("id", job_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()),
     );
     assert!(ran.is_success());
 
     let asset = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetAssetAtPath")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetAssetAtPath")
             .with_argument("path", "assets/custom/host.txt".into()),
     );
     let asset_id = string_object_field(asset.value.as_ref().unwrap(), "id").to_string();
@@ -44,7 +43,7 @@ fn host_route_asset_job_undo_workflow() {
     );
 
     let labels_set = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.SetLabels")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.SetLabels")
             .with_argument("id", asset_id.clone().into())
             .with_argument(
                 "labels",
@@ -53,7 +52,7 @@ fn host_route_asset_job_undo_workflow() {
     );
     assert!(labels_set.is_success());
     let labels = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetLabels")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetLabels")
             .with_argument("id", asset_id.clone().into()),
     );
     assert_eq!(
@@ -61,7 +60,7 @@ fn host_route_asset_job_undo_workflow() {
         vec!["audio", "common"]
     );
     let label_search = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Search").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Search").with_argument(
             "query",
             object_value([
                 ("text", "".into()),
@@ -77,7 +76,7 @@ fn host_route_asset_job_undo_workflow() {
     let dependency_path = project_dir.join("assets/custom/dependency.txt");
     std::fs::write(&dependency_path, "dependency").unwrap();
     let imported_dependency = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Import")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import")
             .with_argument("path", "assets/custom/dependency.txt".into()),
     );
     assert!(imported_dependency.is_success());
@@ -97,7 +96,7 @@ fn host_route_asset_job_undo_workflow() {
     )
     .unwrap();
     let dependencies = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetDependencies")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetDependencies")
             .with_argument("id", asset_id.clone().into()),
     );
     assert_eq!(
@@ -106,16 +105,14 @@ fn host_route_asset_job_undo_workflow() {
     );
 
     let renamed = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Rename")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Rename")
             .with_argument("id", asset_id.into())
             .with_argument("newName", "renamed.txt".into()),
     );
     assert!(renamed.is_success());
     assert!(project_dir.join("assets/custom/renamed.txt").exists());
 
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     assert!(project_dir.join("assets/custom/host.txt").exists());
 }

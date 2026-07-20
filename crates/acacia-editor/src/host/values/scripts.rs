@@ -1,8 +1,8 @@
 use crate::{
-    host::EditorHostValue,
     play::ScriptReloadResult,
-    service::{ScriptChangePolicy, ScriptReloadState},
+    session::{ScriptChangePolicy, ScriptReloadState},
 };
+use acacia_editor_protocol::EditorHostValue;
 
 use super::object;
 

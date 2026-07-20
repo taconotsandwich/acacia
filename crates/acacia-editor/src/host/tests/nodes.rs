@@ -4,19 +4,19 @@ use super::*;
 fn host_routes_world_node_rename_by_node_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let root_id = service.snapshot().nodes[0].id.clone();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let root_id = session.snapshot().nodes[0].id.clone();
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.Rename")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Rename")
             .with_argument("node", root_id.clone().into())
             .with_argument("name", "Player".into()),
     );
 
     assert!(response.is_success());
     assert!(host
-        .service()
+        .session
         .snapshot()
         .nodes
         .iter()
@@ -27,23 +27,23 @@ fn host_routes_world_node_rename_by_node_id() {
 fn host_routes_world_node_reparent_by_node_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let root_id = service.snapshot().nodes[0].id.clone();
-    service.create_node();
-    let first_child = service.snapshot().selected_node_id.clone();
-    service.select_node(&root_id);
-    service.create_node();
-    let second_child = service.snapshot().selected_node_id.clone();
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let root_id = session.snapshot().nodes[0].id.clone();
+    session.create_node();
+    let first_child = session.snapshot().selected_node_id.clone();
+    session.select_node(&root_id);
+    session.create_node();
+    let second_child = session.snapshot().selected_node_id.clone();
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.Reparent")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Reparent")
             .with_argument("node", second_child.clone().into())
             .with_argument("newParent", first_child.clone().into()),
     );
 
     assert!(response.is_success());
-    assert!(host.service().snapshot().nodes.iter().any(|node| {
+    assert!(host.session.snapshot().nodes.iter().any(|node| {
         node.id == second_child && node.parent_id.as_deref() == Some(first_child.as_str())
     }));
 }
@@ -52,10 +52,10 @@ fn host_routes_world_node_reparent_by_node_id() {
 fn host_reparent_requires_node_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::command(
+    let response = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.World.WorldNodes.Reparent",
     ));
 
@@ -72,14 +72,14 @@ fn host_reparent_requires_node_argument() {
 fn host_create_node_dimension_general_at_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     // Clear any default selection so the no-parent create lands at top level
     // instead of inheriting the 3D root's kind.
-    service.select_nodes(&[]);
-    let mut host = EditorHost::with_service(service);
+    session.select_nodes(&[]);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("name", "Manager".to_string().into()),
@@ -96,7 +96,7 @@ fn host_create_node_dimension_general_at_top_level() {
 
     // GetNode reflects the new node id at top level.
     let fetched = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetNode")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode")
             .with_argument("node", node_id.clone().into()),
     );
     assert!(fetched.is_success());
@@ -108,7 +108,7 @@ fn host_create_node_dimension_general_at_top_level() {
     ));
 
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -129,12 +129,12 @@ fn host_create_node_dimension_general_at_top_level() {
 fn host_create_node_dimension_2d_at_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    service.select_nodes(&[]);
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.select_nodes(&[]);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("name", "Sprite Root".to_string().into()),
@@ -147,7 +147,7 @@ fn host_create_node_dimension_2d_at_top_level() {
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
 
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()

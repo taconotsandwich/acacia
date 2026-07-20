@@ -1,0 +1,143 @@
+use super::*;
+
+// -- Project-settings session surface ---------------------------------
+
+#[test]
+fn with_settings_categories_injects_inspector_sections() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut session = session.with_settings_categories(player_settings_categories());
+
+    session.select_project_settings();
+    let snapshot = session.snapshot();
+    assert_eq!(snapshot.inspector_target_type, "project-settings");
+    assert_eq!(snapshot.inspector_sections.len(), 1);
+    assert_eq!(snapshot.inspector_sections[0].title, "Player");
+}
+
+#[test]
+fn session_set_project_setting_writes_and_undo_restores() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.set_settings_categories(player_settings_categories());
+    let path = project_dir.join("settings/player/player.acaciadata");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "default_width = 1600\n").unwrap();
+    let before = std::fs::read(&path).unwrap();
+
+    let result = session.set_project_setting("player/default_width", "2560");
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    let after_edit = std::fs::read(&path).unwrap();
+    assert!(String::from_utf8_lossy(&after_edit).contains("default_width = 2560"));
+    assert_ne!(after_edit, before);
+
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    let replay = undone.history_replay.as_ref().unwrap();
+    assert!(replay.affected_asset_ids.is_empty());
+    assert_eq!(replay.affected_paths, vec![path.clone()]);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    // Redo re-applies the edit.
+    let redone = session.redo();
+    assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+    assert_eq!(std::fs::read(&path).unwrap(), after_edit);
+}
+
+#[test]
+fn session_set_project_setting_noop_when_value_unchanged() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.set_settings_categories(player_settings_categories());
+
+    session.set_project_setting("player/default_width", "1600");
+    let again = session.set_project_setting("player/default_width", "1600");
+    assert_eq!(again.status, EditorCommandStatus::NoOp);
+}
+
+#[test]
+fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let relative_path = "assets/sprites/idle.acaciadata";
+    let source = project_dir.join(relative_path);
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(
+        &source,
+        "type = \"AnimationClip2D\"\n\
+             schema = \"acacia.animation_clip_2d.v1\"\n\
+             name = \"idle\"\n\
+             frame_duration = 0.125\n\
+             loop_mode = \"Loop\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle0\"\n",
+    )
+    .unwrap();
+    let registered = session.register_asset(relative_path);
+    assert_eq!(registered.status, EditorCommandStatus::Succeeded);
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == relative_path)
+        .expect("registered animation asset")
+        .id
+        .clone();
+    session.select_asset(&asset_id);
+
+    let result = session.animation_clip2d_set_sample_rate(&asset_id, "12");
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::Assets));
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+    assert!(std::fs::read_to_string(&source)
+        .unwrap()
+        .contains("frame_duration = 0.08333333333333333"));
+}
+
+#[cfg(feature = "editor-package-acacia-animation")]
+#[test]
+fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfaces() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    enable_test_engine_package(&project_dir, "acacia-animation");
+    let relative_path = "assets/animations/move.acaciadata";
+    let source = project_dir.join(relative_path);
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(
+        &source,
+        "type = \"AnimationClip3D\"\n\
+             schema = \"acacia.animation_clip_3d.v1\"\n\
+             duration = 1.0\n\
+             sample_rate = 24.0\n\
+             loop_mode = \"Loop\"\n",
+    )
+    .unwrap();
+    let registered = session.register_asset(relative_path);
+    assert_eq!(registered.status, EditorCommandStatus::Succeeded);
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == relative_path)
+        .expect("registered animation asset")
+        .id
+        .clone();
+    session.select_asset(&asset_id);
+
+    let result = session.animation_clip3d_set_sample_rate(&asset_id, "48");
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::Assets));
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+    assert!(std::fs::read_to_string(&source)
+        .unwrap()
+        .contains("sample_rate = 48.0"));
+}

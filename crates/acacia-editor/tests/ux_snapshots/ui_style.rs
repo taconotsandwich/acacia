@@ -10,7 +10,7 @@ fn ui_document_style_route_validation_snapshot() {
 
     let document_path = dispatch_string(
         &mut host,
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     let document_file = project_dir.join(&document_path);
@@ -30,7 +30,7 @@ fn ui_document_style_route_validation_snapshot() {
 
     let stylesheet_edit = dispatch_json(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("href", "theme.css".into())
             .with_argument("field", "decl:0:1".into())
@@ -42,7 +42,7 @@ fn ui_document_style_route_validation_snapshot() {
     );
     let style_property_edit = dispatch_json(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("element", "panel-root".into())
             .with_argument("property", "padding".into())
@@ -56,17 +56,17 @@ fn ui_document_style_route_validation_snapshot() {
     let css_after_edits = std::fs::read_to_string(&stylesheet_file).unwrap();
     let undo_label = dispatch_json(
         &mut host,
-        EditorHostRequest::value("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"),
+        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"),
     );
     let undo = dispatch_json(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.Undo.EditorUndo.Undo"),
+        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"),
     );
     assert!(undo["error"].is_null(), "undo failed: {undo:?}");
     let css_after_undo = std::fs::read_to_string(&stylesheet_file).unwrap();
     let redo = dispatch_json(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.Undo.EditorUndo.Redo"),
+        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Redo"),
     );
     assert!(redo["error"].is_null(), "redo failed: {redo:?}");
     let css_after_redo = std::fs::read_to_string(&stylesheet_file).unwrap();
@@ -76,7 +76,7 @@ fn ui_document_style_route_validation_snapshot() {
             "case": "non-local stylesheet href",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+                EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
                     .with_argument("asset", asset_id.clone().into())
                     .with_argument("href", "https://example.test/theme.css".into())
                     .with_argument("field", "decl:0:0".into())
@@ -87,7 +87,7 @@ fn ui_document_style_route_validation_snapshot() {
             "case": "unsupported stylesheet field",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+                EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
                     .with_argument("asset", asset_id.clone().into())
                     .with_argument("href", "theme.css".into())
                     .with_argument("field", "unknown:0".into())
@@ -98,7 +98,7 @@ fn ui_document_style_route_validation_snapshot() {
             "case": "missing style element",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+                EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
                     .with_argument("asset", asset_id.clone().into())
                     .with_argument("element", "missing-panel".into())
                     .with_argument("property", "padding".into())
@@ -109,7 +109,7 @@ fn ui_document_style_route_validation_snapshot() {
             "case": "invalid property name",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+                EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
                     .with_argument("asset", asset_id.clone().into())
                     .with_argument("element", "panel-root".into())
                     .with_argument("property", "-bad".into())
@@ -123,13 +123,13 @@ fn ui_document_style_route_validation_snapshot() {
         "describedRoutes": [
             dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("route", "Acacia.Editor.UI.UIDocuments.SetStylesheetField".into()),
+                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                    .with_argument("api", "Acacia.Editor.UI.UIDocuments.SetStylesheetField".into()),
             ),
             dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("route", "Acacia.Editor.UI.UIDocuments.SetStyleProperty".into()),
+                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                    .with_argument("api", "Acacia.Editor.UI.UIDocuments.SetStyleProperty".into()),
             ),
         ],
         "successfulEdits": {

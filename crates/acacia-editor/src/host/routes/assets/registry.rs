@@ -1,25 +1,12 @@
+use crate::session::EditorSession;
 use acacia_asset::PlatformProfile;
 use acacia_project::manifest::ProjectManifest;
 
-use crate::host::{
-    importer_descriptor_value, EditorHost, EditorHostErrorKind, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
-};
+use crate::host::importer_descriptor_value;
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
-pub(super) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
-            Some(importer_registry_route(host))
-        }
-        _ => None,
-    }
-}
-
-pub(super) fn importer_registry_route(host: &EditorHost) -> EditorHostResponse {
-    let project_path = host.service.project_path();
+pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostResponse {
+    let project_path = host.project_path();
     if project_path.is_empty() {
         return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
     }

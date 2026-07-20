@@ -3,13 +3,17 @@ use super::*;
 #[test]
 fn validation_failure_ux_contract_snapshot() {
     let mut host = EditorHost::new();
-    let malformed_session_line = dispatch_session_line(&mut host, "not json").json;
+    let mut session = EditorSession::new();
+    let malformed_session_line = dispatch_session_line(&mut host, &mut session, "not json").json;
 
-    let mut schema_log = SessionReplayLog::new();
-    schema_log.route_schema_version = u64::MAX;
-    let schema_replay_error = replay_session_log(
-        &mut EditorHost::new(),
-        &schema_log,
+    let mut invalid_format_log = SessionReplayLog::new();
+    invalid_format_log.format_version = u64::MAX;
+    let mut replay_host = EditorHost::new();
+    let mut replay_session = EditorSession::new();
+    let format_replay_error = replay_session_log(
+        &mut replay_host,
+        &mut replay_session,
+        &invalid_format_log,
         &SessionReplayOptions::default(),
     )
     .unwrap_err();
@@ -17,13 +21,14 @@ fn validation_failure_ux_contract_snapshot() {
     let mut mismatch_log = SessionReplayLog::new();
     mismatch_log.push(
         0,
-        format!(
-            r#"{{"protocolVersion":{EDITOR_PROTOCOL_V1},"api":"Acacia.Editor.Headless.Snapshot"}}"#
-        ),
+        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
+    let mut mismatch_host = EditorHost::new();
+    let mut mismatch_session = EditorSession::new();
     let mismatch_report = replay_session_log(
-        &mut EditorHost::new(),
+        &mut mismatch_host,
+        &mut mismatch_session,
         &mismatch_log,
         &SessionReplayOptions {
             strict_responses: false,
@@ -34,7 +39,7 @@ fn validation_failure_ux_contract_snapshot() {
 
     let snapshot = json!({
         "malformedSessionLine": serde_json::from_str::<Value>(&malformed_session_line).unwrap(),
-        "replaySchemaError": schema_replay_error,
+        "replayFormatError": format_replay_error,
         "nonStrictReplayMismatch": {
             "replayedSteps": mismatch_report.replayed_steps,
             "mismatchCount": mismatch_report.mismatches.len(),

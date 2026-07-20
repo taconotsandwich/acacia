@@ -110,7 +110,7 @@ pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
     Some(names)
 }
 
-/// Like [`editor_kind_for_field`] but consults the descriptor's attributes
+/// Like `editor_kind_for_field` but consults the descriptor's attributes
 /// first: a `U32` field flagged as a 32-bit bitmask (the physics layer masks,
 /// the `Layers` membership mask, and any C# `[Flags]` field) renders through
 /// the layer-mask checklist ("flags") rather than the digit-only integer widget.

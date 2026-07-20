@@ -1,44 +1,47 @@
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    routes::{build_scripts_result_value, BuildRoute},
+    EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
 #[path = "build/scripts.rs"]
 mod scripts;
 
-use crate::host::{
-    command_response, optional_string_arg, string_arg, EditorHost, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
-};
+use crate::host::{command_response, optional_string_arg, string_arg};
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    host: &mut EditorSession,
+    route: BuildRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Build.BuildScripts" => {
-            Some(command_response(host.build_scripts_route(), None))
+) -> EditorHostResponse {
+    match route {
+        BuildRoute::BuildBuildScripts => {
+            let result = host.build_scripts_route();
+            let value = build_scripts_result_value(None, result.message.clone());
+            command_response(result, Some(value))
         }
-        "Acacia.Editor.Scripting.ScriptReloadState" => Some(host.scripting_reload_state_route()),
-        "Acacia.Editor.Scripting.SetScriptChangePolicy" => {
-            Some(host.set_script_change_policy_route(request))
-        }
-        "Acacia.Editor.Scripting.ReloadScripts" => Some(host.reload_scripts_route()),
-        "Acacia.Editor.Scripting.LockScriptReload" => Some(host.lock_script_reload_route()),
-        "Acacia.Editor.Scripting.UnlockScriptReload" => Some(host.unlock_script_reload_route()),
-        "Acacia.Editor.Build.BuildPlayer" => Some(host.build_player_route(request)),
-        "Acacia.Editor.Build.CreateScript" => Some(host.build_create_script_route(request)),
-        _ => None,
+        BuildRoute::ScriptingScriptReloadState => host.scripting_reload_state_route(),
+        BuildRoute::ScriptingSetScriptChangePolicy => host.set_script_change_policy_route(request),
+        BuildRoute::ScriptingReloadScripts => host.reload_scripts_route(),
+        BuildRoute::ScriptingLockScriptReload => host.lock_script_reload_route(),
+        BuildRoute::ScriptingUnlockScriptReload => host.unlock_script_reload_route(),
+        BuildRoute::BuildBuildPlayer => host.build_player_route(request),
+        BuildRoute::BuildCreateScript => host.build_create_script_route(request),
     }
 }
 
-impl EditorHost {
+impl EditorSession {
     fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let headless = matches!(
-            request.arguments.get("headless"),
-            Some(EditorHostValue::Bool(true))
-        );
+        let headless = match request.arguments.get("headless") {
+            Some(EditorHostValue::Bool(value)) => *value,
+            _ => false,
+        };
         let options = crate::project::PlayerBuildOptions {
             profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
             target: optional_string_arg(request, "target"),
             headless,
         };
-        let (result, output) = self.service.build_player(options);
+        let (result, output) = self.build_player(options);
         command_response(result, output.map(EditorHostValue::String))
     }
 
@@ -47,6 +50,6 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        command_response(self.service.create_script_asset(&name), None)
+        command_response(self.create_script_asset(&name), None)
     }
 }

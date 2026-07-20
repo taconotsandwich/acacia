@@ -4,13 +4,14 @@ use acacia_api_desc::{
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::{
-    host::{EditorHost, EditorHostRequest, EditorHostValue},
+    host::EditorHost,
     recent::{LauncherProjectAction, LauncherService},
-    service::{
-        EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorService,
+    session::{
+        EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorSession,
     },
     state::AssetLifecycleState,
 };
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_scripting_core::field_map::{
     seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,
 };
@@ -28,6 +29,34 @@ mod instances;
 mod project_scripts;
 
 use headless_world::EMITTER_PREFAB_TOML;
+
+struct EditorFixture {
+    host: EditorHost,
+    session: EditorSession,
+}
+
+impl EditorFixture {
+    fn new() -> Self {
+        Self {
+            host: EditorHost::new(),
+            session: EditorSession::new(),
+        }
+    }
+
+    fn with_launcher(launcher: LauncherService) -> Self {
+        Self {
+            host: EditorHost::new(),
+            session: EditorSession::new().with_launcher(launcher),
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        request: EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        self.host.dispatch(&mut self.session, request)
+    }
+}
 
 fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name: &str) {
     let manifest_dir = project_dir.join("build/editor/debug/scripts-native");

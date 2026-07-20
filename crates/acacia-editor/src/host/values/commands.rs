@@ -1,9 +1,9 @@
-use crate::{
-    host::{EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue},
-    service::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus},
+use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus};
+use acacia_editor_protocol::{
+    EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue,
 };
 
-pub(crate) fn command_response(
+pub fn command_response(
     result: EditorCommandResult,
     value: Option<EditorHostValue>,
 ) -> EditorHostResponse {
@@ -49,11 +49,4 @@ fn command_error_kind(kind: &EditorCommandErrorKind) -> EditorHostErrorKind {
         EditorCommandErrorKind::Io => EditorHostErrorKind::Io,
         EditorCommandErrorKind::Unknown => EditorHostErrorKind::HostFailure,
     }
-}
-
-pub(crate) fn project_error_response(
-    prefix: &str,
-    err: crate::project::EditorProjectError,
-) -> EditorHostResponse {
-    EditorHostResponse::error(EditorHostErrorKind::Project, format!("{prefix}: {err}"))
 }

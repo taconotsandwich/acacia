@@ -1,9 +1,12 @@
 use crate::host::{
     host_vec3, object, parse_bake_directional_lights, parse_bake_point_lights, vec3_value,
-    EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-impl EditorHost {
+impl EditorSession {
     #[cfg(feature = "editor-package-acacia-render3d")]
     pub(super) fn lighting_bake_route(
         &mut self,

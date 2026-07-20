@@ -163,7 +163,7 @@ fn selected_timeline_asset_view(
 /// Parse the active asset selection into a [`TimelinePanelView`] when it is a
 /// timeline asset. Returns `None` for any other selection (no asset, an unrelated
 /// asset, an animation clip, or an unreadable file), in which case the Timeline
-/// panel shows its empty state. Called by the service snapshot.
+/// panel shows its empty state. Called by the session snapshot.
 pub(crate) fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
     let asset = state.selected_asset()?;
     let project_dir = open_project_dir_from_state(state).ok()?;

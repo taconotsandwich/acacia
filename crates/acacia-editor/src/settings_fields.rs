@@ -22,11 +22,11 @@ use acacia_app::{
 /// (`key` -> `settings/<scope>/<key>.acaciadata`), the human label shown as the
 /// inspector section group, and the schema describing its fields.
 ///
-/// The shell supplies a `Vec<SettingsCategory>` to the [`EditorService`] at
+/// The shell supplies a `Vec<SettingsCategory>` to the [`EditorSession`] at
 /// construction; editor-core keeps the list verbatim and renders one inspector
 /// section per category.
 ///
-/// [`EditorService`]: crate::service::EditorService
+/// [`EditorSession`]: crate::session::EditorSession
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsCategory {
     /// Physical settings scope containing the category file.
@@ -97,7 +97,7 @@ pub fn indexed_csv_len(category_key: &str, field_key: &str) -> Option<usize> {
 
 /// Map a [`SettingsFieldType`] onto the inspector widget kind, the enum variants
 /// (empty unless the field is an enum), and whether the row is editable. Mirrors
-/// [`crate::state::editor_kind_for_field`] for the settings field vocabulary:
+/// `crate::state::editor_kind_for_field` for the settings field vocabulary:
 /// every settings field type is inline-editable. Numeric fields (`Int`/`Float`)
 /// surface as `"text"` widgets, the same convention component numeric fields use.
 pub fn editor_kind_for_settings_field(

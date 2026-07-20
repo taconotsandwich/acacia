@@ -1,4 +1,6 @@
-use crate::host::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 
 use super::host_number;
 
@@ -35,11 +37,14 @@ pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
 /// Encode a 3-component vector as a host list value.
 #[cfg(feature = "editor-package-acacia-render3d")]
 pub(crate) fn vec3_value(value: [f32; 3]) -> EditorHostValue {
-    EditorHostValue::List(vec![
-        EditorHostValue::F64(value[0] as f64),
-        EditorHostValue::F64(value[1] as f64),
-        EditorHostValue::F64(value[2] as f64),
-    ])
+    EditorHostValue::List(
+        [
+            EditorHostValue::F64(value[0] as f64),
+            EditorHostValue::F64(value[1] as f64),
+            EditorHostValue::F64(value[2] as f64),
+        ]
+        .into(),
+    )
 }
 
 /// Parse the optional `directionalLights` argument for a lighting bake.

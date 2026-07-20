@@ -426,7 +426,7 @@ pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<Ti
 /// tracks are already weight-blended into one edit upstream by
 /// [`sample_timeline_table`], so each `(node, component)` is patched once. Mirrors
 /// the unique-name safety of
-/// [`crate::host::overlay_live_transforms`]: a value is only applied to a node
+/// [`crate::session::overlay_live_transforms`]: a value is only applied to a node
 /// whose name is unique in the scene AND that already carries a `transform_3d`
 /// table, so an ambiguous binding never moves the wrong node and a 3D table is
 /// never forced onto a general/2D node.

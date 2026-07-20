@@ -1,10 +1,11 @@
 use super::schema::{property_schema_value, property_value_for_field};
 use crate::{
-    host::{
-        bool_arg, command_response, object, optional_string_arg, string_arg, EditorHost,
-        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    },
+    host::{bool_arg, command_response, object, optional_string_arg, string_arg},
+    session::EditorSession,
     state::{EditorPanelSnapshot, Node},
+};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
@@ -16,7 +17,7 @@ pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, Edi
     })
 }
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn inspector_attachable_scripts_route(
         &mut self,
         request: &EditorHostRequest,
@@ -25,7 +26,7 @@ impl EditorHost {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         if !snapshot.nodes.iter().any(|node| node.id == entity) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
@@ -33,7 +34,6 @@ impl EditorHost {
             );
         }
         let scripts = self
-            .service
             .attachable_scripts(&entity)
             .into_iter()
             .map(EditorHostValue::String)
@@ -53,7 +53,7 @@ impl EditorHost {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.service.attach_script_to_node(&entity, &script), None)
+        command_response(self.attach_script_to_node(&entity, &script), None)
     }
 
     pub(super) fn inspector_detach_script_route(
@@ -68,7 +68,7 @@ impl EditorHost {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.service.detach_script_from_node(&entity, &script), None)
+        command_response(self.detach_script_from_node(&entity, &script), None)
     }
 
     pub(super) fn inspector_set_script_enabled_route(
@@ -88,8 +88,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_script_enabled_on_node(&entity, &script, enabled),
+            self.set_script_enabled_on_node(&entity, &script, enabled),
             None,
         )
     }

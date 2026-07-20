@@ -8,17 +8,16 @@ use acacia_api_desc::{
     DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
 };
 use acacia_editor::{
-    host::{
-        EditorHost, EditorHostRequest, EditorHostValue, EDITOR_PROTOCOL_V1, EDITOR_ROUTE_SCHEMA_V1,
-    },
+    host::EditorHost,
     play::{PlayError, PlayModeBackend, PlayStepResult},
     protocol::{
-        dispatch_session_line, record_session_line, replay_session_log, response_to_json,
-        SessionReplayLog, SessionReplayOptions,
+        dispatch_session_line, record_session_line, replay_session_log, SessionReplayLog,
+        SessionReplayOptions,
     },
     recent::LauncherService,
-    service::EditorService,
+    session::EditorSession,
 };
+use acacia_editor_protocol::{routes::route_count, EditorHostRequest, EditorHostValue};
 use serde_json::{json, Value};
 
 #[path = "ux_snapshots/hierarchy.rs"]
@@ -40,18 +39,45 @@ fn assert_ux_snapshot(name: &'static str, value: Value) {
     insta::assert_json_snapshot!(name, value);
 }
 
-fn test_host(root: &Path) -> EditorHost {
-    let mut host = EditorHost::with_parts(
-        EditorService::new(),
-        LauncherService::with_recents_path(root.join("recents.toml")),
-    );
+struct SnapshotEditor {
+    host: EditorHost,
+    session: EditorSession,
+}
+
+impl SnapshotEditor {
+    fn new() -> Self {
+        Self {
+            host: EditorHost::new(),
+            session: EditorSession::new(),
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        request: EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        self.host.dispatch(&mut self.session, request)
+    }
+}
+
+fn test_host(root: &Path) -> SnapshotEditor {
+    let mut editor = SnapshotEditor {
+        host: EditorHost::new(),
+        session: EditorSession::new().with_launcher(LauncherService::with_recents_path(
+            root.join("recents.toml"),
+        )),
+    };
     // Mirror the shell's startup wiring (acacia-editor-shell startup_host.rs):
     // validation and the inspector consult the package-filtered builtin
     // manifest, so the fixture must resolve component descriptors the same way
     // the real editor does or seeded components phantom-warn as undescribed.
-    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
-    host.set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
-    host
+    editor
+        .session
+        .set_component_manifest_resolver(resolve_component_manifest_for_project);
+    editor
+        .session
+        .set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
+    editor
 }
 
 fn resolve_component_manifest_for_project(
@@ -67,24 +93,24 @@ fn resolve_component_manifest_for_project(
     ))
 }
 
-fn create_project(host: &mut EditorHost, project_dir: &Path) {
+fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
     dispatch_ok(
         host,
-        EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
             .with_argument("path", project_dir.display().to_string().into()),
     );
 }
 
-fn enable_ui_package(host: &mut EditorHost) {
+fn enable_ui_package(host: &mut SnapshotEditor) {
     dispatch_ok(
         host,
-        EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
 }
 
-fn first_node_id(host: &mut EditorHost) -> String {
-    let response = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+fn first_node_id(host: &mut SnapshotEditor) -> String {
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
     let value = response.value.expect("snapshot response value");
     let EditorHostValue::Object(snapshot) = value else {
         panic!("snapshot must be an object");
@@ -101,8 +127,8 @@ fn first_node_id(host: &mut EditorHost) -> String {
         .to_string()
 }
 
-fn asset_id_for_path(host: &EditorHost, path: &str) -> String {
-    host.service()
+fn asset_id_for_path(host: &SnapshotEditor, path: &str) -> String {
+    host.session
         .snapshot()
         .assets
         .iter()
@@ -157,11 +183,11 @@ impl PlayModeBackend for SnapshotInputBackend {
     }
 }
 
-fn dispatch_json(host: &mut EditorHost, request: EditorHostRequest) -> Value {
-    response_to_json(host.dispatch(request))
+fn dispatch_json(host: &mut SnapshotEditor, request: EditorHostRequest) -> Value {
+    serde_json::to_value(host.dispatch(request)).unwrap()
 }
 
-fn dispatch_ok(host: &mut EditorHost, request: EditorHostRequest) {
+fn dispatch_ok(host: &mut SnapshotEditor, request: EditorHostRequest) {
     let response = host.dispatch(request);
     assert!(
         response.is_success(),
@@ -169,7 +195,7 @@ fn dispatch_ok(host: &mut EditorHost, request: EditorHostRequest) {
     );
 }
 
-fn dispatch_string(host: &mut EditorHost, request: EditorHostRequest) -> String {
+fn dispatch_string(host: &mut SnapshotEditor, request: EditorHostRequest) -> String {
     let response = host.dispatch(request);
     assert!(
         response.is_success(),
@@ -182,7 +208,7 @@ fn dispatch_string(host: &mut EditorHost, request: EditorHostRequest) -> String 
 }
 
 fn refresh_scan_only_request() -> EditorHostRequest {
-    EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh")
+    EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
         .with_argument("options", object_value([("mode", "ScanOnly".into())]))
 }
 
@@ -193,13 +219,13 @@ fn route_schema_inventory(response: &Value) -> Vec<Value> {
         .iter()
         .map(|descriptor| {
             json!({
-                "routeId": descriptor["routeId"],
-                "protocolVersion": descriptor["protocolVersion"],
-                "schemaVersion": descriptor["schemaVersion"],
+                "api": descriptor["api"],
                 "kind": descriptor["kind"],
-                "arguments": descriptor["request"]["arguments"]
+                "surfaces": descriptor["surfaces"],
+                "requirements": descriptor["requirements"],
+                "arguments": descriptor["arguments"]
                     .as_array()
-                    .expect("route request arguments must be a list")
+                    .expect("route arguments must be a list")
                     .iter()
                     .map(|arg| json!({
                         "name": arg["name"],
@@ -207,7 +233,8 @@ fn route_schema_inventory(response: &Value) -> Vec<Value> {
                         "required": arg["required"],
                     }))
                     .collect::<Vec<_>>(),
-                "returns": descriptor["response"]["value"],
+                "result": descriptor["result"],
+                "refresh": descriptor["refresh"],
             })
         })
         .collect()

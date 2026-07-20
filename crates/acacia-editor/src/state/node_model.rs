@@ -171,7 +171,7 @@ impl Node {
     ///
     /// - **3D:** the `position`/`rotation`/`scale` fields verbatim.
     /// - **2D:** the real `transform_2d` values lifted into 3D shape via
-    ///   [`transform_3d_from_transform_2d`] (`z = 0` position, Z-axis quaternion,
+    ///   `transform_3d_from_transform_2d` (`z = 0` position, Z-axis quaternion,
     ///   `z = 1` scale). The dead 3D fields are never read for a 2D node, so this
     ///   is the only honest 3D view of one.
     /// - **General:** `None` — a general node has no transform of any kind.

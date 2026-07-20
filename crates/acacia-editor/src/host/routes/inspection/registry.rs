@@ -1,13 +1,11 @@
 use super::args::inspector_editor_descriptor_arg;
 use crate::{
-    host::{
-        command_response, object_string_field, EditorHost, EditorHostErrorKind, EditorHostRequest,
-        EditorHostResponse, EditorHostValue,
-    },
-    service::EditorCommandResult,
+    host::{command_response, object},
+    session::{EditorCommandResult, EditorSession, InspectorEditorDescriptor},
 };
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn register_inspector_editor_route(
         &mut self,
         request: &EditorHostRequest,
@@ -16,20 +14,12 @@ impl EditorHost {
             Ok(descriptor) => descriptor,
             Err(response) => return response,
         };
-        let EditorHostValue::Object(fields) = &descriptor else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                "Inspector editor descriptor was not an object.",
-            );
-        };
-        let id =
-            object_string_field(fields, "id").unwrap_or_else(|| "inspector-editor".to_string());
-        self.inspector_editor_registry.insert(id, descriptor);
+        self.register_inspector_editor(descriptor);
         command_response(
             EditorCommandResult::succeeded(
                 "Inspector editor registered.",
                 "inspector",
-                vec![crate::service::EditorRefreshHint::Inspector],
+                vec![crate::session::EditorRefreshHint::Inspector],
             ),
             None,
         )
@@ -37,7 +27,27 @@ impl EditorHost {
 
     pub(super) fn registered_inspector_editors_route(&self) -> EditorHostResponse {
         EditorHostResponse::success(Some(EditorHostValue::List(
-            self.inspector_editor_registry.values().cloned().collect(),
+            self.inspector_editors()
+                .into_iter()
+                .map(inspector_editor_descriptor_value)
+                .collect(),
         )))
     }
+}
+
+pub(super) fn inspector_editor_descriptor_value(
+    descriptor: InspectorEditorDescriptor,
+) -> EditorHostValue {
+    object([
+        ("id", descriptor.id.into()),
+        (
+            "componentType",
+            object([
+                ("stableId", descriptor.component_type.clone().into()),
+                ("displayName", descriptor.component_type.into()),
+            ]),
+        ),
+        ("displayName", descriptor.display_name.into()),
+        ("priority", EditorHostValue::I64(descriptor.priority)),
+    ])
 }

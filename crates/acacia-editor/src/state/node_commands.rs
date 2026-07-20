@@ -37,7 +37,7 @@ impl EditorState {
     /// node maps it onto `transform_2d`, and a general node has no transform of
     /// any kind -- passing a transform for a general node is a caller error
     /// ([`EditorStateError::GeneralNodeTransform`]). The shared structural guard
-    /// ([`Self::check_dimension_edge`]) validates the parent edge, so an illegal
+    /// (`Self::check_dimension_edge`) validates the parent edge, so an illegal
     /// placement (e.g. an explicit 3D child under a general parent) is a clean
     /// command error rather than a silently broken edge.
     pub fn create_node_with_options(

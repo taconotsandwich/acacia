@@ -13,7 +13,7 @@ use super::{EditorState, EditorStateError};
 
 impl EditorState {
     /// Commit an inline edit to a serialized C# script field. Mirrors
-    /// [`set_selected_node_component_field`]: it locates the script sub-table in
+    /// [`Self::set_selected_node_component_field`]: it locates the script sub-table in
     /// `node.scripts`, coerces `value` to match the existing field's TOML type,
     /// and records an undoable world command. Editing is type-preserving, so the
     /// new value never changes the field's base type (an integer stays an

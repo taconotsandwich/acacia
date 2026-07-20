@@ -4,14 +4,15 @@ use super::*;
 fn headless_node_instance_override_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("node_asset-project");
-    let mut host = EditorHost::new();
+    let mut host = EditorFixture::new();
     assert!(host
         .dispatch(
-            EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.CreateProject")
+            EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
                 .with_argument("path", project_dir.display().to_string().into()),
         )
         .is_success());
-    host.set_component_manifest(headless_component_manifest(&project_dir));
+    host.session
+        .set_component_manifest(headless_component_manifest(&project_dir));
 
     // Author a node_asset with a HeadlessEmitter (gain = 1.5) on its root.
     let node_asset_rel = "assets/node_assets/emitter.acacia";
@@ -19,9 +20,9 @@ fn headless_node_instance_override_workflow() {
     std::fs::create_dir_all(node_asset_path.parent().unwrap()).unwrap();
     std::fs::write(&node_asset_path, EMITTER_PREFAB_TOML).unwrap();
 
-    let root_id = host.service().snapshot().nodes[0].id.clone();
+    let root_id = host.session.snapshot().nodes[0].id.clone();
     let instantiated = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
+        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.Instantiate")
             .with_argument("nodeAssetPath", node_asset_rel.into())
             .with_argument("parent", root_id.into()),
     );
@@ -40,9 +41,9 @@ fn headless_node_instance_override_workflow() {
         ("stableId", "acacia.test.HeadlessEmitter".into()),
         ("displayName", "Headless Emitter".into()),
     ]);
-    let inspect = |host: &mut EditorHost| {
+    let inspect = |host: &mut EditorFixture| {
         host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
+            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")
                 .with_argument("node", instance_id.clone().into()),
         )
     };
@@ -57,7 +58,7 @@ fn headless_node_instance_override_workflow() {
 
     // Overriding gain records a delta and flips isOverridden.
     let edit = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
             .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type.clone())
             .with_argument("path", "gain".into())
@@ -77,7 +78,7 @@ fn headless_node_instance_override_workflow() {
 
     // Reverting clears the override.
     let reverted = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.RevertProperty")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.RevertProperty")
             .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),

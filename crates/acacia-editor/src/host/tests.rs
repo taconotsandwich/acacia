@@ -1,5 +1,7 @@
 use super::*;
-use crate::service::EditorCommandStatus;
+use crate::play::PlayModeBackend;
+use crate::recent::LauncherService;
+use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
 use acacia_api_desc::{
@@ -8,6 +10,9 @@ use acacia_api_desc::{
     ReferenceImplementer,
 };
 use acacia_api_manifest::DescriptorManifest;
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
     dynamic_toml_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,
@@ -18,6 +23,48 @@ use acacia_scripting_core::field_map::{
     SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, FIELD_TAG_REFERENCE_RID,
 };
 use std::path::Path;
+
+#[derive(Debug)]
+struct EditorFixture {
+    host: EditorHost,
+    session: EditorSession,
+}
+
+impl EditorFixture {
+    fn new() -> Self {
+        Self::with_session(EditorSession::new())
+    }
+
+    fn with_session(session: EditorSession) -> Self {
+        Self {
+            host: EditorHost::new(),
+            session,
+        }
+    }
+
+    fn with_parts(session: EditorSession, launcher: LauncherService) -> Self {
+        Self {
+            host: EditorHost::new(),
+            session: session.with_launcher(launcher),
+        }
+    }
+
+    fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
+        self.host.dispatch(&mut self.session, request)
+    }
+
+    fn dispatch_spec(
+        &mut self,
+        spec: &acacia_editor_protocol::routes::RouteSpec,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        self.host.dispatch_spec(&mut self.session, spec, request)
+    }
+
+    fn dispatch_json(&mut self, request: &str) -> String {
+        self.host.dispatch_json(&mut self.session, request)
+    }
+}
 
 #[path = "tests/descriptors.rs"]
 mod descriptors;
@@ -46,6 +93,7 @@ mod world_assets_ui;
 struct LogPlayBackend {
     step_logs: Vec<PlayLog>,
     active: bool,
+    stepped_frames: u32,
 }
 
 impl LogPlayBackend {
@@ -53,6 +101,7 @@ impl LogPlayBackend {
         Self {
             step_logs,
             active: false,
+            stepped_frames: 0,
         }
     }
 }
@@ -75,9 +124,10 @@ impl PlayModeBackend for LogPlayBackend {
         Ok(PlayStepResult::default())
     }
 
-    fn step(&mut self, _frames: u32) -> Result<PlayStepResult, crate::play::PlayError> {
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, crate::play::PlayError> {
+        self.stepped_frames += frames;
         Ok(PlayStepResult {
-            frame: 1,
+            frame: self.stepped_frames as u64,
             logs: self.step_logs.clone(),
         })
     }
@@ -154,7 +204,7 @@ fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::
     }
 }
 
-fn audio_listener_host() -> (EditorHost, String) {
+fn audio_listener_host() -> (EditorFixture, String) {
     let mut descriptor = ComponentDescriptor::new(
         DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
         "AudioListener",
@@ -205,7 +255,7 @@ fn audio_listener_host() -> (EditorHost, String) {
     state.set_component_manifest(manifest);
     state.set_nodes(vec![node]);
     (
-        EditorHost::with_service(EditorService::from_state(state)),
+        EditorFixture::with_session(EditorSession::from_state(state)),
         node_id,
     )
 }
@@ -235,13 +285,6 @@ fn object_field_value<'a>(value: &'a EditorHostValue, name: &str) -> &'a EditorH
         panic!("expected object value");
     };
     fields.get(name).expect("expected object field")
-}
-
-fn object_has_field(value: &EditorHostValue, name: &str) -> bool {
-    let EditorHostValue::Object(fields) = value else {
-        panic!("expected object value");
-    };
-    fields.contains_key(name)
 }
 
 fn f64_list<const N: usize>(values: [f64; N]) -> EditorHostValue {
@@ -291,10 +334,10 @@ fn u64_field(value: &EditorHostValue, name: &str) -> u64 {
 /// Create a top-level node of an explicit kind and return its id. Clears the
 /// default selection first so the create lands at top level rather than
 /// inheriting the 3D root's kind.
-fn create_top_level_node(host: &mut EditorHost, dimension: &str) -> String {
-    host.service_mut().select_nodes(&[]);
+fn create_top_level_node(host: &mut EditorFixture, dimension: &str) -> String {
+    host.session.select_nodes(&[]);
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([("dimension", dimension.to_string().into())]),
         ),
@@ -342,21 +385,21 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
 /// the asset's project-relative path, and the tempdir guard (which the caller
 /// must keep alive so the asset resolves off disk). Used by the instantiate
 /// determinism tests below.
-fn host_with_saved_node_asset() -> (EditorHost, String, tempfile::TempDir) {
+fn host_with_saved_node_asset() -> (EditorFixture, String, tempfile::TempDir) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     // A child node to capture as a reusable node asset.
-    let (_, child_id) = service.create_node_with_options(
+    let (_, child_id) = session.create_node_with_options(
         Some("Reusable"),
         crate::state::NewNodeParent::TopLevel,
         None,
         NodeDimension::D3,
     );
     let child_id = child_id.expect("child node created");
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
     let saved = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.NodeAssets.CreateNodeAsset")
+        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.CreateNodeAsset")
             .with_argument("node", child_id.into())
             .with_argument("name", "Reusable".into()),
     );
@@ -529,12 +572,12 @@ fn audio_listener_manifest() -> DescriptorManifest {
 }
 
 /// The shell installs the built-in manifest once, but `OpenProject` replaces
-/// the service wholesale. This proves the host re-applies the retained
-/// manifest to the freshly opened service: a node carrying `AudioListener`
+/// the session wholesale. This proves the host re-applies the retained
+/// manifest to the freshly opened session: a node carrying `AudioListener`
 /// must render as the typed "Audio Listener / Volume" group rather than
 /// degrading to raw rows.
 
-fn script_attach_host() -> (EditorHost, String) {
+fn script_attach_host() -> (EditorFixture, String) {
     let node_id = uuid::Uuid::new_v4().to_string();
     let node = Node::new(node_id.clone(), "Player");
     let mut state = EditorState::default();
@@ -551,7 +594,7 @@ fn script_attach_host() -> (EditorHost, String) {
         None,
     );
     (
-        EditorHost::with_service(EditorService::from_state(state)),
+        EditorFixture::with_session(EditorSession::from_state(state)),
         node_id,
     )
 }

@@ -5,7 +5,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     let (mut host, node_id) = script_attach_host();
 
     let available = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
             .with_argument("node", node_id.clone().into()),
     );
     let Some(EditorHostValue::List(scripts)) = available.value else {
@@ -17,13 +17,13 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     );
 
     let attach = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript")
             .with_argument("node", node_id.clone().into())
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
     assert!(attach.is_success(), "attach failed: {:?}", attach.error);
     assert!(host
-        .service()
+        .session
         .snapshot()
         .nodes
         .iter()
@@ -34,7 +34,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
 
     // The script no longer appears as attachable once attached.
     let available = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
             .with_argument("node", node_id.clone().into()),
     );
     let Some(EditorHostValue::List(scripts)) = available.value else {
@@ -43,13 +43,13 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     assert!(scripts.is_empty());
 
     let detach = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.DetachScript")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.DetachScript")
             .with_argument("node", node_id.clone().into())
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
     assert!(detach.is_success(), "detach failed: {:?}", detach.error);
     assert!(!host
-        .service()
+        .session
         .snapshot()
         .nodes
         .iter()
@@ -63,7 +63,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
 fn host_attach_script_requires_script_argument() {
     let (mut host, node_id) = script_attach_host();
     let response = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript")
             .with_argument("node", node_id.into()),
     );
     assert_eq!(
@@ -76,9 +76,9 @@ fn host_attach_script_requires_script_argument() {
 fn host_dispatches_serialized_json_requests() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
-    let request = serde_json::to_string(&EditorHostRequest::value(
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
+    let request = serde_json::to_string(&EditorHostRequest::new(
         "Acacia.Editor.EditorApplication.Session",
     ))
     .unwrap();
@@ -93,7 +93,7 @@ fn host_dispatches_serialized_json_requests() {
 
 #[test]
 fn host_serialized_dispatch_reports_bad_payloads() {
-    let mut host = EditorHost::new();
+    let mut host = EditorFixture::new();
 
     let response_json = host.dispatch_json("{");
     let response: EditorHostResponse = serde_json::from_str(&response_json).unwrap();
@@ -106,7 +106,7 @@ fn host_serialized_dispatch_reports_bad_payloads() {
 #[test]
 fn host_c_abi_dispatches_json_requests() {
     let host = acacia_editor_host_create();
-    let request = serde_json::to_string(&EditorHostRequest::value(
+    let request = serde_json::to_string(&EditorHostRequest::new(
         "Acacia.Editor.EditorApplication.PlayModeState",
     ))
     .unwrap();
@@ -122,4 +122,22 @@ fn host_c_abi_dispatches_json_requests() {
     let response: EditorHostResponse = serde_json::from_str(&response_json).unwrap();
 
     assert_eq!(response.value, Some("Edit".into()));
+}
+
+#[test]
+fn host_c_abi_rejects_and_frees_a_null_empty_request() {
+    let host = acacia_editor_host_create();
+    let response_json = unsafe {
+        let buffer = acacia_editor_host_dispatch_json(host, std::ptr::null(), 0);
+        let bytes = std::slice::from_raw_parts(buffer.ptr, buffer.len);
+        let response = std::str::from_utf8(bytes).unwrap().to_string();
+        acacia_editor_host_free_buffer(buffer);
+        acacia_editor_host_destroy(host);
+        response
+    };
+    let response = acacia_editor_protocol::decode_response(&response_json).unwrap();
+    assert_eq!(
+        response.error.unwrap().kind,
+        EditorHostErrorKind::InvalidArguments
+    );
 }

@@ -1,3 +1,8 @@
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    routes::WorldRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
 #[path = "world/inspector.rs"]
 mod inspector;
 #[path = "world/node_assets.rs"]
@@ -11,23 +16,23 @@ use crate::{
     host::{
         bool_arg, command_response, i32_arg, object_field, object_string_field,
         optional_string_arg, quat_arg, string_arg, vec3_arg, world_node_value_with_children,
-        EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
-    service::EditorCommandStatus,
+    session::EditorCommandStatus,
     state::{NewNodeParent, NodeDimension},
 };
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    host: &mut EditorSession,
+    route: WorldRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.World.Selection.Nodes" => Some(host.selection_nodes_route()),
-        "Acacia.Editor.World.Selection.Active" => Some(host.selection_active_route()),
-        "Acacia.Editor.World.Selection.Set" => Some(host.set_selection_route(request)),
-        "Acacia.Editor.World.Selection.Clear" => Some(host.clear_selection_route()),
-        "Acacia.Editor.World.WorldNodes.GetRootNodes" => {
-            let snapshot = host.service.snapshot();
+) -> EditorHostResponse {
+    match route {
+        WorldRoute::WorldSelectionNodes => host.selection_nodes_route(),
+        WorldRoute::WorldSelectionActive => host.selection_active_route(),
+        WorldRoute::WorldSelectionSet => host.set_selection_route(request),
+        WorldRoute::WorldSelectionClear => host.clear_selection_route(),
+        WorldRoute::WorldWorldNodesGetRootNodes => {
+            let snapshot = host.snapshot();
             let roots = snapshot
                 .nodes
                 .iter()
@@ -35,63 +40,43 @@ pub(in crate::host) fn dispatch(
                 .cloned()
                 .map(|node| world_node_value_with_children(&snapshot, node))
                 .collect::<Vec<_>>();
-            Some(EditorHostResponse::success(Some(EditorHostValue::List(
-                roots,
-            ))))
+            EditorHostResponse::success(Some(EditorHostValue::List(roots)))
         }
-        "Acacia.Editor.World.WorldNodes.GetChildren" => Some(host.world_children_route(request)),
-        "Acacia.Editor.World.WorldNodes.GetNode" => Some(host.world_node_route(request)),
-        "Acacia.Editor.World.WorldNodes.Rename" => Some(host.rename_world_node_route(request)),
-        "Acacia.Editor.World.WorldNodes.CreateNode" => Some(host.create_world_node_route(request)),
-        "Acacia.Editor.World.WorldNodes.Duplicate" => {
-            Some(host.world_node_command_route(request, WorldNodeCommand::Duplicate))
+        WorldRoute::WorldWorldNodesGetChildren => host.world_children_route(request),
+        WorldRoute::WorldWorldNodesGetNode => host.world_node_route(request),
+        WorldRoute::WorldWorldNodesRename => host.rename_world_node_route(request),
+        WorldRoute::WorldWorldNodesCreateNode => host.create_world_node_route(request),
+        WorldRoute::WorldWorldNodesDuplicate => {
+            host.world_node_command_route(request, WorldNodeCommand::Duplicate)
         }
-        "Acacia.Editor.World.WorldNodes.Delete" => {
-            Some(host.world_node_command_route(request, WorldNodeCommand::Delete))
+        WorldRoute::WorldWorldNodesDelete => {
+            host.world_node_command_route(request, WorldNodeCommand::Delete)
         }
-        "Acacia.Editor.World.WorldNodes.Reparent" => Some(host.reparent_node_route(request)),
-        "Acacia.Editor.World.WorldNodes.Reorder" => Some(host.reorder_node_route(request)),
-        "Acacia.Editor.World.WorldNodes.SetEnabled" => Some(host.set_node_active_route(request)),
-        "Acacia.Editor.World.WorldNodes.GetTransform2D" => {
-            Some(host.node_transform_2d_route(request))
-        }
-        "Acacia.Editor.World.WorldNodes.SetTransform2D" => {
-            Some(host.set_node_transform_2d_route(request))
-        }
-        "Acacia.Editor.World.WorldNodes.GetTransform3D" => {
-            Some(host.node_transform_3d_route(request))
-        }
-        "Acacia.Editor.World.WorldNodes.SetTransform3D" => {
-            Some(host.set_node_transform_3d_route(request))
-        }
-        "Acacia.Editor.World.WorldNodes.FindByName" => {
+        WorldRoute::WorldWorldNodesReparent => host.reparent_node_route(request),
+        WorldRoute::WorldWorldNodesReorder => host.reorder_node_route(request),
+        WorldRoute::WorldWorldNodesSetEnabled => host.set_node_active_route(request),
+        WorldRoute::WorldWorldNodesGetTransform2D => host.node_transform_2d_route(request),
+        WorldRoute::WorldWorldNodesSetTransform2D => host.set_node_transform_2d_route(request),
+        WorldRoute::WorldWorldNodesGetTransform3D => host.node_transform_3d_route(request),
+        WorldRoute::WorldWorldNodesSetTransform3D => host.set_node_transform_3d_route(request),
+        WorldRoute::WorldWorldNodesFindByName => {
             let name = match string_arg(request, "name") {
                 Ok(name) => name,
-                Err(response) => return Some(response),
+                Err(response) => return response,
             };
             let value = host
-                .service
                 .snapshot()
                 .nodes
                 .into_iter()
                 .find(|node| node.name == name)
                 .map(|node| node.id.into())
                 .unwrap_or(EditorHostValue::Null);
-            Some(EditorHostResponse::success(Some(value)))
+            EditorHostResponse::success(Some(value))
         }
-        "Acacia.Editor.World.NodeAssets.Instantiate" => {
-            Some(host.node_asset_instantiate_route(request))
-        }
-        "Acacia.Editor.World.NodeAssets.CreateNodeAsset" => {
-            Some(host.node_asset_create_route(request))
-        }
-        "Acacia.Editor.World.WorldInspector.SetComponentField" => {
-            Some(host.set_component_field_route(request))
-        }
-        "Acacia.Editor.World.WorldInspector.SetScriptField" => {
-            Some(host.set_script_field_route(request))
-        }
-        _ => None,
+        WorldRoute::WorldNodeAssetsInstantiate => host.node_asset_instantiate_route(request),
+        WorldRoute::WorldNodeAssetsCreateNodeAsset => host.node_asset_create_route(request),
+        WorldRoute::WorldWorldInspectorSetComponentField => host.set_component_field_route(request),
+        WorldRoute::WorldWorldInspectorSetScriptField => host.set_script_field_route(request),
     }
 }
 
@@ -101,7 +86,7 @@ enum WorldNodeCommand {
     Delete,
 }
 
-impl EditorHost {
+impl EditorSession {
     fn rename_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let node_id = match string_arg(request, "node") {
             Ok(node_id) => node_id,
@@ -111,8 +96,8 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        self.service.select_node(&node_id);
-        command_response(self.service.rename_selected_node(&name), None)
+        self.select_node(&node_id);
+        command_response(self.rename_selected_node(&name), None)
     }
 
     fn create_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -176,14 +161,13 @@ impl EditorHost {
         // creates at the top level of the open node file, never under the current
         // editor selection. Only a non-empty id nests the new node. (The in-process
         // GUI shell keeps its create-under-selection behavior by calling the
-        // service directly with `NewNodeParent::SelectionOrTopLevel`.)
+        // session directly with `NewNodeParent::SelectionOrTopLevel`.)
         let parent = match parent.as_deref() {
             Some(parent_id) if !parent_id.is_empty() => NewNodeParent::Under(parent_id),
             _ => NewNodeParent::TopLevel,
         };
         let (result, node_id) =
-            self.service
-                .create_node_with_options(name.as_deref(), parent, transform, dimension);
+            self.create_node_with_options(name.as_deref(), parent, transform, dimension);
         command_response(result, node_id.map(EditorHostValue::String))
     }
 
@@ -196,14 +180,14 @@ impl EditorHost {
             Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        self.service.select_node(&node_id);
+        self.select_node(&node_id);
         let result = match command {
-            WorldNodeCommand::Duplicate => self.service.duplicate_selected_node(),
-            WorldNodeCommand::Delete => self.service.delete_selected_node(),
+            WorldNodeCommand::Duplicate => self.duplicate_selected_node(),
+            WorldNodeCommand::Delete => self.delete_selected_node(),
         };
         let value = (matches!(command, WorldNodeCommand::Duplicate)
             && result.status != EditorCommandStatus::Failed)
-            .then(|| self.service.snapshot().selected_node_id)
+            .then(|| self.snapshot().selected_node_id)
             .filter(|id| !id.is_empty())
             .map(EditorHostValue::String);
         command_response(result, value)
@@ -216,8 +200,7 @@ impl EditorHost {
         };
         let new_parent_id = optional_string_arg(request, "newParent");
         command_response(
-            self.service
-                .reparent_node(&child_id, new_parent_id.as_deref()),
+            self.reparent_node(&child_id, new_parent_id.as_deref()),
             None,
         )
     }
@@ -231,7 +214,7 @@ impl EditorHost {
             Ok(sibling_index) => sibling_index,
             Err(response) => return response,
         };
-        command_response(self.service.reorder_node(&node_id, sibling_index), None)
+        command_response(self.reorder_node(&node_id, sibling_index), None)
     }
 
     fn world_children_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -239,7 +222,7 @@ impl EditorHost {
             Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         if !snapshot.nodes.iter().any(|node| node.id == node_id) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
@@ -261,7 +244,7 @@ impl EditorHost {
             Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let Some(node) = snapshot
             .nodes
             .iter()
@@ -285,6 +268,6 @@ impl EditorHost {
             Ok(enabled) => enabled,
             Err(response) => return response,
         };
-        command_response(self.service.set_node_active(&node_id, enabled), None)
+        command_response(self.set_node_active(&node_id, enabled), None)
     }
 }

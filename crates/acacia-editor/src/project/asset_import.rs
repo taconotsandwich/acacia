@@ -79,7 +79,7 @@ pub fn import_project_asset_with_options(
 /// ([`import_project_asset_with_options`]); the shell then folds the outcome
 /// back on the UI thread via [`apply_background_import_outcome`]. The caller
 /// holds the import lock around this so the registry cycle serializes against
-/// the service's manual imports.
+/// the session's manual imports.
 pub fn import_project_file_headless(
     project_dir: &Path,
     source_file: &Path,

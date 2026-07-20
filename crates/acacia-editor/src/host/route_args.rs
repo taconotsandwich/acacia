@@ -1,6 +1,8 @@
-use std::{collections::BTreeMap, path::PathBuf};
+use std::collections::BTreeMap;
 
-use super::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 
 #[cfg(any(
     feature = "editor-package-acacia-render",
@@ -143,33 +145,6 @@ pub(crate) fn write_engine_packages(
     std::fs::write(&manifest_path, document.to_string())
         .map_err(|err| format!("failed to write {}: {err}", manifest_path.display()))?;
     Ok(())
-}
-
-pub(crate) fn project_path_from_options(
-    request: &EditorHostRequest,
-) -> Result<String, EditorHostResponse> {
-    let Some(options) = request.arguments.get("options").and_then(object_field) else {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires string argument 'path' or object argument 'options'.",
-                request.api
-            ),
-        ));
-    };
-    let Some(name) = object_string_field(options, "name") else {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            format!("Route '{}' requires options.name.", request.api),
-        ));
-    };
-    let Some(location) = object_string_field(options, "location") else {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            format!("Route '{}' requires options.location.", request.api),
-        ));
-    };
-    Ok(PathBuf::from(location).join(name).display().to_string())
 }
 
 pub(crate) fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {

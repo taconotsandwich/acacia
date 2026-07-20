@@ -1,3 +1,9 @@
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    routes::PackagesRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostValue,
+};
+
 use std::path::PathBuf;
 
 use acacia_engine_packages::{
@@ -5,29 +11,22 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::ProjectManifest;
 
-use crate::host::{
-    list_string_arg, object, write_engine_packages, EditorHost, EditorHostErrorKind,
-    EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use crate::host::{list_string_arg, object, write_engine_packages};
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    host: &mut EditorSession,
+    route: PackagesRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Packages.EnginePackages.GetPackages" => {
-            Some(host.get_engine_packages_route())
-        }
-        "Acacia.Editor.Packages.EnginePackages.SetEnabled" => {
-            Some(host.set_engine_packages_route(request))
-        }
-        _ => None,
+) -> EditorHostResponse {
+    match route {
+        PackagesRoute::PackagesEnginePackagesGetPackages => host.get_engine_packages_route(),
+        PackagesRoute::PackagesEnginePackagesSetEnabled => host.set_engine_packages_route(request),
     }
 }
 
-impl EditorHost {
+impl EditorSession {
     fn get_engine_packages_route(&mut self) -> EditorHostResponse {
-        let project_root = PathBuf::from(self.service.project_path());
+        let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
             return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
         }
@@ -118,7 +117,7 @@ impl EditorHost {
                 );
             }
         };
-        let project_root = PathBuf::from(self.service.project_path());
+        let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
             return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
         }
@@ -134,7 +133,7 @@ impl EditorHost {
                 format!("Failed to write engine packages: {err}"),
             );
         }
-        if let Err(err) = self.refresh_component_manifest_for_project(&project_root) {
+        if let Err(err) = self.refresh_component_manifest() {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Failed to refresh component manifest: {err}"),

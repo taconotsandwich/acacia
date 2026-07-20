@@ -165,7 +165,7 @@ impl EditorState {
 
     /// Build a node_asset asset file with the selected instance's field overrides
     /// merged into the source asset. This is the prepare half of Apply: the
-    /// service writes the returned file, then calls
+    /// session writes the returned file, then calls
     /// [`Self::finish_apply_node_asset_overrides`] to update editor state.
     pub fn applied_node_asset_file_for_instance(
         &mut self,

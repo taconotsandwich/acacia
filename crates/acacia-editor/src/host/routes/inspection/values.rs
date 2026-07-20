@@ -5,11 +5,10 @@ use super::{
         property_value_for_field, property_value_to_edit_string, property_value_to_reference_type,
     },
 };
-use crate::host::{
-    command_response, request_number, string_arg, EditorHost, EditorHostErrorKind,
-    EditorHostRequest, EditorHostResponse,
-};
-impl EditorHost {
+use crate::host::{command_response, request_number, string_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+impl EditorSession {
     pub(super) fn inspector_get_value_route(
         &mut self,
         request: &EditorHostRequest,
@@ -26,8 +25,8 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
-        let Some(manifest) = self.service.component_manifest() else {
+        let snapshot = self.snapshot();
+        let Some(manifest) = self.component_manifest() else {
             return missing_component_manifest_response();
         };
         let Some(descriptor) = component_descriptor(manifest, &component) else {
@@ -63,10 +62,7 @@ impl EditorHost {
             );
         };
         if field.ty.contains_reference() {
-            return match self
-                .service
-                .component_reference_value(&entity, &descriptor.name, &path)
-            {
+            return match self.component_reference_value(&entity, &descriptor.name, &path) {
                 Ok(value) => EditorHostResponse::success(Some(property_reference_value(
                     value.reference_id,
                     value.concrete_type_id,
@@ -139,8 +135,7 @@ impl EditorHost {
         };
         // Edits target the request's `node` directly; no selection side effect.
         command_response(
-            self.service
-                .mutate_node_component_array(&entity, &component, &path, op),
+            self.mutate_node_component_array(&entity, &component, &path, op),
             None,
         )
     }
@@ -171,8 +166,8 @@ impl EditorHost {
             );
         };
         let (descriptor_name, root_ty) = {
-            let snapshot = self.service.snapshot();
-            let Some(manifest) = self.service.component_manifest() else {
+            let snapshot = self.snapshot();
+            let Some(manifest) = self.component_manifest() else {
                 return missing_component_manifest_response();
             };
             let Some(descriptor) = component_descriptor(manifest, &component) else {
@@ -182,7 +177,7 @@ impl EditorHost {
                 );
             };
             // `path` may be nested (`waypoints[2].speed`); validate the root field
-            // here and let the service resolve and check the remaining segments.
+            // here and let the session resolve and check the remaining segments.
             let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
             let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
                 return EditorHostResponse::error(
@@ -218,7 +213,7 @@ impl EditorHost {
                 }
             };
             return command_response(
-                self.service.set_node_component_reference_type(
+                self.set_node_component_reference_type(
                     &entity,
                     &descriptor_name,
                     &path,
@@ -233,10 +228,9 @@ impl EditorHost {
                 return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
             }
         };
-        self.service.select_node(&entity);
+        self.select_node(&entity);
         command_response(
-            self.service
-                .set_selected_node_component_field(&descriptor_name, &path, &edit_value),
+            self.set_selected_node_component_field(&descriptor_name, &path, &edit_value),
             None,
         )
     }
@@ -253,10 +247,7 @@ impl EditorHost {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(
-            self.service.reset_component_on_node(&entity, &component),
-            None,
-        )
+        command_response(self.reset_component_on_node(&entity, &component), None)
     }
 
     pub(super) fn inspector_revert_property_route(
@@ -276,8 +267,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .revert_instance_property(&entity, &component, &path),
+            self.revert_instance_property(&entity, &component, &path),
             None,
         )
     }
@@ -290,6 +280,6 @@ impl EditorHost {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        command_response(self.service.revert_all_instance_overrides(&entity), None)
+        command_response(self.revert_all_instance_overrides(&entity), None)
     }
 }

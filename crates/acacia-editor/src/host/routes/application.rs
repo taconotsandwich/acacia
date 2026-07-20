@@ -1,114 +1,65 @@
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    routes::ApplicationRoute, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
 #[path = "application/play.rs"]
 mod play_routes;
 
 use crate::{
-    host::{
-        command_response, session_value, EditorHost, EditorHostErrorKind, EditorHostRequest,
-        EditorHostResponse, EditorHostValue,
-    },
-    service::{EditorCommandResult, EditorRefreshHint},
+    host::{command_response, session_value},
+    session::EditorCommandResult,
 };
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    session: &mut EditorSession,
+    route: ApplicationRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.EditorApplication.Session" => Some(EditorHostResponse::success(Some(
-            session_value(&host.service.snapshot(), &host.play_mode_state),
-        ))),
-        "Acacia.Editor.EditorApplication.PlayModeState" => Some(EditorHostResponse::success(Some(
-            host.play_mode_state.clone().into(),
-        ))),
-        "Acacia.Editor.EditorApplication.EnterPlayMode" => {
-            if host.console_clear_on_play {
-                let _ = host.service.clear_console();
-            }
-            Some(if host.play_backend.is_some() {
-                host.enter_play_with_backend()
-            } else {
-                host.play_mode_state = "Playing".to_string();
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Entered play mode.",
-                        "editor",
-                        vec![EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
-            })
+) -> EditorHostResponse {
+    match route {
+        ApplicationRoute::EditorApplicationSession => {
+            EditorHostResponse::success(Some(session_value(
+                &session.snapshot(),
+                session.play_session_state().editor_mode_name(),
+            )))
         }
-        "Acacia.Editor.EditorApplication.PausePlayMode" => {
-            host.play_mode_state = "Paused".to_string();
-            Some(command_response(
-                EditorCommandResult::succeeded(
-                    "Paused play mode.",
-                    "editor",
-                    vec![EditorRefreshHint::Project],
-                ),
-                None,
-            ))
-        }
-        "Acacia.Editor.EditorApplication.StepFrame" => Some(if host.play_backend.is_some() {
+        ApplicationRoute::EditorApplicationPlayModeState => EditorHostResponse::success(Some(
+            session
+                .play_session_state()
+                .editor_mode_name()
+                .to_string()
+                .into(),
+        )),
+        ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session),
+        ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
+        ApplicationRoute::EditorApplicationStepFrame => {
             let frames = request
                 .arguments
                 .get("frames")
                 .and_then(EditorHostValue::as_u64)
                 .unwrap_or(1)
                 .max(1) as u32;
-            host.step_play_with_backend(frames)
-        } else {
-            if host.play_mode_state == "Edit" {
-                host.play_mode_state = "Paused".to_string();
-            }
-            command_response(
-                EditorCommandResult::succeeded(
-                    "Stepped one editor frame.",
-                    "editor",
-                    vec![EditorRefreshHint::Project],
-                ),
-                None,
-            )
-        }),
-        "Acacia.Editor.EditorApplication.ExitPlayMode" => {
-            let exit_err = host
-                .play_backend
-                .as_mut()
-                .and_then(|backend| backend.exit().err());
-            Some(if let Some(err) = exit_err {
-                EditorHostResponse::error(
-                    EditorHostErrorKind::State,
-                    format!("Exit play failed: {err}"),
-                )
-            } else {
-                host.play_mode_state = "Edit".to_string();
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Exited play mode.",
-                        "editor",
-                        vec![EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
-            })
+            play_routes::step(session, frames)
         }
-        "Acacia.Editor.EditorApplication.PlayStateSnapshot" => Some(host.play_state_snapshot()),
-        "Acacia.Editor.EditorApplication.SendCommand" => {
-            Some(host.send_command_to_backend(request))
+        ApplicationRoute::EditorApplicationExitPlayMode => play_routes::exit(session),
+        ApplicationRoute::EditorApplicationPlayStateSnapshot => play_routes::snapshot(session),
+        ApplicationRoute::EditorApplicationSendCommand => {
+            play_routes::send_command(session, request)
         }
-        "Acacia.Editor.EditorApplication.SendInput" => Some(host.send_input_to_backend(request)),
-        "Acacia.Editor.EditorApplication.SendPointer" => {
-            Some(host.send_pointer_to_backend(request))
+        ApplicationRoute::EditorApplicationSendInput => play_routes::send_input(session, request),
+        ApplicationRoute::EditorApplicationSendPointer => {
+            play_routes::send_pointer(session, request)
         }
-        "Acacia.Editor.EditorApplication.RenderFrame" => Some(host.render_frame_route(request)),
-        "Acacia.Editor.EditorApplication.SaveCurrentWorld"
-        | "Acacia.Editor.EditorApplication.SaveAll" => {
-            Some(command_response(host.service.save_world(), None))
+        ApplicationRoute::EditorApplicationRenderFrame => {
+            play_routes::render_frame(session, request)
         }
-        "Acacia.Editor.EditorApplication.RepaintAll" => Some(command_response(
+        ApplicationRoute::EditorApplicationSaveCurrentWorld
+        | ApplicationRoute::EditorApplicationSaveAll => {
+            command_response(session.save_world(), None)
+        }
+        ApplicationRoute::EditorApplicationRepaintAll => command_response(
             EditorCommandResult::no_op("Repaint requested.", "editor", Vec::new()),
             None,
-        )),
-        _ => None,
+        ),
     }
 }

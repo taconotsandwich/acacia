@@ -1,86 +1,89 @@
-use super::values::response_json;
-use super::{
-    routes, EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-    EDITOR_PROTOCOL_V1, EDITOR_ROUTE_SCHEMA_V1,
-};
+use acacia_editor_protocol::routes::{route_spec, validate_argument_shape, HostRoute, RouteSpec};
+
+use crate::session::EditorSession;
+
+use super::{routes, EditorHost};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorHost {
-    pub fn supported_routes() -> &'static [&'static str] {
-        routes::descriptors::SUPPORTED_ROUTES
+    pub fn dispatch(
+        &self,
+        session: &mut EditorSession,
+        request: EditorHostRequest,
+    ) -> EditorHostResponse {
+        let Some(spec) = route_spec(&request.api) else {
+            return Self::missing_route(&request.api);
+        };
+        self.dispatch_spec(session, spec, &request)
     }
 
-    pub fn protocol_version() -> u64 {
-        EDITOR_PROTOCOL_V1
+    pub fn dispatch_spec(
+        &self,
+        session: &mut EditorSession,
+        spec: &RouteSpec,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let route = match self.validate_request_spec(spec, request) {
+            Ok(route) => route,
+            Err(response) => return response,
+        };
+        routes::dispatch(session, route, request)
     }
 
-    pub fn route_schema_version() -> u64 {
-        EDITOR_ROUTE_SCHEMA_V1
-    }
-
-    pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
-        if request.protocol_version != EDITOR_PROTOCOL_V1 {
-            return EditorHostResponse::error(
+    /// Validate a registry-backed host request before a composition root
+    /// intercepts its execution to apply visible process or presentation
+    /// effects. Every host surface therefore enforces the same API identity,
+    /// argument shape, and host-binding checks.
+    pub fn validate_request_spec(
+        &self,
+        spec: &RouteSpec,
+        request: &EditorHostRequest,
+    ) -> Result<HostRoute, EditorHostResponse> {
+        if request.api != spec.api {
+            return Err(EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 format!(
-                    "Editor protocol version {} is unsupported; expected v1.",
-                    request.protocol_version
+                    "Request API '{}' does not match registry spec '{}'.",
+                    request.api, spec.api
                 ),
-            );
+            ));
         }
-        if let Some(response) = routes::headless::dispatch(self, &request) {
-            return response;
+        if let Err(message) = validate_argument_shape(spec, &request.arguments) {
+            return Err(EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                message,
+            ));
         }
-        if let Some(response) = routes::application::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::authoring::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::build::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::packages::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::world_document::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::launcher::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::assets::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::undo::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::world::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::inspection::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::diagnostics::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::jobs::dispatch(self, &request) {
-            return response;
-        }
-
-        EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            format!("The editor host has no route for '{}'.", request.api),
-        )
+        let Some(route) = spec.binding.host() else {
+            return Err(Self::missing_route(&request.api));
+        };
+        Ok(route)
     }
 
-    pub fn dispatch_json(&mut self, request_json: &str) -> String {
-        let response = match serde_json::from_str::<EditorHostRequest>(request_json) {
-            Ok(request) => self.dispatch(request),
+    pub(crate) fn dispatch_json_response(
+        &self,
+        session: &mut EditorSession,
+        request_json: &str,
+    ) -> EditorHostResponse {
+        match acacia_editor_protocol::decode_request(request_json) {
+            Ok(request) => self.dispatch(session, request),
             Err(err) => EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 format!("Invalid editor host request JSON: {err}"),
             ),
-        };
-        response_json(response)
+        }
+    }
+
+    pub fn dispatch_json(&self, session: &mut EditorSession, request_json: &str) -> String {
+        acacia_editor_protocol::encode_response_or_fallback(
+            &self.dispatch_json_response(session, request_json),
+        )
+    }
+
+    pub fn missing_route(api: &str) -> EditorHostResponse {
+        EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            format!("The editor host has no route for '{api}'."),
+        )
     }
 }

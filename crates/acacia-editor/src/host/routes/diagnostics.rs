@@ -1,72 +1,78 @@
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    routes::DiagnosticsRoute, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
 use crate::{
     host::{
         bool_arg, command_response, console_command_result_value, console_command_value,
         console_entry_value, console_level_rank, object_bool_field, object_field,
-        object_string_field, string_arg, EditorHost, EditorHostRequest, EditorHostResponse,
-        EditorHostValue,
+        object_string_field, string_arg,
     },
-    service::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint},
+    session::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint},
     state::console_entries_with_diagnostics,
 };
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    host: &mut EditorSession,
+    route: DiagnosticsRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" => {
-            Some(host.console_entries_route(request))
+) -> EditorHostResponse {
+    match route {
+        DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => host.console_entries_route(request),
+        DiagnosticsRoute::DiagnosticsEditorConsoleClear => {
+            command_response(host.clear_console(), None)
         }
-        "Acacia.Editor.Diagnostics.EditorConsole.Clear" => {
-            Some(command_response(host.service.clear_console(), None))
-        }
-        "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled" => {
-            host.console_error_pause_enabled = match bool_arg(request, "enabled") {
+        DiagnosticsRoute::DiagnosticsEditorConsoleSetErrorPauseEnabled => {
+            let enabled = match bool_arg(request, "enabled") {
                 Ok(value) => value,
-                Err(response) => return Some(response),
+                Err(response) => return response,
             };
-            Some(command_response(
+            host.set_console_error_pause_enabled(enabled);
+            command_response(
                 EditorCommandResult::succeeded(
                     "Console error-pause state updated.",
                     "console",
                     vec![EditorRefreshHint::Console],
                 ),
                 None,
-            ))
+            )
         }
-        "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled" => {
-            host.console_collapse_enabled = match bool_arg(request, "enabled") {
+        DiagnosticsRoute::DiagnosticsEditorConsoleSetCollapseEnabled => {
+            let enabled = match bool_arg(request, "enabled") {
                 Ok(value) => value,
-                Err(response) => return Some(response),
+                Err(response) => return response,
             };
-            Some(command_response(
+            host.set_console_collapse_enabled(enabled);
+            command_response(
                 EditorCommandResult::succeeded(
                     "Console collapse state updated.",
                     "console",
                     vec![EditorRefreshHint::Console],
                 ),
                 None,
-            ))
+            )
         }
-        "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay" => {
-            host.console_clear_on_play = match bool_arg(request, "enabled") {
+        DiagnosticsRoute::DiagnosticsEditorConsoleSetClearOnPlay => {
+            let enabled = match bool_arg(request, "enabled") {
                 Ok(value) => value,
-                Err(response) => return Some(response),
+                Err(response) => return response,
             };
-            Some(command_response(
+            host.set_console_clear_on_play(enabled);
+            command_response(
                 EditorCommandResult::succeeded(
                     "Console clear-on-play state updated.",
                     "console",
                     vec![EditorRefreshHint::Console],
                 ),
                 None,
-            ))
+            )
         }
-        "Acacia.Editor.Diagnostics.EditorConsole.Execute" => {
-            Some(host.execute_console_command_route(request))
+        DiagnosticsRoute::DiagnosticsEditorConsoleExecute => {
+            host.execute_console_command_route(request)
         }
-        "Acacia.Editor.Diagnostics.EditorConsole.GetCommands" => Some(EditorHostResponse::success(
-            Some(EditorHostValue::List(vec![
+        DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => {
+            EditorHostResponse::success(Some(EditorHostValue::List(vec![
                 console_command_value(
                     "help",
                     "Help",
@@ -74,13 +80,12 @@ pub(in crate::host) fn dispatch(
                     "help",
                 ),
                 console_command_value("clear", "Clear", "Clear editor console entries.", "clear"),
-            ])),
-        )),
-        _ => None,
+            ])))
+        }
     }
 }
 
-impl EditorHost {
+impl EditorSession {
     fn console_entries_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let filter = request.arguments.get("filter").and_then(object_field);
         let minimum_level = filter
@@ -96,7 +101,7 @@ impl EditorHost {
         let include_collapsed = filter
             .and_then(|fields| object_bool_field(fields, "includeCollapsed"))
             .unwrap_or(false);
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let mut seen = std::collections::HashSet::<(&'static str, String, String)>::new();
         let entries = console_entries_with_diagnostics(&snapshot)
             .into_iter()
@@ -117,7 +122,7 @@ impl EditorHost {
                     .is_none_or(|category| &entry.source == category)
             })
             .filter(|entry| {
-                !self.console_collapse_enabled
+                !self.console_collapse_enabled()
                     || include_collapsed
                     || seen.insert((
                         entry.level.label(),
@@ -142,7 +147,7 @@ impl EditorHost {
                 "No console command was provided.",
             ))),
             "clear" => {
-                let result = self.service.clear_console();
+                let result = self.clear_console();
                 if result.status == EditorCommandStatus::Failed {
                     command_response(result, None)
                 } else {

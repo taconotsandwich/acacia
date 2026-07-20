@@ -91,10 +91,10 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     state.set_component_manifest(manifest);
     state.set_reference_editor_metadata(host_reference_metadata(implementer_name, implementer_id));
     state.set_nodes(vec![node]);
-    let mut host = EditorHost::with_service(EditorService::from_state(state));
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let schemas = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
             .with_argument("node", node_id.clone().into()),
     );
     let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
@@ -128,7 +128,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         ("displayName", "Owner".into()),
     ]);
     let value = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into()),
@@ -143,7 +143,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(string_field(&value, "typeName"), "Game.ITarget");
 
     let ambiguous = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -162,7 +162,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert!(error.message.contains("referenceId is a RID"));
 
     let invalid_type = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -179,10 +179,10 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         .expect("a contract-external type ID must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("is not an implementer"));
-    assert!(host.service().snapshot().nodes[0].refs.is_empty());
+    assert!(host.session.snapshot().nodes[0].refs.is_empty());
 
     let created = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -195,7 +195,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             ),
     );
     assert!(created.is_success(), "{:?}", created.error);
-    let snapshot = host.service().snapshot();
+    let snapshot = host.session.snapshot();
     let node = snapshot
         .nodes
         .iter()
@@ -211,7 +211,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(entry.dynamic()["Label"], [2, 0, 0, 0, 7, 8]);
 
     let value = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into()),
@@ -225,7 +225,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         ("aggregate_targets[0].Holder.Target", 3_u64),
     ] {
         let edited = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
                 .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", owner_ref.clone())
                 .with_argument("path", path.into())
@@ -239,7 +239,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         );
         assert!(edited.is_success(), "{path}: {:?}", edited.error);
         let value = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
                 .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", owner_ref.clone())
                 .with_argument("path", path.into()),
@@ -250,13 +250,13 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         assert_eq!(u64_field(&value, "concreteTypeId"), implementer_id);
     }
     assert_eq!(
-        host.service().snapshot().nodes[0].components["Owner"]["aggregate_targets"][0]["Weight"]
+        host.session.snapshot().nodes[0].components["Owner"]["aggregate_targets"][0]["Weight"]
             .as_integer(),
         Some(9)
     );
 
     let cleared = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
             .with_argument("node", node_id.into())
             .with_argument("componentType", owner_ref)
             .with_argument("path", "target".into())
@@ -269,7 +269,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             ),
     );
     assert!(cleared.is_success(), "{:?}", cleared.error);
-    let node = &host.service().snapshot().nodes[0];
+    let node = &host.session.snapshot().nodes[0];
     assert_eq!(
         node.components["Owner"].as_table().unwrap()["target"].as_integer(),
         Some(0)

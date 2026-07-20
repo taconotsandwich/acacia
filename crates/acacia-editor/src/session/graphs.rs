@@ -1,0 +1,48 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use acacia_api_desc::DescriptorKey;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_graph::GraphPort;
+use acacia_graph::{
+    descriptor, CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint,
+    GraphNode, GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity,
+    PortDirection, PortId,
+};
+
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
+};
+use crate::graph_authoring::{
+    GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
+    GraphEnumOption, GraphImportState, GraphNodeCreateOption,
+};
+use crate::state::AssetLifecycleState;
+use crate::EditorHistoryReplay;
+
+#[path = "graphs/connections.rs"]
+mod connections;
+#[path = "graphs/editing.rs"]
+mod editing;
+#[path = "graphs/lifecycle.rs"]
+mod lifecycle;
+#[path = "graphs/nodes.rs"]
+mod nodes;
+#[path = "graphs/view.rs"]
+mod view;
+
+const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
+    EditorRefreshHint::Assets,
+    EditorRefreshHint::Inspector,
+    EditorRefreshHint::Console,
+    EditorRefreshHint::History,
+];
+
+#[derive(Debug, Default)]
+pub(super) struct GraphDomain {
+    session: Option<GraphEditorSession>,
+    clipboard: Option<acacia_graph::GraphFragment>,
+}
+
+#[cfg(test)]
+#[path = "graphs/tests.rs"]
+mod tests;

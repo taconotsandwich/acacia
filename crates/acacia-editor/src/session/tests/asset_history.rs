@@ -1,0 +1,279 @@
+use super::*;
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[test]
+fn asset_journal_matches_transaction_id_not_duplicate_label() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let css_file = project_dir.join("assets/ui/theme.css");
+    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
+    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
+    service.refresh_assets();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/ui/theme.css")
+        .unwrap()
+        .id
+        .clone();
+
+    let first = project::edit_css_stylesheet_field_journaled(
+        &mut service.workspace.state,
+        &asset_id,
+        "decl:0:0",
+        "#aaa",
+    )
+    .unwrap();
+    let second = project::edit_css_stylesheet_field_journaled(
+        &mut service.workspace.state,
+        &asset_id,
+        "decl:0:0",
+        "#bbb",
+    )
+    .unwrap();
+    assert_eq!(first.label, second.label);
+    assert_ne!(first.transaction_id, second.transaction_id);
+    assert_eq!(
+        service.workspace.state.next_undo_transaction_id(),
+        Some(second.transaction_id)
+    );
+
+    // Simulate a missing latest filesystem entry. Label matching would replay
+    // `first` here because the labels are identical; id matching must refuse it.
+    let mut history = super::super::workspace::OperationHistory::default();
+    history.record_asset(first);
+    assert!(history
+        .undo_if_matches(Some(second.transaction_id))
+        .unwrap()
+        .is_empty());
+    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[test]
+fn asset_undo_returns_replay_metadata_for_document_reload() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let css_file = project_dir.join("assets/ui/theme.css");
+    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
+    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
+    service.refresh_assets();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/ui/theme.css")
+        .unwrap()
+        .id
+        .clone();
+
+    let edited = service.set_css_stylesheet_field(&asset_id, "decl:0:0", "#aaa");
+    assert_eq!(edited.status, EditorCommandStatus::Succeeded);
+
+    let undone = service.undo();
+    let replay = undone.history_replay.unwrap();
+    assert_eq!(
+        replay.label,
+        format!("Edit CSS stylesheet {asset_id}.decl:0:0")
+    );
+    assert_eq!(replay.affected_asset_ids, vec![asset_id.parse().unwrap()]);
+    assert!(replay.affected_paths.contains(&css_file));
+    assert!(std::fs::read_to_string(&css_file)
+        .unwrap()
+        .contains("white"));
+
+    let redone = service.redo();
+    let redo_replay = redone.history_replay.unwrap();
+    assert_eq!(redo_replay.transaction_id, replay.transaction_id);
+    assert_eq!(redo_replay.affected_asset_ids, replay.affected_asset_ids);
+    assert_eq!(redo_replay.affected_paths, replay.affected_paths);
+    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#aaa"));
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn session_undo_redo_timeline_track_and_clip_edits() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let (created, path) = session.create_timeline("Shot", 8.0);
+    assert_eq!(created.status, EditorCommandStatus::Succeeded);
+    let path = path.unwrap();
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id
+        .clone();
+    let source = project_dir.join(&path);
+
+    // Count tracks and clips straight from the source file, so the assertions
+    // exercise the journaled filesystem undo without depending on the asset
+    // selection (re-selecting would push its own undo command).
+    let counts = |src: &std::path::Path| -> (usize, usize) {
+        let table = std::fs::read_to_string(src)
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap();
+        let tracks = table.get("tracks").and_then(toml::Value::as_array);
+        let track_count = tracks.map_or(0, Vec::len);
+        let clip_count = tracks.map_or(0, |tracks| {
+            tracks
+                .iter()
+                .filter_map(toml::Value::as_table)
+                .map(|track| {
+                    track
+                        .get("clips")
+                        .and_then(toml::Value::as_array)
+                        .map_or(0, Vec::len)
+                })
+                .sum()
+        });
+        (track_count, clip_count)
+    };
+
+    let added_track = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
+    assert_eq!(added_track.status, EditorCommandStatus::Succeeded);
+    assert!(added_track
+        .refresh_hints
+        .contains(&EditorRefreshHint::History));
+    assert_eq!(counts(&source), (1, 0));
+    let track_id = {
+        let table = std::fs::read_to_string(&source)
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap();
+        table["tracks"].as_array().unwrap()[0].as_table().unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let added_clip = session.timeline_add_clip(&asset_id, &track_id, 1.0, 2.0);
+    assert_eq!(added_clip.status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 1));
+
+    // Undo unwinds the clip, then the track, through the asset journal in
+    // lockstep with the engine command history.
+    assert_eq!(session.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 0));
+    assert_eq!(session.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (0, 0));
+
+    // Redo re-applies the track, then the clip.
+    assert_eq!(session.redo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 0));
+    assert_eq!(session.redo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(counts(&source), (1, 1));
+}
+
+#[test]
+fn session_noop_asset_move_does_not_block_previous_undo() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/player.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "player").unwrap();
+    session.register_asset("assets/custom/player.txt");
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    let renamed = session.rename_asset(&asset_id, "hero.txt");
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded);
+    let moved = session.move_asset(&asset_id, "assets/custom/hero.txt");
+    assert_eq!(moved.status, EditorCommandStatus::NoOp);
+
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    assert!(project_dir.join("assets/custom/player.txt").exists());
+    assert!(!project_dir.join("assets/custom/hero.txt").exists());
+    assert!(session
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/player.txt"));
+}
+
+#[test]
+fn session_undo_redo_restores_deleted_asset_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/delete-me.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "delete-me").unwrap();
+    session.register_asset("assets/custom/delete-me.txt");
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/delete-me.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    let deleted = session.delete_asset(&asset_id);
+    assert_eq!(deleted.status, EditorCommandStatus::Succeeded);
+    assert!(!asset_path.exists());
+    assert!(!session
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "delete-me");
+    assert!(session
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+
+    let redone = session.redo();
+    assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+    assert!(!asset_path.exists());
+}
+
+#[test]
+fn session_asset_undo_conflicts_leave_state_unchanged() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let asset_path = project_dir.join("assets/custom/conflict.txt");
+    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&asset_path, "original").unwrap();
+    session.register_asset("assets/custom/conflict.txt");
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/conflict.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    session.delete_asset(&asset_id);
+    std::fs::write(&asset_path, "conflict").unwrap();
+    let undone = session.undo();
+
+    assert_eq!(undone.status, EditorCommandStatus::Failed);
+    assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "conflict");
+    assert!(!session
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/conflict.txt"));
+}

@@ -128,7 +128,8 @@ pub struct BuildScriptsParams {
 }
 
 /// What a successful blocking build produced, to be applied back into
-/// [`EditorState`] on the UI thread by [`EditorService::apply_script_build_result`].
+/// [`EditorState`] on the UI thread by
+/// [`EditorSession::apply_script_build_result`](crate::session::EditorSession::apply_script_build_result).
 /// Carries the data the old in-line body wrote to state — the console message,
 /// the discovered script behaviors, and the output directory (for callers that
 /// want it as a value) — so applying it is pure state mutation with no I/O.
@@ -174,7 +175,8 @@ pub fn prepare_build_scripts_params(
 /// `dotnet build`, extract shipped metadata, and load the resulting behavior
 /// manifest. Takes no `EditorState`, so it is safe to call on a background
 /// thread; the success data is returned as a [`BuildOutcome`] for the UI thread
-/// to apply via [`EditorService::apply_script_build_result`].
+/// to apply via
+/// [`EditorSession::apply_script_build_result`](crate::session::EditorSession::apply_script_build_result).
 ///
 /// `cancel` lets the UI abort the build: it is checked between stages and used
 /// to kill the live `dotnet` process (see [`BuildCancelHandle`]). A cancelled
@@ -302,7 +304,7 @@ pub fn run_build_scripts_blocking(
 /// and apply the result back into `state`. Reimplemented on top of the split
 /// prepare/run/apply trio so the synchronous host route and the background job
 /// share one code path with identical behavior. The state writes here mirror
-/// [`EditorService::apply_script_build_result`].
+/// [`EditorSession::apply_script_build_result`](crate::session::EditorSession::apply_script_build_result).
 pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
     let params = prepare_build_scripts_params(state.project_path())?;
     // The synchronous host route is not user-cancellable; hand it a fresh,

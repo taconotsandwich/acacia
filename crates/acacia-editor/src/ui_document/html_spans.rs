@@ -1,6 +1,6 @@
 //! Surgical HTML span scanner and splice engine for UI documents.
 //!
-//! This is the HTML sibling of [`super::style::css_spans`]. It locates byte
+//! This is the HTML sibling of `super::style::css_spans`. It locates byte
 //! ranges in the *original* markup for a given `data-acacia-id` and edits the
 //! file with targeted [`String::replace_range`] splices, never a full-file
 //! regenerate. Everything outside a touched span — doctype, comments, inline

@@ -1,10 +1,11 @@
 use crate::{
-    host::{object, EditorHostValue},
+    host::object,
     state::{
         console_entries_with_diagnostics, AssetEntry, ConsoleEntry, EditorDiagnostic,
         EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, Node,
     },
 };
+use acacia_editor_protocol::EditorHostValue;
 
 pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
     object([

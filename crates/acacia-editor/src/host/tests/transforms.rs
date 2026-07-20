@@ -4,12 +4,12 @@ use super::*;
 fn host_get_transform_2d_node_returns_planar_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_id = create_top_level_node(&mut host, "2d");
 
     let set = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
             .with_argument(
                 "transform",
@@ -19,7 +19,7 @@ fn host_get_transform_2d_node_returns_planar_values() {
     assert!(set.is_success(), "set 2D transform: {set:?}");
 
     let got = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
             .with_argument("node", node_id.into()),
     );
     let value = got.value.expect("2D node has a transform");
@@ -34,12 +34,12 @@ fn host_get_transform_2d_node_returns_planar_values() {
 fn host_get_transform_2d_general_node_errors() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_id = create_top_level_node(&mut host, "general");
 
     let got = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
             .with_argument("node", node_id.into()),
     );
     let error = got.error.expect("general node has no transform");
@@ -59,12 +59,12 @@ fn host_get_transform_2d_general_node_errors() {
 fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_id = create_top_level_node(&mut host, "2d");
 
     let set = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
             .with_argument(
                 "transform",
@@ -74,7 +74,7 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
     assert!(set.is_success(), "set 2D transform: {set:?}");
 
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -90,12 +90,10 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
     assert!(saved.transform_3d.is_none());
 
     // The edit is undoable through the shared EditorCommand::World path.
-    let undo = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undo.is_success(), "undo 2D transform: {undo:?}");
     let reverted = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -111,12 +109,12 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
 fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_id = create_top_level_node(&mut host, "general");
 
     let set = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
             .with_argument(
                 "transform",
@@ -135,7 +133,7 @@ fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
 
     // Nothing was written: the node still carries neither transform table.
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -153,8 +151,8 @@ fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
 fn host_set_then_get_transform_3d_round_trips() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_id = create_top_level_node(&mut host, "3d");
 
     let half = std::f64::consts::FRAC_PI_6;
@@ -162,7 +160,7 @@ fn host_set_then_get_transform_3d_round_trips() {
     let rotation = [0.0, 0.0, half.sin(), half.cos()];
     let scale = [4.0, 0.5, 2.0];
     let set = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform3D")
             .with_argument("node", node_id.clone().into())
             .with_argument(
                 "transform",
@@ -172,7 +170,7 @@ fn host_set_then_get_transform_3d_round_trips() {
     assert!(set.is_success(), "set 3D transform: {set:?}");
 
     let got = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
             .with_argument("node", node_id.into()),
     );
     let value = got.value.expect("3D node has a transform");
@@ -193,13 +191,13 @@ fn host_set_then_get_transform_3d_round_trips() {
 fn host_transform_routes_reject_wrong_dimension() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let node_2d = create_top_level_node(&mut host, "2d");
     let node_3d = create_top_level_node(&mut host, "3d");
 
     let get_3d_on_2d = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
             .with_argument("node", node_2d.clone().into()),
     );
     assert_eq!(
@@ -208,7 +206,7 @@ fn host_transform_routes_reject_wrong_dimension() {
     );
 
     let set_2d_on_3d = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_3d.into())
             .with_argument(
                 "transform",
@@ -221,7 +219,7 @@ fn host_transform_routes_reject_wrong_dimension() {
     );
 
     let old_route = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform")
             .with_argument("node", node_2d.into()),
     );
     assert_eq!(
@@ -237,13 +235,13 @@ fn host_transform_routes_reject_wrong_dimension() {
 fn host_create_node_dimension_3d_under_general_parent_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    service.select_nodes(&[]);
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.select_nodes(&[]);
+    let mut host = EditorFixture::with_session(session);
 
     // Create a top-level general parent first.
     let parent_response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([("dimension", "general".to_string().into())]),
         ),
@@ -251,7 +249,7 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("parent", parent_id.clone().into()),
@@ -264,7 +262,7 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
     assert_eq!(error.kind, EditorHostErrorKind::State);
     // No node was attached under the general parent.
     assert!(!host
-        .service()
+        .session
         .snapshot()
         .nodes
         .iter()
@@ -277,11 +275,11 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
 fn host_create_node_unknown_dimension_is_invalid_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([("dimension", "invalid".to_string().into())]),
         ),
@@ -300,12 +298,12 @@ fn host_create_node_unknown_dimension_is_invalid_argument() {
 fn host_create_node_absent_dimension_is_invalid_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    service.select_nodes(&[]);
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.select_nodes(&[]);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
             .with_argument("options", object([("name", "Solo".to_string().into())])),
     );
 
@@ -323,14 +321,14 @@ fn host_create_node_absent_dimension_is_invalid_argument() {
 fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     // Select an existing node; the route must still create at top level.
-    let selected = service.snapshot().nodes[0].id.clone();
-    service.select_node(&selected);
-    let mut host = EditorHost::with_service(service);
+    let selected = session.snapshot().nodes[0].id.clone();
+    session.select_node(&selected);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("name", "Detached".to_string().into()),
@@ -342,7 +340,7 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
     assert!(response.is_success(), "absent-parent create: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -361,13 +359,13 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
 fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let selected = service.snapshot().nodes[0].id.clone();
-    service.select_node(&selected);
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let selected = session.snapshot().nodes[0].id.clone();
+    session.select_node(&selected);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("name", "Detached".to_string().into()),
@@ -380,7 +378,7 @@ fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
     assert!(response.is_success(), "null-parent create: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -399,12 +397,12 @@ fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
 fn host_create_node_explicit_parent_nests_under_it() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let parent_id = service.snapshot().nodes[0].id.clone();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let parent_id = session.snapshot().nodes[0].id.clone();
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("name", "Child".to_string().into()),
@@ -420,7 +418,7 @@ fn host_create_node_explicit_parent_nests_under_it() {
     );
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
-        .service()
+        .session
         .snapshot()
         .nodes
         .into_iter()
@@ -437,13 +435,13 @@ fn host_create_node_explicit_parent_nests_under_it() {
 fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    service.select_nodes(&[]);
-    let mut host = EditorHost::with_service(service);
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.select_nodes(&[]);
+    let mut host = EditorFixture::with_session(session);
 
     // A top-level general parent, then a 2D child under it (forbidden edge).
     let parent_response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([("dimension", "general".to_string().into())]),
         ),
@@ -451,7 +449,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object([
                 ("parent", parent_id.clone().into()),
@@ -484,7 +482,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     // general parent exist, so no third id leaked into the message. (Assert
     // no extra node was attached under the general parent either.)
     assert!(!host
-        .service()
+        .session
         .snapshot()
         .nodes
         .iter()

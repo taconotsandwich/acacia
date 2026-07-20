@@ -19,13 +19,12 @@ pub(crate) use assets::{
     asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root,
     asset_preview_dimensions, read_editor_import_manifest,
 };
-pub(crate) use commands::{command_response, project_error_response};
+pub use commands::command_response;
 #[cfg(any(
     feature = "editor-package-acacia-navigation2d",
     feature = "editor-package-acacia-navigation3d"
 ))]
 pub(crate) use navigation::{f32_list_arg, nav_bake_report_value, optional_f32_arg, u32_list_arg};
-pub use runtime::overlay_live_transforms;
 pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{
     parse_script_change_policy, script_change_policy_label, script_reload_result_value,
@@ -39,44 +38,16 @@ use crate::{
     recent::{
         LauncherProjectResult, LauncherServiceError, RecentProjectEntry, RecentProjectStatus,
     },
-    service::EditorJobSnapshot,
+    session::EditorJobSnapshot,
     state::EditorPanelSnapshot,
 };
 
-use super::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 pub(crate) fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> EditorHostValue {
     match serde_json::to_value(node_file) {
-        Ok(value) => json_to_host_value(value),
+        Ok(value) => EditorHostValue::from_json(value),
         Err(_) => EditorHostValue::Null,
-    }
-}
-
-/// Convert ordinary JSON into the host value tree (numbers narrow to the
-/// tightest of `U64`/`I64`/`F64`).
-pub(crate) fn json_to_host_value(value: serde_json::Value) -> EditorHostValue {
-    match value {
-        serde_json::Value::Null => EditorHostValue::Null,
-        serde_json::Value::Bool(value) => EditorHostValue::Bool(value),
-        serde_json::Value::Number(number) => {
-            if let Some(value) = number.as_u64() {
-                EditorHostValue::U64(value)
-            } else if let Some(value) = number.as_i64() {
-                EditorHostValue::I64(value)
-            } else {
-                EditorHostValue::F64(number.as_f64().unwrap_or_default())
-            }
-        }
-        serde_json::Value::String(value) => EditorHostValue::String(value),
-        serde_json::Value::Array(values) => {
-            EditorHostValue::List(values.into_iter().map(json_to_host_value).collect())
-        }
-        serde_json::Value::Object(fields) => EditorHostValue::Object(
-            fields
-                .into_iter()
-                .map(|(key, value)| (key, json_to_host_value(value)))
-                .collect(),
-        ),
     }
 }
 
@@ -278,14 +249,6 @@ pub(crate) fn object(
             .map(|(key, value)| (key.to_string(), value))
             .collect(),
     )
-}
-
-pub(crate) fn response_json(response: EditorHostResponse) -> String {
-    serde_json::to_string(&response).unwrap_or_else(|err| {
-        format!(
-            r#"{{"value":null,"error":{{"kind":"HostFailure","message":"Failed to encode editor host response: {err}"}},"message":"","refresh_hints":[]}}"#
-        )
-    })
 }
 
 #[cfg(test)]

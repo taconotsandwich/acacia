@@ -32,7 +32,7 @@ pub struct TimelineClipView {
 
 /// The selected timeline context parsed for the Timeline panel. `None` in
 /// [`super::EditorState::snapshot`] (the state holds no project dir to read
-/// source files); [`crate::service::EditorService::snapshot`] populates it from
+/// source files); [`crate::session::EditorSession::snapshot`] populates it from
 /// the active asset selection when that asset is a timeline.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelinePanelView {
@@ -80,7 +80,7 @@ pub struct AnimationLaneView {
 }
 
 /// The selected animation context parsed for the Animation panel. `None` in
-/// [`super::EditorState::snapshot`]; the service snapshot populates it from
+/// [`super::EditorState::snapshot`]; the session snapshot populates it from
 /// selected `AnimationClip2D`/`AnimationClip3D` assets or from an explicit
 /// animator component binding on the selected world node.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,7 +117,7 @@ pub enum TimelineSampleValue {
 /// A single timeline-sampled edit: the value a track contributes to its bound
 /// node at a scrub time. `node` is the binding slot id, which the editor encodes
 /// as the target scene node's name. Produced by
-/// [`crate::project::sample_selected_timeline`] and overlaid onto the editor's
+/// `crate::project::sample_selected_timeline` and overlaid onto the editor's
 /// preview scene non-destructively (the authoring state is never mutated).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineSampleEdit {

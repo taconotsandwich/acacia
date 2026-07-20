@@ -26,7 +26,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
         // Enforce the dimension rule even when the picker filter is bypassed (a
-        // direct service call, an automation, a stale UI): a `Requires2D`/
+        // direct session call, an automation, a stale UI): a `Requires2D`/
         // `Requires3D` component lands only on a matching node, and a general node
         // accepts only `Any` components.
         let node_dim = self.nodes[index].dimension();

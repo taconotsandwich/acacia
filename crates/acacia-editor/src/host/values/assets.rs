@@ -2,10 +2,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{project_import_manifest_path, ImportManifest};
 
-use crate::{
-    host::{EditorHostErrorKind, EditorHostResponse},
-    state::{AssetEntry, EditorPanelSnapshot},
-};
+use crate::state::{AssetEntry, EditorPanelSnapshot};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
 
 pub(crate) fn asset_by_path(snapshot: &EditorPanelSnapshot, path: &str) -> Option<AssetEntry> {
     snapshot

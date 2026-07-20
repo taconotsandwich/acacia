@@ -1,14 +1,17 @@
+use crate::session::EditorSession;
 use acacia_node::Transform2DData;
 
 use crate::{
     host::{
         command_response, f32_arg, object, object_field, quat_arg, string_arg, vec2_arg, vec3_arg,
-        EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
     state::NodeDimension,
 };
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn node_transform_2d_route(
         &mut self,
         request: &EditorHostRequest,
@@ -18,7 +21,6 @@ impl EditorHost {
             Err(response) => return response,
         };
         let Some(node) = self
-            .service
             .snapshot()
             .nodes
             .into_iter()
@@ -54,7 +56,6 @@ impl EditorHost {
             Err(response) => return response,
         };
         let Some(node) = self
-            .service
             .snapshot()
             .nodes
             .into_iter()
@@ -116,8 +117,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_node_transform_2d(&node_id, position, rotation, scale),
+            self.set_node_transform_2d(&node_id, position, rotation, scale),
             None,
         )
     }
@@ -152,8 +152,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_node_transform_3d(&node_id, position, rotation, scale),
+            self.set_node_transform_3d(&node_id, position, rotation, scale),
             None,
         )
     }

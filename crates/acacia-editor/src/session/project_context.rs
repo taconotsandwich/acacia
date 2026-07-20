@@ -1,0 +1,277 @@
+use std::path::{Path, PathBuf};
+
+use acacia_api_manifest::DescriptorManifest;
+
+use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
+use crate::{
+    project::LoadedProjectInfo,
+    state::{EditorPanelSnapshot, EditorState},
+};
+
+#[derive(Debug, thiserror::Error)]
+pub enum ProjectReplacementError {
+    #[error("project replacement is unavailable while play mode is active")]
+    ActivePlay,
+    #[error(transparent)]
+    Project(#[from] EditorProjectError),
+    #[error("component manifest resolution failed: {0}")]
+    ComponentManifest(String),
+    #[error("project replacement rollback failed after {cause}: {cleanup}")]
+    Rollback {
+        cause: Box<ProjectReplacementError>,
+        cleanup: String,
+    },
+}
+
+pub(crate) struct PreparedProjectReplacement {
+    candidate_state: EditorState,
+    project: LoadedProjectInfo,
+    resolved_component_manifest: Option<DescriptorManifest>,
+    created_project_dir: Option<PathBuf>,
+}
+
+impl PreparedProjectReplacement {
+    pub(crate) fn rollback_created_project(self) -> Result<(), std::io::Error> {
+        match self.created_project_dir {
+            Some(path) if path.exists() => std::fs::remove_dir_all(path),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl EditorSession {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn from_state(state: EditorState) -> Self {
+        let component_manifest = state.component_manifest().cloned();
+        Self {
+            workspace: WorkspaceDomain::from_state(state),
+            extensions: ExtensionDomain::from_manifest(component_manifest),
+            ..Self::default()
+        }
+    }
+
+    /// Install the project-settings schemas the inspector renders when the
+    /// project-settings target is active, one per registered settings provider.
+    /// editor-core stays decoupled from the provider crates: the *shell* builds
+    /// this list from the engine's `SettingsRegistry` (each
+    /// [`SettingsCategory`](crate::settings_fields::SettingsCategory) carries the
+    /// file stem `key`, the display `label`, and the provider's
+    /// [`SettingsSchema`](acacia_app::SettingsSchema)) and supplies it here at
+    /// construction. The list is empty by default, so an editor-core test or a
+    /// shell that registers no providers simply renders no settings sections.
+    ///
+    /// Builder form for the common construct-then-configure path; see
+    /// [`Self::set_settings_categories`] for the in-place setter.
+    pub fn with_settings_categories(
+        mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) -> Self {
+        self.workspace.state.set_settings_categories(categories);
+        self
+    }
+
+    /// Replace the injected project-settings schemas in place. See
+    /// [`Self::with_settings_categories`] for the builder form and the shape of
+    /// the list.
+    pub fn set_settings_categories(
+        &mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) {
+        self.workspace.state.set_settings_categories(categories);
+    }
+
+    pub fn open_project(
+        path: impl AsRef<Path>,
+    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+        let mut state = EditorState::default();
+        let project = project::open_project_into_state(&mut state, path)?;
+        Ok((Self::from_state(state), project))
+    }
+
+    pub fn create_project(
+        path: impl AsRef<Path>,
+        template_id: Option<String>,
+    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+        let mut state = EditorState::default();
+        let project = project::create_project_into_state(&mut state, path, template_id)?;
+        Ok((Self::from_state(state), project))
+    }
+
+    /// Atomically replace the current project while retaining session-scoped
+    /// dependencies and preferences. Candidate loading and manifest resolution
+    /// complete before any current state is mutated.
+    pub fn preflight_project_replacement(&self) -> Result<(), ProjectReplacementError> {
+        if self.play_session_state().is_active() || self.play_backend_active() {
+            Err(ProjectReplacementError::ActivePlay)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn replace_project(
+        &mut self,
+        path: impl AsRef<Path>,
+    ) -> Result<LoadedProjectInfo, ProjectReplacementError> {
+        let replacement = self.prepare_project_replacement(path)?;
+        Ok(self.commit_project_replacement(replacement))
+    }
+
+    pub(crate) fn prepare_project_replacement(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
+        self.preflight_project_replacement()?;
+        let mut candidate_state = EditorState::default();
+        let project = project::open_project_into_state(&mut candidate_state, path)?;
+        self.finish_project_replacement(candidate_state, project, None)
+    }
+
+    pub(crate) fn prepare_created_project_replacement(
+        &self,
+        path: impl AsRef<Path>,
+        template_id: Option<String>,
+    ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
+        self.preflight_project_replacement()?;
+        let path = path.as_ref();
+        let created_project_dir = (!path.exists()).then(|| path.to_path_buf());
+        let prepared = (|| {
+            let mut candidate_state = EditorState::default();
+            let project =
+                project::create_project_into_state(&mut candidate_state, path, template_id)?;
+            self.finish_project_replacement(candidate_state, project, created_project_dir.clone())
+        })();
+
+        match prepared {
+            Ok(prepared) => Ok(prepared),
+            Err(cause) => {
+                if let Some(project_dir) = created_project_dir {
+                    if project_dir.exists() {
+                        if let Err(cleanup) = std::fs::remove_dir_all(&project_dir) {
+                            return Err(ProjectReplacementError::Rollback {
+                                cause: Box::new(cause),
+                                cleanup: cleanup.to_string(),
+                            });
+                        }
+                    }
+                }
+                Err(cause)
+            }
+        }
+    }
+
+    fn finish_project_replacement(
+        &self,
+        mut candidate_state: EditorState,
+        project: LoadedProjectInfo,
+        created_project_dir: Option<PathBuf>,
+    ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
+        candidate_state
+            .set_settings_categories(self.workspace.state.settings_categories().to_vec());
+        let candidate_manifest = self
+            .resolved_component_manifest(&project.project_dir)
+            .map_err(ProjectReplacementError::ComponentManifest)?;
+        if let Some(manifest) = &candidate_manifest {
+            candidate_state.set_component_manifest(manifest.clone());
+        }
+
+        Ok(PreparedProjectReplacement {
+            candidate_state,
+            project,
+            resolved_component_manifest: candidate_manifest,
+            created_project_dir,
+        })
+    }
+
+    pub(crate) fn commit_project_replacement(
+        &mut self,
+        replacement: PreparedProjectReplacement,
+    ) -> LoadedProjectInfo {
+        self.workspace.replace_state(replacement.candidate_state);
+        self.jobs.reset_project();
+        self.scripts.reset_project();
+        self.extensions
+            .set_manifest_fallback(replacement.resolved_component_manifest);
+        replacement.project
+    }
+
+    pub fn refresh_component_manifest(&mut self) -> Result<(), String> {
+        let project_path = self.project_path().to_string();
+        let manifest = self.resolved_component_manifest(Path::new(&project_path))?;
+        if let Some(manifest) = manifest {
+            self.set_component_manifest(manifest);
+        }
+        Ok(())
+    }
+
+    pub fn snapshot(&self) -> EditorPanelSnapshot {
+        let mut snapshot = self.workspace.state.snapshot();
+        // The state snapshot defaults `jobs` empty; the session owns the queue, so
+        // override it here. The shell's Jobs refresh hint reads this to feed the
+        // Tasks panel without poking the private job list directly.
+        snapshot.jobs = self.jobs();
+        snapshot.script_reload_state = self.script_reload_state();
+        snapshot.script_change_policy = self.script_change_policy();
+        // The Timeline and Animation panels bind against different selected
+        // `.acaciadata` types. Parse them here (the session can reach project
+        // source files) so the panel sinks read strict context data straight off
+        // the snapshot.
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        {
+            snapshot.timeline_panel = project::selected_timeline_view(&self.workspace.state);
+        }
+        #[cfg(feature = "editor-package-acacia-animation")]
+        {
+            snapshot.animation_panel = project::selected_animation_view(&self.workspace.state);
+        }
+        snapshot
+    }
+
+    pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
+        self.workspace.state.component_manifest()
+    }
+
+    /// Absolute path of the open project, or `""` when none is open.
+    pub fn project_path(&self) -> &str {
+        self.workspace.state.project_path()
+    }
+
+    /// Whether a world document is currently loaded (and therefore playable).
+    pub fn has_world(&self) -> bool {
+        self.workspace.state.world_document_path().is_some()
+    }
+
+    pub fn world_document_id(&self) -> Option<&str> {
+        self.workspace.state.world_document_path()
+    }
+
+    pub fn world_document_path(&self) -> Option<&str> {
+        self.workspace.state.world_document_path()
+    }
+
+    pub fn world_document_name(&self) -> Option<&str> {
+        self.workspace.state.world_document_name()
+    }
+
+    /// Resolve the nearest frameable node for a Frame-Selected request on `id`.
+    /// Delegates to [`EditorState::frameable_node_id`]: a dimensional node frames
+    /// itself; a general node resolves to its nearest dimensional ancestor, or
+    /// `None` when there is none (the viewport then no-ops with a status).
+    pub fn frameable_node_id(&self, id: &str) -> Option<String> {
+        self.workspace.state.frameable_node_id(id)
+    }
+
+    /// Serialize the current authoring world (including unsaved edits) to a
+    /// [`acacia_node::NodeFile`] so a play backend can load the live state, not just what is
+    /// on disk.
+    pub fn to_node_file(&self) -> Result<acacia_node::NodeFile, crate::state::EditorStateError> {
+        self.workspace.state.to_node_file()
+    }
+
+    /// Append a console entry (e.g. a forwarded play-session log line).
+    pub fn push_console_entry(&mut self, entry: crate::state::ConsoleEntry) {
+        self.workspace.state.push_console_entry(entry);
+    }
+}

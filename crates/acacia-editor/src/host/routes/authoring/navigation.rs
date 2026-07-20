@@ -1,9 +1,10 @@
-use crate::host::{
-    f32_list_arg, nav_bake_report_value, optional_f32_arg, u32_list_arg, EditorHost,
+use crate::host::{f32_list_arg, nav_bake_report_value, optional_f32_arg, u32_list_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-impl EditorHost {
+impl EditorSession {
     /// Bake a navmesh from triangle geometry supplied by the agent. Requires a
     /// runtime backend with navigation support, but no active play session.
     #[cfg(any(
@@ -35,18 +36,9 @@ impl EditorHost {
                 .get("twoSided")
                 .and_then(EditorHostValue::as_bool),
         };
-        let Some(backend) = self.play_backend.as_mut() else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                "No play backend is installed.",
-            );
-        };
-        match backend.bake_navmesh(&vertices, &indices, &params) {
+        match self.bake_navmesh(&vertices, &indices, &params) {
             Ok(report) => EditorHostResponse::success(Some(nav_bake_report_value(&report))),
-            Err(err) => EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Navmesh bake failed: {err}"),
-            ),
+            Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),
         }
     }
 }

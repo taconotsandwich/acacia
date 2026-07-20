@@ -18,7 +18,7 @@ use super::{EditorProjectError, SettingsFileRewrite};
 /// keys, comments, and ordering survive, written atomically, and the file (and
 /// scoped settings directory) is created if absent. The edit records a command in
 /// the engine history with the same opaque transaction id as the returned
-/// [`SettingsFileRewrite`] so `EditorService::undo` reaches the file journal in
+/// [`SettingsFileRewrite`] so `EditorSession::undo` reaches the file journal in
 /// order.
 pub fn set_project_setting_journaled(
     state: &mut EditorState,

@@ -2,7 +2,7 @@ use acacia_api_desc::FieldDescriptor;
 use acacia_node::NodeDimension;
 
 /// Whether a script with `rule` may attach to a node of `node_dim`. Mirrors
-/// [`component_attaches_to`] for scripts: a `general` script (`Anywhere`)
+/// [`crate::state::component_attaches_to`] for scripts: a `general` script (`Anywhere`)
 /// attaches to any node, and a dimensional script needs a matching node.
 pub fn script_attaches_to(rule: ScriptAttachRule, node_dim: NodeDimension) -> bool {
     match rule {

@@ -72,6 +72,7 @@ editor-package-acacia-terrain = [
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
     "acacia-import/acacia-ui",
+    "acacia-editor-play/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = ["acacia-import/acacia-audio"]
 editor-package-acacia-video = [
@@ -139,6 +140,7 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
@@ -170,5 +172,6 @@ libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 insta.workspace = true
 tempfile.workspace = true

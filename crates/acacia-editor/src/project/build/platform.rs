@@ -30,7 +30,7 @@ pub struct PlatformBuildParams {
 /// Successful platform-build outcome, summarised for the completion console line.
 #[derive(Clone, Debug)]
 pub struct PlatformBuildSummary {
-    /// Human-readable "<verb> <target> (<profile>)" describing what was built.
+    /// Human-readable "\<verb\> \<target\> (\<profile\>)" describing what was built.
     pub label: String,
 }
 

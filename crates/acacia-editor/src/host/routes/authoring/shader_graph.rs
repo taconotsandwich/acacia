@@ -1,9 +1,10 @@
-use crate::host::{
-    host_number, host_vec4, EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-    EditorHostValue,
+use crate::host::{host_number, host_vec4};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-impl EditorHost {
+impl EditorSession {
     /// Compile a shader graph from the headless authoring API into WGSL.
     #[cfg(feature = "editor-package-acacia-render")]
     pub(super) fn shader_graph_compile_route(

@@ -33,7 +33,7 @@ expression: value
       "response": {
         "error": {
           "kind": "InvalidArguments",
-          "message": "SendPointer requires numeric 'x' and 'y'."
+          "message": "Route 'Acacia.Editor.EditorApplication.SendPointer' requires argument 'y'."
         },
         "message": "",
         "refreshHints": [],
@@ -60,79 +60,38 @@ expression: value
       "refreshHints": [],
       "value": {
         "api": "Acacia.Editor.EditorApplication.SendInput",
+        "arguments": [
+          {
+            "description": "One control name or a list of names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
+            "name": "keys",
+            "required": false,
+            "type": "string | list<string>"
+          }
+        ],
         "description": "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
         "kind": "command",
         "notes": [
           "Errors when no backend or no active session accepts input."
         ],
-        "protocolVersion": 1,
-        "request": {
-          "api": "Acacia.Editor.EditorApplication.SendInput",
-          "arguments": [
-            {
-              "description": "Control names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
-              "name": "keys",
-              "required": false,
-              "type": "list<string>"
-            }
-          ],
-          "expectsResult": false
-        },
-        "response": {
-          "error": "null on success; otherwise object { kind: string, message: string }",
-          "message": "string command/status message",
-          "refreshHints": "list<string>",
-          "value": "command result"
-        },
-        "routeId": "Acacia.Editor.EditorApplication.SendInput",
-        "schemaVersion": 1
+        "refresh": [],
+        "requirements": [
+          "runtime-backend",
+          "active-play-session"
+        ],
+        "result": "command result",
+        "surfaces": [
+          "host"
+        ]
       }
     },
     {
-      "error": null,
+      "error": {
+        "kind": "InvalidArguments",
+        "message": "Route 'Acacia.Editor.Headless.DescribeRoute' does not accept argument 'route'."
+      },
       "message": "",
       "refreshHints": [],
-      "value": {
-        "api": "Acacia.Editor.EditorApplication.SendPointer",
-        "description": "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/Position, Mouse/LeftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
-        "kind": "command",
-        "notes": [
-          "Errors when no backend or no active session accepts input."
-        ],
-        "protocolVersion": 1,
-        "request": {
-          "api": "Acacia.Editor.EditorApplication.SendPointer",
-          "arguments": [
-            {
-              "description": "Cursor x position (viewport pixels).",
-              "name": "x",
-              "required": true,
-              "type": "number"
-            },
-            {
-              "description": "Cursor y position (viewport pixels).",
-              "name": "y",
-              "required": true,
-              "type": "number"
-            },
-            {
-              "description": "Buttons held this frame under Mouse/, e.g. [\"LeftButton\"]. Empty or omitted releases all buttons.",
-              "name": "buttons",
-              "required": false,
-              "type": "list<string>"
-            }
-          ],
-          "expectsResult": false
-        },
-        "response": {
-          "error": "null on success; otherwise object { kind: string, message: string }",
-          "message": "string command/status message",
-          "refreshHints": "list<string>",
-          "value": "command result"
-        },
-        "routeId": "Acacia.Editor.EditorApplication.SendPointer",
-        "schemaVersion": 1
-      }
+      "value": null
     }
   ],
   "withBackend": [

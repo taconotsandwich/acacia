@@ -1,60 +1,17 @@
+use crate::session::EditorSession;
 use std::path::Path;
 
 use acacia_project::manifest::ProjectManifest;
 
-use crate::host::{
-    command_response, optional_string_arg, string_arg, EditorHost, EditorHostErrorKind,
-    EditorHostRequest, EditorHostResponse, EditorHostValue,
+use crate::host::{command_response, optional_string_arg, string_arg};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 const UI_PACKAGE: &str = "acacia-ui";
 
-pub(super) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    if is_ui_route(&request.api) {
-        if let Err(response) = require_ui_package(host) {
-            return Some(response);
-        }
-    }
-    match request.api.as_str() {
-        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
-            Some(host.assets_create_ui_document_route(request))
-        }
-        "Acacia.Editor.UI.UIDocuments.SetElementField" => {
-            Some(host.set_ui_document_element_field_route(request))
-        }
-        "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
-            Some(host.set_ui_document_stylesheet_field_route(request))
-        }
-        "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => {
-            Some(host.set_ui_document_style_property_route(request))
-        }
-        "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
-            Some(host.insert_ui_document_element_template_route(request))
-        }
-        "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => {
-            Some(host.prepare_ui_document_authoring_ids_route(request))
-        }
-        _ => None,
-    }
-}
-
-fn is_ui_route(route: &str) -> bool {
-    matches!(
-        route,
-        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument"
-            | "Acacia.Editor.UI.UIDocuments.SetElementField"
-            | "Acacia.Editor.UI.UIDocuments.SetStylesheetField"
-            | "Acacia.Editor.UI.UIDocuments.SetStyleProperty"
-            | "Acacia.Editor.UI.UIDocuments.InsertElementTemplate"
-            | "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds"
-    )
-}
-
-fn require_ui_package(host: &EditorHost) -> Result<(), EditorHostResponse> {
-    let project_path = host.service.project_path();
+pub(super) fn require_ui_package(host: &EditorSession) -> Result<(), EditorHostResponse> {
+    let project_path = host.project_path();
     if project_path.is_empty() {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::State,
@@ -76,7 +33,7 @@ fn require_ui_package(host: &EditorHost) -> Result<(), EditorHostResponse> {
     }
 }
 
-impl EditorHost {
+impl EditorSession {
     #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn assets_create_ui_document_route(
         &mut self,
@@ -86,7 +43,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, path) = self.service.create_ui_document(&name);
+        let (result, path) = self.create_ui_document(&name);
         command_response(result, path.map(EditorHostValue::String))
     }
 
@@ -112,8 +69,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_ui_document_element_field(&asset, &element, &field, &value),
+            self.set_ui_document_element_field(&asset, &element, &field, &value),
             None,
         )
     }
@@ -140,8 +96,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_ui_document_stylesheet_field(&asset, &href, &field, &value),
+            self.set_ui_document_stylesheet_field(&asset, &href, &field, &value),
             None,
         )
     }
@@ -168,8 +123,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(
-            self.service
-                .set_ui_document_style_property(&asset, &element, &property, &value),
+            self.set_ui_document_style_property(&asset, &element, &property, &value),
             None,
         )
     }
@@ -188,9 +142,7 @@ impl EditorHost {
             Ok(template) => template,
             Err(response) => return response,
         };
-        let (result, inserted_id) = self
-            .service
-            .insert_ui_document_template(&asset, &parent, &template);
+        let (result, inserted_id) = self.insert_ui_document_template(&asset, &parent, &template);
         command_response(result, inserted_id.map(EditorHostValue::String))
     }
 
@@ -203,6 +155,6 @@ impl EditorHost {
             Ok(asset) => asset,
             Err(response) => return response,
         };
-        command_response(self.service.prepare_ui_document_authoring_ids(&asset), None)
+        command_response(self.prepare_ui_document_authoring_ids(&asset), None)
     }
 }

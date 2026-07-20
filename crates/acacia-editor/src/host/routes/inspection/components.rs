@@ -5,12 +5,13 @@ use super::{
         missing_component_manifest_response,
     },
 };
-use crate::host::{
-    command_response, string_arg, EditorHost, EditorHostErrorKind, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
+use crate::host::{command_response, string_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn inspector_component_schemas_route(
         &mut self,
         request: &EditorHostRequest,
@@ -19,7 +20,7 @@ impl EditorHost {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
@@ -27,7 +28,6 @@ impl EditorHost {
             );
         };
         let schemas = self
-            .service
             .component_manifest()
             .map(|manifest| {
                 attached_component_descriptors(node, manifest)
@@ -47,7 +47,7 @@ impl EditorHost {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
@@ -55,7 +55,6 @@ impl EditorHost {
             );
         };
         let schemas = self
-            .service
             .component_manifest()
             .map(|manifest| {
                 manifest
@@ -85,10 +84,7 @@ impl EditorHost {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(
-            self.service.attach_component_to_node(&entity, &component),
-            None,
-        )
+        command_response(self.attach_component_to_node(&entity, &component), None)
     }
 
     pub(super) fn inspector_remove_component_route(
@@ -103,10 +99,7 @@ impl EditorHost {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(
-            self.service.remove_component_from_node(&entity, &component),
-            None,
-        )
+        command_response(self.remove_component_from_node(&entity, &component), None)
     }
 
     pub(super) fn inspector_component_name_arg(
@@ -114,7 +107,7 @@ impl EditorHost {
         request: &EditorHostRequest,
     ) -> Result<String, EditorHostResponse> {
         let component = component_type_arg(request)?;
-        let Some(manifest) = self.service.component_manifest() else {
+        let Some(manifest) = self.component_manifest() else {
             return Err(missing_component_manifest_response());
         };
         component_descriptor(manifest, &component)

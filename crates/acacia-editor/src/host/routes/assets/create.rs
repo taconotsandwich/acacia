@@ -5,40 +5,11 @@ use crate::host::optional_color_arg;
     feature = "editor-package-acacia-timeline"
 ))]
 use crate::host::request_number;
-use crate::host::{
-    command_response, string_arg, EditorHost, EditorHostRequest, EditorHostResponse,
-    EditorHostValue,
-};
+use crate::host::{command_response, string_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-pub(super) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        #[cfg(feature = "editor-package-acacia-render3d")]
-        "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
-            Some(host.assets_create_primitive_route(request))
-        }
-        #[cfg(feature = "editor-package-acacia-render")]
-        "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
-            Some(host.assets_create_material_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => {
-            Some(host.assets_create_data_asset_route(request))
-        }
-        #[cfg(feature = "editor-package-acacia-animation")]
-        "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
-            Some(host.assets_create_animation_clip_route(request))
-        }
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => {
-            Some(host.assets_create_timeline_route(request))
-        }
-        _ => None,
-    }
-}
-
-impl EditorHost {
+impl EditorSession {
     #[cfg(feature = "editor-package-acacia-render3d")]
     pub(super) fn assets_create_primitive_route(
         &mut self,
@@ -52,7 +23,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, asset_id) = self.service.create_primitive_mesh(&shape, &name);
+        let (result, asset_id) = self.create_primitive_mesh(&shape, &name);
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
@@ -69,7 +40,7 @@ impl EditorHost {
             Ok(color) => color.unwrap_or([1.0, 1.0, 1.0, 1.0]),
             Err(response) => return response,
         };
-        let (result, asset_id) = self.service.create_material(&name, base_color);
+        let (result, asset_id) = self.create_material(&name, base_color);
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
@@ -85,7 +56,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, asset_id) = self.service.create_data_asset(&type_name, &name);
+        let (result, asset_id) = self.create_data_asset(&type_name, &name);
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
@@ -100,9 +71,7 @@ impl EditorHost {
         };
         let duration = request_number(request, "duration").unwrap_or(1.0) as f32;
         let sample_rate = request_number(request, "sampleRate").unwrap_or(30.0) as f32;
-        let (result, path) = self
-            .service
-            .create_animation_clip(&name, duration, sample_rate);
+        let (result, path) = self.create_animation_clip(&name, duration, sample_rate);
         command_response(result, path.map(EditorHostValue::String))
     }
 
@@ -116,7 +85,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         let duration = request_number(request, "duration").unwrap_or(5.0) as f32;
-        let (result, path) = self.service.create_timeline(&name, duration);
+        let (result, path) = self.create_timeline(&name, duration);
         command_response(result, path.map(EditorHostValue::String))
     }
 }

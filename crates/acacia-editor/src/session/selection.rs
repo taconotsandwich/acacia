@@ -1,0 +1,117 @@
+use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
+
+impl EditorSession {
+    pub fn select_node(&mut self, id: &str) -> EditorCommandResult {
+        self.workspace.state.select_node(id);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
+        EditorCommandResult::succeeded(
+            "Node selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    /// Select multiple nodes at once (the first becomes the active node).
+    pub fn select_nodes(&mut self, ids: &[String]) -> EditorCommandResult {
+        self.workspace.state.select_nodes(ids);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
+        EditorCommandResult::succeeded(
+            "Node selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
+        self.workspace.state.select_asset(id);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        if let Err(error) = self.sync_graph_for_selected_asset(id) {
+            return self.report_graph_selection_error(error);
+        }
+        EditorCommandResult::succeeded(
+            "Asset selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    /// Switch the Inspector to the project-settings target so it renders the
+    /// schema-driven settings sections instead of a node or asset. The shell
+    /// invokes this from a "Project Settings" entry; selecting a node or asset
+    /// afterwards restores the normal inspector.
+    pub fn select_project_settings(&mut self) -> EditorCommandResult {
+        self.workspace.state.select_project_settings();
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
+        EditorCommandResult::succeeded(
+            "Project settings selected.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn set_asset_browser_folder(&mut self, folder: &str) -> EditorCommandResult {
+        self.workspace.state.set_asset_browser_folder(folder);
+        EditorCommandResult::succeeded(
+            "Asset browser folder updated.",
+            "editor",
+            vec![EditorRefreshHint::Assets],
+        )
+    }
+
+    pub fn clear_selection(&mut self) -> EditorCommandResult {
+        self.workspace.state.clear_selection();
+        #[cfg(feature = "editor-package-acacia-graph")]
+        self.clear_graph_session();
+        EditorCommandResult::succeeded(
+            "Selection cleared.",
+            "editor",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    #[cfg(feature = "editor-package-acacia-graph")]
+    fn report_graph_selection_error(
+        &mut self,
+        error: crate::graph_authoring::GraphAuthoringError,
+    ) -> EditorCommandResult {
+        let message = format!("Asset selected, but Graph open failed: {error}");
+        self.workspace.state.report_error(&message, "graph");
+        EditorCommandResult::failed(
+            message,
+            "graph",
+            super::EditorCommandErrorKind::Asset,
+            vec![
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+}

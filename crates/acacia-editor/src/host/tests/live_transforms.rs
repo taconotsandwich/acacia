@@ -1,4 +1,5 @@
 use super::*;
+use crate::session::overlay_live_transforms;
 
 #[test]
 fn overlay_live_transforms_matches_by_id_for_2d_even_with_duplicate_names() {

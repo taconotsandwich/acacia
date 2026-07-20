@@ -10,20 +10,20 @@ fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
 
     let document_path = dispatch_string(
         &mut host,
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     let asset_id = asset_id_for_path(&host, &document_path);
     let inserted = dispatch_json(
         &mut host,
-        EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("parent", "panel-root".into())
             .with_argument("template", "button".into()),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetElementField")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("element", "button-2".into())
             .with_argument("field", "text".into())
@@ -31,7 +31,7 @@ fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "button-2".into())
             .with_argument("property", "width".into())
@@ -51,7 +51,7 @@ fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
     let imported_id = asset_id_for_path(&host, imported_path);
     let prepared = dispatch_json(
         &mut host,
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
             .with_argument("asset", imported_id.into()),
     );
     let prepared_markup = std::fs::read_to_string(&imported_file).unwrap();

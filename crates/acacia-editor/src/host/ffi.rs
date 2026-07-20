@@ -1,7 +1,15 @@
 use std::{ptr, slice, str};
 
-use super::values::response_json;
-use super::{EditorHost, EditorHostErrorKind, EditorHostResponse};
+use crate::session::EditorSession;
+
+use super::EditorHost;
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
+
+#[repr(C)]
+pub struct AcaciaEditorHostHandle {
+    host: EditorHost,
+    session: EditorSession,
+}
 
 #[repr(C)]
 pub struct AcaciaEditorHostBuffer {
@@ -19,12 +27,15 @@ impl AcaciaEditorHostBuffer {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_editor_host_create() -> *mut EditorHost {
-    Box::into_raw(Box::new(EditorHost::new()))
+pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
+    Box::into_raw(Box::new(AcaciaEditorHostHandle {
+        host: EditorHost::new(),
+        session: EditorSession::new(),
+    }))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut EditorHost) {
+pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostHandle) {
     if host.is_null() {
         return;
     }
@@ -34,36 +45,43 @@ pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut EditorHost) {
 
 #[no_mangle]
 pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
-    host: *mut EditorHost,
+    host: *mut AcaciaEditorHostHandle,
     request_ptr: *const u8,
     request_len: usize,
 ) -> AcaciaEditorHostBuffer {
     if host.is_null() {
-        return string_buffer(response_json(EditorHostResponse::error(
-            EditorHostErrorKind::HostFailure,
-            "The editor host pointer was null.",
-        )));
+        return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
+            &EditorHostResponse::error(
+                EditorHostErrorKind::HostFailure,
+                "The editor host pointer was null.",
+            ),
+        ));
     }
 
-    if request_ptr.is_null() && request_len != 0 {
-        return string_buffer(response_json(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            "The editor host request pointer was null.",
-        )));
+    if request_ptr.is_null() {
+        return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
+            &EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "The editor host request pointer was null.",
+            ),
+        ));
     }
 
     let request_bytes = slice::from_raw_parts(request_ptr, request_len);
     let request_json = match str::from_utf8(request_bytes) {
         Ok(value) => value,
         Err(err) => {
-            return string_buffer(response_json(EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Invalid editor host request UTF-8: {err}"),
-            )));
+            return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
+                &EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Invalid editor host request UTF-8: {err}"),
+                ),
+            ));
         }
     };
 
-    string_buffer((*host).dispatch_json(request_json))
+    let handle = &mut *host;
+    string_buffer(handle.host.dispatch_json(&mut handle.session, request_json))
 }
 
 #[no_mangle]
@@ -72,7 +90,9 @@ pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHost
         return;
     }
 
-    drop(Vec::from_raw_parts(buffer.ptr, buffer.len, buffer.len));
+    drop(Box::from_raw(ptr::slice_from_raw_parts_mut(
+        buffer.ptr, buffer.len,
+    )));
 }
 
 fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
@@ -80,9 +100,9 @@ fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
         return AcaciaEditorHostBuffer::empty();
     }
 
-    let mut bytes = value.into_bytes();
+    let bytes = value.into_bytes().into_boxed_slice();
     let buffer = AcaciaEditorHostBuffer {
-        ptr: bytes.as_mut_ptr(),
+        ptr: bytes.as_ptr() as *mut u8,
         len: bytes.len(),
     };
     std::mem::forget(bytes);

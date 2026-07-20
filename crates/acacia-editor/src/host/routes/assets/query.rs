@@ -1,3 +1,4 @@
+use crate::session::EditorSession;
 use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
@@ -10,34 +11,14 @@ use crate::{
     host::{
         asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions,
         asset_value, object, object_field, object_list_string_field, object_string_field,
-        read_editor_import_manifest, string_arg, EditorHost, EditorHostErrorKind,
-        EditorHostRequest, EditorHostResponse, EditorHostValue,
+        read_editor_import_manifest, string_arg,
     },
 };
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
 
-pub(super) fn dispatch(
-    host: &mut EditorHost,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Assets.EditorAssets.GetFolders" => Some(host.asset_folders_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.GetAssets" => Some(host.assets_in_folder_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.GetAsset" => Some(host.asset_by_id_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath" => {
-            Some(host.asset_at_path_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.GetPath" => Some(host.asset_path_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.Search" => Some(host.search_assets_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.GetPreview" => Some(host.asset_preview_route(request)),
-        "Acacia.Editor.Assets.EditorAssets.GetDependencies" => {
-            Some(host.asset_dependencies_route(request))
-        }
-        "Acacia.Editor.Assets.EditorAssets.GetLabels" => Some(host.asset_labels_route(request)),
-        _ => None,
-    }
-}
-
-impl EditorHost {
+impl EditorSession {
     pub(super) fn asset_at_path_route(
         &mut self,
         request: &EditorHostRequest,
@@ -46,7 +27,7 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        EditorHostResponse::success(asset_by_path(&self.service.snapshot(), &path).map(asset_value))
+        EditorHostResponse::success(asset_by_path(&self.snapshot(), &path).map(asset_value))
     }
 
     pub(super) fn asset_by_id_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -54,7 +35,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        let Some(asset) = asset_by_id(&self.service.snapshot(), &id) else {
+        let Some(asset) = asset_by_id(&self.snapshot(), &id) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::Asset,
                 format!("Asset '{id}' was not found."),
@@ -72,7 +53,6 @@ impl EditorHost {
             Err(response) => return response,
         };
         let assets = self
-            .service
             .snapshot()
             .assets
             .into_iter()
@@ -90,7 +70,7 @@ impl EditorHost {
             Ok(folder) => normalize_folder_arg(&folder),
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let mut folders = BTreeMap::<String, (u64, u64)>::new();
         if let Ok(parent_path) = asset_folder_path_allow_root(&snapshot, &folder) {
             if let Ok(entries) = std::fs::read_dir(parent_path) {
@@ -161,7 +141,6 @@ impl EditorHost {
             .and_then(object_field)
             .and_then(|fields| object_string_field(fields, "typeName"));
         let assets = self
-            .service
             .snapshot()
             .assets
             .into_iter()
@@ -204,7 +183,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         let Some(asset) = asset_by_id(&snapshot, &id) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::Asset,
@@ -232,7 +211,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
+        let snapshot = self.snapshot();
         if asset_by_id(&snapshot, &id).is_none() {
             return EditorHostResponse::error(
                 EditorHostErrorKind::Asset,
@@ -281,7 +260,7 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        let Some(asset) = asset_by_id(&self.service.snapshot(), &id) else {
+        let Some(asset) = asset_by_id(&self.snapshot(), &id) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::Asset,
                 format!("Asset '{id}' was not found."),
@@ -302,7 +281,6 @@ impl EditorHost {
             Err(response) => return response,
         };
         let Some(asset) = self
-            .service
             .snapshot()
             .assets
             .into_iter()

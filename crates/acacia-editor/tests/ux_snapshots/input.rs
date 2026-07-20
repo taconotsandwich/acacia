@@ -2,16 +2,16 @@ use super::*;
 
 #[test]
 fn input_route_validation_snapshot() {
-    let mut host = EditorHost::new();
+    let mut host = SnapshotEditor::new();
     let route_descriptors = json!([
         dispatch_json(
             &mut host,
-            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
-                .with_argument("route", "Acacia.Editor.EditorApplication.SendInput".into()),
+            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("api", "Acacia.Editor.EditorApplication.SendInput".into()),
         ),
         dispatch_json(
             &mut host,
-            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute").with_argument(
+            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute").with_argument(
                 "route",
                 "Acacia.Editor.EditorApplication.SendPointer".into()
             ),
@@ -22,7 +22,7 @@ fn input_route_validation_snapshot() {
             "case": "keyboard input without backend",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
                     .with_argument("keys", "ArrowLeft".into()),
             ),
         },
@@ -30,7 +30,7 @@ fn input_route_validation_snapshot() {
             "case": "pointer without backend",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
                     .with_argument("x", EditorHostValue::F64(10.0))
                     .with_argument("y", EditorHostValue::F64(20.0)),
             ),
@@ -39,7 +39,7 @@ fn input_route_validation_snapshot() {
             "case": "pointer missing coordinate",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
                     .with_argument("x", EditorHostValue::F64(10.0)),
             ),
         },
@@ -47,7 +47,7 @@ fn input_route_validation_snapshot() {
             "case": "pointer malformed button list",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
                     .with_argument("x", EditorHostValue::F64(10.0))
                     .with_argument("y", EditorHostValue::F64(20.0))
                     .with_argument(
@@ -58,14 +58,17 @@ fn input_route_validation_snapshot() {
         },
     ]);
 
-    let mut backend_host = EditorHost::new();
-    backend_host.set_play_backend(Box::new(SnapshotInputBackend));
+    let mut backend_host = SnapshotEditor::new();
+    backend_host
+        .session
+        .install_play_backend(SnapshotInputBackend)
+        .unwrap();
     let with_backend = json!([
         {
             "case": "keyboard input list accepted",
             "response": dispatch_json(
                 &mut backend_host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
                     .with_argument(
                         "keys",
                         EditorHostValue::List(vec!["ArrowLeft".into(), "Space".into()]),
@@ -76,14 +79,14 @@ fn input_route_validation_snapshot() {
             "case": "keyboard input release accepted",
             "response": dispatch_json(
                 &mut backend_host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput"),
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput"),
             ),
         },
         {
             "case": "keyboard malformed key list",
             "response": dispatch_json(
                 &mut backend_host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
                     .with_argument(
                         "keys",
                         EditorHostValue::List(vec!["ArrowLeft".into(), EditorHostValue::I64(1)]),
@@ -94,7 +97,7 @@ fn input_route_validation_snapshot() {
             "case": "keyboard malformed scalar",
             "response": dispatch_json(
                 &mut backend_host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
                     .with_argument("keys", EditorHostValue::I64(1)),
             ),
         },
@@ -102,7 +105,7 @@ fn input_route_validation_snapshot() {
             "case": "pointer input accepted",
             "response": dispatch_json(
                 &mut backend_host,
-                EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
+                EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
                     .with_argument("x", EditorHostValue::F64(12.5))
                     .with_argument("y", EditorHostValue::F64(42.0))
                     .with_argument("buttons", "LeftButton".into()),

@@ -104,6 +104,17 @@ impl LauncherService {
         )
     }
 
+    pub(crate) fn record_opened_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.record_existing_project(
+            path.as_ref(),
+            LauncherProjectAction::Opened,
+            "Opened project.",
+        )
+    }
+
     pub fn create_project(
         &self,
         path: impl AsRef<Path>,
@@ -119,18 +130,37 @@ impl LauncherService {
         )
     }
 
+    pub(crate) fn record_created_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.record_existing_project(
+            path.as_ref(),
+            LauncherProjectAction::Created,
+            "Created project.",
+        )
+    }
+
     pub fn register_existing_project(
         &self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        let project_dir = launcher_project_dir(path.as_ref())?;
-        let manifest = ProjectManifest::load(&project_dir)?;
-        self.record_project(
+        self.record_existing_project(
+            path.as_ref(),
             LauncherProjectAction::Registered,
-            manifest.project.name,
-            project_dir,
             "Registered project.",
         )
+    }
+
+    fn record_existing_project(
+        &self,
+        path: &Path,
+        action: LauncherProjectAction,
+        message: &str,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        let project_dir = launcher_project_dir(path)?;
+        let manifest = ProjectManifest::load(&project_dir)?;
+        self.record_project(action, manifest.project.name, project_dir, message)
     }
 
     pub fn remove_recent_project(

@@ -1,101 +1,102 @@
+use acacia_editor_protocol::{
+    routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostValue,
+};
+
 use std::path::PathBuf;
 
 use acacia_project::manifest::ProjectManifest;
 
 use crate::{
     host::{
-        launcher_error_response, launcher_project_info_value, launcher_project_result_value,
-        launcher_project_status_value, launcher_settings_value, object_field, object_string_field,
-        project_error_response, project_path_from_options, string_arg, EditorHost,
-        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+        launcher_error_response, launcher_project_info_value, launcher_project_status_value,
+        launcher_settings_value, string_arg, LauncherProjectCommand,
     },
-    service::EditorService,
+    session::EditorSession,
 };
 
 pub(in crate::host) fn dispatch(
-    host: &mut EditorHost,
+    session: &mut EditorSession,
+    route: LauncherRoute,
     request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match request.api.as_str() {
-        "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
-            Some(EditorHostResponse::success(Some(EditorHostValue::List(
-                host.launcher
+) -> EditorHostResponse {
+    match route {
+        LauncherRoute::LauncherLauncherRecentProjects => {
+            EditorHostResponse::success(Some(EditorHostValue::List(
+                session
                     .recent_projects()
                     .into_iter()
                     .map(launcher_project_info_value)
                     .collect(),
-            ))))
+            )))
         }
-        "Acacia.Editor.Launcher.Launcher.Settings" => {
-            Some(EditorHostResponse::success(Some(launcher_settings_value())))
+        LauncherRoute::LauncherLauncherSettings => {
+            EditorHostResponse::success(Some(launcher_settings_value()))
         }
-        "Acacia.Editor.Launcher.Launcher.ValidateProjectPath" => {
-            Some(host.validate_project_path_route(request))
+        LauncherRoute::LauncherLauncherValidateProjectPath => {
+            session.validate_project_path_route(request)
         }
-        "Acacia.Editor.Launcher.Launcher.OpenProject" => Some(host.open_project_route(request)),
-        "Acacia.Editor.Launcher.Launcher.CreateProject" => Some(host.create_project_route(request)),
-        "Acacia.Editor.Launcher.Launcher.RegisterExistingProject" => {
-            Some(host.register_existing_project_route(request))
+        LauncherRoute::LauncherLauncherOpenProject
+        | LauncherRoute::LauncherLauncherCreateProject => {
+            session.launcher_project_command_route(route, request)
         }
-        "Acacia.Editor.Launcher.Launcher.RemoveRecentProject" => {
-            Some(host.remove_recent_project_route(request))
+        LauncherRoute::LauncherLauncherRegisterExistingProject => {
+            session.register_existing_project_route(request)
         }
-        _ => None,
+        LauncherRoute::LauncherLauncherRemoveRecentProject => {
+            session.remove_recent_project_route(request)
+        }
     }
 }
 
-impl EditorHost {
-    fn open_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
+impl EditorSession {
+    fn launcher_project_command_route(
+        &mut self,
+        route: LauncherRoute,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let command = match LauncherProjectCommand::parse(route, request) {
+            Ok(command) => command,
             Err(response) => return response,
         };
-        let launcher_result = match self.launcher.open_project(&path) {
-            Ok(result) => result,
-            Err(err) => return launcher_error_response("Open project failed", err),
-        };
-        match EditorService::open_project(&path) {
-            Ok((service, _)) => {
-                self.service = service;
-                if let Err(err) = self.refresh_component_manifest_for_project(&PathBuf::from(&path))
-                {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::State,
-                        format!("Open project failed to resolve component manifest: {err}"),
-                    );
-                }
-                EditorHostResponse::success(
-                    launcher_result.project.map(launcher_project_info_value),
-                )
+        match &command {
+            LauncherProjectCommand::Open { path } => {
+                let replacement = match self.prepare_project_replacement(path) {
+                    Ok(replacement) => replacement,
+                    Err(error) => {
+                        return command.failure_response(EditorHostErrorKind::State, error)
+                    }
+                };
+                let result = match self.record_opened_project(path) {
+                    Ok(result) => result,
+                    Err(error) => return command.service_error_response(error),
+                };
+                self.commit_project_replacement(replacement);
+                command.success_response(result)
             }
-            Err(err) => project_error_response("Open project failed", err),
-        }
-    }
-
-    fn create_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path").or_else(|_| project_path_from_options(request))
-        {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let template_id = template_id_arg(request);
-        let launcher_result = match self.launcher.create_project(&path, template_id) {
-            Ok(result) => result,
-            Err(err) => return launcher_error_response("Create project failed", err),
-        };
-        match EditorService::open_project(&path) {
-            Ok((service, _)) => {
-                self.service = service;
-                if let Err(err) = self.refresh_component_manifest_for_project(&PathBuf::from(&path))
-                {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::State,
-                        format!("Create project failed to resolve component manifest: {err}"),
-                    );
-                }
-                EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
+            LauncherProjectCommand::Create { path, template_id } => {
+                let replacement =
+                    match self.prepare_created_project_replacement(path, template_id.clone()) {
+                        Ok(replacement) => replacement,
+                        Err(error) => {
+                            return command.failure_response(EditorHostErrorKind::State, error)
+                        }
+                    };
+                let result = match self.record_created_project(path) {
+                    Ok(result) => result,
+                    Err(error) => {
+                        if let Err(cleanup) = replacement.rollback_created_project() {
+                            return command.failure_response(
+                                EditorHostErrorKind::Io,
+                                format!("{error}; rollback also failed: {cleanup}"),
+                            );
+                        }
+                        return command.service_error_response(error);
+                    }
+                };
+                self.commit_project_replacement(replacement);
+                command.success_response(result)
             }
-            Err(err) => project_error_response("Create project failed", err),
         }
     }
 
@@ -104,7 +105,7 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let status = self.launcher.validate_project_path(&path);
+        let status = self.validate_recent_project(&path);
         let (name, version) = ProjectManifest::load(&PathBuf::from(&path))
             .map(|manifest| (manifest.project.name, manifest.engine.version))
             .unwrap_or_else(|_| (String::new(), String::new()));
@@ -119,7 +120,7 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        match self.launcher.register_existing_project(&path) {
+        match self.register_existing_project(&path) {
             Ok(result) => {
                 EditorHostResponse::success(result.project.map(launcher_project_info_value))
             }
@@ -132,17 +133,9 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        match self.launcher.remove_recent_project(&path) {
+        match self.remove_recent_project(&path) {
             Ok(_) => EditorHostResponse::success(None),
             Err(err) => launcher_error_response("Remove recent project failed", err),
         }
     }
-}
-
-fn template_id_arg(request: &EditorHostRequest) -> Option<String> {
-    request
-        .arguments
-        .get("options")
-        .and_then(object_field)
-        .and_then(|options| object_string_field(options, "templateId"))
 }

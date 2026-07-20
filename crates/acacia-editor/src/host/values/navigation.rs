@@ -1,4 +1,4 @@
-use crate::host::{EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 
 use super::object;
 

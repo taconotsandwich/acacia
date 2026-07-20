@@ -147,13 +147,13 @@ impl EditorState {
                 .expansion
                 .get(&inspector_target.node_id)
                 .map(|meta| meta.source_path.clone()),
-            // The state owns no job queue; the service overrides this with the
-            // live jobs in `EditorService::snapshot`.
+            // The state owns no job queue; the session overrides this with the
+            // live jobs in `EditorSession::snapshot`.
             jobs: Vec::new(),
-            script_reload_state: crate::service::ScriptReloadState::Idle,
-            script_change_policy: crate::service::ScriptChangePolicy::ReloadAndContinue,
+            script_reload_state: crate::session::ScriptReloadState::Idle,
+            script_change_policy: crate::session::ScriptChangePolicy::ReloadAndContinue,
             // Reading the selected timeline's source needs the project dir, which
-            // only the service has; it overrides this in `EditorService::snapshot`.
+            // only the session has; it overrides this in `EditorSession::snapshot`.
             timeline_panel: None,
             // Same for the selected animation clip source.
             animation_panel: None,

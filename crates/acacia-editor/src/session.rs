@@ -1,0 +1,418 @@
+use std::path::Path;
+
+use acacia_api_manifest::DescriptorManifest;
+
+use crate::{
+    project::{self, EditorProjectError},
+    recent::{
+        LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
+        RecentProjectStatus,
+    },
+};
+
+#[cfg(test)]
+use crate::state::{EditorState, NodeDimension};
+
+#[cfg(feature = "editor-package-acacia-animation")]
+#[path = "session/animation.rs"]
+mod animation;
+#[path = "session/assets.rs"]
+mod assets;
+#[path = "session/build.rs"]
+mod build;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "session/css_assets.rs"]
+mod css_assets;
+#[path = "session/extensions.rs"]
+mod extensions;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "session/graphs.rs"]
+mod graphs;
+#[path = "session/jobs.rs"]
+mod jobs;
+#[path = "session/node_assets.rs"]
+mod node_assets;
+#[path = "session/nodes.rs"]
+mod nodes;
+#[path = "session/play.rs"]
+mod play;
+#[path = "session/project_context.rs"]
+mod project_context;
+#[path = "session/scripts.rs"]
+mod scripts;
+#[path = "session/selection.rs"]
+mod selection;
+#[path = "session/settings.rs"]
+mod settings;
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "session/timeline.rs"]
+mod timeline;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "session/ui_documents.rs"]
+mod ui_documents;
+#[path = "session/workspace.rs"]
+mod workspace;
+#[path = "session/worlds.rs"]
+mod worlds;
+
+use extensions::ExtensionDomain;
+#[cfg(feature = "editor-package-acacia-graph")]
+use graphs::GraphDomain;
+use jobs::JobDomain;
+pub use jobs::{
+    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot,
+    EditorJobStatus,
+};
+use play::PlayDomain;
+pub use play::{overlay_live_transforms, PlayFrame, PlayStatus};
+pub use project_context::ProjectReplacementError;
+use scripts::ScriptDomain;
+pub use scripts::{ScriptChangePolicy, ScriptReloadState};
+use workspace::WorkspaceDomain;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorCommandStatus {
+    Succeeded,
+    Failed,
+    NoOp,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorCommandErrorKind {
+    Project,
+    State,
+    Asset,
+    Validation,
+    ExternalTool,
+    Io,
+    Unknown,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EditorRefreshHint {
+    World,
+    Assets,
+    Inspector,
+    Console,
+    History,
+    Project,
+    Jobs,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EditorCommandResult {
+    pub status: EditorCommandStatus,
+    pub message: String,
+    pub source: String,
+    pub error_kind: Option<EditorCommandErrorKind>,
+    pub refresh_hints: Vec<EditorRefreshHint>,
+    pub history_replay: Option<crate::EditorHistoryReplay>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InspectorEditorDescriptor {
+    pub id: String,
+    pub component_type: String,
+    pub display_name: String,
+    pub priority: i64,
+}
+
+impl EditorCommandResult {
+    pub fn succeeded(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::Succeeded,
+            message: message.into(),
+            source: source.into(),
+            error_kind: None,
+            refresh_hints,
+            history_replay: None,
+        }
+    }
+
+    pub fn failed(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        error_kind: EditorCommandErrorKind,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::Failed,
+            message: message.into(),
+            source: source.into(),
+            error_kind: Some(error_kind),
+            refresh_hints,
+            history_replay: None,
+        }
+    }
+
+    pub fn no_op(
+        message: impl Into<String>,
+        source: impl Into<String>,
+        refresh_hints: Vec<EditorRefreshHint>,
+    ) -> Self {
+        Self {
+            status: EditorCommandStatus::NoOp,
+            message: message.into(),
+            source: source.into(),
+            error_kind: None,
+            refresh_hints,
+            history_replay: None,
+        }
+    }
+
+    pub fn is_success(&self) -> bool {
+        self.status == EditorCommandStatus::Succeeded
+    }
+
+    pub fn with_history_replay(mut self, replay: Option<crate::EditorHistoryReplay>) -> Self {
+        self.history_replay = replay;
+        self
+    }
+}
+
+#[derive(Debug)]
+pub struct EditorSession {
+    workspace: WorkspaceDomain,
+    launcher: LauncherService,
+    extensions: ExtensionDomain,
+    #[cfg(feature = "editor-package-acacia-graph")]
+    graph: GraphDomain,
+    jobs: JobDomain,
+    scripts: ScriptDomain,
+    play: PlayDomain,
+}
+
+impl Default for EditorSession {
+    fn default() -> Self {
+        Self {
+            workspace: WorkspaceDomain::default(),
+            launcher: LauncherService::new(),
+            extensions: ExtensionDomain::default(),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph: GraphDomain::default(),
+            jobs: JobDomain::default(),
+            scripts: ScriptDomain::default(),
+            play: PlayDomain::default(),
+        }
+    }
+}
+
+impl EditorSession {
+    pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
+        self.launcher = launcher;
+        self
+    }
+
+    pub fn recent_projects(&self) -> Vec<RecentProjectEntry> {
+        self.launcher.recent_projects()
+    }
+
+    pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
+        self.launcher.validate_project_path(path)
+    }
+
+    pub fn open_project_for_new_window(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.open_project(path)
+    }
+
+    pub fn create_project_for_new_window(
+        &self,
+        path: impl AsRef<Path>,
+        template_id: Option<String>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.create_project(path, template_id)
+    }
+
+    pub fn register_existing_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.register_existing_project(path)
+    }
+
+    pub(crate) fn record_opened_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.record_opened_project(path)
+    }
+
+    pub(crate) fn record_created_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.record_created_project(path)
+    }
+
+    pub fn prune_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.prune_unavailable_recent_projects()
+    }
+
+    pub fn clear_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.clear_recent_projects()
+    }
+
+    pub fn remove_recent_project(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.launcher.remove_recent_project(path)
+    }
+
+    pub fn register_inspector_editor(&mut self, descriptor: InspectorEditorDescriptor) {
+        self.extensions.register_inspector_editor(descriptor);
+    }
+
+    pub fn inspector_editors(&self) -> Vec<InspectorEditorDescriptor> {
+        self.extensions.inspector_editors()
+    }
+
+    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+        self.workspace
+            .state
+            .set_component_manifest(manifest.clone());
+        self.extensions.set_manifest_fallback(Some(manifest));
+    }
+
+    pub fn set_component_manifest_resolver(
+        &mut self,
+        resolver: fn(&Path) -> Result<DescriptorManifest, String>,
+    ) {
+        self.extensions.set_component_manifest_resolver(resolver);
+    }
+
+    pub(crate) fn resolved_component_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Option<DescriptorManifest>, String> {
+        self.extensions.resolve_component_manifest(path)
+    }
+
+    pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
+        self.workspace.state.activate_tool(id);
+        EditorCommandResult::succeeded(
+            format!("Activated tool {id}."),
+            "toolbar",
+            vec![EditorRefreshHint::Console, EditorRefreshHint::History],
+        )
+    }
+
+    pub fn clear_console(&mut self) -> EditorCommandResult {
+        self.workspace.state.clear_console();
+        EditorCommandResult::succeeded(
+            "Console cleared.",
+            "console",
+            vec![EditorRefreshHint::Console],
+        )
+    }
+
+    /// The shared handle to the asset-import serialization lock. The editor
+    /// shell hands a clone to its background auto-import worker so the worker's
+    /// off-thread registry cycle serializes against this session's UI-thread
+    /// manual imports through the workspace domain's import gate.
+    pub fn import_lock(&self) -> std::sync::Arc<std::sync::Mutex<()>> {
+        self.workspace.import_gate()
+    }
+
+    fn report_project_error(
+        &mut self,
+        prefix: &str,
+        source: &'static str,
+        err: EditorProjectError,
+    ) -> EditorCommandResult {
+        let kind = project_error_kind(&err);
+        let message = format!("{prefix}: {err}");
+        self.workspace.state.report_error(&message, source);
+        EditorCommandResult::failed(message, source, kind, vec![EditorRefreshHint::Console])
+    }
+}
+
+fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
+    match err {
+        EditorProjectError::State(_) => EditorCommandErrorKind::State,
+        EditorProjectError::AssetRegistry(_)
+        | EditorProjectError::AssetNotFound(_)
+        | EditorProjectError::EmptyAssetPath
+        | EditorProjectError::InvalidAssetPath(_)
+        | EditorProjectError::AssetPathExists(_)
+        | EditorProjectError::NotEditableUiDocument(_)
+        | EditorProjectError::NotEditableCssStylesheet(_)
+        | EditorProjectError::NotEditableNodeAsset(_)
+        | EditorProjectError::NotEditableMaterial(_)
+        | EditorProjectError::NotEditableAnimationClip(_)
+        | EditorProjectError::NotEditableDataAsset(_)
+        | EditorProjectError::NotEditableAsset(_)
+        | EditorProjectError::TimelineTrackNotFound { .. }
+        | EditorProjectError::TimelineClipNotFound { .. }
+        | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
+        EditorProjectError::InvalidPath(_)
+        | EditorProjectError::EmptyPath
+        | EditorProjectError::InvalidProjectRelativePath(_)
+        | EditorProjectError::InvalidScriptName(_)
+        | EditorProjectError::ScriptExists(_)
+        | EditorProjectError::UnsupportedPrimitive(_)
+        | EditorProjectError::UnknownMaterialField { .. }
+        | EditorProjectError::InvalidMaterialFieldValue { .. }
+        | EditorProjectError::UnknownDataField { .. }
+        | EditorProjectError::UnknownDataType(_)
+        | EditorProjectError::InvalidDataFieldValue { .. }
+        | EditorProjectError::InvalidDataAssetTypeHeader(_)
+        | EditorProjectError::UnknownNodeAssetField { .. }
+        | EditorProjectError::InvalidNodeAssetFieldValue { .. }
+        | EditorProjectError::UnknownImportField { .. }
+        | EditorProjectError::InvalidImportFieldValue { .. }
+        | EditorProjectError::UnknownTimelineField(_)
+        | EditorProjectError::InvalidTimelineFieldValue { .. }
+        | EditorProjectError::InvalidTimelineEdit(_)
+        | EditorProjectError::InvalidAnimationClipEdit(_)
+        | EditorProjectError::InvalidSettingFieldKey(_)
+        | EditorProjectError::UnknownSettingsCategory(_)
+        | EditorProjectError::UnknownSettingsField { .. }
+        | EditorProjectError::InvalidSettingsFieldValue { .. }
+        | EditorProjectError::UiDocument(_)
+        | EditorProjectError::InvalidUiStylesheetHref { .. }
+        | EditorProjectError::UiStylesheetNotFound { .. }
+        | EditorProjectError::EnginePackageDisabled(_)
+        | EditorProjectError::EntryProject(_)
+        | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
+        EditorProjectError::EnginePathsUnavailable
+        | EditorProjectError::DotnetBuildFailed(_)
+        | EditorProjectError::SourceGeneratorBuildFailed(_)
+        | EditorProjectError::EngineBuildFailed(_)
+        | EditorProjectError::WeaverBuildFailed(_)
+        | EditorProjectError::BuildCancelled
+        | EditorProjectError::ScriptMetadataFailed(_)
+        | EditorProjectError::WeaverUnavailable(_)
+        | EditorProjectError::PackageScriptsInvalid(_)
+        | EditorProjectError::BehaviorManifestUnavailable(_)
+        | EditorProjectError::BehaviorManifestInvalid(_)
+        | EditorProjectError::DotnetUnavailable(_)
+        | EditorProjectError::PlayerBuildFailed(_)
+        | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
+        EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
+        EditorProjectError::Manifest(_)
+        | EditorProjectError::Project(_)
+        | EditorProjectError::Node(_)
+        | EditorProjectError::NoOpenProject
+        | EditorProjectError::NoStartupWorld => EditorCommandErrorKind::Project,
+    }
+}
+
+fn merge_refresh_hints(target: &mut Vec<EditorRefreshHint>, source: Vec<EditorRefreshHint>) {
+    for hint in source {
+        if !target.contains(&hint) {
+            target.push(hint);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "session/tests.rs"]
+mod tests;

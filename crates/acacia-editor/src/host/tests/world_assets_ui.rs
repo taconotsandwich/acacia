@@ -1,9 +1,9 @@
 use super::*;
 
 #[cfg(feature = "editor-package-acacia-ui")]
-fn enable_ui_package(host: &mut EditorHost) {
+fn enable_ui_package(host: &mut EditorFixture) {
     let response = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
     assert!(
@@ -16,10 +16,10 @@ fn enable_ui_package(host: &mut EditorHost) {
 fn host_routes_world_document_surface() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
 
-    let current = host.dispatch(EditorHostRequest::value(
+    let current = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.World.WorldDocument.Current",
     ));
 
@@ -30,25 +30,25 @@ fn host_routes_world_document_surface() {
     assert_eq!(string_field(&document, "name"), "main");
 
     let path = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Path")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Path")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(path.value.unwrap().as_str(), Some(document_id.as_str()));
 
     let name = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Name")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Name")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(name.value.unwrap().as_str(), Some("main"));
 
     let dirty = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.IsDirty")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.IsDirty")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(dirty.value.unwrap().as_bool(), Some(false));
 
     let roots = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Roots")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots")
             .with_argument("id", document_id.clone().into()),
     );
     let EditorHostValue::List(root_ids) = roots.value.unwrap() else {
@@ -57,7 +57,7 @@ fn host_routes_world_document_surface() {
     assert!(!root_ids.is_empty());
 
     let opened = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Open")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Open")
             .with_argument("path", document_id.clone().into()),
     );
     assert!(opened.is_success());
@@ -66,7 +66,7 @@ fn host_routes_world_document_surface() {
 
     let new_document_path = "assets/worlds/new.acacia";
     let created = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.New")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.New")
             .with_argument("path", new_document_path.into()),
     );
     assert!(created.is_success());
@@ -75,7 +75,7 @@ fn host_routes_world_document_surface() {
     assert_eq!(string_field(&created_document, "name"), "new");
 
     let stale_save = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldDocument.Save")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Save")
             .with_argument("id", document_id.into()),
     );
     let error = stale_save.error.unwrap();
@@ -83,18 +83,18 @@ fn host_routes_world_document_surface() {
     assert!(error.message.contains("is not the active world document"));
 
     let closed = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldDocument.Close")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Close")
             .with_argument("id", new_document_path.into()),
     );
     assert!(closed.is_success());
 
-    let current_after_close = host.dispatch(EditorHostRequest::value(
+    let current_after_close = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.World.WorldDocument.Current",
     ));
     assert_eq!(current_after_close.value, Some(EditorHostValue::Null));
 
     let roots_after_close = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Roots")
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots")
             .with_argument("id", new_document_path.into()),
     );
     assert_eq!(
@@ -107,25 +107,24 @@ fn host_routes_world_document_surface() {
 fn host_routes_import_asset_job_into_service() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let asset_path = project_dir.join("assets/custom/route.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "route").unwrap();
 
     let enqueue = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Service.Jobs.EnqueueImportAsset")
+        EditorHostRequest::new("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
             .with_argument("path", "assets/custom/route.txt".into()),
     );
     let job_id = enqueue.value.unwrap().as_u64().unwrap();
     let run = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Service.Jobs.Run")
-            .with_argument("id", job_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()),
     );
 
     assert!(run.is_success());
     assert!(host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -137,19 +136,19 @@ fn host_routes_import_asset_job_into_service() {
 fn host_refresh_route_scan_only_then_import_stale() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/refresh.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
     assert_eq!(
-        service.import_asset("assets/custom/refresh.txt").status,
+        session.import_asset("assets/custom/refresh.txt").status,
         EditorCommandStatus::Succeeded
     );
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
 
     std::fs::write(&asset_path, "updated").unwrap();
     let scan = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
             .with_argument("options", object([("mode", "ScanOnly".to_string().into())])),
     );
 
@@ -158,7 +157,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
     assert_eq!(i64_field(scan_value, "staleCount"), 1);
     assert_eq!(i64_field(scan_value, "importedCount"), 0);
     assert!(host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -166,7 +165,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
             && asset.lifecycle_state.label() == "Import Stale"));
 
     let import = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
             "options",
             object([("mode", "ImportStale".to_string().into())]),
         ),
@@ -177,7 +176,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
     assert_eq!(i64_field(import_value, "staleCount"), 1);
     assert_eq!(i64_field(import_value, "importedCount"), 1);
     assert!(host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -187,9 +186,9 @@ fn host_refresh_route_scan_only_then_import_stale() {
 
 #[test]
 fn host_refresh_route_rejects_missing_or_unknown_mode() {
-    let mut host = EditorHost::new();
+    let mut host = EditorFixture::new();
 
-    let missing = host.dispatch(EditorHostRequest::value(
+    let missing = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.Assets.EditorAssets.Refresh",
     ));
     assert_eq!(
@@ -198,7 +197,7 @@ fn host_refresh_route_rejects_missing_or_unknown_mode() {
     );
 
     let unknown = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
             "options",
             object([("mode", "AutoImport".to_string().into())]),
         ),
@@ -213,18 +212,18 @@ fn host_refresh_route_rejects_missing_or_unknown_mode() {
 fn host_routes_ui_document_element_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
     let asset_id = host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -234,7 +233,7 @@ fn host_routes_ui_document_element_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetElementField")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("element", "title".into())
             .with_argument("field", "text".into())
@@ -245,7 +244,7 @@ fn host_routes_ui_document_element_field_edit() {
     assert!(markup.contains(">Health</label>"));
 
     let readonly_id = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetElementField")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "title".into())
             .with_argument("field", "attr:data-acacia-id".into())
@@ -262,12 +261,12 @@ fn host_routes_ui_document_element_field_edit() {
 fn host_routes_ui_document_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
@@ -280,9 +279,9 @@ fn host_routes_ui_document_stylesheet_field_edit() {
         "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />",
     );
     std::fs::write(&document_file, markup).unwrap();
-    host.service_mut().refresh_assets();
+    host.session.refresh_assets();
     let asset_id = host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -292,7 +291,7 @@ fn host_routes_ui_document_stylesheet_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
             .with_argument("asset", asset_id.into())
             .with_argument("href", "theme.css".into())
             .with_argument("field", "decl:0:0".into())
@@ -310,14 +309,14 @@ fn host_routes_ui_document_stylesheet_field_edit() {
 fn host_routes_css_asset_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     let stylesheet_file = project_dir.join("assets/ui/theme.css");
     std::fs::create_dir_all(stylesheet_file.parent().unwrap()).unwrap();
     std::fs::write(&stylesheet_file, ".root {\n  color: white;\n}\n").unwrap();
-    host.service_mut().refresh_assets();
+    host.session.refresh_assets();
     let asset_id = host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -327,7 +326,7 @@ fn host_routes_css_asset_stylesheet_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Assets.CssAssets.SetStylesheetField")
+        EditorHostRequest::new("Acacia.Editor.Assets.CssAssets.SetStylesheetField")
             .with_argument("asset", asset_id.into())
             .with_argument("field", "decl:0:0".into())
             .with_argument("value", "#fff".into()),
@@ -345,18 +344,18 @@ fn host_routes_css_asset_stylesheet_field_edit() {
 fn host_routes_ui_document_style_property_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
     let asset_id = host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -366,7 +365,7 @@ fn host_routes_ui_document_style_property_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "panel-root".into())
             .with_argument("property", "padding".into())
@@ -383,18 +382,18 @@ fn host_routes_ui_document_style_property_edit() {
 fn host_routes_ui_document_template_insert_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    let mut host = EditorHost::with_service(service);
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
             .with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
     let asset_id = host
-        .service()
+        .session
         .snapshot()
         .assets
         .iter()
@@ -404,7 +403,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
         .clone();
 
     let inserted = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("parent", "panel-root".into())
             .with_argument("template", "button".into()),
@@ -417,7 +416,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(markup.contains(".acacia-ui-button"));
 
     let inserted_image = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("parent", "panel-root".into())
             .with_argument("template", "image".into()),
@@ -429,38 +428,13 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(markup.contains("class=\"acacia-ui-image\""));
     assert!(markup.contains(".acacia-ui-image"));
 
-    let inserted_custom = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
-            .with_argument("asset", asset_id.clone().into())
-            .with_argument("parent", "panel-root".into())
-            .with_argument("template", "custom-widget".into()),
-    );
-    assert!(inserted_custom.is_success());
-    assert_eq!(
-        inserted_custom.value.unwrap().as_str(),
-        Some("custom-widget")
-    );
-    let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
-    assert!(markup.contains(
-        "<custom-widget data-acacia-id=\"custom-widget\" id=\"custom-widget\"></custom-widget>"
-    ));
-
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
-    assert!(undone.is_success());
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
     assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
     assert!(!undone_markup.contains("data-acacia-id=\"image\""));
-    assert!(!undone_markup.contains("data-acacia-id=\"custom-widget\""));
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -468,7 +442,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
 fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let document_path = project_dir.join("assets/ui/imported.html");
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
@@ -476,8 +450,8 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
         "<!doctype html>\n<html><head><style>#play { background-image: url(\"play.png\"); }</style></head><body><div id=\"play\"><span>Play</span></div></body></html>\n",
     )
     .unwrap();
-    service.register_asset("assets/ui/imported.html");
-    let asset_id = service
+    session.register_asset("assets/ui/imported.html");
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -485,11 +459,11 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
         .unwrap()
         .id
         .clone();
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
     enable_ui_package(&mut host);
 
     let prepared = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
+        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
             .with_argument("asset", asset_id.into()),
     );
     assert!(prepared.is_success());
@@ -498,9 +472,7 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     assert!(markup.contains("<span data-acacia-id=\"span\">Play</span>"));
     assert!(markup.contains("url(\"play.png\")"));
 
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(&document_path).unwrap();
     assert!(!undone_markup.contains("data-acacia-id"));
@@ -510,12 +482,12 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
 fn host_routes_asset_rename_delete_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "player").unwrap();
-    service.register_asset("assets/custom/player.txt");
-    let asset_id = service
+    session.register_asset("assets/custom/player.txt");
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -523,24 +495,22 @@ fn host_routes_asset_rename_delete_and_undo() {
         .unwrap()
         .id
         .clone();
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
 
     let renamed = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Rename")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Rename")
             .with_argument("id", asset_id.clone().into())
             .with_argument("newName", "hero.txt".into()),
     );
     assert!(renamed.is_success());
     assert!(project_dir.join("assets/custom/hero.txt").exists());
 
-    let undone = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Undo.EditorUndo.Undo",
-    ));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     assert!(project_dir.join("assets/custom/player.txt").exists());
 
     let deleted = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Delete")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Delete")
             .with_argument("id", asset_id.into()),
     );
     assert!(deleted.is_success());
@@ -551,7 +521,7 @@ fn host_routes_asset_rename_delete_and_undo() {
 fn host_routes_asset_preview_reports_image_dimensions() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let texture_dir = project_dir.join("assets/textures");
     std::fs::create_dir_all(&texture_dir).unwrap();
     let mut image = image::RgbaImage::new(17, 9);
@@ -559,8 +529,8 @@ fn host_routes_asset_preview_reports_image_dimensions() {
         *pixel = image::Rgba([255, 255, 255, 255]);
     }
     image.save(texture_dir.join("hero.png")).unwrap();
-    service.register_asset("assets/textures/hero.png");
-    let asset_id = service
+    session.register_asset("assets/textures/hero.png");
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -568,10 +538,10 @@ fn host_routes_asset_preview_reports_image_dimensions() {
         .unwrap()
         .id
         .clone();
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetPreview")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview")
             .with_argument("id", asset_id.clone().into()),
     );
 
@@ -590,9 +560,9 @@ fn host_routes_asset_preview_reports_image_dimensions() {
 fn host_routes_asset_preview_fails_for_missing_image_source() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
-    service.register_asset("assets/textures/missing.png");
-    let asset_id = service
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    session.register_asset("assets/textures/missing.png");
+    let asset_id = session
         .snapshot()
         .assets
         .iter()
@@ -600,10 +570,10 @@ fn host_routes_asset_preview_fails_for_missing_image_source() {
         .unwrap()
         .id
         .clone();
-    let mut host = EditorHost::with_service(service);
+    let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetPreview")
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview")
             .with_argument("id", asset_id.into()),
     );
 

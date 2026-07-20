@@ -74,18 +74,18 @@ pub struct EditorPanelSnapshot {
     /// The node_asset source path when the selected node is a node_asset-instance member.
     pub selected_node_asset_path: Option<String>,
     /// Background editor jobs (imports, builds, saves) for the Tasks panel. Empty
-    /// in `EditorState::snapshot`; the service snapshot overrides it with the
+    /// in `EditorState::snapshot`; the session snapshot overrides it with the
     /// live queue so the Jobs refresh hint can feed the panel from the snapshot.
-    pub jobs: Vec<crate::service::EditorJobSnapshot>,
+    pub jobs: Vec<crate::session::EditorJobSnapshot>,
     /// Script reload lifecycle for editor chrome. Empty authoring state snapshots
-    /// default this to `Idle`; the service snapshot overrides it with the
-    /// service-owned live value.
-    pub script_reload_state: crate::service::ScriptReloadState,
+    /// default this to `Idle`; the session snapshot overrides it with the
+    /// session-owned live value.
+    pub script_reload_state: crate::session::ScriptReloadState,
     /// Policy for script changes while play mode is active.
-    pub script_change_policy: crate::service::ScriptChangePolicy,
+    pub script_change_policy: crate::session::ScriptChangePolicy,
     /// The selected timeline asset, parsed for the Timeline panel. `None` unless
     /// the active asset selection is a timeline `.acaciadata`. Populated by the
-    /// service snapshot (the state cannot read project source files).
+    /// session snapshot (the state cannot read project source files).
     pub timeline_panel: Option<TimelinePanelView>,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
     /// unless the active asset selection is an `AnimationClip2D` or

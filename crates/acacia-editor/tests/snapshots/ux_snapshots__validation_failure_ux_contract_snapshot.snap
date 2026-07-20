@@ -19,7 +19,7 @@ expression: value
   "malformedSessionLine": {
     "error": {
       "kind": "InvalidArguments",
-      "message": "invalid request JSON: expected ident at line 1 column 2"
+      "message": "Invalid editor host request JSON: expected ident at line 1 column 2"
     },
     "message": "",
     "refreshHints": [],
@@ -71,11 +71,11 @@ expression: value
         "refreshHints": [],
         "value": "tampered"
       },
-      "request": "{\"protocolVersion\":1,\"api\":\"Acacia.Editor.Headless.Snapshot\"}",
+      "request": "{\"api\":\"Acacia.Editor.Headless.Snapshot\",\"arguments\":{}}",
       "step": 0
     },
     "mismatchCount": 1,
     "replayedSteps": 1
   },
-  "replaySchemaError": "session replay route schema version 18446744073709551615 does not match v1"
+  "replayFormatError": "unsupported session replay log format 18446744073709551615; expected 1"
 }

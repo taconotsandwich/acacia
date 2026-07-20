@@ -13,7 +13,7 @@ impl EditorState {
     /// contiguously so the slot is exact; the source's former siblings keep their
     /// orders (which may leave a gap, harmless since order is only a sort key).
     /// Structural illegalities (cycles, or a move that would create a second root)
-    /// are caught by [`validate_node_graph`] and returned as errors without
+    /// are caught by `validate_node_graph` and returned as errors without
     /// mutating, matching [`Self::reparent_node`].
     pub fn move_node(
         &mut self,

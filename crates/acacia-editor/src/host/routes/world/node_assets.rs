@@ -1,9 +1,8 @@
-use crate::host::{
-    command_response, optional_string_arg, string_arg, EditorHost, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
-};
+use crate::host::{command_response, optional_string_arg, string_arg};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-impl EditorHost {
+impl EditorSession {
     pub(super) fn node_asset_instantiate_route(
         &mut self,
         request: &EditorHostRequest,
@@ -13,10 +12,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         let parent = optional_string_arg(request, "parent");
-        match self
-            .service
-            .instantiate_node_asset(&node_asset_path, parent)
-        {
+        match self.instantiate_node_asset(&node_asset_path, parent) {
             Ok(id) => EditorHostResponse::success(Some(EditorHostValue::String(id))),
             Err(result) => command_response(result, None),
         }
@@ -34,7 +30,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, path) = self.service.create_node_asset(&node_id, &name);
+        let (result, path) = self.create_node_asset(&node_id, &name);
         command_response(result, path.map(EditorHostValue::String))
     }
 }

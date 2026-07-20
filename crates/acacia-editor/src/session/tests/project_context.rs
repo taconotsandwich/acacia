@@ -1,0 +1,305 @@
+use std::{path::Path, sync::Arc};
+
+use acacia_node::NodeFile;
+
+use crate::{
+    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
+    state::ConsoleEntry,
+};
+
+use super::*;
+
+#[derive(Debug)]
+struct ReplacementBackend {
+    active: bool,
+    world: Option<NodeFile>,
+    error_on_enter: bool,
+    fail_on_enter: bool,
+}
+
+impl ReplacementBackend {
+    fn inactive_with_error_log() -> Self {
+        Self {
+            active: false,
+            world: None,
+            error_on_enter: true,
+            fail_on_enter: false,
+        }
+    }
+
+    fn inactive() -> Self {
+        Self {
+            active: false,
+            world: None,
+            error_on_enter: false,
+            fail_on_enter: false,
+        }
+    }
+
+    fn failing_enter() -> Self {
+        Self {
+            active: false,
+            world: None,
+            error_on_enter: false,
+            fail_on_enter: true,
+        }
+    }
+}
+
+impl PlayModeBackend for ReplacementBackend {
+    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        if self.fail_on_enter {
+            return Err(PlayError::backend("replacement enter failed"));
+        }
+        if self.active {
+            return Err(PlayError::AlreadyActive);
+        }
+        self.active = true;
+        self.world = Some(world.clone());
+        let logs = self
+            .error_on_enter
+            .then(|| vec![PlayLog::error("replacement backend error")])
+            .unwrap_or_default();
+        Ok(PlayStepResult { frame: 0, logs })
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        if !self.active {
+            return Err(PlayError::NotActive);
+        }
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+fn replacement_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
+    let descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("test.replacement.Marker").unwrap(),
+        "ReplacementMarker",
+        "Replacement Marker",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+    Ok(manifest)
+}
+
+fn failing_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
+    Err("resolver refused candidate".to_string())
+}
+
+#[test]
+fn replacement_is_transactional_and_preserves_session_dependencies_and_preferences() {
+    let temp = tempfile::tempdir().unwrap();
+    let first_root = temp.path().join("first");
+    let second_root = temp.path().join("second");
+    let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
+    EditorSession::create_project(&second_root, None).unwrap();
+    session = session.with_launcher(LauncherService::with_recents_path(
+        temp.path().join("recents.toml"),
+    ));
+    session.register_existing_project(&first_root).unwrap();
+    session.register_inspector_editor(InspectorEditorDescriptor {
+        id: "marker-editor".to_string(),
+        component_type: "test.replacement.Marker".to_string(),
+        display_name: "Marker Editor".to_string(),
+        priority: 10,
+    });
+
+    session.set_settings_categories(player_settings_categories());
+    session.set_component_manifest_resolver(replacement_manifest);
+    session.set_console_error_pause_enabled(true);
+    session.set_console_collapse_enabled(true);
+    session.set_console_clear_on_play(true);
+    session.set_script_change_policy(ScriptChangePolicy::ReloadAfterPlay);
+    session.set_script_reload_state(ScriptReloadState::Building);
+    session.lock_script_reload();
+    session.enqueue_job(EditorJobKind::Custom("old".to_string()), "old job");
+    session.push_console_entry(ConsoleEntry::info("old project", "test"));
+    session
+        .install_play_backend(ReplacementBackend::inactive_with_error_log())
+        .unwrap();
+    let import_lock = session.import_lock();
+
+    session.replace_project(&second_root).unwrap();
+
+    assert_eq!(session.project_path(), second_root.to_string_lossy());
+    assert!(session.jobs().is_empty());
+    assert_eq!(
+        session
+            .enqueue_job(EditorJobKind::Custom("new".to_string()), "new job")
+            .as_u64(),
+        1
+    );
+    assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);
+    assert!(!session.script_reload_locked());
+    assert_eq!(
+        session.script_change_policy(),
+        ScriptChangePolicy::ReloadAfterPlay
+    );
+    assert!(session.console_collapse_enabled());
+    assert!(session.console_clear_on_play());
+    assert!(Arc::ptr_eq(&import_lock, &session.import_lock()));
+    assert_eq!(session.recent_projects().len(), 1);
+    assert_eq!(session.inspector_editors()[0].id, "marker-editor");
+
+    session.select_project_settings();
+    let snapshot = session.snapshot();
+    assert_eq!(snapshot.inspector_sections.len(), 1);
+    assert_eq!(snapshot.inspector_sections[0].title, "Player");
+    assert_eq!(snapshot.component_descriptors.len(), 1);
+    assert_eq!(
+        snapshot.component_descriptors[0].display_name,
+        "Replacement Marker"
+    );
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(session.play_session_state(), PlaySessionState::Paused);
+    assert!(session
+        .snapshot()
+        .console_entries
+        .iter()
+        .any(|entry| entry.message == "replacement backend error"));
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn replacement_discards_the_previous_workspace_history() {
+    let temp = tempfile::tempdir().unwrap();
+    let first_root = temp.path().join("first");
+    let second_root = temp.path().join("second");
+    let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
+    EditorSession::create_project(&second_root, None).unwrap();
+    let original_path = first_root.join("assets/custom/player.txt");
+    let renamed_path = first_root.join("assets/custom/hero.txt");
+    std::fs::create_dir_all(original_path.parent().unwrap()).unwrap();
+    std::fs::write(&original_path, "player").unwrap();
+    session.register_asset("assets/custom/player.txt");
+    let asset_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap()
+        .id
+        .clone();
+
+    assert_eq!(
+        session.rename_asset(&asset_id, "hero.txt").status,
+        EditorCommandStatus::Succeeded
+    );
+    assert!(session.snapshot().can_undo);
+    assert!(!original_path.exists());
+    assert!(renamed_path.exists());
+
+    session.replace_project(&second_root).unwrap();
+
+    let replacement = session.snapshot();
+    assert!(!replacement.can_undo);
+    assert!(!replacement.can_redo);
+    assert_eq!(session.undo().status, EditorCommandStatus::Succeeded);
+    assert_eq!(session.redo().status, EditorCommandStatus::Succeeded);
+    assert!(!original_path.exists());
+    assert_eq!(std::fs::read_to_string(renamed_path).unwrap(), "player");
+}
+
+#[test]
+fn replacement_failure_leaves_the_current_project_untouched() {
+    let temp = tempfile::tempdir().unwrap();
+    let current_root = temp.path().join("current");
+    let candidate_root = temp.path().join("candidate");
+    let (mut session, _) = EditorSession::create_project(&current_root, None).unwrap();
+    EditorSession::create_project(&candidate_root, None).unwrap();
+    session.activate_tool("rotate");
+    session.enqueue_job(EditorJobKind::Custom("keep".to_string()), "keep job");
+    session.set_component_manifest(replacement_manifest(&current_root).unwrap());
+    session.register_inspector_editor(InspectorEditorDescriptor {
+        id: "preserved-editor".to_string(),
+        component_type: "test.replacement.Marker".to_string(),
+        display_name: "Preserved Editor".to_string(),
+        priority: 1,
+    });
+    let editors_before = session.inspector_editors();
+    session.set_component_manifest_resolver(failing_manifest);
+    let before = session.snapshot();
+
+    let error = session.replace_project(&candidate_root).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ProjectReplacementError::ComponentManifest(_)
+    ));
+    assert_eq!(session.snapshot(), before);
+    assert_eq!(session.inspector_editors(), editors_before);
+}
+
+#[test]
+fn replacement_rejects_an_active_play_backend_before_loading_the_candidate() {
+    let temp = tempfile::tempdir().unwrap();
+    let current_root = temp.path().join("current");
+    let candidate_root = temp.path().join("missing-candidate");
+    let (mut session, _) = EditorSession::create_project(&current_root, None).unwrap();
+    session
+        .install_play_backend(ReplacementBackend::inactive())
+        .unwrap();
+    session.enter_play_mode().unwrap();
+    let before = session.snapshot();
+
+    let error = session.replace_project(&candidate_root).unwrap_err();
+
+    assert!(matches!(error, ProjectReplacementError::ActivePlay));
+    assert_eq!(session.snapshot(), before);
+}
+
+#[test]
+fn inactive_failed_play_state_does_not_block_project_replacement() {
+    let temp = tempfile::tempdir().unwrap();
+    let current_root = temp.path().join("current");
+    let candidate_root = temp.path().join("candidate");
+    let (mut session, _) = EditorSession::create_project(&current_root, None).unwrap();
+    EditorSession::create_project(&candidate_root, None).unwrap();
+    session
+        .install_play_backend(ReplacementBackend::failing_enter())
+        .unwrap();
+    assert!(session.enter_play_mode().is_err());
+    assert_eq!(session.play_session_state(), PlaySessionState::Failed);
+
+    session.replace_project(&candidate_root).unwrap();
+
+    assert_eq!(session.project_path(), candidate_root.to_string_lossy());
+    assert_eq!(session.play_session_state(), PlaySessionState::Failed);
+    assert!(!session.play_status().backend_active);
+    assert!(session
+        .enter_play_mode()
+        .unwrap_err()
+        .contains("replacement enter failed"));
+}

@@ -1,0 +1,420 @@
+use acacia_graph::GraphElementId;
+
+use crate::{
+    graph_authoring::{
+        GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
+        GraphViewState,
+    },
+    host::{command_response, f32_arg, object, optional_string_arg, string_arg, vec2_arg},
+    session::{EditorCommandResult, EditorCommandStatus, EditorSession},
+};
+use acacia_editor_protocol::{
+    routes::GraphRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+
+pub(super) fn dispatch(
+    session: &mut EditorSession,
+    route: GraphRoute,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    match route {
+        #[cfg(feature = "editor-package-acacia-render")]
+        GraphRoute::CreateShaderGraph => session.graph_create_shader_graph_route(request),
+        #[cfg(not(feature = "editor-package-acacia-render"))]
+        GraphRoute::CreateShaderGraph => EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "This editor build does not include engine package 'acacia-render'.",
+        ),
+        GraphRoute::Open => session.graph_open_route(request),
+        GraphRoute::Reload => session.graph_reload_route(),
+        GraphRoute::Close => command_response(session.close_graph_asset(), None),
+        GraphRoute::Snapshot => session.graph_snapshot_route(),
+        GraphRoute::Select => session.graph_select_route(request),
+        GraphRoute::CreateNode => session.graph_create_node_route(request),
+        GraphRoute::MoveNode => session.graph_move_node_route(request),
+        GraphRoute::DeleteSelection => {
+            let (result, outcome) = session.delete_selected_graph_elements();
+            graph_edit_response(result, outcome)
+        }
+        GraphRoute::ConnectPorts => session.graph_connect_ports_route(request),
+        GraphRoute::DisconnectEdge => session.graph_disconnect_edge_route(request),
+        GraphRoute::SetNodeProperty => session.graph_set_node_property_route(request),
+        GraphRoute::SetViewport => session.graph_set_viewport_route(request),
+        GraphRoute::FrameSelection => {
+            let result = session.frame_graph_selection();
+            session.graph_view_command_response(result)
+        }
+    }
+}
+
+impl EditorSession {
+    #[cfg(feature = "editor-package-acacia-render")]
+    fn graph_create_shader_graph_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let (result, asset_id) = self.create_shader_graph(&name);
+        if result.status == EditorCommandStatus::Failed {
+            return command_response(result, None);
+        }
+        let snapshot = match self.current_graph_snapshot_value() {
+            Ok(Some(snapshot)) => snapshot,
+            Ok(None) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::HostFailure,
+                    "Shader Graph creation succeeded without opening an editor Graph session.",
+                )
+            }
+            Err(response) => return response,
+        };
+        let value = object([
+            (
+                "assetId",
+                asset_id
+                    .map(EditorHostValue::String)
+                    .unwrap_or(EditorHostValue::Null),
+            ),
+            ("snapshot", snapshot),
+        ]);
+        command_response(result, Some(value))
+    }
+
+    fn graph_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let result = self.open_graph_asset(&asset);
+        self.graph_snapshot_command_response(result)
+    }
+
+    fn graph_reload_route(&mut self) -> EditorHostResponse {
+        let result = self.reload_graph_asset();
+        self.graph_snapshot_command_response(result)
+    }
+
+    fn graph_snapshot_route(&self) -> EditorHostResponse {
+        match self.current_graph_snapshot_value() {
+            Ok(Some(snapshot)) => EditorHostResponse::success(Some(snapshot)),
+            Ok(None) => EditorHostResponse::success(Some(EditorHostValue::Null)),
+            Err(response) => response,
+        }
+    }
+
+    fn graph_select_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match nullable_string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let kind = if id.is_some() {
+            match string_arg(request, "kind") {
+                Ok(kind) => kind,
+                Err(response) => return response,
+            }
+        } else {
+            optional_string_arg(request, "kind").unwrap_or_default()
+        };
+        let additive = match optional_bool_arg(request, "additive", false) {
+            Ok(additive) => additive,
+            Err(response) => return response,
+        };
+        let result =
+            self.select_graph_element_by_id(&kind, id.as_deref().unwrap_or_default(), additive);
+        self.graph_view_command_response(result)
+    }
+
+    fn graph_create_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let kind = match string_arg(request, "kind") {
+            Ok(kind) => kind,
+            Err(response) => return response,
+        };
+        let [x, y] = match vec2_arg(request, None, "position") {
+            Ok(position) => position,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.create_graph_node(&kind, x, y);
+        graph_edit_response(result, outcome)
+    }
+
+    fn graph_move_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node = match string_arg(request, "node") {
+            Ok(node) => node,
+            Err(response) => return response,
+        };
+        let [x, y] = match vec2_arg(request, None, "position") {
+            Ok(position) => position,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.move_graph_node(&node, x, y);
+        graph_edit_response(result, outcome)
+    }
+
+    fn graph_connect_ports_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let from = match string_arg(request, "from") {
+            Ok(from) => from,
+            Err(response) => return response,
+        };
+        let to = match string_arg(request, "to") {
+            Ok(to) => to,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.connect_graph_ports(&from, &to);
+        graph_edit_response(result, outcome)
+    }
+
+    fn graph_disconnect_edge_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let edge = match string_arg(request, "edge") {
+            Ok(edge) => edge,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.disconnect_graph_edge(&edge);
+        graph_edit_response(result, outcome)
+    }
+
+    fn graph_set_node_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node = match string_arg(request, "node") {
+            Ok(node) => node,
+            Err(response) => return response,
+        };
+        let property = match string_arg(request, "property") {
+            Ok(property) => property,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.set_graph_node_property_by_text(&node, &property, &value);
+        graph_edit_response(result, outcome)
+    }
+
+    fn graph_set_viewport_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let pan = match vec2_arg(request, None, "pan") {
+            Ok(pan) => pan,
+            Err(response) => return response,
+        };
+        let zoom = match f32_arg(request, None, "zoom") {
+            Ok(zoom) => zoom,
+            Err(response) => return response,
+        };
+        let result = self.set_graph_viewport(pan, zoom);
+        self.graph_view_command_response(result)
+    }
+
+    fn graph_snapshot_command_response(&self, result: EditorCommandResult) -> EditorHostResponse {
+        if result.status == EditorCommandStatus::Failed {
+            return command_response(result, None);
+        }
+        match self.current_graph_snapshot_value() {
+            Ok(Some(snapshot)) => command_response(result, Some(snapshot)),
+            Ok(None) => EditorHostResponse::error(
+                EditorHostErrorKind::HostFailure,
+                "Graph command succeeded without an open editor Graph session.",
+            ),
+            Err(response) => response,
+        }
+    }
+
+    fn graph_view_command_response(&self, result: EditorCommandResult) -> EditorHostResponse {
+        if result.status == EditorCommandStatus::Failed {
+            return command_response(result, None);
+        }
+        let value = self
+            .graph_snapshot()
+            .map(|snapshot| graph_view_value(&snapshot.view));
+        command_response(result, value)
+    }
+
+    fn current_graph_snapshot_value(&self) -> Result<Option<EditorHostValue>, EditorHostResponse> {
+        self.graph_snapshot()
+            .map(|snapshot| graph_snapshot_value(snapshot, self.graph_node_create_options()))
+            .transpose()
+    }
+}
+
+fn graph_snapshot_value(
+    snapshot: GraphEditorSnapshot,
+    create_options: Vec<GraphNodeCreateOption>,
+) -> Result<EditorHostValue, EditorHostResponse> {
+    let document = serde_json::to_value(&snapshot.document)
+        .map(EditorHostValue::from_json)
+        .map_err(|error| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::HostFailure,
+                format!("Failed to encode Graph document snapshot: {error}"),
+            )
+        })?;
+    let diagnostics = serde_json::to_value(&snapshot.diagnostics)
+        .map(EditorHostValue::from_json)
+        .map_err(|error| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::HostFailure,
+                format!("Failed to encode Graph diagnostics: {error}"),
+            )
+        })?;
+    Ok(object([
+        ("assetId", snapshot.asset_id.to_string().into()),
+        (
+            "sourcePath",
+            snapshot.source_path.display().to_string().into(),
+        ),
+        ("sourceHash", snapshot.source_hash.into()),
+        ("revision", snapshot.revision.into()),
+        ("document", document),
+        ("view", graph_view_value(&snapshot.view)),
+        ("diagnostics", diagnostics),
+        (
+            "importState",
+            graph_import_state_value(&snapshot.import_state),
+        ),
+        (
+            "nodeCreateOptions",
+            EditorHostValue::List(
+                create_options
+                    .into_iter()
+                    .map(graph_node_create_option_value)
+                    .collect(),
+            ),
+        ),
+    ]))
+}
+
+fn graph_view_value(view: &GraphViewState) -> EditorHostValue {
+    object([
+        (
+            "pan",
+            EditorHostValue::List(
+                view.pan
+                    .into_iter()
+                    .map(|value| EditorHostValue::F64(f64::from(value)))
+                    .collect(),
+            ),
+        ),
+        ("zoom", EditorHostValue::F64(f64::from(view.zoom))),
+        (
+            "selection",
+            EditorHostValue::List(
+                view.selection
+                    .iter()
+                    .copied()
+                    .map(graph_element_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "primary",
+            view.primary
+                .map(graph_element_value)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+    ])
+}
+
+fn graph_edit_response(
+    result: EditorCommandResult,
+    outcome: Option<GraphEditOutcome>,
+) -> EditorHostResponse {
+    command_response(result, outcome.map(graph_edit_outcome_value))
+}
+
+fn graph_edit_outcome_value(outcome: GraphEditOutcome) -> EditorHostValue {
+    object([
+        ("transactionId", outcome.transaction_id.to_string().into()),
+        ("revision", outcome.revision.into()),
+        (
+            "created",
+            EditorHostValue::List(
+                outcome
+                    .created
+                    .into_iter()
+                    .map(graph_element_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "affected",
+            EditorHostValue::List(
+                outcome
+                    .affected
+                    .into_iter()
+                    .map(graph_element_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "importState",
+            graph_import_state_value(&outcome.import_state),
+        ),
+    ])
+}
+
+fn graph_element_value(element: GraphElementId) -> EditorHostValue {
+    let kind = match element {
+        GraphElementId::Node(_) => "node",
+        GraphElementId::Port(_) => "port",
+        GraphElementId::Edge(_) => "edge",
+        GraphElementId::Variable(_) => "variable",
+        GraphElementId::Group(_) => "group",
+        GraphElementId::Note(_) => "note",
+    };
+    object([
+        ("kind", kind.into()),
+        ("id", element.uuid().to_string().into()),
+    ])
+}
+
+fn graph_import_state_value(state: &GraphImportState) -> EditorHostValue {
+    let (status, message) = match state {
+        GraphImportState::NotAttempted => ("NotAttempted", EditorHostValue::Null),
+        GraphImportState::Imported => ("Imported", EditorHostValue::Null),
+        GraphImportState::Failed(message) => ("Failed", message.clone().into()),
+    };
+    object([("status", status.into()), ("message", message)])
+}
+
+fn graph_node_create_option_value(option: GraphNodeCreateOption) -> EditorHostValue {
+    object([
+        ("kind", option.kind.into()),
+        ("label", option.label.into()),
+        ("category", option.category.into()),
+    ])
+}
+
+fn nullable_string_arg(
+    request: &EditorHostRequest,
+    name: &str,
+) -> Result<Option<String>, EditorHostResponse> {
+    match request.arguments.get(name) {
+        None | Some(EditorHostValue::Null) => Ok(None),
+        Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
+        Some(_) => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires argument '{name}' to be a string or null.",
+                request.api
+            ),
+        )),
+    }
+}
+
+fn optional_bool_arg(
+    request: &EditorHostRequest,
+    name: &str,
+    default: bool,
+) -> Result<bool, EditorHostResponse> {
+    match request.arguments.get(name) {
+        None => Ok(default),
+        Some(EditorHostValue::Bool(value)) => Ok(*value),
+        Some(_) => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires argument '{name}' to be a boolean.",
+                request.api
+            ),
+        )),
+    }
+}

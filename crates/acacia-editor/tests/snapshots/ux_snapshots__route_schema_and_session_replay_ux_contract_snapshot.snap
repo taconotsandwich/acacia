@@ -1,15 +1,15 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
+assertion_line: 39
 expression: value
 ---
 {
-  "describedRouteCount": 154,
-  "protocolVersion": 1,
+  "describedRouteCount": 163,
+  "registeredRouteCount": 163,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
     "mismatchCount": 0,
-    "protocolVersion": 1,
     "recordedResponses": [
       {
         "error": null,
@@ -47,25 +47,18 @@ expression: value
         "refreshHints": [],
         "value": {
           "api": "Acacia.Editor.Headless.Snapshot",
+          "arguments": [],
           "description": "Return one compact editor state snapshot for agent synchronization.",
           "kind": "query",
           "notes": [
             "Use this after mutating commands to re-sync project, world, asset, selection, console, dirty, and undo state."
           ],
-          "protocolVersion": 1,
-          "request": {
-            "api": "Acacia.Editor.Headless.Snapshot",
-            "arguments": [],
-            "expectsResult": true
-          },
-          "response": {
-            "error": "null on success; otherwise object { kind: string, message: string }",
-            "message": "string command/status message",
-            "refreshHints": "list<string>",
-            "value": "object HeadlessSnapshot"
-          },
-          "routeId": "Acacia.Editor.Headless.Snapshot",
-          "schemaVersion": 1
+          "refresh": [],
+          "requirements": [],
+          "result": "object HeadlessSnapshot",
+          "surfaces": [
+            "host"
+          ]
         }
       },
       {
@@ -74,38 +67,34 @@ expression: value
         "refreshHints": [],
         "value": {
           "api": "Acacia.Editor.EditorApplication.SendInput",
+          "arguments": [
+            {
+              "description": "One control name or a list of names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
+              "name": "keys",
+              "required": false,
+              "type": "string | list<string>"
+            }
+          ],
           "description": "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
           "kind": "command",
           "notes": [
             "Errors when no backend or no active session accepts input."
           ],
-          "protocolVersion": 1,
-          "request": {
-            "api": "Acacia.Editor.EditorApplication.SendInput",
-            "arguments": [
-              {
-                "description": "Control names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
-                "name": "keys",
-                "required": false,
-                "type": "list<string>"
-              }
-            ],
-            "expectsResult": false
-          },
-          "response": {
-            "error": "null on success; otherwise object { kind: string, message: string }",
-            "message": "string command/status message",
-            "refreshHints": "list<string>",
-            "value": "command result"
-          },
-          "routeId": "Acacia.Editor.EditorApplication.SendInput",
-          "schemaVersion": 1
+          "refresh": [],
+          "requirements": [
+            "runtime-backend",
+            "active-play-session"
+          ],
+          "result": "command result",
+          "surfaces": [
+            "host"
+          ]
         }
       },
       {
         "error": {
           "kind": "InvalidArguments",
-          "message": "SendPointer requires numeric 'x' and 'y'."
+          "message": "Route 'Acacia.Editor.EditorApplication.SendPointer' requires argument 'y'."
         },
         "message": "",
         "refreshHints": [],
@@ -121,74 +110,106 @@ expression: value
       "Acacia.Editor.Headless.DescribeRoute",
       "Acacia.Editor.Headless.DescribeRoute",
       "Acacia.Editor.EditorApplication.SendPointer"
-    ],
-    "routeSchemaVersion": 1
+    ]
   },
-  "routeSchemaVersion": 1,
   "routes": [
     {
+      "api": "Acacia.Editor.Headless.Snapshot",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object HeadlessSnapshot",
-      "routeId": "Acacia.Editor.Headless.Snapshot",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object HeadlessSnapshot",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Headless.DescribeRoute",
       "arguments": [
         {
-          "name": "route",
+          "name": "api",
           "required": true,
           "type": "string"
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object RouteDescriptor",
-      "routeId": "Acacia.Editor.Headless.DescribeRoute",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object RouteSpecDescriptor",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Headless.DescribeRoutes",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<RouteDescriptor>",
-      "routeId": "Acacia.Editor.Headless.DescribeRoutes",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<RouteSpecDescriptor>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.Session",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
-      "routeId": "Acacia.Editor.EditorApplication.Session",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.PlayModeState",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string: Edit | Playing | Paused",
-      "routeId": "Acacia.Editor.EditorApplication.PlayModeState",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "string: Edit | Playing | Paused",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.EnterPlayMode",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.EnterPlayMode",
-      "schemaVersion": 1
+      "refresh": [
+        "play-state",
+        "world"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.PausePlayMode",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.PausePlayMode",
-      "schemaVersion": 1
+      "refresh": [
+        "play-state",
+        "world"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.StepFrame",
       "arguments": [
         {
           "name": "frames",
@@ -197,28 +218,51 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.StepFrame",
-      "schemaVersion": 1
+      "refresh": [
+        "play-state",
+        "world"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.ExitPlayMode",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.ExitPlayMode",
-      "schemaVersion": 1
+      "refresh": [
+        "play-state",
+        "world"
+      ],
+      "requirements": [
+        "runtime-backend"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.PlayStateSnapshot",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object: serialized NodeFile { node_file, node: [..] }",
-      "routeId": "Acacia.Editor.EditorApplication.PlayStateSnapshot",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "object: serialized NodeFile { node_file, node: [..] }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.SendCommand",
       "arguments": [
         {
           "name": "script",
@@ -237,26 +281,38 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.SendCommand",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.SendInput",
       "arguments": [
         {
           "name": "keys",
           "required": false,
-          "type": "list<string>"
+          "type": "string | list<string>"
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.SendInput",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.SendPointer",
       "arguments": [
         {
           "name": "x",
@@ -271,16 +327,22 @@ expression: value
         {
           "name": "buttons",
           "required": false,
-          "type": "list<string>"
+          "type": "string | list<string>"
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.SendPointer",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.RenderFrame",
       "arguments": [
         {
           "name": "path",
@@ -298,13 +360,62 @@ expression: value
           "type": "u64"
         }
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object: { path, width, height, nonBlank, meanLuma }",
-      "routeId": "Acacia.Editor.EditorApplication.RenderFrame",
-      "schemaVersion": 1
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        "active-world"
+      ],
+      "result": "object: { path, width, height, nonBlank, meanLuma }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.EditorApplication.SaveCurrentWorld",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.EditorApplication.SaveAll",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.EditorApplication.RepaintAll",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "viewport"
+      ],
+      "requirements": [],
+      "result": "no-op command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Navigation.Bake",
       "arguments": [
         {
           "name": "vertices",
@@ -353,12 +464,23 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
-      "routeId": "Acacia.Editor.Authoring.Navigation.Bake",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "runtime-backend",
+        {
+          "anyEnginePackage": [
+            "acacia-navigation2d",
+            "acacia-navigation3d"
+          ]
+        }
+      ],
+      "result": "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Authoring.Lighting.BakeProbes",
       "arguments": [
         {
           "name": "probes",
@@ -382,12 +504,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list of { position: [x,y,z], irradiance: [r,g,b] }",
-      "routeId": "Acacia.Editor.Authoring.Lighting.BakeProbes",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "acacia-render3d"
+      ],
+      "result": "list of { position: [x,y,z], irradiance: [r,g,b] }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Authoring.ShaderGraph.Compile",
       "arguments": [
         {
           "name": "nodes",
@@ -401,258 +528,44 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string: the generated WGSL fragment shader",
-      "routeId": "Acacia.Editor.Authoring.ShaderGraph.Compile",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "name",
-          "required": true,
-          "type": "string"
-        }
+      "refresh": [],
+      "requirements": [
+        "acacia-render"
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object: { assetId, snapshot }",
-      "routeId": "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
-      "schemaVersion": 1
+      "result": "string: the generated WGSL fragment shader",
+      "surfaces": [
+        "host"
+      ]
     },
     {
-      "arguments": [
-        {
-          "name": "asset",
-          "required": true,
-          "type": "string"
-        }
+      "api": "Acacia.Editor.Build.BuildScripts",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "scripts"
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph snapshot object",
-      "routeId": "Acacia.Editor.Authoring.Graph.Open",
-      "schemaVersion": 1
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { jobId: u64 | null, message: string }",
+      "surfaces": [
+        "host",
+        "live"
+      ]
     },
     {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph snapshot object",
-      "routeId": "Acacia.Editor.Authoring.Graph.Reload",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "null",
-      "routeId": "Acacia.Editor.Authoring.Graph.Close",
-      "schemaVersion": 1
-    },
-    {
+      "api": "Acacia.Editor.Scripting.ScriptReloadState",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "Graph snapshot object, or null when no Graph is open",
-      "routeId": "Acacia.Editor.Authoring.Graph.Snapshot",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { state, policy, locked }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
-      "arguments": [
-        {
-          "name": "kind",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "id",
-          "required": false,
-          "type": "string|null"
-        },
-        {
-          "name": "additive",
-          "required": false,
-          "type": "bool"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object: { pan, zoom, selection, primary }",
-      "routeId": "Acacia.Editor.Authoring.Graph.Select",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "kind",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "position",
-          "required": true,
-          "type": "[f64;2]"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object",
-      "routeId": "Acacia.Editor.Authoring.Graph.CreateNode",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "node",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "position",
-          "required": true,
-          "type": "[f64;2]"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object",
-      "routeId": "Acacia.Editor.Authoring.Graph.MoveNode",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object, or null when selection is empty",
-      "routeId": "Acacia.Editor.Authoring.Graph.DeleteSelection",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "from",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "to",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object",
-      "routeId": "Acacia.Editor.Authoring.Graph.ConnectPorts",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "edge",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object",
-      "routeId": "Acacia.Editor.Authoring.Graph.DisconnectEdge",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "node",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "property",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "value",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "Graph edit outcome object",
-      "routeId": "Acacia.Editor.Authoring.Graph.SetNodeProperty",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "pan",
-          "required": true,
-          "type": "[f64;2]"
-        },
-        {
-          "name": "zoom",
-          "required": true,
-          "type": "f64"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object: { pan, zoom, selection, primary }",
-      "routeId": "Acacia.Editor.Authoring.Graph.SetViewport",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object: { pan, zoom, selection, primary }",
-      "routeId": "Acacia.Editor.Authoring.Graph.FrameSelection",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.SaveCurrentWorld",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.EditorApplication.SaveAll",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "no-op command result",
-      "routeId": "Acacia.Editor.EditorApplication.RepaintAll",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Build.BuildScripts",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [],
-      "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object: { state, policy, locked }",
-      "routeId": "Acacia.Editor.Scripting.ScriptReloadState",
-      "schemaVersion": 1
-    },
-    {
+      "api": "Acacia.Editor.Scripting.SetScriptChangePolicy",
       "arguments": [
         {
           "name": "policy",
@@ -661,36 +574,61 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object: { policy, state }",
-      "routeId": "Acacia.Editor.Scripting.SetScriptChangePolicy",
-      "schemaVersion": 1
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [],
+      "result": "object: { policy, state }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Scripting.ReloadScripts",
       "arguments": [],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object: { mode, message }",
-      "routeId": "Acacia.Editor.Scripting.ReloadScripts",
-      "schemaVersion": 1
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session",
+        "compiled-scripts"
+      ],
+      "result": "object: { mode, message }",
+      "surfaces": [
+        "host",
+        "live"
+      ]
     },
     {
+      "api": "Acacia.Editor.Scripting.LockScriptReload",
       "arguments": [],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object: { locked }",
-      "routeId": "Acacia.Editor.Scripting.LockScriptReload",
-      "schemaVersion": 1
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [],
+      "result": "object: { locked }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Scripting.UnlockScriptReload",
       "arguments": [],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object: { locked }",
-      "routeId": "Acacia.Editor.Scripting.UnlockScriptReload",
-      "schemaVersion": 1
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [],
+      "result": "object: { locked }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Build.BuildPlayer",
       "arguments": [
         {
           "name": "profile",
@@ -708,13 +646,20 @@ expression: value
           "type": "bool"
         }
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result; value is the build output summary (the output directory)",
-      "routeId": "Acacia.Editor.Build.BuildPlayer",
-      "schemaVersion": 1
+      "kind": "command+value",
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result; value is the build output summary (the output directory)",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Build.CreateScript",
       "arguments": [
         {
           "name": "name",
@@ -723,20 +668,32 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Build.CreateScript",
-      "schemaVersion": 1
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Packages.EnginePackages.GetPackages",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
-      "routeId": "Acacia.Editor.Packages.EnginePackages.GetPackages",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Packages.EnginePackages.SetEnabled",
       "arguments": [
         {
           "name": "enabled",
@@ -745,20 +702,31 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object { requested: list<string>, enabled: list<string> }",
-      "routeId": "Acacia.Editor.Packages.EnginePackages.SetEnabled",
-      "schemaVersion": 1
+      "refresh": [
+        "packages",
+        "project"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { requested: list<string>, enabled: list<string> }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Current",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object WorldDocument { id, path, name } | null",
-      "routeId": "Acacia.Editor.World.WorldDocument.Current",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object WorldDocument { id, path, name } | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.New",
       "arguments": [
         {
           "name": "path",
@@ -767,12 +735,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object WorldDocument { id, path, name }",
-      "routeId": "Acacia.Editor.World.WorldDocument.New",
-      "schemaVersion": 1
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object WorldDocument { id, path, name }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Open",
       "arguments": [
         {
           "name": "path",
@@ -781,12 +756,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object WorldDocument { id, path, name }",
-      "routeId": "Acacia.Editor.World.WorldDocument.Open",
-      "schemaVersion": 1
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object WorldDocument { id, path, name }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Save",
       "arguments": [
         {
           "name": "id",
@@ -795,12 +777,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldDocument.Save",
-      "schemaVersion": 1
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.SaveAs",
       "arguments": [
         {
           "name": "id",
@@ -814,12 +804,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldDocument.SaveAs",
-      "schemaVersion": 1
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Close",
       "arguments": [
         {
           "name": "id",
@@ -828,12 +826,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldDocument.Close",
-      "schemaVersion": 1
+      "refresh": [
+        "world"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Path",
       "arguments": [
         {
           "name": "id",
@@ -842,12 +848,18 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string",
-      "routeId": "Acacia.Editor.World.WorldDocument.Path",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "string",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Name",
       "arguments": [
         {
           "name": "id",
@@ -856,12 +868,18 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string",
-      "routeId": "Acacia.Editor.World.WorldDocument.Name",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "string",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.IsDirty",
       "arguments": [
         {
           "name": "id",
@@ -870,12 +888,18 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "bool",
-      "routeId": "Acacia.Editor.World.WorldDocument.IsDirty",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "bool",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldDocument.Roots",
       "arguments": [
         {
           "name": "id",
@@ -884,28 +908,40 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<string>",
-      "routeId": "Acacia.Editor.World.WorldDocument.Roots",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "list<string>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.RecentProjects",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<LauncherProjectInfo>",
-      "routeId": "Acacia.Editor.Launcher.Launcher.RecentProjects",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<LauncherProjectInfo>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.Settings",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object LauncherSettings",
-      "routeId": "Acacia.Editor.Launcher.Launcher.Settings",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object LauncherSettings",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
       "arguments": [
         {
           "name": "path",
@@ -914,12 +950,15 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object LauncherProjectStatus",
-      "routeId": "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object LauncherProjectStatus",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.OpenProject",
       "arguments": [
         {
           "name": "path",
@@ -927,13 +966,20 @@ expression: value
           "type": "string"
         }
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "object LauncherProjectInfo | null",
-      "routeId": "Acacia.Editor.Launcher.Launcher.OpenProject",
-      "schemaVersion": 1
+      "kind": "command+value",
+      "refresh": [
+        "project",
+        "world",
+        "assets"
+      ],
+      "requirements": [],
+      "result": "object LauncherProjectInfo | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.CreateProject",
       "arguments": [
         {
           "name": "path",
@@ -947,12 +993,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object LauncherProjectResult",
-      "routeId": "Acacia.Editor.Launcher.Launcher.CreateProject",
-      "schemaVersion": 1
+      "refresh": [
+        "project",
+        "world",
+        "assets"
+      ],
+      "requirements": [],
+      "result": "object LauncherProjectResult",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
       "arguments": [
         {
           "name": "path",
@@ -961,12 +1014,15 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object LauncherProjectInfo | null",
-      "routeId": "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "object LauncherProjectInfo | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
       "arguments": [
         {
           "name": "path",
@@ -975,12 +1031,15 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Import",
       "arguments": [
         {
           "name": "path",
@@ -999,12 +1058,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId | null",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Import",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string AssetId | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
       "arguments": [
         {
           "name": "shape",
@@ -1018,12 +1084,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-render3d"
+      ],
+      "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
       "arguments": [
         {
           "name": "name",
@@ -1037,12 +1111,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-render"
+      ],
+      "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
       "arguments": [
         {
           "name": "typeName",
@@ -1056,12 +1138,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "data-manifest"
+      ],
+      "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
       "arguments": [
         {
           "name": "name",
@@ -1070,12 +1160,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string path",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "string path",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
       "arguments": [
         {
           "name": "name",
@@ -1094,12 +1192,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string path",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-animation"
+      ],
+      "result": "string path",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
       "arguments": [
         {
           "name": "name",
@@ -1113,20 +1219,33 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string path",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-timeline"
+      ],
+      "result": "string path",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<AssetImporterDescriptor>",
-      "routeId": "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "list<AssetImporterDescriptor>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
       "arguments": [
         {
           "name": "outputs",
@@ -1135,12 +1254,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId of first output",
-      "routeId": "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string AssetId of first output",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Refresh",
       "arguments": [
         {
           "name": "options",
@@ -1149,12 +1275,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Refresh",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetFolders",
       "arguments": [
         {
           "name": "path",
@@ -1163,12 +1296,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<AssetFolderInfo>",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetFolders",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "list<AssetFolderInfo>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetAssets",
       "arguments": [
         {
           "name": "folder",
@@ -1177,12 +1315,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<AssetInfo>",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetAssets",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "list<AssetInfo>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetAsset",
       "arguments": [
         {
           "name": "id",
@@ -1191,12 +1334,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object AssetInfo",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetAsset",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object AssetInfo",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath",
       "arguments": [
         {
           "name": "path",
@@ -1205,12 +1353,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object AssetInfo | null",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object AssetInfo | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetPath",
       "arguments": [
         {
           "name": "id",
@@ -1219,12 +1372,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetPath",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Search",
       "arguments": [
         {
           "name": "query",
@@ -1233,12 +1391,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object { totalCount: u64, assets: list<AssetInfo> }",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Search",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { totalCount: u64, assets: list<AssetInfo> }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetPreview",
       "arguments": [
         {
           "name": "id",
@@ -1247,12 +1410,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object AssetPreview",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetPreview",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object AssetPreview",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetDependencies",
       "arguments": [
         {
           "name": "id",
@@ -1261,12 +1429,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object AssetDependencyInfo",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetDependencies",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object AssetDependencyInfo",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Reimport",
       "arguments": [
         {
           "name": "id",
@@ -1275,12 +1448,19 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string AssetId",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Reimport",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string AssetId",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Rename",
       "arguments": [
         {
           "name": "id",
@@ -1294,12 +1474,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Rename",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Move",
       "arguments": [
         {
           "name": "id",
@@ -1313,12 +1500,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Move",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.Delete",
       "arguments": [
         {
           "name": "id",
@@ -1327,12 +1521,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.Delete",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.CreateFolder",
       "arguments": [
         {
           "name": "parent",
@@ -1346,12 +1547,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateFolder",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
       "arguments": [
         {
           "name": "path",
@@ -1360,12 +1568,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.GetLabels",
       "arguments": [
         {
           "name": "id",
@@ -1374,12 +1589,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<string>",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.GetLabels",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "list<string>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.SetLabels",
       "arguments": [
         {
           "name": "id",
@@ -1393,12 +1613,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.SetLabels",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.SetField",
       "arguments": [
         {
           "name": "id",
@@ -1417,12 +1644,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.SetField",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.NodeAssets.SetNodeField",
       "arguments": [
         {
           "name": "asset",
@@ -1446,12 +1680,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.NodeAssets.SetNodeField",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
       "arguments": [
         {
           "name": "asset",
@@ -1470,12 +1711,19 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.UI.UIDocuments.SetElementField",
       "arguments": [
         {
           "name": "asset",
@@ -1499,12 +1747,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.UI.UIDocuments.SetElementField",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
       "arguments": [
         {
           "name": "asset",
@@ -1528,12 +1784,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
       "arguments": [
         {
           "name": "asset",
@@ -1557,12 +1821,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
       "arguments": [
         {
           "name": "asset",
@@ -1581,12 +1853,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string inserted data-acacia-id",
-      "routeId": "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "string inserted data-acacia-id",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
       "arguments": [
         {
           "name": "asset",
@@ -1595,92 +1875,138 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
-      "schemaVersion": 1
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "no-op command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "no-op command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "no-op command result",
-      "routeId": "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "no-op command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.CanUndo",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "bool",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.CanUndo",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "bool",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.CanRedo",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "bool",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.CanRedo",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "bool",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string | null",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "string | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string | null",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "string | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.Undo",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.Undo",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "selection",
+        "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Undo.EditorUndo.Redo",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Undo.EditorUndo.Redo",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "selection",
+        "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.Selection.Nodes",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<string NodeId>",
-      "routeId": "Acacia.Editor.World.Selection.Nodes",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<string NodeId>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.Selection.Active",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string NodeId | null",
-      "routeId": "Acacia.Editor.World.Selection.Active",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "string NodeId | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.Selection.Set",
       "arguments": [
         {
           "name": "node",
@@ -1694,28 +2020,43 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.Selection.Set",
-      "schemaVersion": 1
+      "refresh": [
+        "selection",
+        "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.Selection.Clear",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.Selection.Clear",
-      "schemaVersion": 1
+      "refresh": [
+        "selection",
+        "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.GetRootNodes",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<WorldNodeInfo>",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetRootNodes",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<WorldNodeInfo>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.GetChildren",
       "arguments": [
         {
           "name": "node",
@@ -1724,12 +2065,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<WorldNodeInfo>",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetChildren",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "list<WorldNodeInfo>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.GetNode",
       "arguments": [
         {
           "name": "node",
@@ -1738,12 +2084,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object WorldNodeInfo",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetNode",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "object WorldNodeInfo",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.Rename",
       "arguments": [
         {
           "name": "node",
@@ -1757,12 +2108,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.Rename",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.CreateNode",
       "arguments": [
         {
           "name": "options",
@@ -1771,12 +2130,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string NodeId | null",
-      "routeId": "Acacia.Editor.World.WorldNodes.CreateNode",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "string NodeId | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.Duplicate",
       "arguments": [
         {
           "name": "node",
@@ -1785,12 +2152,20 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "string NodeId | null",
-      "routeId": "Acacia.Editor.World.WorldNodes.Duplicate",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "string NodeId | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.Delete",
       "arguments": [
         {
           "name": "node",
@@ -1799,12 +2174,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.Delete",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.Reparent",
       "arguments": [
         {
           "name": "node",
@@ -1818,12 +2201,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.Reparent",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.Reorder",
       "arguments": [
         {
           "name": "node",
@@ -1837,12 +2228,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.Reorder",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.SetEnabled",
       "arguments": [
         {
           "name": "node",
@@ -1856,12 +2255,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.SetEnabled",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.GetTransform2D",
       "arguments": [
         {
           "name": "node",
@@ -1870,12 +2277,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetTransform2D",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.SetTransform2D",
       "arguments": [
         {
           "name": "node",
@@ -1889,12 +2301,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.SetTransform2D",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.GetTransform3D",
       "arguments": [
         {
           "name": "node",
@@ -1903,12 +2323,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetTransform3D",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
       "arguments": [
         {
           "name": "node",
@@ -1922,12 +2347,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.SetTransform3D",
-      "schemaVersion": 1
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.WorldNodes.FindByName",
       "arguments": [
         {
           "name": "name",
@@ -1936,12 +2369,145 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "string NodeId | null",
-      "routeId": "Acacia.Editor.World.WorldNodes.FindByName",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "string NodeId | null",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.World.NodeAssets.Instantiate",
+      "arguments": [
+        {
+          "name": "nodeAssetPath",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "parent",
+          "required": false,
+          "type": "string NodeId"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "string NodeId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world"
+      ],
+      "result": "command result; value is the new node asset's project-relative path",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.World.WorldInspector.SetComponentField",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        },
+        {
+          "name": "component",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "field",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.World.WorldInspector.SetScriptField",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        },
+        {
+          "name": "scriptName",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "field",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "world",
+        "inspector"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Inspection.Inspector.Inspect",
       "arguments": [
         {
           "name": "node",
@@ -1955,12 +2521,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object InspectorContext",
-      "routeId": "Acacia.Editor.Inspection.Inspector.Inspect",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "object InspectorContext",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
       "arguments": [
         {
           "name": "node",
@@ -1969,12 +2540,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<ComponentSchema>",
-      "routeId": "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "list<ComponentSchema>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
       "arguments": [
         {
           "name": "node",
@@ -1983,12 +2559,17 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<ComponentSchema>",
-      "routeId": "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "list<ComponentSchema>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
       "arguments": [
         {
           "name": "node",
@@ -2002,12 +2583,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.AttachComponent",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.RemoveComponent",
       "arguments": [
         {
           "name": "node",
@@ -2021,12 +2611,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.RemoveComponent",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
       "arguments": [
         {
           "name": "node",
@@ -2035,12 +2634,18 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<string>",
-      "routeId": "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world",
+        "compiled-scripts"
+      ],
+      "result": "list<string>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.AttachScript",
       "arguments": [
         {
           "name": "node",
@@ -2054,12 +2659,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.AttachScript",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "compiled-scripts"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.DetachScript",
       "arguments": [
         {
           "name": "node",
@@ -2073,12 +2687,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.DetachScript",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
       "arguments": [
         {
           "name": "node",
@@ -2097,12 +2719,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.GetValue",
       "arguments": [
         {
           "name": "node",
@@ -2121,12 +2751,18 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "object PropertyValue",
-      "routeId": "Acacia.Editor.Inspection.Inspector.GetValue",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "object PropertyValue",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.SetValue",
       "arguments": [
         {
           "name": "node",
@@ -2150,12 +2786,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.SetValue",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.ArrayEdit",
       "arguments": [
         {
           "name": "node",
@@ -2194,12 +2839,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.ArrayEdit",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.ResetComponent",
       "arguments": [
         {
           "name": "node",
@@ -2213,12 +2867,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.ResetComponent",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.RevertProperty",
       "arguments": [
         {
           "name": "node",
@@ -2237,12 +2900,21 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.RevertProperty",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.Inspector.RevertAll",
       "arguments": [
         {
           "name": "node",
@@ -2251,50 +2923,20 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.Inspector.RevertAll",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "nodeAssetPath",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "parent",
-          "required": false,
-          "type": "string NodeId"
-        }
+      "refresh": [
+        "inspector",
+        "world"
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "string NodeId",
-      "routeId": "Acacia.Editor.World.NodeAssets.Instantiate",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "node",
-          "required": true,
-          "type": "string NodeId"
-        },
-        {
-          "name": "name",
-          "required": true,
-          "type": "string"
-        }
+      "requirements": [
+        "active-world"
       ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result; value is the new node asset's project-relative path",
-      "routeId": "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
-      "schemaVersion": 1
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
       "arguments": [
         {
           "name": "descriptor",
@@ -2303,78 +2945,28 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
-      "schemaVersion": 1
+      "refresh": [
+        "inspector"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<InspectorEditorDescriptor>",
-      "routeId": "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<InspectorEditorDescriptor>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
-      "arguments": [
-        {
-          "name": "node",
-          "required": true,
-          "type": "string NodeId"
-        },
-        {
-          "name": "componentType",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "field",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "value",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldInspector.SetComponentField",
-      "schemaVersion": 1
-    },
-    {
-      "arguments": [
-        {
-          "name": "node",
-          "required": true,
-          "type": "string NodeId"
-        },
-        {
-          "name": "scriptName",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "field",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "value",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldInspector.SetScriptField",
-      "schemaVersion": 1
-    },
-    {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
       "arguments": [
         {
           "name": "filter",
@@ -2383,20 +2975,28 @@ expression: value
         }
       ],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<ConsoleLogEntry>",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<ConsoleLogEntry>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.Clear",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.Clear",
-      "schemaVersion": 1
+      "refresh": [
+        "console"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
       "arguments": [
         {
           "name": "enabled",
@@ -2405,12 +3005,17 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
-      "schemaVersion": 1
+      "refresh": [
+        "console"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
       "arguments": [
         {
           "name": "enabled",
@@ -2419,12 +3024,17 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
-      "schemaVersion": 1
+      "refresh": [
+        "console"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
       "arguments": [
         {
           "name": "enabled",
@@ -2433,12 +3043,17 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
-      "schemaVersion": 1
+      "refresh": [
+        "console"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
       "arguments": [
         {
           "name": "commandLine",
@@ -2447,20 +3062,352 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "object ConsoleCommandResult",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
-      "schemaVersion": 1
+      "refresh": [
+        "console"
+      ],
+      "requirements": [],
+      "result": "object ConsoleCommandResult",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<ConsoleCommand>",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<ConsoleCommand>",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph",
+        "acacia-render"
+      ],
+      "result": "object: { assetId, snapshot }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.Open",
+      "arguments": [
+        {
+          "name": "asset",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.Reload",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.Close",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.Snapshot",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object, or null when no Graph is open",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.Select",
+      "arguments": [
+        {
+          "name": "kind",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string|null"
+        },
+        {
+          "name": "additive",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { pan, zoom, selection, primary }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.CreateNode",
+      "arguments": [
+        {
+          "name": "kind",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "[f64;2]"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.MoveNode",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "[f64;2]"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.DeleteSelection",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object, or null when selection is empty",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.ConnectPorts",
+      "arguments": [
+        {
+          "name": "from",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.DisconnectEdge",
+      "arguments": [
+        {
+          "name": "edge",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SetNodeProperty",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "property",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SetViewport",
+      "arguments": [
+        {
+          "name": "pan",
+          "required": true,
+          "type": "[f64;2]"
+        },
+        {
+          "name": "zoom",
+          "required": true,
+          "type": "f64"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { pan, zoom, selection, primary }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.FrameSelection",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "graph"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { pan, zoom, selection, primary }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Session.Jobs.EnqueueImportAsset",
       "arguments": [
         {
           "name": "path",
@@ -2474,20 +3421,30 @@ expression: value
         }
       ],
       "kind": "command+value",
-      "protocolVersion": 1,
-      "returns": "u64 EditorJobId",
-      "routeId": "Acacia.Editor.Service.Jobs.EnqueueImportAsset",
-      "schemaVersion": 1
+      "refresh": [
+        "jobs"
+      ],
+      "requirements": [],
+      "result": "u64 EditorJobId",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Session.Jobs.RunNext",
       "arguments": [],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Service.Jobs.RunNext",
-      "schemaVersion": 1
+      "refresh": [
+        "jobs"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Session.Jobs.Run",
       "arguments": [
         {
           "name": "id",
@@ -2496,19 +3453,229 @@ expression: value
         }
       ],
       "kind": "command",
-      "protocolVersion": 1,
-      "returns": "command result",
-      "routeId": "Acacia.Editor.Service.Jobs.Run",
-      "schemaVersion": 1
+      "refresh": [
+        "jobs"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
     },
     {
+      "api": "Acacia.Editor.Session.Jobs.List",
       "arguments": [],
       "kind": "query",
-      "protocolVersion": 1,
-      "returns": "list<EditorJobSnapshot>",
-      "routeId": "Acacia.Editor.Service.Jobs.List",
-      "schemaVersion": 1
+      "refresh": [],
+      "requirements": [],
+      "result": "list<EditorJobSnapshot>",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Viewport.RenderFrame",
+      "arguments": [
+        {
+          "name": "width",
+          "required": false,
+          "type": "u32"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "type": "u32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor",
+        "viewport"
+      ],
+      "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.GameView.RenderFrame",
+      "arguments": [
+        {
+          "name": "width",
+          "required": false,
+          "type": "u32"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "type": "u32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor",
+        "game-view"
+      ],
+      "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.GameView.Play",
+      "arguments": [
+        {
+          "name": "action",
+          "required": false,
+          "type": "string: enter | stop | pause | resume | step | state"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "game-view",
+        "play-state"
+      ],
+      "requirements": [
+        "visible-editor",
+        "game-view"
+      ],
+      "result": "object visible play state",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.GameView.SendText",
+      "arguments": [
+        {
+          "name": "text",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "game-view"
+      ],
+      "requirements": [
+        "visible-editor",
+        "active-play-session"
+      ],
+      "result": "object { queuedText: string, playing: bool }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.GameView.SendInput",
+      "arguments": [
+        {
+          "name": "keys",
+          "required": false,
+          "type": "string | list<string>"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "game-view"
+      ],
+      "requirements": [
+        "visible-editor",
+        "active-play-session"
+      ],
+      "result": "object { queuedKeys: list<string>, playing: bool }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.GameView.InputState",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor",
+        "game-view"
+      ],
+      "result": "object runtime input state",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Dock.SelectPanel",
+      "arguments": [
+        {
+          "name": "panel",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "dock"
+      ],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "object { panel: string }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Live.SelectAsset",
+      "arguments": [
+        {
+          "name": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "inspector",
+        "timeline"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "object { selected: string }",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Live.TimelineScrub",
+      "arguments": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string: begin | update | end"
+        },
+        {
+          "name": "time",
+          "required": false,
+          "type": "f32"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "timeline",
+        "viewport"
+      ],
+      "requirements": [
+        "visible-editor",
+        "selected-timeline"
+      ],
+      "result": "object timeline scrub state",
+      "surfaces": [
+        "live"
+      ]
     }
-  ],
-  "supportedRouteCount": 154
+  ]
 }

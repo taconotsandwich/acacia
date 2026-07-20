@@ -11,50 +11,48 @@ expression: value
       "refreshHints": [],
       "value": {
         "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
+        "arguments": [
+          {
+            "description": "UIDocument asset id.",
+            "name": "asset",
+            "required": true,
+            "type": "string AssetId"
+          },
+          {
+            "description": "Stylesheet href exactly as authored in the UIDocument link tag.",
+            "name": "href",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Stylesheet field: selector:<rule> or decl:<rule>:<declaration>.",
+            "name": "field",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Serialized selector or declaration value.",
+            "name": "value",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "description": "Edit one selector or declaration value in a project-local CSS file linked from a UIDocument.",
         "kind": "command",
         "notes": [
           "Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."
         ],
-        "protocolVersion": 1,
-        "request": {
-          "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
-          "arguments": [
-            {
-              "description": "UIDocument asset id.",
-              "name": "asset",
-              "required": true,
-              "type": "string AssetId"
-            },
-            {
-              "description": "Stylesheet href exactly as authored in the UIDocument link tag.",
-              "name": "href",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "description": "Stylesheet field: selector:<rule> or decl:<rule>:<declaration>.",
-              "name": "field",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "description": "Serialized selector or declaration value.",
-              "name": "value",
-              "required": true,
-              "type": "string"
-            }
-          ],
-          "expectsResult": false
-        },
-        "response": {
-          "error": "null on success; otherwise object { kind: string, message: string }",
-          "message": "string command/status message",
-          "refreshHints": "list<string>",
-          "value": "command result"
-        },
-        "routeId": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
-        "schemaVersion": 1
+        "refresh": [
+          "assets"
+        ],
+        "requirements": [
+          "open-project",
+          "acacia-ui"
+        ],
+        "result": "command result",
+        "surfaces": [
+          "host"
+        ]
       }
     },
     {
@@ -63,50 +61,48 @@ expression: value
       "refreshHints": [],
       "value": {
         "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
+        "arguments": [
+          {
+            "description": "UIDocument asset id.",
+            "name": "asset",
+            "required": true,
+            "type": "string AssetId"
+          },
+          {
+            "description": "Stable element id from the data-acacia-id attribute.",
+            "name": "element",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "CSS property name, for example width or background-color.",
+            "name": "property",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Serialized CSS value.",
+            "name": "value",
+            "required": true,
+            "type": "string"
+          }
+        ],
         "description": "Set one CSS property for a UIDocument element identified by its required data-acacia-id.",
         "kind": "command",
         "notes": [
           "Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."
         ],
-        "protocolVersion": 1,
-        "request": {
-          "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
-          "arguments": [
-            {
-              "description": "UIDocument asset id.",
-              "name": "asset",
-              "required": true,
-              "type": "string AssetId"
-            },
-            {
-              "description": "Stable element id from the data-acacia-id attribute.",
-              "name": "element",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "description": "CSS property name, for example width or background-color.",
-              "name": "property",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "description": "Serialized CSS value.",
-              "name": "value",
-              "required": true,
-              "type": "string"
-            }
-          ],
-          "expectsResult": false
-        },
-        "response": {
-          "error": "null on success; otherwise object { kind: string, message: string }",
-          "message": "string command/status message",
-          "refreshHints": "list<string>",
-          "value": "command result"
-        },
-        "routeId": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
-        "schemaVersion": 1
+        "refresh": [
+          "assets"
+        ],
+        "requirements": [
+          "open-project",
+          "acacia-ui"
+        ],
+        "result": "command result",
+        "surfaces": [
+          "host"
+        ]
       }
     }
   ],

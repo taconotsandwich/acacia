@@ -6,11 +6,12 @@ fn route_and_error_ux_contract_snapshot() {
     let project_dir = temp.path().join("ux-error-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
-    host.set_component_manifest(ux_component_manifest(&project_dir));
+    host.session
+        .set_component_manifest(ux_component_manifest(&project_dir));
 
     let general_id = dispatch_string(
         &mut host,
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([("name", "Rules".into()), ("dimension", "general".into())]),
         ),
@@ -32,8 +33,8 @@ fn route_and_error_ux_contract_snapshot() {
     .map(|route| {
         dispatch_json(
             &mut host,
-            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
-                .with_argument("route", route.into()),
+            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("api", route.into()),
         )
     })
     .collect();
@@ -43,22 +44,22 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "unknown route",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.Nope.DoesNotExist"),
+                EditorHostRequest::new("Acacia.Editor.Nope.DoesNotExist"),
             ),
         },
         {
             "case": "missing route descriptor",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("route", "Acacia.Editor.Nope.DoesNotExist".into()),
+                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                    .with_argument("api", "Acacia.Editor.Nope.DoesNotExist".into()),
             ),
         },
         {
             "case": "general node cannot carry a transform",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+                EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
                     .with_argument(
                         "options",
                         object_value([
@@ -80,7 +81,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "dimension blocked component attach",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachComponent")
+                EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
                     .with_argument("node", general_id.into())
                     .with_argument("componentType", spatial_only_type()),
             ),
@@ -89,7 +90,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "missing node transform",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
+                EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
                     .with_argument("node", "99999999-9999-9999-9999-999999999999".into()),
             ),
         },
@@ -107,54 +108,48 @@ fn route_and_error_ux_contract_snapshot() {
 
 #[test]
 fn route_schema_and_session_replay_ux_contract_snapshot() {
-    let mut schema_host = EditorHost::new();
+    let mut schema_host = SnapshotEditor::new();
     let route_response = dispatch_json(
         &mut schema_host,
-        EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoutes"),
+        EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoutes"),
     );
     let routes = route_schema_inventory(&route_response);
 
     let mut record_host = EditorHost::new();
+    let mut record_session = EditorSession::new();
     let mut log = SessionReplayLog::new();
     let requests = [
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
             "arguments": { "commandLine": "help" },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
             "arguments": { "filter": { "minimumLevel": "Info" } },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
             "arguments": { "commandLine": "unknown-command" },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
             "arguments": { "filter": { "minimumLevel": "Warn" } },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Headless.DescribeRoute",
-            "arguments": { "route": "Acacia.Editor.Headless.Snapshot" },
+            "arguments": { "api": "Acacia.Editor.Headless.Snapshot" },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.Headless.DescribeRoute",
-            "arguments": { "route": "Acacia.Editor.EditorApplication.SendInput" },
+            "arguments": { "api": "Acacia.Editor.EditorApplication.SendInput" },
         })
         .to_string(),
         json!({
-            "protocolVersion": EDITOR_PROTOCOL_V1,
             "api": "Acacia.Editor.EditorApplication.SendPointer",
             "arguments": { "x": 16.0 },
         })
@@ -164,30 +159,35 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
         .iter()
         .enumerate()
         .map(|(step, request)| {
-            let outcome = record_session_line(&mut record_host, request, step as u64, &mut log);
+            let outcome = record_session_line(
+                &mut record_host,
+                &mut record_session,
+                request,
+                step as u64,
+                &mut log,
+            );
             serde_json::from_str::<Value>(&outcome.json).unwrap()
         })
         .collect::<Vec<_>>();
 
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
+    let mut replay_host = EditorHost::new();
+    let mut replay_session = EditorSession::new();
     let replay_report = replay_session_log(
-        &mut EditorHost::new(),
+        &mut replay_host,
+        &mut replay_session,
         &decoded,
         &SessionReplayOptions::default(),
     )
     .unwrap();
 
     let snapshot = json!({
-        "protocolVersion": EDITOR_PROTOCOL_V1,
-        "routeSchemaVersion": EDITOR_ROUTE_SCHEMA_V1,
-        "supportedRouteCount": EditorHost::supported_routes().len(),
+        "registeredRouteCount": route_count(),
         "describedRouteCount": routes.len(),
         "routes": routes,
         "replay": {
             "formatVersion": decoded.format_version,
-            "protocolVersion": decoded.protocol_version,
-            "routeSchemaVersion": decoded.route_schema_version,
             "entryCount": decoded.entries.len(),
             "requestApis": decoded.entries.iter().map(|entry| {
                 serde_json::from_str::<Value>(&entry.request).unwrap()["api"].clone()
