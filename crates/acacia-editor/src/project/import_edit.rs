@@ -154,10 +154,10 @@ fn apply_import_field_edit(
 /// Mutable access to the section table the descriptor writes into, creating it
 /// (as an implicit/dotted-free standard table) if it does not yet exist. For the
 /// audio root section this is the document's root table.
-fn import_section_table_mut<'a>(
-    document: &'a mut toml_edit::DocumentMut,
+fn import_section_table_mut(
+    document: &mut toml_edit::DocumentMut,
     section: ImportSection,
-) -> &'a mut toml_edit::Table {
+) -> &mut toml_edit::Table {
     match section.table_key() {
         None => document.as_table_mut(),
         Some(table_key) => {

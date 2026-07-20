@@ -14,7 +14,7 @@ use super::paths::{
     source_path_from_registry_path,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
-use super::timeline::set_project_timeline_field_journaled;
+use super::timeline::{set_project_timeline_field_journaled, TimelineFieldEdit};
 use super::{
     load_data_asset_manifest, read_asset_registry, AssetFilesystemOperation, EditorProjectError,
 };
@@ -76,7 +76,7 @@ pub fn set_project_asset_field_journaled(
         if let Some(type_header) = read_data_type_header(&source_file) {
             #[cfg(feature = "editor-package-acacia-timeline")]
             if is_timeline_type(&type_header) {
-                return set_project_timeline_field_journaled(
+                return set_project_timeline_field_journaled(TimelineFieldEdit {
                     state,
                     project_dir,
                     registry,
@@ -85,7 +85,7 @@ pub fn set_project_asset_field_journaled(
                     source_file,
                     field_key,
                     value,
-                );
+                });
             }
             if !is_material_type(&type_header) {
                 let manifest = load_data_asset_manifest(&project_dir);

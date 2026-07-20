@@ -312,7 +312,7 @@ fn resolve_ui_stylesheet_source_file(
         || href.contains('?')
         || href.contains('#')
         || !href_path.is_relative()
-        || extension.to_ascii_lowercase() != "css"
+        || !extension.eq_ignore_ascii_case("css")
     {
         return Err(EditorProjectError::InvalidUiStylesheetHref {
             asset: asset_id.to_string(),

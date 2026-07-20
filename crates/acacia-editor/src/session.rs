@@ -106,7 +106,7 @@ pub struct EditorCommandResult {
     pub source: String,
     pub error_kind: Option<EditorCommandErrorKind>,
     pub refresh_hints: Vec<EditorRefreshHint>,
-    pub history_replay: Option<crate::EditorHistoryReplay>,
+    pub history_replay: Option<Box<crate::EditorHistoryReplay>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -169,7 +169,7 @@ impl EditorCommandResult {
     }
 
     pub fn with_history_replay(mut self, replay: Option<crate::EditorHistoryReplay>) -> Self {
-        self.history_replay = replay;
+        self.history_replay = replay.map(Box::new);
         self
     }
 }

@@ -33,6 +33,7 @@ use defaults::{
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
+pub(super) use document::TimelineFieldEdit;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,

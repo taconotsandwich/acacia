@@ -378,8 +378,8 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
         .collect()
 }
 
-/// GetTransform2D on a 2D node returns the native planar shape: vec2
-/// position, scalar rotation, and vec2 scale.
+// GetTransform2D on a 2D node returns the native planar shape: vec2
+// position, scalar rotation, and vec2 scale.
 
 /// Build a host whose project carries a saved node asset, returning the host,
 /// the asset's project-relative path, and the tempdir guard (which the caller
@@ -571,11 +571,11 @@ fn audio_listener_manifest() -> DescriptorManifest {
     manifest
 }
 
-/// The shell installs the built-in manifest once, but `OpenProject` replaces
-/// the session wholesale. This proves the host re-applies the retained
-/// manifest to the freshly opened session: a node carrying `AudioListener`
-/// must render as the typed "Audio Listener / Volume" group rather than
-/// degrading to raw rows.
+// The shell installs the built-in manifest once, but `OpenProject` replaces
+// the session wholesale. This proves the host re-applies the retained
+// manifest to the freshly opened session: a node carrying `AudioListener`
+// must render as the typed "Audio Listener / Volume" group rather than
+// degrading to raw rows.
 
 fn script_attach_host() -> (EditorFixture, String) {
     let node_id = uuid::Uuid::new_v4().to_string();

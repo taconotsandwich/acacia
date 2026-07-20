@@ -5,11 +5,11 @@ use serde_json::Value;
 
 #[test]
 fn session_log_records_and_replays_exact_responses() {
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
     let mut log = SessionReplayLog::new();
     let outcome = record_session_line(
-        &mut host,
+        &host,
         &mut session,
         r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
         0,
@@ -19,10 +19,10 @@ fn session_log_records_and_replays_exact_responses() {
 
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
-    let mut replay_host = EditorHost::new();
+    let replay_host = EditorHost::new();
     let mut replay_session = EditorSession::new();
     let report = replay_session_log(
-        &mut replay_host,
+        &replay_host,
         &mut replay_session,
         &decoded,
         &SessionReplayOptions::default(),
@@ -34,15 +34,15 @@ fn session_log_records_and_replays_exact_responses() {
 
 #[test]
 fn session_log_records_malformed_lines_and_replays_them() {
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
     let mut log = SessionReplayLog::new();
-    record_session_line(&mut host, &mut session, "not json", 0, &mut log);
+    record_session_line(&host, &mut session, "not json", 0, &mut log);
 
-    let mut replay_host = EditorHost::new();
+    let replay_host = EditorHost::new();
     let mut replay_session = EditorSession::new();
     let report = replay_session_log(
-        &mut replay_host,
+        &replay_host,
         &mut replay_session,
         &log,
         &SessionReplayOptions::default(),
@@ -61,15 +61,10 @@ fn session_replay_detects_response_mismatches() {
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let report = replay_session_log(
-        &mut host,
-        &mut session,
-        &log,
-        &SessionReplayOptions::default(),
-    )
-    .unwrap();
+    let report =
+        replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default()).unwrap();
     assert_eq!(report.mismatches.len(), 1);
     assert_eq!(report.mismatches[0].step, 0);
 }
@@ -92,18 +87,18 @@ fn session_replay_enforces_step_and_payload_limits() {
         max_steps: 1,
         ..SessionReplayOptions::default()
     };
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    assert!(replay_session_log(&mut host, &mut session, &log, &too_few_steps).is_err());
+    assert!(replay_session_log(&host, &mut session, &log, &too_few_steps).is_err());
 
     let too_small_payload = SessionReplayOptions {
         max_payload_bytes: 2,
         strict_responses: false,
         ..SessionReplayOptions::default()
     };
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    assert!(replay_session_log(&mut host, &mut session, &log, &too_small_payload).is_err());
+    assert!(replay_session_log(&host, &mut session, &log, &too_small_payload).is_err());
 }
 
 #[test]
@@ -111,10 +106,10 @@ fn session_replay_rejects_format_mismatches() {
     let mut format_log = SessionReplayLog::new();
     format_log.format_version = u64::MAX;
     assert!(format_log.to_json_lines().is_err());
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
     assert!(replay_session_log(
-        &mut host,
+        &host,
         &mut session,
         &format_log,
         &SessionReplayOptions::default()
@@ -177,15 +172,10 @@ fn session_replay_rejects_out_of_order_steps() {
 
     assert!(log.to_json_lines().is_err());
 
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let error = replay_session_log(
-        &mut host,
-        &mut session,
-        &log,
-        &SessionReplayOptions::default(),
-    )
-    .unwrap_err();
+    let error = replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default())
+        .unwrap_err();
     assert!(error.contains("out of order"));
 }
 
@@ -198,10 +188,10 @@ fn non_strict_session_replay_still_reports_mismatches() {
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
     let report = replay_session_log(
-        &mut host,
+        &host,
         &mut session,
         &log,
         &SessionReplayOptions {

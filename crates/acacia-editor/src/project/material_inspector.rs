@@ -45,9 +45,7 @@ fn read_material_document(
     let text = std::fs::read_to_string(&source_file).ok()?;
     let table: toml::Table = toml::from_str(&text).ok()?;
     let material_type = table.get("type").and_then(toml::Value::as_str)?.to_string();
-    if material_fields(&material_type).is_none() {
-        return None;
-    }
+    material_fields(&material_type)?;
     Some((material_type, table))
 }
 

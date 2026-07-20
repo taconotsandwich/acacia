@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn session_dispatch_rejects_old_and_bad_shapes() {
-        let mut host = EditorHost::new();
+        let host = EditorHost::new();
         let mut session = EditorSession::new();
         for line in [
             "[]",
@@ -71,7 +71,7 @@ mod tests {
             r#"{"protocolVersion":1,"api":"X","arguments":{},"command":true}"#,
             r#"{"api":"X","arguments":{},"expects_result":true}"#,
         ] {
-            let outcome = dispatch_session_line(&mut host, &mut session, line);
+            let outcome = dispatch_session_line(&host, &mut session, line);
             let response = acacia_editor_protocol::decode_response(&outcome.json).unwrap();
             assert_eq!(
                 response.error.unwrap().kind,
@@ -83,10 +83,10 @@ mod tests {
 
     #[test]
     fn session_dispatch_uses_plain_json_values() {
-        let mut host = EditorHost::new();
+        let host = EditorHost::new();
         let mut session = EditorSession::new();
         let outcome = dispatch_session_line(
-            &mut host,
+            &host,
             &mut session,
             r#"{"api":"Acacia.Editor.EditorApplication.PlayModeState","arguments":{}}"#,
         );
@@ -106,7 +106,11 @@ mod tests {
             EditorRefreshHint::Jobs,
         ] {
             let name = format!("{hint:?}");
-            assert_eq!(parse_refresh_hints(&[name.clone()]), vec![hint], "{name}");
+            assert_eq!(
+                parse_refresh_hints(std::slice::from_ref(&name)),
+                vec![hint],
+                "{name}"
+            );
         }
     }
 }

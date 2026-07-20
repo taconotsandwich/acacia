@@ -24,6 +24,14 @@ const TIMELINE_DEFAULT_ROTATION_END: [f32; 4] = [
     std::f32::consts::FRAC_1_SQRT_2,
 ];
 
+pub(super) struct TimelineSceneTransform {
+    position: [f32; 3],
+    rotation: [f32; 4],
+    scale: [f32; 3],
+}
+
+pub(super) type TimelineSceneTransforms = HashMap<String, TimelineSceneTransform>;
+
 /// Resolve the scene node a freshly added track should drive. Prefers the
 /// currently selected 3D node, falling back to the first 3D node in the scene.
 /// Returns `None` for a scene with no 3D node, in which case the caller writes a
@@ -51,17 +59,17 @@ pub(super) fn timeline_default_binding_target(state: &EditorState) -> Option<Str
 /// Authored 3D transforms keyed by node name, so a default clip ramp can start
 /// from the bound node's rest pose. The first node wins on a duplicate name, the
 /// same unique-name assumption the play-mode transform overlay relies on.
-pub(super) fn timeline_scene_transforms(
-    state: &EditorState,
-) -> HashMap<String, ([f32; 3], [f32; 4], [f32; 3])> {
+pub(super) fn timeline_scene_transforms(state: &EditorState) -> TimelineSceneTransforms {
     let mut transforms = HashMap::new();
     for node in &state.snapshot().nodes {
         if node.dimension == NodeDimension::D3 {
-            transforms.entry(node.name.clone()).or_insert((
-                node.position,
-                node.rotation,
-                node.scale,
-            ));
+            transforms
+                .entry(node.name.clone())
+                .or_insert(TimelineSceneTransform {
+                    position: node.position,
+                    rotation: node.rotation,
+                    scale: node.scale,
+                });
         }
     }
     transforms
@@ -119,13 +127,13 @@ pub(super) fn timeline_apply_default_keyframes(
     clip: &mut toml_edit::Table,
     track_type: &str,
     binding: Option<&str>,
-    transforms: &HashMap<String, ([f32; 3], [f32; 4], [f32; 3])>,
+    transforms: &TimelineSceneTransforms,
     duration: f64,
 ) -> bool {
     let base = binding.and_then(|node| transforms.get(node));
     match track_type {
         "TransformPosition" => {
-            let start = base.map_or([0.0, 0.0, 0.0], |(position, _, _)| *position);
+            let start = base.map_or([0.0, 0.0, 0.0], |transform| transform.position);
             let end = [
                 start[0],
                 start[1] + TIMELINE_DEFAULT_POSITION_RISE,
@@ -136,7 +144,7 @@ pub(super) fn timeline_apply_default_keyframes(
             true
         }
         "TransformScale" => {
-            let start = base.map_or([1.0, 1.0, 1.0], |(_, _, scale)| *scale);
+            let start = base.map_or([1.0, 1.0, 1.0], |transform| transform.scale);
             let end = [
                 start[0] * TIMELINE_DEFAULT_SCALE_FACTOR,
                 start[1] * TIMELINE_DEFAULT_SCALE_FACTOR,
@@ -147,7 +155,7 @@ pub(super) fn timeline_apply_default_keyframes(
             true
         }
         "TransformRotation" => {
-            let start = base.map_or([0.0, 0.0, 0.0, 1.0], |(_, rotation, _)| *rotation);
+            let start = base.map_or([0.0, 0.0, 0.0, 1.0], |transform| transform.rotation);
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] =
                 timeline_ramp_keyframes(0.0, &start, duration, &TIMELINE_DEFAULT_ROTATION_END);

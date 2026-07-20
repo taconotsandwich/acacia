@@ -214,7 +214,7 @@ fn extend_unique(
 #[derive(Debug, thiserror::Error)]
 pub enum GraphAuthoringError {
     #[error(transparent)]
-    Project(#[from] EditorProjectError),
+    Project(Box<EditorProjectError>),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -235,6 +235,12 @@ pub enum GraphAuthoringError {
     InvalidElementId(String),
     #[error("Graph edit is invalid: {0}")]
     InvalidEdit(String),
+}
+
+impl From<EditorProjectError> for GraphAuthoringError {
+    fn from(error: EditorProjectError) -> Self {
+        Self::Project(Box::new(error))
+    }
 }
 
 #[derive(Debug, Clone)]

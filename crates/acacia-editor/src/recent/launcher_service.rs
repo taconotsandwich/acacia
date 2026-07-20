@@ -51,13 +51,19 @@ pub enum LauncherServiceError {
     InvalidPath(String),
 
     #[error(transparent)]
-    Project(#[from] EditorProjectError),
+    Project(Box<EditorProjectError>),
 
     #[error(transparent)]
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+}
+
+impl From<EditorProjectError> for LauncherServiceError {
+    fn from(error: EditorProjectError) -> Self {
+        Self::Project(Box::new(error))
+    }
 }
 
 #[derive(Clone, Debug, Default)]

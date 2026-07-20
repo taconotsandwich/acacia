@@ -183,7 +183,7 @@ fn instantiate_under_a_missing_parent_errors_cleanly_without_mutating() {
         .node_asset_sources
         .insert(path.to_string(), typed_node_asset_file(100.0));
     attach_world_document(&mut state);
-    state.set_nodes(vec![Node::new(&Uuid::from_u128(0x1).to_string(), "Host")]);
+    state.set_nodes(vec![Node::new(Uuid::from_u128(0x1).to_string(), "Host")]);
 
     let before_count = state.nodes.len();
     let before_undo_label = state.snapshot().undo_label;

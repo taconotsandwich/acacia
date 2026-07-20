@@ -211,7 +211,7 @@ pub fn get_project_asset_by_path(
     let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
     let import_manifest = read_import_manifest(&project_dir)?;
     let data_manifest = load_data_asset_manifest(&project_dir);
-    Ok(registry
+    registry
         .lookup_by_path(&relative_path)
         .cloned()
         .map(|entry| {
@@ -223,7 +223,7 @@ pub fn get_project_asset_by_path(
                 AssetLifecycleScan::Fast,
             )
         })
-        .transpose()?)
+        .transpose()
 }
 
 pub fn rename_project_asset(

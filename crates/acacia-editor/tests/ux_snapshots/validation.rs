@@ -2,16 +2,16 @@ use super::*;
 
 #[test]
 fn validation_failure_ux_contract_snapshot() {
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let malformed_session_line = dispatch_session_line(&mut host, &mut session, "not json").json;
+    let malformed_session_line = dispatch_session_line(&host, &mut session, "not json").json;
 
     let mut invalid_format_log = SessionReplayLog::new();
     invalid_format_log.format_version = u64::MAX;
-    let mut replay_host = EditorHost::new();
+    let replay_host = EditorHost::new();
     let mut replay_session = EditorSession::new();
     let format_replay_error = replay_session_log(
-        &mut replay_host,
+        &replay_host,
         &mut replay_session,
         &invalid_format_log,
         &SessionReplayOptions::default(),
@@ -24,10 +24,10 @@ fn validation_failure_ux_contract_snapshot() {
         r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
-    let mut mismatch_host = EditorHost::new();
+    let mismatch_host = EditorHost::new();
     let mut mismatch_session = EditorSession::new();
     let mismatch_report = replay_session_log(
-        &mut mismatch_host,
+        &mismatch_host,
         &mut mismatch_session,
         &mismatch_log,
         &SessionReplayOptions {

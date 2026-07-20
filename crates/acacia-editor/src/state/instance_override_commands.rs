@@ -119,7 +119,7 @@ impl EditorState {
             .expansion
             .get(entity)
             .cloned()
-            .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+            .ok_or(EditorStateError::NoSelectedNode)?;
         let target = self.override_delta_target(&meta, component, field)?;
         self.apply_override_delta(
             &meta.instance_root_id,
@@ -139,7 +139,7 @@ impl EditorState {
             .expansion
             .get(entity)
             .map(|meta| meta.instance_root_id.clone())
-            .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+            .ok_or(EditorStateError::NoSelectedNode)?;
         let Some(index) = self.nodes.iter().position(|node| node.id == root_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
@@ -235,7 +235,7 @@ impl EditorState {
             .nodes
             .iter()
             .position(|node| node.id == root_id)
-            .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+            .ok_or(EditorStateError::NoSelectedNode)?;
         if let Some(existing) = self.nodes[root_index].overrides.as_ref() {
             let _ = v1_override_delta(Some(existing), &root_id)?;
         }

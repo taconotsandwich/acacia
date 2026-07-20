@@ -48,7 +48,7 @@ impl RequestDispatcher for NdjsonDriver {
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String> {
         let line =
             acacia_editor_protocol::encode_request(&request).map_err(|err| err.to_string())?;
-        let reply = dispatch_session_line(&mut self.host, &mut self.session, &line).json;
+        let reply = dispatch_session_line(&self.host, &mut self.session, &line).json;
         let reply =
             acacia_editor_protocol::decode_response(&reply).map_err(|err| err.to_string())?;
         response_value(reply)

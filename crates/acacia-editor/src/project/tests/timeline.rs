@@ -304,7 +304,7 @@ fn timeline_add_and_remove_marker() {
     // Removing the last marker empties the array-of-tables, which serializes
     // to nothing; an absent key is equivalent to an empty marker list.
     let markers = table.get("markers").and_then(toml::Value::as_array);
-    assert!(markers.map_or(true, |m| m.is_empty()), "no markers remain");
+    assert!(markers.is_none_or(|markers| markers.is_empty()), "no markers remain");
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -526,4 +526,3 @@ fn set_asset_field_rejects_invalid_alpha_mode() {
     // A valid cutoff grammar is accepted.
     set_project_asset_field_journaled(&mut state, &asset_id, "alpha_mode", "cutoff:0.5").unwrap();
 }
-

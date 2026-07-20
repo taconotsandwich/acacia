@@ -17,7 +17,7 @@ fn select_nodes_tracks_a_set_that_collapses_on_single_select() {
 
     // A plain single-select collapses the set to that node.
     state.select_node(&b);
-    assert_eq!(state.selected_node_ids(), [b.clone()]);
+    assert_eq!(state.selected_node_ids(), std::slice::from_ref(&b));
     assert_eq!(state.snapshot().selected_node_ids, vec![b.clone()]);
 
     // Unknown ids are dropped from the set.

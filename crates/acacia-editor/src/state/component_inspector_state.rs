@@ -143,14 +143,13 @@ impl EditorState {
                             .find(|baseline| baseline.path == role.path);
                         let current_value = reference_role_display(role, &node.refs);
                         let baseline_value = baseline_role.map(|baseline| {
-                            reference_role_display(baseline, &meta_refs(self, node))
+                            reference_role_display(baseline, meta_refs(self, node))
                         });
                         let is_overridden = baseline_role.is_some_and(|baseline| {
                             baseline.target != role.target
                                 || reference_entry_type(&node.refs, role.target)
                                     != reference_entry_type(
-                                        &self
-                                            .expansion
+                                        self.expansion
                                             .get(&node.id)
                                             .map(|meta| &meta.source_baseline_refs)
                                             .unwrap_or(&node.refs),

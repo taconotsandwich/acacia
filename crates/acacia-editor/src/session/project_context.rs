@@ -13,7 +13,7 @@ pub enum ProjectReplacementError {
     #[error("project replacement is unavailable while play mode is active")]
     ActivePlay,
     #[error(transparent)]
-    Project(#[from] EditorProjectError),
+    Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
     ComponentManifest(String),
     #[error("project replacement rollback failed after {cause}: {cleanup}")]
@@ -21,6 +21,12 @@ pub enum ProjectReplacementError {
         cause: Box<ProjectReplacementError>,
         cleanup: String,
     },
+}
+
+impl From<EditorProjectError> for ProjectReplacementError {
+    fn from(error: EditorProjectError) -> Self {
+        Self::Project(Box::new(error))
+    }
 }
 
 pub(crate) struct PreparedProjectReplacement {

@@ -194,8 +194,7 @@ fn fallback_selection_after_delete(
     siblings.sort_by_key(|node| node.order);
     siblings
         .iter()
-        .filter(|node| node.order < target.order)
-        .next_back()
+        .rfind(|node| node.order < target.order)
         .or_else(|| siblings.iter().find(|node| node.order > target.order))
         .map(|node| node.id.clone())
 }

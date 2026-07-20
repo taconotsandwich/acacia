@@ -115,7 +115,7 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
     );
     let routes = route_schema_inventory(&route_response);
 
-    let mut record_host = EditorHost::new();
+    let record_host = EditorHost::new();
     let mut record_session = EditorSession::new();
     let mut log = SessionReplayLog::new();
     let requests = [
@@ -160,7 +160,7 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
         .enumerate()
         .map(|(step, request)| {
             let outcome = record_session_line(
-                &mut record_host,
+                &record_host,
                 &mut record_session,
                 request,
                 step as u64,
@@ -172,10 +172,10 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
 
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
-    let mut replay_host = EditorHost::new();
+    let replay_host = EditorHost::new();
     let mut replay_session = EditorSession::new();
     let replay_report = replay_session_log(
-        &mut replay_host,
+        &replay_host,
         &mut replay_session,
         &decoded,
         &SessionReplayOptions::default(),

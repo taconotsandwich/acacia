@@ -77,7 +77,7 @@ fn project_settings_target_type_and_sections_from_schema() {
         .collect();
     assert_eq!(titles, vec!["Player", "Layers"]);
     // No section is named "Asset" (the shell auto-promote guard).
-    assert!(!titles.iter().any(|title| *title == "Asset"));
+    assert!(!titles.contains(&"Asset"));
 
     // The layers category expands into 32 indexed slot rows.
     let layer_rows: Vec<&InspectorField> = snapshot

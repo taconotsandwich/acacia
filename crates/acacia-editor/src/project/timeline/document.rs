@@ -16,16 +16,30 @@ use super::super::{
     AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
 };
 
+pub(in crate::project) struct TimelineFieldEdit<'a> {
+    pub(in crate::project) state: &'a mut EditorState,
+    pub(in crate::project) project_dir: PathBuf,
+    pub(in crate::project) registry: AssetRegistry,
+    pub(in crate::project) id: AssetId,
+    pub(in crate::project) asset_id: &'a str,
+    pub(in crate::project) source_file: PathBuf,
+    pub(in crate::project) field_key: &'a str,
+    pub(in crate::project) value: &'a str,
+}
+
 pub(in crate::project) fn set_project_timeline_field_journaled(
-    state: &mut EditorState,
-    project_dir: PathBuf,
-    registry: AssetRegistry,
-    id: AssetId,
-    asset_id: &str,
-    source_file: PathBuf,
-    field_key: &str,
-    value: &str,
+    edit: TimelineFieldEdit<'_>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let TimelineFieldEdit {
+        state,
+        project_dir,
+        registry,
+        id,
+        asset_id,
+        source_file,
+        field_key,
+        value,
+    } = edit;
     if field_key != "duration" {
         return Err(EditorProjectError::UnknownTimelineField(
             field_key.to_string(),

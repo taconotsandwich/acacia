@@ -64,10 +64,11 @@ impl PlayModeBackend for ReplacementBackend {
         }
         self.active = true;
         self.world = Some(world.clone());
-        let logs = self
-            .error_on_enter
-            .then(|| vec![PlayLog::error("replacement backend error")])
-            .unwrap_or_default();
+        let logs = if self.error_on_enter {
+            vec![PlayLog::error("replacement backend error")]
+        } else {
+            Vec::new()
+        };
         Ok(PlayStepResult { frame: 0, logs })
     }
 
