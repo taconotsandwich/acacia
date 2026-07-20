@@ -190,8 +190,8 @@ mod tests {
         // each other's bit) and leaves every other row all-ones. The 2D matrix
         // is left absent and must default to all-collide.
         let mut rows_3d = [u32::MAX; 32];
-        rows_3d[0] = u32::MAX & !(1 << 1);
-        rows_3d[1] = u32::MAX & !(1 << 0);
+        rows_3d[0] = !(1 << 1);
+        rows_3d[1] = !(1 << 0);
         let body = format!(
             "layer_names = \"Default\"\ncollision_matrix_3d = [{}]\n",
             rows_3d
@@ -202,8 +202,8 @@ mod tests {
         );
         let table: toml::Table = body.parse().unwrap();
         let settings = LayerSettings::from_toml_table(&table).unwrap();
-        assert_eq!(settings.collision_matrix_3d[0], u32::MAX & !(1 << 1));
-        assert_eq!(settings.collision_matrix_3d[1], u32::MAX & !(1 << 0));
+        assert_eq!(settings.collision_matrix_3d[0], !(1 << 1));
+        assert_eq!(settings.collision_matrix_3d[1], !(1 << 0));
         assert_eq!(settings.collision_matrix_3d[2], u32::MAX);
         // Absent 2D key falls back to the all-collide default.
         assert_eq!(settings.collision_matrix_2d, [u32::MAX; 32]);
@@ -244,8 +244,8 @@ mod tests {
         std::fs::create_dir_all(&settings_dir).unwrap();
         // Disable the (0,1) pair in 3D only.
         let mut rows_3d = [u32::MAX; 32];
-        rows_3d[0] = u32::MAX & !(1 << 1);
-        rows_3d[1] = u32::MAX & !(1 << 0);
+        rows_3d[0] = !(1 << 1);
+        rows_3d[1] = !(1 << 0);
         let contents = format!(
             "layer_names = \"Default,Gameplay\"\ncollision_matrix_3d = [{}]\n",
             rows_3d

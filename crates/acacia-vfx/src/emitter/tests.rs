@@ -207,8 +207,10 @@ mod tests {
     /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
     /// back in.
     fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleEmitter {
-        let mut emitter = ParticleEmitter::default();
-        emitter.auto_play = auto_play;
+        let emitter = ParticleEmitter {
+            auto_play,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&emitter).expect("serialize");
         serde_json::from_str(&json).expect("deserialize")
     }

@@ -68,12 +68,12 @@ fn gpu_spawn_authors_start_color_size_rotation_on_gpu() {
 
     let eps = 1e-6_f32;
     for p in &live {
-        for c in 0..4 {
+        for (c, (actual, expected)) in p.color.iter().zip(start_color.iter()).enumerate() {
             assert!(
-                (p.color[c] - start_color[c]).abs() < eps,
+                (actual - expected).abs() < eps,
                 "spawn must author start_color[{c}]: got {}, expected {}",
-                p.color[c],
-                start_color[c]
+                actual,
+                expected
             );
         }
         assert!(

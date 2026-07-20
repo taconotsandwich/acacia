@@ -48,7 +48,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
     }
 
     // Drain any leftover pending futures before asserting the steady state.
-    let _ = rt.block_on(async {
+    rt.block_on(async {
         for _ in 0..40 {
             let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
             if r.pending == 0 {

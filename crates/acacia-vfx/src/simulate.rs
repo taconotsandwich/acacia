@@ -58,8 +58,8 @@ use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
 use crate::modifier::{Modifier, ModifierContext};
 use crate::rng::Rng;
+use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
 
 include!("simulate/core.rs");
 include!("simulate/systems.rs");
 include!("simulate/tests.rs");
-use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};

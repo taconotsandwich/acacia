@@ -1,10 +1,10 @@
 use super::*;
 
-pub(super) fn pixel_helpers() -> (
-    impl Fn(&[u8], u32, u32) -> [u8; 4],
-    impl Fn(Vec3) -> (u32, u32),
-    [u8; 4],
-) {
+type PixelReader = Box<dyn Fn(&[u8], u32, u32) -> [u8; 4]>;
+type PixelProjector = Box<dyn Fn(Vec3) -> (u32, u32)>;
+type PixelHelpers = (PixelReader, PixelProjector, [u8; 4]);
+
+pub(super) fn pixel_helpers() -> PixelHelpers {
     let width = VIEW_WIDTH;
     let height = VIEW_HEIGHT;
     let view_proj = scene_view_proj();
@@ -28,7 +28,7 @@ pub(super) fn pixel_helpers() -> (
         (CLEAR_COLOR.b * 255.0).round() as u8,
         255,
     ];
-    (at, project, clear_rgba)
+    (Box::new(at), Box::new(project), clear_rgba)
 }
 
 /// Byte-for-byte framebuffer equality with a helpful first-diff message.

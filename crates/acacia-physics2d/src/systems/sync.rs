@@ -543,6 +543,25 @@ fn migrate_or_drop_stale_handles(
     }
 }
 
+/// Used by the scheduled step system and the exclusive simulate helper to
+/// route force-buffer entries to the right world via the entity's
+/// `Rigidbody2D.world`.
+pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, World2DId> {
+    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
+    let mut out = HashMap::new();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(rb_tid) {
+            continue;
+        }
+        for entity in table.entities() {
+            if let Some(rb) = world.get_component::<Rigidbody2D>(*entity) {
+                out.insert(*entity, rb.world);
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -613,23 +632,4 @@ mod tests {
         assert_eq!(scratch.body_world_map.capacity(), capacities.3);
         assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
     }
-}
-
-/// Used by the scheduled step system and the exclusive simulate helper to
-/// route force-buffer entries to the right world via the entity's
-/// `Rigidbody2D.world`.
-pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, World2DId> {
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let mut out = HashMap::new();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) {
-            continue;
-        }
-        for entity in table.entities() {
-            if let Some(rb) = world.get_component::<Rigidbody2D>(*entity) {
-                out.insert(*entity, rb.world);
-            }
-        }
-    }
-    out
 }

@@ -86,7 +86,8 @@ fn region_build_on_flat_grid_produces_single_region() {
         merge_region_area: 8,
         ..Default::default()
     };
-    let (bmin, bmax) = crate::bake::voxelize::compute_bounds(&[surface.clone()]).unwrap();
+    let (bmin, bmax) =
+        crate::bake::voxelize::compute_bounds(std::slice::from_ref(&surface)).unwrap();
     let (_hf, mut chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
     let region_count = build_regions(&mut chf, &settings);
     assert_eq!(region_count, 1, "expected exactly one region on flat grid");
@@ -103,7 +104,7 @@ fn region_build_on_split_grid_produces_two_regions() {
     // disconnected.
     let mut walkable = vec![true; 27];
     for x in 0..9 {
-        walkable[1 * 9 + x] = false;
+        walkable[9 + x] = false;
     }
     let mut chf = synthetic_chf(9, 3, &walkable);
     // Mark middle row as non-walkable area.

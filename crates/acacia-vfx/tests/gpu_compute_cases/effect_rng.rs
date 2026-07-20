@@ -1,15 +1,26 @@
 /// Spawn particles into a fresh buffer set for the given timeline and return
 /// their velocity and lifetime in stable slot order.
-fn from_effect_spawn_readback(
-    gpu: &GpuDevice,
-    pipelines: &VfxGpuPipelines,
-    effect: &acacia_vfx::effect::ParticleEffect,
+struct SpawnFrame {
     seed: u64,
     elapsed: f32,
     elapsed_prev: f32,
     spawn_n: u32,
     dt: f32,
+}
+
+fn from_effect_spawn_readback(
+    gpu: &GpuDevice,
+    pipelines: &VfxGpuPipelines,
+    effect: &acacia_vfx::effect::ParticleEffect,
+    frame: SpawnFrame,
 ) -> Vec<([f32; 3], f32)> {
+    let SpawnFrame {
+        seed,
+        elapsed,
+        elapsed_prev,
+        spawn_n,
+        dt,
+    } = frame;
     let device = gpu.device();
     let queue = gpu.queue();
     const CAP: u32 = 64;
@@ -80,10 +91,31 @@ fn gpu_spawn_rng_decorrelates_across_frames_on_gpu() {
     let spawn_n = 8u32;
 
     // Frame 0: elapsed_prev = 0.0 (this step ran 0 -> dt).
-    let frame0 = from_effect_spawn_readback(gpu, &pipelines, &effect, seed, dt, 0.0, spawn_n, dt);
+    let frame0 = from_effect_spawn_readback(
+        gpu,
+        &pipelines,
+        &effect,
+        SpawnFrame {
+            seed,
+            elapsed: dt,
+            elapsed_prev: 0.0,
+            spawn_n,
+            dt,
+        },
+    );
     // Frame 1: elapsed_prev = dt (next step ran dt -> 2*dt).
-    let frame1 =
-        from_effect_spawn_readback(gpu, &pipelines, &effect, seed, 2.0 * dt, dt, spawn_n, dt);
+    let frame1 = from_effect_spawn_readback(
+        gpu,
+        &pipelines,
+        &effect,
+        SpawnFrame {
+            seed,
+            elapsed: 2.0 * dt,
+            elapsed_prev: dt,
+            spawn_n,
+            dt,
+        },
+    );
     assert_eq!(frame0.len(), spawn_n as usize);
     assert_eq!(frame1.len(), spawn_n as usize);
 
@@ -103,8 +135,18 @@ fn gpu_spawn_rng_decorrelates_across_frames_on_gpu() {
 
     // Determinism: replaying frame 0 (same seed + same elapsed sequence) must
     // reproduce the identical spawn state bit-for-bit.
-    let frame0_replay =
-        from_effect_spawn_readback(gpu, &pipelines, &effect, seed, dt, 0.0, spawn_n, dt);
+    let frame0_replay = from_effect_spawn_readback(
+        gpu,
+        &pipelines,
+        &effect,
+        SpawnFrame {
+            seed,
+            elapsed: dt,
+            elapsed_prev: 0.0,
+            spawn_n,
+            dt,
+        },
+    );
     assert_eq!(
         frame0, frame0_replay,
         "a fixed seed + identical elapsed must replay spawns bit-for-bit"

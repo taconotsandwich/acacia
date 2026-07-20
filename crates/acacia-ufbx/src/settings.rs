@@ -219,22 +219,6 @@ fn parse_material_pipeline(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn material_pipeline_rejects_noncanonical_aliases() {
-        assert_eq!(
-            parse_material_pipeline("FBX", "stylized").unwrap(),
-            MaterialPipeline::Stylized
-        );
-        for value in ["toon", "Stylized", " stylized "] {
-            assert!(parse_material_pipeline("FBX", value).is_err(), "{value}");
-        }
-    }
-}
-
 fn validate_material_override(
     format: &str,
     material_name: &str,
@@ -429,4 +413,20 @@ fn validate_alpha_mode(
 
 pub(crate) fn normalize_texture_reference(reference: &str) -> String {
     reference.trim().replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn material_pipeline_rejects_noncanonical_aliases() {
+        assert_eq!(
+            parse_material_pipeline("FBX", "stylized").unwrap(),
+            MaterialPipeline::Stylized
+        );
+        for value in ["toon", "Stylized", " stylized "] {
+            assert!(parse_material_pipeline("FBX", value).is_err(), "{value}");
+        }
+    }
 }

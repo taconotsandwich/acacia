@@ -1,0 +1,126 @@
+fn encode_component_fields(
+    descriptor: &ComponentDescriptor,
+    fields: &toml::Value,
+) -> Result<toml::Table, String> {
+    let Some(table) = fields.as_table() else {
+        return Err(format!(
+            "component '{}' serialized value must be a table",
+            descriptor.name
+        ));
+    };
+
+    let mut encoded = toml::Table::new();
+    encode_field_table(
+        descriptor,
+        &descriptor.fields,
+        Vec::new(),
+        table,
+        &mut encoded,
+    )?;
+    Ok(encoded)
+}
+
+fn encode_field_table(
+    descriptor: &ComponentDescriptor,
+    field_descriptors: &[FieldDescriptor],
+    prefix: Vec<String>,
+    table: &toml::Table,
+    encoded: &mut toml::Table,
+) -> Result<(), String> {
+    let mut declared = HashSet::new();
+    for field in field_descriptors {
+        declared.insert(field.name.as_str());
+        if !field.visibility.serializable {
+            continue;
+        }
+
+        let Some(value) = table.get(&field.name) else {
+            continue;
+        };
+        let mut path = prefix.clone();
+        path.push(field.name.clone());
+
+        match &field.ty {
+            FieldType::Table { fields } => {
+                let Some(child_table) = value.as_table() else {
+                    return Err(format!(
+                        "component '{}' field '{}' must be a table",
+                        descriptor.name,
+                        path.join(".")
+                    ));
+                };
+                encode_field_table(descriptor, fields, path, child_table, encoded)?;
+            }
+            _ => {
+                let field_id = FieldId::from_component_field(&descriptor.key, &path.join("."));
+                encoded.insert(field_id.to_string(), value.clone());
+            }
+        }
+    }
+
+    for key in table.keys() {
+        if !declared.contains(key.as_str()) {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{}.{}", prefix.join("."), key)
+            };
+            return Err(format!(
+                "component '{}' serialized undeclared field '{}'",
+                descriptor.name, path
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn field_path_by_id(descriptor: &ComponentDescriptor, field_id: FieldId) -> Option<Vec<String>> {
+    field_path_by_id_inner(&descriptor.key, &descriptor.fields, Vec::new(), field_id)
+}
+
+fn field_path_by_id_inner(
+    component_key: &acacia_api_desc::DescriptorKey,
+    fields: &[FieldDescriptor],
+    prefix: Vec<String>,
+    field_id: FieldId,
+) -> Option<Vec<String>> {
+    for field in fields {
+        if !field.visibility.serializable {
+            continue;
+        }
+
+        let mut path = prefix.clone();
+        path.push(field.name.clone());
+        if FieldId::from_component_field(component_key, &path.join(".")) == field_id {
+            return Some(path);
+        }
+        if let FieldType::Table { fields } = &field.ty {
+            if let Some(found) = field_path_by_id_inner(component_key, fields, path, field_id) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn set_nested_value(
+    table: &mut toml::Table,
+    path: &[String],
+    value: toml::Value,
+) -> Result<(), String> {
+    let (last, parents) = path
+        .split_last()
+        .ok_or_else(|| "field path must not be empty".to_string())?;
+    let mut current = table;
+    for segment in parents {
+        let entry = current
+            .entry(segment.clone())
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        current = entry
+            .as_table_mut()
+            .ok_or_else(|| format!("field path segment '{}' is not a table", segment))?;
+    }
+    current.insert(last.clone(), value);
+    Ok(())
+}

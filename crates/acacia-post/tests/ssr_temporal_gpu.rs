@@ -598,8 +598,8 @@ fn temporal_accumulation_multi_frame_readback() {
     );
 
     // Center of the block (well inside, away from edges).
-    let cx = (W / 2) as u32;
-    let cy = (H / 2) as u32;
+    let cx = W / 2;
+    let cy = H / 2;
     let cidx = (cy * W + cx) as usize;
     for c in 0..4 {
         assert!(

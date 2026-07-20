@@ -3,16 +3,27 @@
 ///
 /// `spawn_n` particles are emitted into a fresh buffer set and returned in stable
 /// slot order so velocity deltas isolate the inheritance term.
-fn spawn_velocities(
-    gpu: &GpuDevice,
-    pipelines: &VfxGpuPipelines,
-    variant: &ParticleVariantKey,
+struct SpawnVelocityCase {
     emitter_velocity: [f32; 3],
     inherit_initial_factor: f32,
     inherit_current_factor: f32,
     spawn_n: u32,
     dt: f32,
+}
+
+fn spawn_velocities(
+    gpu: &GpuDevice,
+    pipelines: &VfxGpuPipelines,
+    variant: &ParticleVariantKey,
+    case: SpawnVelocityCase,
 ) -> Vec<[f32; 3]> {
+    let SpawnVelocityCase {
+        emitter_velocity,
+        inherit_initial_factor,
+        inherit_current_factor,
+        spawn_n,
+        dt,
+    } = case;
     let device = gpu.device();
     let queue = gpu.queue();
     const CAP: u32 = 64;
@@ -94,8 +105,30 @@ fn gpu_velocity_inheritance_matches_cpu_on_gpu() {
     // (no Current block) and with inherit_initial_factor = 0. The two runs must
     // produce IDENTICAL spawn velocities: the GPU added zero emitter velocity,
     // exactly like the CPU with no InheritVelocity modifier.
-    let no_inherit_zero = spawn_velocities(gpu, &pipelines, &base, [0.0; 3], 0.0, 0.0, spawn_n, dt);
-    let no_inherit_v = spawn_velocities(gpu, &pipelines, &base, emitter_vel, 0.0, 0.0, spawn_n, dt);
+    let no_inherit_zero = spawn_velocities(
+        gpu,
+        &pipelines,
+        &base,
+        SpawnVelocityCase {
+            emitter_velocity: [0.0; 3],
+            inherit_initial_factor: 0.0,
+            inherit_current_factor: 0.0,
+            spawn_n,
+            dt,
+        },
+    );
+    let no_inherit_v = spawn_velocities(
+        gpu,
+        &pipelines,
+        &base,
+        SpawnVelocityCase {
+            emitter_velocity: emitter_vel,
+            inherit_initial_factor: 0.0,
+            inherit_current_factor: 0.0,
+            spawn_n,
+            dt,
+        },
+    );
     assert_eq!(no_inherit_zero.len(), spawn_n as usize);
     assert_eq!(no_inherit_v.len(), spawn_n as usize);
     for (z, v) in no_inherit_zero.iter().zip(no_inherit_v.iter()) {
@@ -118,11 +151,13 @@ fn gpu_velocity_inheritance_matches_cpu_on_gpu() {
         gpu,
         &pipelines,
         &base,
-        emitter_vel,
-        init_factor,
-        0.0,
-        spawn_n,
-        dt,
+        SpawnVelocityCase {
+            emitter_velocity: emitter_vel,
+            inherit_initial_factor: init_factor,
+            inherit_current_factor: 0.0,
+            spawn_n,
+            dt,
+        },
     );
     assert_eq!(initial_v.len(), spawn_n as usize);
     for (base_vel, with_init) in no_inherit_zero.iter().zip(initial_v.iter()) {
@@ -151,11 +186,13 @@ fn gpu_velocity_inheritance_matches_cpu_on_gpu() {
         gpu,
         &pipelines,
         &current_variant,
-        emitter_vel,
-        0.0,
-        cur_factor,
-        spawn_n,
-        dt,
+        SpawnVelocityCase {
+            emitter_velocity: emitter_vel,
+            inherit_initial_factor: 0.0,
+            inherit_current_factor: cur_factor,
+            spawn_n,
+            dt,
+        },
     );
     assert_eq!(current_v.len(), spawn_n as usize);
     for (base_vel, with_cur) in no_inherit_zero.iter().zip(current_v.iter()) {

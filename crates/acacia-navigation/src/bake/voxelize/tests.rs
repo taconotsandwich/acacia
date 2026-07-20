@@ -28,7 +28,7 @@ fn voxelize_single_quad_produces_expected_spans() {
     let surface = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
     let agent = AgentType::default();
     let settings = default_settings_with_cs(1.0, 0.2);
-    let (bmin, bmax) = compute_bounds(&[surface.clone()]).unwrap();
+    let (bmin, bmax) = compute_bounds(std::slice::from_ref(&surface)).unwrap();
     let (hf, chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
 
     // Every column should have at least one span (the quad is exactly 4x4
@@ -70,10 +70,12 @@ fn voxelize_slope_marks_non_walkable_above_max_slope() {
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
-    let mut agent = AgentType::default();
-    agent.max_slope = std::f32::consts::FRAC_PI_4; // 45 degrees
+    let agent = AgentType {
+        max_slope: std::f32::consts::FRAC_PI_4, // 45 degrees
+        ..Default::default()
+    };
     let settings = default_settings_with_cs(0.5, 0.2);
-    let (bmin, bmax) = compute_bounds(&[surface.clone()]).unwrap();
+    let (bmin, bmax) = compute_bounds(std::slice::from_ref(&surface)).unwrap();
     let (hf, _chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
 
     // No span should be walkable: every span came from a 60-degree
@@ -88,8 +90,10 @@ fn voxelize_low_ceiling_blocks_clearance() {
     let floor = quad_surface(Vec3::ZERO, Vec3::new(2.0, 0.0, 2.0), 0.0);
     // Ceiling 1.5m above floor; agent height 2.0m so clearance fails.
     let ceiling = quad_surface(Vec3::ZERO, Vec3::new(2.0, 0.0, 2.0), 1.5);
-    let mut agent = AgentType::default();
-    agent.height = agent_height;
+    let agent = AgentType {
+        height: agent_height,
+        ..Default::default()
+    };
     let settings = default_settings_with_cs(0.5, 0.2);
     let (bmin, bmax) = compute_bounds(&[floor.clone(), ceiling.clone()]).unwrap();
     let (hf, _chf) = voxelize(&[floor, ceiling], &[], &agent, &settings, bmin, bmax);
@@ -121,7 +125,7 @@ fn obstacle_carving_marks_spans_non_walkable() {
     };
     let agent = AgentType::default();
     let settings = default_settings_with_cs(0.5, 0.2);
-    let (bmin, bmax) = compute_bounds(&[floor.clone()]).unwrap();
+    let (bmin, bmax) = compute_bounds(std::slice::from_ref(&floor)).unwrap();
     let (hf, _chf) = voxelize(&[floor], &[obstacle], &agent, &settings, bmin, bmax);
 
     // The center column should have its span non-walkable.

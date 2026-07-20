@@ -350,10 +350,10 @@ fn read_rgba16f_texture(
         for column in 0..width as usize {
             let offset = src_start + column * 8;
             let mut px = [0f32; 4];
-            for channel in 0..4 {
+            for (channel, component) in px.iter_mut().enumerate() {
                 let off = offset + channel * 2;
                 let bits = u16::from_le_bytes([mapped[off], mapped[off + 1]]);
-                px[channel] = half_to_f32(bits);
+                *component = half_to_f32(bits);
             }
             result[row * width as usize + column] = px;
         }

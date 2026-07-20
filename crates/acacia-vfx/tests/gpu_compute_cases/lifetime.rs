@@ -367,9 +367,9 @@ fn gpu_velocity_over_lifetime_matches_curve_on_gpu() {
     for (i, p) in out.iter().enumerate() {
         let t = ages[i];
         let off = curve.sample(t);
-        for a in 0..3 {
+        for (a, base_velocity) in base_vel.iter().copied().enumerate() {
             let lut_off = lut_reconstruct(t, |s| axis(curve.sample(s), a));
-            let expected = base_vel[a] + lut_off;
+            let expected = base_velocity + lut_off;
             assert!(
                 (p.velocity[a] - expected).abs() <= recon_eps,
                 "velocity at t={t} axis {a}: GPU {} vs base + LUT reconstruction {expected} \
@@ -385,9 +385,9 @@ fn gpu_velocity_over_lifetime_matches_curve_on_gpu() {
         }
     }
     // At t=0 the curve is zero, so velocity is unchanged from the seed.
-    for a in 0..3 {
+    for (velocity, base_velocity) in out[0].velocity.iter().zip(base_vel.iter()) {
         assert!(
-            (out[0].velocity[a] - base_vel[a]).abs() < 1e-5,
+            (velocity - base_velocity).abs() < 1e-5,
             "t=0 velocity offset is zero"
         );
     }

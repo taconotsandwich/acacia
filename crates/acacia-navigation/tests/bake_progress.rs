@@ -101,7 +101,7 @@ fn bake_async_progress_callback_runs_on_worker_thread() {
     }));
     let handle = builder.bake_async(&AgentType::default(), &small_quad_settings());
     let _ = handle.wait().expect("async bake should succeed");
-    let observed = worker_thread.lock().unwrap().clone();
+    let observed = *worker_thread.lock().unwrap();
     assert!(
         observed.is_some(),
         "callback should have fired at least once"

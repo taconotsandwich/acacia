@@ -427,16 +427,18 @@ mod tests {
     #[test]
     fn active_polygon_vertices_respects_vertex_count() {
         let vertices = vec![Vec3::ZERO, Vec3::X, Vec3::new(1.0, 0.0, 1.0), Vec3::Z];
-        let mut poly = NavMeshPolygon::default();
-        poly.vertex_indices = [
-            0,
-            1,
-            2,
-            NavMeshPolygon::SENTINEL,
-            NavMeshPolygon::SENTINEL,
-            NavMeshPolygon::SENTINEL,
-        ];
-        poly.vertex_count = 3;
+        let poly = NavMeshPolygon {
+            vertex_indices: [
+                0,
+                1,
+                2,
+                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon::SENTINEL,
+                NavMeshPolygon::SENTINEL,
+            ],
+            vertex_count: 3,
+            ..Default::default()
+        };
         let active = active_polygon_vertices(&poly, &vertices);
         assert_eq!(active.len(), 3);
     }

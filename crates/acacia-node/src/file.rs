@@ -616,26 +616,5 @@ pub fn set_component_field_value(
     Ok(())
 }
 
-fn encode_component_fields(
-    descriptor: &ComponentDescriptor,
-    fields: &toml::Value,
-) -> Result<toml::Table, String> {
-    let Some(table) = fields.as_table() else {
-        return Err(format!(
-            "component '{}' serialized value must be a table",
-            descriptor.name
-        ));
-    };
-
-    let mut encoded = toml::Table::new();
-    encode_field_table(
-        descriptor,
-        &descriptor.fields,
-        Vec::new(),
-        table,
-        &mut encoded,
-    )?;
-    Ok(encoded)
-}
-
+include!("file/fields.rs");
 include!("file/tests.rs");

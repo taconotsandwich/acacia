@@ -37,8 +37,6 @@ pub struct ParticleBuffer<V: ParticleVec> {
     capacity: u32,
 }
 
-include!("buffer/tests.rs");
-
 impl<V: ParticleVec> ParticleBuffer<V> {
     /// Create a buffer that can hold up to `capacity` particles.
     ///
@@ -329,3 +327,5 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         self.custom_data.as_deref_mut().map(|d| &mut d[..count])
     }
 }
+
+include!("buffer/tests.rs");

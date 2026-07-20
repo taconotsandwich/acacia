@@ -322,8 +322,10 @@ fn run_deferred_directional_shadow(multiview: bool) {
     );
     let light_vp = light_proj * light_view;
 
-    let mut shadow_state = ShadowState::default();
-    shadow_state.light_direction = light_dir;
+    let mut shadow_state = ShadowState {
+        light_direction: light_dir,
+        ..Default::default()
+    };
     shadow_state.cascades.push(CascadeData {
         view_proj: light_vp,
         // Far split so cascade 0 is always selected for any receiver depth.

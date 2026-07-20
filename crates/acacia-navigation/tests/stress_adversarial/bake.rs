@@ -120,9 +120,8 @@ fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
     let settings = NavMeshBakeSettings::default();
     // A single zero-area triangle has no volume to rasterize. Bake may
     // legitimately error (NoGeometry-like) or succeed with no polygons.
-    match builder.bake(&agent, &settings) {
-        Ok(mesh) => assert!(mesh.polygons().is_empty()),
-        Err(_) => {}
+    if let Ok(mesh) = builder.bake(&agent, &settings) {
+        assert!(mesh.polygons().is_empty());
     }
 }
 
@@ -203,13 +202,12 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
     let result = builder.bake(&agent, &settings);
     // Backward-facing triangles produce a downward-facing normal, which fails
     // the max-slope filter. The result should have zero walkable polygons.
-    match result {
-        Ok(mesh) => assert!(
+    if let Ok(mesh) = result {
+        assert!(
             mesh.polygons().is_empty(),
             "backward-facing triangles should not produce walkable polygons; got {} polys",
             mesh.polygons().len()
-        ),
-        Err(_) => {}
+        );
     }
 }
 
@@ -265,14 +263,11 @@ fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
     });
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
-    match builder.bake(&agent, &settings) {
-        Ok(mesh) => {
-            assert!(
-                mesh.polygons().is_empty(),
-                "obstacle covering the full mesh should leave no walkable polygons"
-            );
-        }
-        Err(_) => {}
+    if let Ok(mesh) = builder.bake(&agent, &settings) {
+        assert!(
+            mesh.polygons().is_empty(),
+            "obstacle covering the full mesh should leave no walkable polygons"
+        );
     }
 }
 

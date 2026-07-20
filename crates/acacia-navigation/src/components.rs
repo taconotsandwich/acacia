@@ -531,10 +531,12 @@ mod tests {
 
     #[test]
     fn set_destination_clears_cached_path() {
-        let mut agent = NavMeshAgent::default();
-        agent.path = NavPath::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0);
-        agent.waypoint_index = 1;
-        agent.has_reached = true;
+        let mut agent = NavMeshAgent {
+            path: NavPath::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0),
+            waypoint_index: 1,
+            has_reached: true,
+            ..Default::default()
+        };
         agent.set_destination(Vec3::new(5.0, 0.0, 5.0));
         assert!(agent.path().is_empty());
         assert_eq!(agent.waypoint_index, 0);
@@ -573,9 +575,11 @@ mod tests {
 
     #[test]
     fn complete_off_mesh_link_clears_flag() {
-        let mut agent = NavMeshAgent::default();
-        agent.on_off_mesh_link = true;
-        agent.current_off_mesh_link = Some(crate::off_mesh_link::OffMeshLink::default());
+        let mut agent = NavMeshAgent {
+            on_off_mesh_link: true,
+            current_off_mesh_link: Some(crate::off_mesh_link::OffMeshLink::default()),
+            ..Default::default()
+        };
         agent.complete_off_mesh_link();
         assert!(!agent.is_on_off_mesh_link());
         assert!(agent.current_off_mesh_link().is_none());
@@ -595,16 +599,18 @@ mod tests {
 
     #[test]
     fn remaining_distance_sums_remaining_segments() {
-        let mut agent = NavMeshAgent::default();
-        agent.path = NavPath::new(
-            vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(3.0, 0.0, 0.0),
-                Vec3::new(3.0, 0.0, 4.0),
-            ],
-            true,
-            7.0,
-        );
+        let mut agent = NavMeshAgent {
+            path: NavPath::new(
+                vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(3.0, 0.0, 0.0),
+                    Vec3::new(3.0, 0.0, 4.0),
+                ],
+                true,
+                7.0,
+            ),
+            ..Default::default()
+        };
         agent.waypoint_index = 0;
         assert!((agent.remaining_distance() - 7.0).abs() < 1e-5);
         agent.waypoint_index = 1;

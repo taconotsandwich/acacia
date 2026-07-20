@@ -276,9 +276,9 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     let count = emitter.particle_count() as usize;
     assert!(count > 0, "Point fallback still spawns particles");
     let positions = emitter.particles().positions();
-    for i in 0..count {
+    for position in positions.iter().take(count) {
         assert_eq!(
-            positions[i],
+            *position,
             Vec3::ZERO,
             "no-data MeshSurface must spawn at the origin (Point fallback)"
         );

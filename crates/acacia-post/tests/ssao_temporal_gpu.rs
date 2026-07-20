@@ -463,8 +463,8 @@ fn temporal_accumulation_multi_frame_readback() {
     let two_disocc = run_frames(gpu, &[flat1.clone(), f2_disocc.clone()], 0.9);
 
     // Center of the block in half-res coords (well inside, away from edges).
-    let cx = (W / 2 / 2) as u32;
-    let cy = (H / 2 / 2) as u32;
+    let cx = W / 2 / 2;
+    let cy = H / 2 / 2;
     let idx = (cy * HALF_W + cx) as usize;
     assert!(
         (two_disocc[idx] - cur_disocc[idx]).abs() < 1e-4,
@@ -476,7 +476,7 @@ fn temporal_accumulation_multi_frame_readback() {
     // Sanity: outside the block (a flat corner, depth unchanged between frames)
     // history is accepted, so with weight 0.9 and history~current~1.0 the value
     // stays ~1.0 and remains finite.
-    let corner = two_disocc[(1 * HALF_W + 1) as usize];
+    let corner = two_disocc[(HALF_W + 1) as usize];
     assert!(
         corner.is_finite() && (corner - 1.0).abs() < 0.1,
         "flat accepted corner should stay ~1.0, got {corner}"
