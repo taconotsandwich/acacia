@@ -1,0 +1,11 @@
+---
+source: crates/acacia-terrain/src/tile_loader/tests/core.rs
+expression: "(decoded.resolution(), decoded.bits().to_vec())"
+---
+(
+    8,
+    [
+        1,
+        2147483656,
+    ],
+)
