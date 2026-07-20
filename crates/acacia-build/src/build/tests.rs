@@ -20,6 +20,7 @@ use acacia_project::manifest::BuildFeaturesSection;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+include!("tests/project_context_tests.rs");
 include!("tests/project_web_tests.rs");
 include!("tests/asset_node_tests.rs");
 include!("tests/runtime_manifest_tests.rs");

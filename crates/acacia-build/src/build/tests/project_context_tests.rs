@@ -1,0 +1,213 @@
+#[test]
+fn build_context_construction() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test-game"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    // BuildContext canonicalizes the project dir up front, so all derived paths
+    // hang off the canonical form rather than the raw (possibly symlinked) input.
+    let canonical = project_dir.canonicalize().unwrap();
+    assert_eq!(ctx.manifest.project.name, "test-game");
+    assert_eq!(
+        ctx.build_dir,
+        canonical.join("build/x86_64-unknown-linux-gnu/dev")
+    );
+    assert_eq!(ctx.cache_dir, canonical.join(".acacia-cache"));
+    assert_eq!(ctx.asset_dir, canonical.join("assets"));
+}
+
+#[test]
+fn server_build_context_isolated_from_client_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test-game"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    let canonical = project_dir.canonicalize().unwrap();
+    assert_eq!(server.build_dir, client.build_dir.join("server"));
+    assert_eq!(client.cache_dir, canonical.join(".acacia-cache"));
+    assert_eq!(server.cache_dir, canonical.join(".acacia-cache/server"));
+    assert_eq!(client.product_name(), "test-game");
+    assert_eq!(server.product_name(), "test-gameServer");
+    assert_eq!(
+        server.linked_executable_path().unwrap(),
+        server.build_dir.join("linked/test-gameServer")
+    );
+}
+
+#[test]
+fn server_build_preserves_semantic_packages_and_selects_headless_features() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "network-game"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-light2d", "acacia-timeline", "acacia-physics2d", "acacia-net"]
+"#,
+    )
+    .unwrap();
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert!(client.engine_packages.contains("acacia-light2d"));
+    assert!(client.engine_packages.contains("acacia-timeline"));
+    assert_eq!(server.engine_packages, client.engine_packages);
+
+    let features =
+        runtime_cargo_features_for_build(&server.engine_packages, true, TargetPlatform::Linux);
+    assert!(features.contains(&"internal-server-tilemap".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-animation".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(!features.contains(&"acacia-render".to_string()));
+    assert!(!features.contains(&"acacia-render2d".to_string()));
+    assert!(!features.contains(&"acacia-audio".to_string()));
+    assert!(!features.contains(&"acacia-timeline".to_string()));
+
+    let defines = acacia_engine_packages::managed_engine_package_defines(&server.engine_packages);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
+
+    let client_defines = managed::managed_engine_package_defines(&client);
+    let server_defines = managed::managed_engine_package_defines(&server);
+    let server_tooling_defines = managed::managed_tooling_package_defines(&server);
+    assert!(!client_defines.contains("ACACIA_SERVER"));
+    assert!(server_defines.contains("ACACIA_SERVER"));
+    assert!(!server_tooling_defines.contains("ACACIA_SERVER"));
+}
+
+#[test]
+fn server_build_rejects_non_desktop_targets_before_building() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = cmd_build(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        BuildRole::Server,
+    )
+    .unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("web' does not support dedicated server builds"),
+        "unexpected error: {error}"
+    );
+}
+
+fn write_context_manifest(project_dir: &Path, enabled: &str) {
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"platform-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = {enabled}\n"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn build_context_adds_platform_only_for_an_unconfigured_native_host() {
+    let Some(host) = TargetPlatform::detect_native_host() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(dir.path(), "[]");
+
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, host).unwrap();
+    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, host).unwrap();
+    let host_package = acacia_engine_packages::host_platform_package_id();
+    assert!(client.engine_packages.contains(host_package));
+    assert!(client.engine_packages.contains("acacia-platform-build"));
+    validate_platform_build_package(host, &client.engine_packages).unwrap();
+    assert_eq!(server.engine_packages, client.engine_packages);
+    assert!(client.manifest.engine.packages.enabled.is_empty());
+}
+
+#[test]
+fn build_context_keeps_explicit_and_cross_platforms_strict() {
+    let cross = tempfile::tempdir().unwrap();
+    write_context_manifest(cross.path(), "[]");
+    let cross = BuildContext::new(cross.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    assert!(!cross.engine_packages.contains("acacia-platform-build"));
+    assert!(validate_platform_build_package(TargetPlatform::Web, &cross.engine_packages).is_err());
+
+    let Some(host) = TargetPlatform::detect_native_host() else {
+        return;
+    };
+    for enabled in [
+        "[\"acacia-platform-build\"]",
+        "[\"acacia-platform-web\"]",
+    ] {
+        let explicit = tempfile::tempdir().unwrap();
+        write_context_manifest(explicit.path(), enabled);
+        let explicit = BuildContext::new(explicit.path(), BuildProfile::Dev, host).unwrap();
+        assert!(!explicit
+            .engine_packages
+            .contains(acacia_engine_packages::host_platform_package_id()));
+        assert!(validate_platform_build_package(host, &explicit.engine_packages).is_err());
+    }
+}
+
+#[test]
+fn platform_build_validation_requires_concrete_platform_package() {
+    let packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-platform-build"]).unwrap();
+    let err = validate_platform_build_package(TargetPlatform::MacOS, &packages).unwrap_err();
+    assert!(
+        err.to_string().contains("acacia-platform-macos"),
+        "unexpected error: {err}"
+    );
+
+    let packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-platform-macos"]).unwrap();
+    validate_platform_build_package(TargetPlatform::MacOS, &packages).unwrap();
+
+    let err = validate_platform_build_package(TargetPlatform::Fedora, &packages).unwrap_err();
+    assert!(
+        err.to_string().contains("acacia-platform-fedora"),
+        "unexpected error: {err}"
+    );
+}
