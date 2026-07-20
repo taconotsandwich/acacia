@@ -1,10 +1,10 @@
-#[cfg(feature = "dotnet")]
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod bridge;
-#[cfg(feature = "dotnet")]
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod hostfxr;
-#[cfg(feature = "dotnet")]
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod nativeaot;
-#[cfg(feature = "dotnet")]
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod reload;
-#[cfg(feature = "dotnet")]
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod runtime;
