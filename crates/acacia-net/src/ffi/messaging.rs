@@ -310,20 +310,6 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
 // Lifecycle event polling
 // ---------------------------------------------------------------------------
 
-/// Drain up to `capacity` `NetEvent`s into `out_events`. Writes the
-/// number actually filled into `*out_count`. C# polls this once per
-/// frame (typically at the start of `Update`).
-///
-/// This is an independent destructive cursor over a bounded runtime queue.
-/// A partial drain leaves the remaining burst queued for the next call and a
-/// completed drain never repeats records. Overflow drops the oldest record;
-/// query [`acacia_net_session_status`] for the generation-scoped count.
-///
-/// # Safety
-///
-/// `out_events` must point to a writable `[FfiNetEvent; capacity]` (or be
-/// null if `capacity == 0`). `out_count` must be writable.
-
 // ---------------------------------------------------------------------------
 // Module-specific FFI entry points
 // ---------------------------------------------------------------------------

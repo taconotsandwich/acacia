@@ -23,7 +23,7 @@ impl TweenRegistry {
         debug_name: &'static str,
     ) {
         debug_assert!(
-            byte_offset % 4 == 0,
+            byte_offset.is_multiple_of(4),
             "float byte_offset must be 4-byte aligned",
         );
         self.float_bindings
@@ -39,7 +39,7 @@ impl TweenRegistry {
         debug_name: &'static str,
     ) {
         debug_assert!(
-            byte_offset % 16 == 0,
+            byte_offset.is_multiple_of(16),
             "color byte_offset must be 16-byte aligned",
         );
         self.color_bindings

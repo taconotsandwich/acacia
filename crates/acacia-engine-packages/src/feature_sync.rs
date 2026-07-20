@@ -140,9 +140,8 @@ fn engine_package_sync_report(
     let features = read_cargo_features_from_text(&manifest, &text)?;
     let mut mismatches = Vec::new();
     if !text.contains(GENERATED_FEATURE_SECTION_MARKER) {
-        mismatches.push(format!(
-            "missing generated feature marker; run engine-package-sync --write"
-        ));
+        mismatches
+            .push("missing generated feature marker; run engine-package-sync --write".to_string());
     }
     if let Some(expected_default) = generated_default_cargo_features_for_context(context.context) {
         match features.get("default") {

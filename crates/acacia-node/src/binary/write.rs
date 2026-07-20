@@ -217,8 +217,6 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
     Ok(buf)
 }
 
-/// Deserialize a `NodeFile` from the archetype-aligned binary format.
-
 /// Helper to build a string table with null-terminated entries.
 struct StringTableBuilder {
     data: Vec<u8>,

@@ -423,17 +423,18 @@ fn run_once_in_dispatch_scope<T>(
     let mut operation = Some(operation);
     let mut result = None;
     let mut invocations = 0usize;
-    let mut callback = |world: &mut World| {
-        invocations = invocations
-            .checked_add(1)
-            .expect("script dispatch scope invocation count overflow");
-        let Some(operation) = operation.take() else {
-            return;
+    let accepted = {
+        let mut callback = |world: &mut World| {
+            invocations = invocations
+                .checked_add(1)
+                .expect("script dispatch scope invocation count overflow");
+            let Some(operation) = operation.take() else {
+                return;
+            };
+            result = Some(operation(world));
         };
-        result = Some(operation(world));
+        scope.run(world, &mut callback)
     };
-    let accepted = scope.run(world, &mut callback);
-    drop(callback);
     if invocations != 1 {
         if result.is_some() {
             panic!(

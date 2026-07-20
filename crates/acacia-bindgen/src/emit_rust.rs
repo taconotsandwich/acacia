@@ -169,7 +169,7 @@ pub fn emit_rust_managed_component_kinds(model: &ApiModel) -> String {
     out.push_str("        _ => None,\n");
     out.push_str("    }\n");
     out.push_str("}\n");
-    out.push_str("\n");
+    out.push('\n');
     out.push_str(
         "pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_core::Entity, category: u32) -> Option<u32> {\n",
     );

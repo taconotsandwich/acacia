@@ -121,20 +121,17 @@ fn visit_frustum<'a, T: Clone>(
 
 /// Collect references into an inline-backed SmallVec for the iterator-returning
 /// query APIs. Matches the pattern used by Phase 3's `within_radius`.
-pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
-    tree: &'a Octree<T>,
-    query: Aabb,
-) -> SmallVec<[&'a T; 8]> {
+pub(super) fn collect_aabb_smallvec<T: Clone>(tree: &Octree<T>, query: Aabb) -> SmallVec<[&T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_aabb(tree, query, &mut buf);
     SmallVec::from_vec(buf)
 }
 
-pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
-    tree: &'a Octree<T>,
+pub(super) fn collect_sphere_smallvec<T: Clone>(
+    tree: &Octree<T>,
     center: Vec3,
     radius: f32,
-) -> SmallVec<[&'a T; 8]> {
+) -> SmallVec<[&T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_sphere(tree, center, radius, &mut buf);
     SmallVec::from_vec(buf)

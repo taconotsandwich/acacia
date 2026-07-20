@@ -11,7 +11,7 @@ fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
         .any(|candidate| candidate.name == ty && candidate.kind == TypeKind::Enum)
     {
         return c_scalar_type(
-            &model
+            model
                 .types
                 .iter()
                 .find(|candidate| candidate.name == ty)

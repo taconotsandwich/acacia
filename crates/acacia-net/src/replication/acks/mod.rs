@@ -198,11 +198,9 @@ impl ConnectionAckState {
     pub(crate) fn mark_dirty(&mut self, key: (Entity, ComponentTypeId)) {
         if self.membership_initialized {
             self.oversized.remove(&key);
-            if self.pending.contains_key(&key) {
-                if self.baselines.contains_key(&key) {
-                    self.dirty_during_flight.insert(key);
-                    return;
-                }
+            if self.pending.contains_key(&key) && self.baselines.contains_key(&key) {
+                self.dirty_during_flight.insert(key);
+                return;
             }
             self.requeue_dirty([key]);
         }

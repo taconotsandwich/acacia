@@ -390,10 +390,7 @@ fn push_pascal_word(out: &mut String, word: &mut String) {
 }
 
 fn validate_csharp_namespace(namespace: &str) -> Result<(), AudioBusGenError> {
-    if namespace
-        .split('.')
-        .all(|segment| is_valid_csharp_identifier(segment))
-    {
+    if namespace.split('.').all(is_valid_csharp_identifier) {
         Ok(())
     } else {
         Err(AudioBusGenError::InvalidCsharpNamespace {

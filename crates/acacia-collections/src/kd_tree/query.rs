@@ -26,7 +26,7 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
     let node = &nodes[idx as usize];
     let d2 = (query - node.position).length_squared();
-    if best.map_or(true, |(_, b)| d2 < b) {
+    if best.is_none_or(|(_, b)| d2 < b) {
         *best = Some((idx, d2));
     }
 
@@ -41,7 +41,7 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     // Pruning: only descend into the far side if the splitting hyperplane
     // is closer than the current best distance. `diff * diff` is the squared
     // distance from the query to the plane along the split axis.
-    if best.map_or(true, |(_, b)| diff * diff < b) {
+    if best.is_none_or(|(_, b)| diff * diff < b) {
         nearest_recursive(nodes, far, query, best);
     }
 }

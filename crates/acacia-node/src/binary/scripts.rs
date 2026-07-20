@@ -66,11 +66,11 @@ fn write_u32_len(out: &mut Vec<u8>, len: usize, label: &str) -> Result<(), NodeE
     Ok(())
 }
 
+type ScriptPartitions = (toml::Table, Vec<(String, Vec<u8>)>);
+
 /// Split a scripts table into its managed (TOML) and native (TLV) partitions.
 #[cfg(feature = "scripting")]
-fn partition_scripts(
-    scripts: &toml::Table,
-) -> Result<(toml::Table, Vec<(String, Vec<u8>)>), NodeError> {
+fn partition_scripts(scripts: &toml::Table) -> Result<ScriptPartitions, NodeError> {
     let mut managed = toml::Table::new();
     let mut native = Vec::new();
     for (name, value) in scripts {
@@ -95,9 +95,7 @@ fn partition_scripts(
 /// rides as TOML. A build in this configuration authors no native scripts, so
 /// no native TLV entry is ever produced or expected.
 #[cfg(not(feature = "scripting"))]
-fn partition_scripts(
-    scripts: &toml::Table,
-) -> Result<(toml::Table, Vec<(String, Vec<u8>)>), NodeError> {
+fn partition_scripts(scripts: &toml::Table) -> Result<ScriptPartitions, NodeError> {
     Ok((scripts.clone(), Vec::new()))
 }
 

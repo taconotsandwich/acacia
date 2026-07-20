@@ -32,7 +32,7 @@ fn profile_packages(id: &str) -> Vec<String> {
     packages.retain(|package| {
         package != "*"
             && acacia_engine_packages::package_spec(package)
-                .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
+                .is_none_or(|spec| spec.domain != EnginePackageDomain::Editor)
     });
     if !packages.is_empty() {
         packages.push(acacia_engine_packages::host_platform_package_id().to_string());

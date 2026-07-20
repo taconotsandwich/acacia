@@ -112,7 +112,7 @@ impl PersistenceBackend for FilesystemBackend {
         }
 
         let mut keys = Vec::new();
-        visit_files(&self.root, &self.root, &mut keys, self)?;
+        visit_files(&self.root, &mut keys, self)?;
         keys.retain(|key| key.starts_with(prefix));
         keys.sort();
         Ok(keys)
@@ -120,7 +120,6 @@ impl PersistenceBackend for FilesystemBackend {
 }
 
 fn visit_files(
-    root: &Path,
     current: &Path,
     keys: &mut Vec<String>,
     backend: &FilesystemBackend,
@@ -130,7 +129,7 @@ fn visit_files(
         let path = entry.path();
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
-            visit_files(root, &path, keys, backend)?;
+            visit_files(&path, keys, backend)?;
         } else if file_type.is_file() {
             if let Some(key) = backend.relative_key(&path) {
                 keys.push(key);

@@ -214,8 +214,8 @@ fn defer_controls_during_active_dispatch(
     let call_work_items = deferred_control_work_items(&controls);
     let accepted_work_items =
         call_work_items.and_then(|work_items| queue.accepted_work_items.checked_add(work_items));
-    if accepted_calls.map_or(true, |count| count > MAX_DEFERRED_CONTROL_CALLS)
-        || accepted_work_items.map_or(true, |count| count > MAX_PHASE_ENTRIES)
+    if accepted_calls.is_none_or(|count| count > MAX_DEFERRED_CONTROL_CALLS)
+        || accepted_work_items.is_none_or(|count| count > MAX_PHASE_ENTRIES)
     {
         queue.failure = Some(format!(
             "managed lifecycle control queue exceeded its per-dispatch budget of {MAX_DEFERRED_CONTROL_CALLS} calls and {MAX_PHASE_ENTRIES} control work items"

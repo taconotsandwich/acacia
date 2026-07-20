@@ -61,19 +61,6 @@ fn encode_reference_table(table: &SerializedReferenceTable) -> Result<Vec<u8>, N
     Ok(data)
 }
 
-/// Serialize a node's `scripts` table to the v1 self-describing container.
-///
-/// Managed (C#) entries ride as one TOML sub-table (untouched); native (Rust)
-/// entries ride as `(name, TLV bytes)` pairs, so the packed file carries no TOML
-/// text for a native script's fields. The layout is:
-///
-/// ```text
-/// [u8 container_version = 1]
-/// [u32 managed_toml_len][managed_toml_bytes]
-/// [u32 native_count]
-/// native* := [u32 name_len][name_utf8][u32 tlv_len][tlv_bytes]
-/// ```
-
 fn decode_reference_table(data: &[u8]) -> Result<SerializedReferenceTable, NodeError> {
     let mut cursor = ReferenceCursor::new(data);
     let count = cursor.read_u32()?;
