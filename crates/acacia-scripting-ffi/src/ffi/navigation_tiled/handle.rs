@@ -12,7 +12,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 /// `tile_size` is not strictly positive.
 #[no_mangle]
 pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) -> u64 {
-    if !(tile_size > 0.0) {
+    if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         set_last_error("tile_size must be > 0");
         return 0;
     }

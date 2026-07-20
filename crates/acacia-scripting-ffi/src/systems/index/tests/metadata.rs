@@ -74,8 +74,10 @@ fn metadata_revision_reorders_without_rebuilding() {
     let entity_b = Entity::new(2, 1);
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
     index.upsert(
-        entity_b,
-        type_b,
+        DispatchIndexKey {
+            entity: entity_b,
+            script_type_id: type_b,
+        },
         20,
         20,
         &slot(entity_b, 20, CallbackMask::ALL),
@@ -83,8 +85,10 @@ fn metadata_revision_reorders_without_rebuilding() {
         true,
     );
     index.upsert(
-        entity_a,
-        type_a,
+        DispatchIndexKey {
+            entity: entity_a,
+            script_type_id: type_a,
+        },
         10,
         10,
         &slot(entity_a, 10, CallbackMask::ALL),
@@ -102,8 +106,10 @@ fn metadata_revision_reorders_without_rebuilding() {
 
     map.set_execution_order(type_b, -10);
     index.upsert(
-        entity_a,
-        type_a,
+        DispatchIndexKey {
+            entity: entity_a,
+            script_type_id: type_a,
+        },
         10,
         10,
         &slot(entity_a, 10, CallbackMask::ALL),

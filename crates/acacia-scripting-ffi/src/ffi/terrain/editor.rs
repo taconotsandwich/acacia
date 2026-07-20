@@ -128,8 +128,7 @@ pub extern "C" fn acacia_terrain_editor_smooth(
         || !brush_radius.is_finite()
         || brush_radius <= 0.0
         || !strength.is_finite()
-        || strength < 0.0
-        || strength > 1.0
+        || !(0.0..=1.0).contains(&strength)
         || !falloff.is_finite()
         || falloff < 0.0
     {
@@ -217,8 +216,7 @@ pub extern "C" fn acacia_terrain_editor_paint(
         || !brush_radius.is_finite()
         || brush_radius <= 0.0
         || !strength.is_finite()
-        || strength < 0.0
-        || strength > 1.0
+        || !(0.0..=1.0).contains(&strength)
         || !falloff.is_finite()
         || falloff < 0.0
     {

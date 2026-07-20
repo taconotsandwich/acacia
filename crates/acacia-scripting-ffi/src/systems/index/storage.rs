@@ -91,20 +91,12 @@ impl ScriptDispatchIndex {
     fn insert_with_metadata(
         &mut self,
         key: DispatchIndexKey,
-        script_type_id: ScriptTypeId,
         attachment_identity: u64,
-        insertion_sequence: u64,
         slot: &ScriptSlot,
-        execution_order: i32,
-        registration_index: u32,
+        sort_key: DispatchSortKey,
         active_in_hierarchy: bool,
     ) {
         let existing_position = self.positions.get(&key).copied();
-        let sort_key = DispatchSortKey {
-            execution_order,
-            registration_index,
-            sequence: insertion_sequence,
-        };
         let replacement = DispatchEntry {
             sort_key,
             script: IndexedScript {
@@ -115,7 +107,7 @@ impl ScriptDispatchIndex {
                 callback_mask: slot.callback_mask,
                 enabled: slot.enabled,
                 started: slot.started,
-                script_type_id: script_type_id.0,
+                script_type_id: key.script_type_id.0,
                 active_in_hierarchy,
                 phase_active_in_hierarchy: active_in_hierarchy,
             },
@@ -135,8 +127,7 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn upsert(
         &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
+        key: DispatchIndexKey,
         attachment_identity: u64,
         insertion_sequence: u64,
         slot: &ScriptSlot,
@@ -144,26 +135,21 @@ impl ScriptDispatchIndex {
         active_in_hierarchy: bool,
     ) {
         if slot.gc_handle == 0 {
-            self.remove(DispatchIndexKey {
-                entity,
-                script_type_id,
-            });
+            self.remove(key);
             return;
         }
         let registration_index = type_map
-            .dispatch_registration_index(script_type_id)
+            .dispatch_registration_index(key.script_type_id)
             .unwrap_or(type_map.len() as u32);
         self.insert_with_metadata(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
-            },
-            script_type_id,
+            key,
             attachment_identity,
-            insertion_sequence,
             slot,
-            type_map.execution_order(script_type_id),
-            registration_index,
+            DispatchSortKey {
+                execution_order: type_map.execution_order(key.script_type_id),
+                registration_index,
+                sequence: insertion_sequence,
+            },
             active_in_hierarchy,
         );
     }

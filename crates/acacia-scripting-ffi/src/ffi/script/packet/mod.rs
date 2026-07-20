@@ -36,7 +36,7 @@ use self::transaction::PreparedTransactionRegistry;
 #[no_mangle]
 pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     let capacity = packet_len as usize;
-    if packet_ptr.is_null() || capacity < PACKET_HEADER_BYTES || capacity > MAX_PACKET_BYTES {
+    if packet_ptr.is_null() || !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {
         return PacketStatus::InvalidPacket.into();
     }
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, capacity) };

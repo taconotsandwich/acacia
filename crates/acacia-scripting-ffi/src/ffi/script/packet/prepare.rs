@@ -30,8 +30,8 @@ use super::owner::{
     entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
 };
 use super::transaction::{
-    digest_to_wire, require_active_serial, staged_bytes, PreparedEntry, PreparedSource,
-    PreparedTransactionRegistry, TransactionLock,
+    digest_to_wire, require_active_serial, staged_bytes, PreparedEntry, PreparedScriptSource,
+    PreparedSource, PreparedTransactionRegistry, TransactionLock,
 };
 
 const _: () = assert!(PrepareReceipt::SIZE <= PrepareSourceRecord::SIZE);

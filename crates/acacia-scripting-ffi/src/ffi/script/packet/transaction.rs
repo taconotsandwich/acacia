@@ -22,18 +22,18 @@ pub(super) enum TransactionLock {
     },
 }
 
+pub(super) struct PreparedScriptSource {
+    pub(super) identity: ScriptOwnerIdentity,
+    pub(super) attachment_identity: u64,
+    pub(super) topology_revision: u64,
+    pub(super) previous_payload: ReferencePayload,
+    pub(super) staged_dynamic: Option<DynamicScriptFields>,
+    pub(super) revisions: PreparedOwnerRevisionCommit,
+}
+
 pub(super) enum PreparedSource {
-    Script {
-        identity: ScriptOwnerIdentity,
-        attachment_identity: u64,
-        topology_revision: u64,
-        previous_payload: ReferencePayload,
-        staged_dynamic: Option<DynamicScriptFields>,
-        revisions: PreparedOwnerRevisionCommit,
-    },
-    Reference {
-        reference_id: ReferenceId,
-    },
+    Script(Box<PreparedScriptSource>),
+    Reference { reference_id: ReferenceId },
 }
 
 pub(super) struct PreparedEntry {

@@ -39,11 +39,11 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
                     return count;
                 }
                 let to_write = count.min(cap);
-                for i in 0..to_write {
+                for (i, vertex) in shape.iter().take(to_write).enumerate() {
                     unsafe {
                         *buf.add(i) = FfiVec2 {
-                            x: shape[i].x,
-                            y: shape[i].y,
+                            x: vertex.x,
+                            y: vertex.y,
                         };
                     }
                 }
@@ -60,11 +60,11 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
             return count;
         }
         let to_write = count.min(cap);
-        for i in 0..to_write {
+        for (i, vertex) in verts.iter().take(to_write).enumerate() {
             unsafe {
                 *buf.add(i) = FfiVec2 {
-                    x: verts[i].x,
-                    y: verts[i].y,
+                    x: vertex.x,
+                    y: vertex.y,
                 };
             }
         }

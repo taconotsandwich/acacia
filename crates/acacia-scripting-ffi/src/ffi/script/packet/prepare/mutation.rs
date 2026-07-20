@@ -300,6 +300,9 @@ fn script_dynamic_versions(
         .collect()
 }
 
+type DynamicFieldCommit = (u32, u64, bool);
+type StagedScriptDynamic = (Option<DynamicScriptFields>, Vec<DynamicFieldCommit>);
+
 fn stage_script_dynamic(
     world: &World,
     entity: acacia_core::Entity,
@@ -307,7 +310,7 @@ fn stage_script_dynamic(
     field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
     previous: &ReferencePayload,
     next: &ReferencePayload,
-) -> PacketResult<(Option<DynamicScriptFields>, Vec<(u32, u64, bool)>)> {
+) -> PacketResult<StagedScriptDynamic> {
     let writes = blob
         .dynamic_fields
         .iter()

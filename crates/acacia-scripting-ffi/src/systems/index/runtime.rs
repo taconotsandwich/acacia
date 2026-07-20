@@ -140,8 +140,10 @@ pub(crate) fn index_attached_script(
             return;
         }
         index.upsert(
-            entity,
-            script_type_id,
+            DispatchIndexKey {
+                entity,
+                script_type_id,
+            },
             attachment_identity,
             insertion_sequence,
             &slot,

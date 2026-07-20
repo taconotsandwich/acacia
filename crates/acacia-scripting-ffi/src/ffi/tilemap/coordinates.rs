@@ -34,7 +34,7 @@ fn map_frame(
         .get_resource::<PixelsPerUnit>()
         .map(|p| p.0)
         .unwrap_or(DEFAULT_PIXELS_PER_UNIT);
-    if !(ppu > 0.0) {
+    if ppu.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         set_last_error("PixelsPerUnit must be positive");
         return Err(StatusCode::InternalError);
     }

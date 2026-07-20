@@ -19,12 +19,12 @@ fn streaming_runtime() -> &'static tokio::runtime::Runtime {
     RUNTIME.get_or_init(|| {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            return tokio::runtime::Builder::new_multi_thread()
+            tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
                 .enable_all()
                 .thread_name("acacia-tile-stream")
                 .build()
-                .expect("failed to build tokio runtime for tile streaming");
+                .expect("failed to build tokio runtime for tile streaming")
         }
         #[cfg(target_arch = "wasm32")]
         {

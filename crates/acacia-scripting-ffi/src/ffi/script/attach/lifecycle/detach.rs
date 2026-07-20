@@ -249,7 +249,7 @@ fn finish_immediate_detach(world: &mut World, plan: &DetachPlan) -> StatusCode {
         set_last_error("managed script detach lifecycle dispatch was rejected");
         return StatusCode::InternalError;
     }
-    let cleanup = catch_unwind(AssertUnwindSafe(|| cleanup_detached_storage(world, &plan)));
+    let cleanup = catch_unwind(AssertUnwindSafe(|| cleanup_detached_storage(world, plan)));
     if let Err(payload) = teardown {
         crate::lifecycle_graph::abort_lifecycle_dispatch(world);
         resume_unwind(payload);

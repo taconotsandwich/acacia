@@ -80,7 +80,17 @@ fn enable_remove_and_entity_lookup_are_incremental() {
         .unwrap();
     world.insert_resource(store);
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-    index.upsert(entity, script_type, 30, 30, &script_slot, &map, true);
+    index.upsert(
+        DispatchIndexKey {
+            entity,
+            script_type_id: script_type,
+        },
+        30,
+        30,
+        &script_slot,
+        &map,
+        true,
+    );
 
     assert_eq!(
         index.handles_for_entity(&world, world.resource::<ManagedScriptStore>(), entity, true),
@@ -143,8 +153,10 @@ fn phase_indexes_skip_unrelated_started_scripts() {
         (idle_type, 13, CallbackMask(0)),
     ] {
         index.upsert(
-            entity,
-            script_type_id,
+            DispatchIndexKey {
+                entity,
+                script_type_id,
+            },
             handle,
             handle,
             &slot(entity, handle, mask),
@@ -191,7 +203,7 @@ fn started_start_only_script_leaves_update_phase_index() {
         script_type_id: script_type,
     };
     let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-    index.upsert(entity, script_type, 14, 14, &script_slot, &map, true);
+    index.upsert(key, 14, 14, &script_slot, &map, true);
     index.prepare_dispatch();
 
     assert_eq!(index.update_phase().count(), 1);

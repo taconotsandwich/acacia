@@ -4,6 +4,9 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiEntity;
 use acacia_terrain::{raycast_terrain, Terrain, TileSampleData};
 
+type TerrainRaycastHit = (glam::Vec3, glam::Vec3, f32);
+type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
+
 /// Cast a ray against the terrain. On hit, writes the world-space
 /// hit position into `out_hit_*`, the surface normal into
 /// `out_normal_*`, and the ray distance into `out_distance`. Returns
@@ -39,7 +42,7 @@ pub unsafe extern "C" fn acacia_terrain_raycast(
     out_normal_z: *mut f32,
     out_distance: *mut f32,
 ) -> i32 {
-    let result: Option<Result<Option<(glam::Vec3, glam::Vec3, f32)>, i32>> = with_world(|world| {
+    let result: TerrainRaycastResult = with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             return Err(-1);

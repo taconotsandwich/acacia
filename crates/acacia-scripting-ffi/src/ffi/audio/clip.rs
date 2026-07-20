@@ -90,10 +90,10 @@ fn resolve_decode_on_play_streaming_audio_clip(
 
     match codec {
         AudioCodec::Wav => {
-            decode_streaming_audio_decoder(acacia_audio::stream::wav::WavDecoder::new(&bytes), path)
+            decode_streaming_audio_decoder(acacia_audio::stream::wav::WavDecoder::new(bytes), path)
         }
         AudioCodec::Vorbis => decode_streaming_audio_decoder(
-            acacia_audio::stream::vorbis::VorbisDecoder::new(&bytes),
+            acacia_audio::stream::vorbis::VorbisDecoder::new(bytes),
             path,
         ),
     }

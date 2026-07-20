@@ -34,8 +34,10 @@ pub extern "C" fn acacia_nav_builder_bake_tiled(
         return 0;
     };
 
-    let mut agent = AgentType::default();
-    agent.id = agent_type_id;
+    let agent = AgentType {
+        id: agent_type_id,
+        ..AgentType::default()
+    };
     let bake_settings: NavMeshBakeSettings = settings.into();
     let output: TiledBakeOutput = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
         Ok(o) => o,

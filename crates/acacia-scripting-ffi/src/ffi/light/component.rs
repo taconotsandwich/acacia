@@ -38,7 +38,7 @@ fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
 }
 
 fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
-    if !value.is_finite() || value < 0.0 || value > std::f32::consts::PI {
+    if !value.is_finite() || !(0.0..=std::f32::consts::PI).contains(&value) {
         return invalid_light(&format!(
             "{name} must be finite and between 0 and PI radians"
         ));

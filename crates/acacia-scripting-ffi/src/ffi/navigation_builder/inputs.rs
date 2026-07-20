@@ -110,7 +110,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
     if handle == 0 {
         return false;
     }
-    if !(height.is_finite() && height > 0.0) || !(radius.is_finite() && radius > 0.0) {
+    if !height.is_finite() || height <= 0.0 || !radius.is_finite() || radius <= 0.0 {
         set_last_error("add_obstacle_capsule requires positive finite height and radius");
         return false;
     }

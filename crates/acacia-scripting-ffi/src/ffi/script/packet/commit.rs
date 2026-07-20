@@ -18,7 +18,7 @@ use super::fetch::{copy_fixed, script_payload};
 use super::owner::{entity_from_bits, ScriptPacketRevisionStore};
 use super::transaction::{
     digest_from_wire, map_transaction_error, require_active_serial, require_entry_serial,
-    PreparedEntry, PreparedSource, PreparedTransactionRegistry,
+    PreparedEntry, PreparedScriptSource, PreparedSource, PreparedTransactionRegistry,
 };
 
 const _: () = assert!(CommitReceipt::SIZE <= CommitBody::SIZE);
@@ -117,7 +117,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             (TableCommit::Existing(table), payload)
         };
         let (owner_revision, fixed_revision) = match &entry.source {
-            PreparedSource::Script { .. } => (
+            PreparedSource::Script(_) => (
                 entry.predicted_owner_revision,
                 entry.predicted_fixed_revision,
             ),
@@ -155,9 +155,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             TableCommit::None => (1, 0),
         };
         let source_changed = match &entry.source {
-            PreparedSource::Script {
-                previous_payload, ..
-            } => previous_payload != &source_payload,
+            PreparedSource::Script(script) => script.previous_payload != source_payload,
             PreparedSource::Reference { .. } => false,
         };
         let table_changed = match &table_commit {
@@ -239,13 +237,13 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         mutation_field_ids,
         ..
     } = entry;
-    if let PreparedSource::Script {
-        identity,
-        staged_dynamic,
-        revisions,
-        ..
-    } = source
-    {
+    if let PreparedSource::Script(script) = source {
+        let PreparedScriptSource {
+            identity,
+            staged_dynamic,
+            revisions,
+            ..
+        } = *script;
         world
             .resource_mut::<ScriptPacketRevisionStore>()
             .apply_prepared(revisions);
@@ -362,13 +360,14 @@ fn preflight_live(world: &mut World, entry: &PreparedEntry) -> PacketResult<()> 
         }
     }
     match &entry.source {
-        PreparedSource::Script {
-            identity,
-            attachment_identity,
-            topology_revision,
-            previous_payload,
-            ..
-        } => {
+        PreparedSource::Script(script) => {
+            let PreparedScriptSource {
+                identity,
+                attachment_identity,
+                topology_revision,
+                previous_payload,
+                ..
+            } = script.as_ref();
             let fixed_length = {
                 let types = world.resource::<ScriptTypeMap>();
                 let info = types
@@ -429,14 +428,14 @@ fn preflight_targets(world: &mut World, entry: &PreparedEntry) -> PacketResult<C
                 .ok_or_else(|| revision_conflict("reference table vanished before COMMIT"))?,
         )
     };
-    if let PreparedSource::Script {
-        identity,
-        attachment_identity,
-        topology_revision,
-        staged_dynamic,
-        ..
-    } = &entry.source
-    {
+    if let PreparedSource::Script(script) = &entry.source {
+        let PreparedScriptSource {
+            identity,
+            attachment_identity,
+            topology_revision,
+            staged_dynamic,
+            ..
+        } = script.as_ref();
         let store = world.resource::<ManagedScriptStore>();
         let attached = store.topology_revision() == *topology_revision
             && store

@@ -180,14 +180,14 @@ fn prepare_script(
         lock,
         staged_bytes: staged_bytes(&transaction)?,
         transaction,
-        source: PreparedSource::Script {
+        source: PreparedSource::Script(Box::new(PreparedScriptSource {
             identity,
             attachment_identity,
             topology_revision,
             previous_payload,
             staged_dynamic,
             revisions: revision_commit,
-        },
+        })),
         expected_owner_revision: request.expected_owner_revision,
         expected_graph_revision: request.expected_graph_revision,
         predicted_owner_revision: predicted.owner_revision,
@@ -197,4 +197,3 @@ fn prepare_script(
         mutation_field_ids,
     })
 }
-

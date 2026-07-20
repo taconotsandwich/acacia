@@ -36,9 +36,7 @@ fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
 }
 
 pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
-    requested_catalog_type_names(requested_type)
-        .iter()
-        .any(|name| *name == catalog_type)
+    requested_catalog_type_names(requested_type).contains(&catalog_type)
 }
 
 /// Get the catalog type name for an asset ID.
