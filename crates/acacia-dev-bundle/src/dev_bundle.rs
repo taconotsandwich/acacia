@@ -69,7 +69,13 @@ pub struct BuildBundleOutput {
 
 #[derive(Debug)]
 struct BundleStageLock {
-    _file: fs::File,
+    file: fs::File,
+}
+
+impl Drop for BundleStageLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 impl BundleStageLock {
@@ -116,7 +122,7 @@ impl BundleStageLock {
                 lock_path.display()
             )
         })?;
-        Ok(Self { _file: file })
+        Ok(Self { file })
     }
 }
 

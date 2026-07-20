@@ -81,7 +81,13 @@ pub(super) struct SlotLocations {
 
 #[derive(Debug)]
 pub(super) struct NamedBundleLock {
-    _file: fs::File,
+    file: fs::File,
+}
+
+impl Drop for NamedBundleLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 impl NamedBundleLock {
@@ -133,7 +139,7 @@ impl NamedBundleLock {
                 layout.lock_path.display()
             )
         })?;
-        Ok(Self { _file: file })
+        Ok(Self { file })
     }
 }
 
@@ -154,10 +160,15 @@ mod tests {
     fn resolves_named_slot_layout() {
         let temp = tempfile::tempdir().unwrap();
         let prefix = temp.path().join("prefix");
+        let expected_prefix = fs::canonicalize(temp.path()).unwrap().join("prefix");
         let layout = BundleLayout::resolve(Some(&prefix), None).unwrap();
         let slot = layout.slot(&BundleId::parse("nightly").unwrap());
 
-        assert_eq!(layout.bundles_root, prefix.join("share/acacia/dev-bundles"));
+        assert_eq!(layout.prefix, expected_prefix);
+        assert_eq!(
+            layout.bundles_root,
+            expected_prefix.join("share/acacia/dev-bundles")
+        );
         assert_eq!(layout.active_path, layout.bundles_root.join("active.json"));
         assert_eq!(slot.slot_dir, layout.bundles_root.join("nightly"));
         assert_eq!(slot.payload_dir, slot.slot_dir.join("payload"));
