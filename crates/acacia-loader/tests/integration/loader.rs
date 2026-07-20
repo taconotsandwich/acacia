@@ -377,7 +377,7 @@ fn toml_and_binary_catalog_agree() {
             compressed_size: 1024,
             uncompressed_size: 2048,
             dependencies: vec![id2],
-            keys: vec!["meshes/hero.mesh".to_string()],
+            keys: vec!["project://assets/meshes/hero.mesh".to_string()],
             labels: vec!["level_1".to_string(), "shared".to_string()],
         },
         CatalogEntry {
@@ -388,7 +388,7 @@ fn toml_and_binary_catalog_agree() {
             compressed_size: 512,
             uncompressed_size: 512,
             dependencies: vec![],
-            keys: vec!["textures/hero.png".to_string()],
+            keys: vec!["project://assets/textures/hero.png".to_string()],
             labels: vec!["level_1".to_string(), "level_2".to_string()],
         },
         CatalogEntry {
@@ -399,7 +399,7 @@ fn toml_and_binary_catalog_agree() {
             compressed_size: 256,
             uncompressed_size: 256,
             dependencies: vec![],
-            keys: vec!["shaders/basic.wgsl".to_string()],
+            keys: vec!["project://assets/shaders/basic.wgsl".to_string()],
             labels: vec!["shared".to_string()],
         },
     ];
@@ -425,7 +425,7 @@ fn toml_and_binary_catalog_agree() {
 
     // Build TomlCatalog from the same data by constructing TOML manually
     let toml_str = {
-        let mut s = String::new();
+        let mut s = String::from("schema = 1\n\n");
         for g in &groups {
             let comp = match g.compression {
                 Compression::None => "none",
@@ -491,9 +491,9 @@ fn toml_and_binary_catalog_agree() {
 
     // Verify resolve_key returns the same results
     for key in &[
-        "meshes/hero.mesh",
-        "textures/hero.png",
-        "shaders/basic.wgsl",
+        "project://assets/meshes/hero.mesh",
+        "project://assets/textures/hero.png",
+        "project://assets/shaders/basic.wgsl",
     ] {
         let b = binary.resolve_key(key).expect("binary: key not found");
         let t = toml_catalog.resolve_key(key).expect("toml: key not found");

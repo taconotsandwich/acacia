@@ -71,6 +71,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
+keys = ["project://assets/missing.txt"]
 "#,
     );
 
@@ -115,6 +116,7 @@ content_group = 1
 offset = 0
 compressed_size = 4
 uncompressed_size = 4
+keys = ["project://assets/coalesced.txt"]
 "#,
     );
 
@@ -151,6 +153,7 @@ content_group = 1
 offset = 0
 compressed_size = 2
 uncompressed_size = 2
+keys = ["project://assets/events.txt"]
 "#,
     );
 
@@ -201,6 +204,7 @@ content_group = 1
 offset = 0
 compressed_size = 1
 uncompressed_size = 1
+keys = ["project://assets/a.txt"]
 
 [[entries]]
 asset_id = "{id2}"
@@ -209,6 +213,7 @@ content_group = 1
 offset = 1
 compressed_size = 1
 uncompressed_size = 1
+keys = ["project://assets/b.txt"]
 "#,
     );
 
@@ -370,4 +375,3 @@ keys = ["project://assets/ui/crosshair.png"]
         assert!(server.load_key::<TextAsset>(query).is_err());
     }
 }
-

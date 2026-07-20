@@ -268,7 +268,10 @@ keys = ["project://assets/textures/hero.png"]
     let mut server = AssetServer::new();
     server.add_catalog(catalog);
 
-    assert_eq!(server.id_to_path(id), Some("textures/hero.png".to_string()));
+    assert_eq!(
+        server.id_to_path(id),
+        Some("project://assets/textures/hero.png".to_string())
+    );
 }
 
 #[test]
@@ -348,4 +351,3 @@ keys = ["project://assets/child.txt"]
     assert_eq!(server.dependencies_of(parent_id), vec![child_id]);
     assert_eq!(server.dependents_of(child_id), vec![parent_id]);
 }
-

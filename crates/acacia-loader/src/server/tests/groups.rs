@@ -69,7 +69,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{id}"
-type_name = ""
+type_name = "UnknownAsset"
 content_group = 1
 offset = 0
 compressed_size = 5
@@ -111,7 +111,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{id}"
-type_name = ""
+type_name = "UnknownAsset"
 content_group = 1
 offset = 0
 compressed_size = 5
@@ -328,7 +328,7 @@ keys = ["project://assets/asset.other"]
 
     server.add_catalog(override_catalog);
     let err = server
-        .load_by_key_untyped("asset.other")
+        .load_by_key_untyped("project://assets/asset.other")
         .expect_err("stale existing handle should not satisfy new catalog type");
 
     assert!(matches!(
@@ -550,4 +550,3 @@ fn preload_empty_label_no_panic() {
     assert_eq!(group.total_count(), 0);
     assert!(group.is_complete());
 }
-
