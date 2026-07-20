@@ -41,14 +41,16 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             Err(error) => {
                 return rollback(
                     error,
-                    &trash,
-                    &slot,
-                    &receipt,
-                    layout,
-                    None,
-                    Some(transition),
-                    None,
-                    &token,
+                    UninstallRollback {
+                        trash: &trash,
+                        slot: &slot,
+                        receipt: &receipt,
+                        layout,
+                        transaction_states: None,
+                        transition: Some(transition),
+                        restore_active: None,
+                        token: &token,
+                    },
                 );
             }
         }
@@ -64,14 +66,16 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
         }) {
             return rollback(
                 error,
-                &trash,
-                &slot,
-                &receipt,
-                layout,
-                transaction_states.as_deref(),
-                transition.as_ref(),
-                None,
-                &token,
+                UninstallRollback {
+                    trash: &trash,
+                    slot: &slot,
+                    receipt: &receipt,
+                    layout,
+                    transaction_states: transaction_states.as_deref(),
+                    transition: transition.as_ref(),
+                    restore_active: None,
+                    token: &token,
+                },
             );
         }
     }
@@ -83,14 +87,16 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
     }) {
         return rollback(
             error,
-            &trash,
-            &slot,
-            &receipt,
-            layout,
-            transaction_states.as_deref(),
-            transition.as_ref(),
-            was_active.then_some(id),
-            &token,
+            UninstallRollback {
+                trash: &trash,
+                slot: &slot,
+                receipt: &receipt,
+                layout,
+                transaction_states: transaction_states.as_deref(),
+                transition: transition.as_ref(),
+                restore_active: was_active.then_some(id),
+                token: &token,
+            },
         );
     }
     if let Err(error) = remove_owned_directory(&trash, &receipt.token) {
@@ -109,17 +115,28 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
     Ok(was_active)
 }
 
-fn rollback(
-    error: String,
-    trash: &Path,
-    slot: &SlotLocations,
-    receipt: &BundleReceipt,
-    layout: &BundleLayout,
-    transaction_states: Option<&[LinkState]>,
-    transition: Option<&CommandTransition>,
-    restore_active: Option<&BundleId>,
-    token: &str,
-) -> Result<bool, String> {
+struct UninstallRollback<'a> {
+    trash: &'a Path,
+    slot: &'a SlotLocations,
+    receipt: &'a BundleReceipt,
+    layout: &'a BundleLayout,
+    transaction_states: Option<&'a [LinkState]>,
+    transition: Option<&'a CommandTransition>,
+    restore_active: Option<&'a BundleId>,
+    token: &'a str,
+}
+
+fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, String> {
+    let UninstallRollback {
+        trash,
+        slot,
+        receipt,
+        layout,
+        transaction_states,
+        transition,
+        restore_active,
+        token,
+    } = rollback;
     let mut errors = Vec::new();
     let payload_ready = match fs::rename(trash, &slot.payload_dir) {
         Ok(()) => match validate_owned_payload(&slot.payload_dir, &receipt.token) {

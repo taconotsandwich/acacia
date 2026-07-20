@@ -196,7 +196,7 @@ pub struct LauncherStore {
 }
 
 impl LauncherStore {
-    pub fn default() -> Result<Self, LauncherError> {
+    pub fn discover() -> Result<Self, LauncherError> {
         Ok(Self {
             paths: AcaciaPaths::discover()?,
         })

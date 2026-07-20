@@ -38,7 +38,9 @@ pub use plan::BuildSelectorSource;
 pub use platform::host_target_platform;
 use platform::HostPlatform;
 use process::{require_tool_in_path, run_status};
-use stage::{stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
+use stage::{
+    stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
+};
 
 /// What a staging pass produced, so the optional packaging pass knows whether to
 /// build a signed DMG (a macOS `.app`) or a `.tar.gz` (any directory tree).
@@ -224,32 +226,23 @@ fn build_bundle_with_options(
     let staged = if headed {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+        let stage = AcaciaBundleStage {
+            root: &root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            cli_bin: &cli_bin,
+            dotnet_config,
+            manifest_path: &plan.manifest_path,
+            artifacts: &plan.artifacts,
+        };
         match target {
             DesktopTargetPlatform::MacOs => {
-                stage_macos_acacia_bundle(
-                    &root,
-                    &app_dir,
-                    &launcher_bin,
-                    &editor_bin,
-                    &cli_bin,
-                    dotnet_config,
-                    &plan.manifest_path,
-                    &plan.artifacts,
-                )?;
+                stage_macos_acacia_bundle(&app_dir, stage)?;
                 StagedBundle::MacosApp(app_dir)
             }
             target if target.is_linux() => {
                 let bundle_dir = target_bundle_dir(&root, target);
-                stage_linux_acacia_bundle(
-                    &root,
-                    &bundle_dir,
-                    &launcher_bin,
-                    &editor_bin,
-                    &cli_bin,
-                    dotnet_config,
-                    &plan.manifest_path,
-                    &plan.artifacts,
-                )?;
+                stage_linux_acacia_bundle(&bundle_dir, stage)?;
                 StagedBundle::Tree(bundle_dir)
             }
             _ => unreachable!("target was validated before staging"),

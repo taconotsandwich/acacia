@@ -389,7 +389,7 @@ mod tests {
     fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         use std::process::Command;
 
-        use super::super::stage::stage_macos_acacia_bundle;
+        use super::super::stage::{stage_macos_acacia_bundle, AcaciaBundleStage};
 
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
@@ -404,14 +404,16 @@ mod tests {
         std::fs::write(&manifest_path, b"{}").unwrap();
         let app_dir = root.join("target/dev-app/acacia.app");
         stage_macos_acacia_bundle(
-            root,
             &app_dir,
-            &launcher_bin,
-            &editor_bin,
-            &cli_bin,
-            "Debug",
-            &manifest_path,
-            &[],
+            AcaciaBundleStage {
+                root,
+                launcher_bin: &launcher_bin,
+                editor_bin: &editor_bin,
+                cli_bin: &cli_bin,
+                dotnet_config: "Debug",
+                manifest_path: &manifest_path,
+                artifacts: &[],
+            },
         )
         .unwrap();
         // The staged entry is a symlink, the invariant the packaging step must

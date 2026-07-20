@@ -29,16 +29,30 @@ fn stage_sample_templates(root: &Path, resources_dir: &Path) -> Result<(), Strin
     copy_dir_contents(&source, &dest)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct AcaciaBundleStage<'a> {
+    pub(super) root: &'a Path,
+    pub(super) launcher_bin: &'a Path,
+    pub(super) editor_bin: &'a Path,
+    pub(super) cli_bin: &'a Path,
+    pub(super) dotnet_config: &'a str,
+    pub(super) manifest_path: &'a Path,
+    pub(super) artifacts: &'a [BundleArtifact],
+}
+
 pub(super) fn stage_macos_acacia_bundle(
-    root: &Path,
     app_dir: &Path,
-    launcher_bin: &Path,
-    editor_bin: &Path,
-    cli_bin: &Path,
-    dotnet_config: &str,
-    manifest_path: &Path,
-    artifacts: &[BundleArtifact],
+    stage: AcaciaBundleStage<'_>,
 ) -> Result<(), String> {
+    let AcaciaBundleStage {
+        root,
+        launcher_bin,
+        editor_bin,
+        cli_bin,
+        dotnet_config,
+        manifest_path,
+        artifacts,
+    } = stage;
     if !launcher_bin.is_file() {
         return Err(format!(
             "missing launcher binary: {}",
@@ -88,15 +102,18 @@ pub(super) fn stage_macos_acacia_bundle(
 }
 
 pub(super) fn stage_linux_acacia_bundle(
-    root: &Path,
     bundle_dir: &Path,
-    launcher_bin: &Path,
-    editor_bin: &Path,
-    cli_bin: &Path,
-    dotnet_config: &str,
-    manifest_path: &Path,
-    artifacts: &[BundleArtifact],
+    stage: AcaciaBundleStage<'_>,
 ) -> Result<(), String> {
+    let AcaciaBundleStage {
+        root,
+        launcher_bin,
+        editor_bin,
+        cli_bin,
+        dotnet_config,
+        manifest_path,
+        artifacts,
+    } = stage;
     if !launcher_bin.is_file() {
         return Err(format!(
             "missing launcher binary: {}",

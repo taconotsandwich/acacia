@@ -86,16 +86,14 @@ pub(super) fn install_bundle_slot(
             return Err(error);
         }
     }
-    if let Err(error) = activate_staged(
+    activate_staged(
         &staged,
         &receipt,
         old.as_ref(),
         backup.as_deref(),
         slot,
         transition.as_ref(),
-    ) {
-        return Err(error);
-    }
+    )?;
     if let (Some(backup), Some(old)) = (backup, old.as_ref()) {
         if let Err(err) = remove_owned_directory(&backup, &old.token) {
             eprintln!(

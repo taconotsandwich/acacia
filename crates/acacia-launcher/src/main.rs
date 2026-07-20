@@ -44,7 +44,7 @@ create a project here to open it in the editor.
         return Ok(());
     }
 
-    let store = LauncherStore::default()?;
+    let store = LauncherStore::discover()?;
     let config = store.load_config()?;
     let editor_manifest = current_editor_package_manifest().unwrap_or(None);
     let state = Rc::new(RefCell::new(LauncherUiState {

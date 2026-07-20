@@ -277,14 +277,16 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     .unwrap();
 
     stage_macos_acacia_bundle(
-        root,
         &app_dir,
-        &launcher_bin,
-        &editor_bin,
-        &cli_bin,
-        "Debug",
-        &manifest_path,
-        &[],
+        AcaciaBundleStage {
+            root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            cli_bin: &cli_bin,
+            dotnet_config: "Debug",
+            manifest_path: &manifest_path,
+            artifacts: &[],
+        },
     )
     .unwrap();
 
@@ -373,14 +375,16 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     std::fs::write(stale_bin.join("acacia-editor"), b"OLD-DISPATCHER").unwrap();
 
     stage_linux_acacia_bundle(
-        root,
         &bundle_dir,
-        &launcher_bin,
-        &editor_bin,
-        &cli_bin,
-        "Debug",
-        &manifest_path,
-        &[],
+        AcaciaBundleStage {
+            root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            cli_bin: &cli_bin,
+            dotnet_config: "Debug",
+            manifest_path: &manifest_path,
+            artifacts: &[],
+        },
     )
     .unwrap();
 
@@ -461,14 +465,16 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     let app_dir = root.join("target/dev-app/acacia.app");
 
     stage_macos_acacia_bundle(
-        root,
         &app_dir,
-        &launcher_bin,
-        &editor_bin,
-        &cli_bin,
-        "Debug",
-        &manifest_path,
-        &[],
+        AcaciaBundleStage {
+            root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            cli_bin: &cli_bin,
+            dotnet_config: "Debug",
+            manifest_path: &manifest_path,
+            artifacts: &[],
+        },
     )
     .unwrap();
 
@@ -505,14 +511,16 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
 
     stage_linux_acacia_bundle(
-        root,
         &bundle_dir,
-        &launcher_bin,
-        &editor_bin,
-        &cli_bin,
-        "Debug",
-        &manifest_path,
-        &[],
+        AcaciaBundleStage {
+            root,
+            launcher_bin: &launcher_bin,
+            editor_bin: &editor_bin,
+            cli_bin: &cli_bin,
+            dotnet_config: "Debug",
+            manifest_path: &manifest_path,
+            artifacts: &[],
+        },
     )
     .unwrap();
 
