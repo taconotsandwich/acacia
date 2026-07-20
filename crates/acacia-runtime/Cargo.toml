@@ -280,8 +280,6 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "dep:serde_json",
-    # The node loader only stages PendingScriptFields (what native attach
-    # consumes) when acacia-node compiles with `scripting`.
     "acacia-node/scripting",
 ]
 acacia-graph = [
