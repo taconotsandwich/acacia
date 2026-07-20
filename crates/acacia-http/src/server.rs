@@ -188,23 +188,24 @@ fn pump_managed_http(world: &mut World) {
         return;
     };
     let mut callback_status = None;
-    let mut pump = |_world: &mut World| {
-        let status = unsafe { callback() };
-        callback_status = Some(status);
-        if status != 0 {
-            acacia_scripting_core::script_fatal::report(
-                acacia_scripting_core::script_fatal::EngineAccessFatal {
-                    violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
-                    entity_bits: 0,
-                    script_type_id: 0,
-                    message: format!("HTTP managed pump returned fatal status {status}"),
-                },
-            );
-        }
+    let scope_result = {
+        let mut pump = |_world: &mut World| {
+            let status = unsafe { callback() };
+            callback_status = Some(status);
+            if status != 0 {
+                acacia_scripting_core::script_fatal::report(
+                    acacia_scripting_core::script_fatal::EngineAccessFatal {
+                        violation:
+                            acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+                        entity_bits: 0,
+                        script_type_id: 0,
+                        message: format!("HTTP managed pump returned fatal status {status}"),
+                    },
+                );
+            }
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scope.run(world, &mut pump)))
     };
-    let scope_result =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scope.run(world, &mut pump)));
-    drop(pump);
     let accepted = match scope_result {
         Ok(accepted) => accepted,
         Err(_) => {

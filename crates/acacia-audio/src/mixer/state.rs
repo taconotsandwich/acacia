@@ -174,10 +174,12 @@ impl AudioMixerState {
         };
         for voice in self.active_voices.values() {
             requirements.include(voice_buffer_requirements(
-                voice.clip_sample_rate,
-                voice.clip_channels,
-                voice.pitch,
-                voice.spatial.is_some(),
+                VoiceBufferSource::new(
+                    voice.clip_sample_rate,
+                    voice.clip_channels,
+                    voice.pitch,
+                    voice.spatial.is_some(),
+                ),
                 max_frames,
                 channels,
                 sample_rate,

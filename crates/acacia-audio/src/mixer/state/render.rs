@@ -321,10 +321,7 @@ pub(super) fn command_buffer_requirements(
             spatial,
             ..
         } => voice_buffer_requirements(
-            *clip_sample_rate,
-            *clip_channels,
-            *pitch,
-            spatial.is_some(),
+            VoiceBufferSource::new(*clip_sample_rate, *clip_channels, *pitch, spatial.is_some()),
             frames,
             channels,
             sample_rate,
@@ -334,35 +331,61 @@ pub(super) fn command_buffer_requirements(
     }
 }
 
-pub(super) fn voice_buffer_requirements(
+#[derive(Clone, Copy)]
+pub(super) struct VoiceBufferSource {
     clip_sample_rate: u32,
     clip_channels: u16,
     pitch: f32,
     spatial: bool,
+}
+
+impl VoiceBufferSource {
+    pub(super) fn new(
+        clip_sample_rate: u32,
+        clip_channels: u16,
+        pitch: f32,
+        spatial: bool,
+    ) -> Self {
+        Self {
+            clip_sample_rate,
+            clip_channels,
+            pitch,
+            spatial,
+        }
+    }
+}
+
+pub(super) fn voice_buffer_requirements(
+    source: VoiceBufferSource,
     frames: usize,
     channels: usize,
     sample_rate: u32,
     sample_count: usize,
 ) -> VoiceBufferRequirements {
-    let clip_channels = clip_channels as usize;
+    let clip_channels = source.clip_channels as usize;
     if clip_channels == 0 || channels == 0 || frames == 0 {
         return VoiceBufferRequirements::default();
     }
 
     // Spatial voices gain a runtime doppler pitch shift that `doppler_pitch`
     // clamps to at most 2.0, so reserve exactly 2x pitch headroom for them.
-    let pitch = if spatial { pitch * 2.0 } else { pitch };
-    let pitch = pitch.max(0.01);
-    let source_frames_needed = if clip_sample_rate == sample_rate && (pitch - 1.0).abs() < 0.001 {
-        frames
+    let pitch = if source.spatial {
+        source.pitch * 2.0
     } else {
-        let rate_ratio = clip_sample_rate as f64 / sample_rate as f64;
-        ((frames as f64) * rate_ratio * pitch as f64).ceil() as usize
+        source.pitch
     };
+    let pitch = pitch.max(0.01);
+    let source_frames_needed =
+        if source.clip_sample_rate == sample_rate && (pitch - 1.0).abs() < 0.001 {
+            frames
+        } else {
+            let rate_ratio = source.clip_sample_rate as f64 / sample_rate as f64;
+            ((frames as f64) * rate_ratio * pitch as f64).ceil() as usize
+        };
     buffer_requirements_for_shape(
         source_frames_needed,
         clip_channels,
-        effective_source_rate(clip_sample_rate, pitch),
+        effective_source_rate(source.clip_sample_rate, pitch),
         channels,
         sample_rate,
         sample_count,

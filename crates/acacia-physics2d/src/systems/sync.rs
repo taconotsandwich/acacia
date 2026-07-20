@@ -140,16 +140,23 @@ type ChildColliderQuery2D<'w> = Query<
     (Without<Rigidbody2D>, Active),
 >;
 
+type ParentQuery<'w> = Query<'w, (Entity, &'static Parent), Active>;
+type RigidbodyWorldQuery<'w> = Query<'w, (Entity, &'static Rigidbody2D), Active>;
+type PhysicsSyncQueries<'w> = (
+    SyncQuery<'w>,
+    ChangedColliderQuery<'w>,
+    ChildColliderQuery2D<'w>,
+    ParentQuery<'w>,
+    RigidbodyWorldQuery<'w>,
+);
+
 pub fn physics_sync_2d(
-    bodies: SyncQuery<'_>,
-    changed_colliders: ChangedColliderQuery<'_>,
-    children: ChildColliderQuery2D<'_>,
-    parents: Query<(Entity, &'static Parent), Active>,
-    rigidbodies: Query<(Entity, &'static Rigidbody2D), Active>,
+    queries: PhysicsSyncQueries<'_>,
     mut worlds: ResMut<PhysicsWorlds2D>,
     matrix: Res<CollisionMatrix2D>,
     mut scratch: ResMut<PhysicsSyncScratch2D>,
 ) {
+    let (bodies, changed_colliders, children, parents, rigidbodies) = queries;
     let scratch = &mut *scratch;
     // Build routing snapshot first so we can mutate worlds without holding the
     // query borrow across iteration. Per plan "Borrow constraint" note.

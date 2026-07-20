@@ -83,6 +83,25 @@ pub struct PackageScaffoldOptions<'a> {
     pub engine_paths: Option<&'a EnginePaths>,
 }
 
+struct PackageScaffoldPlan<'a> {
+    options: PackageScaffoldOptions<'a>,
+    resolved_packages: ResolvedEnginePackages,
+    sample_id: &'static str,
+}
+
+impl<'a> PackageScaffoldPlan<'a> {
+    fn resolve(options: PackageScaffoldOptions<'a>) -> Result<Self, ProjectError> {
+        let resolved_packages =
+            resolve_engine_packages(options.engine_packages.iter().map(String::as_str))?;
+        let sample_id = sample_id_for_packages(&resolved_packages);
+        Ok(Self {
+            options,
+            resolved_packages,
+            sample_id,
+        })
+    }
+}
+
 fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static str {
     if engine_packages.contains("acacia-render3d") {
         "3d-minimal"
@@ -315,37 +334,27 @@ pub fn create_project_with_packages(
     name: &str,
     options: PackageScaffoldOptions<'_>,
 ) -> Result<(), ProjectError> {
+    let plan = PackageScaffoldPlan::resolve(options)?;
+    create_project_package_driven(project_dir, name, plan)
+}
+
+fn create_project_package_driven(
+    project_dir: &Path,
+    name: &str,
+    plan: PackageScaffoldPlan<'_>,
+) -> Result<(), ProjectError> {
+    let PackageScaffoldPlan {
+        options,
+        resolved_packages,
+        sample_id,
+    } = plan;
     let PackageScaffoldOptions {
         force,
         engine_packages,
         skip_git_init,
         engine_paths,
     } = options;
-    let resolved_packages = resolve_engine_packages(engine_packages.iter().map(String::as_str))?;
-    let sample_id = sample_id_for_packages(&resolved_packages);
-    create_project_package_driven(
-        project_dir,
-        name,
-        force,
-        &engine_packages,
-        &resolved_packages,
-        sample_id,
-        skip_git_init,
-        engine_paths,
-    )
-}
-
-fn create_project_package_driven(
-    project_dir: &Path,
-    name: &str,
-    force: bool,
-    engine_packages: &[String],
-    resolved_packages: &ResolvedEnginePackages,
-    sample_id: &str,
-    skip_git_init: bool,
-    engine_paths: Option<&EnginePaths>,
-) -> Result<(), ProjectError> {
-    let package_defines = managed_engine_package_defines(resolved_packages);
+    let package_defines = managed_engine_package_defines(&resolved_packages);
     let template = sample_templates::resolve_template(sample_id)?;
     create_project_from_sample(project_dir, name, force, &template, true, None)?;
 
@@ -365,7 +374,7 @@ fn create_project_package_driven(
 
     rewrite_manifest_packages(
         &project_dir.join("acacia.toml"),
-        engine_packages,
+        &engine_packages,
         scaffold_csharp,
     )?;
 
