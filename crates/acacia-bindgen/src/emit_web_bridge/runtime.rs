@@ -339,16 +339,33 @@ class AcaciaManagedBridge {
         const rustView = this.rustView();
         rustView.setUint32(Number(outPtrPtr), 0, true);
         rustView.setInt32(Number(outLenPtr), 0, true);
+        if (managedResponsePtr !== 0) {
+          this.exports.BrowserPlayFree(managedResponsePtr);
+        }
         return created;
       }
-      const rustResponsePtr = acaciaRustMalloc(this.rust, responseLen, 1);
-      this.rustHeap().set(this.managedHeap().subarray(managedResponsePtr, managedResponsePtr + responseLen), rustResponsePtr);
-      const rustView = this.rustView();
-      rustView.setUint32(Number(outPtrPtr), rustResponsePtr, true);
-      rustView.setInt32(Number(outLenPtr), responseLen, true);
-      this.responseAllocations.set(rustResponsePtr, responseLen);
-      this.exports.BrowserPlayFree(managedResponsePtr);
-      return created;
+      let rustResponsePtr = 0;
+      try {
+        rustResponsePtr = acaciaRustMalloc(this.rust, responseLen, 1);
+        this.rustHeap().set(this.managedHeap().subarray(managedResponsePtr, managedResponsePtr + responseLen), rustResponsePtr);
+        const rustView = this.rustView();
+        rustView.setUint32(Number(outPtrPtr), rustResponsePtr, true);
+        rustView.setInt32(Number(outLenPtr), responseLen, true);
+        this.responseAllocations.set(rustResponsePtr, { managedResponsePtr, responseLen });
+        return created;
+      } catch (error) {
+        try {
+          this.exports.BrowserPlayFree(managedResponsePtr);
+        } catch (cleanupError) {
+          reportManagedBridgeError("BrowserPlayFree after PlayEnter failure", cleanupError);
+        }
+        try {
+          acaciaRustFree(this.rust, rustResponsePtr, responseLen, 1);
+        } catch (cleanupError) {
+          reportManagedBridgeError("Rust response free after PlayEnter failure", cleanupError);
+        }
+        throw error;
+      }
     } finally {
       this.managedFree(managedOutLenCell);
       this.managedFree(managedOutPtrCell);
@@ -358,10 +375,20 @@ class AcaciaManagedBridge {
 
   playFree(ptr) {
     const rustPtr = Number(ptr);
-    const len = this.responseAllocations.get(rustPtr);
-    if (len !== undefined) {
+    const allocation = this.responseAllocations.get(rustPtr);
+    if (allocation !== undefined) {
       this.responseAllocations.delete(rustPtr);
-      acaciaRustFree(this.rust, rustPtr, len, 1);
+      try {
+        this.managedHeap().set(
+          this.rustHeap().subarray(rustPtr, rustPtr + allocation.responseLen),
+          allocation.managedResponsePtr);
+      } finally {
+        try {
+          this.exports.BrowserPlayFree(allocation.managedResponsePtr);
+        } finally {
+          acaciaRustFree(this.rust, rustPtr, allocation.responseLen, 1);
+        }
+      }
     }
   }
 

@@ -304,7 +304,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
     }
 
     #[test]
-    fn js_play_enter_reacquires_views_after_managed_and_rust_memory_growth() {
+    fn js_play_enter_defers_managed_free_and_syncs_rust_ownership() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -322,6 +322,7 @@ const rustMemory = new WebAssembly.Memory({ initial: 1 });
 const managedMemory = new WebAssembly.Memory({ initial: 1 });
 let nextManaged = 1024;
 let managedResponseFreed = 0;
+let managedResponseAtFree = [];
 let rustResponseFreed = 0;
 const module = {
   HEAPU8: new Uint8Array(managedMemory.buffer),
@@ -329,7 +330,7 @@ const module = {
   _free(_ptr) {},
 };
 const responsePtr = 4096;
-const response = Uint8Array.of(9, 8, 7, 6);
+const response = Uint8Array.from({ length: 32 }, (_value, index) => index + 1);
 const managed = {
   BrowserManagedVersion() { return 1; },
   BrowserInitializeForAcaciaHost() { return 0; },
@@ -346,7 +347,10 @@ return 3;
   BrowserPlayBeginGeneration() { return 0; },
   BrowserPlayBeginExit() { return 0; },
   BrowserPlayExit() {},
-  BrowserPlayFree(ptr) { managedResponseFreed = ptr; },
+  BrowserPlayFree(ptr) {
+managedResponseFreed = ptr;
+managedResponseAtFree = Array.from(module.HEAPU8.slice(ptr, ptr + response.length));
+  },
   BrowserDataLoad() { return 0; },
   BrowserDataEvict() { return 0; },
   BrowserDataReload() { return 0; },
@@ -379,8 +383,14 @@ assert(rustView.getUint32(outPtrPtr, true) === rustResponsePtr, "Rust response p
 assert(rustView.getInt32(outLenPtr, true) === response.length, "Rust response length");
 const actual = new Uint8Array(rustMemory.buffer, rustResponsePtr, response.length);
 assert(actual.every((value, index) => value === response[index]), "Rust response bytes");
-assert(managedResponseFreed === responsePtr, "managed response was freed");
+assert(managedResponseFreed === 0, "managed response ownership must remain live");
+actual.fill(0, 16, 24);
 globalThis.__acaciaManagedPlayFree(rustResponsePtr);
+assert(managedResponseFreed === responsePtr, "managed response was freed");
+assert(
+  managedResponseAtFree.every((value, index) =>
+    index >= 16 && index < 24 ? value === 0 : value === response[index]),
+  "Rust ownership markers were copied back before managed free");
 assert(rustResponseFreed === 1, "Rust response was freed");
 "#,
         );
