@@ -11,6 +11,7 @@
 //!   * an OPAQUE red quad at z=0 (drawn by `OpaqueUnlitFeature` -> writes depth),
 //!   * an unlit BLEND green quad at z=1 (closer to the camera), drawn by
 //!     `TransparentFeature` over the opaque scene.
+//!
 //! It reads the colour attachment back and asserts the centre pixel is a real
 //! ALPHA BLEND of the two (neither pure red nor pure green) for alpha=0.5, and
 //! is FULLY green for alpha=1.0.
