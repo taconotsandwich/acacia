@@ -183,13 +183,9 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
         return;
     };
 
-    // Build the GPU stores the App will own.
+    // Build the texture store the App must own while production prepare
+    // systems run.
     let mut textures = TextureStore::new();
-    let _buffers = BufferStore::new();
-    let _pool = TexturePool::new();
-    let _pipelines = PipelineCache::new();
-    let _bind_groups = BindGroupStore::new();
-    let _samplers = SamplerCache::new();
 
     // Create the output target the graph writes into, and the atlas asset
     // BEFORE we move `gpu` into the app — these calls need the device but
@@ -220,6 +216,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // resources that GpuPlugin + RenderGraphPlugin would have added.
     let mut app = App::new();
     app.add_resource(gpu);
+    app.add_resource(textures);
     app.add_resource(RenderTargetSettings {
         hdr_format: TARGET_FORMAT,
         sample_count: 1,
@@ -313,7 +310,14 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     SpriteRenderFeature::with_target("hdr").build(&mut graph, &app.world);
     graph.set_output("hdr");
 
-    // Recover the GpuDevice from the app for the execute call. The graph
+    // Recover the texture store after the scheduled systems have finished
+    // with it so graph execution and readback use the same textures.
+    let mut textures = app
+        .world
+        .remove_resource::<TextureStore>()
+        .expect("TextureStore in world");
+
+    // Borrow the GpuDevice from the app for the execute call. The graph
     // takes `&GpuDevice` (not owned), so a temporary borrow is fine.
     let gpu_ref = app
         .world
