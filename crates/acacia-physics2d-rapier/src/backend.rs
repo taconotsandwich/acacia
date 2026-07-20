@@ -388,15 +388,15 @@ impl Default for RapierBackend2D {
     }
 }
 
-include!("backend/physics_backend/core.rs");
-include!("backend/physics_backend/queries.rs");
+::std::include!("backend/physics_backend/core.rs");
+::std::include!("backend/physics_backend/queries.rs");
 
 impl PhysicsBackend2D for RapierBackend2D {
     physics_backend_core!();
     physics_backend_queries!();
 }
 
-include!("backend/builders.rs");
+::std::include!("backend/builders.rs");
 
 #[cfg(test)]
 mod tests {

@@ -23,21 +23,21 @@ use crate::script_host::GCHandle;
 mod network;
 pub use network::*;
 
-include!("reference_table/types.rs");
-include!("reference_table/mutation.rs");
-include!("reference_table/schema_types.rs");
-include!("reference_table/schema_api.rs");
-include!("reference_table/schema_internal.rs");
-include!("reference_table/schema_validation.rs");
-include!("reference_table/schema_graph.rs");
-include!("reference_table/fingerprints.rs");
-include!("reference_table/payload.rs");
-include!("reference_table/utilities.rs");
-include!("reference_table/table_types.rs");
-include!("reference_table/table_api.rs");
-include!("reference_table/table_ops.rs");
-include!("reference_table/table_staging.rs");
-include!("reference_table/table_tail.rs");
+::std::include!("reference_table/types.rs");
+::std::include!("reference_table/mutation.rs");
+::std::include!("reference_table/schema_types.rs");
+::std::include!("reference_table/schema_api.rs");
+::std::include!("reference_table/schema_internal.rs");
+::std::include!("reference_table/schema_validation.rs");
+::std::include!("reference_table/schema_graph.rs");
+::std::include!("reference_table/fingerprints.rs");
+::std::include!("reference_table/payload.rs");
+::std::include!("reference_table/utilities.rs");
+::std::include!("reference_table/table_types.rs");
+::std::include!("reference_table/table_api.rs");
+::std::include!("reference_table/table_ops.rs");
+::std::include!("reference_table/table_staging.rs");
+::std::include!("reference_table/table_tail.rs");
 
 #[cfg(test)]
 mod tests;

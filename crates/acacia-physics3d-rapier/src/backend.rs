@@ -289,8 +289,8 @@ impl Default for RapierBackend3D {
     }
 }
 
-include!("backend/physics_backend.rs");
-include!("backend/builders.rs");
+::std::include!("backend/physics_backend.rs");
+::std::include!("backend/builders.rs");
 
 #[cfg(test)]
 mod tests {
