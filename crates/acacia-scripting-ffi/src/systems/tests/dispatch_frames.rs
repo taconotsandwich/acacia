@@ -175,7 +175,7 @@ fn script_update_calls_start_then_update() {
     assert_eq!(update_count(), 1, "on_update must fire once");
 
     assert!(
-        is_script_started(&mut world, entity, tid),
+        is_script_started(&world, entity, tid),
         "script must be marked started after first update"
     );
 }

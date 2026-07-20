@@ -122,7 +122,7 @@ pub(crate) fn remove_field_map_pair(path: &std::path::Path) {
     }
 }
 
-pub(crate) fn call_field_map_load(path: &PathBuf) -> StatusCode {
+pub(crate) fn call_field_map_load(path: &std::path::Path) -> StatusCode {
     let bytes = path.to_string_lossy().as_bytes().to_vec();
     unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
 }

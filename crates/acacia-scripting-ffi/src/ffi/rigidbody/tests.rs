@@ -1,7 +1,7 @@
 use super::*;
 
 #[cfg(test)]
-mod tests {
+mod cases {
     use super::*;
     use acacia_ecs::world::World;
     use acacia_ecs::GlobalTransform3D;

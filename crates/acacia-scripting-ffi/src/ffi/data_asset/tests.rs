@@ -192,7 +192,7 @@ fn build_server_with(
         })
         .collect();
 
-    let toml_string = build_toml_catalog_string(&[group.clone()], &toml_entries);
+    let toml_string = build_toml_catalog_string(std::slice::from_ref(&group), &toml_entries);
     let catalog = TomlCatalog::from_toml(&toml_string).expect("test catalog parses");
 
     let mut provider = MemoryProvider::new();

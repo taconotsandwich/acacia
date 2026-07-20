@@ -83,7 +83,7 @@ fn script_update_skips_disabled_scripts() {
     assert_eq!(start_count(), 0, "disabled script must not call on_start");
     assert_eq!(update_count(), 0, "disabled script must not call on_update");
     assert!(
-        !is_script_started(&mut world, entity, tid),
+        !is_script_started(&world, entity, tid),
         "disabled script must not be marked started"
     );
 }

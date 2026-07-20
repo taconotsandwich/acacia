@@ -158,7 +158,7 @@ fn create_from_data_derives_vertex_format_from_channels() {
 
     // Positions only -> VertexFormat::Position.
     let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let indices = vec![0u32, 1, 2];
+    let indices = [0u32, 1, 2];
     let id = uuid::Uuid::new_v4();
     let bytes = id.into_bytes();
     let status = unsafe {
@@ -249,8 +249,8 @@ fn update_from_data_replaces_geometry_in_place() {
         -1.0, 5.0, 0.0, //
     ];
     let normals = vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0];
-    let uvs = vec![0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0];
-    let indices = vec![0u32, 1, 2, 2, 3, 0];
+    let uvs = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0];
+    let indices = [0u32, 1, 2, 2, 3, 0];
     let status = unsafe {
         acacia_mesh_update_from_data(
             bytes.as_ptr(),
@@ -414,7 +414,7 @@ fn create_from_data_rejects_out_of_range_index() {
     set_world_ptr(&mut world as *mut World);
 
     let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let indices = vec![0u32, 1, 9]; // 9 >= 3 vertices
+    let indices = [0u32, 1, 9]; // 9 >= 3 vertices
     let id = uuid::Uuid::new_v4();
     let bytes = id.into_bytes();
     let status = unsafe {
@@ -448,7 +448,7 @@ fn create_from_data_rejects_non_multiple_of_three_indices() {
     set_world_ptr(&mut world as *mut World);
 
     let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let indices = vec![0u32, 1]; // 2 indices, not a triangle
+    let indices = [0u32, 1]; // 2 indices, not a triangle
     let id = uuid::Uuid::new_v4();
     let bytes = id.into_bytes();
     let status = unsafe {
@@ -477,8 +477,8 @@ fn create_from_data_rejects_mismatched_optional_channel() {
     set_world_ptr(&mut world as *mut World);
 
     let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let normals = vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0]; // 2 normals for 3 verts
-    let indices = vec![0u32, 1, 2];
+    let normals = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]; // 2 normals for 3 verts
+    let indices = [0u32, 1, 2];
     let id = uuid::Uuid::new_v4();
     let bytes = id.into_bytes();
     let status = unsafe {

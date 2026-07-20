@@ -1,7 +1,7 @@
 use super::*;
 
 #[cfg(test)]
-mod tests {
+mod cases {
     #[cfg(feature = "acacia-animation")]
     use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
     #[cfg(feature = "acacia-animation")]

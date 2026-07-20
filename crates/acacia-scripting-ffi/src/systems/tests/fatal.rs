@@ -120,7 +120,7 @@ fn fatal_during_start_leaves_scripts_unstarted() {
 
     assert!(result.is_err(), "the pending fatal must panic the dispatch");
     assert!(
-        !is_script_started(&mut world, entity, tid),
+        !is_script_started(&world, entity, tid),
         "a fatal during Start must leave the script unstarted, exactly like the per-script path"
     );
 

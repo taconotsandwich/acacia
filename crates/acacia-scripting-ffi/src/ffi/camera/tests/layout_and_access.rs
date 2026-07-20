@@ -89,58 +89,75 @@
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
-        let mut cam = FfiCamera3D::default();
-        cam.projection_type = FfiProjectionType(255);
+        let cam = FfiCamera3D {
+            projection_type: FfiProjectionType(255),
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.clear_mode = FfiCameraClearMode(255);
+        let cam = FfiCamera3D {
+            clear_mode: FfiCameraClearMode(255),
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.render_type = FfiCameraRenderType(255);
+        let cam = FfiCamera3D {
+            render_type: FfiCameraRenderType(255),
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.aspect = 0.0;
+        let cam = FfiCamera3D {
+            aspect: 0.0,
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.far = cam.near;
+        let default_camera = FfiCamera3D::default();
+        let cam = FfiCamera3D {
+            far: default_camera.near,
+            ..default_camera
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.clear_color_a = f32::NAN;
+        let cam = FfiCamera3D {
+            clear_color_a: f32::NAN,
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.viewport_x = 0.75;
-        cam.viewport_width = 0.5;
+        let cam = FfiCamera3D {
+            viewport_x: 0.75,
+            viewport_width: 0.5,
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
 
-        cam = FfiCamera3D::default();
-        cam.enabled = 2;
+        let cam = FfiCamera3D {
+            enabled: 2,
+            ..FfiCamera3D::default()
+        };
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
@@ -452,4 +469,3 @@
     }
 
     // --- Picking ray + world-units depth semantics ---
-

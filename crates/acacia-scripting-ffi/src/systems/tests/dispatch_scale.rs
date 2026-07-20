@@ -244,7 +244,7 @@ fn script_update_skips_when_mask_missing_update_bit() {
         "Update must be skipped when CB_UPDATE not set"
     );
     assert!(
-        is_script_started(&mut world, entity, tid),
+        is_script_started(&world, entity, tid),
         "started flag must still be set even without CB_START",
     );
 }

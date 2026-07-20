@@ -39,10 +39,11 @@ unsafe extern "C" fn enqueue_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     if request.opcode == Opcode::DispatchControl {
         CONTROL_CROSSINGS.fetch_add(1, Ordering::AcqRel);
     }
-    if request.opcode == Opcode::DispatchPhase && ENQUEUE_ONCE.swap(false, Ordering::AcqRel) {
-        if world_ptr::with_world_mut(enqueue_stale_work).is_none() {
-            CALLBACK_FAILED.store(true, Ordering::Release);
-        }
+    if request.opcode == Opcode::DispatchPhase
+        && ENQUEUE_ONCE.swap(false, Ordering::AcqRel)
+        && world_ptr::with_world_mut(enqueue_stale_work).is_none()
+    {
+        CALLBACK_FAILED.store(true, Ordering::Release);
     }
     write_ok_response(packet, request)
 }

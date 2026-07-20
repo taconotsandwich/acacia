@@ -135,9 +135,11 @@ fn deferred_source3d_set_reads_through_and_flushes() {
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
     let e = acacia_core::Entity::from(entity);
-    let mut source = AudioSource3D::default();
-    source.volume = 0.2;
-    source.instances.push(VoiceId(3));
+    let source = AudioSource3D {
+        volume: 0.2,
+        instances: vec![VoiceId(3)],
+        ..AudioSource3D::default()
+    };
     world.add_component(e, source);
 
     enter_deferred();
@@ -177,9 +179,11 @@ fn deferred_source2d_set_reads_through_and_flushes() {
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
     let e = acacia_core::Entity::from(entity);
-    let mut source = AudioSource2D::default();
-    source.volume = 0.25;
-    source.instances.push(VoiceId(4));
+    let source = AudioSource2D {
+        volume: 0.25,
+        instances: vec![VoiceId(4)],
+        ..AudioSource2D::default()
+    };
     world.add_component(e, source);
 
     enter_deferred();
