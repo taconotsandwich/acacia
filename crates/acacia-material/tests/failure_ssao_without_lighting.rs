@@ -67,28 +67,8 @@ fn ssao_without_lighting_reports_orphan_ao_blurred() {
     }
 }
 
-/// Lenient `compile()` keeps its historical behavior: the misconfigured SSAO
-/// chain is silently elided so every existing graph consumer is unaffected.
-#[test]
-fn ssao_without_lighting_lenient_compile_strips_ssao() {
-    let graph = build_graph_with_ssao_but_no_lighting();
-    let compiled = graph
-        .compile()
-        .expect("lenient compile preserves silent dead-pass elimination");
-
-    let names = compiled_pass_names(&graph, &compiled);
-    assert!(
-        !names.contains(&"ssao"),
-        "ssao is silently eliminated when nothing reads ao_blurred: {names:?}"
-    );
-    assert!(
-        !names.contains(&"ssao_blur"),
-        "ssao_blur is silently eliminated when nothing reads ao_blurred: {names:?}"
-    );
-}
-
 /// Companion: when the SSAO output IS consumed, the SSAO passes survive. This
-/// confirms the elimination is specifically driven by the missing consumer.
+/// confirms the rejection is specifically driven by the missing consumer.
 #[test]
 fn ssao_with_consumer_survives_compilation() {
     let mut graph = RenderGraph::new(1920, 1080);

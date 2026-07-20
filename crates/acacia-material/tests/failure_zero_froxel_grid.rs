@@ -18,8 +18,7 @@
 //!   1. Building the graph with a zero grid does not panic.
 //!   2. The graph compiles successfully when a downstream consumer keeps the
 //!      volumetric chain live.
-//!   3. The graph compiles successfully when there is no consumer (passes are
-//!      dead-eliminated).
+//!   3. Strict compilation rejects an unconsumed volumetric output.
 //!
 //! SPEC GAP (minor): the spec asks for a runtime warning. The warning is
 //! emitted only when the scatter callback runs against the real (still
@@ -36,7 +35,7 @@ use acacia_gpu::TextureHandle;
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderFeature;
+use acacia_render::{RenderFeature, RenderGraphError};
 use glam::UVec3;
 
 #[test]
@@ -132,8 +131,9 @@ fn zero_grid_volumetric_compile_does_not_dispatch_at_build_time() {
     })
     .build(&mut graph, &world);
 
-    // Without a consumer the volumetric passes are dead-eliminated. The
-    // build path still completes successfully and compile() returns Ok.
+    // Keep the light producer connected to the graph output while leaving the
+    // volumetric result unconsumed. Strict compilation must identify the
+    // terminal volumetric output as an orphan.
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read_buffer("light_buffer");
@@ -141,16 +141,12 @@ fn zero_grid_volumetric_compile_does_not_dispatch_at_build_time() {
     });
     graph.set_output("swapchain");
 
-    let compiled = graph
-        .compile()
-        .expect("zero-grid volumetric graph must compile when unconsumed");
-    let names = compiled_pass_names(&graph, &compiled);
-    assert!(
-        !names.contains(&"volumetric_scatter"),
-        "volumetric_scatter must be eliminated when nothing reads volumetric_result: {names:?}"
-    );
-    assert!(
-        !names.contains(&"volumetric_integrate"),
-        "volumetric_integrate must be eliminated when nothing reads volumetric_result: {names:?}"
-    );
+    match graph.compile() {
+        Err(RenderGraphError::OrphanWriter { pass, resource }) => {
+            assert_eq!(pass, "volumetric_integrate");
+            assert_eq!(resource, "volumetric_result");
+        }
+        Err(other) => panic!("expected orphan volumetric output, got {other:?}"),
+        Ok(_) => panic!("strict compilation must reject unconsumed volumetric output"),
+    }
 }

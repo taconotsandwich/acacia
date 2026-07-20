@@ -1,8 +1,7 @@
 //! Integration test: volumetric passes are registered conditionally.
 //!
 //! > Enable `Light2DPlugin`-free (no volumetric plugin) and assert that the
-//! > volumetric passes are absent from the compiled render graph (dead pass
-//! > elimination).
+//! > volumetric passes are absent from the compiled render graph.
 //!
 //! Pure-CPU test: build the advanced rendering pipeline through `App` with the
 //! volumetric config toggled off, then on, and inspect the compiled pass list.
@@ -20,7 +19,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderFeature, RenderPipeline};
 
 /// Build a graph from `app`'s `RenderPipeline`, surrounded by the base GBuffer
-/// + lighting + composite passes the advanced features depend on.
+/// + lighting + composite passes the configured advanced features depend on.
 fn build_full_graph(app: &App) -> RenderGraph {
     let pipeline = app.world.resource::<RenderPipeline>();
 
@@ -28,13 +27,6 @@ fn build_full_graph(app: &App) -> RenderGraph {
     let world = World::new();
 
     GBufferFeature.build(&mut graph, &world);
-
-    // Light buffer required by volumetric_scatter. Provide it upfront so the
-    // scatter pass is *capable* of being live; whether the pair survives
-    // dead-pass elimination depends on a downstream consumer.
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 4096);
-    });
 
     pipeline.build_graph(&mut graph, &world);
 
@@ -93,8 +85,8 @@ fn no_advanced_features_means_no_volumetric_passes() {
 #[test]
 fn enabling_volumetric_registers_passes_in_pipeline() {
     // Symmetry case: with volumetric Some(_) the plugin DOES register the
-    // VolumetricFeature. Whether its passes survive dead-pass elimination is
-    // covered by tests in `acacia-post`; here we only confirm registration.
+    // VolumetricFeature. Its graph resource contract is covered by tests in
+    // `acacia-post`; here we only confirm registration.
     let mut app = App::new();
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
