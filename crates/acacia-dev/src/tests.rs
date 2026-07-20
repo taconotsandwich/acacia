@@ -169,7 +169,7 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
         if socket.exists() {
             if let Ok(value) = live_request(
                 socket,
-                &serde_json::json!({ "api": "Acacia.Editor.Headless.DescribeRoutes" }),
+                &serde_json::json!({ "api": "Acacia.Editor.Headless.DescribeRoutes", "arguments": {} }),
             ) {
                 if value["error"].is_null() {
                     return;
@@ -199,8 +199,6 @@ fn live_request(socket: &Path, request: &serde_json::Value) -> Result<serde_json
     use std::os::unix::net::UnixStream;
 
     let mut stream = UnixStream::connect(socket).map_err(|err| format!("connect socket: {err}"))?;
-    let mut request = request.clone();
-    request["protocolVersion"] = serde_json::json!(acacia_editor::host::EDITOR_PROTOCOL_V1);
     let line = serde_json::to_string(&request).map_err(|err| format!("encode request: {err}"))?;
     stream
         .write_all(line.as_bytes())
@@ -220,7 +218,7 @@ fn wait_for_editor_job(socket: &Path, job_id: u64, timeout: Duration) {
     while started.elapsed() < timeout {
         let jobs = live_value(
             socket,
-            serde_json::json!({ "api": "Acacia.Editor.Service.Jobs.List" }),
+            serde_json::json!({ "api": "Acacia.Editor.Session.Jobs.List", "arguments": {} }),
         );
         let Some(job) = jobs
             .as_array()

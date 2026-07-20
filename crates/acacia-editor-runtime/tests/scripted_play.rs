@@ -13,8 +13,10 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor::host::{EditorHost, EditorHostRequest};
+use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
 use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
+use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn copy_dir_all(src: &Path, dst: &Path) {
@@ -116,15 +118,18 @@ order = 0
     .unwrap();
 
     // Build the project's C# via the editor host (BuildScripts route).
-    let mut host = EditorHost::new();
+    let host = EditorHost::new();
+    let mut session = EditorSession::new();
     let opened = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(EditorHostRequest::command(
-        "Acacia.Editor.Build.BuildScripts",
-    ));
+    let built = host.dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"),
+    );
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
@@ -132,7 +137,7 @@ order = 0
     }
 
     // Drive the real play backend on the live authoring world.
-    let world = host.service().to_node_file().unwrap();
+    let world = session.to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
     let enter = backend.enter(&world, &project).unwrap();
     assert!(

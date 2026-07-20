@@ -264,9 +264,27 @@ pub(crate) fn replay_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
-            "editor route schema contract tests",
+            "editor route registry contract tests",
             "cargo",
-            vec!["test", "-p", "acacia-editor", "route_descriptor_contract"],
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-protocol",
+                "--test",
+                "registry_contract",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor route registry architecture tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-protocol",
+                "--test",
+                "registry_architecture",
+            ],
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
@@ -288,7 +306,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             vec![
                 "test",
                 "-p",
-                "acacia-cli",
+                "acacia-editor-cli",
                 "editor::session_log_records_replayable_requests_and_responses",
             ],
         )

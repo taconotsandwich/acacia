@@ -70,6 +70,7 @@ editor-package-acacia-ui = [
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-runtime/acacia-ui",
+    "acacia-editor-play/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = [
     "dep:acacia-audio",
@@ -214,4 +215,5 @@ uuid = { workspace = true }
 # needs `dylib_output_path` (path resolution) here.
 acacia-dylib = { path = "../acacia-dylib" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 tempfile = { workspace = true }

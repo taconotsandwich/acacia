@@ -3,13 +3,15 @@
 //! Sends one NDJSON request line and reads one NDJSON response line, holding a
 //! persistent connection and transparently reconnecting once if the editor was
 //! restarted between calls. The wire shape is the shared editor session protocol
-//! (`{api,arguments,command}` -> `{value,error,message,refreshHints}`).
+//! (`{api,arguments}` -> `{value,error,message,refreshHints}`).
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
-use serde_json::Value;
+use acacia_editor_protocol::{
+    decode_response, encode_request, EditorHostRequest, EditorHostResponse,
+};
 
 pub struct ShellProxy {
     socket_path: PathBuf,
@@ -27,7 +29,7 @@ impl ShellProxy {
     /// Send `request` and return the editor's parsed response. Reconnects and
     /// retries exactly once if a stale connection fails, so a restarted editor is
     /// recovered without restarting the MCP server.
-    pub fn request(&mut self, request: &Value) -> Result<Value, String> {
+    pub fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
         let mut last_err = String::new();
         for attempt in 0..2 {
             if self.conn.is_none() {
@@ -56,9 +58,9 @@ impl ShellProxy {
         Err(last_err)
     }
 
-    fn try_request(&mut self, request: &Value) -> Result<Value, String> {
+    fn try_request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
         let conn = self.conn.as_mut().ok_or("no live connection")?;
-        let mut line = serde_json::to_string(request).map_err(|err| err.to_string())?;
+        let mut line = encode_request(request).map_err(|err| err.to_string())?;
         line.push('\n');
         {
             let stream = conn.get_mut();
@@ -74,7 +76,7 @@ impl ShellProxy {
         if read == 0 {
             return Err("editor closed the control connection".to_string());
         }
-        serde_json::from_str(response.trim())
+        decode_response(response.trim())
             .map_err(|err| format!("invalid response JSON from editor: {err}"))
     }
 }

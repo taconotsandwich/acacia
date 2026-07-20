@@ -54,9 +54,7 @@ mod ui_bridge;
 mod viewport;
 mod world_node;
 
-pub use input::RuntimeInputDebugState;
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
-pub use ui_bridge::RuntimeUiCanvasSnapshot;
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
@@ -64,7 +62,7 @@ const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
 const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
 const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 
-/// A [`PlayModeBackend`] backed by a live headless engine `App`.
+/// An [`acacia_editor_play::PlayModeBackend`] backed by a live headless engine `App`.
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
@@ -107,12 +105,6 @@ impl RuntimePlayBackend {
     pub fn with_user_paths(mut self, paths: AcaciaPaths) -> Self {
         self.user_paths = Some(paths);
         self
-    }
-
-    pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        input::debug_state(session)
     }
 
     fn ensure_drivable(&self) -> Result<(), PlayError> {
@@ -282,12 +274,6 @@ impl RuntimePlayBackend {
         scripts_dir: &Path,
     ) -> Result<Option<ScriptingState>, String> {
         app_stack::setup_scripting(app, scripts_dir)
-    }
-
-    pub fn ui_canvas_snapshots(&self) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        ui_bridge::canvas_snapshots(session)
     }
 }
 

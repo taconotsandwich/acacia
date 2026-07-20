@@ -19,6 +19,8 @@ internal static partial class NativeEditorHostWire
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectRequiredConstructorParameters = true,
         Converters = { new EditorHostWireValueJsonConverter() },
     };
 
@@ -28,8 +30,7 @@ internal static partial class NativeEditorHostWire
     {
         var wireRequest = new WireRequest(
             request.Api,
-            ToWireArguments(request.Api, request.Arguments, entities),
-            request.ExpectsResult);
+            ToWireArguments(request.Api, request.Arguments, entities));
         return JsonSerializer.Serialize(wireRequest, JsonOptions);
     }
 
@@ -89,23 +90,15 @@ internal static partial class NativeEditorHostWire
         var wireArguments = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
         foreach (var (name, value) in arguments)
         {
-            if (api == "Acacia.Editor.Assets.EditorAssets.Import"
+            if (EditorApi.IsApi(api, typeof(EditorAssets), nameof(EditorAssets.Import))
                 && name == "options"
                 && value is AssetImportOptions options)
             {
+                RejectNativeImportSettings(options);
                 wireArguments["force"] = EditorHostWireValue.Bool(options.Force);
                 if (!string.IsNullOrWhiteSpace(options.ImporterId))
                 {
                     wireArguments["importerId"] = EditorHostWireValue.String(options.ImporterId);
-                }
-
-                if (options.Settings is not null)
-                {
-                    wireArguments["settings"] = EditorHostWireValue.Object(
-                        options.Settings.ToDictionary(
-                            pair => pair.Key,
-                            pair => EditorHostWireValue.String(pair.Value),
-                            StringComparer.Ordinal));
                 }
 
                 continue;
@@ -418,57 +411,43 @@ internal sealed class EditorHostWireValue
 
 internal sealed class EditorHostWireValueJsonConverter : JsonConverter<EditorHostWireValue>
 {
+    public override bool HandleNull => true;
+
     public override EditorHostWireValue Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
         JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.String)
+        return reader.TokenType switch
         {
-            var variant = reader.GetString();
-            if (variant == "Null")
-            {
-                return EditorHostWireValue.Null();
-            }
-        }
-
-        if (reader.TokenType != JsonTokenType.StartObject)
-        {
-            throw new JsonException("Expected editor host value variant object.");
-        }
-
-        reader.Read();
-        if (reader.TokenType != JsonTokenType.PropertyName)
-        {
-            throw new JsonException("Expected editor host value variant name.");
-        }
-
-        var variantName = reader.GetString()
-            ?? throw new JsonException("Expected editor host value variant name.");
-        reader.Read();
-        var value = variantName switch
-        {
-            "Bool" => EditorHostWireValue.Bool(reader.GetBoolean()),
-            "I64" => EditorHostWireValue.I64(reader.GetInt64()),
-            "U64" => EditorHostWireValue.U64(reader.GetUInt64()),
-            "F64" => EditorHostWireValue.F64(reader.GetDouble()),
-            "String" => EditorHostWireValue.String(reader.GetString() ?? string.Empty),
-            "List" => EditorHostWireValue.List(
+            JsonTokenType.Null => EditorHostWireValue.Null(),
+            JsonTokenType.True => EditorHostWireValue.Bool(true),
+            JsonTokenType.False => EditorHostWireValue.Bool(false),
+            JsonTokenType.Number => ReadNumber(ref reader),
+            JsonTokenType.String => EditorHostWireValue.String(reader.GetString() ?? string.Empty),
+            JsonTokenType.StartArray => EditorHostWireValue.List(
                 JsonSerializer.Deserialize<List<EditorHostWireValue>>(ref reader, options)
                     ?? throw new JsonException("Expected editor host list value.")),
-            "Object" => EditorHostWireValue.Object(
+            JsonTokenType.StartObject => EditorHostWireValue.Object(
                 JsonSerializer.Deserialize<Dictionary<string, EditorHostWireValue>>(ref reader, options)
                     ?? throw new JsonException("Expected editor host object value.")),
-            _ => throw new JsonException($"Unknown editor host value variant '{variantName}'."),
+            _ => throw new JsonException($"Unsupported editor host JSON token '{reader.TokenType}'."),
         };
+    }
 
-        reader.Read();
-        if (reader.TokenType != JsonTokenType.EndObject)
+    private static EditorHostWireValue ReadNumber(ref Utf8JsonReader reader)
+    {
+        if (reader.TryGetInt64(out var signed))
         {
-            throw new JsonException("Expected editor host value variant object to end.");
+            return EditorHostWireValue.I64(signed);
         }
 
-        return value;
+        if (reader.TryGetUInt64(out var unsigned))
+        {
+            return EditorHostWireValue.U64(unsigned);
+        }
+
+        return EditorHostWireValue.F64(reader.GetDouble());
     }
 
     public override void Write(
@@ -476,42 +455,34 @@ internal sealed class EditorHostWireValueJsonConverter : JsonConverter<EditorHos
         EditorHostWireValue value,
         JsonSerializerOptions options)
     {
-        if (value.Kind == EditorHostWireValueKind.Null)
-        {
-            writer.WriteStringValue("Null");
-            return;
-        }
-
-        writer.WriteStartObject();
         switch (value.Kind)
         {
+            case EditorHostWireValueKind.Null:
+                writer.WriteNullValue();
+                break;
             case EditorHostWireValueKind.Bool:
-                writer.WriteBoolean("Bool", value.AsBool());
+                writer.WriteBooleanValue(value.AsBool());
                 break;
             case EditorHostWireValueKind.I64:
-                writer.WriteNumber("I64", value.AsI64());
+                writer.WriteNumberValue(value.AsI64());
                 break;
             case EditorHostWireValueKind.U64:
-                writer.WriteNumber("U64", value.AsU64());
+                writer.WriteNumberValue(value.AsU64());
                 break;
             case EditorHostWireValueKind.F64:
-                writer.WriteNumber("F64", (double)value.Value!);
+                writer.WriteNumberValue((double)value.Value!);
                 break;
             case EditorHostWireValueKind.String:
-                writer.WriteString("String", value.AsString());
+                writer.WriteStringValue(value.AsString());
                 break;
             case EditorHostWireValueKind.List:
-                writer.WritePropertyName("List");
                 JsonSerializer.Serialize(writer, value.AsList(), options);
                 break;
             case EditorHostWireValueKind.Object:
-                writer.WritePropertyName("Object");
                 JsonSerializer.Serialize(writer, value.AsObject(), options);
                 break;
             default:
                 throw new JsonException($"Unsupported editor host value kind '{value.Kind}'.");
         }
-
-        writer.WriteEndObject();
     }
 }

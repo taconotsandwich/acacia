@@ -123,12 +123,15 @@ fn enter_errors_after_app_construction_shutdown_once() {
 
     let mut duplicate_world = two_root_world();
     duplicate_world.nodes[1].id = duplicate_world.nodes[0].id;
+    let duplicate_project = tempfile::tempdir().unwrap();
     OwnedApp::reset_shutdown_count_for_tests();
     let mut backend = RuntimePlayBackend::new();
     let error = backend
-        .enter(&duplicate_world, Path::new("."))
+        .enter(&duplicate_world, duplicate_project.path())
         .expect_err("duplicate node ids should fail during live-world load");
-    assert!(error.to_string().contains("world load failed"));
+    let message = error.to_string();
+    assert!(message.contains("node instance expansion failed"));
+    assert!(message.contains("duplicate UUID"));
     assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
     assert!(!backend.is_active());
 }

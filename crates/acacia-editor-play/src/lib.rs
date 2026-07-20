@@ -1,12 +1,72 @@
-//! Play-mode backend abstraction shared by the editor host and runtime backend.
+//! Play-mode backend abstraction owned by the editor session and implemented by
+//! the runtime backend.
 //!
 //! The trait deals only in types the authoring host already understands
 //! ([`NodeFile`], paths, plain strings), so it is object-safe and adds no engine
-//! dependency to the editor host.
+//! dependency to the editor session aggregate.
 
 use std::path::Path;
 
 use acacia_node::{NodeData, NodeFile};
+
+/// Lifecycle state owned exclusively by `EditorSession`.
+///
+/// Shell and live-control surfaces read this value as a projection; they do not
+/// retain mutable state handles. Transitional states keep those projections from
+/// reporting a stable mode while the runtime is being acquired or released.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PlaySessionState {
+    #[default]
+    Stopped,
+    Starting,
+    Playing,
+    Paused,
+    Stepping,
+    Stopping,
+    Failed,
+}
+
+impl PlaySessionState {
+    pub fn is_active(self) -> bool {
+        matches!(
+            self,
+            Self::Starting | Self::Playing | Self::Paused | Self::Stepping | Self::Stopping
+        )
+    }
+
+    pub fn is_paused(self) -> bool {
+        matches!(self, Self::Paused)
+    }
+
+    pub fn can_enter(self) -> bool {
+        matches!(self, Self::Stopped | Self::Failed)
+    }
+
+    pub fn can_stop(self) -> bool {
+        self.is_active()
+    }
+
+    pub fn can_toggle_pause(self) -> bool {
+        matches!(self, Self::Playing | Self::Paused)
+    }
+
+    pub fn toggled_pause(self) -> Option<Self> {
+        match self {
+            Self::Playing => Some(Self::Paused),
+            Self::Paused => Some(Self::Playing),
+            _ => None,
+        }
+    }
+
+    /// Stable mode name exposed by the editor application API.
+    pub fn editor_mode_name(self) -> &'static str {
+        match self {
+            Self::Paused => "Paused",
+            Self::Starting | Self::Playing | Self::Stepping => "Playing",
+            Self::Stopped | Self::Stopping | Self::Failed => "Edit",
+        }
+    }
+}
 
 /// Severity of a [`PlayLog`] line surfaced to the editor console.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +109,27 @@ pub struct PlayStepResult {
     pub frame: u64,
     /// Logs produced during this call, in order.
     pub logs: Vec<PlayLog>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlayInputState {
+    pub keyboard_down: Vec<String>,
+    pub keyboard_held: Vec<String>,
+    pub keyboard_up: Vec<String>,
+    pub keyboard_text: String,
+    pub mouse_down: Vec<String>,
+    pub mouse_held: Vec<String>,
+    pub mouse_up: Vec<String>,
+    pub mouse_position: [f32; 2],
+    pub mouse_delta: [f32; 2],
+    pub pending_events: usize,
+}
+
+#[derive(Clone)]
+pub struct PlayUiCanvasSnapshot {
+    pub node_id: uuid::Uuid,
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub document: acacia_ui::UIDocument,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -158,6 +239,16 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// Serialize the current live world back to a [`NodeFile`] so an agent can
     /// read component values the simulation produced. Errors if not active.
     fn snapshot(&self) -> Result<NodeFile, PlayError>;
+
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+        Ok(Vec::new())
+    }
+
+    fn input_state(&self) -> Result<PlayInputState, PlayError> {
+        Err(PlayError::backend(
+            "this play backend does not expose input state",
+        ))
+    }
 
     /// Deliver `value` into a live script's public string `field` so the running
     /// script reads it on the next [`step`](Self::step). This is the headless

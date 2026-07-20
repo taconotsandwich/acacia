@@ -59,6 +59,12 @@ internal static class EditorApi
 
     internal static EditorApiArgument Arg(string name, object? value) => new(name, value);
 
+    internal static string ApiName(Type declaringType, string memberName) =>
+        $"{declaringType.FullName ?? throw new ArgumentException("Editor API type must have a full name.", nameof(declaringType))}.{memberName}";
+
+    internal static bool IsApi(string api, Type declaringType, string memberName) =>
+        api == ApiName(declaringType, memberName);
+
     private static IReadOnlyDictionary<string, object?> ToArgumentDictionary(EditorApiArgument[] arguments)
     {
         if (arguments.Length == 0)

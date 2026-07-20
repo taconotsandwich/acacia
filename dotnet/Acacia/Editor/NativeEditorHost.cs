@@ -62,7 +62,7 @@ internal sealed class NativeEditorHost : IEditorHost
             return buildProcessorResponse;
         }
 
-        if (request.Api == "Acacia.Editor.Assets.EditorAssets.Import"
+        if (EditorApi.IsApi(request.Api, typeof(EditorAssets), nameof(EditorAssets.Import))
             && managedAssetExtensions.TryRunImportForNativeCommit(
                 request,
                 out var managedImport,
@@ -83,13 +83,16 @@ internal sealed class NativeEditorHost : IEditorHost
             return commitResponse;
         }
 
-        if (request.Api == "Acacia.Editor.Build.BuildPipeline.Build")
+        if (EditorApi.IsApi(request.Api, typeof(BuildPipeline), nameof(BuildPipeline.Build)))
         {
             return DispatchBuild(request);
         }
 
         var nativeResponse = DispatchNative(request);
-        if (request.Api == "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters"
+        if (EditorApi.IsApi(
+                request.Api,
+                typeof(AssetImporterRegistry),
+                nameof(AssetImporterRegistry.GetImporters))
             && request.ExpectedResultType == typeof(IReadOnlyList<AssetImporterDescriptor>))
         {
             return MergeImporterDescriptors(nativeResponse);
@@ -152,10 +155,9 @@ internal sealed class NativeEditorHost : IEditorHost
 
     private static EditorHostRequest ManagedImportCommitRequest(ManagedAssetImportResult result) =>
         new(
-            "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
+            EditorApi.ApiName(typeof(ManagedAssetImporter), nameof(ManagedAssetImporter.Commit)),
             new Dictionary<string, object?>
             {
-                ["sourcePath"] = result.SourcePath,
                 ["outputs"] = result.Outputs,
             },
             typeof(AssetId));
@@ -197,22 +199,39 @@ internal sealed class ManagedInspectorEditorRegistry
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
+        var registerApi = EditorApi.ApiName(
+            typeof(InspectorEditorRegistry),
+            nameof(InspectorEditorRegistry.Register));
+        var registeredEditorsApi = EditorApi.ApiName(
+            typeof(InspectorEditorRegistry),
+            nameof(InspectorEditorRegistry.GetRegisteredEditors));
+        var invokeApi = EditorApi.ApiName(
+            typeof(InspectorEditorRegistry),
+            nameof(InspectorEditorRegistry.Invoke));
         try
         {
-            response = request.Api switch
+            if (request.Api == registerApi)
             {
-                "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => Register(request),
-                "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" =>
-                    EditorHostResponse.Success(
-                        editors
-                            .Values
-                            .Select(editor => editor.Descriptor)
-                            .OrderByDescending(descriptor => descriptor.Priority)
-                            .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
-                            .ToArray()),
-                "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke" => Invoke(request),
-                _ => EditorHostResponse.Success(),
-            };
+                response = Register(request);
+            }
+            else if (request.Api == registeredEditorsApi)
+            {
+                response = EditorHostResponse.Success(
+                    editors
+                        .Values
+                        .Select(editor => editor.Descriptor)
+                        .OrderByDescending(descriptor => descriptor.Priority)
+                        .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
+                        .ToArray());
+            }
+            else if (request.Api == invokeApi)
+            {
+                response = Invoke(request);
+            }
+            else
+            {
+                response = EditorHostResponse.Success();
+            }
         }
         catch (ArgumentException ex)
         {
@@ -220,9 +239,9 @@ internal sealed class ManagedInspectorEditorRegistry
             return true;
         }
 
-        return request.Api is "Acacia.Editor.Inspection.InspectorEditorRegistry.Register"
-            or "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors"
-            or "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke";
+        return request.Api == registerApi
+            || request.Api == registeredEditorsApi
+            || request.Api == invokeApi;
     }
 
     private EditorHostResponse Register(EditorHostRequest request)

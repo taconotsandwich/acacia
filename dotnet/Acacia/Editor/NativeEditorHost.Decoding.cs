@@ -568,14 +568,13 @@ internal static partial class NativeEditorHostWire
 
     private sealed record WireRequest(
         [property: JsonPropertyName("api")] string Api,
-        [property: JsonPropertyName("arguments")] IReadOnlyDictionary<string, EditorHostWireValue> Arguments,
-        [property: JsonPropertyName("expects_result")] bool ExpectsResult);
+        [property: JsonPropertyName("arguments")] IReadOnlyDictionary<string, EditorHostWireValue> Arguments);
 
     private sealed record WireResponse(
         [property: JsonPropertyName("value")] EditorHostWireValue? Value,
         [property: JsonPropertyName("error")] WireError? Error,
         [property: JsonPropertyName("message")] string Message,
-        [property: JsonPropertyName("refresh_hints")] IReadOnlyList<string> RefreshHints);
+        [property: JsonPropertyName("refreshHints")] IReadOnlyList<string> RefreshHints);
 
     private sealed record WireError(
         [property: JsonPropertyName("kind")] string Kind,

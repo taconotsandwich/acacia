@@ -33,7 +33,7 @@ public sealed partial class EditorApiSurfaceTests
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] =
             InspectorSchemaListJson();
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
-            PropertyValueJson("Double", "doubleValue", """{ "F64": 0.75 }""");
+            PropertyValueJson("Double", "doubleValue", "0.75");
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] =
             InspectorContextJson();
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
@@ -67,31 +67,24 @@ public sealed partial class EditorApiSurfaceTests
             "acacia.audio.AudioEmitter",
             arguments
                 .GetProperty("componentType")
-                .GetProperty("Object")
                 .GetProperty("stableId")
-                .GetProperty("String")
                 .GetString());
         Assert.Equal(
             "gain",
             arguments
                 .GetProperty("path")
-                .GetProperty("String")
                 .GetString());
         Assert.Equal(
             "Double",
             arguments
                 .GetProperty("value")
-                .GetProperty("Object")
                 .GetProperty("kind")
-                .GetProperty("String")
                 .GetString());
         Assert.Equal(
             0.5,
             arguments
                 .GetProperty("value")
-                .GetProperty("Object")
                 .GetProperty("doubleValue")
-                .GetProperty("F64")
                 .GetDouble());
     }
 
@@ -108,7 +101,7 @@ public sealed partial class EditorApiSurfaceTests
                     "message": "Invalid import path."
                   },
                   "message": "",
-                  "refresh_hints": []
+                  "refreshHints": []
                 }
                 """,
         };
@@ -119,6 +112,22 @@ public sealed partial class EditorApiSurfaceTests
                 () => EditorAssets.Import("assets/missing.png"));
             Assert.Contains("Invalid import path.", exception.Message);
         }
+    }
+
+    [Theory]
+    [InlineData("""{"error":null,"message":"","refreshHints":[]}""")]
+    [InlineData("""{"value":null,"message":"","refreshHints":[]}""")]
+    [InlineData("""{"value":null,"error":null,"refreshHints":[]}""")]
+    [InlineData("""{"value":null,"error":null,"message":""}""")]
+    [InlineData("""{"value":{"String":"x"},"error":null,"message":"","refresh_hints":[]}""")]
+    [InlineData("""{"value":null,"error":null,"message":"","refreshHints":[],"unexpected":true}""")]
+    public void NativeEditorHost_RejectsNonCanonicalResponseEnvelopes(string responseJson)
+    {
+        var response = NativeEditorHostWire.DeserializeResponse(responseJson, expectedType: null);
+        var error = Assert.IsType<EditorHostError>(response.Error);
+
+        Assert.Equal(EditorHostErrorKind.HostFailure, error.Kind);
+        Assert.Contains("invalid response JSON", error.Message);
     }
 
     [Fact]
@@ -198,9 +207,20 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(SampleManagedImporter.OutputAsset, imported);
         }
 
-        Assert.Contains(
+        var commitRequest = Assert.Single(
             transport.RequestJsons,
             requestJson => RequestApi(requestJson) == "Acacia.Editor.Assets.ManagedAssetImporter.Commit");
+        using (var document = JsonDocument.Parse(commitRequest))
+        {
+            Assert.Equal(
+                new[] { "outputs" },
+                document.RootElement
+                    .GetProperty("arguments")
+                    .EnumerateObject()
+                    .Select(property => property.Name)
+                    .Order(StringComparer.Ordinal)
+                    .ToArray());
+        }
         Assert.Contains("assets/custom/sample.managed", RecordingAssetPostprocessor.Preprocessed);
         Assert.Contains(SampleManagedImporter.OutputAsset, RecordingAssetPostprocessor.Postprocessed);
         Assert.Contains(
@@ -293,8 +313,8 @@ public sealed partial class EditorApiSurfaceTests
             requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldNodes.Rename");
         using var document = JsonDocument.Parse(renameRequest);
         var arguments = document.RootElement.GetProperty("arguments");
-        Assert.Equal("world-root", arguments.GetProperty("node").GetProperty("String").GetString());
-        Assert.Equal("Player", arguments.GetProperty("name").GetProperty("String").GetString());
+        Assert.Equal("world-root", arguments.GetProperty("node").GetString());
+        Assert.Equal("Player", arguments.GetProperty("name").GetString());
     }
 
     [Fact]
@@ -343,13 +363,12 @@ public sealed partial class EditorApiSurfaceTests
         using (var document = JsonDocument.Parse(openRequest))
         {
             var root = document.RootElement;
-            Assert.True(root.GetProperty("expects_result").GetBoolean());
+            Assert.Equal(2, root.EnumerateObject().Count());
             Assert.Equal(
                 "assets/worlds/alt.acacia",
                 root
                     .GetProperty("arguments")
                     .GetProperty("path")
-                    .GetProperty("String")
                     .GetString());
         }
 
@@ -358,13 +377,15 @@ public sealed partial class EditorApiSurfaceTests
             requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.SaveAs");
         using (var document = JsonDocument.Parse(saveAsRequest))
         {
-            var arguments = document.RootElement.GetProperty("arguments");
+            var root = document.RootElement;
+            Assert.Equal(2, root.EnumerateObject().Count());
+            var arguments = root.GetProperty("arguments");
             Assert.Equal(
                 "assets/worlds/alt.acacia",
-                arguments.GetProperty("id").GetProperty("String").GetString());
+                arguments.GetProperty("id").GetString());
             Assert.Equal(
                 "assets/worlds/saved.acacia",
-                arguments.GetProperty("path").GetProperty("String").GetString());
+                arguments.GetProperty("path").GetString());
         }
     }
 
@@ -382,11 +403,42 @@ public sealed partial class EditorApiSurfaceTests
             "Set ACACIA_EDITOR_NATIVE_LIBRARY to the built acacia_editor native library.");
         Assert.True(File.Exists(libraryPath), $"Native editor library does not exist: {libraryPath}");
 
-        using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
-        using var transport = new NativeEditorHostTransport();
-        using (EditorApi.InstallNativeHost(transport))
+        var projectPath = Path.Combine(
+            Path.GetTempPath(),
+            $"acacia-editor-native-smoke-{Guid.NewGuid():N}");
+        try
         {
-            Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
+            using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
+            using var transport = new NativeEditorHostTransport();
+            using (EditorApi.InstallNativeHost(transport))
+            {
+                Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
+                EditorApi.Invoke(
+                    "Acacia.Editor.Launcher.Launcher.CreateProject",
+                    EditorApi.Arg("path", projectPath));
+
+                var created = WorldNodes.CreateNode(new NodeCreateOptions(
+                    "Parity Node",
+                    NodeDimension.General));
+                Selection.Set(created);
+                WorldNodes.Rename(created, "Parity Renamed");
+                WorldNodes.SetEnabled(created, false);
+
+                var observed = WorldNodes.GetNode(created);
+                Assert.Equal(created, observed.Node);
+                Assert.Equal("Parity Renamed", observed.Name);
+                Assert.Null(observed.Parent);
+                Assert.False(observed.IsActive);
+                Assert.Equal(created, Selection.Active);
+                Assert.Equal(new[] { created }, Selection.Nodes);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(projectPath))
+            {
+                Directory.Delete(projectPath, recursive: true);
+            }
         }
     }
 

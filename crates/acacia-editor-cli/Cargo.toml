@@ -8,6 +8,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-project = { path = "../acacia-project" }
 clap = { version = "=4.6.1", features = ["derive"] }

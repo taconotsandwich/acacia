@@ -91,6 +91,13 @@ internal sealed record ManagedAssetImportResult(
     IReadOnlyList<ImportedAssetOutput> Outputs,
     IReadOnlyDictionary<string, string> Metadata);
 
+internal static class ManagedAssetImporter
+{
+    internal static AssetId Commit(IReadOnlyList<ImportedAssetOutput> outputs) =>
+        EditorApi.NotReady<AssetId>(
+            EditorApi.Arg("outputs", outputs));
+}
+
 public sealed class AssetImportContext
 {
     public AssetImportContext(string sourcePath, AssetImportOptions options)

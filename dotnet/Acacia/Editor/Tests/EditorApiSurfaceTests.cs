@@ -292,11 +292,28 @@ public sealed partial class EditorApiSurfaceTests
         using var document = JsonDocument.Parse(transport.RequestJson!);
         var root = document.RootElement;
         Assert.Equal("Acacia.Editor.Assets.EditorAssets.Import", root.GetProperty("api").GetString());
-        Assert.True(root.GetProperty("expects_result").GetBoolean());
+        Assert.Equal(2, root.EnumerateObject().Count());
         var arguments = root.GetProperty("arguments");
-        Assert.Equal("assets/hero.png", arguments.GetProperty("path").GetProperty("String").GetString());
-        Assert.True(arguments.GetProperty("force").GetProperty("Bool").GetBoolean());
-        Assert.Equal("image", arguments.GetProperty("importerId").GetProperty("String").GetString());
+        Assert.Equal("assets/hero.png", arguments.GetProperty("path").GetString());
+        Assert.True(arguments.GetProperty("force").GetBoolean());
+        Assert.Equal("image", arguments.GetProperty("importerId").GetString());
+    }
+
+    [Fact]
+    public void NativeEditorHost_RejectsInlineSettingsForNativeImportBeforeTransport()
+    {
+        var transport = new RecordingTransport();
+        var importOptions = new AssetImportOptions(
+            Settings: new Dictionary<string, string> { ["quality"] = "high" });
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var exception = Assert.Throws<ArgumentException>(
+                () => EditorAssets.Import("assets/hero.png", importOptions));
+            Assert.Contains("does not accept inline settings", exception.Message);
+        }
+
+        Assert.Empty(transport.RequestJsons);
     }
 
     [Fact]
@@ -319,12 +336,11 @@ public sealed partial class EditorApiSurfaceTests
         using var document = JsonDocument.Parse(transport.RequestJson!);
         var root = document.RootElement;
         Assert.Equal("Acacia.Editor.Assets.EditorAssets.Refresh", root.GetProperty("api").GetString());
-        Assert.True(root.GetProperty("expects_result").GetBoolean());
+        Assert.Equal(2, root.EnumerateObject().Count());
         var options = root
             .GetProperty("arguments")
-            .GetProperty("options")
-            .GetProperty("Object");
-        Assert.Equal("ImportStale", options.GetProperty("mode").GetProperty("String").GetString());
+            .GetProperty("options");
+        Assert.Equal("ImportStale", options.GetProperty("mode").GetString());
     }
 
     [Theory]
@@ -344,9 +360,9 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         using var document = JsonDocument.Parse(transport.RequestJson!);
-        var options = document.RootElement.GetProperty("arguments").GetProperty("options").GetProperty("Object");
-        Assert.Equal("Manager", options.GetProperty("name").GetProperty("String").GetString());
-        Assert.Equal(expectedKey, options.GetProperty("dimension").GetProperty("String").GetString());
+        var options = document.RootElement.GetProperty("arguments").GetProperty("options");
+        Assert.Equal("Manager", options.GetProperty("name").GetString());
+        Assert.Equal(expectedKey, options.GetProperty("dimension").GetString());
     }
 
     [Fact]
@@ -360,8 +376,8 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         using var document = JsonDocument.Parse(transport.RequestJson!);
-        var options = document.RootElement.GetProperty("arguments").GetProperty("options").GetProperty("Object");
-        Assert.Equal("general", options.GetProperty("dimension").GetProperty("String").GetString());
+        var options = document.RootElement.GetProperty("arguments").GetProperty("options");
+        Assert.Equal("general", options.GetProperty("dimension").GetString());
     }
 
     [Fact]
@@ -372,17 +388,15 @@ public sealed partial class EditorApiSurfaceTests
             ResponseJson = """
                 {
                   "value": {
-                    "Object": {
-                      "projectPath": { "String": "/project" },
-                      "projectName": { "String": "project" },
-                      "engineVersion": { "String": "1.2.3" },
-                      "isDirty": { "Bool": true },
-                      "playModeState": { "String": "Edit" }
-                    }
+                    "projectPath": "/project",
+                    "projectName": "project",
+                    "engineVersion": "1.2.3",
+                    "isDirty": true,
+                    "playModeState": "Edit"
                   },
                   "error": null,
                   "message": "",
-                  "refresh_hints": []
+                  "refreshHints": []
                 }
                 """,
         };
@@ -406,72 +420,58 @@ public sealed partial class EditorApiSurfaceTests
         transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetTransform3D"] = """
             {
               "value": {
-                "Object": {
-                  "position": { "List": [{ "F64": 1.0 }, { "F64": 2.0 }, { "F64": 3.0 }] },
-                  "rotation": { "List": [{ "F64": 0.0 }, { "F64": 0.0 }, { "F64": 0.0 }, { "F64": 1.0 }] },
-                  "scale": { "List": [{ "F64": 4.0 }, { "F64": 5.0 }, { "F64": 6.0 }] }
-                }
+                "position": [1.0, 2.0, 3.0],
+                "rotation": [0.0, 0.0, 0.0, 1.0],
+                "scale": [4.0, 5.0, 6.0]
               },
               "error": null,
               "message": "",
-              "refresh_hints": []
+              "refreshHints": []
             }
             """;
         transport.ResponsesByApi["Acacia.Editor.Assets.EditorAssets.Search"] = $$"""
             {
               "value": {
-                "Object": {
-                  "assets": {
-                    "List": [
-                      {
-                        "Object": {
-                          "id": { "String": "{{asset}}" },
-                          "name": { "String": "hero.png" },
-                          "path": { "String": "textures/hero.png" },
-                          "typeName": { "String": "Texture" },
-                          "lifecycleState": { "String": "Imported" }
-                        }
-                      }
-                    ]
-                  },
-                  "totalCount": { "U64": 1 }
-                }
+                "assets": [
+                  {
+                    "id": "{{asset}}",
+                    "name": "hero.png",
+                    "path": "textures/hero.png",
+                    "typeName": "Texture",
+                    "lifecycleState": "Imported"
+                  }
+                ],
+                "totalCount": 1
               },
               "error": null,
               "message": "",
-              "refresh_hints": []
+              "refreshHints": []
             }
             """;
         transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.GetCommands"] = """
             {
-              "value": {
-                "List": [
-                  {
-                    "Object": {
-                      "id": { "String": "clear" },
-                      "displayName": { "String": "Clear" },
-                      "description": { "String": "Clear editor console entries." },
-                      "usage": { "String": "clear" }
-                    }
-                  }
-                ]
-              },
+              "value": [
+                {
+                  "id": "clear",
+                  "displayName": "Clear",
+                  "description": "Clear editor console entries.",
+                  "usage": "clear"
+                }
+              ],
               "error": null,
               "message": "",
-              "refresh_hints": []
+              "refreshHints": []
             }
             """;
         transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.Execute"] = """
             {
               "value": {
-                "Object": {
-                  "success": { "Bool": true },
-                  "message": { "String": "Console cleared." }
-                }
+                "success": true,
+                "message": "Console cleared."
               },
               "error": null,
               "message": "",
-              "refresh_hints": []
+              "refreshHints": []
             }
             """;
 
@@ -500,10 +500,10 @@ public sealed partial class EditorApiSurfaceTests
         {
             ResponseJson = """
                 {
-                  "value": { "List": [] },
+                  "value": [],
                   "error": null,
                   "message": "",
-                  "refresh_hints": []
+                  "refreshHints": []
                 }
                 """,
         };
@@ -525,12 +525,11 @@ public sealed partial class EditorApiSurfaceTests
         {
             var filter = document.RootElement
                 .GetProperty("arguments")
-                .GetProperty("filter")
-                .GetProperty("Object");
-            Assert.Equal("Warning", filter.GetProperty("minimumLevel").GetProperty("String").GetString());
-            Assert.Equal("missing", filter.GetProperty("search").GetProperty("String").GetString());
-            Assert.Equal("validation", filter.GetProperty("category").GetProperty("String").GetString());
-            Assert.True(filter.GetProperty("includeCollapsed").GetProperty("Bool").GetBoolean());
+                .GetProperty("filter");
+            Assert.Equal("Warning", filter.GetProperty("minimumLevel").GetString());
+            Assert.Equal("missing", filter.GetProperty("search").GetString());
+            Assert.Equal("validation", filter.GetProperty("category").GetString());
+            Assert.True(filter.GetProperty("includeCollapsed").GetBoolean());
         }
 
         Assert.Equal(
@@ -538,10 +537,11 @@ public sealed partial class EditorApiSurfaceTests
             RequestApi(transport.RequestJsons[1]));
         using (var document = JsonDocument.Parse(transport.RequestJsons[1]))
         {
-            Assert.True(document.RootElement
+            var root = document.RootElement;
+            Assert.Equal(2, root.EnumerateObject().Count());
+            Assert.True(root
                 .GetProperty("arguments")
                 .GetProperty("enabled")
-                .GetProperty("Bool")
                 .GetBoolean());
         }
     }
@@ -572,9 +572,8 @@ public sealed partial class EditorApiSurfaceTests
         using var document = JsonDocument.Parse(transport.RequestJsons[1]);
         var enabled = document.RootElement
             .GetProperty("arguments")
-            .GetProperty("enabled")
-            .GetProperty("List");
-        Assert.Equal("acacia-ui", enabled[0].GetProperty("String").GetString());
-        Assert.Equal("acacia-render2d", enabled[1].GetProperty("String").GetString());
+            .GetProperty("enabled");
+        Assert.Equal("acacia-ui", enabled[0].GetString());
+        Assert.Equal("acacia-render2d", enabled[1].GetString());
     }
 }

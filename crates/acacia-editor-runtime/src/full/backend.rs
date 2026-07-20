@@ -2,8 +2,8 @@ use std::path::Path;
 
 use acacia_app::load_all_settings;
 use acacia_editor_play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
-    RenderedFrame, ScriptReloadResult,
+    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{
     expand_project_node_instances, expand_project_node_instances_with_field_map,
@@ -309,6 +309,18 @@ impl PlayModeBackend for RuntimePlayBackend {
             &session.entities,
         )
         .map_err(|err| PlayError::backend(format!("world snapshot failed: {err}")))
+    }
+
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+        ui_bridge::canvas_snapshots(session)
+    }
+
+    fn input_state(&self) -> Result<PlayInputState, PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+        input::debug_state(session)
     }
 
     fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {

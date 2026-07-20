@@ -119,7 +119,7 @@ fn mac_ui_native_editor_smoke() {
 
     let snapshot = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.Headless.Snapshot" }),
+        serde_json::json!({ "api": "Acacia.Editor.Headless.Snapshot", "arguments": {} }),
     );
     let project_path = snapshot["projectPath"].as_str().unwrap_or_default();
     let expected_project = project.canonicalize().unwrap_or_else(|_| project.clone());
@@ -132,17 +132,18 @@ fn mac_ui_native_editor_smoke() {
         expected_project.display()
     );
 
-    let build_request = serde_json::json!({ "api": "Acacia.Editor.Build.BuildScripts" });
+    let build_request =
+        serde_json::json!({ "api": "Acacia.Editor.Build.BuildScripts", "arguments": {} });
     let build_response = live_request(&socket, &build_request)
         .unwrap_or_else(|err| panic!("live request failed to send {build_request}: {err}"));
     if !build_response["error"].is_null() {
         let jobs = live_value(
             &socket,
-            serde_json::json!({ "api": "Acacia.Editor.Service.Jobs.List" }),
+            serde_json::json!({ "api": "Acacia.Editor.Session.Jobs.List", "arguments": {} }),
         );
         let console = live_value(
             &socket,
-            serde_json::json!({ "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" }),
+            serde_json::json!({ "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries", "arguments": {} }),
         );
         panic!(
             "BuildScripts failed before native play validation: request={build_request} \
@@ -175,7 +176,7 @@ fn mac_ui_native_editor_smoke() {
 
     let pointer_state = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState" }),
+        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState", "arguments": {} }),
     );
     assert_eq!(
         pointer_state["active"].as_bool(),
@@ -199,7 +200,7 @@ fn mac_ui_native_editor_smoke() {
     std::thread::sleep(Duration::from_millis(250));
     let key_state = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState" }),
+        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState", "arguments": {} }),
     );
     assert_json_array_contains(
         &key_state["keyboardHeld"],
@@ -212,7 +213,7 @@ fn mac_ui_native_editor_smoke() {
         &socket,
         serde_json::json!({
             "api": "Acacia.Editor.GameView.Play",
-            "arguments": { "action": "exit" }
+            "arguments": { "action": "stop" }
         }),
     );
 

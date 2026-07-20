@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use acacia_ecs::World;
-use acacia_editor_play::PlayError;
-use uuid::Uuid;
+use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
 use super::session::PlaySession;
 
@@ -11,23 +10,10 @@ use acacia_core::AssetId;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_loader::{AssetLoader, LoadContext};
 
-#[derive(Clone)]
-#[cfg(feature = "editor-package-acacia-ui")]
-pub struct RuntimeUiCanvasSnapshot {
-    pub node_id: Uuid,
-    pub document: acacia_ui::UIDocument,
-}
-
-#[derive(Clone)]
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub struct RuntimeUiCanvasSnapshot {
-    pub node_id: Uuid,
-}
-
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn canvas_snapshots(
     session: &PlaySession,
-) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
+) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
     let Some(store) = session
         .app
         .world
@@ -42,7 +28,7 @@ pub(super) fn canvas_snapshots(
                 "live UICanvas entity {entity:?} has no node id for Game View mirroring"
             ))
         })?;
-        snapshots.push(RuntimeUiCanvasSnapshot {
+        snapshots.push(PlayUiCanvasSnapshot {
             node_id,
             document: acacia_ui::UIDocument {
                 dom: state.dom.clone(),
@@ -57,7 +43,7 @@ pub(super) fn canvas_snapshots(
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 pub(super) fn canvas_snapshots(
     _session: &PlaySession,
-) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
+) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
     Ok(Vec::new())
 }
 

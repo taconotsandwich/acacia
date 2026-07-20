@@ -8,7 +8,10 @@ name = "acacia-editor-mcp"
 path = "src/main.rs"
 
 [dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 tempfile = { workspace = true }

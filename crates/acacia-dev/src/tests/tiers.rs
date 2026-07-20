@@ -1,19 +1,27 @@
 #[test]
 fn replay_tier_is_route_schema_and_session_focused() {
     let steps = replay_steps();
-    assert_eq!(steps.len(), 4);
+    assert_eq!(steps.len(), 5);
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"protocol::tests::")));
     assert!(steps
         .iter()
-        .any(|step| step.args.contains(&"route_descriptor_contract")));
+        .any(|step| step.args.contains(&"registry_contract")));
+    assert!(steps
+        .iter()
+        .any(|step| step.args.contains(&"registry_architecture")));
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"route_schema_and_session_replay")));
-    assert!(steps.iter().any(|step| step
-        .args
-        .contains(&"editor::session_log_records_replayable_requests_and_responses")));
+    let cli = steps
+        .iter()
+        .find(|step| {
+            step.args
+                .contains(&"editor::session_log_records_replayable_requests_and_responses")
+        })
+        .expect("replay tier should exercise the editor CLI session log");
+    assert!(cli.args.contains(&"acacia-editor-cli"));
 }
 
 #[test]

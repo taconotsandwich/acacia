@@ -3,10 +3,7 @@ namespace Acacia.Editor;
 internal sealed record EditorHostRequest(
     string Api,
     IReadOnlyDictionary<string, object?> Arguments,
-    Type? ExpectedResultType)
-{
-    public bool ExpectsResult => ExpectedResultType is not null;
-}
+    Type? ExpectedResultType);
 
 internal enum EditorHostErrorKind
 {

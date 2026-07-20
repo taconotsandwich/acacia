@@ -1,4 +1,4 @@
-use acacia_editor_play::PlayError;
+use acacia_editor_play::{PlayError, PlayInputState};
 
 use super::session::PlaySession;
 
@@ -9,20 +9,6 @@ use acacia_input::{ControlId, InputResource};
 mod pending;
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) use pending::PendingPlayInput;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RuntimeInputDebugState {
-    pub keyboard_down: Vec<String>,
-    pub keyboard_held: Vec<String>,
-    pub keyboard_up: Vec<String>,
-    pub keyboard_text: String,
-    pub mouse_down: Vec<String>,
-    pub mouse_held: Vec<String>,
-    pub mouse_up: Vec<String>,
-    pub mouse_position: [f32; 2],
-    pub mouse_delta: [f32; 2],
-    pub pending_events: usize,
-}
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {
@@ -41,7 +27,7 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) {
 pub(super) fn apply_pending_input(_session: &mut PlaySession) {}
 
 #[cfg(feature = "editor-package-acacia-input")]
-pub(super) fn debug_state(session: &PlaySession) -> Result<RuntimeInputDebugState, PlayError> {
+pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
     let input = session
         .app
         .world
@@ -67,7 +53,7 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<RuntimeInputDebugStat
     let mouse_held = sorted_control_names(input.raw_state.mouse.held.iter(), &input.interner);
     let mouse_up =
         sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
-    Ok(RuntimeInputDebugState {
+    Ok(PlayInputState {
         keyboard_down,
         keyboard_held,
         keyboard_up,
@@ -82,7 +68,7 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<RuntimeInputDebugStat
 }
 
 #[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn debug_state(_session: &PlaySession) -> Result<RuntimeInputDebugState, PlayError> {
+pub(super) fn debug_state(_session: &PlaySession) -> Result<PlayInputState, PlayError> {
     Err(PlayError::backend(
         "input state is not available in this editor build profile",
     ))

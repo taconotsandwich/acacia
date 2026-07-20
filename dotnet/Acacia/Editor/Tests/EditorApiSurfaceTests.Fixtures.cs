@@ -80,41 +80,39 @@ public sealed partial class EditorApiSurfaceTests
           "value": null,
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
     private static string HostSuccessString(string value) =>
         $$"""
         {
-          "value": { "String": "{{value}}" },
+          "value": {{JsonSerializer.Serialize(value)}},
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
     private static string HostSuccessBool(bool value) =>
         $$"""
         {
-          "value": { "Bool": {{value.ToString().ToLowerInvariant()}} },
+          "value": {{value.ToString().ToLowerInvariant()}},
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
     private static string HostSuccessStringList(params string[] values)
     {
-        var listJson = string.Join(
-            ", ",
-            values.Select(value => $$"""{ "String": "{{value}}" }"""));
+        var listJson = JsonSerializer.Serialize(values);
         return $$"""
         {
-          "value": { "List": [{{listJson}}] },
+          "value": {{listJson}},
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
     }
@@ -123,40 +121,32 @@ public sealed partial class EditorApiSurfaceTests
         """
         {
           "value": {
-            "Object": {
-              "requested": { "List": [{ "String": "acacia-ui" }] },
-              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-ui" }] },
-              "packages": {
-                "List": [
-                  {
-                    "Object": {
-                      "id": { "String": "acacia-core" },
-                      "displayName": { "String": "Acacia Core" },
-                      "description": { "String": "Core package." },
-                      "required": { "Bool": true },
-                      "requires": { "List": [] },
-                      "requested": { "Bool": false },
-                      "enabled": { "Bool": true }
-                    }
-                  },
-                  {
-                    "Object": {
-                      "id": { "String": "acacia-ui" },
-                      "displayName": { "String": "UI" },
-                      "description": { "String": "UI package." },
-                      "required": { "Bool": false },
-                      "requires": { "List": [{ "String": "acacia-input" }] },
-                      "requested": { "Bool": true },
-                      "enabled": { "Bool": true }
-                    }
-                  }
-                ]
+            "requested": ["acacia-ui"],
+            "enabled": ["acacia-core", "acacia-ui"],
+            "packages": [
+              {
+                "id": "acacia-core",
+                "displayName": "Acacia Core",
+                "description": "Core package.",
+                "required": true,
+                "requires": [],
+                "requested": false,
+                "enabled": true
+              },
+              {
+                "id": "acacia-ui",
+                "displayName": "UI",
+                "description": "UI package.",
+                "required": false,
+                "requires": ["acacia-input"],
+                "requested": true,
+                "enabled": true
               }
-            }
+            ]
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -164,14 +154,12 @@ public sealed partial class EditorApiSurfaceTests
         """
         {
           "value": {
-            "Object": {
-              "requested": { "List": [{ "String": "acacia-ui" }] },
-              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-ui" }] }
-            }
+            "requested": ["acacia-ui"],
+            "enabled": ["acacia-core", "acacia-ui"]
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -182,15 +170,13 @@ public sealed partial class EditorApiSurfaceTests
         $$"""
         {
           "value": {
-            "Object": {
-              "assetCount": { "I64": {{assetCount}} },
-              "staleCount": { "I64": {{staleCount}} },
-              "importedCount": { "I64": {{importedCount}} }
-            }
+            "assetCount": {{assetCount}},
+            "staleCount": {{staleCount}},
+            "importedCount": {{importedCount}}
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -198,15 +184,13 @@ public sealed partial class EditorApiSurfaceTests
         $$"""
         {
           "value": {
-            "Object": {
-              "id": { "String": "{{path}}" },
-              "path": { "String": "{{path}}" },
-              "name": { "String": "{{name}}" }
-            }
+            "id": "{{path}}",
+            "path": "{{path}}",
+            "name": "{{name}}"
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -216,24 +200,20 @@ public sealed partial class EditorApiSurfaceTests
     private static string HostSuccessImporterList(int? version)
     {
         var versionField = version.HasValue
-            ? $",\n                  \"version\": {{ \"U64\": {version.Value} }}"
+            ? $",\n              \"version\": {version.Value}"
             : string.Empty;
         return $$"""
         {
-          "value": {
-            "List": [
-              {
-                "Object": {
-                  "id": { "String": "copy" },
-                  "displayName": { "String": "copy" },
-                  "extensions": { "List": [{ "String": "txt" }] }{{versionField}}
-                }
-              }
-            ]
-          },
+          "value": [
+            {
+              "id": "copy",
+              "displayName": "copy",
+              "extensions": ["txt"]{{versionField}}
+            }
+          ],
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
     }
@@ -245,18 +225,16 @@ public sealed partial class EditorApiSurfaceTests
         $$"""
         {
           "value": {
-            "Object": {
-              "profile": { "String": "{{profile}}" },
-              "result": { "String": "{{result}}" },
-              "outputPath": { "String": "{{outputPath}}" },
-              "durationMs": { "F64": 125.0 },
-              "warnings": { "List": [] },
-              "errors": { "List": [] }
-            }
+            "profile": "{{profile}}",
+            "result": "{{result}}",
+            "outputPath": "{{outputPath}}",
+            "durationMs": 125.0,
+            "warnings": [],
+            "errors": []
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -269,53 +247,43 @@ public sealed partial class EditorApiSurfaceTests
             "message": "{{message}}"
           },
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
     private static string InspectorSchemaListJson() =>
         """
         {
-          "value": {
-            "List": [
-              {
-                "Object": {
-                  "componentType": {
-                    "Object": {
-                      "stableId": { "String": "acacia.audio.AudioEmitter" },
-                      "displayName": { "String": "Audio Emitter" }
-                    }
-                  },
-                  "displayName": { "String": "Audio Emitter" },
-                  "source": { "String": "Generated" },
-                  "allowMultiple": { "Bool": false },
-                  "properties": {
-                    "List": [
-                      {
-                        "Object": {
-                          "path": { "String": "gain" },
-                          "displayName": { "String": "Gain" },
-                          "kind": { "String": "Float" },
-                          "typeName": { "String": "f32" },
-                          "source": { "String": "Generated" },
-                          "isReadOnly": { "Bool": false },
-                          "isNullable": { "Bool": false },
-                          "group": "Null",
-                          "tooltip": "Null",
-                          "min": "Null",
-                          "max": "Null",
-                          "options": { "List": [] }
-                        }
-                      }
-                    ]
-                  }
+          "value": [
+            {
+              "componentType": {
+                "stableId": "acacia.audio.AudioEmitter",
+                "displayName": "Audio Emitter"
+              },
+              "displayName": "Audio Emitter",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": [
+                {
+                  "path": "gain",
+                  "displayName": "Gain",
+                  "kind": "Float",
+                  "typeName": "f32",
+                  "source": "Generated",
+                  "isReadOnly": false,
+                  "isNullable": false,
+                  "group": null,
+                  "tooltip": null,
+                  "min": null,
+                  "max": null,
+                  "options": []
                 }
-              }
-            ]
-          },
+              ]
+            }
+          ],
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -323,14 +291,12 @@ public sealed partial class EditorApiSurfaceTests
         $$"""
         {
           "value": {
-            "Object": {
-              "kind": { "String": "{{kind}}" },
-              "{{fieldName}}": {{fieldValueJson}}
-            }
+            "kind": "{{kind}}",
+            "{{fieldName}}": {{fieldValueJson}}
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -338,86 +304,64 @@ public sealed partial class EditorApiSurfaceTests
         """
         {
           "value": {
-            "Object": {
-              "nodes": { "List": [{ "String": "root" }] },
-              "components": {
-                "List": [
-                  {
-                    "Object": {
-                      "schema": {
-                        "Object": {
-                          "componentType": {
-                            "Object": {
-                              "stableId": { "String": "acacia.audio.AudioEmitter" },
-                              "displayName": { "String": "Audio Emitter" }
-                            }
-                          },
-                          "displayName": { "String": "Audio Emitter" },
-                          "source": { "String": "Generated" },
-                          "allowMultiple": { "Bool": false },
-                          "properties": {
-                            "List": [
-                              {
-                                "Object": {
-                                  "path": { "String": "gain" },
-                                  "displayName": { "String": "Gain" },
-                                  "kind": { "String": "Float" },
-                                  "typeName": { "String": "f32" },
-                                  "source": { "String": "Generated" },
-                                  "isReadOnly": { "Bool": false },
-                                  "isNullable": { "Bool": false },
-                                  "group": "Null",
-                                  "tooltip": "Null",
-                                  "min": "Null",
-                                  "max": "Null",
-                                  "options": { "List": [] }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      },
-                      "properties": {
-                        "List": [
-                          {
-                            "Object": {
-                              "schema": {
-                                "Object": {
-                                  "path": { "String": "gain" },
-                                  "displayName": { "String": "Gain" },
-                                  "kind": { "String": "Float" },
-                                  "typeName": { "String": "f32" },
-                                  "source": { "String": "Generated" },
-                                  "isReadOnly": { "Bool": false },
-                                  "isNullable": { "Bool": false },
-                                  "group": "Null",
-                                  "tooltip": "Null",
-                                  "min": "Null",
-                                  "max": "Null",
-                                  "options": { "List": [] }
-                                }
-                              },
-                              "value": {
-                                "Object": {
-                                  "kind": { "String": "Double" },
-                                  "doubleValue": { "F64": 0.75 }
-                                }
-                              },
-                              "hasMultipleValues": { "Bool": false },
-                              "isOverridden": { "Bool": false }
-                            }
-                          }
-                        ]
-                      }
+            "nodes": ["root"],
+            "components": [
+              {
+                "schema": {
+                  "componentType": {
+                    "stableId": "acacia.audio.AudioEmitter",
+                    "displayName": "Audio Emitter"
+                  },
+                  "displayName": "Audio Emitter",
+                  "source": "Generated",
+                  "allowMultiple": false,
+                  "properties": [
+                    {
+                      "path": "gain",
+                      "displayName": "Gain",
+                      "kind": "Float",
+                      "typeName": "f32",
+                      "source": "Generated",
+                      "isReadOnly": false,
+                      "isNullable": false,
+                      "group": null,
+                      "tooltip": null,
+                      "min": null,
+                      "max": null,
+                      "options": []
                     }
+                  ]
+                },
+                "properties": [
+                  {
+                    "schema": {
+                      "path": "gain",
+                      "displayName": "Gain",
+                      "kind": "Float",
+                      "typeName": "f32",
+                      "source": "Generated",
+                      "isReadOnly": false,
+                      "isNullable": false,
+                      "group": null,
+                      "tooltip": null,
+                      "min": null,
+                      "max": null,
+                      "options": []
+                    },
+                    "value": {
+                      "kind": "Double",
+                      "doubleValue": 0.75
+                    },
+                    "hasMultipleValues": false,
+                    "isOverridden": false
                   }
                 ]
               }
-            }
+            ]
           },
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 
@@ -447,22 +391,18 @@ public sealed partial class EditorApiSurfaceTests
     private static string HostSuccessWorldNodes() =>
         """
         {
-          "value": {
-            "List": [
-              {
-                "Object": {
-                  "node": { "String": "world-root" },
-                  "name": { "String": "Root" },
-                  "parent": "Null",
-                  "siblingIndex": { "I64": 0 },
-                  "isActive": { "Bool": true }
-                }
-              }
-            ]
-          },
+          "value": [
+            {
+              "node": "world-root",
+              "name": "Root",
+              "parent": null,
+              "siblingIndex": 0,
+              "isActive": true
+            }
+          ],
           "error": null,
           "message": "",
-          "refresh_hints": []
+          "refreshHints": []
         }
         """;
 

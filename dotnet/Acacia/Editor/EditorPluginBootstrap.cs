@@ -469,7 +469,7 @@ public static class EditorPluginBootstrap
     {
         public string Dispatch(string requestJson) =>
             """
-            {"value":null,"error":{"kind":"MissingRoute","message":"Managed editor startup has no native route for this declaration-time API."},"message":"","refresh_hints":[]}
+            {"value":null,"error":{"kind":"MissingRoute","message":"Managed editor startup has no native route for this declaration-time API."},"message":"","refreshHints":[]}
             """;
     }
 }

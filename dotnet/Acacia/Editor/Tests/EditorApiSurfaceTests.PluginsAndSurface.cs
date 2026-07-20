@@ -319,15 +319,11 @@ public sealed partial class EditorApiSurfaceTests
         var arguments = document.RootElement.GetProperty("arguments");
         Assert.Equal("desktop-dev", arguments
             .GetProperty("profile")
-            .GetProperty("Object")
             .GetProperty("id")
-            .GetProperty("String")
             .GetString());
         Assert.True(arguments
             .GetProperty("options")
-            .GetProperty("Object")
             .GetProperty("clean")
-            .GetProperty("Bool")
             .GetBoolean());
     }
 
