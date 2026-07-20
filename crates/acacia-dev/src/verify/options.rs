@@ -154,9 +154,9 @@ impl VerifyTier {
             Self::DogfoodRuntime => "Managed dogfood runtime checks",
             Self::FeatureIsolation => "Single-feature build isolation checks",
             Self::Release => "Release build and bundle contract checks",
-            Self::Mac => "Headless and native macOS checks",
-            Self::Linux => "Headless and native Linux checks",
-            Self::Android => "Android-compatible headless checks",
+            Self::Mac => "macOS aggregate, allowing unavailable host requirements",
+            Self::Linux => "Linux aggregate, allowing unavailable host requirements",
+            Self::Android => "Android aggregate, allowing unavailable host requirements",
             Self::AllAvailable => "All checks, allowing unavailable host requirements",
             Self::AllStrict => "All checks, requiring every host requirement",
         }
@@ -190,8 +190,11 @@ impl VerifyTier {
         }
     }
 
-    pub(super) fn allows_unavailable(self) -> bool {
-        matches!(self, Self::AllAvailable)
+    pub(super) fn tolerates_unavailable_requirements(self) -> bool {
+        matches!(
+            self,
+            Self::Mac | Self::Linux | Self::Android | Self::AllAvailable
+        )
     }
 }
 

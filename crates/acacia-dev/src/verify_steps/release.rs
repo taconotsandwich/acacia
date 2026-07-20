@@ -31,6 +31,12 @@ pub(crate) fn release_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(600)),
         Step::command(
+            "release default-feature CLI build",
+            "cargo",
+            vec!["build", "-p", "acacia-cli", "--release"],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
             "release full CLI build",
             "cargo",
             vec![

@@ -169,7 +169,7 @@ impl StepOutcome {
     pub(super) fn blocks_success(&self, tier: VerifyTier) -> bool {
         match self {
             Self::Passed => false,
-            Self::Unavailable(_) if tier.allows_unavailable() => false,
+            Self::Unavailable(_) if tier.tolerates_unavailable_requirements() => false,
             Self::Unavailable(_) | Self::Failed(_) | Self::TimedOut(_) => true,
         }
     }

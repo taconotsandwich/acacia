@@ -232,7 +232,7 @@ fn platform_aggregate_tiers_keep_native_requirements_scoped() {
 }
 
 #[test]
-fn all_available_reports_unavailable_without_failing() {
+fn aggregate_platform_tiers_tolerate_unavailable_requirements() {
     let report = StepReport {
         name: "missing platform".to_string(),
         command: vec!["probe".to_string()],
@@ -241,21 +241,49 @@ fn all_available_reports_unavailable_without_failing() {
         stdout_log: None,
         stderr_log: None,
     };
-    let available = VerifySummary {
-        tier: VerifyTier::AllAvailable,
+
+    for tier in [
+        VerifyTier::Mac,
+        VerifyTier::Linux,
+        VerifyTier::Android,
+        VerifyTier::AllAvailable,
+    ] {
+        let summary = VerifySummary {
+            tier,
+            duration: Duration::from_millis(1),
+            log_dir: PathBuf::from("target/test"),
+            reports: vec![report.clone()],
+        };
+        assert!(
+            summary.passed(),
+            "{tier:?} should tolerate unavailable requirements"
+        );
+    }
+}
+
+#[test]
+fn focused_dogfood_and_all_strict_require_every_host_requirement() {
+    let report = StepReport {
+        name: "missing platform".to_string(),
+        command: vec!["probe".to_string()],
         duration: Duration::from_millis(1),
-        log_dir: PathBuf::from("target/test"),
-        reports: vec![report.clone()],
-    };
-    let strict = VerifySummary {
-        tier: VerifyTier::AllStrict,
-        duration: Duration::from_millis(1),
-        log_dir: PathBuf::from("target/test"),
-        reports: vec![report],
+        outcome: StepOutcome::Unavailable("not on this host".to_string()),
+        stdout_log: None,
+        stderr_log: None,
     };
 
-    assert!(available.passed());
-    assert!(!strict.passed());
+    for tier in [VerifyTier::Dogfood, VerifyTier::AllStrict] {
+        let summary = VerifySummary {
+            tier,
+            duration: Duration::from_millis(1),
+            log_dir: PathBuf::from("target/test"),
+            reports: vec![report.clone()],
+        };
+        assert!(
+            !summary.passed(),
+            "{tier:?} must require every host requirement"
+        );
+    }
 }
 
 #[test]
@@ -378,7 +406,7 @@ fn dogfood_runtime_tier_is_process_isolated() {
 #[test]
 fn release_tier_covers_build_contracts_before_release_builds() {
     let steps = release_steps();
-    assert_eq!(steps.len(), 6);
+    assert_eq!(steps.len(), 7);
     assert!(steps.iter().any(|step| step.args.contains(&"platform::")));
     assert!(steps
         .iter()
@@ -394,6 +422,8 @@ fn release_tier_covers_build_contracts_before_release_builds() {
             "--release",
             "--no-default-features"
         ]));
+    assert!(steps.iter().any(|step| step.args
+        == vec!["build", "-p", "acacia-cli", "--release"]));
     assert!(steps.iter().any(|step| step.args
         == vec![
             "build",
