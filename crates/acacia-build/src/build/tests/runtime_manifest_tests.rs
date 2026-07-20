@@ -291,7 +291,7 @@ enabled = []
     write_settings_file(
         project_dir,
         "settings/player/persistence.acaciadata",
-        "max_save_slots = 5\nencryption = \"aes_256_gcm\"\nintegrity = \"hmac_sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
+        "max_save_slots = 5\nencryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
