@@ -380,6 +380,8 @@ dependencies = [
  "acacia-core",
  "acacia-editor-manifest",
  "acacia-editor-play",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
  "acacia-engine-packages",
  "acacia-graph",
  "acacia-import",
@@ -417,6 +419,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-editor",
  "acacia-editor-manifest",
+ "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-project",
  "clap",
@@ -458,6 +461,9 @@ dependencies = [
 name = "acacia-editor-mcp"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
  "serde_json",
  "tempfile",
 ]
@@ -467,7 +473,17 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "acacia-ui",
  "thiserror 2.0.18",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-editor-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -485,6 +501,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
+ "acacia-editor-protocol",
  "acacia-gpu",
  "acacia-graph-view",
  "acacia-input",
@@ -535,7 +552,9 @@ dependencies = [
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-manifest",
+ "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-editor-test-support",
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
@@ -578,6 +597,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "syn",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -586,6 +606,10 @@ dependencies = [
  "uuid",
  "wgpu",
 ]
+
+[[package]]
+name = "acacia-editor-test-support"
+version = "0.1.0"
 
 [[package]]
 name = "acacia-engine-packages"

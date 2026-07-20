@@ -1,0 +1,310 @@
+mod live;
+mod registry;
+
+use std::collections::BTreeMap;
+
+use crate::EditorHostValue;
+
+pub use live::{validate_live_arguments, LiveArguments, PlayAction, TimelineScrubAction};
+pub use registry::{
+    api, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, GraphRoute,
+    HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, UndoRoute,
+    WorldDocumentRoute, WorldRoute, ROUTE_GROUPS,
+};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteKind {
+    Query,
+    Command,
+    CommandValue,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteSurface {
+    Host,
+    Live,
+}
+
+impl RouteSurface {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Live => "live",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteRequirement {
+    OpenProject,
+    ActiveWorld,
+    RuntimeBackend,
+    VisibleEditor,
+    Viewport,
+    GameView,
+    ActivePlaySession,
+    SelectedTimeline,
+    ComponentManifest,
+    CompiledScripts,
+    DataManifest,
+    EnginePackage(&'static str),
+    AnyEnginePackage(&'static [&'static str]),
+}
+
+impl RouteRequirement {
+    fn descriptor(self) -> EditorHostValue {
+        match self {
+            Self::OpenProject => "open-project".into(),
+            Self::ActiveWorld => "active-world".into(),
+            Self::RuntimeBackend => "runtime-backend".into(),
+            Self::VisibleEditor => "visible-editor".into(),
+            Self::Viewport => "viewport".into(),
+            Self::GameView => "game-view".into(),
+            Self::ActivePlaySession => "active-play-session".into(),
+            Self::SelectedTimeline => "selected-timeline".into(),
+            Self::ComponentManifest => "component-manifest".into(),
+            Self::CompiledScripts => "compiled-scripts".into(),
+            Self::DataManifest => "data-manifest".into(),
+            Self::EnginePackage(package) => package.into(),
+            Self::AnyEnginePackage(packages) => object([(
+                "anyEnginePackage",
+                EditorHostValue::List(
+                    packages
+                        .iter()
+                        .map(|package| EditorHostValue::from(*package))
+                        .collect(),
+                ),
+            )]),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RefreshTarget {
+    Project,
+    World,
+    Assets,
+    Selection,
+    Inspector,
+    Console,
+    PlayState,
+    Scripts,
+    Jobs,
+    Packages,
+    Viewport,
+    GameView,
+    Dock,
+    Timeline,
+    Graph,
+    History,
+}
+
+impl RefreshTarget {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::World => "world",
+            Self::Assets => "assets",
+            Self::Selection => "selection",
+            Self::Inspector => "inspector",
+            Self::Console => "console",
+            Self::PlayState => "play-state",
+            Self::Scripts => "scripts",
+            Self::Jobs => "jobs",
+            Self::Packages => "packages",
+            Self::Viewport => "viewport",
+            Self::GameView => "game-view",
+            Self::Dock => "dock",
+            Self::Timeline => "timeline",
+            Self::Graph => "graph",
+            Self::History => "history",
+        }
+    }
+}
+
+impl RouteKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Query => "query",
+            Self::Command => "command",
+            Self::CommandValue => "command+value",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LiveRoute {
+    ViewportRenderFrame,
+    GameViewRenderFrame,
+    GameViewPlay,
+    GameViewSendText,
+    GameViewSendInput,
+    GameViewInputState,
+    DockSelectPanel,
+    BuildScripts,
+    ReloadScripts,
+    SelectAsset,
+    TimelineScrub,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteBinding {
+    Host(HostRoute),
+    Live(LiveRoute),
+    Override { host: HostRoute, live: LiveRoute },
+}
+
+impl RouteBinding {
+    pub const fn host(self) -> Option<HostRoute> {
+        match self {
+            Self::Host(route) | Self::Override { host: route, .. } => Some(route),
+            Self::Live(_) => None,
+        }
+    }
+
+    pub const fn live(self) -> Option<LiveRoute> {
+        match self {
+            Self::Live(route) | Self::Override { live: route, .. } => Some(route),
+            Self::Host(_) => None,
+        }
+    }
+
+    pub const fn surfaces(self) -> &'static [RouteSurface] {
+        match self {
+            Self::Host(_) => &[RouteSurface::Host],
+            Self::Live(_) => &[RouteSurface::Live],
+            Self::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RouteArgument {
+    pub name: &'static str,
+    pub ty: &'static str,
+    pub required: bool,
+    pub description: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RouteSpec {
+    pub api: &'static str,
+    pub kind: RouteKind,
+    pub requirements: &'static [RouteRequirement],
+    pub description: &'static str,
+    pub arguments: &'static [RouteArgument],
+    pub result: &'static str,
+    pub refresh: &'static [RefreshTarget],
+    pub notes: &'static [&'static str],
+    pub binding: RouteBinding,
+}
+
+impl RouteSpec {
+    pub fn descriptor(self) -> EditorHostValue {
+        object([
+            ("api", self.api.into()),
+            ("kind", self.kind.as_str().into()),
+            (
+                "surfaces",
+                labels(self.binding.surfaces(), RouteSurface::as_str),
+            ),
+            (
+                "requirements",
+                EditorHostValue::List(
+                    self.requirements
+                        .iter()
+                        .map(|requirement| requirement.descriptor())
+                        .collect(),
+                ),
+            ),
+            ("description", self.description.into()),
+            (
+                "arguments",
+                EditorHostValue::List(
+                    self.arguments
+                        .iter()
+                        .map(|argument| {
+                            object([
+                                ("name", argument.name.into()),
+                                ("type", argument.ty.into()),
+                                ("required", argument.required.into()),
+                                ("description", argument.description.into()),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+            ("result", self.result.into()),
+            ("refresh", labels(self.refresh, RefreshTarget::as_str)),
+            ("notes", strings(self.notes)),
+        ])
+    }
+}
+
+pub fn route_specs() -> impl Iterator<Item = &'static RouteSpec> {
+    ROUTE_GROUPS.iter().flat_map(|group| group.iter())
+}
+
+pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {
+    route_specs().find(|spec| spec.api == api)
+}
+
+pub fn route_count() -> usize {
+    ROUTE_GROUPS.iter().map(|group| group.len()).sum()
+}
+
+pub fn build_scripts_result_value(
+    job_id: Option<u64>,
+    message: impl Into<String>,
+) -> EditorHostValue {
+    object([
+        (
+            "jobId",
+            job_id.map_or(EditorHostValue::Null, EditorHostValue::U64),
+        ),
+        ("message", EditorHostValue::String(message.into())),
+    ])
+}
+
+pub fn validate_argument_shape(
+    spec: &RouteSpec,
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<(), String> {
+    if let Some(name) = arguments
+        .keys()
+        .find(|name| !spec.arguments.iter().any(|argument| argument.name == *name))
+    {
+        return Err(format!(
+            "Route '{}' does not accept argument '{name}'.",
+            spec.api
+        ));
+    }
+    if let Some(argument) = spec
+        .arguments
+        .iter()
+        .find(|argument| argument.required && !arguments.contains_key(argument.name))
+    {
+        return Err(format!(
+            "Route '{}' requires argument '{}'.",
+            spec.api, argument.name
+        ));
+    }
+    Ok(())
+}
+
+fn strings(values: &'static [&'static str]) -> EditorHostValue {
+    EditorHostValue::List(values.iter().map(|value| (*value).into()).collect())
+}
+
+fn labels<T: Copy>(values: &'static [T], label: fn(T) -> &'static str) -> EditorHostValue {
+    EditorHostValue::List(values.iter().map(|value| label(*value).into()).collect())
+}
+
+fn object<const N: usize>(entries: [(&str, EditorHostValue); N]) -> EditorHostValue {
+    EditorHostValue::Object(
+        entries
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}

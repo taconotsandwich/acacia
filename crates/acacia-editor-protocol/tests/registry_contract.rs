@@ -1,0 +1,94 @@
+use std::collections::BTreeMap;
+
+use acacia_editor_protocol::{
+    routes::{
+        api, build_scripts_result_value, route_spec, validate_live_arguments, LiveArguments,
+        RouteKind,
+    },
+    EditorHostValue,
+};
+
+#[test]
+fn live_render_dimensions_are_an_all_or_none_pair() {
+    for api in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
+        let spec = route_spec(api).unwrap();
+        let width_only = BTreeMap::from([("width".to_string(), EditorHostValue::I64(640))]);
+        assert!(validate_live_arguments(spec, &width_only)
+            .unwrap_err()
+            .contains("'width' and 'height' together"));
+        let height_only = BTreeMap::from([("height".to_string(), EditorHostValue::I64(360))]);
+        assert!(validate_live_arguments(spec, &height_only)
+            .unwrap_err()
+            .contains("'width' and 'height' together"));
+
+        for invalid in [0, 4097] {
+            let dimensions = BTreeMap::from([
+                ("width".to_string(), EditorHostValue::I64(invalid)),
+                ("height".to_string(), EditorHostValue::I64(360)),
+            ]);
+            assert!(validate_live_arguments(spec, &dimensions)
+                .unwrap_err()
+                .contains("1..=4096"));
+        }
+
+        let size = BTreeMap::from([
+            ("width".to_string(), EditorHostValue::I64(640)),
+            ("height".to_string(), EditorHostValue::I64(360)),
+        ]);
+        assert!(matches!(
+            validate_live_arguments(spec, &size).unwrap(),
+            LiveArguments::ViewportRenderFrame {
+                width: Some(640),
+                height: Some(360)
+            } | LiveArguments::GameViewRenderFrame {
+                width: Some(640),
+                height: Some(360)
+            }
+        ));
+    }
+}
+
+#[test]
+fn live_input_empty_string_releases_every_key() {
+    let spec = route_spec(api::GAME_VIEW_SEND_INPUT).unwrap();
+    let arguments = BTreeMap::from([("keys".to_string(), EditorHostValue::String(String::new()))]);
+    assert_eq!(
+        validate_live_arguments(spec, &arguments).unwrap(),
+        LiveArguments::GameViewSendInput(Vec::new())
+    );
+}
+
+#[test]
+fn command_value_metadata_matches_live_success_values() {
+    for (api, result) in [
+        (
+            api::GAME_VIEW_SEND_TEXT,
+            "object { queuedText: string, playing: bool }",
+        ),
+        (
+            api::GAME_VIEW_SEND_INPUT,
+            "object { queuedKeys: list<string>, playing: bool }",
+        ),
+        (api::DOCK_SELECT_PANEL, "object { panel: string }"),
+        (api::LIVE_SELECT_ASSET, "object { selected: string }"),
+    ] {
+        let spec = route_spec(api).unwrap();
+        assert_eq!(spec.kind, RouteKind::CommandValue);
+        assert_eq!(spec.result, result);
+    }
+}
+
+#[test]
+fn build_scripts_result_shape_is_identical_across_host_and_live_surfaces() {
+    for (job_id, expected) in [(None, EditorHostValue::Null), (Some(7), 7_u64.into())] {
+        let EditorHostValue::Object(value) = build_scripts_result_value(job_id, "started") else {
+            panic!("BuildScripts result must be an object");
+        };
+        assert_eq!(value.len(), 2);
+        assert_eq!(value.get("jobId"), Some(&expected));
+        assert_eq!(value.get("message"), Some(&"started".into()));
+    }
+    let spec = route_spec(api::BUILD_BUILD_SCRIPTS).unwrap();
+    assert_eq!(spec.kind, RouteKind::CommandValue);
+    assert_eq!(spec.result, "object { jobId: u64 | null, message: string }");
+}

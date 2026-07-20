@@ -1,0 +1,314 @@
+route_group! {
+    pub enum WorldRoute;
+    pub static ROUTES;
+    WORLD_SELECTION_NODES => WorldSelectionNodes {
+        api: "Acacia.Editor.World.Selection.Nodes",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionNodes)),
+        description: "Return selected world nodes.",
+        arguments: [
+        ],
+        result: "list<string NodeId>",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_SELECTION_ACTIVE => WorldSelectionActive {
+        api: "Acacia.Editor.World.Selection.Active",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionActive)),
+        description: "Return the active selected world node.",
+        arguments: [
+        ],
+        result: "string NodeId | null",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_SELECTION_SET => WorldSelectionSet {
+        api: "Acacia.Editor.World.Selection.Set",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionSet)),
+        description: "Set world-node selection.",
+        arguments: [
+            ("node", "string NodeId", false, "Node to select."),
+            ("nodes", "list<string NodeId>", false, "Node list; first item becomes active."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
+        notes: ["node and nodes are mutually exclusive. Omitting both is a successful no-op; every supplied node id must be a non-empty string."],
+    }
+    WORLD_SELECTION_CLEAR => WorldSelectionClear {
+        api: "Acacia.Editor.World.Selection.Clear",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionClear)),
+        description: "Clear world-node selection.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_GET_ROOT_NODES => WorldWorldNodesGetRootNodes {
+        api: "Acacia.Editor.World.WorldNodes.GetRootNodes",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetRootNodes)),
+        description: "List root world nodes.",
+        arguments: [
+        ],
+        result: "list<WorldNodeInfo>",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_GET_CHILDREN => WorldWorldNodesGetChildren {
+        api: "Acacia.Editor.World.WorldNodes.GetChildren",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetChildren)),
+        description: "List direct children for a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Parent node id."),
+        ],
+        result: "list<WorldNodeInfo>",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_GET_NODE => WorldWorldNodesGetNode {
+        api: "Acacia.Editor.World.WorldNodes.GetNode",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetNode)),
+        description: "Get one world node by id.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "object WorldNodeInfo",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_RENAME => WorldWorldNodesRename {
+        api: "Acacia.Editor.World.WorldNodes.Rename",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesRename)),
+        description: "Rename a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("name", "string", true, "New node name."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_CREATE_NODE => WorldWorldNodesCreateNode {
+        api: "Acacia.Editor.World.WorldNodes.CreateNode",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesCreateNode)),
+        description: "Create a world node.",
+        arguments: [
+            ("options", "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }", true, "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error."),
+        ],
+        result: "string NodeId | null",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_DUPLICATE => WorldWorldNodesDuplicate {
+        api: "Acacia.Editor.World.WorldNodes.Duplicate",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesDuplicate)),
+        description: "Duplicate a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "string NodeId | null",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_DELETE => WorldWorldNodesDelete {
+        api: "Acacia.Editor.World.WorldNodes.Delete",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesDelete)),
+        description: "Delete a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_REPARENT => WorldWorldNodesReparent {
+        api: "Acacia.Editor.World.WorldNodes.Reparent",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesReparent)),
+        description: "Move a world node under a new parent or to root.",
+        arguments: [
+            ("node", "string NodeId", true, "Child node id."),
+            ("newParent", "string NodeId | omitted", false, "New parent node id. Omit to move to root."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_REORDER => WorldWorldNodesReorder {
+        api: "Acacia.Editor.World.WorldNodes.Reorder",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesReorder)),
+        description: "Set a world node sibling index.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("siblingIndex", "i32", true, "New sibling index."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_SET_ENABLED => WorldWorldNodesSetEnabled {
+        api: "Acacia.Editor.World.WorldNodes.SetEnabled",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetEnabled)),
+        description: "Set world node enabled state.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("enabled", "bool", true, "New enabled state."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_NODES_GET_TRANSFORM2_D => WorldWorldNodesGetTransform2D {
+        api: "Acacia.Editor.World.WorldNodes.GetTransform2D",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetTransform2D)),
+        description: "Get a 2D world node transform.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: ["Strictly 2D. A 3D node must use GetTransform3D. A general node has no transform of any kind and is a State error."],
+    }
+    WORLD_WORLD_NODES_SET_TRANSFORM2_D => WorldWorldNodesSetTransform2D {
+        api: "Acacia.Editor.World.WorldNodes.SetTransform2D",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetTransform2D)),
+        description: "Set a 2D world node transform.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("transform", "object { position: vec2, rotation: f32, scale: vec2 }", true, "Structured transform. All fields are required."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: ["Strictly 2D. A 3D node must use SetTransform3D. A general node has no transform of any kind and is a State error that writes nothing."],
+    }
+    WORLD_WORLD_NODES_GET_TRANSFORM3_D => WorldWorldNodesGetTransform3D {
+        api: "Acacia.Editor.World.WorldNodes.GetTransform3D",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetTransform3D)),
+        description: "Get a 3D world node transform.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: ["Strictly 3D. A 2D node must use GetTransform2D. A general node has no transform of any kind and is a State error."],
+    }
+    WORLD_WORLD_NODES_SET_TRANSFORM3_D => WorldWorldNodesSetTransform3D {
+        api: "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetTransform3D)),
+        description: "Set a 3D world node transform.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("transform", "object { position: vec3, rotation: quat, scale: vec3 }", true, "Structured transform. All fields are required."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: ["Strictly 3D. A 2D node must use SetTransform2D. A general node has no transform of any kind and is a State error that writes nothing."],
+    }
+    WORLD_WORLD_NODES_FIND_BY_NAME => WorldWorldNodesFindByName {
+        api: "Acacia.Editor.World.WorldNodes.FindByName",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesFindByName)),
+        description: "Find the first world node with a name.",
+        arguments: [
+            ("name", "string", true, "Node name."),
+        ],
+        result: "string NodeId | null",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    WORLD_NODE_ASSETS_INSTANTIATE => WorldNodeAssetsInstantiate {
+        api: "Acacia.Editor.World.NodeAssets.Instantiate",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldNodeAssetsInstantiate)),
+        description: "Instantiate a node asset as a new world node.",
+        arguments: [
+            ("nodeAssetPath", "string", true, "Node asset source path."),
+            ("parent", "string NodeId", false, "Omit (or pass null) to create at the top level of the open node file; pass a node id to create under it. Placement is deterministic and never depends on the current selection."),
+        ],
+        result: "string NodeId",
+        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_NODE_ASSETS_CREATE_NODE_ASSET => WorldNodeAssetsCreateNodeAsset {
+        api: "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldNodeAssetsCreateNodeAsset)),
+        description: "Save the subtree rooted at a node as a reusable node asset under assets/node-assets/.",
+        arguments: [
+            ("node", "string NodeId", true, "The node whose subtree becomes the node asset root."),
+            ("name", "string", true, "Node asset name (a single path segment, no extension)."),
+        ],
+        result: "command result; value is the new node asset's project-relative path",
+        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: ["Errors if the node is unknown, the name is invalid, or assets/node-assets/<name>.acacia already exists."],
+    }
+    WORLD_WORLD_INSPECTOR_SET_COMPONENT_FIELD => WorldWorldInspectorSetComponentField {
+        api: "Acacia.Editor.World.WorldInspector.SetComponentField",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldInspectorSetComponentField)),
+        description: "Set a raw component field string on a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("component", "string", true, "Component type."),
+            ("field", "string", true, "Field name."),
+            ("value", "string", true, "Serialized field value."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+    WORLD_WORLD_INSPECTOR_SET_SCRIPT_FIELD => WorldWorldInspectorSetScriptField {
+        api: "Acacia.Editor.World.WorldInspector.SetScriptField",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldInspectorSetScriptField)),
+        description: "Set a raw script field string on a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+            ("scriptName", "string", true, "Script name."),
+            ("field", "string", true, "Field name."),
+            ("value", "string", true, "Serialized field value."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector],
+        notes: [],
+    }
+}

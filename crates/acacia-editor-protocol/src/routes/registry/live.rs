@@ -1,0 +1,192 @@
+pub mod api {
+    pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
+    pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
+    pub const GAME_VIEW_PLAY: &str = "Acacia.Editor.GameView.Play";
+    pub const GAME_VIEW_SEND_TEXT: &str = "Acacia.Editor.GameView.SendText";
+    pub const GAME_VIEW_SEND_INPUT: &str = "Acacia.Editor.GameView.SendInput";
+    pub const GAME_VIEW_INPUT_STATE: &str = "Acacia.Editor.GameView.InputState";
+    pub const DOCK_SELECT_PANEL: &str = "Acacia.Editor.Dock.SelectPanel";
+    pub const LIVE_SELECT_ASSET: &str = "Acacia.Editor.Live.SelectAsset";
+    pub const LIVE_TIMELINE_SCRUB: &str = "Acacia.Editor.Live.TimelineScrub";
+}
+
+use crate::routes::{
+    LiveRoute, RefreshTarget, RouteArgument, RouteBinding, RouteKind, RouteRequirement, RouteSpec,
+};
+
+pub static ROUTES: &[RouteSpec] = &[
+    RouteSpec {
+        api: api::VIEWPORT_RENDER_FRAME,
+        kind: RouteKind::Query,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::Viewport],
+        description: "Capture the visible authoring viewport as a PNG image.",
+        arguments: RENDER_ARGUMENTS,
+        result: "object { pngBase64, width, height, nonBlank, meanLuma }",
+        refresh: &[],
+        notes: &[
+            "The live viewport renderer is the sole source of this surface.",
+            "width and height must be supplied together.",
+        ],
+        binding: RouteBinding::Live(LiveRoute::ViewportRenderFrame),
+    },
+    RouteSpec {
+        api: api::GAME_VIEW_RENDER_FRAME,
+        kind: RouteKind::Query,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
+        description: "Capture the visible Game View through its runtime camera stack.",
+        arguments: RENDER_ARGUMENTS,
+        result: "object { pngBase64, width, height, nonBlank, meanLuma }",
+        refresh: &[],
+        notes: &[
+            "The visible Game View is authoritative for this surface.",
+            "width and height must be supplied together.",
+        ],
+        binding: RouteBinding::Live(LiveRoute::GameViewRenderFrame),
+    },
+    RouteSpec {
+        api: api::GAME_VIEW_PLAY,
+        kind: RouteKind::CommandValue,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
+        description: "Drive or inspect the visible Game View play lifecycle.",
+        arguments: &[RouteArgument {
+            name: "action",
+            ty: "string: enter | stop | pause | resume | step | state",
+            required: false,
+            description: "Play lifecycle action; omitted means state.",
+        }],
+        result: "object visible play state",
+        refresh: &[RefreshTarget::GameView, RefreshTarget::PlayState],
+        notes: &["This route controls the same runtime instance shown by the shell."],
+        binding: RouteBinding::Live(LiveRoute::GameViewPlay),
+    },
+    RouteSpec {
+        api: api::GAME_VIEW_SEND_TEXT,
+        kind: RouteKind::CommandValue,
+        requirements: &[
+            RouteRequirement::VisibleEditor,
+            RouteRequirement::ActivePlaySession,
+        ],
+        description: "Insert text into the visible Game View runtime input stream.",
+        arguments: &[RouteArgument {
+            name: "text",
+            ty: "string",
+            required: true,
+            description: "Non-empty text to insert.",
+        }],
+        result: "object { queuedText: string, playing: bool }",
+        refresh: &[RefreshTarget::GameView],
+        notes: &[],
+        binding: RouteBinding::Live(LiveRoute::GameViewSendText),
+    },
+    RouteSpec {
+        api: api::GAME_VIEW_SEND_INPUT,
+        kind: RouteKind::CommandValue,
+        requirements: &[
+            RouteRequirement::VisibleEditor,
+            RouteRequirement::ActivePlaySession,
+        ],
+        description: "Set held keys in the visible Game View runtime input stream.",
+        arguments: &[RouteArgument {
+            name: "keys",
+            ty: "string | list<string>",
+            required: false,
+            description: "Held key names; omitted or empty releases every key.",
+        }],
+        result: "object { queuedKeys: list<string>, playing: bool }",
+        refresh: &[RefreshTarget::GameView],
+        notes: &[],
+        binding: RouteBinding::Live(LiveRoute::GameViewSendInput),
+    },
+    RouteSpec {
+        api: api::GAME_VIEW_INPUT_STATE,
+        kind: RouteKind::Query,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
+        description: "Inspect the visible Game View runtime input state.",
+        arguments: &[],
+        result: "object runtime input state",
+        refresh: &[],
+        notes: &[],
+        binding: RouteBinding::Live(LiveRoute::GameViewInputState),
+    },
+    RouteSpec {
+        api: api::DOCK_SELECT_PANEL,
+        kind: RouteKind::CommandValue,
+        requirements: &[RouteRequirement::VisibleEditor],
+        description: "Select a dock panel in the running editor window.",
+        arguments: &[RouteArgument {
+            name: "panel",
+            ty: "string",
+            required: true,
+            description: "Non-empty dock panel id.",
+        }],
+        result: "object { panel: string }",
+        refresh: &[RefreshTarget::Dock],
+        notes: &[],
+        binding: RouteBinding::Live(LiveRoute::DockSelectPanel),
+    },
+    RouteSpec {
+        api: api::LIVE_SELECT_ASSET,
+        kind: RouteKind::CommandValue,
+        requirements: &[
+            RouteRequirement::VisibleEditor,
+            RouteRequirement::OpenProject,
+        ],
+        description: "Select a project asset and repaint selection-driven surfaces.",
+        arguments: &[RouteArgument {
+            name: "path",
+            ty: "string",
+            required: true,
+            description: "Non-empty registry-relative asset path.",
+        }],
+        result: "object { selected: string }",
+        refresh: &[
+            RefreshTarget::Assets,
+            RefreshTarget::Inspector,
+            RefreshTarget::Timeline,
+        ],
+        notes: &["Equivalent to selecting the asset in the visible asset browser."],
+        binding: RouteBinding::Live(LiveRoute::SelectAsset),
+    },
+    RouteSpec {
+        api: api::LIVE_TIMELINE_SCRUB,
+        kind: RouteKind::CommandValue,
+        requirements: &[
+            RouteRequirement::VisibleEditor,
+            RouteRequirement::SelectedTimeline,
+        ],
+        description: "Drive the selected timeline's begin/update/end scrub lifecycle.",
+        arguments: &[
+            RouteArgument {
+                name: "action",
+                ty: "string: begin | update | end",
+                required: true,
+                description: "Scrub lifecycle action.",
+            },
+            RouteArgument {
+                name: "time",
+                ty: "f32",
+                required: false,
+                description: "Finite non-negative time required by begin and update.",
+            },
+        ],
+        result: "object timeline scrub state",
+        refresh: &[RefreshTarget::Timeline, RefreshTarget::Viewport],
+        notes: &["End rejects a time argument and update requires an active scrub."],
+        binding: RouteBinding::Live(LiveRoute::TimelineScrub),
+    },
+];
+
+const RENDER_ARGUMENTS: &[RouteArgument] = &[
+    RouteArgument {
+        name: "width",
+        ty: "u32",
+        required: false,
+        description: "Capture width in pixels (1..=4096); must be supplied with height.",
+    },
+    RouteArgument {
+        name: "height",
+        ty: "u32",
+        required: false,
+        description: "Capture height in pixels (1..=4096); must be supplied with width.",
+    },
+];

@@ -1,0 +1,183 @@
+route_group! {
+    pub enum ApplicationRoute;
+    pub static ROUTES;
+    EDITOR_APPLICATION_SESSION => EditorApplicationSession {
+        api: "Acacia.Editor.EditorApplication.Session",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSession)),
+        description: "Return the current editor session/project summary.",
+        arguments: [
+        ],
+        result: "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    EDITOR_APPLICATION_PLAY_MODE_STATE => EditorApplicationPlayModeState {
+        api: "Acacia.Editor.EditorApplication.PlayModeState",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayModeState)),
+        description: "Return the current play mode state.",
+        arguments: [
+        ],
+        result: "string: Edit | Playing | Paused",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    EDITOR_APPLICATION_ENTER_PLAY_MODE => EditorApplicationEnterPlayMode {
+        api: "Acacia.Editor.EditorApplication.EnterPlayMode",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationEnterPlayMode)),
+        description: "Enter play mode for the editor session.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
+        notes: ["Loads the current world document into the installed runtime backend and runs entry lifecycle."],
+    }
+    EDITOR_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {
+        api: "Acacia.Editor.EditorApplication.PausePlayMode",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPausePlayMode)),
+        description: "Pause play mode.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
+        notes: [],
+    }
+    EDITOR_APPLICATION_STEP_FRAME => EditorApplicationStepFrame {
+        api: "Acacia.Editor.EditorApplication.StepFrame",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationStepFrame)),
+        description: "Advance play mode by one or more deterministic frames.",
+        arguments: [
+            ("frames", "u64", false, "Number of fixed-step frames to advance (default 1)."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
+        notes: ["Ticks the active runtime world."],
+    }
+    EDITOR_APPLICATION_EXIT_PLAY_MODE => EditorApplicationExitPlayMode {
+        api: "Acacia.Editor.EditorApplication.ExitPlayMode",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationExitPlayMode)),
+        description: "Exit play mode and return to edit state.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend],
+        refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
+        notes: ["Exiting while already stopped is a successful no-op."],
+    }
+    EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
+        api: "Acacia.Editor.EditorApplication.PlayStateSnapshot",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayStateSnapshot)),
+        description: "Serialize the live play-mode world back to a node-file tree so an agent can read component values the simulation produced. Requires a runtime backend and an active play session.",
+        arguments: [
+        ],
+        result: "object: serialized NodeFile { node_file, node: [..] }",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [],
+        notes: ["Errors when no runtime backend is installed or no play session is active."],
+    }
+    EDITOR_APPLICATION_SEND_COMMAND => EditorApplicationSendCommand {
+        api: "Acacia.Editor.EditorApplication.SendCommand",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendCommand)),
+        description: "Inject a string command into a live play session by writing a running script's public string field. The headless 'input' channel for command-driven games (e.g. feeding a chess move): the script reads the value on the next StepFrame. Requires a runtime backend and an active scripted play session.",
+        arguments: [
+            ("script", "string", true, "Script class name as it appears in the node scripts table (e.g. \"ChessGame\")."),
+            ("field", "string", false, "Public string field on the script to write (default \"Command\")."),
+            ("value", "string", true, "The command value delivered to the script (e.g. a UCI move \"e2e4\")."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [],
+        notes: ["Errors when no backend/active session, or the script/field is unknown."],
+    }
+    EDITOR_APPLICATION_SEND_INPUT => EditorApplicationSendInput {
+        api: "Acacia.Editor.EditorApplication.SendInput",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendInput)),
+        description: "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
+        arguments: [
+            ("keys", "string | list<string>", false, "One control name or a list of names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [],
+        notes: ["Errors when no backend or no active session accepts input."],
+    }
+    EDITOR_APPLICATION_SEND_POINTER => EditorApplicationSendPointer {
+        api: "Acacia.Editor.EditorApplication.SendPointer",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendPointer)),
+        description: "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/Position, Mouse/LeftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
+        arguments: [
+            ("x", "number", true, "Cursor x position (viewport pixels)."),
+            ("y", "number", true, "Cursor y position (viewport pixels)."),
+            ("buttons", "string | list<string>", false, "One button name or a list held this frame under Mouse/, e.g. [\"LeftButton\"]. Empty or omitted releases all buttons."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActivePlaySession],
+        refresh: [],
+        notes: ["Errors when no backend or no active session accepts input."],
+    }
+    EDITOR_APPLICATION_RENDER_FRAME => EditorApplicationRenderFrame {
+        api: "Acacia.Editor.EditorApplication.RenderFrame",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRenderFrame)),
+        description: "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
+        arguments: [
+            ("path", "string", true, "Output image file to write (PNG, by extension)."),
+            ("width", "u64", false, "Image width in pixels (default 640)."),
+            ("height", "u64", false, "Image height in pixels (default 360)."),
+        ],
+        result: "object: { path, width, height, nonBlank, meanLuma }",
+        requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: ["Errors when no runtime backend is installed or no GPU adapter is available."],
+    }
+    EDITOR_APPLICATION_SAVE_CURRENT_WORLD => EditorApplicationSaveCurrentWorld {
+        api: "Acacia.Editor.EditorApplication.SaveCurrentWorld",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveCurrentWorld)),
+        description: "Save the current world document.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World],
+        notes: [],
+    }
+    EDITOR_APPLICATION_SAVE_ALL => EditorApplicationSaveAll {
+        api: "Acacia.Editor.EditorApplication.SaveAll",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveAll)),
+        description: "Save the current world document.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [crate::routes::RefreshTarget::World],
+        notes: [],
+    }
+    EDITOR_APPLICATION_REPAINT_ALL => EditorApplicationRepaintAll {
+        api: "Acacia.Editor.EditorApplication.RepaintAll",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRepaintAll)),
+        description: "Record a repaint request.",
+        arguments: [
+        ],
+        result: "no-op command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Viewport],
+        notes: [],
+    }
+}
