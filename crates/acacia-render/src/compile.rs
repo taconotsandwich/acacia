@@ -261,7 +261,7 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
     live
 }
 
-/// Strict-mode orphan-writer detection.
+/// Orphan-writer validation for the sole compile contract.
 ///
 /// Returns `Some(OrphanWriter)` for the first eliminated pass whose write
 /// produces a resource that no other pass reads. The returned error names the

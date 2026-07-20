@@ -73,6 +73,7 @@ pub fn compiled_pass_names<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::RenderGraphError;
     use acacia_gpu::TextureHandle;
 
     fn test_graph() -> RenderGraph {
@@ -104,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn compiled_to_dot_excludes_dead_passes() {
+    fn compile_rejects_orphan_before_compiled_dot_export() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("live", |b| {
             b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
@@ -119,11 +120,11 @@ mod tests {
         });
         graph.set_output("swap");
 
-        let compiled = graph.compile().unwrap();
-        let dot = compiled_to_dot(&graph, &compiled);
-        assert!(dot.contains("live"));
-        assert!(!dot.contains("dead"));
-        assert!(dot.contains("out"));
+        assert!(matches!(
+            graph.compile(),
+            Err(RenderGraphError::OrphanWriter { pass, resource })
+                if pass == "dead" && resource == "unused"
+        ));
     }
 
     #[test]
@@ -134,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn compiled_pass_names_excludes_dead() {
+    fn compile_rejects_orphan_before_compiled_pass_names() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("alive", |b| {
             b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
@@ -149,10 +150,10 @@ mod tests {
         });
         graph.set_output("swap");
 
-        let compiled = graph.compile().unwrap();
-        let names = compiled_pass_names(&graph, &compiled);
-        assert!(names.contains(&"alive"));
-        assert!(!names.contains(&"dead_pass"));
-        assert!(names.contains(&"final_pass"));
+        assert!(matches!(
+            graph.compile(),
+            Err(RenderGraphError::OrphanWriter { pass, resource })
+                if pass == "dead_pass" && resource == "no_one_reads"
+        ));
     }
 }
