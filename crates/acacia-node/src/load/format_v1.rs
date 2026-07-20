@@ -11,7 +11,8 @@ pub fn parse_node_file(toml_str: &str) -> Result<NodeFile, NodeError> {
     {
         require_node_format_v1(format_version)?;
     }
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = NodeFile::deserialize_v1_unvalidated(toml_str)?;
+    validate_node_file_v1(&node_file)?;
     Ok(node_file)
 }
 

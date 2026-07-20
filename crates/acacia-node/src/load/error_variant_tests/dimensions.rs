@@ -1,3 +1,10 @@
+fn assert_load_rejected_without_spawning(toml: &str) {
+    let registry = NodeComponentRegistry::new();
+    let mut world = setup_world_2d();
+    assert!(load_node(&mut world, &registry, toml).is_err());
+    assert_eq!(world.alive_count(), 0);
+}
+
 /// A strict file with general/2D/3D nodes loads with the authoritative marker
 /// taken from the `dimension` key, and each node carries exactly the
 /// transform components its kind dictates: 3D -> LocalTransform3D only, 2D ->
@@ -97,8 +104,6 @@ dimension = "general"
 /// the node.
 #[test]
 fn missing_dimension_rejected() {
-    let registry = NodeComponentRegistry::new();
-    let mut world = setup_world();
     let toml = r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c1"
@@ -114,7 +119,7 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 "#;
-    let result = load_node(&mut world, &registry, toml);
+    let result = parse_node_file(toml);
     assert!(
         matches!(
             result,
@@ -124,15 +129,13 @@ scale = [1.0, 1.0, 1.0]
         "expected MissingDimension, got {:?}",
         result
     );
-    assert_eq!(world.alive_count(), 0);
+    assert_load_rejected_without_spawning(toml);
 }
 
 /// An unknown `dimension` string is rejected loudly rather than silently
 /// mishandled.
 #[test]
 fn unknown_dimension_string_rejected() {
-    let registry = NodeComponentRegistry::new();
-    let mut world = setup_world();
     let toml = r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c2"
@@ -144,7 +147,7 @@ id = "00000000-0000-0000-0000-0000000000d2"
 name = "Root"
 dimension = "invalid"
 "#;
-    let result = load_node(&mut world, &registry, toml);
+    let result = parse_node_file(toml);
     assert!(
         matches!(
             result,
@@ -153,15 +156,13 @@ dimension = "invalid"
         "expected UnknownDimension, got {:?}",
         result
     );
-    assert_eq!(world.alive_count(), 0);
+    assert_load_rejected_without_spawning(toml);
 }
 
 /// An unknown `format_version` (above the maximum this build understands) is
 /// rejected with a clear error.
 #[test]
 fn unknown_format_version_rejected() {
-    let registry = NodeComponentRegistry::new();
-    let mut world = setup_world();
     let toml = r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c3"
@@ -173,13 +174,13 @@ id = "00000000-0000-0000-0000-0000000000d3"
 name = "Root"
 dimension = "3d"
 "#;
-    let result = load_node(&mut world, &registry, toml);
+    let result = parse_node_file(toml);
     assert!(
         matches!(result, Err(NodeError::UnknownFormatVersion(99))),
         "expected UnknownFormatVersion(99), got {:?}",
         result
     );
-    assert_eq!(world.alive_count(), 0);
+    assert_load_rejected_without_spawning(toml);
 }
 
 /// Each dimension/transform-key disagreement is a parse error:
@@ -187,8 +188,6 @@ dimension = "3d"
 /// general-with-transform_2d.
 #[test]
 fn dimension_transform_disagreement_rejected() {
-    let registry = NodeComponentRegistry::new();
-
     let cases = [
             // dimension key, transform table block
             (
@@ -210,7 +209,6 @@ fn dimension_transform_disagreement_rejected() {
         ];
 
     for (dim, transform_block) in cases {
-        let mut world = setup_world_2d();
         let toml = format!(
             r#"
 [node_file]
@@ -225,13 +223,13 @@ dimension = "{dim}"
 
 {transform_block}"#
         );
-        let result = load_node(&mut world, &registry, &toml);
+        let result = parse_node_file(&toml);
         assert!(
             matches!(result, Err(NodeError::DimensionTransformMismatch { .. })),
             "dimension={dim:?} with mismatched transform should be rejected, got {:?}",
             result
         );
-        assert_eq!(world.alive_count(), 0, "no entities leaked for dim={dim:?}");
+        assert_load_rejected_without_spawning(&toml);
     }
 }
 
@@ -240,8 +238,6 @@ dimension = "{dim}"
 /// all rejected with `InvalidDimensionEdge`.
 #[test]
 fn strict_edge_violations_rejected() {
-    let registry = NodeComponentRegistry::new();
-
     // 2D under 3D.
     let toml_2d_under_3d = r#"
 [node_file]
@@ -325,14 +321,13 @@ scale = [1.0, 1.0, 1.0]
 "#;
 
     for toml in [toml_2d_under_3d, toml_3d_under_2d, toml_3d_under_general] {
-        let mut world = setup_world_2d();
-        let result = load_node(&mut world, &registry, toml);
+        let result = parse_node_file(toml);
         assert!(
             matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),
             "expected InvalidDimensionEdge, got {:?}",
             result
         );
-        assert_eq!(world.alive_count(), 0);
+        assert_load_rejected_without_spawning(toml);
     }
 }
 

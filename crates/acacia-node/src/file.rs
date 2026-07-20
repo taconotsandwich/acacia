@@ -345,6 +345,16 @@ impl Serialize for NodeFile {
     }
 }
 
+impl NodeFile {
+    pub(crate) fn deserialize_v1_unvalidated(toml_str: &str) -> Result<Self, toml::de::Error> {
+        let file: NodeFileV1 = toml::from_str(toml_str)?;
+        Ok(Self {
+            header: file.header,
+            nodes: file.nodes,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for NodeFile {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
