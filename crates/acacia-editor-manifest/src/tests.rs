@@ -397,17 +397,39 @@ fn package_filtered_manifest_separates_navigation_dimensions() {
 }
 
 #[test]
-fn suffixed_builtin_components_display_as_canonical_names() {
+fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     let manifest = build_builtin_manifest();
 
-    for descriptor in &manifest.components {
-        if descriptor.name.ends_with("2D") || descriptor.name.ends_with("3D") {
-            assert_eq!(
-                descriptor.display_name, descriptor.name,
-                "`{}` should display as its canonical suffixed component name",
-                descriptor.name
-            );
-        }
+    for (name, stable_id, dimension) in [
+        (
+            "Camera2D",
+            "acacia.render2d.Camera2D",
+            acacia_api_desc::ComponentDimension::Requires2D,
+        ),
+        (
+            "Rigidbody2D",
+            "acacia.physics2d.Rigidbody2D",
+            acacia_api_desc::ComponentDimension::Requires2D,
+        ),
+        (
+            "ParticleEmitter2D",
+            "acacia.particles2d.ParticleSystem2D",
+            acacia_api_desc::ComponentDimension::Requires2D,
+        ),
+        (
+            "DirectionalLight3D",
+            "acacia.render3d.DirectionalLight3D",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+        (
+            "Cloth3D",
+            "acacia.cloth.Cloth3D",
+            acacia_api_desc::ComponentDimension::Requires3D,
+        ),
+    ] {
+        let descriptor = component(&manifest, name);
+        assert_eq!(descriptor.key.as_str(), stable_id);
+        assert_eq!(descriptor.dimension, dimension);
     }
 }
 
