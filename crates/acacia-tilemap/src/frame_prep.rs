@@ -275,41 +275,6 @@ pub fn prepare_tilemap(
     viewport: Rect2,
 ) -> Option<CollectedTilemap> {
     prepare_tilemap_with_revision(
-        tilemap,
-        tileset,
-        atlas,
-        atlas_index,
-        world_origin,
-        pixels_per_unit,
-        viewport,
-        0,
-    )
-}
-
-fn prepare_tilemap_with_revision(
-    tilemap: &Tilemap,
-    tileset: &Tileset,
-    atlas: &TextureAtlas,
-    atlas_index: u32,
-    world_origin: Vec2,
-    pixels_per_unit: f32,
-    viewport: Rect2,
-    tilemap_revision: u64,
-) -> Option<CollectedTilemap> {
-    let ppu = pixels_per_unit.abs().max(f32::EPSILON);
-    let tile_world_size = Vec2::new(
-        tileset.tile_size.x as f32 / ppu,
-        tileset.tile_size.y as f32 / ppu,
-    );
-    let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(tileset, tile_world_size).into();
-    let range = tilemap_visible_range(
-        tilemap,
-        world_origin,
-        tile_world_size,
-        viewport,
-        tile_geom.as_ref(),
-    );
-    prepare_tilemap_with_prepared_tables(
         TilemapPreparation {
             tilemap,
             tileset,
@@ -317,12 +282,38 @@ fn prepare_tilemap_with_revision(
             atlas_index,
             world_origin,
             pixels_per_unit,
-            tilemap_revision,
+            tilemap_revision: 0,
         },
+        viewport,
+    )
+}
+
+fn prepare_tilemap_with_revision(
+    preparation: TilemapPreparation<'_>,
+    viewport: Rect2,
+) -> Option<CollectedTilemap> {
+    let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
+    let tile_world_size = Vec2::new(
+        preparation.tileset.tile_size.x as f32 / ppu,
+        preparation.tileset.tile_size.y as f32 / ppu,
+    );
+    let tile_geom: Arc<[[f32; 4]]> =
+        build_tile_geom_table(preparation.tileset, tile_world_size).into();
+    let range = tilemap_visible_range(
+        preparation.tilemap,
+        preparation.world_origin,
+        tile_world_size,
+        viewport,
+        tile_geom.as_ref(),
+    );
+    let tile_uvs: Arc<[[f32; 4]]> =
+        build_tile_uv_table(preparation.tileset, preparation.atlas).into();
+    prepare_tilemap_with_prepared_tables(
+        preparation,
         TilemapPreparedTables {
             range,
             tile_geom,
-            tile_uvs: build_tile_uv_table(tileset, atlas).into(),
+            tile_uvs,
         },
     )
 }
