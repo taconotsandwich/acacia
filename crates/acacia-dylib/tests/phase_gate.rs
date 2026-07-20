@@ -1,6 +1,15 @@
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 
 use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
+
+static PHASE_GATE: Mutex<()> = Mutex::new(());
+
+fn lock_phase_gate() -> MutexGuard<'static, ()> {
+    PHASE_GATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn build_fixture(name: &str) -> PathBuf {
     let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -29,6 +38,7 @@ fn build_fixture(name: &str) -> PathBuf {
 
 #[test]
 fn test_load_and_validate() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     let meta = registry.load(&dylib_path).expect("load should succeed");
@@ -46,6 +56,7 @@ fn test_load_and_validate() {
 
 #[test]
 fn test_call_export() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
 
     unsafe {
@@ -58,6 +69,7 @@ fn test_call_export() {
 
 #[test]
 fn test_abi_mismatch() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("bad-abi-plugin");
     let mut registry = FunctionRegistry::new();
     let err = registry
@@ -79,6 +91,7 @@ fn test_abi_mismatch() {
 
 #[test]
 fn test_missing_export() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("missing-export-plugin");
     let mut registry = FunctionRegistry::new();
     let err = registry
@@ -94,6 +107,7 @@ fn test_missing_export() {
 
 #[test]
 fn test_empty_manifest() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("empty-manifest-plugin");
     let mut registry = FunctionRegistry::new();
     let err = registry
@@ -109,6 +123,7 @@ fn test_empty_manifest() {
 
 #[test]
 fn test_panicking_manifest() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("panicking-manifest-plugin");
     let mut registry = FunctionRegistry::new();
     let err = registry
@@ -124,6 +139,7 @@ fn test_panicking_manifest() {
 
 #[test]
 fn test_duplicate_name() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     registry
@@ -143,6 +159,7 @@ fn test_duplicate_name() {
 
 #[test]
 fn test_unload() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     registry.load(&dylib_path).expect("load should succeed");
@@ -165,6 +182,7 @@ fn test_unload() {
 
 #[test]
 fn test_leak_library_keeps_code_resident_after_registry_drop() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     registry.load(&dylib_path).expect("load should succeed");
@@ -217,6 +235,7 @@ fn test_leak_library_keeps_code_resident_after_registry_drop() {
 
 #[test]
 fn test_reload() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     registry
@@ -234,6 +253,7 @@ fn test_reload() {
 
 #[test]
 fn test_reload_failure_keeps_old_library() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let bad_path = build_fixture("missing-export-plugin");
     let mut registry = FunctionRegistry::new();
@@ -261,6 +281,7 @@ fn test_reload_failure_keeps_old_library() {
 
 #[test]
 fn test_reload_rejects_manifest_name_change() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let other_path = build_fixture("renamed-plugin");
     let mut registry = FunctionRegistry::new();
@@ -305,6 +326,7 @@ fn test_unload_not_loaded() {
 fn test_plugin_last_error_across_dylib_boundary() {
     use std::ffi::CStr;
 
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("error-plugin");
 
     // The macro-emitted getter is not a declared export, so loading still
@@ -333,6 +355,7 @@ fn test_plugin_last_error_across_dylib_boundary() {
 
 #[test]
 fn test_symbol_value_present_absent_and_unknown() {
+    let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
     let meta = registry.load(&dylib_path).expect("load should succeed");
