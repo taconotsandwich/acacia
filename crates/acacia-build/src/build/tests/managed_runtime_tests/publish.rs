@@ -296,6 +296,119 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
 }
 
 #[test]
+fn browser_release_stages_only_runtime_files_and_managed_assemblies() {
+    let publish_dir = tempfile::tempdir().unwrap();
+    let output_dir = tempfile::tempdir().unwrap();
+    let runtime_files = [
+        "dotnet.js",
+        "dotnet.native.js",
+        "dotnet.native.wasm",
+        "dotnet.runtime.js",
+        "GameAssembly.dll",
+        "Acacia.Engine.dll",
+        "System.Private.CoreLib.dll",
+    ];
+    for name in runtime_files {
+        std::fs::write(publish_dir.path().join(name), name).unwrap();
+    }
+
+    let publish_only_artifacts = [
+        "GameAssembly.pdb",
+        "GameAssembly.deps.json",
+        "GameAssembly.runtimeconfig.json",
+        "dotnet.diagnostics.js",
+        "dotnet.diagnostics.js.map",
+        "dotnet.native.js.symbols",
+        "dotnet.runtime.js.map",
+        "dotnet.js.map",
+        "dotnet.d.ts",
+        "dotnet.es6.extpost.js",
+        "dotnet.es6.lib.js",
+        "dotnet.es6.pre.js",
+        "emcc-default.rsp",
+        "emcc-link.rsp",
+        "libmonosgen-2.0.a",
+        "runtime.c",
+        "runtime.h",
+        "runtime.o",
+        "package.json",
+        "wasm-props.json",
+    ];
+    for name in publish_only_artifacts {
+        std::fs::write(publish_dir.path().join(name), name).unwrap();
+    }
+    let nested_artifacts = publish_dir.path().join("native-build");
+    std::fs::create_dir_all(&nested_artifacts).unwrap();
+    std::fs::write(nested_artifacts.join("pinvoke-table.h"), "header").unwrap();
+
+    stage_browser_wasm_release_runtime(
+        publish_dir.path(),
+        output_dir.path(),
+        "GameAssembly",
+    )
+    .unwrap();
+
+    let mut staged = std::fs::read_dir(output_dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect::<Vec<_>>();
+    staged.sort();
+    let mut expected = runtime_files
+        .into_iter()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    expected.sort();
+    assert_eq!(staged, expected);
+
+    web_boot::write_dotnet_boot_config(output_dir.path(), "GameAssembly", Some("release"))
+        .unwrap();
+    let boot = std::fs::read_to_string(output_dir.path().join("dotnet.boot.js")).unwrap();
+    assert!(boot.contains("GameAssembly.dll"));
+    assert!(boot.contains("Acacia.Engine.dll"));
+    assert!(boot.contains("System.Private.CoreLib.dll"));
+    assert!(boot.contains("dotnet.native.wasm?v=release"));
+    assert!(boot.contains("dotnet.native.js"));
+    assert!(boot.contains("dotnet.runtime.js"));
+    for artifact in publish_only_artifacts {
+        assert!(
+            !boot.contains(artifact),
+            "release boot config referenced publish-only artifact {artifact}"
+        );
+    }
+    for reference in boot.split("{ name: \"").skip(1) {
+        let name = reference.split('"').next().unwrap();
+        let file_name = name.split('?').next().unwrap();
+        assert!(
+            output_dir.path().join(file_name).is_file(),
+            "release boot config references missing file {file_name}"
+        );
+    }
+}
+
+#[test]
+fn browser_release_staging_fails_when_a_required_runtime_file_is_missing() {
+    let publish_dir = tempfile::tempdir().unwrap();
+    let output_dir = tempfile::tempdir().unwrap();
+    for name in [
+        "dotnet.js",
+        "dotnet.native.wasm",
+        "dotnet.runtime.js",
+        "GameAssembly.dll",
+    ] {
+        std::fs::write(publish_dir.path().join(name), name).unwrap();
+    }
+
+    let error = stage_browser_wasm_release_runtime(
+        publish_dir.path(),
+        output_dir.path(),
+        "GameAssembly",
+    )
+    .unwrap_err();
+
+    assert!(error.to_string().contains("dotnet.native.js"));
+}
+
+#[test]
 fn locked_wasm_bindgen_version_reads_cargo_lock_package() {
     let version = locked_wasm_bindgen_version_from_str(
         r#"

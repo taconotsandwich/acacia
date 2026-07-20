@@ -3,6 +3,13 @@ use std::path::Path;
 
 use super::{fs::walk_files, BuildContext, CliError};
 
+const RELEASE_RUNTIME_FILES: [&str; 4] = [
+    "dotnet.js",
+    "dotnet.native.js",
+    "dotnet.native.wasm",
+    "dotnet.runtime.js",
+];
+
 pub(super) fn clean_browser_wasm_publish_cache(
     project_root: &Path,
     csproj: &Path,
@@ -128,6 +135,42 @@ pub(super) fn stage_relinked_browser_native_assets(
         std::fs::copy(symbols_src, symbols_dst)?;
     } else if symbols_dst.exists() {
         std::fs::remove_file(symbols_dst)?;
+    }
+
+    Ok(())
+}
+
+pub(super) fn stage_browser_wasm_release_runtime(
+    publish_dir: &Path,
+    output_dir: &Path,
+    main_assembly_name: &str,
+) -> Result<(), CliError> {
+    for entry in std::fs::read_dir(publish_dir)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let name = entry.file_name();
+        let is_runtime_file = RELEASE_RUNTIME_FILES
+            .iter()
+            .any(|runtime_file| name == OsStr::new(runtime_file));
+        if is_runtime_file || path.extension() == Some(OsStr::new("dll")) {
+            std::fs::copy(&path, output_dir.join(name))?;
+        }
+    }
+
+    let mut required = RELEASE_RUNTIME_FILES
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect::<Vec<_>>();
+    required.push(format!("{main_assembly_name}.dll"));
+    for name in required {
+        if !output_dir.join(&name).is_file() {
+            return Err(CliError::Other(format!(
+                "browser-wasm Release publish did not produce required runtime asset {name}"
+            )));
+        }
     }
 
     Ok(())

@@ -81,7 +81,7 @@ use assets::{
     step_merge_package_assets, step_pack_nodes,
 };
 #[cfg(test)]
-use browser_wasm::clean_browser_wasm_publish_cache;
+use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 use context::validate_platform_build_package;

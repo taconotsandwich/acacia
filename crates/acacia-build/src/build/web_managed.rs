@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use super::browser_wasm::{clean_browser_wasm_publish_cache, stage_relinked_browser_native_assets};
+use super::browser_wasm::{
+    clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime,
+    stage_relinked_browser_native_assets,
+};
 use super::managed::managed_engine_package_defines;
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
@@ -26,6 +29,19 @@ pub(super) fn build_web_csharp_project(
         std::fs::remove_dir_all(output_dir)?;
     }
     std::fs::create_dir_all(output_dir)?;
+    let release_publish_dir = if ctx.profile == BuildProfile::Release {
+        std::fs::create_dir_all(&ctx.cache_dir)?;
+        Some(
+            tempfile::Builder::new()
+                .prefix("browser-wasm-release-publish-")
+                .tempdir_in(&ctx.cache_dir)?,
+        )
+    } else {
+        None
+    };
+    let publish_dir = release_publish_dir
+        .as_ref()
+        .map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
     ensure_source_generator_dll()?;
@@ -56,7 +72,7 @@ pub(super) fn build_web_csharp_project(
         .arg("-r")
         .arg(ctx.target.dotnet_rid())
         .arg("-o")
-        .arg(output_dir)
+        .arg(publish_dir)
         .arg("--nologo")
         .arg("-p:WasmAppHost=false")
         .arg("-p:OutputType=Exe")
@@ -95,8 +111,11 @@ pub(super) fn build_web_csharp_project(
         )));
     }
 
-    stage_relinked_browser_native_assets(ctx, output_dir, configuration)?;
     let assembly_name = acacia_project::scaffold::csproj_assembly_name(csproj);
+    stage_relinked_browser_native_assets(ctx, publish_dir, configuration)?;
+    if ctx.profile == BuildProfile::Release {
+        stage_browser_wasm_release_runtime(publish_dir, output_dir, &assembly_name)?;
+    }
     let browser_runtime_token = web_cache_token_for_files(
         output_dir,
         &[

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::BuildError as CliError;
 
-use super::{workspace_root, BuildContext};
+use super::{workspace_root, BuildContext, BuildProfile};
 
 pub(super) fn run_wasm_bindgen(
     ctx: &BuildContext,
@@ -13,6 +13,7 @@ pub(super) fn run_wasm_bindgen(
     let output = std::process::Command::new(&bindgen)
         .arg("--target")
         .arg("web")
+        .args(wasm_bindgen_profile_args(ctx.profile))
         .arg("--out-dir")
         .arg(out_dir)
         .arg("--out-name")
@@ -30,6 +31,13 @@ pub(super) fn run_wasm_bindgen(
         bindgen.display(),
         String::from_utf8_lossy(&output.stderr)
     )))
+}
+
+fn wasm_bindgen_profile_args(profile: BuildProfile) -> &'static [&'static str] {
+    match profile {
+        BuildProfile::Dev => &[],
+        BuildProfile::Release => &["--no-typescript"],
+    }
 }
 
 fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
@@ -129,4 +137,18 @@ pub(super) fn locked_wasm_bindgen_version_from_str(lock_text: &str) -> Result<St
         .find(|package| package.name == "wasm-bindgen")
         .map(|package| package.version)
         .ok_or_else(|| CliError::Other("workspace Cargo.lock has no wasm-bindgen package".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn release_wasm_bindgen_omits_typescript_declarations() {
+        assert!(wasm_bindgen_profile_args(BuildProfile::Dev).is_empty());
+        assert_eq!(
+            wasm_bindgen_profile_args(BuildProfile::Release),
+            &["--no-typescript"]
+        );
+    }
 }
