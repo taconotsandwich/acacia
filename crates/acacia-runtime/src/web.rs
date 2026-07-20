@@ -173,6 +173,7 @@ async fn build_web_app(
         #[cfg(feature = "scripting")]
         {
             attach_pending_managed_scripts(&mut app.world);
+            acacia_script_cs::reconcile_managed_lifecycle_graph(app);
             // Node assets spawned at runtime (`World.Spawn` from a script) carry the
             // same `PendingScriptFields` the boot pass above drains; drain again at end
             // of frame via `PostRender` so their authored scripts attach too.

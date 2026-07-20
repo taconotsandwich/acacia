@@ -54,6 +54,29 @@ fn web_managed_dispatch_is_split_from_web_boot() {
 }
 
 #[test]
+fn web_boot_reconciles_lifecycle_after_startup_script_attachment() {
+    let web_src = include_str!("../web.rs");
+    let attach = web_src
+        .find("attach_pending_managed_scripts(&mut app.world);")
+        .expect("web boot must attach startup managed scripts");
+    let reconcile = web_src
+        .find("acacia_script_cs::reconcile_managed_lifecycle_graph(app);")
+        .expect("web boot must reconcile the managed lifecycle graph");
+    let dynamic_attach = web_src
+        .find("app.add_exclusive_system(")
+        .expect("web boot must install dynamic script attachment");
+
+    assert!(
+        attach < reconcile,
+        "web boot must reconcile after startup scripts and metadata are installed"
+    );
+    assert!(
+        reconcile < dynamic_attach,
+        "web boot must reconcile before the runtime frame schedule starts"
+    );
+}
+
+#[test]
 fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
     let web_src = include_str!("../web.rs");
     let boot_data_src = include_str!("../web/boot_data.rs");
