@@ -236,10 +236,14 @@ mod tests {
 
     #[test]
     fn component_spatial_params_use_stored_properties() {
-        let mut e = AudioSource3D::default();
-        e.min_distance = 2.0;
-        e.max_distance = 30.0;
-        e.attenuation_model = AttenuationModel::Logarithmic;
+        let e = AudioSource3D {
+            settings: AudioSourceSettings {
+                min_distance: 2.0,
+                max_distance: 30.0,
+                attenuation_model: AttenuationModel::Logarithmic,
+                ..AudioSourceSettings::default()
+            },
+        };
         let spatial = e.spatial_params_at(Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(spatial.min_distance, 2.0);
