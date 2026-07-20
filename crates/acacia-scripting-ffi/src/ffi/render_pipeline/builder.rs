@@ -11,7 +11,7 @@ use super::settings::{
     setting_positive_f32, setting_string, setting_u32, setting_u32_at_least, setting_u32_in_range,
 };
 
-pub(super) fn is_initial_native_feature(id: &str) -> bool {
+pub(super) fn is_native_feature(id: &str) -> bool {
     matches!(
         id,
         "acacia::shadow_csm"
@@ -40,11 +40,7 @@ pub(super) fn is_initial_native_feature(id: &str) -> bool {
 fn is_unsupported_feature(id: &str) -> bool {
     matches!(
         id,
-        "acacia::hiz_build"
-            | "acacia::ssr"
-            | "acacia::volumetric"
-            | "acacia::gpu_cull"
-            | "acacia::skinned_meshes"
+        "acacia::hiz_build" | "acacia::ssr" | "acacia::gpu_cull" | "acacia::skinned_meshes"
     )
 }
 
@@ -186,18 +182,18 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
     let mut skybox_config = None;
     let target_settings = render_target_settings_from_config(&config.render_target)?;
     validate_renderer_asset_type(config)?;
-    validate_initial_arp_order(config)?;
+    validate_authored_pipeline_order(config)?;
     let builtin_context = if is_2d_renderer_config(config) {
         BuiltinFeatureContext::Renderer2D
     } else {
         BuiltinFeatureContext::Standard
     };
     for feature_config in &config.features {
-        if !is_initial_native_feature(&feature_config.id) {
+        if !is_native_feature(&feature_config.id) {
             if is_unsupported_feature(&feature_config.id) {
                 if feature_config.enabled {
                     return Err(format!(
-                        "render feature \"{}\" is not supported by ARP v1",
+                        "render feature \"{}\" is not supported by the authored render pipeline",
                         feature_config.id
                     ));
                 }
@@ -249,9 +245,17 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
     })
 }
 
-fn validate_initial_arp_order(config: &PipelineConfig) -> Result<(), String> {
+fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), String> {
     let is_2d_renderer = is_2d_renderer_config(config);
 
+    require_feature_before(config, "acacia::gbuffer", "acacia::depth_copy")?;
+    require_feature_before(config, "acacia::depth_copy", "acacia::decals")?;
+    require_feature_before(config, "acacia::depth_copy", "acacia::ssao")?;
+    require_feature_before(config, "acacia::decals", "acacia::ssao")?;
+    require_feature_before(config, "acacia::decals", "acacia::deferred_lighting")?;
+    require_feature_before(config, "acacia::ssao", "acacia::deferred_lighting")?;
+    require_feature_before(config, "acacia::deferred_lighting", "acacia::ssr")?;
+    require_feature_before(config, "acacia::ssr", "acacia::tonemap")?;
     require_feature_before(config, "acacia::shadow_csm", "acacia::opaque_unlit")?;
     require_feature_before(
         config,

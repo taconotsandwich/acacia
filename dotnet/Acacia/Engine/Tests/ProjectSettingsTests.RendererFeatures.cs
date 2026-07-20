@@ -373,6 +373,59 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
+    public void AcaciaRenderer3DAsset_ValidateEnforcesAdvancedDeferredOrder()
+    {
+        DataBridge.ClearCache();
+        var gbufferId = AssetId.New();
+        var depthCopyId = AssetId.New();
+        var decalId = AssetId.New();
+        var ssaoId = AssetId.New();
+        var deferredId = AssetId.New();
+        var tonemapId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(gbufferId.ToString(), "type = \"AcaciaGBufferFeature\"");
+        LoadDataAsset(depthCopyId.ToString(), "type = \"AcaciaDepthCopyFeature\"");
+        LoadDataAsset(decalId.ToString(), "type = \"AcaciaDecalFeature\"");
+        LoadDataAsset(ssaoId.ToString(), "type = \"AcaciaSsaoFeature\"");
+        LoadDataAsset(deferredId.ToString(), "type = \"AcaciaDeferredLightingFeature\"");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeature\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
+
+        var valid = new AcaciaRenderer3DAsset
+        {
+            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            feature_assets = new[]
+            {
+                gbufferId.ToString(), depthCopyId.ToString(), decalId.ToString(),
+                ssaoId.ToString(), deferredId.ToString(), tonemapId.ToString(),
+                compositeId.ToString(),
+            },
+        };
+        Assert.DoesNotContain(valid.Validate(), diagnostic => diagnostic.Code == "ACRP109");
+
+        var invalid = new AcaciaRenderer3DAsset
+        {
+            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            feature_assets = new[]
+            {
+                gbufferId.ToString(), depthCopyId.ToString(), deferredId.ToString(),
+                ssaoId.ToString(), decalId.ToString(), tonemapId.ToString(),
+                compositeId.ToString(),
+            },
+        };
+        var diagnostics = invalid.Validate();
+
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Code == "ACRP109"
+            && diagnostic.Message.Contains("acacia::decals", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("acacia::ssao", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Code == "ACRP109"
+            && diagnostic.Message.Contains("acacia::ssao", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("acacia::deferred_lighting", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AcaciaRenderer3DAsset_ValidateRejectsDuplicateAndInvalidEntries()
     {
         DataBridge.ClearCache();
@@ -445,7 +498,6 @@ public partial class ProjectSettingsTests
             new AcaciaSkyboxFeature(),
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
-            new AcaciaVolumetricFeature(),
             new AcaciaBloomFeature(),
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
@@ -477,7 +529,6 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Skybox,
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
-                AcaciaRenderFeatureIds.Volumetric,
                 AcaciaRenderFeatureIds.Bloom,
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,

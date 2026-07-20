@@ -63,9 +63,7 @@ pub(super) fn color_grading_mode_from_settings(
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(ColorGradingMode::Off),
         1 => Ok(ColorGradingMode::Simple),
-        2 => Err(
-            "setting \"mode\" uses LUT color grading, which is not supported in ARP v1".to_string(),
-        ),
+        2 => Err("setting \"mode\" uses unsupported LUT color grading".to_string()),
         value => Err(format!(
             "setting \"mode\" must be 0 (Off) or 1 (Simple); got unsupported value {value}"
         )),
@@ -78,8 +76,8 @@ pub(super) fn anti_aliasing_mode_from_settings(
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(AntiAliasingMode::None),
         1 => Ok(AntiAliasingMode::Fxaa),
-        2 => Err("setting \"mode\" uses SMAA, which is not supported in ARP v1".to_string()),
-        3 => Err("setting \"mode\" uses TAA, which is not supported in ARP v1".to_string()),
+        2 => Err("setting \"mode\" uses unsupported SMAA".to_string()),
+        3 => Err("setting \"mode\" uses unsupported TAA".to_string()),
         value => Err(format!(
             "setting \"mode\" must be 0 (None) or 1 (Fxaa); got unsupported value {value}"
         )),

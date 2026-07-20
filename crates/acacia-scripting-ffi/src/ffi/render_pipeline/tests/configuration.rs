@@ -379,6 +379,38 @@ enabled = true
 }
 
 #[test]
+fn apply_config_rejects_removed_volumetric_feature_without_replacing_pipeline() {
+    let configs: [&[u8]; 2] = [
+        br#"type = "AcaciaRenderer3DAsset"
+
+[[features]]
+id = "acacia::volumetric"
+enabled = true
+"#,
+        br#"type = "AcaciaRenderer3DAsset"
+
+[[features]]
+id = "acacia::volumetric"
+enabled = false
+"#,
+    ];
+
+    for config in configs {
+        let mut world = setup_populated();
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe {
+            acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32)
+        };
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_id(0), "acacia::opaque");
+        clear_world_ptr();
+    }
+}
+
+#[test]
 fn apply_config_invalid_feature_dependencies_return_invalid_argument_without_replacing_pipeline() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);

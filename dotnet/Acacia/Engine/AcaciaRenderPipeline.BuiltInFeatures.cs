@@ -281,76 +281,6 @@ internal sealed class AcaciaSsrFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-internal sealed class AcaciaVolumetricFeature : AcaciaRenderer3DFeatureAsset
-{
-    [SerializeField]
-    [Group("Volume Grid")]
-    [InspectorName("Grid Size X")]
-    [InspectorOrder(10)]
-    internal int grid_size_x = 160;
-    [SerializeField]
-    [InspectorName("Grid Size Y")]
-    [InspectorOrder(11)]
-    internal int grid_size_y = 90;
-    [SerializeField]
-    [InspectorName("Grid Size Z")]
-    [InspectorOrder(12)]
-    internal int grid_size_z = 64;
-    [SerializeField]
-    [Group("Scattering")]
-    [InspectorName("Density")]
-    [InspectorOrder(20)]
-    internal float density = 0.02f;
-    [SerializeField]
-    [InspectorName("Scattering")]
-    [InspectorOrder(21)]
-    internal float scattering = 0.5f;
-    [SerializeField]
-    [InspectorName("Absorption")]
-    [InspectorOrder(22)]
-    [EndGroup]
-    internal float absorption = 0.1f;
-
-    public int GridSizeX { get => grid_size_x; set => grid_size_x = value; }
-    public int GridSizeY { get => grid_size_y; set => grid_size_y = value; }
-    public int GridSizeZ { get => grid_size_z; set => grid_size_z = value; }
-    public float Density { get => density; set => density = value; }
-    public float Scattering { get => scattering; set => scattering = value; }
-    public float Absorption { get => absorption; set => absorption = value; }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Volumetric;
-    public override string DisplayName => "Volumetric Lighting";
-
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(grid_size_x), GridSizeX),
-            Setting(nameof(grid_size_y), GridSizeY),
-            Setting(nameof(grid_size_z), GridSizeZ),
-            Setting(nameof(density), Density),
-            Setting(nameof(scattering), Scattering),
-            Setting(nameof(absorption), Absorption),
-        };
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (GridSizeX < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(grid_size_x), "must be non-negative.");
-        if (GridSizeY < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(grid_size_y), "must be non-negative.");
-        if (GridSizeZ < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(grid_size_z), "must be non-negative.");
-        if (!IsFinite(Density) || Density < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(density), "must be finite and non-negative.");
-        if (!IsFinite(Scattering) || Scattering < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(scattering), "must be finite and non-negative.");
-        if (!IsFinite(Absorption) || Absorption < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(absorption), "must be finite and non-negative.");
-    }
-}
-
 public sealed class AcaciaBloomFeature : AcaciaRendererFeatureAsset
 {
     [SerializeField]
@@ -481,7 +411,7 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
                 break;
         }
         if (!string.IsNullOrWhiteSpace(lut))
-            AddUnsupportedSetting(assetId, diagnostics, nameof(lut), "LUT texture color grading is not supported in ARP v1.");
+            AddUnsupportedSetting(assetId, diagnostics, nameof(lut), "LUT texture color grading is not supported by the Acacia render pipeline.");
         if (!IsFinite(PostExposure))
             AddInvalidSetting(assetId, diagnostics, nameof(post_exposure), "must be finite.");
         if (!IsFinite(Contrast))

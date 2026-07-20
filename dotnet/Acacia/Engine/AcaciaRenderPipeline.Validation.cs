@@ -403,7 +403,15 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ShadowCsm, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ForwardPlusLighting, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.ShadowCsm, AcaciaRenderFeatureIds.GBuffer, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.GBuffer, AcaciaRenderFeatureIds.DepthCopy, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthCopy, AcaciaRenderFeatureIds.Decals, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthCopy, AcaciaRenderFeatureIds.Ssao, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Decals, AcaciaRenderFeatureIds.Ssao, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Decals, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssao, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.GBuffer, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Ssr, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Skybox, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Skybox, diagnostics);

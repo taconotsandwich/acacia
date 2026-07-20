@@ -230,6 +230,72 @@ enabled = true
 }
 
 #[test]
+fn additive_removed_volumetric_feature_is_loud_error() {
+    let mut world = world_with_baseline();
+    let before = pipeline_ids(&mut world);
+
+    set_world_ptr(&mut world as *mut World);
+    let config = br#"type = "AcaciaRenderer3DAsset"
+rendering_path = 2
+
+[[features]]
+id = "acacia::volumetric"
+enabled = true
+"#;
+    let status = unsafe {
+        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(pipeline_ids(&mut world), before);
+}
+
+#[test]
+fn additive_inserts_advanced_features_in_canonical_order() {
+    let mut world = world_with_baseline();
+
+    set_world_ptr(&mut world as *mut World);
+    let config = br#"type = "AcaciaRenderer3DAsset"
+rendering_path = 2
+
+[[features]]
+id = "acacia::depth_copy"
+enabled = true
+
+[[features]]
+id = "acacia::decals"
+enabled = true
+
+[[features]]
+id = "acacia::ssao"
+enabled = true
+
+[[features]]
+id = "acacia::ssr"
+enabled = true
+"#;
+    let status = unsafe {
+        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    let ids = pipeline_ids(&mut world);
+    let position = |id: &str| {
+        ids.iter()
+            .position(|candidate| candidate == id)
+            .unwrap_or_else(|| panic!("{id} missing from {ids:?}"))
+    };
+    assert!(position("acacia::gbuffer") < position("acacia::depth_copy"));
+    assert!(position("acacia::depth_copy") < position("acacia::decals"));
+    assert!(position("acacia::decals") < position("acacia::ssao"));
+    assert!(position("acacia::ssao") < position("acacia::deferred_lighting"));
+    assert!(position("acacia::deferred_lighting") < position("acacia::ssr"));
+    assert!(position("acacia::ssr") < position("acacia::tonemap"));
+}
+
+#[test]
 fn additive_rendering_path_mismatch_is_loud_error() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&mut world);

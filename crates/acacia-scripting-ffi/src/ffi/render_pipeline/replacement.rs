@@ -7,7 +7,7 @@ use acacia_render::shadow::{ShadowConfig, ShadowUniformBuffer};
 use acacia_render::{IndirectDrawBuffer, RenderPipeline, RenderTargetSettings};
 use acacia_scripting_core::StatusCode;
 
-use super::builder::{is_initial_native_feature, BuiltPipeline};
+use super::builder::{is_native_feature, BuiltPipeline};
 
 fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig) {
     let Some(model_bg_layout) = world
@@ -142,7 +142,7 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
     let mut pipeline = built.pipeline;
     if let Some(previous) = world.remove_resource::<RenderPipeline>() {
         for (feature, enabled) in previous.into_features() {
-            if !is_initial_native_feature(feature.id()) {
+            if !is_native_feature(feature.id()) {
                 pipeline.add_feature_enabled(feature, enabled);
             }
         }

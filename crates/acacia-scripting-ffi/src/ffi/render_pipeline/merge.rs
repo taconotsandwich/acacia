@@ -13,7 +13,7 @@ const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
 const RENDERING_PATH_DEFERRED: i64 = 2;
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
-/// earlier. Derived from the same ordering knowledge `validate_initial_arp_order`
+/// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// bloom and the other post-process passes before tonemap; tonemap before the
 /// UI passes; UI before composite). Plugin-defined ids that are not authorable
@@ -27,15 +27,14 @@ pub(super) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::shadow_csm" => 10,
         "acacia::forward_plus_lighting" => 20,
         "acacia::gbuffer" => 30,
-        "acacia::deferred_lighting" => 40,
+        "acacia::depth_copy" => 40,
         "acacia::decals" => 50,
         "acacia::ssao" => 60,
-        "acacia::opaque_unlit" => 70,
-        "acacia::skybox" => 80,
-        "acacia::transparent" => 90,
-        "acacia::depth_copy" => 100,
+        "acacia::deferred_lighting" => 70,
+        "acacia::opaque_unlit" => 80,
+        "acacia::skybox" => 90,
+        "acacia::transparent" => 100,
         "acacia::ssr" => 110,
-        "acacia::volumetric" => 120,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,

@@ -112,7 +112,6 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string Skybox = "acacia::skybox";
     internal const string HizBuild = "acacia::hiz_build";
     internal const string Ssr = "acacia::ssr";
-    internal const string Volumetric = "acacia::volumetric";
     internal const string Bloom = "acacia::bloom";
     internal const string ColorGrading = "acacia::color_grading";
     internal const string AntiAliasing = "acacia::anti_aliasing";
@@ -142,7 +141,6 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId Skybox { get; } = new(AcaciaRenderFeatureIdValues.Skybox);
     internal static AcaciaRenderFeatureId HizBuild { get; } = new(AcaciaRenderFeatureIdValues.HizBuild);
     internal static AcaciaRenderFeatureId Ssr { get; } = new(AcaciaRenderFeatureIdValues.Ssr);
-    internal static AcaciaRenderFeatureId Volumetric { get; } = new(AcaciaRenderFeatureIdValues.Volumetric);
     public static AcaciaRenderFeatureId Bloom { get; } = new(AcaciaRenderFeatureIdValues.Bloom);
     public static AcaciaRenderFeatureId ColorGrading { get; } = new(AcaciaRenderFeatureIdValues.ColorGrading);
     public static AcaciaRenderFeatureId AntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.AntiAliasing);

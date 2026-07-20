@@ -64,7 +64,6 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Skybox => true,
             AcaciaRenderFeatureIdValues.HizBuild => true,
             AcaciaRenderFeatureIdValues.Ssr => true,
-            AcaciaRenderFeatureIdValues.Volumetric => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
@@ -166,10 +165,6 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
-            AcaciaRenderFeatureIdValues.Volumetric => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
-            },
             AcaciaRenderFeatureIdValues.Bloom => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
@@ -255,6 +250,7 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "albedo"),
                 new PipelineSlot(PipelineSlotKind.Color, "normal"),
+                new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
             AcaciaRenderFeatureIdValues.Ssao => new[]
             {
@@ -275,10 +271,6 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Ssr => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ssr_result"),
-            },
-            AcaciaRenderFeatureIdValues.Volumetric => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "volumetric_result"),
             },
             AcaciaRenderFeatureIdValues.Bloom => new[]
             {

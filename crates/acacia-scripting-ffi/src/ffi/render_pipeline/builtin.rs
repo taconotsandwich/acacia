@@ -6,7 +6,7 @@ use acacia_material::{
 use acacia_post::{
     AntiAliasingConfig, AntiAliasingFeature, BloomConfig, BloomFeature, ColorGradingConfig,
     ColorGradingFeature, DepthCopyFeature, HiZBuildFeature, HiZConfig, SsaoConfig, SsaoFeature,
-    SsrConfig, SsrFeature, VolumetricConfig, VolumetricFeature,
+    SsrConfig, SsrFeature,
 };
 use acacia_render::RenderFeature;
 #[cfg(feature = "acacia-ui")]
@@ -93,20 +93,6 @@ pub(super) fn builtin_feature_with_context(
                 SsrConfig::default().history_weight,
             )?,
         }))),
-        "acacia::volumetric" => {
-            let defaults = VolumetricConfig::default();
-            Ok(Box::new(VolumetricFeature::with_config(VolumetricConfig {
-                grid_size: glam::UVec3::new(
-                    setting_u32(settings, "grid_size_x", defaults.grid_size.x)?,
-                    setting_u32(settings, "grid_size_y", defaults.grid_size.y)?,
-                    setting_u32(settings, "grid_size_z", defaults.grid_size.z)?,
-                ),
-                density: setting_f32(settings, "density", defaults.density)?,
-                scattering: setting_f32(settings, "scattering", defaults.scattering)?,
-                absorption: setting_f32(settings, "absorption", defaults.absorption)?,
-                enabled: true,
-            })))
-        }
         "acacia::bloom" => Ok(Box::new(BloomFeature::with_config(BloomConfig {
             enabled: true,
             threshold: setting_non_negative_f32(
