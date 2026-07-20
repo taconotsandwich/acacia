@@ -74,6 +74,8 @@ fn test_animation_evaluate_autoloads_catalog_graph() {
     let graph = make_simple_graph();
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
+schema = 1
+
 [[groups]]
 id = 1
 file = "animations.bin"
@@ -86,7 +88,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
-keys = ["graphs/simple.acag-test"]
+keys = ["project://assets/graphs/simple.acag-test"]
 "#
     ))
     .unwrap();

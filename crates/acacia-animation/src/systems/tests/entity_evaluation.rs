@@ -325,13 +325,21 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     add_asset_catalog(
         &mut server,
         &[
-            ("clips/source.acaciadata", source_id, "AnimationClip3D"),
             (
-                "clips/montage.acaciadata",
+                "project://assets/clips/source.acaciadata",
+                source_id,
+                "AnimationClip3D",
+            ),
+            (
+                "project://assets/clips/montage.acaciadata",
                 montage_clip_id,
                 "AnimationClip3D",
             ),
-            ("montages/attack.acmontage", montage_id, "Montage"),
+            (
+                "project://assets/montages/attack.acmontage",
+                montage_id,
+                "Montage",
+            ),
         ],
     );
     for clip in [&source, &montage_clip] {
@@ -422,8 +430,16 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     add_asset_catalog(
         &mut server,
         &[
-            ("clips/motion.acaciadata", clip_id, "AnimationClip3D"),
-            ("motion/database.acmotiondb", db_id, "MotionDatabase"),
+            (
+                "project://assets/clips/motion.acaciadata",
+                clip_id,
+                "AnimationClip3D",
+            ),
+            (
+                "project://assets/motion/database.acmotiondb",
+                db_id,
+                "MotionDatabase",
+            ),
         ],
     );
     let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
@@ -552,4 +568,3 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     assert!((cursor - 1.25).abs() < 1e-6);
     assert!((pose_output.local_transforms[0].translation.x - 7.5).abs() < 1e-5);
 }
-

@@ -100,6 +100,8 @@ fn test_evaluate_single_entity_autoloads_catalog_clip() {
     };
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
+schema = 1
+
 [[groups]]
 id = 1
 file = "animations.bin"
@@ -112,7 +114,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
-keys = ["clips/walk.acaciadata"]
+keys = ["project://assets/clips/walk.acaciadata"]
 "#
     ))
     .unwrap();

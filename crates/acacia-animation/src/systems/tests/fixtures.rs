@@ -101,6 +101,8 @@ fn make_simple_graph() -> CompiledAnimationGraph {
 fn add_test_graph_catalog(server: &mut AssetServer, graph_id: AssetId) {
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
+schema = 1
+
 [[groups]]
 id = 1
 file = "group.bin"
@@ -113,7 +115,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
-keys = ["graphs/test.acag-test"]
+keys = ["project://assets/graphs/test.acag-test"]
 "#
     ))
     .unwrap();
@@ -188,6 +190,8 @@ fn server_with_clips(clips: &[AnimationClip3D]) -> AssetServer {
 fn add_asset_catalog(server: &mut AssetServer, entries: &[(&str, AssetId, &str)]) {
     let mut catalog = String::from(
         r#"
+schema = 1
+
 [[groups]]
 id = 1
 file = "group.bin"
@@ -210,4 +214,3 @@ keys = ["{key}"]
     }
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
 }
-
