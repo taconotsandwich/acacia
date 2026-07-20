@@ -124,7 +124,7 @@ pub fn particle_simulate_3d(
     #[cfg(feature = "physics-3d")]
     let collision_provider = physics
         .as_ref()
-        .map(|world| PhysicsCollisionProvider3D { world: &**world });
+        .map(|world| PhysicsCollisionProvider3D { world });
     #[cfg(feature = "physics-3d")]
     let collision_provider = collision_provider
         .as_ref()

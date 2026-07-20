@@ -182,11 +182,10 @@ fn measure_text_node(
             entry.insert(shape_node_text(fs, &node.computed_style, text, max_width))
         }
     };
-    let size = taffy::Size {
+    taffy::Size {
         width: shaped.width.max(0.0),
         height: shaped.height.max(0.0),
-    };
-    size
+    }
 }
 
 /// Shape `text` for a node at `max_width`. Produces a raw shape (correct

@@ -133,7 +133,7 @@ impl RenderFeature for Render2DFeature {
                             let Some(draw) = gpu_frame.draws().get(draw_index) else {
                                 continue;
                             };
-                            draw_tilemap(&mut *pass, resources, view, draw);
+                            draw_tilemap(pass, resources, view, draw);
                         }
                         Draw2DKind::SpriteBatch { start, end } => {
                             let (Some(resources), Some(prepared), Some(instance_buffer)) =
@@ -142,12 +142,12 @@ impl RenderFeature for Render2DFeature {
                                 continue;
                             };
                             draw_sprite_batch(
-                                &mut *pass,
+                                pass,
                                 resources,
                                 view,
                                 instance_buffer,
                                 res.gpu.device(),
-                                &res.textures,
+                                res.textures,
                                 prepared,
                                 start,
                                 end,

@@ -129,9 +129,9 @@ fn uv_rotation_defaults_zero_and_round_trips() {
 
     let mut ctx = LoadContext::new(AssetId::new());
     let unlit_rot = MaterialLoader
-        .load(b"uv_rotation = 1.5708", &mut ctx)
+        .load(b"uv_rotation = 1.5707964", &mut ctx)
         .unwrap();
-    assert_eq!(unlit_rot.uv_rotation, 1.5708);
+    assert_eq!(unlit_rot.uv_rotation, std::f32::consts::FRAC_PI_2);
 
     let mut ctx = LoadContext::new(AssetId::new());
     let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
@@ -139,9 +139,9 @@ fn uv_rotation_defaults_zero_and_round_trips() {
 
     let mut ctx = LoadContext::new(AssetId::new());
     let pbr_rot = PbrMaterialLoader
-        .load(b"uv_rotation = 1.5708", &mut ctx)
+        .load(b"uv_rotation = 1.5707964", &mut ctx)
         .unwrap();
-    assert_eq!(pbr_rot.uv_rotation, 1.5708);
+    assert_eq!(pbr_rot.uv_rotation, std::f32::consts::FRAC_PI_2);
 }
 
 #[test]

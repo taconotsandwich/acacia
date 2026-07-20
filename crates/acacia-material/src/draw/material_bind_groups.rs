@@ -418,9 +418,7 @@ impl MaterialBindGroupStore {
     /// unlit batch builder to register each material's albedo into the bindless
     /// array with the exact same texture the legacy group-3 bind group samples.
     pub fn cached_base_texture(&self, albedo: &Handle<Image>) -> Option<TextureHandle> {
-        let Some(image) = albedo.get() else {
-            return None;
-        };
+        let image = albedo.get()?;
         let signature = texture_signature(&image)?;
         let entry = self.textures.get(&albedo.id())?;
         (entry.signature == signature).then_some(entry.texture)

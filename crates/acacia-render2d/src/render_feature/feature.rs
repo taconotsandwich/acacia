@@ -57,9 +57,9 @@ impl SpriteRenderFeature {
 fn light2d_active(world: &World) -> bool {
     #[cfg(feature = "lighting-2d")]
     {
-        return world
+        world
             .get_resource::<acacia_light2d::Light2DActive>()
-            .is_some();
+            .is_some()
     }
     #[cfg(not(feature = "lighting-2d"))]
     {

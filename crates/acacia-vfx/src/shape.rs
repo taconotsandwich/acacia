@@ -13,7 +13,7 @@
 //! documented degenerate cases where they fall back to a random unit-sphere
 //! direction (never `NaN`).
 
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 
 use acacia_core::{AssetId, Resource};
 use acacia_loader::{AssetServer, Handle, HandleState};
@@ -389,9 +389,9 @@ impl MeshSampleDataCache {
         server: &AssetServer,
         mesh_id: AssetId,
     ) -> Option<&MeshSampleData> {
-        if !self.entries.contains_key(&mesh_id) {
+        if let Entry::Vacant(entry) = self.entries.entry(mesh_id) {
             let data = resolve_mesh_sample_data(server, mesh_id)?;
-            self.entries.insert(mesh_id, data);
+            entry.insert(data);
         }
         self.entries.get(&mesh_id)
     }

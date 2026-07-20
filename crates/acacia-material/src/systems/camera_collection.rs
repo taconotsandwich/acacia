@@ -34,7 +34,7 @@ pub(super) fn collect_draw_lists_for_camera(
     let mut skinned_gpu_store = world.remove_resource::<SkinnedMeshGpuStore>();
     let mut billboard_quad = world
         .remove_resource::<BillboardQuadGpuMesh>()
-        .unwrap_or_else(BillboardQuadGpuMesh::new);
+        .unwrap_or_default();
     let mut instance_buffer = world.remove_resource::<InstanceBuffer>();
     let mut indirect_draws = world.remove_resource::<IndirectDrawBuffer>();
     draw_lists.clear();

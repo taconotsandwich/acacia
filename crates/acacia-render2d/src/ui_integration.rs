@@ -61,9 +61,7 @@ pub fn resolve_sprite_ui_image(
             &image,
         );
     }
-    if context.gpu_buffers.image_bind_group(key).is_none() {
-        return None;
-    }
+    context.gpu_buffers.image_bind_group(key)?;
     Some(sprite_ui_image_uv(&sprite, &atlas))
 }
 

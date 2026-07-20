@@ -61,8 +61,8 @@ impl Plugin for TilemapPlugin {
         // Node-file descriptor registration (silently no-op when the
         // `NodeComponentRegistry` resource isn't present — mirrors the sprite
         // pattern for headless tests that skip node-file round trips).
-        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_tilemap_descriptor(&mut registry);
+        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_tilemap_descriptor(registry);
         }
 
         // Ensure AssetServer exists and register the tilemap loaders so the

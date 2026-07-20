@@ -395,7 +395,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         }
     };
     frame.clear();
-    frame.tilemaps.extend(scratch.prepared.drain(..));
+    frame.tilemaps.append(&mut scratch.prepared);
     world.insert_resource(scratch);
 }
 

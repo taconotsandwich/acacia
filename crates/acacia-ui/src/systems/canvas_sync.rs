@@ -148,9 +148,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         }
 
         let loaded_document = canvas.document.get();
-        let document = loaded_document
-            .as_deref()
-            .or_else(|| cached_document.as_deref());
+        let document = loaded_document.as_deref().or(cached_document.as_deref());
         if let Some(doc) = document {
             // The document's own catalog key anchors relative `<link>` hrefs.
             // SAFETY: AssetServer is a separate resource from the queried

@@ -73,7 +73,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let depth_format = target_settings.depth_format;
     let needs_pipeline = world
         .get_resource::<UiPipelineRes>()
-        .map_or(true, |pipeline| {
+        .is_none_or(|pipeline| {
             pipeline.target_format != target_format || pipeline.depth_format != depth_format
         });
 
@@ -224,7 +224,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     let depth_format = target_settings.depth_format;
     let needs_pipeline = world
         .get_resource::<UiPipelineRes>()
-        .map_or(true, |pipeline| {
+        .is_none_or(|pipeline| {
             pipeline.target_format != target_format || pipeline.depth_format != depth_format
         });
 

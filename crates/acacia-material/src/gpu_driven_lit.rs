@@ -31,7 +31,7 @@
 //! * **Mutually exclusive with the GPU-driven unlit path per frame.** The unlit
 //!   and lit GPU-driven paths both flow through ONE [`GpuCullFeature`] and its
 //!   shared `instance_data` / `visible_instances` / `indirect_args` graph buffers
-//!   + the CPU [`InstanceBuffer`]; two cull features producing those names would
+//!   and the CPU [`InstanceBuffer`]; two cull features producing those names would
 //!   collide. So this producer runs AFTER `build_gpu_driven_unlit_batches` and,
 //!   if that published an [`UnlitGpuDrivenState`] this frame, stays fully legacy.
 //!   The two cull features ([`UnlitGpuCullFeature`] /

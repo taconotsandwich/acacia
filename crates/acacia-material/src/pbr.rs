@@ -72,7 +72,7 @@ pub struct PbrMaterial {
     /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
     /// black = disabled, the glTF-neutral default) and `sheen_roughness` is the
     /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
-    /// > 0 or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`,
+    /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`,
     /// which routes the opaque draw to the forward path.
     pub sheen_color: [f32; 3],
     pub sheen_roughness: f32,

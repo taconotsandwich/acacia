@@ -78,7 +78,7 @@ impl AssetLoader for TileDataLoader {
     type Asset = TileData;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
-        if bytes.len() % 2 != 0 {
+        if !bytes.len().is_multiple_of(2) {
             return Err(AssetError::Deserialize(format!(
                 "TileData byte stream must be a whole number of u16 cells, got {} bytes",
                 bytes.len()
