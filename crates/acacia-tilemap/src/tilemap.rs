@@ -20,13 +20,17 @@ use glam::{IVec2, UVec2, Vec2};
 use crate::tile_data::TileData;
 use crate::tileset::Tileset;
 
+#[cfg(feature = "physics-2d")]
 mod collision_dirty;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "physics-2d"))]
 mod collision_tracking_tests;
 
+#[cfg(feature = "physics-2d")]
 use collision_dirty::TilemapCollisionDirty;
+#[cfg(feature = "physics-2d")]
 pub(crate) use collision_dirty::TilemapCollisionInvalidation;
+#[cfg(feature = "physics-2d")]
 pub use collision_dirty::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
 
 /// World-space projection mode for a tilemap layer.
@@ -164,6 +168,7 @@ pub struct Tilemap {
     /// tilemap metadata through Tilemap methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
     revision: u64,
+    #[cfg(feature = "physics-2d")]
     collision_dirty: TilemapCollisionDirty,
 }
 
@@ -190,6 +195,7 @@ impl Tilemap {
             sort_order,
             projection: Projection::Orthogonal,
             revision: 1,
+            #[cfg(feature = "physics-2d")]
             collision_dirty: TilemapCollisionDirty::all(1),
         }
     }
@@ -220,6 +226,7 @@ impl Tilemap {
             sort_order,
             projection: Projection::Orthogonal,
             revision: 1,
+            #[cfg(feature = "physics-2d")]
             collision_dirty: TilemapCollisionDirty::all(1),
         })
     }
@@ -258,6 +265,7 @@ impl Tilemap {
         if self.projection != projection {
             self.projection = projection;
             self.bump_revision();
+            #[cfg(feature = "physics-2d")]
             self.collision_dirty.mark_all(self.revision);
         }
     }
@@ -265,12 +273,14 @@ impl Tilemap {
     pub fn set_tileset(&mut self, tileset: Handle<Tileset>) {
         self.tileset = tileset;
         self.bump_revision();
+        #[cfg(feature = "physics-2d")]
         self.collision_dirty.mark_all(self.revision);
     }
 
     pub fn set_tile_data(&mut self, tile_data: Handle<TileData>) {
         self.tile_data = tile_data;
         self.bump_revision();
+        #[cfg(feature = "physics-2d")]
         self.collision_dirty.mark_all(self.revision);
     }
 
@@ -290,6 +300,7 @@ impl Tilemap {
             self.size = size;
             self.tiles = tiles;
             self.bump_revision();
+            #[cfg(feature = "physics-2d")]
             self.collision_dirty.mark_all(self.revision);
         }
         Ok(())
@@ -332,6 +343,7 @@ impl Tilemap {
         if self.tiles[i] != tile {
             self.tiles[i] = tile;
             self.bump_revision();
+            #[cfg(feature = "physics-2d")]
             self.collision_dirty.mark_tile(x, y, self.revision);
         }
         Ok(())
@@ -347,6 +359,7 @@ impl Tilemap {
             }
             self.tiles[i] = tile;
             self.bump_revision();
+            #[cfg(feature = "physics-2d")]
             self.collision_dirty.mark_tile(x, y, self.revision);
         }
     }
@@ -365,11 +378,13 @@ impl Tilemap {
         if self.tiles != data.tiles {
             self.tiles.clone_from(&data.tiles);
             self.bump_revision();
+            #[cfg(feature = "physics-2d")]
             self.collision_dirty.mark_all(self.revision);
         }
         Ok(())
     }
 
+    #[cfg(feature = "physics-2d")]
     pub(crate) fn collision_invalidation_since(
         &self,
         revision: u64,

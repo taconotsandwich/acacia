@@ -102,8 +102,9 @@ pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
 pub use tilemap::{
     iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap,
-    TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE,
 };
+#[cfg(feature = "physics-2d")]
+pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,
