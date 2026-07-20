@@ -223,6 +223,7 @@ pub(super) struct RunShared {
 }
 
 impl RunShared {
+    #[cfg(feature = "ffi")]
     pub(super) fn has_claimed_responder(&self, request_id: u64) -> bool {
         lock(&self.bridge)
             .responders
