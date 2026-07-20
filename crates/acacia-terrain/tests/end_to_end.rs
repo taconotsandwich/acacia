@@ -11,7 +11,7 @@
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{
-    decode_tile, encode_tile, rebuild_derived_tile_data, THGT_MAGIC,
+    decode_tile, encode_tile, rebuild_derived_tile_data, THGT_MAGIC, TILE_MAGIC,
 };
 use acacia_terrain::{
     HeightmapFormat, HoleMask, RawHoleMask, TerrainTileData, TerrainTileDataLoader, TileBlobError,
@@ -63,8 +63,8 @@ fn binary_tile_loader_surfaces_typed_error_on_bad_magic() {
     // can pattern-match on TileBlobError externally.
     let tile = small_tile(8, 1);
     let mut bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
-    // Container header is TILE_MAGIC(8) + coord(8) + count(4) = 20 bytes.
-    bytes[20..24].copy_from_slice(b"XXXX");
+    let thgt_offset = TILE_MAGIC.len() + 20;
+    bytes[thgt_offset..thgt_offset + THGT_MAGIC.len()].copy_from_slice(b"XXXX");
     let raw_err = decode_tile(&bytes).expect_err("bad THGT");
     match raw_err {
         TileBlobError::BadMagic { expected, .. } => assert_eq!(expected, &THGT_MAGIC[..]),
