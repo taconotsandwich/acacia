@@ -123,14 +123,7 @@ macro_rules! ssr_build {
             b.read("normal");
             b.read("metallic_roughness");
             b.read_buffer("ssr_hiz_pyramid");
-            // Note: hdr is accessed in the execute callback but NOT declared as
-            // an explicit graph read.  Declaring it would create a cycle because
-            // ssr_composite later overwrites hdr (write_color) which makes
-            // ssr_composite the last writer — and the compile step would then
-            // add an edge from ssr_composite back to this pass.  Ordering is
-            // still correct: ssr_composite's implicit read-dep on hdr guarantees
-            // it runs after deferred_lighting, and the ssr_result dependency
-            // chains ssr -> ssr_composite.
+            b.read("hdr");
             b.write_color("ssr_result", wgpu::TextureFormat::Rgba16Float);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
