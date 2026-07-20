@@ -4,7 +4,7 @@ use crate::manifest::ManifestError;
 pub enum CliError {
     #[cfg(feature = "build")]
     #[error(transparent)]
-    Build(#[from] acacia_build::BuildError),
+    Build(Box<acacia_build::BuildError>),
 
     #[cfg(feature = "run")]
     #[error(transparent)]
@@ -29,6 +29,13 @@ pub enum CliError {
 
     #[error("{0}")]
     Other(String),
+}
+
+#[cfg(feature = "build")]
+impl From<acacia_build::BuildError> for CliError {
+    fn from(error: acacia_build::BuildError) -> Self {
+        Self::Build(Box::new(error))
+    }
 }
 
 #[cfg(feature = "run")]
