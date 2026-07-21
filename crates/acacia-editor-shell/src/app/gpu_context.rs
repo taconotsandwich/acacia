@@ -38,7 +38,7 @@ impl EditorGpuContext {
         // access an already-destroyed wgpu thread local and abort the process.
         let _ = gpu.queue().submit(std::iter::empty());
         slint::BackendSelector::new()
-            .require_wgpu_28(slint::wgpu_28::WGPUConfiguration::Manual {
+            .require_wgpu_29(slint::wgpu_29::WGPUConfiguration::Manual {
                 instance: gpu.instance().clone(),
                 adapter: gpu.adapter().clone(),
                 device: gpu.device().clone(),

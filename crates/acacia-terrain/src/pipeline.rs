@@ -443,7 +443,7 @@ pub fn create_gbuffer_pipeline(
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.gbuffer.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
     });
 
@@ -484,8 +484,8 @@ pub fn create_gbuffer_pipeline(
         },
         depth_stencil: Some(DepthStencilState {
             format: targets.depth_format,
-            depth_write_enabled: true,
-            depth_compare: CompareFunction::Less,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::Less),
             stencil: StencilState::default(),
             bias: DepthBiasState::default(),
         }),
@@ -505,7 +505,7 @@ pub fn create_shadow_pipeline(
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.shadow.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
     });
 
@@ -530,8 +530,8 @@ pub fn create_shadow_pipeline(
         },
         depth_stencil: Some(DepthStencilState {
             format: depth_format,
-            depth_write_enabled: true,
-            depth_compare: CompareFunction::Less,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::Less),
             stencil: StencilState::default(),
             bias: DepthBiasState::default(),
         }),
@@ -551,7 +551,7 @@ pub fn create_debug_pipeline(
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.debug.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, frame_ring_bgl, texture_bgl],
+        bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
     });
 

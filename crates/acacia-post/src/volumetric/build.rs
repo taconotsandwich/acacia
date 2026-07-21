@@ -106,7 +106,7 @@ macro_rules! volumetric_build {
                     let pipeline_layout =
                         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                             label: Some("volumetric_cluster_params_layout"),
-                            bind_group_layouts: &[&layout],
+                            bind_group_layouts: &[Some(&layout)],
                             immediate_size: 0,
                         });
                     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -450,7 +450,7 @@ macro_rules! volumetric_build {
                 let pipeline_layout =
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("volumetric_scatter_layout"),
-                        bind_group_layouts: &[&bind_group_layout],
+                        bind_group_layouts: &[Some(&bind_group_layout)],
                         immediate_size: 0,
                     });
 
@@ -598,7 +598,7 @@ macro_rules! volumetric_build {
                 let pipeline_layout =
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("volumetric_integrate_layout"),
-                        bind_group_layouts: &[&bind_group_layout],
+                        bind_group_layouts: &[Some(&bind_group_layout)],
                         immediate_size: 0,
                     });
 

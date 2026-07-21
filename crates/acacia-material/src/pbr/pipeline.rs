@@ -123,11 +123,11 @@ impl PbrPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("pbr_gbuffer_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        &empty_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
+                        Some(camera_layout),
+                        Some(&empty_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -136,11 +136,11 @@ impl PbrPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("pbr_transparent_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        light_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
+                        Some(camera_layout),
+                        Some(light_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -189,12 +189,12 @@ impl PbrPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("pbr_forward_transmissive_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        light_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
-                        &scene_color_bg_layout,
+                        Some(camera_layout),
+                        Some(light_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
+                        Some(&scene_color_bg_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -249,8 +249,8 @@ impl PbrPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: depth_format,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState::default(),
                         }),
@@ -293,8 +293,8 @@ impl PbrPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: depth_format,
-                            depth_write_enabled: false,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(false),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState::default(),
                         }),
@@ -345,8 +345,8 @@ impl PbrPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: depth_format,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState::default(),
                         }),
@@ -396,8 +396,8 @@ impl PbrPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: depth_format,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState::default(),
                         }),

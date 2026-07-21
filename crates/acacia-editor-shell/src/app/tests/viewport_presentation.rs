@@ -15,7 +15,7 @@ fn slint_and_viewport_renderers_share_the_manual_wgpu_context() {
     let gpu_context = include_str!("../gpu_context.rs");
     let startup = include_str!("../viewport_startup.rs");
 
-    assert!(gpu_context.contains("require_wgpu_28"));
+    assert!(gpu_context.contains("require_wgpu_29"));
     assert!(gpu_context.contains("WGPUConfiguration::Manual"));
     assert!(startup.contains("ViewportRenderer::new_with_gpu"));
     assert!(startup.contains("gpu_context.gpu().clone()"));

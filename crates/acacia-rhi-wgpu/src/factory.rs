@@ -30,10 +30,10 @@ impl WgpuBackendFactory {
         #[cfg(not(target_os = "android"))]
         let flags = wgpu::InstanceFlags::default();
         Self {
-            instance: wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            instance: wgpu::Instance::new(wgpu::InstanceDescriptor {
                 backends: wgpu::Backends::PRIMARY,
                 flags,
-                ..Default::default()
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
             }),
             last_enumeration: Mutex::new(None),
         }

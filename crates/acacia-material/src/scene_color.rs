@@ -208,7 +208,7 @@ impl SceneColorTarget {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("scene_color_build_layout"),
-            bind_group_layouts: &[&build_bg_layout],
+            bind_group_layouts: &[Some(&build_bg_layout)],
             immediate_size: 0,
         });
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {

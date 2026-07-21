@@ -138,11 +138,11 @@ impl LitPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("lit_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        light_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
+                        Some(camera_layout),
+                        Some(light_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -151,12 +151,12 @@ impl LitPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("lit_forward_plus_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        light_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
-                        &forward_plus_bg_layout,
+                        Some(camera_layout),
+                        Some(light_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
+                        Some(&forward_plus_bg_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -197,8 +197,8 @@ impl LitPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: depth_format,
-                        depth_write_enabled: depth_write,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(depth_write),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),
@@ -408,13 +408,13 @@ impl LitPipelineRes {
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("lit_pipeline_bindless"),
                         bind_group_layouts: &[
-                            camera_layout,
-                            light_layout,
-                            &empty_layout,
-                            material_layout,
-                            &gpu_driven_instance_bgl,
-                            &empty_layout,
-                            &bindless_textures_bgl,
+                            Some(camera_layout),
+                            Some(light_layout),
+                            Some(&empty_layout),
+                            Some(material_layout),
+                            Some(&gpu_driven_instance_bgl),
+                            Some(&empty_layout),
+                            Some(&bindless_textures_bgl),
                         ],
                         immediate_size: 0,
                     });
@@ -448,8 +448,8 @@ impl LitPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: depth_format,
-                        depth_write_enabled: true,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),

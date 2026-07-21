@@ -244,7 +244,7 @@ fn create_billboard_pipeline(
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("acacia.particles.billboard.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, texture_bgl],
+        bind_group_layouts: &[Some(view_bgl), Some(texture_bgl)],
         immediate_size: 0,
     });
 
@@ -283,8 +283,8 @@ fn create_billboard_pipeline(
         // transparent draws. Mirrors a standard transparent pass.
         depth_stencil: Some(wgpu::DepthStencilState {
             format: depth_format,
-            depth_write_enabled: false,
-            depth_compare: wgpu::CompareFunction::LessEqual,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

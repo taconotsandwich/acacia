@@ -38,7 +38,7 @@ impl OwnedSurface {
         // native surface, satisfying wgpu's raw-handle lifetime requirement.
         let surface = unsafe {
             instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle: display,
+                raw_display_handle: Some(display),
                 raw_window_handle: window,
             })
         }
@@ -197,11 +197,8 @@ impl WgpuDevice {
                     object: "surface",
                     reason: "surface must be configured before frame acquisition".into(),
                 })?;
-        let native_frame = surface
-            .owned
-            .surface
-            .get_current_texture()
-            .map_err(surface_error)?;
+        let (native_frame, suboptimal) =
+            current_surface_texture(surface.owned.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
             value: native_frame.texture.clone(),
             descriptor: TextureDescriptor {
@@ -235,11 +232,7 @@ impl WgpuDevice {
                 width: configuration.width,
                 height: configuration.height,
                 format: configuration.format,
-                suboptimal: self
-                    .surface_frames
-                    .lock()
-                    .get(token)
-                    .map(|frame| frame.value.suboptimal)?,
+                suboptimal,
             },
         })
     }
@@ -328,17 +321,22 @@ fn rhi_alpha_mode(value: wgpu::CompositeAlphaMode) -> CompositeAlphaMode {
     }
 }
 
-fn surface_error(error: wgpu::SurfaceError) -> RhiError {
-    match error {
-        wgpu::SurfaceError::Timeout => RhiError::Surface(SurfaceIssue::Timeout),
-        wgpu::SurfaceError::Outdated => RhiError::Surface(SurfaceIssue::Outdated),
-        wgpu::SurfaceError::Lost => RhiError::Surface(SurfaceIssue::Lost),
-        wgpu::SurfaceError::OutOfMemory => RhiError::Surface(SurfaceIssue::OutOfMemory),
-        wgpu::SurfaceError::Other => RhiError::Backend {
+fn current_surface_texture(
+    result: wgpu::CurrentSurfaceTexture,
+) -> RhiResult<(wgpu::SurfaceTexture, bool)> {
+    match result {
+        wgpu::CurrentSurfaceTexture::Success(texture) => Ok((texture, false)),
+        wgpu::CurrentSurfaceTexture::Suboptimal(texture) => Ok((texture, true)),
+        wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+            Err(RhiError::Surface(SurfaceIssue::Timeout))
+        }
+        wgpu::CurrentSurfaceTexture::Outdated => Err(RhiError::Surface(SurfaceIssue::Outdated)),
+        wgpu::CurrentSurfaceTexture::Lost => Err(RhiError::Surface(SurfaceIssue::Lost)),
+        wgpu::CurrentSurfaceTexture::Validation => Err(RhiError::Backend {
             backend: acacia_rhi::BackendId::WGPU,
-            code: "surface_other".into(),
-            message: error.to_string(),
-        },
+            code: "surface_validation".into(),
+            message: "surface acquisition failed validation".into(),
+        }),
     }
 }
 

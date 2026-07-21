@@ -94,8 +94,8 @@ impl RenderFeature for SkyboxFeature {
 fn skybox_depth_stencil(depth_format: wgpu::TextureFormat) -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
         format: depth_format,
-        depth_write_enabled: false,
-        depth_compare: wgpu::CompareFunction::LessEqual,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(wgpu::CompareFunction::LessEqual),
         stencil: wgpu::StencilState::default(),
         bias: wgpu::DepthBiasState::default(),
     }
@@ -233,7 +233,7 @@ impl SkyboxPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("skybox_pipeline"),
-                    bind_group_layouts: &[camera_bg_layout_ref, &bg_layout],
+                    bind_group_layouts: &[Some(camera_bg_layout_ref), Some(&bg_layout)],
                     immediate_size: 0,
                 });
 

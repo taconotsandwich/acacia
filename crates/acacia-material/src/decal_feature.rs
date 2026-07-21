@@ -401,7 +401,7 @@ fn create_decal_pipeline(
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("decal_projection_pipeline"),
-        bind_group_layouts: &[camera_layout, depth_layout, decal_layout],
+        bind_group_layouts: &[Some(camera_layout), Some(depth_layout), Some(decal_layout)],
         immediate_size: 0,
     });
 

@@ -7,7 +7,7 @@ use super::{WgpuAbiError, WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap};
 const MAGIC: &[u8; 4] = b"WGPA";
 const MAJOR: u16 = 1;
 const MINOR: u16 = 0;
-const WGPU_API_MAJOR: u16 = 28;
+const WGPU_API_MAJOR: u16 = 29;
 
 #[must_use = "encoded ABI bytes must be stored in ShaderArtifact::backend_abi"]
 pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiError> {
@@ -348,6 +348,7 @@ mod tests {
     fn codec_round_trips_canonical_abi() {
         let expected = fixture();
         let encoded = encode_wgpu_backend_abi(&expected).unwrap();
+        assert_eq!(&encoded[8..10], &29u16.to_le_bytes());
         assert_eq!(decode_wgpu_backend_abi(&encoded).unwrap(), expected);
     }
 

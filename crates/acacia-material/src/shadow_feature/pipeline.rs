@@ -96,7 +96,7 @@ impl ShadowDepthPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("shadow_depth_pipeline"),
-                    bind_group_layouts: &[&light_vp_bg_layout, model_layout],
+                    bind_group_layouts: &[Some(&light_vp_bg_layout), Some(model_layout)],
                     immediate_size: 0,
                 });
 
@@ -130,8 +130,8 @@ impl ShadowDepthPipelineRes {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: true,
-                    depth_compare: wgpu::CompareFunction::Less,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: wgpu::StencilState::default(),
                     bias: wgpu::DepthBiasState {
                         constant: (config.depth_bias * 1000.0).round() as i32,
@@ -195,7 +195,7 @@ impl ShadowDepthPipelineRes {
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("shadow_cascade_multiview_pipeline"),
-                        bind_group_layouts: &[&cascade_vp_bg_layout, model_layout],
+                        bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
                         immediate_size: 0,
                     });
 
@@ -232,8 +232,8 @@ impl ShadowDepthPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState {
                                 constant: (config.depth_bias * 1000.0).round() as i32,
@@ -284,7 +284,7 @@ impl ShadowDepthPipelineRes {
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("shadow_point_cube_multiview_pipeline"),
-                        bind_group_layouts: &[&point_cube_vp_bg_layout, model_layout],
+                        bind_group_layouts: &[Some(&point_cube_vp_bg_layout), Some(model_layout)],
                         immediate_size: 0,
                     });
 
@@ -320,8 +320,8 @@ impl ShadowDepthPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState {
                                 constant: (config.depth_bias * 1000.0).round() as i32,
@@ -372,7 +372,7 @@ impl ShadowDepthPipelineRes {
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("shadow_spot_multiview_pipeline"),
-                        bind_group_layouts: &[&spot_vp_bg_layout, model_layout],
+                        bind_group_layouts: &[Some(&spot_vp_bg_layout), Some(model_layout)],
                         immediate_size: 0,
                     });
 
@@ -409,8 +409,8 @@ impl ShadowDepthPipelineRes {
                         },
                         depth_stencil: Some(wgpu::DepthStencilState {
                             format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: true,
-                            depth_compare: wgpu::CompareFunction::Less,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Less),
                             stencil: wgpu::StencilState::default(),
                             bias: wgpu::DepthBiasState {
                                 constant: (config.depth_bias * 1000.0).round() as i32,

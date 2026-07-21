@@ -334,7 +334,7 @@ fn run_two_phase(
     let p1_layout = make_layout(device, "phase1_bgl", &[true, false, false, true]);
     let p1_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("phase1_pl"),
-        bind_group_layouts: &[&p1_layout],
+        bind_group_layouts: &[Some(&p1_layout)],
         immediate_size: 0,
     });
     let p1_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -400,7 +400,7 @@ fn run_two_phase(
     let p2_layout = make_layout(device, "phase2_bgl", &[true, true, false, true]);
     let p2_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("phase2_pl"),
-        bind_group_layouts: &[&p2_layout],
+        bind_group_layouts: &[Some(&p2_layout)],
         immediate_size: 0,
     });
     let p2_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

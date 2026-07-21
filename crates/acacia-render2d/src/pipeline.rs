@@ -301,13 +301,13 @@ pub fn create_sprite_pipeline(
         let normal_bgl = normal_bgl.expect("create_sprite_pipeline: lit=true requires normal_bgl");
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.render2d.pipeline_layout_lit"),
-            bind_group_layouts: &[view_bgl, atlas_bgl, normal_bgl],
+            bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl), Some(normal_bgl)],
             immediate_size: 0,
         })
     } else {
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.render2d.pipeline_layout"),
-            bind_group_layouts: &[view_bgl, atlas_bgl],
+            bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl)],
             immediate_size: 0,
         })
     };

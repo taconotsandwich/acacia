@@ -230,6 +230,8 @@ pub(super) fn emit_spirv(
         ray_query_initialization_tracking: true,
         use_storage_input_output_16: true,
         debug_info: None,
+        task_dispatch_limits: None,
+        mesh_shader_primitive_indices_clamp: true,
     };
 
     // One module carrying all entry points under their WGSL names.
@@ -257,8 +259,13 @@ pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointSt
         naga::ShaderStage::Vertex => Ok(EntryPointStage::Vertex),
         naga::ShaderStage::Fragment => Ok(EntryPointStage::Fragment),
         naga::ShaderStage::Compute => Ok(EntryPointStage::Compute),
-        naga::ShaderStage::Task | naga::ShaderStage::Mesh => Err(format!(
-            "unsupported entry point stage {stage:?}: the engine corpus never authors task/mesh shaders"
+        naga::ShaderStage::Task
+        | naga::ShaderStage::Mesh
+        | naga::ShaderStage::RayGeneration
+        | naga::ShaderStage::Miss
+        | naga::ShaderStage::AnyHit
+        | naga::ShaderStage::ClosestHit => Err(format!(
+            "unsupported entry point stage {stage:?}: the engine corpus never authors this stage"
         )),
     }
 }

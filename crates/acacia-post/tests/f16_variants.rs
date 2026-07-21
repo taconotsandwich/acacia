@@ -148,7 +148,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {{\n\
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("f16_test_layout"),
-        bind_group_layouts: &[&bgl],
+        bind_group_layouts: &[Some(&bgl)],
         immediate_size: 0,
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

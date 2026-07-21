@@ -38,8 +38,8 @@ fn depth_state(
 ) -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
         format,
-        depth_write_enabled: false,
-        depth_compare,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(depth_compare),
         stencil: wgpu::StencilState::default(),
         bias: wgpu::DepthBiasState::default(),
     }
@@ -192,21 +192,21 @@ impl UiPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_rect_pipeline"),
-                    bind_group_layouts: &[&view_bg_layout],
+                    bind_group_layouts: &[Some(&view_bg_layout)],
                     immediate_size: 0,
                 });
         let shadow_pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_shadow_pipeline"),
-                    bind_group_layouts: &[&view_bg_layout],
+                    bind_group_layouts: &[Some(&view_bg_layout)],
                     immediate_size: 0,
                 });
         let text_pipeline_layout =
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_text_pipeline"),
-                    bind_group_layouts: &[&view_bg_layout, &text_bg_layout],
+                    bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
                     immediate_size: 0,
                 });
 
@@ -287,7 +287,7 @@ impl UiPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("ui_image_pipeline"),
-                    bind_group_layouts: &[&view_bg_layout, &text_bg_layout],
+                    bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
                     immediate_size: 0,
                 });
 

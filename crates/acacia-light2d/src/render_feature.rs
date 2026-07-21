@@ -289,7 +289,11 @@ impl RenderFeature for Light2DRenderFeature {
                 let pipeline_layout =
                     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("light2d_pipeline_layout"),
-                        bind_group_layouts: &[&sprite_bgl, light_bgl, &view_uniform_bgl],
+                        bind_group_layouts: &[
+                            Some(&sprite_bgl),
+                            Some(light_bgl),
+                            Some(&view_uniform_bgl),
+                        ],
                         immediate_size: 0,
                     });
 

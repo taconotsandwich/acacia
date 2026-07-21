@@ -86,10 +86,10 @@ impl PipelineCache {
 
         let vertex_module = shaders.get(desc.vertex.shader)?;
 
-        let bind_group_layouts: Vec<&wgpu::BindGroupLayout> = desc
+        let bind_group_layouts: Vec<Option<&wgpu::BindGroupLayout>> = desc
             .layout
             .iter()
-            .map(|&h| bind_groups.get_layout(h))
+            .map(|&h| bind_groups.get_layout(h).map(Some))
             .collect::<Result<Vec<_>, _>>()?;
 
         let pipeline_layout =
@@ -161,10 +161,10 @@ impl PipelineCache {
 
         let module = shaders.get(desc.shader)?;
 
-        let bind_group_layouts: Vec<&wgpu::BindGroupLayout> = desc
+        let bind_group_layouts: Vec<Option<&wgpu::BindGroupLayout>> = desc
             .layout
             .iter()
-            .map(|&h| bind_groups.get_layout(h))
+            .map(|&h| bind_groups.get_layout(h).map(Some))
             .collect::<Result<Vec<_>, _>>()?;
 
         let _guard = gpu.error_scope_lock();
@@ -310,7 +310,9 @@ fn hash_render_desc(desc: &RenderPipelineDescriptor) -> u64 {
             1u8.hash(&mut hasher);
             std::mem::discriminant(&ds.format).hash(&mut hasher);
             ds.depth_write_enabled.hash(&mut hasher);
-            (ds.depth_compare as u32).hash(&mut hasher);
+            ds.depth_compare
+                .map(|compare| compare as u32)
+                .hash(&mut hasher);
             // stencil front
             (ds.stencil.front.compare as u32).hash(&mut hasher);
             (ds.stencil.front.fail_op as u32).hash(&mut hasher);

@@ -103,8 +103,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: true,
-                    depth_compare: wgpu::CompareFunction::Less,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: wgpu::StencilState::default(),
                     bias: wgpu::DepthBiasState::default(),
                 }),
@@ -308,4 +308,3 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 // 14. Sustained compute + render interleave -- simulates game frame with
 //     physics compute pass followed by rendering pass, repeated over time
 // ---------------------------------------------------------------------------
-

@@ -29,7 +29,7 @@ fn live_presentation_wraps_the_frame_target_without_starting_a_readback() {
     assert_eq!(frame.image.size().height, 16);
     let texture = frame
         .image
-        .to_wgpu_28_texture()
+        .to_wgpu_29_texture()
         .expect("the live viewport image must retain the wgpu texture");
     assert!(texture
         .usage()
@@ -51,7 +51,7 @@ fn resize_releases_the_store_owner_but_keeps_the_presented_texture_alive() {
         .expect("the initial frame target should be importable");
     let old_texture = old_frame
         .image
-        .to_wgpu_28_texture()
+        .to_wgpu_29_texture()
         .expect("the presentation should own a texture clone");
 
     renderer.resize(80, 30);

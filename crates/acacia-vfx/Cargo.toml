@@ -47,7 +47,7 @@ proptest = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
-# same major as the workspace `wgpu = "=28.0.0"`, which re-exports this exact naga.
-naga = { version = "=28.0.0", features = ["wgsl-in"] }
+# same major as the workspace `wgpu = "=29.0.4"`, which re-exports this exact naga.
+naga = { version = "=29.0.4", features = ["wgsl-in"] }
 # PNG artifact output for the GPU render-to-texture test (human inspection).
 image = { workspace = true }

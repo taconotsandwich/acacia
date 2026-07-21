@@ -72,11 +72,11 @@ impl StylizedPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("stylized_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        &empty_bg_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
+                        Some(camera_layout),
+                        Some(&empty_bg_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -116,8 +116,8 @@ impl StylizedPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: target_settings.depth_format,
-                        depth_write_enabled: depth_write,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(depth_write),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),

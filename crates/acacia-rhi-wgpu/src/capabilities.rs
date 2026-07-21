@@ -231,15 +231,15 @@ pub(crate) fn requested_limits(
     set_required!(max_uniform_buffers_per_shader_stage);
     set_required!(max_dynamic_uniform_buffers_per_pipeline_layout);
     set_required!(max_dynamic_storage_buffers_per_pipeline_layout);
-    limits.max_uniform_buffer_binding_size = required.max_uniform_buffer_binding_size as u32;
-    limits.max_storage_buffer_binding_size = required.max_storage_buffer_binding_size as u32;
+    limits.max_uniform_buffer_binding_size = required.max_uniform_buffer_binding_size;
+    limits.max_storage_buffer_binding_size = required.max_storage_buffer_binding_size;
     set_required!(max_buffer_size);
     set_required!(max_vertex_buffers);
     set_required!(max_vertex_attributes);
     set_required!(max_vertex_buffer_array_stride);
-    limits.max_inter_stage_shader_components = required
-        .max_inter_stage_shader_components
-        .max(required.max_inter_stage_shader_variables);
+    limits.max_inter_stage_shader_variables = required
+        .max_inter_stage_shader_variables
+        .max(required.max_inter_stage_shader_components.div_ceil(4));
     set_required!(max_color_attachments);
     set_required!(max_color_attachment_bytes_per_sample);
     set_required!(max_compute_workgroup_storage_size);
@@ -491,16 +491,16 @@ fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
             .max_dynamic_uniform_buffers_per_pipeline_layout,
         max_dynamic_storage_buffers_per_pipeline_layout: value
             .max_dynamic_storage_buffers_per_pipeline_layout,
-        max_uniform_buffer_binding_size: u64::from(value.max_uniform_buffer_binding_size),
-        max_storage_buffer_binding_size: u64::from(value.max_storage_buffer_binding_size),
+        max_uniform_buffer_binding_size: value.max_uniform_buffer_binding_size,
+        max_storage_buffer_binding_size: value.max_storage_buffer_binding_size,
         min_uniform_buffer_offset_alignment: value.min_uniform_buffer_offset_alignment,
         min_storage_buffer_offset_alignment: value.min_storage_buffer_offset_alignment,
         max_buffer_size: value.max_buffer_size,
         max_vertex_buffers: value.max_vertex_buffers,
         max_vertex_attributes: value.max_vertex_attributes,
         max_vertex_buffer_array_stride: value.max_vertex_buffer_array_stride,
-        max_inter_stage_shader_components: value.max_inter_stage_shader_components,
-        max_inter_stage_shader_variables: value.max_inter_stage_shader_components,
+        max_inter_stage_shader_components: value.max_inter_stage_shader_variables.saturating_mul(4),
+        max_inter_stage_shader_variables: value.max_inter_stage_shader_variables,
         max_color_attachments: value.max_color_attachments,
         max_color_attachment_bytes_per_sample: value.max_color_attachment_bytes_per_sample,
         max_compute_workgroup_storage_size: value.max_compute_workgroup_storage_size,

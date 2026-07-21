@@ -72,7 +72,7 @@ impl FullscreenPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("tonemap_pipeline"),
-                    bind_group_layouts: &[&tonemap_bg_layout],
+                    bind_group_layouts: &[Some(&tonemap_bg_layout)],
                     immediate_size: 0,
                 });
 
@@ -138,7 +138,7 @@ impl FullscreenPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("composite_pipeline"),
-                    bind_group_layouts: &[&composite_bg_layout],
+                    bind_group_layouts: &[Some(&composite_bg_layout)],
                     immediate_size: 0,
                 });
 

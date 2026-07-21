@@ -99,7 +99,7 @@ impl FrameFixture {
         let compute_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("benchmark.gpu.compute-layout"),
-                bind_group_layouts: &[&compute_layout],
+                bind_group_layouts: &[Some(&compute_layout)],
                 immediate_size: 0,
             });
         let compute_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

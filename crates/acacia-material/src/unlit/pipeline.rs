@@ -88,11 +88,11 @@ impl UnlitPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("unlit_pipeline"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        &empty_layout,
-                        model_layout,
-                        material_layout,
-                        instance_layout,
+                        Some(camera_layout),
+                        Some(&empty_layout),
+                        Some(model_layout),
+                        Some(material_layout),
+                        Some(instance_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -132,8 +132,8 @@ impl UnlitPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: depth_format,
-                        depth_write_enabled: depth_write,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(depth_write),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),
@@ -219,11 +219,11 @@ impl UnlitPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("unlit_pipeline_gpu_driven"),
                     bind_group_layouts: &[
-                        camera_layout,
-                        &empty_layout,
-                        &empty_layout,
-                        material_layout,
-                        &gpu_driven_instance_bgl,
+                        Some(camera_layout),
+                        Some(&empty_layout),
+                        Some(&empty_layout),
+                        Some(material_layout),
+                        Some(&gpu_driven_instance_bgl),
                     ],
                     immediate_size: 0,
                 });
@@ -257,8 +257,8 @@ impl UnlitPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: depth_format,
-                        depth_write_enabled: true,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),
@@ -355,12 +355,12 @@ impl UnlitPipelineRes {
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some("unlit_pipeline_bindless"),
                         bind_group_layouts: &[
-                            camera_layout,
-                            &empty_layout,
-                            &empty_layout,
-                            material_layout,
-                            &gpu_driven_instance_bgl,
-                            &bindless_textures_bgl,
+                            Some(camera_layout),
+                            Some(&empty_layout),
+                            Some(&empty_layout),
+                            Some(material_layout),
+                            Some(&gpu_driven_instance_bgl),
+                            Some(&bindless_textures_bgl),
                         ],
                         immediate_size: 0,
                     });
@@ -394,8 +394,8 @@ impl UnlitPipelineRes {
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: depth_format,
-                        depth_write_enabled: true,
-                        depth_compare: wgpu::CompareFunction::Less,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
                         stencil: wgpu::StencilState::default(),
                         bias: wgpu::DepthBiasState::default(),
                     }),

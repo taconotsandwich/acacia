@@ -157,7 +157,7 @@ impl GpuDevice {
 
     /// Whether indexed multi-draw indirect calls may be issued.
     ///
-    /// In wgpu 28, fixed-count multi-draw indirect is gated by the adapter's
+    /// In wgpu, fixed-count multi-draw indirect is gated by the adapter's
     /// downlevel indirect-execution flag rather than a device feature bit.
     pub fn supports_multi_draw_indirect(&self) -> bool {
         self.adapter

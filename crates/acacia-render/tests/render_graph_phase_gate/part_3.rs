@@ -96,10 +96,10 @@ fn vs_main(
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
-                depth_write_enabled: true,
+                depth_write_enabled: Some(true),
                 // Always overwrite so the result is purely f(view_index),
                 // independent of the cleared depth.
-                depth_compare: wgpu::CompareFunction::Always,
+                depth_compare: Some(wgpu::CompareFunction::Always),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -234,4 +234,3 @@ fn vs_main(
         "layer 1 should be uniform"
     );
 }
-

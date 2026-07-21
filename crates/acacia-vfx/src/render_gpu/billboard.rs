@@ -203,7 +203,7 @@ fn create_gpu_billboard_pipeline(
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("acacia.particles.gpu.billboard.pipeline_layout"),
-        bind_group_layouts: &[view_layout, storage_layout],
+        bind_group_layouts: &[Some(view_layout), Some(storage_layout)],
         immediate_size: 0,
     });
 
@@ -241,8 +241,8 @@ fn create_gpu_billboard_pipeline(
         // billboard pass verbatim.
         depth_stencil: Some(wgpu::DepthStencilState {
             format: depth_format,
-            depth_write_enabled: false,
-            depth_compare: wgpu::CompareFunction::LessEqual,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

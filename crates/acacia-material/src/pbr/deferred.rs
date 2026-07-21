@@ -305,7 +305,11 @@ impl DeferredLightingPipelineRes {
             gpu.device()
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("deferred_lighting_pipeline"),
-                    bind_group_layouts: &[&gbuffer_bg_layout, camera_layout, light_buffer_layout],
+                    bind_group_layouts: &[
+                        Some(&gbuffer_bg_layout),
+                        Some(camera_layout),
+                        Some(light_buffer_layout),
+                    ],
                     immediate_size: 0,
                 });
 
@@ -316,13 +320,13 @@ impl DeferredLightingPipelineRes {
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some("deferred_lighting_ibl_pipeline"),
                     bind_group_layouts: &[
-                        &gbuffer_bg_layout,
-                        camera_layout,
-                        light_buffer_layout,
-                        &empty_bg_layout,
-                        &empty_bg_layout,
-                        &empty_bg_layout,
-                        &ibl_bg_layout,
+                        Some(&gbuffer_bg_layout),
+                        Some(camera_layout),
+                        Some(light_buffer_layout),
+                        Some(&empty_bg_layout),
+                        Some(&empty_bg_layout),
+                        Some(&empty_bg_layout),
+                        Some(&ibl_bg_layout),
                     ],
                     immediate_size: 0,
                 });
@@ -377,10 +381,10 @@ impl DeferredLightingPipelineRes {
                         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                             label: Some("deferred_lighting_shadow_pipeline"),
                             bind_group_layouts: &[
-                                &gbuffer_bg_layout,
-                                camera_layout,
-                                light_buffer_layout,
-                                shadow_bg_layout,
+                                Some(&gbuffer_bg_layout),
+                                Some(camera_layout),
+                                Some(light_buffer_layout),
+                                Some(shadow_bg_layout),
                             ],
                             immediate_size: 0,
                         });
@@ -392,13 +396,13 @@ impl DeferredLightingPipelineRes {
                         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                             label: Some("deferred_lighting_shadow_ibl_pipeline"),
                             bind_group_layouts: &[
-                                &gbuffer_bg_layout,
-                                camera_layout,
-                                light_buffer_layout,
-                                shadow_bg_layout,
-                                &empty_bg_layout,
-                                &empty_bg_layout,
-                                &ibl_bg_layout,
+                                Some(&gbuffer_bg_layout),
+                                Some(camera_layout),
+                                Some(light_buffer_layout),
+                                Some(shadow_bg_layout),
+                                Some(&empty_bg_layout),
+                                Some(&empty_bg_layout),
+                                Some(&ibl_bg_layout),
                             ],
                             immediate_size: 0,
                         });

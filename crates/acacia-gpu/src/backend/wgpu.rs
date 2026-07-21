@@ -10,6 +10,20 @@ use crate::error::GpuError;
 /// wgpu-backed [`GpuBackend`] implementation.
 pub struct WgpuBackend;
 
+#[derive(Debug, thiserror::Error)]
+pub enum WgpuSurfaceAcquireError {
+    #[error("surface frame acquisition timed out")]
+    Timeout,
+    #[error("surface is occluded")]
+    Occluded,
+    #[error("surface configuration is outdated")]
+    Outdated,
+    #[error("surface was lost")]
+    Lost,
+    #[error("surface frame acquisition failed validation")]
+    Validation,
+}
+
 impl GpuBackend for WgpuBackend {
     type Instance = wgpu::Instance;
     type Adapter = wgpu::Adapter;
@@ -18,7 +32,7 @@ impl GpuBackend for WgpuBackend {
     type SurfaceTarget<'window> = wgpu::SurfaceTarget<'window>;
     type Surface<'window> = wgpu::Surface<'window>;
     type Frame = wgpu::SurfaceTexture;
-    type AcquireError = wgpu::SurfaceError;
+    type AcquireError = WgpuSurfaceAcquireError;
 
     fn create_instance() -> wgpu::Instance {
         let backends = wgpu::Backends::PRIMARY;
@@ -33,11 +47,10 @@ impl GpuBackend for WgpuBackend {
         #[cfg(not(target_os = "android"))]
         let flags = wgpu::InstanceFlags::default();
 
-        wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends,
-            flags,
-            ..Default::default()
-        })
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = backends;
+        descriptor.flags = flags;
+        wgpu::Instance::new(descriptor)
     }
 
     /// Select the wgpu adapter to drive the engine.
@@ -186,7 +199,15 @@ impl GpuBackend for WgpuBackend {
     }
 
     fn acquire_frame(surface: &Self::Surface<'_>) -> Result<Self::Frame, Self::AcquireError> {
-        surface.get_current_texture()
+        match surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Ok(frame),
+            wgpu::CurrentSurfaceTexture::Timeout => Err(WgpuSurfaceAcquireError::Timeout),
+            wgpu::CurrentSurfaceTexture::Occluded => Err(WgpuSurfaceAcquireError::Occluded),
+            wgpu::CurrentSurfaceTexture::Outdated => Err(WgpuSurfaceAcquireError::Outdated),
+            wgpu::CurrentSurfaceTexture::Lost => Err(WgpuSurfaceAcquireError::Lost),
+            wgpu::CurrentSurfaceTexture::Validation => Err(WgpuSurfaceAcquireError::Validation),
+        }
     }
 
     fn present_frame(frame: Self::Frame) {

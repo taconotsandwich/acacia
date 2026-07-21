@@ -181,7 +181,7 @@ fn common_provider() -> InMemorySourceProvider {
     provider
 }
 
-/// Parse + validate WGSL with `naga` (version 28), identical to the engine's
+/// Parse + validate WGSL with `naga`, identical to the engine's
 /// shader variant cache.
 fn validate_wgsl(wgsl: &str) -> Result<(), CompileError> {
     let module = naga::front::wgsl::parse_str(wgsl)

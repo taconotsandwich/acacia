@@ -276,7 +276,7 @@ impl RenderGraph {
                             // When a resolve target is present the attachment
                             // is a multisampled (and TRANSIENT) intermediate
                             // whose samples are fully captured by the resolve;
-                            // discard them afterward. wgpu 28 *requires*
+                            // discard them afterward. wgpu *requires*
                             // StoreOp::Discard for TRANSIENT color attachments,
                             // and the resolve target retains the result for
                             // later sampling. Non-resolved attachments are the

@@ -156,7 +156,7 @@ editor-package-acacia-render = [
     "dep:acacia-render",
     "dep:wgpu",
     "slint/renderer-skia",
-    "slint/unstable-wgpu-28",
+    "slint/unstable-wgpu-29",
     "acacia-editor?/editor-package-acacia-render",
     "acacia-editor-manifest/editor-package-acacia-render",
     "acacia-editor-runtime/editor-package-acacia-render",

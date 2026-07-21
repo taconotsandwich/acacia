@@ -79,7 +79,7 @@ fn compact_pass_counts_alive_and_fills_indices_on_gpu() {
     );
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("compact_test_pl"),
-        bind_group_layouts: &[&layout],
+        bind_group_layouts: &[Some(&layout)],
         immediate_size: 0,
     });
     let make_pipeline = |entry: &str| {
@@ -233,7 +233,7 @@ fn sim_base_variant_advances_position_on_gpu() {
     let module = shader_module(device, "vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &[]);
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("sim_test_pl"),
-        bind_group_layouts: &[&layout],
+        bind_group_layouts: &[Some(&layout)],
         immediate_size: 0,
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

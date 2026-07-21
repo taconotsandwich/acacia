@@ -209,7 +209,7 @@ fn build_pyramid_gpu(
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("hiz_test_pl"),
-        bind_group_layouts: &[&layout],
+        bind_group_layouts: &[Some(&layout)],
         immediate_size: 0,
     });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

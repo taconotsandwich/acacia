@@ -133,7 +133,7 @@ pub fn create_tilemap_pipeline(
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.render2d.pipeline_layout"),
-        bind_group_layouts: &[view_bgl, info_tiles_bgl, atlas_bgl],
+        bind_group_layouts: &[Some(view_bgl), Some(info_tiles_bgl), Some(atlas_bgl)],
         immediate_size: 0,
     });
     let fragment_constants = target_color_constants(desc.color_format);

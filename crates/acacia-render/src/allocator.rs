@@ -75,7 +75,7 @@ impl ResourceAllocations {
                         // is discarded after the resolve. Multisampled depth has
                         // no resolve target and is stored, so it must NOT be
                         // transient. `execute.rs` pairs this with
-                        // `StoreOp::Discard`, which wgpu 28 requires for TRANSIENT
+                        // `StoreOp::Discard`, which wgpu requires for TRANSIENT
                         // color attachments.
                         let mut msaa_usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
                         if is_resolved_color_attachment(graph, res_id) {

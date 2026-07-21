@@ -65,7 +65,7 @@ impl SsaoPipelines {
 
         let main_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ssao_layout"),
-            bind_group_layouts: &[&main_layout],
+            bind_group_layouts: &[Some(&main_layout)],
             immediate_size: 0,
         });
 
@@ -117,7 +117,7 @@ impl SsaoPipelines {
 
         let blur_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ssao_blur_layout"),
-            bind_group_layouts: &[&blur_layout],
+            bind_group_layouts: &[Some(&blur_layout)],
             immediate_size: 0,
         });
 
@@ -266,7 +266,7 @@ fn run_r32_copy(
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("ssao_history_copy_layout"),
-        bind_group_layouts: &[&bind_group_layout],
+        bind_group_layouts: &[Some(&bind_group_layout)],
         immediate_size: 0,
     });
 
