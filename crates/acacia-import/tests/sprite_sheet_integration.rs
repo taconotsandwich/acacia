@@ -46,13 +46,19 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
 }
 
 fn read_atlas(path: &str) -> StoredTextureAtlas {
-    let text = fs::read_to_string(path).expect("read atlas toml");
-    toml::from_str(&text).expect("parse atlas toml")
+    let bytes = fs::read(path).expect("read atlas cache");
+    acacia_loader::binary_value::decode(&bytes)
+        .expect("decode atlas AVAL")
+        .try_into()
+        .expect("parse atlas value")
 }
 
 fn read_sprite(path: &str) -> StoredSprite {
-    let text = fs::read_to_string(path).expect("read sprite toml");
-    toml::from_str(&text).expect("parse sprite toml")
+    let bytes = fs::read(path).expect("read sprite cache");
+    acacia_loader::binary_value::decode(&bytes)
+        .expect("decode sprite AVAL")
+        .try_into()
+        .expect("parse sprite value")
 }
 
 #[test]

@@ -541,15 +541,18 @@ path = "ui/*.png"
             result.outputs.len()
         );
 
-        // Atlas TOML — find the entry.
+        // Atlas cache — find the entry.
         let atlas_output = result
             .outputs
             .iter()
             .find(|o| o.subasset.as_deref() == Some("atlas"))
             .expect("atlas output");
-        let atlas_toml = fs::read_to_string(&atlas_output.output_path).expect("read atlas toml");
+        let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
         let stored: acacia_render2d::sprite_asset::StoredTextureAtlas =
-            toml::from_str(&atlas_toml).expect("parse atlas toml");
+            acacia_loader::binary_value::decode(&atlas_bytes)
+                .expect("decode atlas AVAL")
+                .try_into()
+                .expect("convert atlas value");
         assert_eq!(stored.sprites.len(), 4);
         // No two sprites overlap.
         for (i, a) in stored.sprites.iter().enumerate() {

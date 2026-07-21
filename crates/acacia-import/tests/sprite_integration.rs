@@ -195,8 +195,11 @@ rect = [16, 0, 16, 16]
         .expect("atlas")
         .output_path
         .clone();
-    let atlas_toml = fs::read_to_string(&atlas_path).expect("atlas toml");
-    let stored: StoredTextureAtlas = toml::from_str(&atlas_toml).expect("parse atlas");
+    let atlas_bytes = fs::read(&atlas_path).expect("atlas cache");
+    let stored: StoredTextureAtlas = acacia_loader::binary_value::decode(&atlas_bytes)
+        .expect("decode atlas AVAL")
+        .try_into()
+        .expect("parse atlas");
     assert_eq!(stored.sprites.len(), 2);
     assert!(stored.sprites.iter().any(|s| s.name == "idle_0"));
     assert!(stored.sprites.iter().any(|s| s.name == "idle_1"));
@@ -237,8 +240,11 @@ sides = 6
         .iter()
         .find(|o| o.type_name == "Sprite")
         .expect("sprite output");
-    let sprite_toml = fs::read_to_string(&sprite.output_path).expect("sprite toml");
-    let stored: StoredSprite = toml::from_str(&sprite_toml).expect("parse sprite");
+    let sprite_bytes = fs::read(&sprite.output_path).expect("sprite cache");
+    let stored: StoredSprite = acacia_loader::binary_value::decode(&sprite_bytes)
+        .expect("decode sprite AVAL")
+        .try_into()
+        .expect("parse sprite");
     let mesh = stored.mesh.expect("polygon mesh");
     assert_eq!(mesh.vertices.len(), 6, "hexagon has 6 vertices");
     assert_eq!(mesh.indices.len(), 12, "4 triangles = 12 indices");

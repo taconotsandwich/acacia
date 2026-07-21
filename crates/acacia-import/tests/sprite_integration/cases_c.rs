@@ -55,9 +55,11 @@ mode = "single"
                 .is_some_and(|s| s.starts_with(&sprite_id.to_string()) && s.ends_with(".sprite"))
         })
         .expect("sprite cache file");
-    let stored: StoredSprite =
-        toml::from_str(&fs::read_to_string(&sprite_cache).expect("read sprite toml"))
-            .expect("parse sprite toml");
+    let sprite_bytes = fs::read(&sprite_cache).expect("read sprite cache");
+    let stored: StoredSprite = acacia_loader::binary_value::decode(&sprite_bytes)
+        .expect("decode sprite AVAL")
+        .try_into()
+        .expect("parse sprite value");
     assert_eq!(
         stored.normal_map,
         Some(normal_id),

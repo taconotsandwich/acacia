@@ -16,6 +16,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 
+use crate::atlas_loader::decode_stored;
 use crate::sprite_asset::{
     AnimationClip2D, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite, TextureAtlas,
     STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
@@ -50,10 +51,7 @@ impl AssetLoader for SpriteLoader {
     type Asset = Sprite;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Sprite, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stored: StoredSprite =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let stored: StoredSprite = decode_stored(bytes)?;
 
         let atlas = parse_atlas_handle(stored.atlas, ctx);
         let normal_map = parse_optional_image_handle(stored.normal_map, ctx);
@@ -109,10 +107,7 @@ impl AssetLoader for AnimationClip2DLoader {
     type Asset = AnimationClip2D;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stored: StoredAnimationClip2D =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let stored: StoredAnimationClip2D = decode_stored(bytes)?;
 
         if stored.schema != STORED_ANIMATION_CLIP_2D_SCHEMA_V1 {
             return Err(AssetError::Deserialize(format!(

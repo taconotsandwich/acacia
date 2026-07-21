@@ -40,7 +40,8 @@ use crate::compression::{
     compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
 use crate::sprite_emit::{
-    emit_sprite_outputs, map_color_space, map_filter, map_wrap, sprite_fragment, StoredSpriteCommon,
+    emit_sprite_outputs, encode_stored, map_color_space, map_filter, map_wrap, sprite_fragment,
+    StoredSpriteCommon,
 };
 use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
 use crate::sprite_slicing::SpriteEmission;
@@ -380,7 +381,7 @@ fn write_animation_output(
         direction,
     };
 
-    let toml_str = toml::to_string(&stored).map_err(|err| {
+    let bytes = encode_stored(&stored).map_err(|err| {
         AssetRegistryError::Import(format!("failed to serialize animation '{label}': {err}"))
     })?;
 
@@ -393,8 +394,8 @@ fn write_animation_output(
     })?;
     fs::create_dir_all(parent)?;
     let output_path = parent.join(format!("{}.sprite-anim", anim_id));
-    fs::write(&output_path, toml_str.as_bytes())?;
-    let hash = hash_bytes(toml_str.as_bytes());
+    fs::write(&output_path, &bytes)?;
+    let hash = hash_bytes(&bytes);
 
     // Frames are unique by construction (one sprite per Aseprite frame), so
     // no dedupe is needed; mirror the AnimationClip2D cache convention.

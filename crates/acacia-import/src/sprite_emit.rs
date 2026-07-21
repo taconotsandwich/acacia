@@ -21,6 +21,15 @@ use acacia_render2d::sprite_asset::{
 use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
 use crate::sprite_slicing::SpriteEmission;
 
+/// Encode a `Stored*` cache record as a binary `AVAL` value payload — the
+/// on-disk form the render2d loaders sniff and decode. Shared by every sprite
+/// and atlas emit site so cache files are byte-identical across importers.
+pub(crate) fn encode_stored<T: serde::Serialize>(stored: &T) -> Result<Vec<u8>, toml::ser::Error> {
+    Ok(acacia_loader::binary_value::encode(&toml::Value::try_from(
+        stored,
+    )?))
+}
+
 /// Map sidecar filter -> runtime/stored enum.
 pub fn map_filter(filter: Option<SidecarFilter>) -> SpriteFilter {
     match filter {
@@ -115,7 +124,7 @@ pub fn emit_sprite_outputs(
             filter: common.filter,
             wrap: common.wrap,
         };
-        let toml_str = toml::to_string(&stored).map_err(|err| {
+        let bytes = encode_stored(&stored).map_err(|err| {
             acacia_asset::AssetRegistryError::Import(format!(
                 "failed to serialize sprite '{}': {err}",
                 emission.name
@@ -125,8 +134,8 @@ pub fn emit_sprite_outputs(
         if let Some(parent) = Path::new(&path).parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(&path, toml_str.as_bytes())?;
-        let hash = hash_bytes(toml_str.as_bytes());
+        fs::write(&path, &bytes)?;
+        let hash = hash_bytes(&bytes);
         let mut sprite_deps = vec![atlas_subasset_id];
         if let Some(nm) = common.normal_map {
             sprite_deps.push(nm);
@@ -162,15 +171,15 @@ pub fn emit_sprite_outputs(
         filter_mode: Default::default(),
         alpha_mode: Default::default(),
     };
-    let atlas_toml = toml::to_string(&atlas).map_err(|err| {
+    let atlas_bytes = encode_stored(&atlas).map_err(|err| {
         acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}"))
     })?;
     let atlas_path = cache_path_for_subasset(ctx, atlas_subasset_id, "atlas");
     if let Some(parent) = Path::new(&atlas_path).parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&atlas_path, atlas_toml.as_bytes())?;
-    let atlas_hash = hash_bytes(atlas_toml.as_bytes());
+    fs::write(&atlas_path, &atlas_bytes)?;
+    let atlas_hash = hash_bytes(&atlas_bytes);
     outputs.push(ImportOutput {
         asset_id: atlas_subasset_id,
         subasset: Some("atlas".to_string()),

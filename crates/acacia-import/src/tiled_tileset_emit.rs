@@ -15,7 +15,7 @@ use glam::Vec2;
 use crate::compression::{
     compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
-use crate::sprite_emit::StoredSpriteCommon;
+use crate::sprite_emit::{encode_stored, StoredSpriteCommon};
 use crate::sprite_slicing::SpriteEmission;
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{resolve_image_dimensions, TileDef, TiledTileset};
@@ -288,21 +288,21 @@ fn emit_sprite_outputs(
             filter: common.filter,
             wrap: common.wrap,
         };
-        let serialized = toml::to_string(&stored).map_err(|error| {
+        let serialized = encode_stored(&stored).map_err(|error| {
             AssetRegistryError::Import(format!(
                 "failed to serialize sprite '{}': {error}",
                 emission.name
             ))
         })?;
         let output_path = cache_parent.join(format!("{sprite_id}.sprite"));
-        fs::write(&output_path, serialized.as_bytes())?;
+        fs::write(&output_path, &serialized)?;
 
         outputs.push(ImportOutput {
             asset_id: sprite_id,
             subasset: Some(fragment),
             type_name: "Sprite".to_string(),
             output_path: output_path.to_string_lossy().to_string(),
-            output_hash: hash_bytes(serialized.as_bytes()),
+            output_hash: hash_bytes(&serialized),
             dependencies: vec![ids.atlas_id],
         });
         atlas_entries.push(StoredAtlasEntry {
@@ -322,17 +322,17 @@ fn emit_sprite_outputs(
         filter_mode: Default::default(),
         alpha_mode: Default::default(),
     };
-    let serialized = toml::to_string(&atlas).map_err(|error| {
+    let serialized = encode_stored(&atlas).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize atlas: {error}"))
     })?;
     let output_path = cache_parent.join(format!("{}.atlas", ids.atlas_id));
-    fs::write(&output_path, serialized.as_bytes())?;
+    fs::write(&output_path, &serialized)?;
     outputs.push(ImportOutput {
         asset_id: ids.atlas_id,
         subasset: Some(ids.atlas_fragment.clone()),
         type_name: "TextureAtlas".to_string(),
         output_path: output_path.to_string_lossy().to_string(),
-        output_hash: hash_bytes(serialized.as_bytes()),
+        output_hash: hash_bytes(&serialized),
         dependencies: vec![ids.texture_id],
     });
 

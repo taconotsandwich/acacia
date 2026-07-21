@@ -212,8 +212,11 @@ fn run_importer(label: &str, bytes: &[u8]) -> acacia_asset::ImportResult {
 }
 
 fn read_animation(path: &str) -> StoredAnimationClip2D {
-    let text = fs::read_to_string(path).expect("read animation toml");
-    toml::from_str(&text).expect("parse animation toml")
+    let bytes = fs::read(path).expect("read animation cache");
+    acacia_loader::binary_value::decode(&bytes)
+        .expect("decode animation AVAL")
+        .try_into()
+        .expect("parse animation value")
 }
 
 // --- tests ------------------------------------------------------------------

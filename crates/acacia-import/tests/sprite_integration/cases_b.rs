@@ -105,8 +105,11 @@ path = "ui/*.png"
         .expect("atlas output")
         .output_path
         .clone();
-    let atlas_toml = fs::read_to_string(&atlas_path).expect("read atlas");
-    let stored: StoredTextureAtlas = toml::from_str(&atlas_toml).expect("parse");
+    let atlas_bytes = fs::read(&atlas_path).expect("read atlas");
+    let stored: StoredTextureAtlas = acacia_loader::binary_value::decode(&atlas_bytes)
+        .expect("decode atlas AVAL")
+        .try_into()
+        .expect("parse");
     assert_eq!(stored.sprites.len(), 4);
     assert!(stored.width <= 128 && stored.height <= 128);
     for (i, a) in stored.sprites.iter().enumerate() {
@@ -209,9 +212,12 @@ sprite = "project://assets/textures/hero.png#sprite/idle1"
         .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("sprite-anim"))
         .collect();
     assert_eq!(cache_entries.len(), 1, "exactly one cached animation file");
-    let anim_toml =
-        fs::read_to_string(cache_entries.pop().expect("anim cache file")).expect("read anim toml");
-    let stored: StoredAnimationClip2D = toml::from_str(&anim_toml).expect("parse anim");
+    let anim_bytes =
+        fs::read(cache_entries.pop().expect("anim cache file")).expect("read anim cache");
+    let stored: StoredAnimationClip2D = acacia_loader::binary_value::decode(&anim_bytes)
+        .expect("decode anim AVAL")
+        .try_into()
+        .expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
 
     fs::remove_dir_all(&project).ok();
