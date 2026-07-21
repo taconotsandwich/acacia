@@ -1,6 +1,7 @@
 pub mod binary_catalog;
 mod binary_io;
 pub mod binary_manifest;
+pub mod binary_value;
 pub mod catalog;
 pub mod compress;
 pub mod development;

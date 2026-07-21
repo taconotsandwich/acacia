@@ -32,6 +32,33 @@ pub(crate) fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, 
 }
 
 // ---------------------------------------------------------------------------
+// Length-prefixed strings (u32 LE length, then UTF-8 bytes)
+//
+// Use for arbitrary-length strings that may exceed the 64 KiB ceiling of the
+// u16-prefixed `write_str`/`read_str` pair above.
+// ---------------------------------------------------------------------------
+
+pub(crate) fn write_str32(buf: &mut Vec<u8>, s: &str) {
+    let bytes = s.as_bytes();
+    buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+    buf.extend_from_slice(bytes);
+}
+
+pub(crate) fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, AssetError> {
+    let len = read_u32(bytes, pos)? as usize;
+    let end = *pos + len;
+    if end > bytes.len() {
+        return Err(AssetError::Deserialize(
+            "binary io: str32 extends past end of buffer".to_string(),
+        ));
+    }
+    let s = std::str::from_utf8(&bytes[*pos..end])
+        .map_err(|e| AssetError::Deserialize(format!("binary io: invalid utf-8 in str32: {e}")))?;
+    *pos = end;
+    Ok(s)
+}
+
+// ---------------------------------------------------------------------------
 // Fixed-width little-endian integers
 // ---------------------------------------------------------------------------
 
@@ -83,6 +110,22 @@ pub(crate) fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, AssetError>
     Ok(v)
 }
 
+pub(crate) fn write_i64(buf: &mut Vec<u8>, v: i64) {
+    buf.extend_from_slice(&v.to_le_bytes());
+}
+
+pub(crate) fn read_i64(bytes: &[u8], pos: &mut usize) -> Result<i64, AssetError> {
+    let end = *pos + 8;
+    if end > bytes.len() {
+        return Err(AssetError::Deserialize(
+            "binary io: unexpected end of buffer reading i64".to_string(),
+        ));
+    }
+    let v = i64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
+    *pos = end;
+    Ok(v)
+}
+
 // ---------------------------------------------------------------------------
 // Booleans (single byte, 0 or 1; any other value is rejected)
 // ---------------------------------------------------------------------------
@@ -126,6 +169,26 @@ pub(crate) fn read_f32(bytes: &[u8], pos: &mut usize) -> Result<f32, AssetError>
         ));
     }
     let v = f32::from_le_bytes(bytes[*pos..end].try_into().unwrap());
+    *pos = end;
+    Ok(v)
+}
+
+// ---------------------------------------------------------------------------
+// 64-bit floats (8 bytes LE)
+// ---------------------------------------------------------------------------
+
+pub(crate) fn write_f64(buf: &mut Vec<u8>, v: f64) {
+    buf.extend_from_slice(&v.to_le_bytes());
+}
+
+pub(crate) fn read_f64(bytes: &[u8], pos: &mut usize) -> Result<f64, AssetError> {
+    let end = *pos + 8;
+    if end > bytes.len() {
+        return Err(AssetError::Deserialize(
+            "binary io: unexpected end of buffer reading f64".to_string(),
+        ));
+    }
+    let v = f64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
     *pos = end;
     Ok(v)
 }
@@ -267,6 +330,80 @@ mod tests {
         let mut pos = 0;
         let err = read_f32(&buf, &mut pos).expect_err("short f32 must fail");
         assert!(err.to_string().contains("f32"));
+    }
+
+    #[test]
+    fn i64_round_trip() {
+        let mut buf = Vec::new();
+        write_i64(&mut buf, 0);
+        write_i64(&mut buf, -1);
+        write_i64(&mut buf, 1234567890);
+        write_i64(&mut buf, i64::MIN);
+        write_i64(&mut buf, i64::MAX);
+
+        let mut pos = 0;
+        assert_eq!(read_i64(&buf, &mut pos).unwrap(), 0);
+        assert_eq!(read_i64(&buf, &mut pos).unwrap(), -1);
+        assert_eq!(read_i64(&buf, &mut pos).unwrap(), 1234567890);
+        assert_eq!(read_i64(&buf, &mut pos).unwrap(), i64::MIN);
+        assert_eq!(read_i64(&buf, &mut pos).unwrap(), i64::MAX);
+        assert_eq!(pos, buf.len());
+    }
+
+    #[test]
+    fn i64_truncated_errors() {
+        let buf = [0u8, 0u8, 0u8];
+        let mut pos = 0;
+        let err = read_i64(&buf, &mut pos).expect_err("short i64 must fail");
+        assert!(err.to_string().contains("i64"));
+    }
+
+    #[test]
+    fn f64_round_trip() {
+        let mut buf = Vec::new();
+        write_f64(&mut buf, 0.0);
+        write_f64(&mut buf, -2.5);
+        write_f64(&mut buf, std::f64::consts::PI);
+
+        let mut pos = 0;
+        assert_eq!(read_f64(&buf, &mut pos).unwrap(), 0.0);
+        assert_eq!(read_f64(&buf, &mut pos).unwrap(), -2.5);
+        assert_eq!(read_f64(&buf, &mut pos).unwrap(), std::f64::consts::PI);
+        assert_eq!(pos, buf.len());
+    }
+
+    #[test]
+    fn f64_truncated_errors() {
+        let buf = [0u8; 4];
+        let mut pos = 0;
+        let err = read_f64(&buf, &mut pos).expect_err("short f64 must fail");
+        assert!(err.to_string().contains("f64"));
+    }
+
+    #[test]
+    fn str32_round_trip() {
+        let big = "z".repeat(70_000);
+        let mut buf = Vec::new();
+        write_str32(&mut buf, "");
+        write_str32(&mut buf, "str32 value");
+        write_str32(&mut buf, &big);
+
+        let mut pos = 0;
+        assert_eq!(read_str32(&buf, &mut pos).unwrap(), "");
+        assert_eq!(read_str32(&buf, &mut pos).unwrap(), "str32 value");
+        assert_eq!(read_str32(&buf, &mut pos).unwrap(), big);
+        assert_eq!(pos, buf.len());
+    }
+
+    #[test]
+    fn str32_truncated_errors() {
+        let mut buf = Vec::new();
+        write_str32(&mut buf, "truncated");
+        buf.truncate(buf.len() - 1);
+
+        let mut pos = 0;
+        let err = read_str32(&buf, &mut pos).expect_err("truncated str32 must fail");
+        assert!(err.to_string().contains("buffer"));
     }
 
     #[test]
