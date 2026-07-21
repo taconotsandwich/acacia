@@ -1,0 +1,203 @@
+use std::{collections::VecDeque, sync::Arc};
+
+use acacia_rhi::{
+    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, CompiledFrame,
+    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, PollMode,
+    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
+    RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
+    SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
+    SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
+    TextureViewHandle,
+};
+use objc2::{rc::Retained, runtime::ProtocolObject};
+use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
+use parking_lot::Mutex;
+
+use super::{
+    resources::{
+        DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer,
+        NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader,
+        NativeSurface, NativeSurfaceFrame, NativeTexture, NativeTextureView,
+    },
+    table::Table,
+};
+
+pub(crate) struct InflightSubmission {
+    pub(crate) id: SubmissionId,
+    pub(crate) command_buffer: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
+    pub(crate) _staging: Vec<NativeBuffer>,
+}
+
+pub(crate) struct SubmissionState {
+    pub(crate) next_id: u64,
+    pub(crate) latest_submitted: Option<SubmissionId>,
+    pub(crate) latest_completed: Option<SubmissionId>,
+    pub(crate) inflight: VecDeque<InflightSubmission>,
+}
+
+pub(crate) struct MetalDevice {
+    pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
+    pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+    pub(crate) info: AdapterInfo,
+    pub(crate) buffers: Mutex<Table<NativeBuffer>>,
+    pub(crate) textures: Mutex<Table<NativeTexture>>,
+    pub(crate) texture_views: Mutex<Table<NativeTextureView>>,
+    pub(crate) samplers: Mutex<Table<NativeSampler>>,
+    pub(crate) shaders: Mutex<Table<NativeShader>>,
+    pub(crate) bind_group_layouts: Mutex<Table<NativeBindGroupLayout>>,
+    pub(crate) bind_groups: Mutex<Table<NativeBindGroup>>,
+    pub(crate) render_pipelines: Mutex<Table<NativeRenderPipeline>>,
+    pub(crate) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
+    pub(crate) query_sets: Mutex<Table<NativeQuerySet>>,
+    pub(crate) surfaces: Mutex<Table<Arc<NativeSurface>>>,
+    pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
+    pub(crate) submissions: Mutex<SubmissionState>,
+    pub(crate) deferred: Mutex<Vec<DeferredObject>>,
+    pub(crate) lost: Mutex<Option<String>>,
+}
+
+// Metal objects are designed to be retained and submitted across threads. The
+// backend never exposes them, and every mutable Rust-side table/state transition
+// is serialized by its owning mutex. AppKit access is limited to surface
+// creation; subsequent CAMetalLayer operations are serialized by the surface
+// and frame tables.
+unsafe impl Send for MetalDevice {}
+unsafe impl Sync for MetalDevice {}
+
+impl MetalDevice {
+    pub(crate) fn new(
+        native: Retained<ProtocolObject<dyn MTLDevice>>,
+        queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+        info: AdapterInfo,
+    ) -> Self {
+        Self {
+            native,
+            queue,
+            info,
+            buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
+            textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
+            texture_views: Mutex::new(Table::new(ObjectKind::TextureView, 3)),
+            samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
+            shaders: Mutex::new(Table::new(ObjectKind::Shader, 5)),
+            render_pipelines: Mutex::new(Table::new(ObjectKind::RenderPipeline, 6)),
+            compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
+            bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),
+            bind_group_layouts: Mutex::new(Table::new(ObjectKind::BindGroupLayout, 9)),
+            query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
+            surfaces: Mutex::new(Table::new(ObjectKind::Surface, 11)),
+            surface_frames: Mutex::new(Table::new(ObjectKind::Surface, 12)),
+            submissions: Mutex::new(SubmissionState {
+                next_id: 1,
+                latest_submitted: None,
+                latest_completed: None,
+                inflight: VecDeque::new(),
+            }),
+            deferred: Mutex::new(Vec::new()),
+            lost: Mutex::new(None),
+        }
+    }
+}
+
+impl RhiDevice for MetalDevice {
+    fn adapter_info(&self) -> &AdapterInfo {
+        &self.info
+    }
+
+    fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
+        self.create_buffer_impl(descriptor)
+    }
+
+    fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
+        self.create_texture_impl(descriptor)
+    }
+
+    fn create_texture_view(
+        &self,
+        texture: TextureHandle,
+        descriptor: &TextureViewDescriptor,
+    ) -> RhiResult<TextureViewHandle> {
+        self.create_texture_view_impl(texture, descriptor)
+    }
+
+    fn create_sampler(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
+        self.create_sampler_impl(descriptor)
+    }
+
+    fn create_shader(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
+        self.create_shader_impl(descriptor)
+    }
+
+    fn create_bind_group_layout(
+        &self,
+        descriptor: &BindGroupLayoutDescriptor,
+    ) -> RhiResult<BindGroupLayoutHandle> {
+        self.create_bind_group_layout_impl(descriptor)
+    }
+
+    fn create_bind_group(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
+        self.create_bind_group_impl(descriptor)
+    }
+
+    fn create_render_pipeline(
+        &self,
+        descriptor: &RenderPipelineDescriptor,
+    ) -> RhiResult<RenderPipelineHandle> {
+        self.create_render_pipeline_impl(descriptor)
+    }
+
+    fn create_compute_pipeline(
+        &self,
+        descriptor: &ComputePipelineDescriptor,
+    ) -> RhiResult<ComputePipelineHandle> {
+        self.create_compute_pipeline_impl(descriptor)
+    }
+
+    fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
+        self.create_query_set_impl(descriptor)
+    }
+
+    fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
+        self.destroy_impl(object)
+    }
+
+    fn submit(&self, frame: CompiledFrame) -> RhiResult<SubmissionId> {
+        self.submit_impl(frame)
+    }
+
+    fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        self.poll_impl(mode)
+    }
+
+    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        self.read_buffer_impl(request)
+    }
+
+    fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
+        self.create_surface_impl(descriptor)
+    }
+
+    fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
+        self.surface_capabilities_impl(surface)
+    }
+
+    fn configure_surface(
+        &self,
+        surface: SurfaceHandle,
+        configuration: &SurfaceConfiguration,
+    ) -> RhiResult<()> {
+        self.configure_surface_impl(surface, configuration)
+    }
+
+    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+        self.acquire_surface_frame_impl(surface)
+    }
+
+    fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
+        self.finish_surface_frame(frame, true)
+    }
+
+    fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
+        self.finish_surface_frame(frame, false)
+    }
+}

@@ -1,0 +1,23 @@
+mod binding_validation;
+mod bindings;
+mod capabilities;
+mod commands;
+mod compute;
+mod device;
+mod factory;
+mod formats;
+mod pipeline_validation;
+mod pipelines;
+mod render;
+mod render_support;
+mod resource_creation;
+mod resource_validation;
+mod resources;
+mod submission;
+mod surface;
+mod table;
+mod transfer;
+mod transfer_formats;
+mod transfer_layout;
+
+pub use factory::MetalBackendFactory;

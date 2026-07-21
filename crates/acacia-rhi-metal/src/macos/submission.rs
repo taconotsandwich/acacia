@@ -1,0 +1,218 @@
+use std::ptr;
+
+use acacia_rhi::{
+    BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiError, RhiFuture, RhiResult,
+    SubmissionId, SubmissionProgress,
+};
+use objc2_metal::{
+    MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
+    MTLCommandQueue, MTLDevice, MTLResource, MTLResourceOptions, MTLStorageMode,
+};
+
+use super::{device::MetalDevice, resources::NativeBuffer};
+
+impl MetalDevice {
+    pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        self.check_lost()?;
+        if let PollMode::WaitFor(target) = mode {
+            let command_buffer = {
+                let submissions = self.submissions.lock();
+                if submissions
+                    .latest_submitted
+                    .is_none_or(|latest| target > latest)
+                {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "submission wait",
+                        reason: format!(
+                            "submission {} was not submitted by this device",
+                            target.get()
+                        ),
+                    });
+                }
+                submissions
+                    .inflight
+                    .iter()
+                    .find(|submission| submission.id == target)
+                    .map(|submission| submission.command_buffer.clone())
+            };
+            if let Some(command_buffer) = command_buffer {
+                command_buffer.waitUntilCompleted();
+            }
+        }
+        self.reap_completed()?;
+        let submissions = self.submissions.lock();
+        Ok(SubmissionProgress {
+            latest_submitted: submissions.latest_submitted,
+            latest_completed: submissions.latest_completed,
+        })
+    }
+
+    pub(crate) fn read_buffer_impl(
+        &self,
+        request: BufferReadback,
+    ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        Box::pin(async move {
+            self.poll_impl(PollMode::WaitFor(request.after))?;
+            let source = self.buffers.lock().get(request.buffer)?.clone();
+            if !source
+                .descriptor
+                .usage
+                .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
+            {
+                return Err(RhiError::UsageMismatch {
+                    reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
+                });
+            }
+            let size = request
+                .range
+                .end
+                .checked_sub(request.range.start)
+                .ok_or_else(|| RhiError::InvalidDescriptor {
+                    object: "buffer readback",
+                    reason: "range is reversed".to_string(),
+                })?;
+            if request.range.end > source.descriptor.size {
+                return Err(RhiError::InvalidDescriptor {
+                    object: "buffer readback",
+                    reason: "range exceeds the buffer".to_string(),
+                });
+            }
+            if size == 0 {
+                return Ok(Vec::new());
+            }
+            if source.value.storageMode() == MTLStorageMode::Shared {
+                return Ok(copy_buffer_bytes(&source, request.range.start, size));
+            }
+            if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
+                return Err(RhiError::UsageMismatch {
+                    reason: "private Metal buffers require COPY_SRC for readback".to_string(),
+                });
+            }
+            let value = self
+                .native
+                .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
+                .ok_or_else(|| RhiError::ResourceExhausted {
+                    reason: format!("Metal could not allocate {size} readback bytes"),
+                })?;
+            let destination = NativeBuffer {
+                value,
+                descriptor: acacia_rhi::BufferDescriptor {
+                    label: Some("Metal readback staging".to_string()),
+                    size,
+                    usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+                    memory: MemoryIntent::CpuReadback,
+                },
+            };
+            let command_buffer =
+                self.queue
+                    .commandBuffer()
+                    .ok_or_else(|| RhiError::DeviceLost {
+                        reason: "Metal could not create a readback command buffer".to_string(),
+                    })?;
+            let encoder =
+                command_buffer
+                    .blitCommandEncoder()
+                    .ok_or_else(|| RhiError::DeviceLost {
+                        reason: "Metal could not create a readback blit encoder".to_string(),
+                    })?;
+            unsafe {
+                encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
+                    &source.value,
+                    request.range.start as usize,
+                    &destination.value,
+                    0,
+                    size as usize,
+                );
+            }
+            encoder.endEncoding();
+            command_buffer.commit();
+            command_buffer.waitUntilCompleted();
+            check_command_buffer(&command_buffer)?;
+            Ok(copy_buffer_bytes(&destination, 0, size))
+        })
+    }
+
+    pub(crate) fn check_lost(&self) -> RhiResult<()> {
+        if let Some(reason) = self.lost.lock().clone() {
+            Err(RhiError::DeviceLost { reason })
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(crate) fn reap_completed(&self) -> RhiResult<()> {
+        let mut failure = None;
+        let completed = {
+            let mut submissions = self.submissions.lock();
+            loop {
+                let Some(front) = submissions.inflight.front() else {
+                    break;
+                };
+                match front.command_buffer.status() {
+                    MTLCommandBufferStatus::Completed => {
+                        let completed =
+                            submissions.inflight.pop_front().expect("front was present");
+                        submissions.latest_completed = Some(completed.id);
+                    }
+                    MTLCommandBufferStatus::Error => {
+                        failure = Some(front.command_buffer.error().map_or_else(
+                            || "Metal command buffer failed without NSError".to_string(),
+                            |error| error.to_string(),
+                        ));
+                        break;
+                    }
+                    _ => break,
+                }
+            }
+            submissions.latest_completed
+        };
+        if let Some(reason) = failure {
+            *self.lost.lock() = Some(reason.clone());
+            return Err(RhiError::DeviceLost { reason });
+        }
+        let completed = completed.map(SubmissionId::get).unwrap_or(0);
+        self.deferred.lock().retain(|object| {
+            object
+                .retire_after
+                .is_some_and(|submission| submission.get() > completed)
+        });
+        Ok(())
+    }
+}
+
+fn copy_buffer_bytes(buffer: &NativeBuffer, offset: u64, size: u64) -> Vec<u8> {
+    let mut result = vec![0; size as usize];
+    unsafe {
+        ptr::copy_nonoverlapping(
+            buffer
+                .value
+                .contents()
+                .as_ptr()
+                .cast::<u8>()
+                .add(offset as usize),
+            result.as_mut_ptr(),
+            size as usize,
+        );
+    }
+    result
+}
+
+fn check_command_buffer(
+    command_buffer: &objc2::runtime::ProtocolObject<dyn MTLCommandBuffer>,
+) -> RhiResult<()> {
+    if command_buffer.status() == MTLCommandBufferStatus::Completed {
+        Ok(())
+    } else {
+        Err(RhiError::DeviceLost {
+            reason: command_buffer.error().map_or_else(
+                || {
+                    format!(
+                        "Metal command buffer ended with status {:?}",
+                        command_buffer.status()
+                    )
+                },
+                |error| error.to_string(),
+            ),
+        })
+    }
+}

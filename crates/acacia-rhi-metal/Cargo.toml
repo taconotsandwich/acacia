@@ -1,0 +1,48 @@
+[package]
+name = "acacia-rhi-metal"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-rhi = { path = "../acacia-rhi" }
+parking_lot.workspace = true
+raw-window-handle.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = { version = "=0.3.1", default-features = false, features = ["alloc", "block2"] }
+objc2 = "=0.6.4"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSResponder", "NSView", "objc2-quartz-core"] }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFCGTypes", "objc2", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSError", "NSObjCRuntime", "NSProcessInfo", "NSRange", "NSString", "alloc", "std"] }
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+    "MTLAllocation",
+    "MTLArgument",
+    "MTLBlitCommandEncoder",
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLCommandQueue",
+    "MTLComputeCommandEncoder",
+    "MTLComputePipeline",
+    "MTLDefines",
+    "MTLDepthStencil",
+    "MTLDataType",
+    "MTLDevice",
+    "MTLDrawable",
+    "MTLFunctionConstantValues",
+    "MTLLibrary",
+    "MTLPipeline",
+    "MTLPixelFormat",
+    "MTLRenderCommandEncoder",
+    "MTLRenderPass",
+    "MTLRenderPipeline",
+    "MTLResource",
+    "MTLSampler",
+    "MTLTexture",
+    "MTLTypes",
+    "MTLVertexDescriptor",
+    "bitflags",
+    "block2",
+    "dispatch2",
+] }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = ["CALayer", "CAMediaTiming", "CAMetalLayer", "CoreAnimation", "objc2-core-foundation", "objc2-metal", "std"] }
