@@ -72,8 +72,20 @@ impl VideoClip {
         Ok(VideoClip::from_decoder(&decoder, VideoCodec::Mjpeg))
     }
 
+    /// Decode a compressed WebM/MP4 container (AV1/H.264 video plus Opus/AAC
+    /// audio) into a clip via the `ffmpeg-next` backend (feature `codec-ffmpeg`).
+    #[cfg(feature = "codec-ffmpeg")]
+    pub fn from_ffmpeg_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
+        let decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes)
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let codec = decoder.codec();
+        Ok(VideoClip::from_decoder(&decoder, codec))
+    }
+
     /// Decode a video from an in-memory container, dispatching on content magic
-    /// rather than extension: baked `AVID`, GIF, and AVI/Motion-JPEG.
+    /// rather than extension: baked `AVID`, GIF, and AVI/Motion-JPEG. WebM and
+    /// MP4 (AV1/H.264 + Opus/AAC) are also handled when the `codec-ffmpeg`
+    /// feature is enabled.
     ///
     /// The extension-agnostic entry shared by the runtime [`VideoClipLoader`] and
     /// editor tooling (e.g. asset-browser poster-frame thumbnails). A baked blob
@@ -87,6 +99,13 @@ impl VideoClip {
         }
         if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
             return VideoClip::from_avi_bytes(bytes);
+        }
+        // WebM/Matroska EBML magic, or MP4/MOV `ftyp` box.
+        #[cfg(feature = "codec-ffmpeg")]
+        if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
+            || (bytes.len() >= 12 && &bytes[4..8] == b"ftyp")
+        {
+            return VideoClip::from_ffmpeg_bytes(bytes);
         }
         Err(AssetError::Deserialize(
             "unrecognized video container (expected AVID, GIF, or AVI/Motion-JPEG)".into(),

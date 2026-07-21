@@ -22,6 +22,12 @@
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so it can never drift ([`av_sync`]). Shared by both surfaces.
 //!
+//! * **Compressed containers** (feature `codec-ffmpeg`, off by default): **AV1**
+//!   and **H.264** video plus **Opus**/**AAC** audio in **WebM**/**MP4**,
+//!   demuxed and decoded through the `ffmpeg-next` binding to FFmpeg's C
+//!   libraries and fed into the same [`decode::VideoDecoder`] seam. Off by
+//!   default so a plain build links no FFmpeg.
+//!
 //! # Remaining work
 //! * Whole clips are decoded up front; a streaming/threaded decoder would plug
 //!   into the same [`decode::VideoDecoder`] seam for very large videos.
@@ -63,3 +69,6 @@ pub use components::{VideoPlayer, VideoRenderMode};
 pub use node_descriptors::register_video_descriptors;
 #[cfg(feature = "world")]
 pub use world::{video_world_system, WorldVideoTextures};
+
+#[cfg(feature = "codec-ffmpeg")]
+pub use decode::ffmpeg::FfmpegDecoder;

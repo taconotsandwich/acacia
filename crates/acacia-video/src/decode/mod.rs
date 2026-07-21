@@ -6,6 +6,8 @@
 //! additional `VideoDecoder` impls without touching the playback or render code.
 
 pub mod avi;
+#[cfg(feature = "codec-ffmpeg")]
+pub mod ffmpeg;
 pub mod gif;
 pub mod riff;
 

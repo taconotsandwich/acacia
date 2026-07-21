@@ -21,6 +21,9 @@ world = [
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
 audio = ["dep:acacia-audio"]
+# Native-only unified demux+decode+resample backend (FFmpeg C libs via the
+# ffmpeg-next binding). OFF by default so default/lean/web builds link no FFmpeg.
+codec-ffmpeg = ["dep:ffmpeg-next"]
 # Workspace-wide `server` feature gate (see the design notes).
 server = []
 
@@ -52,6 +55,10 @@ serde.workspace     = true
 thiserror.workspace = true
 tracing.workspace   = true
 uuid.workspace      = true
+
+# Unified demux + decode + resample backend (feature `codec-ffmpeg`, off by
+# default): binds FFmpeg's C libraries (libav*, libsw*) via pkg-config.
+ffmpeg-next = { version = "8", optional = true }
 
 [dev-dependencies]
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.

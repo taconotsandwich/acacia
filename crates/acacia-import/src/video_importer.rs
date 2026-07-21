@@ -11,10 +11,12 @@ use acacia_video::{write_baked, VideoClip};
 /// a single parse and zero codec work. Mirrors the audio importer's wrap-to-
 /// cache approach.
 ///
-/// Only `.avi` (Motion-JPEG) is claimed by extension: `.gif` is owned by the
-/// image importer (GIFs are typically sprites/textures), and a GIF can still be
-/// loaded directly as a video at runtime via the sniffing loader. The `import`
-/// step itself sniffs the bytes, so it bakes whichever container it is handed.
+/// Only `.avi` (Motion-JPEG) is claimed by extension by default: `.gif` is owned
+/// by the image importer (GIFs are typically sprites/textures), and a GIF can
+/// still be loaded directly as a video at runtime via the sniffing loader. With
+/// the `codec-ffmpeg` feature on, `.webm` and `.mp4` are claimed as well. The
+/// `import` step itself sniffs the bytes, so it bakes whichever container it is
+/// handed.
 pub struct VideoImporter;
 
 impl Importer for VideoImporter {
@@ -24,7 +26,14 @@ impl Importer for VideoImporter {
 
     fn extensions(&self) -> &[&str] {
         // `.gif` is intentionally omitted: it collides with the image importer.
-        &["avi"]
+        #[cfg(feature = "codec-ffmpeg")]
+        {
+            &["avi", "webm", "mp4"]
+        }
+        #[cfg(not(feature = "codec-ffmpeg"))]
+        {
+            &["avi"]
+        }
     }
 
     fn version(&self) -> &'static str {
@@ -68,6 +77,14 @@ fn decode_clip(bytes: &[u8]) -> Result<VideoClip, AssetRegistryError> {
     } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
         VideoClip::from_avi_bytes(bytes)
     } else {
+        // WebM/Matroska EBML magic, or MP4/MOV `ftyp` box (feature `codec-ffmpeg`).
+        #[cfg(feature = "codec-ffmpeg")]
+        if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
+            || (bytes.len() >= 12 && &bytes[4..8] == b"ftyp")
+        {
+            return VideoClip::from_ffmpeg_bytes(bytes)
+                .map_err(|err| AssetRegistryError::Import(format!("video decode failed: {err}")));
+        }
         return Err(AssetRegistryError::Import(
             "unrecognized video container (expected GIF or AVI/Motion-JPEG)".to_string(),
         ));
