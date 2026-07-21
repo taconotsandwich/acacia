@@ -127,7 +127,7 @@ impl SettingsProvider for InputSettings {
         };
 
         // Wrap the captured sub-table back into the `[input]` shape expected by
-        // `InputConfig::from_toml`. ProjectSettings keeps provider fields such as
+        // `InputConfig::from_toml_value`. ProjectSettings keeps provider fields such as
         // `default_scheme` and `log_capacity` at the top level, so fold them into
         // the runtime input config when the action-map table does not override
         // them.
@@ -148,15 +148,9 @@ impl SettingsProvider for InputSettings {
         }
         let mut wrapped = toml::Table::new();
         wrapped.insert("input".to_string(), toml::Value::Table(input_table));
-        let toml_str = match toml::to_string(&wrapped) {
-            Ok(s) => s,
-            Err(e) => {
-                tracing::warn!("failed to serialize input.acaciadata action map: {e}");
-                return;
-            }
-        };
 
-        let config = match crate::config::InputConfig::from_toml(&toml_str) {
+        let config = match crate::config::InputConfig::from_toml_value(toml::Value::Table(wrapped))
+        {
             Ok(c) => c,
             Err(e) => {
                 tracing::warn!("failed to parse input.acaciadata action map: {e}");
@@ -355,5 +349,46 @@ path = "Keyboard/ArrowUp"
             paths.contains(&"Keyboard/ArrowUp"),
             "expected Keyboard/ArrowUp bound to MoveUp, got {paths:?}"
         );
+    }
+
+    /// `from_toml_value` must yield the same `InputConfig` as the text
+    /// `from_toml` path for an `[input]`-wrapped document, so `apply_to_world`
+    /// can skip the TOML serialize/parse round-trip.
+    #[test]
+    fn from_toml_value_matches_from_toml_text() {
+        let text = r#"
+[input]
+default_scheme = "KeyboardMouse"
+log_capacity = 64
+
+[input.schemes.KeyboardMouse]
+devices = ["Keyboard", "Mouse"]
+
+[input.maps.gameplay.actions.MoveUp]
+type = "Button"
+
+[[input.maps.gameplay.actions.MoveUp.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/W"
+"#;
+        let via_text = crate::config::InputConfig::from_toml(text).unwrap();
+        let value: toml::Value = toml::from_str(text).unwrap();
+        let via_value = crate::config::InputConfig::from_toml_value(value).unwrap();
+
+        assert_eq!(via_text.log_capacity, via_value.log_capacity);
+        assert_eq!(via_text.default_scheme, via_value.default_scheme);
+        assert_eq!(via_text.simulate_touch, via_value.simulate_touch);
+
+        let mut text_maps: Vec<&String> = via_text.maps.keys().collect();
+        let mut value_maps: Vec<&String> = via_value.maps.keys().collect();
+        text_maps.sort();
+        value_maps.sort();
+        assert_eq!(text_maps, value_maps);
+
+        let mut text_schemes: Vec<&String> = via_text.schemes.keys().collect();
+        let mut value_schemes: Vec<&String> = via_value.schemes.keys().collect();
+        text_schemes.sort();
+        value_schemes.sort();
+        assert_eq!(text_schemes, value_schemes);
     }
 }

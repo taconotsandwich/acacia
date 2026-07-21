@@ -470,6 +470,16 @@ impl InputConfig {
         Ok(input)
     }
 
+    /// Build an `InputConfig` directly from an already-parsed settings value,
+    /// avoiding a TOML text round-trip. Mirrors [`from_toml`] but takes the
+    /// `[input]`-wrapped table as a `toml::Value`.
+    pub fn from_toml_value(value: toml::Value) -> Result<InputConfig, InputConfigError> {
+        let root: TomlRoot = value.try_into().map_err(InputConfigError::ParseError)?;
+        let mut input = root.input.ok_or(InputConfigError::MissingInputSection)?;
+        input.value_types.extend(root.value_types);
+        Ok(input)
+    }
+
     /// Parse an `InputConfig` directly from TOML without requiring the `[input]`
     /// wrapper. Used by `InputActionMapAsset` where the file IS the input config.
     pub fn from_asset_toml(s: &str) -> Result<InputConfig, InputConfigError> {
