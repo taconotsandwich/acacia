@@ -4,6 +4,9 @@ use acacia_asset::AssetKey;
 use acacia_core::AssetId;
 use uuid::Uuid;
 
+use crate::binary_io::{
+    read_str, read_u16, read_u32, read_u64, write_str, write_u16, write_u32, write_u64,
+};
 use crate::catalog::{build_by_key, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
 
@@ -15,77 +18,8 @@ const MAGIC: [u8; 4] = *b"ACAT";
 const BINARY_CATALOG_V1: u32 = 1;
 
 // ---------------------------------------------------------------------------
-// Helper: write/read length-prefixed strings (u16 LE length, then bytes)
+// Catalog-specific readers (generic primitives live in `crate::binary_io`)
 // ---------------------------------------------------------------------------
-
-fn write_str(buf: &mut Vec<u8>, s: &str) {
-    let bytes = s.as_bytes();
-    buf.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
-    buf.extend_from_slice(bytes);
-}
-
-fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, AssetError> {
-    let len = read_u16(bytes, pos)? as usize;
-    let end = *pos + len;
-    if end > bytes.len() {
-        return Err(AssetError::Deserialize(
-            "binary catalog: string extends past end of buffer".to_string(),
-        ));
-    }
-    let s = std::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
-        AssetError::Deserialize(format!("binary catalog: invalid utf-8 in string: {e}"))
-    })?;
-    *pos = end;
-    Ok(s)
-}
-
-fn write_u16(buf: &mut Vec<u8>, v: u16) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-fn write_u32(buf: &mut Vec<u8>, v: u32) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-fn write_u64(buf: &mut Vec<u8>, v: u64) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, AssetError> {
-    let end = *pos + 2;
-    if end > bytes.len() {
-        return Err(AssetError::Deserialize(
-            "binary catalog: unexpected end of buffer reading u16".to_string(),
-        ));
-    }
-    let v = u16::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
-}
-
-fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, AssetError> {
-    let end = *pos + 4;
-    if end > bytes.len() {
-        return Err(AssetError::Deserialize(
-            "binary catalog: unexpected end of buffer reading u32".to_string(),
-        ));
-    }
-    let v = u32::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
-}
-
-fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, AssetError> {
-    let end = *pos + 8;
-    if end > bytes.len() {
-        return Err(AssetError::Deserialize(
-            "binary catalog: unexpected end of buffer reading u64".to_string(),
-        ));
-    }
-    let v = u64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
-}
 
 fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {
     let end = *pos + 16;

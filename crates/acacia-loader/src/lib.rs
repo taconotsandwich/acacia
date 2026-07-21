@@ -1,4 +1,6 @@
 pub mod binary_catalog;
+mod binary_io;
+pub mod binary_manifest;
 pub mod catalog;
 pub mod compress;
 pub mod development;
@@ -13,6 +15,9 @@ pub mod provider;
 pub mod server;
 
 pub use binary_catalog::{generate_catalog, BinaryCatalog};
+pub use binary_manifest::{
+    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+};
 pub use catalog::{
     Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId, TomlCatalog,
 };
