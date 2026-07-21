@@ -22,12 +22,6 @@
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so it can never drift ([`av_sync`]). Shared by both surfaces.
 //!
-//! * **Compressed delivery codecs** (opt-in features): **AV1** via the system
-//!   `dav1d` ([`decode::av1`], feature `codec-av1`) and **H.264** via
-//!   `openh264` ([`decode::h264`], feature `codec-h264`). Off by default so a
-//!   plain build links no external media libraries; both plug into the same
-//!   [`decode::VideoDecoder`] seam.
-//!
 //! # Remaining work
 //! * Whole clips are decoded up front; a streaming/threaded decoder would plug
 //!   into the same [`decode::VideoDecoder`] seam for very large videos.
@@ -69,8 +63,3 @@ pub use components::{VideoPlayer, VideoRenderMode};
 pub use node_descriptors::register_video_descriptors;
 #[cfg(feature = "world")]
 pub use world::{video_world_system, WorldVideoTextures};
-
-#[cfg(feature = "codec-av1")]
-pub use decode::av1::Av1Decoder;
-#[cfg(feature = "codec-h264")]
-pub use decode::h264::H264Decoder;

@@ -1,16 +1,12 @@
 //! Codec-agnostic decode seam.
 //!
 //! Every concrete codec lives behind the [`VideoDecoder`] trait. The
-//! foundational slice ships one pure-Rust implementation ([`gif::GifDecoder`]);
-//! compressed delivery codecs (H.264, VP9) can be added later as additional
-//! `VideoDecoder` impls without touching the playback or render code.
+//! foundational slice ships pure-Rust implementations ([`gif::GifDecoder`] and
+//! [`avi::AviDecoder`]); compressed delivery codecs can be added later as
+//! additional `VideoDecoder` impls without touching the playback or render code.
 
-#[cfg(feature = "codec-av1")]
-pub mod av1;
 pub mod avi;
 pub mod gif;
-#[cfg(feature = "codec-h264")]
-pub mod h264;
 pub mod riff;
 
 use std::sync::Arc;
@@ -49,9 +45,9 @@ pub enum VideoCodec {
     Gif,
     /// Motion-JPEG in an AVI container (pure-Rust, optional PCM audio).
     Mjpeg,
-    /// AV1 (decoded via system dav1d; feature `codec-av1`).
+    /// AV1 (decoded via ffmpeg; feature `codec-ffmpeg`).
     Av1,
-    /// H.264 / AVC (decoded via openh264; feature `codec-h264`).
+    /// H.264 / AVC (decoded via ffmpeg; feature `codec-ffmpeg`).
     H264,
 }
 
@@ -64,45 +60,6 @@ impl VideoCodec {
             VideoCodec::H264 => "h264",
         }
     }
-}
-
-/// Convert an 8-bit I420 (YUV 4:2:0) frame to tightly-packed RGBA8, using the
-/// BT.601 limited-range coefficients. Chroma planes are half-resolution and
-/// nearest-sampled. `y`/`u`/`v` may carry row padding via their strides.
-///
-/// Shared by the compressed-codec decoders, whose libraries hand back planar
-/// YUV (the GIF/MJPEG paths already produce RGBA directly).
-#[cfg(any(feature = "codec-av1", feature = "codec-h264"))]
-pub fn i420_to_rgba(
-    y: &[u8],
-    u: &[u8],
-    v: &[u8],
-    y_stride: usize,
-    uv_stride: usize,
-    width: usize,
-    height: usize,
-) -> Vec<u8> {
-    let mut rgba = vec![0u8; width * height * 4];
-    for row in 0..height {
-        let y_row = row * y_stride;
-        let c_row = (row / 2) * uv_stride;
-        for col in 0..width {
-            let yv = f32::from(y[y_row + col]);
-            let uu = f32::from(u[c_row + col / 2]) - 128.0;
-            let vv = f32::from(v[c_row + col / 2]) - 128.0;
-            // BT.601 limited range (Y in 16..235).
-            let yc = 1.164 * (yv - 16.0);
-            let r = yc + 1.596 * vv;
-            let g = yc - 0.392 * uu - 0.813 * vv;
-            let b = yc + 2.017 * uu;
-            let o = (row * width + col) * 4;
-            rgba[o] = r.clamp(0.0, 255.0) as u8;
-            rgba[o + 1] = g.clamp(0.0, 255.0) as u8;
-            rgba[o + 2] = b.clamp(0.0, 255.0) as u8;
-            rgba[o + 3] = 255;
-        }
-    }
-    rgba
 }
 
 /// A decoded audio track that accompanies a video, as interleaved f32 PCM.

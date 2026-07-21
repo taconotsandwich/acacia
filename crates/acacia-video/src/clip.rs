@@ -72,26 +72,8 @@ impl VideoClip {
         Ok(VideoClip::from_decoder(&decoder, VideoCodec::Mjpeg))
     }
 
-    /// Decode an H.264 Annex-B byte stream into a clip (feature `codec-h264`).
-    #[cfg(feature = "codec-h264")]
-    pub fn from_h264_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
-        let decoder = crate::decode::h264::H264Decoder::new(bytes)
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        Ok(VideoClip::from_decoder(&decoder, VideoCodec::H264))
-    }
-
-    /// Decode an AV1 stream (IVF or raw temporal units) into a clip
-    /// (feature `codec-av1`).
-    #[cfg(feature = "codec-av1")]
-    pub fn from_av1_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
-        let decoder = crate::decode::av1::Av1Decoder::new(bytes)
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        Ok(VideoClip::from_decoder(&decoder, VideoCodec::Av1))
-    }
-
     /// Decode a video from an in-memory container, dispatching on content magic
-    /// rather than extension: baked `AVID`, GIF, AVI/Motion-JPEG, and — when the
-    /// `codec-*` features are enabled — IVF/AV1 or H.264 Annex-B.
+    /// rather than extension: baked `AVID`, GIF, and AVI/Motion-JPEG.
     ///
     /// The extension-agnostic entry shared by the runtime [`VideoClipLoader`] and
     /// editor tooling (e.g. asset-browser poster-frame thumbnails). A baked blob
@@ -106,19 +88,8 @@ impl VideoClip {
         if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
             return VideoClip::from_avi_bytes(bytes);
         }
-        // IVF container -> AV1 (the dav1d path).
-        #[cfg(feature = "codec-av1")]
-        if bytes.starts_with(b"DKIF") {
-            return VideoClip::from_av1_bytes(bytes);
-        }
-        // Annex-B start code -> H.264 (the openh264 path).
-        #[cfg(feature = "codec-h264")]
-        if bytes.starts_with(&[0, 0, 0, 1]) || bytes.starts_with(&[0, 0, 1]) {
-            return VideoClip::from_h264_bytes(bytes);
-        }
         Err(AssetError::Deserialize(
-            "unrecognized video container (expected AVID, GIF, AVI/Motion-JPEG, IVF/AV1, or H.264)"
-                .into(),
+            "unrecognized video container (expected AVID, GIF, or AVI/Motion-JPEG)".into(),
         ))
     }
 }
