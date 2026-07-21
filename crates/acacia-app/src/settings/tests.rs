@@ -404,3 +404,19 @@ fn load_all_settings_skips_unknown_files() {
 
     load_all_settings(&mut world, dir.path());
 }
+
+#[test]
+fn decode_settings_table_reads_binary_and_text() {
+    let mut table = toml::Table::new();
+    table.insert("value".to_string(), toml::Value::Integer(7));
+
+    let bytes = acacia_binary::binary_value::encode(&toml::Value::Table(table.clone()));
+    assert!(bytes.starts_with(b"AVAL"));
+    assert_eq!(decode_settings_table(&bytes).unwrap(), table);
+
+    let parsed = decode_settings_table(b"value = 7\n").unwrap();
+    assert_eq!(
+        parsed.get("value").and_then(|value| value.as_integer()),
+        Some(7)
+    );
+}

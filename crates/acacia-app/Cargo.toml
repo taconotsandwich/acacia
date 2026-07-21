@@ -10,6 +10,7 @@ profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }

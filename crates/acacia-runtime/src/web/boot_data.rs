@@ -1,7 +1,7 @@
 use crate::web_settings::project_setting_identity;
 use crate::{RuntimeConfig, RuntimeError};
 
-use super::fetch::{fetch_bytes, fetch_optional_bytes, fetch_text};
+use super::fetch::{fetch_bytes, fetch_optional_bytes};
 
 pub(super) async fn load_web_boot_data(
     data_base_url: &str,
@@ -37,8 +37,8 @@ pub(super) async fn load_web_boot_data(
     for path in &config.project_settings {
         let (scope, key) = project_setting_identity(path).map_err(RuntimeError::Web)?;
         let url = web_data_url(data_base_url, path)?;
-        let text = fetch_text(&url).await?;
-        let table = text.parse::<toml::Table>()?;
+        let bytes = fetch_bytes(&url).await?;
+        let table = acacia_app::decode_settings_table(&bytes).map_err(RuntimeError::Web)?;
         settings.push((scope, key, table));
     }
 

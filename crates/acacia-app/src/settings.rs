@@ -6,7 +6,7 @@ use serde::Serialize;
 mod files;
 mod load;
 
-pub use files::{scan_settings_dir, SettingsFile, SettingsScope};
+pub use files::{decode_settings_table, scan_settings_dir, SettingsFile, SettingsScope};
 pub use load::{
     load_all_settings, load_scoped_settings_tables, load_settings_tables, SettingsLoadReport,
 };

@@ -306,6 +306,25 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
         .is_file());
     assert!(!ctx.build_dir.join("data/settings/user").exists());
 
+    let staged = std::fs::read(
+        ctx.build_dir
+            .join("data/settings/project/layers.acaciadata"),
+    )
+    .unwrap();
+    assert!(
+        staged.starts_with(b"AVAL"),
+        "staged project settings must be baked to binary AVAL"
+    );
+    let toml::Value::Table(decoded) =
+        acacia_loader::binary_value::decode(&staged).expect("baked settings must decode")
+    else {
+        panic!("baked settings root must be a table");
+    };
+    assert!(
+        decoded.contains_key("layer_names"),
+        "baked settings must preserve the authored key"
+    );
+
     let manifest = decode_runtime_manifest(&ctx);
     assert!(manifest
         .project_settings

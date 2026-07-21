@@ -102,6 +102,7 @@ dependencies = [
 name = "acacia-app"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-console",
  "acacia-dylib",
  "acacia-ecs",

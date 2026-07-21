@@ -42,6 +42,22 @@ pub struct SettingsFile {
     pub data: toml::Table,
 }
 
+/// Decode a staged settings file: binary `AVAL` payloads (shipped builds) decode
+/// through the binary value codec; any other bytes are treated as authored TOML
+/// text (editor/dev source). The settings root is always a table.
+pub fn decode_settings_table(bytes: &[u8]) -> Result<toml::Table, String> {
+    if bytes.starts_with(b"AVAL") {
+        match acacia_binary::binary_value::decode(bytes) {
+            Ok(toml::Value::Table(table)) => Ok(table),
+            Ok(_) => Err("settings root is not a table".to_string()),
+            Err(e) => Err(e.to_string()),
+        }
+    } else {
+        let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
+        text.parse::<toml::Table>().map_err(|e| e.to_string())
+    }
+}
+
 /// Scan runtime-authoritative project and player settings directories.
 /// Missing directories are not errors. User scope is editor-only.
 pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
@@ -91,8 +107,8 @@ pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
                 continue;
             }
 
-            match std::fs::read_to_string(&path) {
-                Ok(content) => match content.parse::<toml::Table>() {
+            match std::fs::read(&path) {
+                Ok(bytes) => match decode_settings_table(&bytes) {
                     Ok(data) => entries.push(SettingsFile {
                         scope,
                         key: key.to_string(),

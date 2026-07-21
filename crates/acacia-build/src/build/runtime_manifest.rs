@@ -138,7 +138,12 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                 continue;
             }
             if let Some(file_name) = path.file_name() {
-                std::fs::copy(&path, dst_dir.join(file_name))?;
+                let text = std::fs::read_to_string(&path)?;
+                let table: toml::Table = text.parse().map_err(|e| {
+                    CliError::Other(format!("failed to parse settings {}: {e}", path.display()))
+                })?;
+                let bytes = acacia_loader::binary_value::encode(&toml::Value::Table(table));
+                std::fs::write(dst_dir.join(file_name), bytes)?;
                 count += 1;
             }
         }
