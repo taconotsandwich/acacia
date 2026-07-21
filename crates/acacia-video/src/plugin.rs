@@ -7,7 +7,7 @@ use acacia_loader::AssetServer;
 use crate::clip::VideoClipLoader;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
-use crate::ui::VideoUiScratch;
+use crate::ui::{UiVideoStreams, VideoUiScratch};
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
@@ -47,6 +47,11 @@ impl Plugin for VideoPlugin {
         }
 
         #[cfg(feature = "ui")]
+        if app.world.get_resource::<UiVideoStreams>().is_none() {
+            app.add_resource(UiVideoStreams::new());
+        }
+
+        #[cfg(feature = "ui")]
         if app.schedule.insert_marker::<VideoSystemsRegistered>() {
             app.add_exclusive_system(acacia_ecs::Phase::LateUpdate, crate::ui::ui_video_system);
             app.add_exclusive_system(
@@ -75,6 +80,13 @@ impl Plugin for VideoPlugin {
                 .is_none()
             {
                 app.add_resource(crate::world::WorldVideoTextures::new());
+            }
+            if app
+                .world
+                .get_resource::<crate::world::WorldVideoStreams>()
+                .is_none()
+            {
+                app.add_resource(crate::world::WorldVideoStreams::new());
             }
             // LateUpdate (before PreRender's collect_draw_lists, which re-uploads
             // the dirty runtime texture to the GPU and rebinds the material).

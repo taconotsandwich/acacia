@@ -35,6 +35,7 @@ fn write_temp_gif(tag: &str, frames: &[[u8; 3]]) -> std::path::PathBuf {
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
     world.insert_resource(VideoState::new());
+    world.insert_resource(UiVideoStreams::new());
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
@@ -487,6 +488,54 @@ fn ui_video_system_seek_with_audio_restarts_at_new_position() {
         pb.audio_voice.is_some(),
         "the audio voice is restarted at the seek position"
     );
+
+    let _ = std::fs::remove_file(&path);
+}
+
+/// A compressed (WebM/AV1) `<video>` streams on demand: `ui_video_system`
+/// (LateUpdate) opens one decoder per surface and advances its current frame to
+/// the playback clock, so the PreRender bind path has a ready frame to upload
+/// without decoding. Exercises the real ffmpeg backend.
+#[cfg(feature = "codec-ffmpeg")]
+#[test]
+fn ui_video_system_streams_compressed_clip() {
+    const WEBM: &[u8] = include_bytes!("../decode/fixtures/tiny_av1_opus.webm");
+    let path =
+        std::env::temp_dir().join(format!("acacia_video_uistream_{}.webm", std::process::id()));
+    std::fs::write(&path, WEBM).unwrap();
+    let src = path.to_string_lossy().to_string();
+    let markup = format!(
+        "<Panel name=\"root\"><Video name=\"screen\" src=\"{src}\" autoplay=\"true\" /></Panel>"
+    );
+    let (mut world, _entity) = world_with_video(&markup);
+
+    ui_video_system(&mut world);
+
+    // The compressed clip loaded and produced exactly one playback.
+    let id: SurfaceId = {
+        let state = world.get_resource::<VideoState>().unwrap();
+        assert_eq!(state.playbacks.len(), 1, "one <video> -> one playback");
+        let pb = state.playbacks.values().next().unwrap();
+        assert!(
+            pb.clip.get().unwrap().frames().is_none(),
+            "webm loads as a compressed (streamed) source"
+        );
+        *state.playbacks.keys().next().unwrap()
+    };
+
+    // A streaming decoder was opened for the surface and holds the first frame,
+    // advanced to the clock by the LateUpdate system.
+    let streams = world.get_resource::<UiVideoStreams>().unwrap();
+    assert_eq!(
+        streams.len(),
+        1,
+        "one compressed surface -> one open stream"
+    );
+    let frame = streams
+        .current_for(id)
+        .expect("the stream holds a decoded frame");
+    assert_eq!((frame.width, frame.height), (64, 64));
+    assert_eq!(frame.rgba.len(), 64 * 64 * 4, "tightly packed RGBA8");
 
     let _ = std::fs::remove_file(&path);
 }

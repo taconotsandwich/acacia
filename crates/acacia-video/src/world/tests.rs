@@ -40,6 +40,7 @@ fn headless_world(gif: &[u8], autoplay: bool) -> (World, Entity, MaterialId, Han
     world.insert_resource(MaterialStore::new());
     world.insert_resource(VideoState::new());
     world.insert_resource(WorldVideoTextures::new());
+    world.insert_resource(WorldVideoStreams::new());
 
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
@@ -230,6 +231,7 @@ fn headless_world_cfg(
     world.insert_resource(MaterialStore::new());
     world.insert_resource(VideoState::new());
     world.insert_resource(WorldVideoTextures::new());
+    world.insert_resource(WorldVideoStreams::new());
 
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
@@ -409,4 +411,71 @@ fn world_system_syncs_to_audio_clock() {
         2,
         "0.25s on the audio clock -> frame 2"
     );
+}
+
+/// A compressed (WebM/AV1) clip streams on demand: the world system opens one
+/// decoder per entity, holds the current frame, and uploads it into the runtime
+/// texture. Exercises the real ffmpeg backend plus Metal GPU-side upload.
+#[cfg(feature = "codec-ffmpeg")]
+#[test]
+fn world_system_streams_compressed_clip_to_texture() {
+    const WEBM: &[u8] = include_bytes!("../decode/fixtures/tiny_av1_opus.webm");
+
+    let mut world = World::new();
+    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(TextureStore::new());
+    world.insert_resource(MaterialStore::new());
+    world.insert_resource(VideoState::new());
+    world.insert_resource(WorldVideoTextures::new());
+    world.insert_resource(WorldVideoStreams::new());
+
+    let mut server = AssetServer::new();
+    server.register_loader(VideoClipLoader);
+    let handle = server.load_from_bytes::<VideoClip>(AssetId::new(), WEBM);
+    world.insert_resource(server);
+
+    let material_id = MaterialId(AssetId::new());
+    world
+        .get_resource_mut::<MaterialStore>()
+        .unwrap()
+        .insert(material_id, PbrMaterial::default());
+
+    let entity = world.spawn();
+    world.insert(
+        entity,
+        MeshRenderer {
+            material: material_id,
+            ..Default::default()
+        },
+    );
+    world.insert(entity, VideoPlayer::playing(handle));
+
+    video_world_system(&mut world);
+
+    // The compressed clip carries no eager frames, yet a runtime texture is
+    // still produced (the surface-agnostic seam).
+    assert_eq!(
+        world.get_resource::<WorldVideoTextures>().unwrap().len(),
+        1,
+        "a streamed clip still produces one runtime texture"
+    );
+
+    // One streaming decoder was opened for the entity and holds the first frame.
+    {
+        let streams = world.get_resource::<WorldVideoStreams>().unwrap();
+        assert_eq!(streams.len(), 1, "one compressed clip -> one open stream");
+        let frame = streams
+            .current_for(entity)
+            .expect("the stream holds a decoded frame");
+        assert_eq!((frame.width, frame.height), (64, 64));
+        assert_eq!(frame.rgba.len(), 64 * 64 * 4, "tightly packed RGBA8");
+    }
+
+    // The decoded frame was uploaded into the entity's runtime texture and the
+    // material base color was bound to it (default MaterialOverride mode).
+    let rt = material_runtime_handle(&world, material_id)
+        .expect("material base color bound to the streamed runtime texture");
+    let tex = world.get_resource::<Tex2DRegistry>().unwrap();
+    let pixels = tex.get_pixels(rt).expect("runtime texture exists");
+    assert_eq!(pixels.len(), 64 * 64 * 4, "uploaded a full 64x64 frame");
 }

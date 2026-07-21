@@ -14,7 +14,8 @@
 //! `<video>` node attributes carry all control state, so no bespoke FFI is
 //! needed — C# drives playback through the existing attribute FFI.
 
-use std::collections::HashSet;
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 
 use acacia_app::Time;
 use acacia_core::AssetId;
@@ -27,8 +28,10 @@ use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfaceRgbaUpload};
 use uuid::Uuid;
 
 use crate::clip::VideoClip;
+use crate::decode::VideoFrame;
 use crate::events::{VideoEvent, VideoEventKind};
 use crate::instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
+use crate::stream::StreamState;
 
 /// Tag (lowercased by html5ever) of the video element.
 const VIDEO_TAG: &str = "video";
@@ -44,6 +47,48 @@ impl Resource for VideoUiScratch {}
 impl VideoUiScratch {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+}
+
+/// Per-surface streaming decode state for `<video>` surfaces whose clip is a
+/// [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) source.
+///
+/// The clock is advanced in [`ui_video_system`] (LateUpdate) and the frame is
+/// uploaded in [`video_ui_bind_system`] (PreRender), so the current frame must
+/// persist between the two systems. It lives here, keyed by [`SurfaceId`]
+/// (mirroring [`VideoState::playbacks`]); advancing the decoder in LateUpdate
+/// keeps decode work off the PreRender bind path.
+#[derive(Default)]
+pub struct UiVideoStreams {
+    /// surface -> live streaming decode position
+    map: HashMap<SurfaceId, StreamState>,
+}
+
+impl Resource for UiVideoStreams {}
+
+impl UiVideoStreams {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Number of live streaming decoders (for tests/introspection).
+    pub fn len(&self) -> usize {
+        self.map.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+
+    /// The frame currently held for surface `id`'s streaming decode, if any.
+    pub fn current_for(&self, id: SurfaceId) -> Option<&VideoFrame> {
+        self.map.get(&id).and_then(|s| s.current())
+    }
+
+    /// Drop streams for surfaces no longer present in `live` (dropping a
+    /// [`StreamState`] drops its decoder and deletes the decoder's temp file).
+    fn sweep(&mut self, live: &HashSet<SurfaceId>) {
+        self.map.retain(|id, _| live.contains(id));
     }
 }
 
@@ -124,6 +169,10 @@ pub fn ui_video_system(world: &mut World) {
         Some(state) => state,
         None => return,
     };
+    let streams_ptr: *mut UiVideoStreams = match world.get_resource_mut::<UiVideoStreams>() {
+        Some(streams) => streams,
+        None => return,
+    };
     // Audio is optional: route PCM + read the master clock only if both the
     // audio engine and clock are installed (else fall back to the dt clock).
     #[cfg(feature = "audio")]
@@ -144,11 +193,13 @@ pub fn ui_video_system(world: &mut World) {
         return;
     };
 
-    // SAFETY: AssetServer, VideoState, UiDocumentStore, AudioState and
-    // AudioClock are distinct resources occupying separate slots; we never
-    // borrow the same one twice, and only VideoState is mutated through its pointer.
+    // SAFETY: AssetServer, VideoState, UiVideoStreams, UiDocumentStore,
+    // AudioState and AudioClock are distinct resources occupying separate slots;
+    // we never borrow the same one twice, and only VideoState and UiVideoStreams
+    // are mutated through their pointers.
     let server = unsafe { &*server_ptr };
     let state = unsafe { &mut *state_ptr };
+    let streams = unsafe { &mut *streams_ptr };
     #[cfg(feature = "audio")]
     let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
     #[cfg(feature = "audio")]
@@ -178,6 +229,10 @@ pub fn ui_video_system(world: &mut World) {
             // (Re)create the playback when missing or when `src` changed.
             let needs_load = state.playbacks.get(&id).is_none_or(|pb| pb.src != src);
             if needs_load {
+                // A changed (or first-seen) src invalidates any existing stream
+                // for this surface; drop it so the compressed path below rebuilds
+                // a fresh decoder for the new clip.
+                streams.map.remove(&id);
                 match load_clip(server, &src) {
                     Ok(handle) => {
                         let mut pb = VideoPlayback::new(handle, src.clone());
@@ -252,6 +307,20 @@ pub fn ui_video_system(world: &mut World) {
                     });
                 }
 
+                // A compressed clip streams on demand: advance its decoder to the
+                // playback clock here (LateUpdate) so the PreRender bind path only
+                // uploads the already-decoded current frame. Eager clips index
+                // their in-RAM frames and keep no stream.
+                if clip.frames().is_none() {
+                    let stream = match streams.map.entry(id) {
+                        Entry::Occupied(e) => Some(e.into_mut()),
+                        Entry::Vacant(v) => StreamState::for_clip(&clip).map(|s| v.insert(s)),
+                    };
+                    if let Some(stream) = stream {
+                        stream.frame_at(pb.clock);
+                    }
+                }
+
                 // Publish read-only status back to the DOM so the managed UI
                 // Video control can read it.
                 let node = &mut canvas.dom.nodes[i];
@@ -262,10 +331,11 @@ pub fn ui_video_system(world: &mut World) {
         }
     }
 
-    // Drop playbacks whose `<video>` node disappeared.
+    // Drop playbacks (and their streams) whose `<video>` node disappeared.
     state
         .playbacks
         .retain(|id, _| scratch.seen_surfaces.contains(id));
+    streams.sweep(&scratch.seen_surfaces);
     scratch.seen_surfaces.clear();
     world.insert_resource(scratch);
 }
@@ -339,6 +409,10 @@ pub fn video_ui_bind_system(world: &mut World) {
         Some(state) => state,
         None => return,
     };
+    let streams_ptr: *const UiVideoStreams = match world.get_resource::<UiVideoStreams>() {
+        Some(streams) => streams,
+        None => return,
+    };
     let gpu_ptr: *const GpuDevice = match world.get_resource::<GpuDevice>() {
         Some(gpu) => gpu,
         None => return,
@@ -356,9 +430,10 @@ pub fn video_ui_bind_system(world: &mut World) {
         return;
     };
 
-    // SAFETY: VideoState, GpuDevice, UiPipelineRes and UiGpuBuffers are
-    // distinct resources; only UiGpuBuffers is mutated.
+    // SAFETY: VideoState, UiVideoStreams, GpuDevice, UiPipelineRes and
+    // UiGpuBuffers are distinct resources; only UiGpuBuffers is mutated.
     let state = unsafe { &*state_ptr };
+    let streams = unsafe { &*streams_ptr };
     let gpu = unsafe { &*gpu_ptr };
     let pipeline_res = unsafe { &*pipeline_ptr };
 
@@ -366,7 +441,14 @@ pub fn video_ui_bind_system(world: &mut World) {
         let Some(clip) = pb.clip.get() else {
             continue;
         };
-        let Some(frame) = clip.frames().and_then(|f| f.get(pb.current_index)) else {
+        // Eager clips index their in-RAM frames; a compressed clip's current
+        // frame was decoded to the clock in `ui_video_system` and held in the
+        // per-surface stream state.
+        let frame = match clip.frames() {
+            Some(frames) => frames.get(pb.current_index),
+            None => streams.current_for(id),
+        };
+        let Some(frame) = frame else {
             continue;
         };
         let key = surface_key(id);

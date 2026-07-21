@@ -20,6 +20,7 @@
 //! when the clip resolution changes — mirroring the UI painter's surface
 //! bookkeeping.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 use acacia_app::Time;
@@ -34,8 +35,10 @@ use acacia_render::MeshRenderer;
 
 use crate::clip::VideoClip;
 use crate::components::{VideoPlayer, VideoRenderMode};
+use crate::decode::VideoFrame;
 use crate::events::{VideoEvent, VideoEventKind};
 use crate::instance::{PlaybackState, VideoPlayback, VideoState};
+use crate::stream::StreamState;
 
 /// Per-entity GPU runtime textures backing in-world video surfaces.
 ///
@@ -115,6 +118,49 @@ impl WorldVideoTextures {
                 registry.destroy_with_gpu_texture(handle, textures);
             }
         }
+    }
+}
+
+/// Per-entity streaming decode state for in-world video surfaces whose clip is a
+/// [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) source.
+///
+/// Owned by the world system (mirroring [`WorldVideoTextures`]) so a
+/// [`StreamState`] — and the decoder it keeps open — is dropped when its entity
+/// despawns, clears its clip, or changes clips. An eager clip has no entry here;
+/// its frames are indexed directly.
+#[derive(Default)]
+pub struct WorldVideoStreams {
+    /// entity -> live streaming decode position
+    map: HashMap<Entity, StreamState>,
+}
+
+impl Resource for WorldVideoStreams {}
+
+impl WorldVideoStreams {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Number of live streaming decoders (for tests/introspection).
+    pub fn len(&self) -> usize {
+        self.map.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+
+    /// The frame currently held for `entity`'s streaming decode, if any. This is
+    /// the streaming counterpart to [`WorldVideoTextures::texture_for`].
+    pub fn current_for(&self, entity: Entity) -> Option<&VideoFrame> {
+        self.map.get(&entity).and_then(|s| s.current())
+    }
+
+    /// Drop streams for entities no longer present in `live`. Dropping a
+    /// [`StreamState`] drops its decoder (which deletes the decoder's temp file);
+    /// there is no GPU resource to free here.
+    fn sweep(&mut self, live: &HashSet<Entity>) {
+        self.map.retain(|entity, _| live.contains(entity));
     }
 }
 
@@ -213,6 +259,10 @@ pub fn video_world_system(world: &mut World) {
         Some(r) => r,
         None => return,
     };
+    let streams_ptr: *mut WorldVideoStreams = match world.get_resource_mut::<WorldVideoStreams>() {
+        Some(r) => r,
+        None => return,
+    };
     // Resolves a player's `clip` (an `AssetRef`) into a live `Handle<VideoClip>`.
     // Absent in a decode-free unit test that never assigns a clip; a player
     // whose clip cannot be resolved is torn down (see the loop below).
@@ -227,17 +277,18 @@ pub fn video_world_system(world: &mut World) {
         .get_resource::<acacia_audio::AudioClock>()
         .map(|c| c as *const _);
 
-    // SAFETY: Tex2DRegistry, TextureStore, MaterialStore, VideoState and
-    // WorldVideoTextures are distinct resource slots, none of which overlaps the
-    // entity component storage touched via get_component(_mut). Only these
-    // resources are mutated, each through its own pointer; AssetServer and audio
-    // are read-only here (the AssetServer is only used via `&self` resolve
-    // methods, which manage their own interior locking).
+    // SAFETY: Tex2DRegistry, TextureStore, MaterialStore, VideoState,
+    // WorldVideoTextures and WorldVideoStreams are distinct resource slots, none
+    // of which overlaps the entity component storage touched via
+    // get_component(_mut). Only these resources are mutated, each through its own
+    // pointer; AssetServer and audio are read-only here (the AssetServer is only
+    // used via `&self` resolve methods, which manage their own interior locking).
     let tex = unsafe { &mut *tex_ptr };
     let textures = unsafe { &mut *textures_ptr };
     let materials = unsafe { &mut *materials_ptr };
     let state = unsafe { &mut *state_ptr };
     let registry = unsafe { &mut *registry_ptr };
+    let streams = unsafe { &mut *streams_ptr };
     let server = server_ptr.map(|p| unsafe { &*p });
     #[cfg(feature = "audio")]
     let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
@@ -298,6 +349,9 @@ pub fn video_world_system(world: &mut World) {
             .is_none_or(|l| l.clip.id() != clip_handle.id());
         if recreate {
             vp.live = Some(VideoPlayback::new(clip_handle.clone(), String::new()));
+            // Drop any stream from the previous clip so a changed clip rebuilds
+            // its streaming decoder fresh at the upload site below.
+            streams.map.remove(&entity);
         }
 
         // The clip handle may not be decoded yet.
@@ -366,6 +420,7 @@ pub fn video_world_system(world: &mut World) {
             });
         }
         let index = pb.current_index;
+        let clock = pb.clock;
 
         // Upload the current frame into the entity's sRGB runtime texture (the
         // surface-agnostic seam), produced for every active player.
@@ -374,6 +429,19 @@ pub fn video_world_system(world: &mut World) {
         };
         if let Some(frame) = clip.frames().and_then(|f| f.get(index)) {
             tex.set_pixels(rt, &frame.rgba);
+        }
+        // A compressed clip has no eager frames: stream the frame matching the
+        // playback clock on demand, holding the decoder open per entity.
+        if clip.frames().is_none() {
+            let stream = match streams.map.entry(entity) {
+                Entry::Occupied(e) => Some(e.into_mut()),
+                Entry::Vacant(v) => StreamState::for_clip(&clip).map(|s| v.insert(s)),
+            };
+            if let Some(stream) = stream {
+                if let Some(frame) = stream.frame_at(clock) {
+                    tex.set_pixels(rt, &frame.rgba);
+                }
+            }
         }
         live.insert(entity);
 
@@ -389,6 +457,7 @@ pub fn video_world_system(world: &mut World) {
     }
 
     registry.sweep(&live, tex, textures);
+    streams.sweep(&live);
 }
 
 #[cfg(test)]

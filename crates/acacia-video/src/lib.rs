@@ -47,6 +47,8 @@ pub mod instance;
 #[cfg(feature = "world")]
 pub mod node_descriptors;
 pub mod plugin;
+#[cfg(any(feature = "world", feature = "ui"))]
+pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
 #[cfg(feature = "world")]
@@ -60,15 +62,18 @@ pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 pub use plugin::VideoPlugin;
 
+#[cfg(any(feature = "world", feature = "ui"))]
+pub use stream::StreamState;
+
 #[cfg(feature = "ui")]
-pub use ui::{ui_video_system, video_ui_bind_system};
+pub use ui::{ui_video_system, video_ui_bind_system, UiVideoStreams};
 
 #[cfg(feature = "world")]
 pub use components::{VideoPlayer, VideoRenderMode};
 #[cfg(feature = "world")]
 pub use node_descriptors::register_video_descriptors;
 #[cfg(feature = "world")]
-pub use world::{video_world_system, WorldVideoTextures};
+pub use world::{video_world_system, WorldVideoStreams, WorldVideoTextures};
 
 #[cfg(feature = "codec-ffmpeg")]
 pub use decode::ffmpeg::FfmpegDecoder;

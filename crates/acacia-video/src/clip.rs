@@ -75,6 +75,16 @@ impl VideoClip {
         }
     }
 
+    /// The raw compressed container bytes for a [`VideoSource::Compressed`] clip
+    /// (`None` for an eager clip). Symmetric with [`Self::frames`]; a streaming
+    /// consumer feeds these to a decoder to pull frames on demand.
+    pub fn compressed_bytes(&self) -> Option<&[u8]> {
+        match &self.source {
+            VideoSource::Compressed(bytes) => Some(bytes),
+            VideoSource::Eager(_) => None,
+        }
+    }
+
     /// The first frame to present as a still poster. An eager clip returns its
     /// first decoded frame; a compressed clip decodes just its first frame via
     /// the ffmpeg backend (feature `codec-ffmpeg`).
@@ -246,6 +256,9 @@ mod tests {
         assert_eq!(clip.codec, VideoCodec::Gif);
         assert_eq!(clip.frame_count, 2);
         assert!((clip.duration - 0.2).abs() < 1e-3);
+        // An eager clip exposes frames, never compressed bytes.
+        assert!(clip.frames().is_some());
+        assert!(clip.compressed_bytes().is_none());
     }
 
     #[test]
@@ -309,6 +322,10 @@ mod tests {
         // Compressed: metadata + audio are probed, but the video frames are NOT
         // materialized (frames() is None until a streaming consumer decodes them).
         assert!(clip.frames().is_none(), "webm loads as a compressed source");
+        assert!(
+            clip.compressed_bytes().is_some(),
+            "a compressed clip exposes its raw container bytes for streaming"
+        );
         assert_eq!(clip.frame_count, 6);
         assert_eq!(clip.codec, VideoCodec::Av1);
         assert!(clip.audio.is_some(), "opus audio decoded eagerly");
