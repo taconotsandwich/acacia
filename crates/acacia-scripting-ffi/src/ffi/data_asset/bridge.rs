@@ -16,9 +16,13 @@ const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 /// Load a .acaciadata file by passing its contents to the C# DataBridge.
 ///
+/// The payload is either UTF-8 TOML text or a binary `AVAL` value (sniffed by its
+/// leading magic); both are forwarded to the managed loader as raw bytes.
+///
 /// # Safety
 ///
-/// All pointer/length pairs must be valid UTF-8.
+/// Each pointer must be valid for reads of its paired length. `asset_id` must be
+/// valid UTF-8; the payload need not be (a binary `AVAL` value is not UTF-8).
 #[no_mangle]
 pub unsafe extern "C" fn acacia_data_load(
     asset_id_ptr: *const u8,
@@ -42,15 +46,25 @@ pub unsafe extern "C" fn acacia_data_load(
         }
     };
 
-    let toml = match std::str::from_utf8(std::slice::from_raw_parts(toml_ptr, toml_len as usize)) {
-        Ok(s) => s.to_owned(),
-        Err(_) => {
-            set_last_error("toml is not valid UTF-8");
-            return StatusCode::InvalidArgument;
+    let payload = std::slice::from_raw_parts(toml_ptr, toml_len as usize);
+
+    // Sniff the payload format. A leading `AVAL` magic marks the binary value
+    // encoding, which travels through as raw bytes; any other payload keeps the
+    // text (TOML) path and its strict UTF-8 gate exactly as before. `toml_text`
+    // is `Some` only for the text path and drives every text-only branch below.
+    let toml_text: Option<String> = if super::is_binary_value(payload) {
+        None
+    } else {
+        match std::str::from_utf8(payload) {
+            Ok(s) => Some(s.to_owned()),
+            Err(_) => {
+                set_last_error("toml is not valid UTF-8");
+                return StatusCode::InvalidArgument;
+            }
         }
     };
 
-    let type_name = match super::extract_type_name(&toml) {
+    let type_name = match super::extract_type_name_any(payload) {
         Some(n) => n,
         None => {
             set_last_error("missing 'type' field in .acaciadata");
@@ -67,13 +81,15 @@ pub unsafe extern "C" fn acacia_data_load(
             }
         };
 
+        // Both formats hand the raw payload bytes to the managed loader unchanged;
+        // the binary path merely skipped the UTF-8 copy the text path makes above.
         let result = unsafe {
             load_fn(
                 asset_id.as_ptr(),
                 asset_id.len() as i32,
                 0,
-                toml.as_ptr(),
-                toml.len() as i32,
+                payload.as_ptr(),
+                payload.len() as i32,
             )
         };
 
@@ -85,25 +101,38 @@ pub unsafe extern "C" fn acacia_data_load(
         #[cfg(feature = "acacia-input")]
         {
             if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
-                let body = super::strip_type_line(&toml);
-                match InputConfig::from_asset_toml(&body) {
-                    Ok(config) => {
-                        if world.get_resource::<InputResource>().is_none() {
-                            world.insert_resource(InputResource::new());
-                        }
-                        let input = world.resource_mut::<InputResource>();
-                        match config.build(&mut input.interner) {
-                            Ok((map_set, _acc, _cap)) => {
-                                input.merge_maps(map_set);
-                            }
+                // The text path strips the root `type` line and parses the body; the
+                // binary path decodes the value and drops the `type` key. `toml_text`
+                // being `None` is exactly the binary-payload signal.
+                let config = match &toml_text {
+                    Some(text) => {
+                        let body = super::strip_type_line(text);
+                        match InputConfig::from_asset_toml(&body) {
+                            Ok(config) => config,
                             Err(e) => {
-                                set_last_error(&format!("input config build failed: {e}"));
+                                set_last_error(&format!("input config parse failed: {e}"));
                                 return StatusCode::InternalError;
                             }
                         }
                     }
+                    None => match super::input_config_from_binary(payload) {
+                        Ok(config) => config,
+                        Err(e) => {
+                            set_last_error(&e);
+                            return StatusCode::InternalError;
+                        }
+                    },
+                };
+                if world.get_resource::<InputResource>().is_none() {
+                    world.insert_resource(InputResource::new());
+                }
+                let input = world.resource_mut::<InputResource>();
+                match config.build(&mut input.interner) {
+                    Ok((map_set, _acc, _cap)) => {
+                        input.merge_maps(map_set);
+                    }
                     Err(e) => {
-                        set_last_error(&format!("input config parse failed: {e}"));
+                        set_last_error(&format!("input config build failed: {e}"));
                         return StatusCode::InternalError;
                     }
                 }
@@ -118,7 +147,9 @@ pub unsafe extern "C" fn acacia_data_load(
             asset_id,
             type_name,
             type_id: 0,
-            toml_source: toml,
+            // C4': the binary path retains an empty text source; DataAssetStore.toml_source
+            // becomes Vec<u8> at the on-disk flip, when binary reload/rehydrate is exercised.
+            toml_source: toml_text.unwrap_or_default(),
         });
 
         StatusCode::Ok

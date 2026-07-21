@@ -1,4 +1,5 @@
 use acacia_scripting_core::data_dispatch::DataDispatcher;
+use acacia_scripting_core::data_store::DataAssetStore;
 use acacia_scripting_core::StatusCode;
 
 use super::*;
@@ -144,6 +145,10 @@ static PRE_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 static LOAD_CALLS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
+// Raw-bytes sink for the binary-payload load test: unlike `test_load_fn`, it does
+// not assume the payload is UTF-8 (a binary `AVAL` value is not).
+static LOAD_CALLS_BINARY: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
+
 unsafe extern "C" fn test_load_fn(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -161,6 +166,24 @@ unsafe extern "C" fn test_load_fn(
         .unwrap()
         .to_owned();
     LOAD_CALLS.lock().unwrap().push((id, toml));
+    0
+}
+
+unsafe extern "C" fn test_load_fn_raw(
+    asset_id_ptr: *const u8,
+    asset_id_len: i32,
+    _type_id: u64,
+    payload_ptr: *const u8,
+    payload_len: i32,
+) -> i32 {
+    let id = std::str::from_utf8(std::slice::from_raw_parts(
+        asset_id_ptr,
+        asset_id_len as usize,
+    ))
+    .unwrap()
+    .to_owned();
+    let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec();
+    LOAD_CALLS_BINARY.lock().unwrap().push((id, payload));
     0
 }
 
@@ -236,6 +259,7 @@ fn build_toml_catalog_string(
 fn reset_for_test() {
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     LOAD_CALLS.lock().unwrap().clear();
+    LOAD_CALLS_BINARY.lock().unwrap().clear();
 }
 
 #[test]
@@ -493,4 +517,94 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
 
     assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 0);
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+// ---------------------------------------------------------------
+// Binary AVAL payload read path (additive; text stays the default)
+// ---------------------------------------------------------------
+
+#[test]
+fn extract_type_name_any_agrees_across_text_and_binary() {
+    let mut table = toml::map::Map::new();
+    table.insert(
+        "type".to_string(),
+        toml::Value::String("MobStatsData".to_string()),
+    );
+    table.insert("hp".to_string(), toml::Value::Integer(25));
+    let binary = acacia_loader::binary_value::encode(&toml::Value::Table(table));
+
+    // The format-aware extractor reads the same type name from either encoding.
+    assert_eq!(
+        extract_type_name_any(b"type = \"MobStatsData\"\nhp = 25\n"),
+        Some("MobStatsData".to_owned())
+    );
+    assert_eq!(
+        extract_type_name_any(&binary),
+        Some("MobStatsData".to_owned())
+    );
+    // A binary payload missing the `type` envelope yields None, like the text scan.
+    let untyped = acacia_loader::binary_value::encode(&toml::Value::Table(toml::map::Map::new()));
+    assert_eq!(extract_type_name_any(&untyped), None);
+}
+
+#[test]
+fn load_reads_binary_aval_payload_like_text() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    // The same logical asset, built as a binary AVAL value via the shared encoder.
+    let mut table = toml::map::Map::new();
+    table.insert(
+        "type".to_string(),
+        toml::Value::String("MobStatsData".to_string()),
+    );
+    table.insert("hp".to_string(), toml::Value::Integer(25));
+    table.insert("speed".to_string(), toml::Value::Float(1.5));
+    let binary = acacia_loader::binary_value::encode(&toml::Value::Table(table));
+
+    // The binary payload is not valid UTF-8, so the old text-only gate would have
+    // rejected it -- the sniff must skip the gate and forward the raw bytes.
+    assert!(std::str::from_utf8(&binary).is_err());
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn_raw),
+        evict: None,
+        reload: None,
+    });
+
+    let world_raw = &mut world as *mut acacia_ecs::World;
+    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
+        world_raw
+    ));
+
+    let asset_id = "binary-asset";
+    let status = unsafe {
+        acacia_data_load(
+            asset_id.as_ptr(),
+            asset_id.len() as i32,
+            binary.as_ptr(),
+            binary.len() as i32,
+        )
+    };
+    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+
+    // load_fn was reached exactly once with the raw AVAL bytes, unchanged.
+    {
+        let calls = LOAD_CALLS_BINARY.lock().unwrap();
+        assert_eq!(calls.len(), 1, "binary load must reach load_fn once");
+        assert_eq!(calls[0].0, asset_id);
+        assert_eq!(calls[0].1, binary, "load_fn received the raw AVAL bytes");
+    }
+
+    // The type name stored for the asset came from the binary envelope.
+    let store = world
+        .get_resource::<DataAssetStore>()
+        .expect("DataAssetStore created");
+    let entry = store.get(asset_id).expect("binary asset entry inserted");
+    assert_eq!(entry.type_name, "MobStatsData");
 }
