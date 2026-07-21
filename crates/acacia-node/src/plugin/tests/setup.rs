@@ -235,7 +235,7 @@ fn load_node_async_returns_operation() {
 
     let path = temp_node_path("async_returns_operation");
     let tree = minimal_node_file("Async Test");
-    write_node_file(&path, &tree).unwrap();
+    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
 
     let op = load_node_async(&mut app.world, path.to_str().unwrap());
     assert_eq!(op.state(), NodeLoadOpState::Loading);
@@ -254,7 +254,7 @@ fn node_load_operation_tick_advances_state() {
 
     let path = temp_node_path("async_tick_ready");
     let tree = minimal_node_file("Async Ready");
-    write_node_file(&path, &tree).unwrap();
+    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
 
     let op = load_node_async(&mut app.world, path.to_str().unwrap());
 

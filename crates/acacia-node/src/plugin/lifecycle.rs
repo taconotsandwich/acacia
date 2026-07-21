@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{try_decode_component_payload, NodeFile, COMPONENT_FIELDS_FIELD};
-use crate::load::{load_node, NodeLoadResult};
+use crate::load::{load_node_file, NodeLoadResult};
 use crate::operation::{NodeLoadOpState, NodeLoadOperation};
 use crate::plugin::registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry};
 use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
@@ -64,17 +64,16 @@ pub(super) fn loaded_node_system(world: &mut World) {
         let node_path = manager.operations[idx].node_path().to_string();
 
         let result = (|| -> Result<NodeLoadResult, NodeError> {
-            let toml_str = crate::load::read_node_file(std::path::Path::new(&node_path))?;
+            let bytes = std::fs::read(&node_path)?;
+            let node_file = crate::binary::read_binary(&bytes)?;
 
-            // Parse header to get node_id for duplicate check.
-            let node_id = crate::load::parse_node_file(&toml_str)?.header.id;
-
+            let node_id = node_file.header.id;
             if manager.is_loaded(node_id) {
                 return Err(NodeError::DuplicateNodeId(node_id));
             }
 
             with_removed_node_component_registry(world, |world, registry| {
-                load_node(world, registry, &toml_str)
+                load_node_file(world, registry, &node_file)
             })
         })();
 
@@ -245,8 +244,8 @@ fn collect_asset_refs_from_value(
 }
 
 fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHandle, NodeError> {
-    let toml_str = crate::load::read_node_file(std::path::Path::new(node_path))?;
-    let mut node_file = crate::load::parse_node_file(&toml_str)?;
+    let bytes = std::fs::read(node_path)?;
+    let mut node_file = crate::binary::read_binary(&bytes)?;
     crate::policy::apply_node_load_policy(world, &mut node_file);
     let asset_refs = {
         let registry = world.resource::<NodeComponentRegistry>();
