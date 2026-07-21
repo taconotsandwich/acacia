@@ -34,8 +34,8 @@ use super::{
     release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
         build_features_cargo_features, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, snapshot_host_runtime_artifact,
-        write_runtime_build_receipt,
+        runtime_cargo_features_for_build, runtime_graphics_cargo_features,
+        snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -78,6 +78,7 @@ pub(super) fn plugin_declares_rust_scripts(manifest: &toml::Value) -> bool {
 pub(super) fn compile_inline_host_runtime(
     ctx: &BuildContext,
     plugin: &InlineStaticPlugin,
+    shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();
     eprintln!(
@@ -88,6 +89,7 @@ pub(super) fn compile_inline_host_runtime(
     let host_dir = ctx.build_dir.join("runtime-host");
     // The inline route is client-only, so resolve the client feature set.
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, false, ctx.target);
+    features.extend(runtime_graphics_cargo_features(ctx));
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
@@ -119,6 +121,9 @@ pub(super) fn compile_inline_host_runtime(
         .arg("--target-dir")
         .arg(&host_target_dir);
     append_explicit_jobs(&mut command);
+    if let Some(shader_library) = shader_library {
+        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
+    }
     // Host client builds only: `configure_runtime_build_env` is a no-op for the
     // native host, but call it so any future host-side toolchain wiring is shared
     // with the ordinary runtime build.

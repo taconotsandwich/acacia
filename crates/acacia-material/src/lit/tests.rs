@@ -48,6 +48,7 @@ fn uniforms_from_params_helper() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn shader_preprocesses_successfully() {
     let source = LitMaterial::shader_source();
     assert!(source.contains("LitMaterialUniforms"));
@@ -58,6 +59,7 @@ fn shader_preprocesses_successfully() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn forward_plus_shader_variant_preprocesses_successfully() {
     let mut defines = BTreeSet::new();
     defines.insert("FORWARD_PLUS".to_string());
@@ -68,6 +70,7 @@ fn forward_plus_shader_variant_preprocesses_successfully() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn bindless_shader_variant_preprocesses_with_group6_bindings() {
     let mut defines = BTreeSet::new();
     defines.insert("GPU_DRIVEN_INSTANCING".to_string());
@@ -90,6 +93,7 @@ fn bindless_shader_variant_preprocesses_with_group6_bindings() {
 /// (shininess-parameterised) Blinn-Phong helpers against a malformed module
 /// before any GPU pipeline build.
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn lit_shader_variants_are_valid_wgsl() {
     acacia_shader::validate_variant_set(&crate::shader_registry::LIT_FORWARD)
         .unwrap_or_else(|e| panic!("{e}"));

@@ -347,8 +347,8 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
             artifact: ShaderArtifact {
                 backend: BackendId::WGPU,
                 format: ArtifactFormatId::WGPU_WGSL,
-                payload: SOURCE.as_bytes().to_vec(),
-                backend_abi: encode_wgpu_backend_abi(&abi).unwrap(),
+                payload: SOURCE.as_bytes().into(),
+                backend_abi: encode_wgpu_backend_abi(&abi).unwrap().into(),
             },
         }
     }
@@ -378,12 +378,12 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
         abi.overrides.clear();
         abi.immediate_data_size = 16;
         abi.immediate_stages = ShaderStages::VERTEX;
-        descriptor.artifact.payload = IMMEDIATE_SOURCE.as_bytes().to_vec();
-        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap();
+        descriptor.artifact.payload = IMMEDIATE_SOURCE.as_bytes().into();
+        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap().into();
         assert!(validate(&descriptor, IMMEDIATE_SOURCE).is_ok());
 
         abi.immediate_data_size = 32;
-        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap();
+        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap().into();
         assert!(validate(&descriptor, IMMEDIATE_SOURCE).is_err());
     }
 
@@ -394,7 +394,10 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
         assert!(validate(&descriptor, SOURCE).is_err());
 
         let mut descriptor = fixture_descriptor();
-        descriptor.artifact.payload = SOURCE.replace("emitted_vertex", "renamed").into_bytes();
+        descriptor.artifact.payload = SOURCE
+            .replace("emitted_vertex", "renamed")
+            .into_bytes()
+            .into();
         let source = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
         assert!(validate(&descriptor, source).is_err());
     }
@@ -404,14 +407,15 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
         let mut descriptor = fixture_descriptor();
         descriptor.artifact.payload = SOURCE
             .replace("emitted_scale", "renamed_scale")
-            .into_bytes();
+            .into_bytes()
+            .into();
         let source = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
         assert!(validate(&descriptor, source).is_err());
 
         let mut descriptor = fixture_descriptor();
         let mut abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi).unwrap();
         abi.entry_points[0].stage = ShaderStage::Fragment;
-        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap();
+        descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap().into();
         assert!(validate(&descriptor, SOURCE).is_err());
     }
 

@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::TextureHandle;
+#[cfg(test)]
+use acacia_gpu::{BufferUsages, TextureFormat};
+use acacia_gpu::{Color, TextureHandle};
 
 use crate::builder::PassBuilder;
 use crate::compile::CompiledGraph;
@@ -55,7 +57,7 @@ pub struct RenderGraph {
     pub(crate) viewport_width: u32,
     pub(crate) viewport_height: u32,
     pub(crate) sample_count: u32,
-    pub(crate) color_clear: Option<wgpu::Color>,
+    pub(crate) color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
     pub(crate) compiled_cache: Option<CompiledGraphCache>,
 }
@@ -78,7 +80,7 @@ impl RenderGraph {
             viewport_width,
             viewport_height,
             sample_count: 1,
-            color_clear: Some(wgpu::Color::BLACK),
+            color_clear: Some(Color::BLACK),
             clear_depth: true,
             compiled_cache: None,
         }
@@ -248,7 +250,7 @@ impl RenderGraph {
     }
 
     /// Update the clear color used for render pass color attachments.
-    pub fn set_clear_color(&mut self, color: wgpu::Color) {
+    pub fn set_clear_color(&mut self, color: Color) {
         self.color_clear = Some(color);
     }
 
@@ -258,7 +260,7 @@ impl RenderGraph {
     }
 
     /// Current color attachment clear color. `None` means load.
-    pub fn color_clear(&self) -> Option<wgpu::Color> {
+    pub fn color_clear(&self) -> Option<Color> {
         self.color_clear
     }
 
@@ -422,8 +424,8 @@ mod tests {
 
         let err = graph
             .try_add_compute_pass("bad", |builder| {
-                builder.try_write_buffer("data", wgpu::BufferUsages::STORAGE, 1024)?;
-                builder.try_write_buffer("data", wgpu::BufferUsages::STORAGE, 2048)
+                builder.try_write_buffer("data", BufferUsages::STORAGE, 1024)?;
+                builder.try_write_buffer("data", BufferUsages::STORAGE, 2048)
             })
             .expect_err("duplicate resource should fail setup");
 
@@ -462,7 +464,7 @@ mod tests {
     fn clear_resets_state() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("test", |builder| {
-            builder.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+            builder.write_color("color", TextureFormat::Rgba8Unorm);
         });
         graph.import_texture("swap", TextureHandle::PLACEHOLDER);
         graph.set_output("swap");
@@ -492,7 +494,7 @@ mod tests {
     #[test]
     fn set_clear_color_updates_color_load_policy() {
         let mut graph = RenderGraph::new(1920, 1080);
-        graph.set_clear_color(wgpu::Color {
+        graph.set_clear_color(Color {
             r: 0.2,
             g: 0.3,
             b: 0.4,
@@ -500,7 +502,7 @@ mod tests {
         });
         assert_eq!(
             graph.color_clear(),
-            Some(wgpu::Color {
+            Some(Color {
                 r: 0.2,
                 g: 0.3,
                 b: 0.4,
@@ -523,13 +525,13 @@ mod tests {
     fn two_pass_read_write_chain() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("gbuffer", |builder| {
-            builder.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-            builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+            builder.write_color("albedo", TextureFormat::Rgba8Unorm);
+            builder.write_depth("depth", TextureFormat::Depth32Float);
         });
         graph.add_pass("lighting", |builder| {
             builder.read("albedo");
             builder.read("depth");
-            builder.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            builder.write_color("hdr", TextureFormat::Rgba16Float);
         });
         assert_eq!(graph.pass_count(), 2);
         assert_eq!(graph.resource_count(), 3); // albedo, depth, hdr
@@ -562,18 +564,18 @@ mod tests {
         let _shadow_atlas = graph.import_texture("shadow_atlas", TextureHandle::PLACEHOLDER);
 
         graph.add_pass("shadow_csm_0", |builder| {
-            builder.write_depth("shadow_depth", wgpu::TextureFormat::Depth32Float);
+            builder.write_depth("shadow_depth", TextureFormat::Depth32Float);
         });
 
         graph.add_pass("gbuffer", |builder| {
-            builder.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-            builder.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-            builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+            builder.write_color("albedo", TextureFormat::Rgba8Unorm);
+            builder.write_color("normal", TextureFormat::Rgba16Float);
+            builder.write_depth("depth", TextureFormat::Depth32Float);
         });
 
         graph.add_compute_pass("light_cluster", |builder| {
             builder.read("depth");
-            builder.write_buffer("light_clusters", wgpu::BufferUsages::STORAGE, 65536);
+            builder.write_buffer("light_clusters", BufferUsages::STORAGE, 65536);
         });
 
         graph.add_pass("lighting", |builder| {
@@ -582,18 +584,18 @@ mod tests {
             builder.read("depth");
             builder.read("shadow_atlas");
             builder.read_buffer("light_clusters");
-            builder.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            builder.write_color("hdr", TextureFormat::Rgba16Float);
         });
 
         graph.add_pass("bloom_downsample", |builder| {
             builder.read("hdr");
-            builder.write_color_scaled("bloom_result", wgpu::TextureFormat::Rgba16Float, 0.5);
+            builder.write_color_scaled("bloom_result", TextureFormat::Rgba16Float, 0.5);
         });
 
         graph.add_pass("tonemap", |builder| {
             builder.read("hdr");
             builder.read("bloom_result");
-            builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+            builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
         });
 
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

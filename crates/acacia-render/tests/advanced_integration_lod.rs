@@ -71,7 +71,7 @@ fn make_world() -> World {
         TextureHandle::PLACEHOLDER,
         1920,
         VIEWPORT_HEIGHT as u32,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
     ));
     world
 }

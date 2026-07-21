@@ -11,7 +11,7 @@ use super::*;
 /// - [`UploadError::ByteCountMismatch`] when `bytes` does not match
 ///   `heightmap_resolution^2 * 4`.
 pub fn upload_tile_normal_map(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     bytes: &[u8],
@@ -33,19 +33,19 @@ pub fn upload_tile_normal_map(
             actual: bytes.len(),
         });
     }
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.terrain_normal,
             mip_level: 0,
-            origin: wgpu::Origin3d {
+            origin: acacia_gpu::api::Origin3d {
                 x: 0,
                 y: 0,
                 z: slot,
             },
-            aspect: wgpu::TextureAspect::All,
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(res * crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL as u32),
             rows_per_image: Some(res),
@@ -55,7 +55,7 @@ pub fn upload_tile_normal_map(
             height: res,
             depth_or_array_layers: 1,
         },
-    );
+    )?;
     Ok(())
 }
 

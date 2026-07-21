@@ -1,4 +1,5 @@
 use super::*;
+use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding the deferred lighting fullscreen pipeline.
 ///
@@ -7,29 +8,29 @@ use super::*;
 /// variant is built with a `lighting.wgsl` preprocessed under the
 /// matching combination of `HAS_SHADOWS` and `HAS_IBL` defines.
 pub struct DeferredLightingPipelineRes {
-    pub pipeline: wgpu::RenderPipeline,
+    pub pipeline: acacia_gpu::api::RenderPipeline,
     /// `None` when the device lacks `CUBE_ARRAY_TEXTURES` /
     /// `COMPARISON_SAMPLERS` (e.g. iOS Simulator); point-light shadows degrade
     /// to no-shadow lighting and this falls back to `pipeline`.
-    pub shadow_pipeline: Option<wgpu::RenderPipeline>,
+    pub shadow_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Pipeline used when IBL resources are bound but no shadow atlas is
     /// present. Pipeline layout reserves empty bind-group slots at 3, 4,
     /// and 5 so group 6 stays at index 6.
-    pub ibl_pipeline: wgpu::RenderPipeline,
+    pub ibl_pipeline: acacia_gpu::api::RenderPipeline,
     /// Pipeline used when both shadows and IBL are present. `None` under the
     /// same capability gate as `shadow_pipeline`; falls back to `ibl_pipeline`.
-    pub shadow_ibl_pipeline: Option<wgpu::RenderPipeline>,
-    pub gbuffer_bg_layout: wgpu::BindGroupLayout,
+    pub shadow_ibl_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub gbuffer_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// `None` when shadow lighting variants are unsupported (same gate as
     /// `shadow_pipeline`). The layout declares a Comparison sampler + CubeArray
     /// texture, which fail validation on capability-limited devices.
-    pub shadow_bg_layout: Option<wgpu::BindGroupLayout>,
-    pub ibl_bg_layout: wgpu::BindGroupLayout,
+    pub shadow_bg_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    pub ibl_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Empty bind-group layout used to fill optional slots 4 (SSAO) and
     /// 5 (volumetrics) in the IBL pipeline layouts. Stored on the
     /// resource so the corresponding `empty_bg` keeps the layout alive.
-    pub empty_bg_layout: wgpu::BindGroupLayout,
-    pub empty_bg: wgpu::BindGroup,
+    pub empty_bg_layout: acacia_gpu::api::BindGroupLayout,
+    pub empty_bg: acacia_gpu::api::BindGroup,
 }
 
 impl Resource for DeferredLightingPipelineRes {}
@@ -37,11 +38,12 @@ impl Resource for DeferredLightingPipelineRes {}
 impl DeferredLightingPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         camera_bg_layout_handle: BindGroupLayoutHandle,
         light_buffer_bg_layout_handle: BindGroupLayoutHandle,
         bind_groups: &BindGroupStore,
         target_settings: &RenderTargetSettings,
-    ) -> Self {
+    ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
         // The `HAS_SHADOWS` lighting variants sample a `texture_depth_cube_array`
         // with a comparison sampler. On devices that lack those downlevel
@@ -50,158 +52,164 @@ impl DeferredLightingPipelineRes {
         // skip building them entirely and render point lights without shadows.
         let shadows_supported = gpu.supports_cube_array_shadows();
         let gbuffer_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("gbuffer_textures"),
-                    entries: &[
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("gbuffer_textures"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 2,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        // binding 3: emissive gbuffer texture (alpha packs NDC depth)
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 3,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+                        count: None,
+                    },
+                    // binding 3: emissive gbuffer texture (alpha packs NDC depth)
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        // binding 4: gbuffer sampler
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 4,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                            count: None,
-                        },
-                    ],
-                });
+                        count: None,
+                    },
+                    // binding 4: gbuffer sampler
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                ],
+            })?;
 
-        let shader_source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
-        let shader_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("deferred_lighting_shader"),
-                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-            });
+        let shader_package = crate::shader_package::fixed(shaders, "pbr_deferred_lighting")?;
+        let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("deferred_lighting_shader"),
+            package: &shader_package,
+        })?;
 
         let mut ibl_defines = BTreeSet::new();
         ibl_defines.insert("HAS_IBL".to_string());
-        let ibl_shader_source = PbrMaterial::lighting_shader_source_with_defines(&ibl_defines);
-        let ibl_shader_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
+        let ibl_package =
+            crate::shader_package::variant(shaders, "pbr_deferred_lighting", ibl_defines)?;
+        let ibl_shader_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some("deferred_lighting_ibl_shader"),
-                source: wgpu::ShaderSource::Wgsl(ibl_shader_source.into()),
-            });
+                package: &ibl_package,
+            })?;
 
         let shadow_bg_layout = if shadows_supported {
             Some(
-                gpu.device()
-                    .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("shadow_data"),
-                        entries: &[
-                            // binding 0: 2D shadow atlas (locals + fallback cascades)
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Depth,
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
+                gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                    label: Some("shadow_data"),
+                    entries: &[
+                        // binding 0: 2D shadow atlas (locals + fallback cascades)
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Texture {
+                                sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                                multisampled: false,
                             },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Sampler(
-                                    wgpu::SamplerBindingType::Comparison,
-                                ),
-                                count: None,
+                            count: None,
+                        },
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Sampler(
+                                acacia_gpu::api::SamplerBindingType::Comparison,
+                            ),
+                            count: None,
+                        },
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Buffer {
+                                ty: acacia_gpu::api::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
                             },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 2,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Uniform,
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
+                            count: None,
+                        },
+                        // binding 3: directional cascade depth array (multiview
+                        // path). Bound to a 1-layer dummy on the fallback path so
+                        // the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_cascade_array` gates its use.
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Texture {
+                                sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                                view_dimension: acacia_gpu::api::TextureViewDimension::D2Array,
+                                multisampled: false,
                             },
-                            // binding 3: directional cascade depth array (multiview
-                            // path). Bound to a 1-layer dummy on the fallback path so
-                            // the single lit pipeline layout is always satisfied;
-                            // `ShadowUniforms.use_cascade_array` gates its use.
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 3,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Depth,
-                                    view_dimension: wgpu::TextureViewDimension::D2Array,
-                                    multisampled: false,
-                                },
-                                count: None,
+                            count: None,
+                        },
+                        // binding 4: point-light depth cube-array (multiview
+                        // path). Bound to a 6-layer 1x1 dummy on the fallback path
+                        // so the single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_point_cube_array` gates its use.
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Texture {
+                                sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                                view_dimension: acacia_gpu::api::TextureViewDimension::CubeArray,
+                                multisampled: false,
                             },
-                            // binding 4: point-light depth cube-array (multiview
-                            // path). Bound to a 6-layer 1x1 dummy on the fallback path
-                            // so the single lit pipeline layout is always satisfied;
-                            // `ShadowUniforms.use_point_cube_array` gates its use.
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 4,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Depth,
-                                    view_dimension: wgpu::TextureViewDimension::CubeArray,
-                                    multisampled: false,
-                                },
-                                count: None,
+                            count: None,
+                        },
+                        // binding 5: spot-light depth 2D-array (multiview path).
+                        // Bound to a 1-layer 1x1 dummy on the fallback path so the
+                        // single lit pipeline layout is always satisfied;
+                        // `ShadowUniforms.use_spot_array` gates its use.
+                        acacia_gpu::api::BindGroupLayoutEntry {
+                            binding: 5,
+                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                            ty: acacia_gpu::api::BindingType::Texture {
+                                sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                                view_dimension: acacia_gpu::api::TextureViewDimension::D2Array,
+                                multisampled: false,
                             },
-                            // binding 5: spot-light depth 2D-array (multiview path).
-                            // Bound to a 1-layer 1x1 dummy on the fallback path so the
-                            // single lit pipeline layout is always satisfied;
-                            // `ShadowUniforms.use_spot_array` gates its use.
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 5,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Depth,
-                                    view_dimension: wgpu::TextureViewDimension::D2Array,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                        ],
-                    }),
+                            count: None,
+                        },
+                    ],
+                })?,
             )
         } else {
             None
@@ -216,85 +224,95 @@ impl DeferredLightingPipelineRes {
         //   5: diffuse irradiance cube texture (filterable Float, Cube)
         //   6: irradiance sampler (filtering)
         let ibl_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("deferred_lighting_ibl"),
-                    entries: &[
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::Cube,
-                                multisampled: false,
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("deferred_lighting_ibl"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::Cube,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                            count: None,
-                        },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 2,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 3,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                            count: None,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 4,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Buffer {
-                                ty: wgpu::BufferBindingType::Uniform,
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::Cube,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 5,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::Cube,
-                                multisampled: false,
-                            },
-                            count: None,
-                        },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 6,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                            count: None,
-                        },
-                    ],
-                });
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                ],
+            })?;
 
         // Empty bind-group layout to fill optional slots 3/4/5 in the IBL
         // pipelines when they're not in use. Required because pipeline
         // layouts are positional: group 6 must sit at index 6.
         let empty_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("deferred_lighting_empty"),
-                    entries: &[],
-                });
-        let empty_bg = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("deferred_lighting_empty"),
+                entries: &[],
+            })?;
+        let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("deferred_lighting_empty_bg"),
             layout: &empty_bg_layout,
             entries: &[],
-        });
+        })?;
 
         let camera_layout = bind_groups.get_layout(camera_bg_layout_handle).unwrap();
         let light_buffer_layout = bind_groups
@@ -302,34 +320,32 @@ impl DeferredLightingPipelineRes {
             .unwrap();
 
         let pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("deferred_lighting_pipeline"),
-                    bind_group_layouts: &[
-                        Some(&gbuffer_bg_layout),
-                        Some(camera_layout),
-                        Some(light_buffer_layout),
-                    ],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("deferred_lighting_pipeline"),
+                bind_group_layouts: &[
+                    Some(&gbuffer_bg_layout),
+                    Some(camera_layout),
+                    Some(light_buffer_layout),
+                ],
+                immediate_size: 0,
+            })?;
 
         // No-shadow + IBL pipeline: empty layouts at groups 3, 4, 5 so the
         // IBL bind group lands at group 6 where the WGSL expects it.
         let ibl_pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("deferred_lighting_ibl_pipeline"),
-                    bind_group_layouts: &[
-                        Some(&gbuffer_bg_layout),
-                        Some(camera_layout),
-                        Some(light_buffer_layout),
-                        Some(&empty_bg_layout),
-                        Some(&empty_bg_layout),
-                        Some(&empty_bg_layout),
-                        Some(&ibl_bg_layout),
-                    ],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("deferred_lighting_ibl_pipeline"),
+                bind_group_layouts: &[
+                    Some(&gbuffer_bg_layout),
+                    Some(camera_layout),
+                    Some(light_buffer_layout),
+                    Some(&empty_bg_layout),
+                    Some(&empty_bg_layout),
+                    Some(&empty_bg_layout),
+                    Some(&ibl_bg_layout),
+                ],
+                immediate_size: 0,
+            })?;
 
         let pipeline = Self::create_pipeline(
             gpu,
@@ -337,96 +353,96 @@ impl DeferredLightingPipelineRes {
             &pipeline_layout,
             &shader_module,
             hdr_format,
-        );
+        )?;
         let ibl_pipeline = Self::create_pipeline(
             gpu,
             "deferred_lighting_ibl",
             &ibl_pipeline_layout,
             &ibl_shader_module,
             hdr_format,
-        );
+        )?;
 
         // The two `HAS_SHADOWS` variants (shadow + shadow_ibl) are only built
         // when the device supports cube-array shadow sampling. Their shader
         // modules, pipeline layouts (which bind `shadow_bg_layout` at group 3),
         // and pipelines all live here so capability-limited devices skip them
         // and `shadow_pipeline` / `shadow_ibl_pipeline` stay `None`.
-        let (shadow_pipeline, shadow_ibl_pipeline) =
-            if let Some(shadow_bg_layout) = shadow_bg_layout.as_ref() {
-                let mut shadow_defines = BTreeSet::new();
-                shadow_defines.insert("HAS_SHADOWS".to_string());
-                let shadow_shader_source =
-                    PbrMaterial::lighting_shader_source_with_defines(&shadow_defines);
-                let shadow_shader_module =
-                    gpu.device()
-                        .create_shader_module(wgpu::ShaderModuleDescriptor {
-                            label: Some("deferred_lighting_shadow_shader"),
-                            source: wgpu::ShaderSource::Wgsl(shadow_shader_source.into()),
-                        });
+        let (shadow_pipeline, shadow_ibl_pipeline) = if let Some(shadow_bg_layout) =
+            shadow_bg_layout.as_ref()
+        {
+            let mut shadow_defines = BTreeSet::new();
+            shadow_defines.insert("HAS_SHADOWS".to_string());
+            let shadow_package =
+                crate::shader_package::variant(shaders, "pbr_deferred_lighting", shadow_defines)?;
+            let shadow_shader_module =
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("deferred_lighting_shadow_shader"),
+                    package: &shadow_package,
+                })?;
 
-                let mut shadow_ibl_defines = BTreeSet::new();
-                shadow_ibl_defines.insert("HAS_SHADOWS".to_string());
-                shadow_ibl_defines.insert("HAS_IBL".to_string());
-                let shadow_ibl_shader_source =
-                    PbrMaterial::lighting_shader_source_with_defines(&shadow_ibl_defines);
-                let shadow_ibl_shader_module =
-                    gpu.device()
-                        .create_shader_module(wgpu::ShaderModuleDescriptor {
-                            label: Some("deferred_lighting_shadow_ibl_shader"),
-                            source: wgpu::ShaderSource::Wgsl(shadow_ibl_shader_source.into()),
-                        });
+            let mut shadow_ibl_defines = BTreeSet::new();
+            shadow_ibl_defines.insert("HAS_SHADOWS".to_string());
+            shadow_ibl_defines.insert("HAS_IBL".to_string());
+            let shadow_ibl_package = crate::shader_package::variant(
+                shaders,
+                "pbr_deferred_lighting",
+                shadow_ibl_defines,
+            )?;
+            let shadow_ibl_shader_module =
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("deferred_lighting_shadow_ibl_shader"),
+                    package: &shadow_ibl_package,
+                })?;
 
-                let shadow_pipeline_layout =
-                    gpu.device()
-                        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                            label: Some("deferred_lighting_shadow_pipeline"),
-                            bind_group_layouts: &[
-                                Some(&gbuffer_bg_layout),
-                                Some(camera_layout),
-                                Some(light_buffer_layout),
-                                Some(shadow_bg_layout),
-                            ],
-                            immediate_size: 0,
-                        });
+            let shadow_pipeline_layout =
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_shadow_pipeline"),
+                    bind_group_layouts: &[
+                        Some(&gbuffer_bg_layout),
+                        Some(camera_layout),
+                        Some(light_buffer_layout),
+                        Some(shadow_bg_layout),
+                    ],
+                    immediate_size: 0,
+                })?;
 
-                // Shadows + IBL pipeline: shadow layout at group 3, then empty
-                // at 4 and 5, then IBL at 6.
-                let shadow_ibl_pipeline_layout =
-                    gpu.device()
-                        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                            label: Some("deferred_lighting_shadow_ibl_pipeline"),
-                            bind_group_layouts: &[
-                                Some(&gbuffer_bg_layout),
-                                Some(camera_layout),
-                                Some(light_buffer_layout),
-                                Some(shadow_bg_layout),
-                                Some(&empty_bg_layout),
-                                Some(&empty_bg_layout),
-                                Some(&ibl_bg_layout),
-                            ],
-                            immediate_size: 0,
-                        });
+            // Shadows + IBL pipeline: shadow layout at group 3, then empty
+            // at 4 and 5, then IBL at 6.
+            let shadow_ibl_pipeline_layout =
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("deferred_lighting_shadow_ibl_pipeline"),
+                    bind_group_layouts: &[
+                        Some(&gbuffer_bg_layout),
+                        Some(camera_layout),
+                        Some(light_buffer_layout),
+                        Some(shadow_bg_layout),
+                        Some(&empty_bg_layout),
+                        Some(&empty_bg_layout),
+                        Some(&ibl_bg_layout),
+                    ],
+                    immediate_size: 0,
+                })?;
 
-                let shadow_pipeline = Self::create_pipeline(
-                    gpu,
-                    "deferred_lighting_shadow",
-                    &shadow_pipeline_layout,
-                    &shadow_shader_module,
-                    hdr_format,
-                );
-                let shadow_ibl_pipeline = Self::create_pipeline(
-                    gpu,
-                    "deferred_lighting_shadow_ibl",
-                    &shadow_ibl_pipeline_layout,
-                    &shadow_ibl_shader_module,
-                    hdr_format,
-                );
-                (Some(shadow_pipeline), Some(shadow_ibl_pipeline))
-            } else {
-                (None, None)
-            };
+            let shadow_pipeline = Self::create_pipeline(
+                gpu,
+                "deferred_lighting_shadow",
+                &shadow_pipeline_layout,
+                &shadow_shader_module,
+                hdr_format,
+            )?;
+            let shadow_ibl_pipeline = Self::create_pipeline(
+                gpu,
+                "deferred_lighting_shadow_ibl",
+                &shadow_ibl_pipeline_layout,
+                &shadow_ibl_shader_module,
+                hdr_format,
+            )?;
+            (Some(shadow_pipeline), Some(shadow_ibl_pipeline))
+        } else {
+            (None, None)
+        };
 
-        Self {
+        Ok(Self {
             pipeline,
             shadow_pipeline,
             ibl_pipeline,
@@ -436,45 +452,44 @@ impl DeferredLightingPipelineRes {
             ibl_bg_layout,
             empty_bg_layout,
             empty_bg,
-        }
+        })
     }
 
     fn create_pipeline(
         gpu: &GpuDevice,
         label: &'static str,
-        layout: &wgpu::PipelineLayout,
-        shader_module: &wgpu::ShaderModule,
-        hdr_format: wgpu::TextureFormat,
-    ) -> wgpu::RenderPipeline {
-        gpu.device()
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(layout),
-                vertex: wgpu::VertexState {
-                    module: shader_module,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: shader_module,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: hdr_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    ..Default::default()
-                },
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            })
+        layout: &acacia_gpu::api::PipelineLayout,
+        shader_module: &acacia_gpu::api::ShaderModule,
+        hdr_format: acacia_gpu::api::TextureFormat,
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex: acacia_gpu::api::VertexState {
+                module: shader_module,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(acacia_gpu::api::FragmentState {
+                module: shader_module,
+                entry_point: Some("fs_main"),
+                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    format: hdr_format,
+                    blend: None,
+                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: acacia_gpu::api::PrimitiveState {
+                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: acacia_gpu::api::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
     }
 }
 

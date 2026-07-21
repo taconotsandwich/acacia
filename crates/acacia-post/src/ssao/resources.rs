@@ -1,3 +1,31 @@
+struct SsaoShaderPackages {
+    main_f16: Option<ShaderArtifactPackage>,
+    main_f32: Option<ShaderArtifactPackage>,
+    blur: Option<ShaderArtifactPackage>,
+    temporal: Option<ShaderArtifactPackage>,
+    history_copy: Option<ShaderArtifactPackage>,
+}
+
+impl SsaoShaderPackages {
+    fn from_world(world: &World) -> Self {
+        Self {
+            main_f16: crate::shader_package::fixed(world, "ssao_f16"),
+            main_f32: crate::shader_package::fixed(world, "ssao_f32"),
+            blur: crate::shader_package::fixed(world, "ssao_blur"),
+            temporal: crate::shader_package::fixed(world, "ssao_temporal"),
+            history_copy: crate::shader_package::fixed(world, "ssao_history_copy"),
+        }
+    }
+
+    fn main(&self, supports_f16: bool) -> Option<&ShaderArtifactPackage> {
+        if supports_f16 {
+            self.main_f16.as_ref()
+        } else {
+            self.main_f32.as_ref()
+        }
+    }
+}
+
 /// Build-once GPU pipelines for the SSAO and SSAO-blur compute passes.
 ///
 /// Both pipelines (and their shader modules + bind group layouts) are created on
@@ -5,143 +33,142 @@
 /// bind groups are rebuilt each frame. The SSAO kernel selects its `f16`/`f32`
 /// variant from the device, so the bundle is keyed on that variant.
 struct SsaoPipelines {
-    main_layout: wgpu::BindGroupLayout,
-    main_pipeline: wgpu::ComputePipeline,
-    blur_layout: wgpu::BindGroupLayout,
-    blur_pipeline: wgpu::ComputePipeline,
+    main_layout: BindGroupLayout,
+    main_pipeline: ComputePipeline,
+    blur_layout: BindGroupLayout,
+    blur_pipeline: ComputePipeline,
 }
 
 impl SsaoPipelines {
-    fn build(device: &wgpu::Device, supports_f16: bool) -> Self {
-        let main_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    fn build(
+        gpu: &GpuDevice,
+        main_package: &ShaderArtifactPackage,
+        blur_package: &ShaderArtifactPackage,
+    ) -> Result<Self, GpuError> {
+        let main_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("ssao_bgl"),
             entries: &[
                 // binding 0: depth texture
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Float { filterable: false },
+                        view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
                 // binding 1: normal texture
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Float { filterable: false },
+                        view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
                 // binding 2: output AO storage texture
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture {
-                        access: wgpu::StorageTextureAccess::WriteOnly,
-                        format: wgpu::TextureFormat::R32Float,
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::StorageTexture {
+                        access: StorageTextureAccess::WriteOnly,
+                        format: acacia_gpu::TextureFormat::R32Float,
+                        view_dimension: TextureViewDimension::D2,
                     },
                     count: None,
                 },
                 // binding 3: uniform params
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 3,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
                     count: None,
                 },
             ],
-        });
+        })?;
 
-        let main_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let main_pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("ssao_layout"),
             bind_group_layouts: &[Some(&main_layout)],
             immediate_size: 0,
-        });
+        })?;
 
-        let main_source = crate::precision::with_precision_prelude(
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao.wgsl")),
-            supports_f16,
-        );
-        let main_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let main_module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("ssao_shader"),
-            source: wgpu::ShaderSource::Wgsl(main_source.into()),
-        });
+            package: main_package,
+        })?;
 
-        let main_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let main_pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
             label: Some("ssao_pipeline"),
             layout: Some(&main_pipeline_layout),
             module: &main_module,
             entry_point: Some("cs_main"),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             cache: None,
-        });
+        })?;
 
-        let blur_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let blur_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("ssao_blur_bgl"),
             entries: &[
                 // binding 0: input AO texture
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::Texture {
+                        sample_type: TextureSampleType::Float { filterable: false },
+                        view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
                 // binding 1: output blurred AO storage texture
-                wgpu::BindGroupLayoutEntry {
+                BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture {
-                        access: wgpu::StorageTextureAccess::WriteOnly,
-                        format: wgpu::TextureFormat::R32Float,
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    visibility: ShaderStages::COMPUTE,
+                    ty: BindingType::StorageTexture {
+                        access: StorageTextureAccess::WriteOnly,
+                        format: acacia_gpu::TextureFormat::R32Float,
+                        view_dimension: TextureViewDimension::D2,
                     },
                     count: None,
                 },
             ],
-        });
+        })?;
 
-        let blur_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let blur_pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("ssao_blur_layout"),
             bind_group_layouts: &[Some(&blur_layout)],
             immediate_size: 0,
-        });
+        })?;
 
-        let blur_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
-        let blur_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let blur_module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("ssao_blur_shader"),
-            source: wgpu::ShaderSource::Wgsl(blur_source.into()),
-        });
+            package: blur_package,
+        })?;
 
-        let blur_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let blur_pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
             label: Some("ssao_blur_pipeline"),
             layout: Some(&blur_pipeline_layout),
             module: &blur_module,
             entry_point: Some("cs_main"),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             cache: None,
-        });
+        })?;
 
-        Self {
+        Ok(Self {
             main_layout,
             main_pipeline,
             blur_layout,
             blur_pipeline,
-        }
+        })
     }
 }
 
@@ -203,13 +230,13 @@ fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
 
 /// A non-filtering `Float` `texture_2d` bind-group-layout entry at `binding`,
 /// for the four sampled inputs of the temporal-resolve pass.
-fn sampled_tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn sampled_tex_entry(binding: u32) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-            view_dimension: wgpu::TextureViewDimension::D2,
+        visibility: ShaderStages::COMPUTE,
+        ty: BindingType::Texture {
+            sample_type: TextureSampleType::Float { filterable: false },
+            view_dimension: TextureViewDimension::D2,
             multisampled: false,
         },
         count: None,
@@ -225,70 +252,68 @@ fn sampled_tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 /// persistent destination, so folding it into the existing `ssao` / `ssao_blur`
 /// passes never perturbs `ao` or `ao_blurred`. Reuses `ssao_history_copy.wgsl`.
 fn run_r32_copy(
-    device: &wgpu::Device,
-    pass: &mut wgpu::ComputePass<'_>,
-    src: &wgpu::TextureView,
-    dst: &wgpu::TextureView,
+    gpu: &GpuDevice,
+    pass: &mut ComputePass<'_>,
+    src: &TextureView,
+    dst: &TextureView,
     width: u32,
     height: u32,
-) {
-    let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    shader_package: &ShaderArtifactPackage,
+) -> Result<(), GpuError> {
+    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("ssao_history_copy_bgl"),
         entries: &[
             sampled_tex_entry(0),
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::StorageTexture {
-                    access: wgpu::StorageTextureAccess::WriteOnly,
-                    format: wgpu::TextureFormat::R32Float,
-                    view_dimension: wgpu::TextureViewDimension::D2,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::StorageTexture {
+                    access: StorageTextureAccess::WriteOnly,
+                    format: acacia_gpu::TextureFormat::R32Float,
+                    view_dimension: TextureViewDimension::D2,
                 },
                 count: None,
             },
         ],
-    });
+    })?;
 
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+    let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
         label: Some("ssao_history_copy_bg"),
         layout: &bind_group_layout,
         entries: &[
-            wgpu::BindGroupEntry {
+            BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(src),
+                resource: BindingResource::TextureView(src),
             },
-            wgpu::BindGroupEntry {
+            BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::TextureView(dst),
+                resource: BindingResource::TextureView(dst),
             },
         ],
-    });
+    })?;
 
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("ssao_history_copy_layout"),
         bind_group_layouts: &[Some(&bind_group_layout)],
         immediate_size: 0,
-    });
+    })?;
 
-    let shader_source = include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/post/ssao_history_copy.wgsl"
-    ));
-    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("ssao_history_copy_shader"),
-        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-    });
+        package: shader_package,
+    })?;
 
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
         label: Some("ssao_history_copy_pipeline"),
         layout: Some(&pipeline_layout),
         module: &shader_module,
         entry_point: Some("cs_main"),
-        compilation_options: Default::default(),
+        compilation_options: PipelineCompilationOptions::default(),
         cache: None,
-    });
+    })?;
 
     pass.set_pipeline(&pipeline);
     pass.set_bind_group(0, &bind_group, &[]);
     pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+    Ok(())
 }

@@ -3,9 +3,15 @@
 //! occlusion culling, screen-space reflections, and contact shadows.
 
 use acacia_ecs::World;
+use acacia_gpu::api::{
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    BufferBindingType, BufferInitDescriptor, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureSampleType, TextureViewDimension,
+};
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use wgpu::util::DeviceExt;
 
 /// Configuration for the HiZ pyramid builder.
 #[derive(Debug, Clone)]
@@ -126,16 +132,17 @@ impl RenderFeature for HiZBuildFeature {
         vec![PipelineSlot::Buffer("hiz_pyramid".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let max_levels = self.config.max_mip_levels;
         let levels = mip_level_count(vp_width, vp_height, max_levels);
         let buf_size = pyramid_buffer_size(vp_width, vp_height, levels);
+        let shader_package = crate::shader_package::fixed(world, "hiz_build");
 
         graph.add_compute_pass("hiz_build", |b| {
             b.read("depth_linear");
-            b.write_buffer("hiz_pyramid", wgpu::BufferUsages::STORAGE, buf_size);
+            b.write_buffer("hiz_pyramid", acacia_gpu::BufferUsages::STORAGE, buf_size);
             b.set_compute_execute(move |ctx, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("hiz_build: depth_linear resource not found");
@@ -164,8 +171,16 @@ impl RenderFeature for HiZBuildFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-                let (layout, mip0_pipeline, down_pipeline) = build_hiz_pipelines(device);
+                let device = res.gpu;
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("hiz_build: baked shader package missing");
+                    return;
+                };
+                let Ok((layout, mip0_pipeline, down_pipeline)) =
+                    build_hiz_pipelines(device, shader_package)
+                else {
+                    return;
+                };
 
                 // One bind group per mip keeps each dispatch pinned to its own
                 // params uniform; wgpu retains them for the pass duration.
@@ -188,34 +203,39 @@ impl RenderFeature for HiZBuildFeature {
                         dst_dims: [dst_w, dst_h],
                         _pad: [0; 2],
                     };
-                    let params_buffer =
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("hiz_build_params"),
-                            contents: bytemuck::bytes_of(&params),
-                            usage: wgpu::BufferUsages::UNIFORM,
-                        });
-                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("hiz_build_bg"),
-                        layout: &layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: params_buffer.as_entire_binding(),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: pyramid_buffer.as_entire_binding(),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: wgpu::BindingResource::TextureView(depth_view),
-                            },
-                        ],
-                    });
+                    let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
+                        label: Some("hiz_build_params"),
+                        contents: bytemuck::bytes_of(&params),
+                        usage: acacia_gpu::BufferUsages::UNIFORM,
+                    }) else {
+                        return;
+                    };
+                    let Ok(bind_group) =
+                        device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("hiz_build_bg"),
+                            layout: &layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: params_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: pyramid_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 2,
+                                    resource: BindingResource::TextureView(depth_view),
+                                },
+                            ],
+                        })
+                    else {
+                        return;
+                    };
                     bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
                 }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
                     if level == 0 {
                         pass.set_pipeline(&mip0_pipeline);
@@ -238,79 +258,75 @@ impl RenderFeature for HiZBuildFeature {
 /// Create the shared bind group layout and the two compute pipelines (mip-0
 /// seed from the depth texture, and 2x2 min downsample) for the HiZ build.
 fn build_hiz_pipelines(
-    device: &wgpu::Device,
-) -> (
-    wgpu::BindGroupLayout,
-    wgpu::ComputePipeline,
-    wgpu::ComputePipeline,
-) {
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    gpu: &GpuDevice,
+    shader_package: &ShaderArtifactPackage,
+) -> Result<(BindGroupLayout, ComputePipeline, ComputePipeline), GpuError> {
+    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("hiz_build_bgl"),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
             },
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: false },
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: false },
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
             },
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 2,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: false },
+                    view_dimension: TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
             },
         ],
-    });
+    })?;
 
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("hiz_build_layout"),
         bind_group_layouts: &[Some(&layout)],
         immediate_size: 0,
-    });
+    })?;
 
-    let shader_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
-    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("hiz_build_shader"),
-        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-    });
+        package: shader_package,
+    })?;
 
-    let mip0_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let mip0_pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
         label: Some("hiz_build_mip0"),
         layout: Some(&pipeline_layout),
         module: &shader_module,
         entry_point: Some("cs_mip0"),
-        compilation_options: Default::default(),
+        compilation_options: PipelineCompilationOptions::default(),
         cache: None,
-    });
+    })?;
 
-    let down_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let down_pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
         label: Some("hiz_build_down"),
         layout: Some(&pipeline_layout),
         module: &shader_module,
         entry_point: Some("cs_down"),
-        compilation_options: Default::default(),
+        compilation_options: PipelineCompilationOptions::default(),
         cache: None,
-    });
+    })?;
 
-    (layout, mip0_pipeline, down_pipeline)
+    Ok((layout, mip0_pipeline, down_pipeline))
 }
 
 #[cfg(test)]
@@ -387,7 +403,7 @@ mod tests {
 
         // Provide depth_linear that hiz_build reads
         graph.add_compute_pass("depth_copy", |b| {
-            b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+            b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
         });
 
         HiZBuildFeature::new().build(&mut graph, &world);
@@ -402,7 +418,7 @@ mod tests {
 
         // Provide emissive -> depth_copy -> depth_linear -> hiz_build
         graph.add_pass("gbuffer", |b| {
-            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
         });
 
         super::super::DepthCopyFeature.build(&mut graph, &world);
@@ -411,7 +427,7 @@ mod tests {
         // Consumer that reads hiz_pyramid to keep it alive
         graph.add_pass("occlusion_cull", |b| {
             b.read_buffer("hiz_pyramid");
-            b.write_color("cull_result", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("cull_result", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
 
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -437,7 +453,7 @@ mod tests {
         let world = World::new();
 
         graph.add_pass("gbuffer", |b| {
-            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
         });
 
         super::super::DepthCopyFeature.build(&mut graph, &world);
@@ -447,7 +463,7 @@ mod tests {
         graph.add_pass("consumer", |b| {
             b.read_buffer("hiz_pyramid");
             b.read("depth_linear");
-            b.write_color("out", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("out", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
 
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

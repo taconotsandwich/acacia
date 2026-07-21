@@ -23,6 +23,7 @@ use acacia_image::Image;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
+use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::image_wgpu_format;
@@ -145,10 +146,16 @@ pub fn load_skybox_cubemap(world: &mut World) {
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<CameraUniformBuffer>().is_none()
+        || world.get_resource::<ShaderVariantCache>().is_none()
     {
         return;
     }
 
+    let shaders = world
+        .get_resource::<ShaderVariantCache>()
+        .expect("shader cache presence checked")
+        .library()
+        .clone();
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
 
@@ -184,19 +191,33 @@ pub fn load_skybox_cubemap(world: &mut World) {
         let cube_view = textures
             .texture(cubemap)
             .expect("cubemap texture just created")
-            .create_view(&wgpu::TextureViewDescriptor {
+            .create_view(&acacia_gpu::api::TextureViewDescriptor {
                 label: Some("skybox_cube_view"),
-                dimension: Some(wgpu::TextureViewDimension::Cube),
+                dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
                 array_layer_count: Some(6),
                 ..Default::default()
             });
         SkyboxPipelineRes::new(
             &gpu,
+            &shaders,
             camera_layout,
             &cube_view,
             config.intensity,
             &target_settings,
         )
+    };
+    let pipeline_res = match pipeline_res {
+        Ok(pipeline) => pipeline,
+        Err(error) => {
+            let _ = textures.destroy(cubemap);
+            world.insert_resource(textures);
+            world.insert_resource(gpu);
+            tracing::warn!("skybox pipeline creation failed: {error}");
+            let state = state_mut(world);
+            state.pending = None;
+            state.applied_for = Some(config);
+            return;
+        }
     };
 
     // Replace any previous cubemap after the new one is fully built.
@@ -295,7 +316,12 @@ fn build_cubemap_texture(
 ) -> Option<TextureHandle> {
     let first = faces[0];
     let format = image_wgpu_format(first.format);
-    if !gpu.features().contains(format.required_features()) {
+    let required_usages =
+        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    if !gpu
+        .texture_format_capabilities(format)
+        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
+    {
         return None;
     }
 
@@ -304,16 +330,16 @@ fn build_cubemap_texture(
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: &label,
-            size: wgpu::Extent3d {
+            size: acacia_gpu::api::Extent3d {
                 width: first.width,
                 height: first.height,
                 depth_or_array_layers: 6,
             },
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: required_usages,
             mip_level_count: first.mip_count(),
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::api::TextureDimension::D2,
         },
     );
 
@@ -325,30 +351,31 @@ fn build_cubemap_texture(
             // block-aligned extent or wgpu rejects the copy; `physical_extent`
             // is a no-op for uncompressed formats.
             let (copy_width, copy_height) = face.format.physical_extent(mip.width, mip.height);
-            let extent = wgpu::Extent3d {
+            let extent = acacia_gpu::api::Extent3d {
                 width: copy_width,
                 height: copy_height,
                 depth_or_array_layers: 1,
             };
-            gpu.queue().write_texture(
-                wgpu::TexelCopyTextureInfo {
+            gpu.write_texture(
+                acacia_gpu::api::TexelCopyTextureInfo {
                     texture,
                     mip_level: level,
-                    origin: wgpu::Origin3d {
+                    origin: acacia_gpu::api::Origin3d {
                         x: 0,
                         y: 0,
                         z: face_index as u32,
                     },
-                    aspect: wgpu::TextureAspect::All,
+                    aspect: acacia_gpu::api::TextureAspect::All,
                 },
                 mip.data,
-                wgpu::TexelCopyBufferLayout {
+                acacia_gpu::api::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(face.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(face.format.rows_per_image(mip.height)),
                 },
                 extent,
-            );
+            )
+            .ok()?;
         }
     }
 

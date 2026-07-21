@@ -1,64 +1,51 @@
-/// Preprocess a kernel for `defines` and compile a `wgpu::ShaderModule`.
-///
-/// The preprocessor resolves the `#import "vfx/particle_common.wgsl"` line from
-/// an in-memory provider and strips inactive `#ifdef` blocks. COMPILE-VERIFIED
-/// ONLY (module creation needs a device); preprocessing itself is exercised by
-/// the naga parse tests.
+/// Resolve a baked kernel package for `defines` and create its backend module.
+/// Composition, validation, and backend compilation have already happened in
+/// the build-time shader AOT step.
 fn compile_kernel(
-    device: &wgpu::Device,
-    path: &str,
-    src: &str,
-    defines: &[&str],
-) -> wgpu::ShaderModule {
-    let mut provider = acacia_shader::InMemorySourceProvider::new();
-    provider.insert(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC);
-    let define_set: std::collections::BTreeSet<String> =
-        defines.iter().map(|s| s.to_string()).collect();
-    let wgsl = match acacia_shader::preprocess(path, src, &define_set, &provider) {
-        Ok(out) => out.wgsl,
-        Err(err) => {
-            // Should never happen for the embedded shaders (covered by the naga
-            // parse tests); fall back to the raw source so the device surfaces a
-            // precise error rather than panicking here.
-            tracing::error!("vfx gpu shader preprocess failed for {path}: {err}");
-            src.to_string()
-        }
-    };
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(path),
-        source: wgpu::ShaderSource::Wgsl(wgsl.into()),
-    })
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    package_name: &str,
+    defines: BTreeSet<String>,
+    label: &str,
+) -> Result<acacia_gpu::api::ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new(package_name, defines))?
+        .clone();
+    Ok(gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some(label),
+        package: &package,
+    })?)
 }
 
 fn create_compute_pipeline(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &str,
-    layout: &wgpu::BindGroupLayout,
-    module: &wgpu::ShaderModule,
+    layout: &acacia_gpu::api::BindGroupLayout,
+    module: &acacia_gpu::api::ShaderModule,
     entry_point: &str,
-) -> wgpu::ComputePipeline {
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+) -> Result<acacia_gpu::api::ComputePipeline, GpuError> {
+    let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[Some(layout)],
         immediate_size: 0,
-    });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    })?;
+    gpu.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&pipeline_layout),
         module,
         entry_point: Some(entry_point),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         cache: None,
     })
 }
 
 /// Storage-buffer bind group layout entry helper.
-fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn storage_entry(binding: u32, read_only: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only },
+        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
+        ty: acacia_gpu::api::BindingType::Buffer {
+            ty: acacia_gpu::api::BufferBindingType::Storage { read_only },
             has_dynamic_offset: false,
             min_binding_size: None,
         },
@@ -66,12 +53,12 @@ fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn uniform_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
+        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
+        ty: acacia_gpu::api::BindingType::Buffer {
+            ty: acacia_gpu::api::BufferBindingType::Uniform,
             has_dynamic_offset: false,
             min_binding_size: None,
         },
@@ -79,13 +66,13 @@ fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-fn spawn_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+fn spawn_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     // Three storage buffers (particles, dead_indices, mesh_triangles) + the
     // uniform — within the downlevel maxStorageBuffersPerShaderStage = 4 cap. The
     // mesh-triangle buffer is ALWAYS bound (a 1-element dummy for non-MeshSurface
     // emitters) so the layout is uniform across every shape; the kernel only reads
     // it when `params.mesh_triangle_count > 0`.
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("acacia.particles.gpu.spawn_bgl"),
         entries: &[
             uniform_entry(0),        // params
@@ -96,13 +83,13 @@ fn spawn_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-fn sim_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+fn sim_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     // The over-lifetime LUTs (binding 2) are a UNIFORM, so they do NOT count
     // against the downlevel maxStorageBuffersPerShaderStage = 4 cap (only
     // `particles` at binding 1 is storage here). Always present so the layout is
     // uniform across sim variants; a zeroed dummy LUT is bound for emitters with
     // no over-lifetime modifier (the kernel never samples it then).
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("acacia.particles.gpu.sim_bgl"),
         entries: &[
             uniform_entry(0),        // params
@@ -112,11 +99,11 @@ fn sim_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-fn compact_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+fn compact_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     // Four storage buffers (particles, alive_indices, dead_indices,
     // indirect_args) — within the downlevel maxStorageBuffersPerShaderStage = 4
     // limit. The alive count is folded into indirect_args.instance_count.
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("acacia.particles.gpu.compact_bgl"),
         entries: &[
             uniform_entry(0),        // params
@@ -187,11 +174,23 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         return;
     }
     if world.get_resource::<VfxGpuPipelines>().is_none() {
-        let pipelines = {
-            let gpu = world.get_resource::<GpuDevice>().unwrap();
-            VfxGpuPipelines::new(gpu)
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .expect("checked above")
+            .clone();
+        let Some(shaders) = world
+            .get_resource::<ShaderVariantCache>()
+            .map(|cache| Arc::clone(cache.library()))
+        else {
+            return;
         };
-        world.insert_resource(pipelines);
+        match VfxGpuPipelines::new(&gpu, shaders) {
+            Ok(pipelines) => world.insert_resource(pipelines),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize VFX GPU pipelines");
+                return;
+            }
+        }
     }
     if world.get_resource::<GpuParticleState>().is_none() {
         world.insert_resource(GpuParticleState::default());
@@ -270,19 +269,29 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     {
         let gpu = world
             .get_resource::<GpuDevice>()
-            .expect("GpuDevice confirmed present above");
-        let device = gpu.device();
-        let queue = gpu.queue();
+            .expect("GpuDevice confirmed present above")
+            .clone();
         for (i, p) in pending.iter().enumerate() {
-            if !state.has_emitter(p.entity)
-                && state
-                    .admit_emitter(device, queue, p.entity, p.requested_max)
-                    .is_none()
-            {
+            if !state.has_emitter(p.entity) {
+                match state.admit_emitter(&gpu, p.entity, p.requested_max) {
+                    Ok(Some(_)) => {}
+                    Ok(None) => {
+                        fall_back_to_cpu.push(p.entity);
+                        continue;
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "failed to allocate GPU particle emitter");
+                        fall_back_to_cpu.push(p.entity);
+                        continue;
+                    }
+                }
+            }
+            if let Err(error) = pipelines.ensure_sim_variant(&gpu, &p.variant) {
+                tracing::warn!(%error, "failed to initialize GPU particle shader variant");
+                state.release_emitter(p.entity);
                 fall_back_to_cpu.push(p.entity);
                 continue;
             }
-            pipelines.ensure_sim_variant(device, &p.variant);
             gpu_confirmed.push(i);
         }
     }
@@ -332,7 +341,9 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             .get_resource::<GpuDevice>()
             .expect("GpuDevice confirmed present above");
         for step in &steps {
-            dispatch_emitter(gpu, &pipelines, &mut state, step.entity, step);
+            if let Err(error) = dispatch_emitter(gpu, &pipelines, &mut state, step.entity, step) {
+                tracing::warn!(%error, entity = ?step.entity, "failed to dispatch GPU particles");
+            }
         }
     }
     // Age the warm pool once per frame.
@@ -399,8 +410,7 @@ fn dispatch_emitter(
     state: &mut GpuParticleState,
     entity: Entity,
     step: &Step,
-) {
-    let device = gpu.device();
+) -> Result<(), GpuError> {
 
     // Resolve the mesh-surface triangle buffer FIRST (mutable borrow of `state`),
     // before the immutable `emitter_buffers` borrow below. For a MeshSurface
@@ -410,16 +420,16 @@ fn dispatch_emitter(
     // mesh id, so this is an upload only on the first frame a given mesh appears.
     let (mesh_buffer, mesh_triangle_count) = match &step.mesh {
         Some((mesh_id, data)) => {
-            let entry = state.mesh_buffer(device, *mesh_id, data);
+            let entry = state.mesh_buffer(gpu, *mesh_id, data)?;
             (entry.buffer, entry.triangle_count)
         }
-        None => (state.dummy_mesh_buffer(device), 0),
+        None => (state.dummy_mesh_buffer(gpu)?, 0),
     };
 
     // Immutable: the buffer set is used in place and persists across frames (no
     // ping-pong swap), so no mutation of the buffer set is needed here.
     let Some(buffers) = state.emitter_buffers(entity) else {
-        return;
+        return Ok(());
     };
     let capacity = buffers.capacity;
 
@@ -439,14 +449,12 @@ fn dispatch_emitter(
         step.seed,
     );
     params.mesh_triangle_count = mesh_triangle_count;
-    let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+    let params_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.particles.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
         mapped_at_creation: false,
-    });
-    gpu.queue()
-        .write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
+    })?;
 
     // Bake the effect's over-lifetime curves/gradients into the LUT uniform and
     // upload it. Curves are per-effect, so this is a per-emitter buffer; the sim
@@ -454,24 +462,24 @@ fn dispatch_emitter(
     // never read). A uniform (not storage) keeps the sim pass within the 4-storage
     // downlevel cap.
     let luts = OverLifetimeLuts::from_effect(&step.effect);
-    let luts_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+    let luts_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.particles.gpu.sim_luts"),
         size: std::mem::size_of::<OverLifetimeLuts>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
         mapped_at_creation: false,
-    });
-    gpu.queue()
-        .write_buffer(&luts_buffer, 0, bytemuck::bytes_of(&luts));
+    })?;
 
     let Some(sim_pipeline) = pipelines.sim_pipelines.get(&step.variant) else {
-        return;
+        return Ok(());
     };
 
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+    let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
         label: Some("acacia.particles.gpu.particles"),
     });
+    encoder.write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
+    encoder.write_buffer(&luts_buffer, 0, bytemuck::bytes_of(&luts));
     pipelines.record_emitter_frame(
-        device,
+        gpu,
         &mut encoder,
         buffers,
         &params_buffer,
@@ -480,16 +488,17 @@ fn dispatch_emitter(
         sim_pipeline,
         params.spawn_count,
         capacity,
-    );
-    gpu.submit(encoder.finish());
+    )?;
+    gpu.submit(encoder.finish())?;
 
     // No ping-pong swap: the particle buffer + dead_indices free list persist
     // in place so next frame's spawn sees the list this frame's compact built
     // (see `record_emitter_frame`'s in-place rationale — W4/G1).
+    Ok(())
 }
 
-fn bind(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-    wgpu::BindGroupEntry {
+fn bind(binding: u32, buffer: &acacia_gpu::api::Buffer) -> acacia_gpu::api::BindGroupEntry<'_> {
+    acacia_gpu::api::BindGroupEntry {
         binding,
         resource: buffer.as_entire_binding(),
     }

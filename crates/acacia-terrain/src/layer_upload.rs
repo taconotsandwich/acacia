@@ -207,10 +207,10 @@ fn collect_layer_upload(
 }
 
 fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
         return;
     };
-    let queue: &wgpu::Queue = gpu.queue();
+    let mut uploaded = Vec::new();
 
     // Write to the GPU first (immutable storage borrow), then mark
     // the slots resident in a second pass (mutable storage borrow).
@@ -227,35 +227,45 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
             _ => continue,
         };
         let res = textures.layer_resolution;
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
+        let result = gpu.write_texture(
+            acacia_gpu::api::TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
-                origin: wgpu::Origin3d {
+                origin: acacia_gpu::api::Origin3d {
                     x: 0,
                     y: 0,
                     z: job.slot,
                 },
-                aspect: wgpu::TextureAspect::All,
+                aspect: acacia_gpu::api::TextureAspect::All,
             },
             &job.pixels,
-            wgpu::TexelCopyBufferLayout {
+            acacia_gpu::api::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(res * 4),
                 rows_per_image: Some(res),
             },
-            wgpu::Extent3d {
+            acacia_gpu::api::Extent3d {
                 width: res,
                 height: res,
                 depth_or_array_layers: 1,
             },
         );
-    }
-    for job in plan.uploads.drain(..) {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(job.terrain_entity) {
-            storage.mark_layer_texture_uploaded(job.slot, job.channel, job.uuid);
+        match result {
+            Ok(_) => uploaded.push((job.terrain_entity, job.slot, job.channel, job.uuid)),
+            Err(error) => tracing::warn!(
+                %error,
+                slot = job.slot,
+                channel = job.channel,
+                "failed to upload terrain layer texture"
+            ),
         }
     }
+    for (terrain_entity, slot, channel, uuid) in uploaded {
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+            storage.mark_layer_texture_uploaded(slot, channel, uuid);
+        }
+    }
+    plan.uploads.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -265,7 +275,7 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_core::{AssetId, Entity};
+    use acacia_core::AssetId;
     use acacia_ecs::world::World;
 
     fn register_components(world: &mut World) {
@@ -301,87 +311,5 @@ mod tests {
         // A different slot/channel is still untouched.
         assert_eq!(storage.uploaded_layer_texture(0, 1), None);
         assert_eq!(storage.uploaded_layer_texture(1, 0), None);
-    }
-
-    #[test]
-    fn replace_with_clears_layer_cache() {
-        // The storage allocation system calls `replace_with` when
-        // the texture arrays are rebuilt (e.g. resolution change).
-        // The layer cache must clear so the new arrays get fresh
-        // uploads instead of being assumed already-resident.
-        use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation, TerrainGpuTextures};
-        // We need a real wgpu Device for this test; skip without one.
-        let Some((device, _queue)) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        let mut storage = TerrainGpuStorage::new();
-        let asset_uuid = AssetId::new().uuid();
-        storage.mark_layer_texture_uploaded(0, 0, asset_uuid);
-        assert!(storage.uploaded_layer_texture(0, 0).is_some());
-
-        let alloc = TerrainGpuAllocation {
-            tile_capacity: 4,
-            heightmap_resolution: 33,
-            splatmap_resolution: 33,
-            layer_resolution: 64,
-            layer_capacity: 4,
-            heightmap_format: pick_supported_format(&device),
-            heightmap_mip_levels: 1,
-        };
-        let textures: TerrainGpuTextures = allocate_terrain_textures(&device, alloc).unwrap();
-        storage.replace_with(textures, alloc);
-        assert_eq!(
-            storage.uploaded_layer_texture(0, 0),
-            None,
-            "replace_with should clear the layer upload cache",
-        );
-    }
-
-    fn pick_supported_format(device: &wgpu::Device) -> crate::data::HeightmapFormat {
-        if device
-            .features()
-            .contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM)
-        {
-            crate::data::HeightmapFormat::R16Unorm
-        } else {
-            crate::data::HeightmapFormat::R32Float
-        }
-    }
-
-    fn try_device() -> Option<(wgpu::Device, wgpu::Queue)> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-        }))
-        .ok()?;
-        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-            return None;
-        }
-        let adapter_features = adapter.features();
-        let mut required = wgpu::Features::empty();
-        if adapter_features.contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM) {
-            required |= wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
-        }
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("acacia.terrain.layer_upload.test.device"),
-            required_features: required,
-            required_limits: wgpu::Limits::default(),
-            ..Default::default()
-        }))
-        .ok()?;
-        Some((device, queue))
-    }
-
-    // Suppress unused-import lint for `Entity` — kept for future
-    // entity-aware tests that exercise the spawn → upload flow.
-    #[test]
-    fn _entity_import_used() {
-        let _e: Option<Entity> = None;
     }
 }

@@ -3,7 +3,51 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_shader::{preprocess, validate_composed_wgsl, InMemorySourceProvider, ShaderError};
+use acacia_shader::{
+    content_key, preprocess, validate_composed_wgsl, ComposedVariant, InMemorySourceProvider,
+    ShaderError,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectShaderSource {
+    pub library_key: String,
+    pub virtual_path: String,
+    pub source: String,
+}
+
+pub fn compose_project_shader(
+    shader: &ProjectShaderSource,
+    imports: &BTreeMap<String, String>,
+) -> Result<ComposedVariant, String> {
+    let mut provider = InMemorySourceProvider::new();
+    for (path, text) in imports {
+        provider.insert(path.clone(), text.clone());
+    }
+    let defines = BTreeSet::new();
+    let output =
+        preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| {
+            match error {
+                ShaderError::ImportNotFound { path } => format!(
+                    "shader '{}': #import \"{path}\" does not name a project .wgsl asset",
+                    shader.virtual_path
+                ),
+                other => format!("shader '{}': {other}", shader.virtual_path),
+            }
+        })?;
+    validate_composed_wgsl(&output.wgsl).map_err(|diagnostic| {
+        format!(
+            "shader '{}':\n{}",
+            shader.virtual_path,
+            output.source_map.rewrite_error(&diagnostic)
+        )
+    })?;
+    Ok(ComposedVariant {
+        set_name: shader.library_key.clone(),
+        content_key: content_key(&output.wgsl, &defines),
+        defines,
+        wgsl: output.wgsl,
+    })
+}
 
 /// Validate one project `.wgsl` asset as it will be packed.
 ///
@@ -21,37 +65,23 @@ pub fn validate_wgsl_source(
     source: &str,
     imports: &BTreeMap<String, String>,
 ) -> Result<(), String> {
-    let mut provider = InMemorySourceProvider::new();
-    for (path, text) in imports {
-        provider.insert(path.clone(), text.clone());
-    }
-
-    let output = preprocess(virtual_path, source, &BTreeSet::new(), &provider).map_err(
-        |error| match error {
-            ShaderError::ImportNotFound { path } => format!(
-                "shader '{virtual_path}': #import \"{path}\" does not name a packed .wgsl \
-                 asset; imports in packed shaders resolve only against the project's other \
-                 packed .wgsl assets"
-            ),
-            other => format!("shader '{virtual_path}': {other}"),
+    compose_project_shader(
+        &ProjectShaderSource {
+            library_key: virtual_path.to_string(),
+            virtual_path: virtual_path.to_string(),
+            source: source.to_string(),
         },
-    )?;
-
-    validate_composed_wgsl(&output.wgsl).map_err(|diagnostic| {
-        format!(
-            "shader '{virtual_path}':\n{}",
-            output.source_map.rewrite_error(&diagnostic)
-        )
-    })
+        imports,
+    )
+    .map(|_| ())
 }
 
-/// Validate the exact vfx `particle_sim` variant a `MOD_*` define set
-/// requests, composing and naga-validating it like the runtime will.
+/// Compose the exact vfx `particle_sim` variant requested by packed content.
 ///
 /// Rejects defines outside the `MOD_*` universe up front: an unknown define
 /// would silently compose to the base variant (its `#ifdef` never matches),
 /// masking a corrupt or stale effect asset.
-pub fn validate_particle_sim_defines(defines: &BTreeSet<String>) -> Result<(), String> {
+pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<ComposedVariant, String> {
     for define in defines {
         if !acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE.contains(&define.as_str()) {
             return Err(format!(
@@ -61,25 +91,20 @@ pub fn validate_particle_sim_defines(defines: &BTreeSet<String>) -> Result<(), S
         }
     }
 
-    acacia_vfx::shader_registry::validate_dynamic_variant(
-        &acacia_vfx::shader_registry::PARTICLE_SIM,
-        defines,
-    )
+    acacia_shader::compose_variant(&acacia_vfx::shader_registry::PARTICLE_SIM, defines)
+        .map_err(|error| error.to_string())
 }
 
-/// Parse an authored particle-effect TOML document and validate the exact
-/// `particle_sim` variant its modifiers request, exactly as the runtime will
-/// derive it (`ParticleVariantKey::from_modifiers`). Returns the derived
-/// define set on success.
+/// Parse a particle-effect document and compose the exact build-time shader
+/// variant derived from its modifiers.
 ///
 /// The `type = "..."` envelope line is ignored by serde, matching the
 /// runtime `ParticleEffectLoader`.
-pub fn validate_particle_effect_toml(text: &str) -> Result<BTreeSet<String>, String> {
+pub fn compose_particle_effect_variant(text: &str) -> Result<ComposedVariant, String> {
     let effect: acacia_vfx::ParticleEffect =
         toml::from_str(text).map_err(|e| format!("failed to parse particle effect: {e}"))?;
     let key = acacia_vfx::ParticleVariantKey::from_modifiers(&effect.modifiers);
-    validate_particle_sim_defines(key.defines())?;
-    Ok(key.defines().clone())
+    compose_particle_sim_variant(key.defines())
 }
 
 #[cfg(test)]
@@ -172,7 +197,7 @@ fn fs_main() -> @location(0) vec4<f32> {
         )
         .expect_err("missing import must fail");
         assert!(
-            err.contains("does not name a packed .wgsl asset"),
+            err.contains("does not name a project .wgsl asset"),
             "expected packed-asset guidance in:\n{err}"
         );
         assert!(err.contains("assets/shaders/nope.wgsl"), "{err}");
@@ -180,13 +205,13 @@ fn fs_main() -> @location(0) vec4<f32> {
 
     #[test]
     fn particle_sim_base_and_universe_variants_validate() {
-        validate_particle_sim_defines(&BTreeSet::new()).expect("base variant");
+        compose_particle_sim_variant(&BTreeSet::new()).expect("base variant");
 
         let universe: BTreeSet<String> = acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE
             .iter()
             .map(|d| (*d).to_string())
             .collect();
-        validate_particle_sim_defines(&universe).expect("all-modifiers variant");
+        compose_particle_sim_variant(&universe).expect("all-modifiers variant");
     }
 
     #[test]
@@ -195,13 +220,13 @@ fn fs_main() -> @location(0) vec4<f32> {
             .iter()
             .map(|d| (*d).to_string())
             .collect();
-        validate_particle_sim_defines(&defines).expect("content-driven subset");
+        compose_particle_sim_variant(&defines).expect("content-driven subset");
     }
 
     #[test]
     fn particle_sim_rejects_unknown_define() {
         let defines: BTreeSet<String> = std::iter::once("MOD_DOES_NOT_EXIST".to_string()).collect();
-        let err = validate_particle_sim_defines(&defines).expect_err("unknown define must fail");
+        let err = compose_particle_sim_variant(&defines).expect_err("unknown define must fail");
         assert!(err.contains("MOD_DOES_NOT_EXIST"), "{err}");
         assert!(err.contains("known defines"), "{err}");
     }
@@ -220,17 +245,17 @@ acceleration = [0.0, -9.8, 0.0]
 
     #[test]
     fn particle_effect_toml_derives_and_validates_defines() {
-        let defines =
-            validate_particle_effect_toml(EFFECT_TOML).expect("gravity effect should validate");
+        let variant =
+            compose_particle_effect_variant(EFFECT_TOML).expect("gravity effect should validate");
         assert_eq!(
-            defines,
+            variant.defines,
             std::iter::once("MOD_GRAVITY".to_string()).collect::<BTreeSet<_>>()
         );
     }
 
     #[test]
     fn particle_effect_toml_parse_failure_is_reported() {
-        let err = validate_particle_effect_toml("spawn_rate = \"not a number\"")
+        let err = compose_particle_effect_variant("spawn_rate = \"not a number\"")
             .expect_err("bad document must fail");
         assert!(err.contains("failed to parse particle effect"), "{err}");
     }

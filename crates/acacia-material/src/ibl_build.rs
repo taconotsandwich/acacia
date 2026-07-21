@@ -23,6 +23,7 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_render::skybox::Skybox;
 use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 /// Change-detection state for [`build_ibl_from_skybox`].
 ///
@@ -71,10 +72,17 @@ pub fn build_ibl_from_skybox(world: &mut World) {
         return;
     }
 
-    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none()
+    if world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<TextureStore>().is_none()
+        || world.get_resource::<ShaderVariantCache>().is_none()
     {
         return;
     }
+    let shaders = world
+        .get_resource::<ShaderVariantCache>()
+        .expect("shader cache presence checked")
+        .library()
+        .clone();
 
     // Take the GPU device and texture store out to satisfy the borrow
     // checker while we insert new resources back into the world. Both are
@@ -82,11 +90,17 @@ pub fn build_ibl_from_skybox(world: &mut World) {
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let textures = world.remove_resource::<TextureStore>().unwrap();
 
-    let result = build_resources(&gpu, &textures, cubemap);
+    let result = build_resources(&gpu, &shaders, &textures, cubemap);
 
     world.insert_resource(textures);
 
-    let Some((brdf, prefilter, irradiance)) = result else {
+    let Some((brdf, prefilter, irradiance)) = (match result {
+        Ok(resources) => resources,
+        Err(error) => {
+            tracing::warn!("IBL build rejected baked shader packages: {error}");
+            None
+        }
+    }) else {
         // The handle did not resolve to a live cube texture this frame
         // (e.g. mid-reload). Restore the GPU device and try again later
         // without recording a build.
@@ -116,19 +130,22 @@ pub fn build_ibl_from_skybox(world: &mut World) {
 /// `None` if the handle does not resolve to a live texture in `textures`.
 fn build_resources(
     gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
     textures: &TextureStore,
     cubemap: TextureHandle,
-) -> Option<(IblBrdfLut, IblPrefilteredEnv, IblDiffuseIrradiance)> {
-    let texture = textures.texture(cubemap).ok()?;
-    let cube_view = texture.create_view(&wgpu::TextureViewDescriptor {
+) -> Result<Option<(IblBrdfLut, IblPrefilteredEnv, IblDiffuseIrradiance)>, ShaderError> {
+    let Ok(texture) = textures.texture(cubemap) else {
+        return Ok(None);
+    };
+    let cube_view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
         label: Some("ibl_source_skybox_cube_view"),
-        dimension: Some(wgpu::TextureViewDimension::Cube),
+        dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
         array_layer_count: Some(6),
         ..Default::default()
     });
 
-    let brdf = IblBrdfLut::new(gpu);
-    let prefilter = IblPrefilteredEnv::build_from(gpu, &cube_view);
-    let irradiance = IblDiffuseIrradiance::build_from(gpu, &cube_view);
-    Some((brdf, prefilter, irradiance))
+    let brdf = IblBrdfLut::new(gpu, shaders)?;
+    let prefilter = IblPrefilteredEnv::build_from(gpu, shaders, &cube_view)?;
+    let irradiance = IblDiffuseIrradiance::build_from(gpu, shaders, &cube_view)?;
+    Ok(Some((brdf, prefilter, irradiance)))
 }

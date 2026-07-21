@@ -1,14 +1,20 @@
 /// Errors that can occur during GPU resource operations.
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {
-    #[error("no suitable GPU adapter found")]
-    NoAdapter,
+    #[error("no linked graphics backend exposed a suitable adapter: {0}")]
+    NoAdapter(crate::selection::SelectionFailure),
 
-    #[error("device request failed: {0}")]
-    DeviceRequest(#[from] wgpu::RequestDeviceError),
+    #[error("graphics backend '{0}' is not linked into this build")]
+    BackendNotLinked(String),
 
-    #[error("surface error: {0}")]
-    Surface(#[from] wgpu::CreateSurfaceError),
+    #[error("no graphics backend is linked into this build")]
+    NoBackendLinked,
+
+    #[error("graphics backend registration is invalid: {0}")]
+    InvalidBackendRegistration(String),
+
+    #[error("graphics operation failed: {0}")]
+    Rhi(#[from] acacia_rhi::RhiError),
 
     #[error("surface has no supported frame format: {0}")]
     UnsupportedSurfaceFormat(String),
@@ -26,6 +32,9 @@ pub enum GpuError {
 
     #[error("invalid texture mip level {level}; texture has {mip_count} mip levels")]
     InvalidTextureMip { level: u32, mip_count: u32 },
+
+    #[error("graphics command recording failed: {0}")]
+    Command(String),
 }
 
 #[cfg(test)]
@@ -34,8 +43,13 @@ mod tests {
 
     #[test]
     fn no_adapter_display() {
-        let err = GpuError::NoAdapter;
-        assert_eq!(format!("{err}"), "no suitable GPU adapter found");
+        let err = GpuError::NoAdapter(crate::selection::SelectionFailure {
+            diagnostics: crate::selection::SelectionDiagnostics::default(),
+        });
+        assert_eq!(
+            format!("{err}"),
+            "no linked graphics backend exposed a suitable adapter: no adapter attempts were recorded"
+        );
     }
 
     #[test]

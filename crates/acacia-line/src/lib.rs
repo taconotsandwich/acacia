@@ -10,6 +10,7 @@ pub mod line_renderer;
 pub mod mesh_gen;
 pub mod plugin;
 pub mod render_feature;
+#[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod trail_renderer;
 pub mod types;

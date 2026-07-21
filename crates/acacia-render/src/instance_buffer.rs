@@ -168,7 +168,7 @@ impl InstanceBuffer {
                 &BufferDescriptor {
                     label: "instance_data",
                     size: required_bytes.max(1),
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
                 },
             ));
             self.gpu_capacity_bytes = required_bytes.max(1);

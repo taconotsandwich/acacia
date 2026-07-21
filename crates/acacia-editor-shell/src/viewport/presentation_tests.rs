@@ -14,7 +14,7 @@ fn at_origin() -> GlobalTransform3D {
 }
 
 #[test]
-fn live_presentation_wraps_the_frame_target_without_starting_a_readback() {
+fn live_presentation_uses_the_backend_neutral_readback_path() {
     let mut renderer = ViewportRenderer::new(32, 16);
     if !renderer.gpu_ready() {
         return;
@@ -24,35 +24,26 @@ fn live_presentation_wraps_the_frame_target_without_starting_a_readback() {
         .render_presented()
         .expect("a GPU-backed viewport should produce a presentation image");
 
-    assert!(!renderer.has_pending_readback());
+    assert!(renderer.has_pending_readback());
     assert_eq!(frame.image.size().width, 32);
     assert_eq!(frame.image.size().height, 16);
-    let texture = frame
-        .image
-        .to_wgpu_29_texture()
-        .expect("the live viewport image must retain the wgpu texture");
-    assert!(texture
-        .usage()
-        .contains(wgpu::TextureUsages::RENDER_ATTACHMENT));
-    assert!(texture
-        .usage()
-        .contains(wgpu::TextureUsages::TEXTURE_BINDING));
 }
 
 #[test]
-fn resize_releases_the_store_owner_but_keeps_the_presented_texture_alive() {
+fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     let mut renderer = ViewportRenderer::new(40, 20);
     if !renderer.gpu_ready() {
         return;
     }
     let old_handle = renderer.target.texture;
-    let old_frame = renderer
-        .direct_presentation()
-        .expect("the initial frame target should be importable");
-    let old_texture = old_frame
-        .image
-        .to_wgpu_29_texture()
-        .expect("the presentation should own a texture clone");
+    let old_texture = renderer
+        .app
+        .world
+        .get_resource::<TextureStore>()
+        .expect("the viewport owns a texture store")
+        .texture(old_handle)
+        .expect("the initial frame target should be live")
+        .clone();
 
     renderer.resize(80, 30);
 
@@ -64,11 +55,11 @@ fn resize_releases_the_store_owner_but_keeps_the_presented_texture_alive() {
     assert!(textures.texture(old_handle).is_err());
     assert_eq!(old_texture.width(), 40);
     assert_eq!(old_texture.height(), 20);
-    let _old_view = old_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let _old_view = old_texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
 
     let resized = renderer
-        .direct_presentation()
-        .expect("the resized frame target should be importable");
+        .render_presented()
+        .expect("the resized viewport should render a presentation image");
     assert_eq!(resized.image.size().width, 80);
     assert_eq!(resized.image.size().height, 30);
 }

@@ -23,6 +23,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use acacia_gpu::TextureFormat;
+
 /// Process-wide counter of pipeline-bundle *builds* performed by
 /// [`PostPipelineCell::get_or_build`] (incremented only on the cold build path,
 /// never on a cache hit). Lets multi-frame tests assert that the hot post
@@ -41,7 +43,7 @@ pub static BUILD_COUNT: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PostPipelineKey {
     pub supports_f16: bool,
-    pub target_format: wgpu::TextureFormat,
+    pub target_format: TextureFormat,
 }
 
 impl PostPipelineKey {
@@ -53,7 +55,7 @@ impl PostPipelineKey {
             // Fixed placeholder: these features write to shader-fixed storage
             // formats, not a variable color attachment, so the format never
             // participates in their pipeline identity.
-            target_format: wgpu::TextureFormat::Rgba16Float,
+            target_format: TextureFormat::Rgba16Float,
         }
     }
 }
@@ -91,6 +93,23 @@ impl<T> PostPipelineCell<T> {
         let bundle = Arc::new(build());
         *slot = Some((key, Arc::clone(&bundle)));
         bundle
+    }
+
+    pub fn get_or_try_build<E>(
+        &self,
+        key: PostPipelineKey,
+        build: impl FnOnce() -> Result<T, E>,
+    ) -> Result<Arc<T>, E> {
+        let mut slot = self.slot.lock().expect("post pipeline cache poisoned");
+        if let Some((cached_key, bundle)) = slot.as_ref() {
+            if *cached_key == key {
+                return Ok(Arc::clone(bundle));
+            }
+        }
+        let bundle = Arc::new(build()?);
+        BUILD_COUNT.fetch_add(1, Ordering::Relaxed);
+        *slot = Some((key, Arc::clone(&bundle)));
+        Ok(bundle)
     }
 }
 
@@ -140,11 +159,11 @@ mod tests {
     fn distinct_target_formats_are_distinct_keys() {
         let a = PostPipelineKey {
             supports_f16: true,
-            target_format: wgpu::TextureFormat::Rgba16Float,
+            target_format: TextureFormat::Rgba16Float,
         };
         let b = PostPipelineKey {
             supports_f16: true,
-            target_format: wgpu::TextureFormat::Rgba8Unorm,
+            target_format: TextureFormat::Rgba8Unorm,
         };
         assert_ne!(a, b);
     }

@@ -15,8 +15,7 @@ pub struct ResolvedUiImage {
 pub struct UiImageResolveContext<'a> {
     pub gpu_buffers: &'a mut UiGpuBuffers,
     pub asset_server: &'a AssetServer,
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
+    pub gpu: &'a acacia_gpu::GpuDevice,
     pub pipeline_res: &'a UiPipelineRes,
 }
 

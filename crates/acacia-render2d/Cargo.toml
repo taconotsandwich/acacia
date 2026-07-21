@@ -18,10 +18,10 @@ render = [
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-shader",
-    "dep:wgpu",
     "dep:bytemuck",
     "dep:tracing",
 ]
+shader-authoring = ["render", "acacia-shader/authoring"]
 lighting-2d = ["render", "dep:acacia-light2d"]
 ui-integration = ["render", "dep:acacia-ui"]
 
@@ -33,7 +33,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false }
-acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
@@ -42,7 +42,6 @@ glam.workspace = true
 serde.workspace = true
 toml.workspace = true
 tracing = { workspace = true, optional = true }
-wgpu = { workspace = true, optional = true }
 bytemuck = { workspace = true, optional = true }
 
 [build-dependencies]
@@ -54,21 +53,6 @@ insta.workspace = true
 half.workspace = true
 
 [[test]]
-name = "draw_smoke"
-path = "tests/draw_smoke.rs"
-required-features = ["render"]
-
-[[test]]
-name = "full_app_integration"
-path = "tests/full_app_integration.rs"
-required-features = ["render"]
-
-[[test]]
-name = "graph_integration"
-path = "tests/graph_integration.rs"
-required-features = ["render"]
-
-[[test]]
 name = "pipeline_registration"
 path = "tests/pipeline_registration.rs"
 required-features = ["render"]
@@ -76,7 +60,7 @@ required-features = ["render"]
 [[test]]
 name = "shader_parse"
 path = "tests/shader_parse.rs"
-required-features = ["render"]
+required-features = ["shader-authoring"]
 
 [[test]]
 name = "light2d_mrt"

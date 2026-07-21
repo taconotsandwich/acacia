@@ -10,7 +10,7 @@
 #[derive(Clone)]
 pub struct MeshGpuBuffer {
     /// The storage buffer of packed triangle records.
-    pub buffer: Arc<wgpu::Buffer>,
+    pub buffer: Arc<acacia_gpu::api::Buffer>,
     /// Number of triangles (== `SimParams::mesh_triangle_count` for this mesh).
     pub triangle_count: u32,
 }
@@ -38,7 +38,7 @@ pub struct GpuParticleState {
     /// Shared 1-element dummy mesh-triangle buffer bound for non-`MeshSurface`
     /// emitters (and `MeshSurface` emitters whose mesh has not resolved yet), so
     /// the spawn bind-group layout stays uniform. Lazily created on first need.
-    dummy_mesh: Option<Arc<wgpu::Buffer>>,
+    dummy_mesh: Option<Arc<acacia_gpu::api::Buffer>>,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -136,11 +136,10 @@ impl GpuParticleState {
     /// COMPILE-VERIFIED ONLY (allocates GPU buffers).
     pub fn admit_emitter(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        gpu: &GpuDevice,
         entity: Entity,
         requested_max: u32,
-    ) -> Option<u32> {
+    ) -> Result<Option<u32>, GpuError> {
         let decision = decide_admission(self.budget_state(), requested_max);
         let granted = match decision {
             AdmissionDecision::Admit { max_particles } => max_particles,
@@ -152,12 +151,12 @@ impl GpuParticleState {
                 self.reclaim_pool();
                 max_particles
             }
-            AdmissionDecision::FallBackToCpu => return None,
+            AdmissionDecision::FallBackToCpu => return Ok(None),
         };
-        let buffers = ParticleGpuBuffers::acquire(device, queue, &mut self.pool, granted);
+        let buffers = ParticleGpuBuffers::acquire(gpu, &mut self.pool, granted)?;
         self.used_bytes = self.used_bytes.saturating_add(buffers.byte_size());
         self.emitters.insert(entity, buffers);
-        Some(granted)
+        Ok(Some(granted))
     }
 
     /// Mutable access to an emitter's buffers (for binding/dispatch).
@@ -183,19 +182,20 @@ impl GpuParticleState {
     /// emitters so the bind-group layout is uniform; the kernel never reads it
     /// (`mesh_triangle_count == 0`). One element (not zero) so the storage binding
     /// has a non-zero size. COMPILE-VERIFIED ONLY (needs a device).
-    pub fn dummy_mesh_buffer(&mut self, device: &wgpu::Device) -> Arc<wgpu::Buffer> {
-        self.dummy_mesh
-            .get_or_insert_with(|| {
-                use wgpu::util::DeviceExt;
-                Arc::new(
-                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("acacia.particles.gpu.mesh_triangles.dummy"),
-                        contents: bytemuck::bytes_of(&crate::shape::MeshTriangleGpu::default()),
-                        usage: wgpu::BufferUsages::STORAGE,
-                    }),
-                )
-            })
-            .clone()
+    pub fn dummy_mesh_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+    ) -> Result<Arc<acacia_gpu::api::Buffer>, GpuError> {
+        if self.dummy_mesh.is_none() {
+            self.dummy_mesh = Some(Arc::new(gpu.create_buffer_init(
+                &acacia_gpu::api::BufferInitDescriptor {
+                    label: Some("acacia.particles.gpu.mesh_triangles.dummy"),
+                    contents: bytemuck::bytes_of(&crate::shape::MeshTriangleGpu::default()),
+                    usage: acacia_gpu::api::BufferUsages::STORAGE,
+                },
+            )?));
+        }
+        Ok(self.dummy_mesh.as_ref().expect("inserted above").clone())
     }
 
     /// Get the cached mesh-surface triangle buffer for `mesh_id`, building +
@@ -213,28 +213,27 @@ impl GpuParticleState {
     /// and `mesh_cache_*` below.
     pub fn mesh_buffer(
         &mut self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         mesh_id: AssetId,
         data: &crate::shape::MeshSampleData,
-    ) -> MeshGpuBuffer {
+    ) -> Result<MeshGpuBuffer, GpuError> {
         if let Some(entry) = self.mesh_cache.get(&mesh_id) {
-            return entry.clone();
+            return Ok(entry.clone());
         }
-        use wgpu::util::DeviceExt;
         let triangles = data.gpu_triangles();
         let buffer = Arc::new(
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.particles.gpu.mesh_triangles"),
                 contents: bytemuck::cast_slice(&triangles),
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            }),
+                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_SRC,
+            })?,
         );
         let entry = MeshGpuBuffer {
             buffer,
             triangle_count: triangles.len() as u32,
         };
         self.mesh_cache.insert(mesh_id, entry.clone());
-        entry
+        Ok(entry)
     }
 
     /// Number of distinct meshes with a cached, uploaded sampling buffer.

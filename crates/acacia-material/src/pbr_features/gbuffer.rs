@@ -35,10 +35,13 @@ impl RenderFeature for GBufferFeature {
             .depth_format;
 
         graph.add_pass("gbuffer", |b| {
-            b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-            b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-            b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
-            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color(
+                "metallic_roughness",
+                acacia_gpu::api::TextureFormat::Rg8Unorm,
+            );
+            b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_depth("depth", depth_format);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
@@ -79,7 +82,7 @@ impl RenderFeature for GBufferFeature {
                     return;
                 }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
                 pass.set_bind_group(4, instance_bg, &[]);
@@ -87,7 +90,7 @@ impl RenderFeature for GBufferFeature {
                 // Track the active pipeline so we only rebind on a crossfade
                 // boundary. When `crossfade_count == 0` (the common case) only
                 // the base pipeline is ever bound.
-                let mut current_pipeline: Option<*const wgpu::RenderPipeline> = None;
+                let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
                 for cmd in &draw_lists.gbuffer {
                     if !cmd.material_passes.contains(MaterialPassMask::GBUFFER) {
                         continue;
@@ -95,7 +98,7 @@ impl RenderFeature for GBufferFeature {
 
                     let target_pipeline =
                         pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided);
-                    let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                    let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                     if current_pipeline != Some(target_ptr) {
                         pass.set_pipeline(target_pipeline);
                         current_pipeline = Some(target_ptr);
@@ -125,12 +128,12 @@ impl RenderFeature for GBufferFeature {
                     let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                         continue;
                     };
-                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
                     if let (Some(indirect_buffer), Some(offset)) =
                         (indirect_args, cmd.indirect_args_offset)
                     {
-                        let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
                         dispatch_indirect_draws(
                             &mut dispatcher,
                             res.gpu.supports_multi_draw_indirect(),

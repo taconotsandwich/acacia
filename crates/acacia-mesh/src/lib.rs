@@ -90,29 +90,29 @@ impl Mesh {
         buf
     }
 
-    /// Return the wgpu vertex buffer layout matching this mesh's vertex format.
-    pub fn vertex_buffer_layout(&self) -> wgpu::VertexBufferLayout<'static> {
+    /// Return the GPU vertex buffer layout matching this mesh's vertex format.
+    pub fn vertex_buffer_layout(&self) -> acacia_gpu::api::VertexBufferLayout<'static> {
         match self.vertex_format {
-            VertexFormat::Position => wgpu::VertexBufferLayout {
+            VertexFormat::Position => acacia_gpu::api::VertexBufferLayout {
                 array_stride: 12,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &[wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x3,
+                step_mode: acacia_gpu::api::VertexStepMode::Vertex,
+                attributes: &[acacia_gpu::api::VertexAttribute {
+                    format: acacia_gpu::api::VertexFormat::Float32x3,
                     offset: 0,
                     shader_location: 0,
                 }],
             },
-            VertexFormat::PositionNormal => wgpu::VertexBufferLayout {
+            VertexFormat::PositionNormal => acacia_gpu::api::VertexBufferLayout {
                 array_stride: 24,
-                step_mode: wgpu::VertexStepMode::Vertex,
+                step_mode: acacia_gpu::api::VertexStepMode::Vertex,
                 attributes: &[
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x3,
+                    acacia_gpu::api::VertexAttribute {
+                        format: acacia_gpu::api::VertexFormat::Float32x3,
                         offset: 0,
                         shader_location: 0,
                     },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x3,
+                    acacia_gpu::api::VertexAttribute {
+                        format: acacia_gpu::api::VertexFormat::Float32x3,
                         offset: 12,
                         shader_location: 1,
                     },

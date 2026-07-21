@@ -72,7 +72,8 @@ impl InstanceGpuBuffer {
             &BufferDescriptor {
                 label: "instance_buffer",
                 size: buffer_size_for(capacity),
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
         let bind_group =
@@ -96,13 +97,13 @@ impl InstanceGpuBuffer {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("instance_buffer"),
-                entries: &[wgpu::BindGroupLayoutEntry {
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
@@ -125,24 +126,24 @@ impl InstanceGpuBuffer {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("instance_buffer_gpu_driven"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
@@ -204,7 +205,8 @@ impl InstanceGpuBuffer {
                 &BufferDescriptor {
                     label: "instance_buffer",
                     size: buffer_size_for(new_capacity),
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::api::BufferUsages::STORAGE
+                        | acacia_gpu::api::BufferUsages::COPY_DST,
                 },
             );
             self.bind_group = Self::create_bind_group(

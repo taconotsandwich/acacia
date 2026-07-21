@@ -25,18 +25,20 @@
 //!   the shadow pipeline still binds the same layout for source
 //!   compatibility but only reads bindings 0 and 1.
 
-use bytemuck::{Pod, Zeroable};
-use wgpu::{
+use std::collections::BTreeSet;
+
+use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState,
     BufferBindingType, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
-    DepthStencilState, Device, FragmentState, MultisampleState, PipelineCompilationOptions,
+    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
     RenderPipelineDescriptor, SamplerBindingType, ShaderModule, ShaderModuleDescriptor,
-    ShaderSource, ShaderStages, StencilState, TextureFormat, TextureSampleType,
-    TextureViewDimension, VertexState,
+    ShaderStages, StencilState, TextureFormat, TextureSampleType, TextureViewDimension,
+    VertexState,
 };
-
-use crate::{TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADOW_WGSL};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+use bytemuck::{Pod, Zeroable};
 
 // ---------------------------------------------------------------------------
 // Uniform layouts (mirror the WGSL structs in terrain_common.wgsl)
@@ -220,25 +222,43 @@ impl Default for LayerParamsUniform {
 // Shader compilation
 // ---------------------------------------------------------------------------
 
-pub fn compile_gbuffer_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+pub fn compile_gbuffer_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("terrain_gbuffer", BTreeSet::new()))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.terrain.gbuffer.shader"),
-        source: ShaderSource::Wgsl(TERRAIN_GBUFFER_WGSL.into()),
-    })
+        package: &package,
+    })?)
 }
 
-pub fn compile_shadow_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+pub fn compile_shadow_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("terrain_shadow", BTreeSet::new()))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.terrain.shadow.shader"),
-        source: ShaderSource::Wgsl(TERRAIN_SHADOW_WGSL.into()),
-    })
+        package: &package,
+    })?)
 }
 
-pub fn compile_debug_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+pub fn compile_debug_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("terrain_debug", BTreeSet::new()))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.terrain.debug.shader"),
-        source: ShaderSource::Wgsl(TERRAIN_DEBUG_WGSL.into()),
-    })
+        package: &package,
+    })?)
 }
 
 // ---------------------------------------------------------------------------
@@ -246,8 +266,8 @@ pub fn compile_debug_shader(device: &Device) -> ShaderModule {
 // ---------------------------------------------------------------------------
 
 /// Group 0: view uniform.
-pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.terrain.view_bgl"),
         entries: &[BindGroupLayoutEntry {
             binding: 0,
@@ -268,8 +288,8 @@ pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// offset for each ring draw to point at that ring's `RingUniform`;
 /// the frame and layer-params bindings are constant for the whole
 /// terrain so they're bound once per terrain.
-pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn frame_ring_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.terrain.frame_ring_bgl"),
         entries: &[
             BindGroupLayoutEntry {
@@ -351,7 +371,7 @@ pub fn frame_ring_bind_group_layout(device: &Device) -> BindGroupLayout {
 ///   heightmap view as a placeholder for binding 9; the upload-side
 ///   sub-commit (2b) replaces the placeholder with the per-tile
 ///   normal texture decoded from the tile blob's `TNRM` chunk.
-pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
+pub fn terrain_texture_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,
         visibility,
@@ -373,7 +393,7 @@ pub fn terrain_texture_bind_group_layout(device: &Device) -> BindGroupLayout {
     let vs = ShaderStages::VERTEX;
     let fs = ShaderStages::FRAGMENT;
 
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.terrain.texture_bgl"),
         entries: &[
             array_texture_entry(0, vs_fs),
@@ -434,20 +454,20 @@ impl Default for GBufferTargets {
 }
 
 pub fn create_gbuffer_pipeline(
-    device: &Device,
+    gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     frame_ring_bgl: &BindGroupLayout,
     texture_bgl: &BindGroupLayout,
     targets: GBufferTargets,
-) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.gbuffer.pipeline_layout"),
         bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
-    });
+    })?;
 
-    device.create_render_pipeline(&RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.terrain.gbuffer.pipeline"),
         layout: Some(&layout),
         vertex: VertexState {
@@ -496,20 +516,20 @@ pub fn create_gbuffer_pipeline(
 }
 
 pub fn create_shadow_pipeline(
-    device: &Device,
+    gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     frame_ring_bgl: &BindGroupLayout,
     texture_bgl: &BindGroupLayout,
     depth_format: TextureFormat,
-) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.shadow.pipeline_layout"),
         bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
-    });
+    })?;
 
-    device.create_render_pipeline(&RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.terrain.shadow.pipeline"),
         layout: Some(&layout),
         vertex: VertexState {
@@ -542,20 +562,20 @@ pub fn create_shadow_pipeline(
 }
 
 pub fn create_debug_pipeline(
-    device: &Device,
+    gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     frame_ring_bgl: &BindGroupLayout,
     texture_bgl: &BindGroupLayout,
     color_format: TextureFormat,
-) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.debug.pipeline_layout"),
         bind_group_layouts: &[Some(view_bgl), Some(frame_ring_bgl), Some(texture_bgl)],
         immediate_size: 0,
-    });
+    })?;
 
-    device.create_render_pipeline(&RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.terrain.debug.pipeline"),
         layout: Some(&layout),
         vertex: VertexState {

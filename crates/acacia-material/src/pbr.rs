@@ -21,6 +21,7 @@ use crate::material::{
 mod bind_group;
 mod deferred;
 mod pipeline;
+#[cfg(feature = "shader-authoring")]
 mod shader_sources;
 mod uniforms;
 

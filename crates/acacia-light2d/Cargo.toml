@@ -3,12 +3,16 @@ name = "acacia-light2d"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+shader-authoring = ["acacia-shader/authoring"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
@@ -17,7 +21,11 @@ glam.workspace = true
 serde.workspace = true
 toml.workspace = true
 tracing.workspace = true
-wgpu.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
+[[test]]
+name = "shader_compile"
+path = "tests/shader_compile.rs"
+required-features = ["shader-authoring"]

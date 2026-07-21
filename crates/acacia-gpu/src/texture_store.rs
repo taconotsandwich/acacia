@@ -1,34 +1,41 @@
 use acacia_ecs::Resource;
 
+use crate::api::{
+    TexelCopyTextureInfo, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView,
+    TextureViewDescriptor,
+};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::handle::{TextureHandle, TextureViewHandle};
 use crate::slot_map::SlotMap;
+use crate::{
+    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
+    TextureFormat, TextureUsages,
+};
 
-#[allow(dead_code)]
 pub struct TextureEntry {
-    pub texture: wgpu::Texture,
-    pub view: wgpu::TextureView,
-    pub format: wgpu::TextureFormat,
-    pub size: wgpu::Extent3d,
+    pub texture: Texture,
+    pub view: TextureView,
+    pub format: TextureFormat,
+    pub size: Extent3d,
     pub mip_level_count: u32,
     pub sample_count: u32,
-    pub usage: wgpu::TextureUsages,
+    pub usage: TextureUsages,
 }
 
 pub struct TextureDescriptor<'a> {
     pub label: &'a str,
-    pub size: wgpu::Extent3d,
-    pub format: wgpu::TextureFormat,
-    pub usage: wgpu::TextureUsages,
+    pub size: Extent3d,
+    pub format: TextureFormat,
+    pub usage: TextureUsages,
     pub mip_level_count: u32,
     pub sample_count: u32,
-    pub dimension: wgpu::TextureDimension,
+    pub dimension: TextureDimension,
 }
 
 pub struct TextureStore {
     slots: SlotMap<TextureEntry>,
-    views: SlotMap<wgpu::TextureView>,
+    views: SlotMap<TextureView>,
 }
 
 impl Resource for TextureStore {}
@@ -41,49 +48,60 @@ impl TextureStore {
         }
     }
 
-    pub fn create(&mut self, gpu: &GpuDevice, desc: &TextureDescriptor) -> TextureHandle {
-        let texture = gpu.device().create_texture(&wgpu::TextureDescriptor {
-            label: Some(desc.label),
-            size: desc.size,
-            mip_level_count: desc.mip_level_count,
-            sample_count: desc.sample_count,
-            dimension: desc.dimension,
-            format: desc.format,
-            usage: desc.usage,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    pub fn create(&mut self, gpu: &GpuDevice, desc: &TextureDescriptor<'_>) -> TextureHandle {
+        self.create_with_memory(gpu, desc, MemoryIntent::GpuOnly)
+    }
+
+    pub fn create_with_memory(
+        &mut self,
+        gpu: &GpuDevice,
+        desc: &TextureDescriptor<'_>,
+        memory: MemoryIntent,
+    ) -> TextureHandle {
+        let texture = gpu
+            .create_texture_with_memory(
+                &DeviceTextureDescriptor {
+                    label: Some(desc.label),
+                    size: desc.size,
+                    mip_level_count: desc.mip_level_count,
+                    sample_count: desc.sample_count,
+                    dimension: desc.dimension,
+                    format: desc.format,
+                    usage: desc.usage,
+                    view_formats: &[],
+                },
+                memory,
+            )
+            .expect("validated Acacia texture descriptor");
+        self.insert_texture(texture, desc.format, desc.size, desc.sample_count)
+    }
+
+    pub fn import_external(
+        &mut self,
+        texture: &Texture,
+        format: TextureFormat,
+        size: Extent3d,
+        sample_count: u32,
+    ) -> TextureHandle {
+        self.insert_texture(texture.clone(), format, size, sample_count)
+    }
+
+    fn insert_texture(
+        &mut self,
+        texture: Texture,
+        format: TextureFormat,
+        size: Extent3d,
+        sample_count: u32,
+    ) -> TextureHandle {
+        let view = texture.create_view(&TextureViewDescriptor::default());
+        let usage = texture.usage();
+        let mip_level_count = texture.mip_level_count();
         self.slots.insert(TextureEntry {
             texture,
             view,
-            format: desc.format,
-            size: desc.size,
-            mip_level_count: desc.mip_level_count,
-            sample_count: desc.sample_count,
-            usage: desc.usage,
-        })
-    }
-
-    /// Imports a texture owned by an external presenter, such as a swapchain
-    /// surface image, for the duration of one render graph execution.
-    ///
-    /// Remove the returned handle with `remove_imported` rather than `destroy`;
-    /// destroying a swapchain image would invalidate the presenter-owned frame.
-    pub fn import_external(
-        &mut self,
-        texture: &wgpu::Texture,
-        format: wgpu::TextureFormat,
-        size: wgpu::Extent3d,
-        sample_count: u32,
-    ) -> TextureHandle {
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let usage = texture.usage();
-        self.slots.insert(TextureEntry {
-            texture: texture.clone(),
-            view,
             format,
             size,
-            mip_level_count: 1,
+            mip_level_count,
             sample_count,
             usage,
         })
@@ -94,8 +112,8 @@ impl TextureStore {
         gpu: &GpuDevice,
         handle: TextureHandle,
         data: &[u8],
-        layout: wgpu::TexelCopyBufferLayout,
-        size: wgpu::Extent3d,
+        layout: TexelCopyBufferLayout,
+        size: Extent3d,
     ) -> Result<(), GpuError> {
         self.write_mip(gpu, handle, 0, data, layout, size)
     }
@@ -106,8 +124,8 @@ impl TextureStore {
         handle: TextureHandle,
         mip_level: u32,
         data: &[u8],
-        layout: wgpu::TexelCopyBufferLayout,
-        size: wgpu::Extent3d,
+        layout: TexelCopyBufferLayout,
+        size: Extent3d,
     ) -> Result<(), GpuError> {
         let entry = self.slots.get(handle)?;
         if mip_level >= entry.mip_level_count {
@@ -116,63 +134,53 @@ impl TextureStore {
                 mip_count: entry.mip_level_count,
             });
         }
-        gpu.queue().write_texture(
-            wgpu::TexelCopyTextureInfo {
+        gpu.write_texture(
+            TexelCopyTextureInfo {
                 texture: &entry.texture,
                 mip_level,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
             },
             data,
             layout,
             size,
-        );
+        )?;
         Ok(())
     }
 
-    pub fn view(&self, handle: TextureHandle) -> Result<&wgpu::TextureView, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(&entry.view)
+    pub fn view(&self, handle: TextureHandle) -> Result<&TextureView, GpuError> {
+        Ok(&self.slots.get(handle)?.view)
     }
 
-    pub fn texture(&self, handle: TextureHandle) -> Result<&wgpu::Texture, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(&entry.texture)
+    pub fn texture(&self, handle: TextureHandle) -> Result<&Texture, GpuError> {
+        Ok(&self.slots.get(handle)?.texture)
     }
 
-    pub fn format(&self, handle: TextureHandle) -> Result<wgpu::TextureFormat, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(entry.format)
+    pub fn format(&self, handle: TextureHandle) -> Result<TextureFormat, GpuError> {
+        Ok(self.slots.get(handle)?.format)
     }
 
-    pub fn size(&self, handle: TextureHandle) -> Result<wgpu::Extent3d, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(entry.size)
+    pub fn size(&self, handle: TextureHandle) -> Result<Extent3d, GpuError> {
+        Ok(self.slots.get(handle)?.size)
     }
 
     pub fn sample_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(entry.sample_count)
+        Ok(self.slots.get(handle)?.sample_count)
     }
 
-    pub fn usage(&self, handle: TextureHandle) -> Result<wgpu::TextureUsages, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(entry.usage)
+    pub fn usage(&self, handle: TextureHandle) -> Result<TextureUsages, GpuError> {
+        Ok(self.slots.get(handle)?.usage)
     }
 
     pub fn mip_level_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {
-        let entry = self.slots.get(handle)?;
-        Ok(entry.mip_level_count)
+        Ok(self.slots.get(handle)?.mip_level_count)
     }
 
     pub fn destroy(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
-        let entry = self.slots.remove(handle)?;
-        entry.texture.destroy();
+        self.slots.remove(handle)?.texture.destroy();
         Ok(())
     }
 
-    /// Release the store's ownership without explicitly destroying the texture.
-    /// External clones remain usable until their final owner drops them.
     pub fn release(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
         self.slots.remove(handle)?;
         Ok(())
@@ -182,31 +190,21 @@ impl TextureStore {
         self.release(handle)
     }
 
-    /// Creates a custom `TextureView` for the given texture handle using the
-    /// provided descriptor. The returned `TextureViewHandle` is stored
-    /// independently from the texture's default view and must be destroyed
-    /// separately with `destroy_texture_view`.
     pub fn create_texture_view(
         &mut self,
         texture_handle: TextureHandle,
-        desc: &wgpu::TextureViewDescriptor,
+        desc: &TextureViewDescriptor<'_>,
     ) -> Result<TextureViewHandle, GpuError> {
-        let entry = self.slots.get(texture_handle)?;
-        let view = entry.texture.create_view(desc);
+        let view = self.slots.get(texture_handle)?.texture.create_view(desc);
         Ok(self.views.insert(view))
     }
 
-    /// Returns the `TextureView` associated with a `TextureViewHandle`.
-    pub fn get_texture_view(
-        &self,
-        handle: TextureViewHandle,
-    ) -> Result<&wgpu::TextureView, GpuError> {
+    pub fn get_texture_view(&self, handle: TextureViewHandle) -> Result<&TextureView, GpuError> {
         self.views.get(handle)
     }
 
-    /// Destroys a `TextureView` created via `create_texture_view`.
     pub fn destroy_texture_view(&mut self, handle: TextureViewHandle) -> Result<(), GpuError> {
-        self.views.remove(handle)?;
+        self.views.remove(handle)?.destroy();
         Ok(())
     }
 }
@@ -222,26 +220,27 @@ mod tests {
     use super::*;
     use crate::test_helpers::try_init_gpu;
 
+    fn descriptor(label: &'static str) -> TextureDescriptor<'static> {
+        TextureDescriptor {
+            label,
+            size: Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            format: TextureFormat::Rgba8UnormSrgb,
+            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+        }
+    }
+
     #[test]
     fn create_texture_and_view() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(
-            gpu,
-            &TextureDescriptor {
-                label: "test",
-                size: wgpu::Extent3d {
-                    width: 256,
-                    height: 256,
-                    depth_or_array_layers: 1,
-                },
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-            },
-        );
+        let handle = store.create(gpu, &descriptor("test"));
         assert!(store.view(handle).is_ok());
     }
 
@@ -249,22 +248,7 @@ mod tests {
     fn destroy_texture_stale_handle() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(
-            gpu,
-            &TextureDescriptor {
-                label: "temp",
-                size: wgpu::Extent3d {
-                    width: 64,
-                    height: 64,
-                    depth_or_array_layers: 1,
-                },
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-            },
-        );
+        let handle = store.create(gpu, &descriptor("temp"));
         store.destroy(handle).unwrap();
         assert!(store.view(handle).is_err());
     }
@@ -273,67 +257,34 @@ mod tests {
     fn release_keeps_external_texture_clones_alive() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(
-            gpu,
-            &TextureDescriptor {
-                label: "shared",
-                size: wgpu::Extent3d {
-                    width: 32,
-                    height: 16,
-                    depth_or_array_layers: 1,
-                },
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-            },
-        );
+        let handle = store.create(gpu, &descriptor("shared"));
         let external = store.texture(handle).unwrap().clone();
-
         store.release(handle).unwrap();
-
         assert!(store.texture(handle).is_err());
-        assert_eq!(external.width(), 32);
-        assert_eq!(external.height(), 16);
-        let _view = external.create_view(&wgpu::TextureViewDescriptor::default());
+        assert_eq!(external.width(), 64);
+        assert_eq!(external.height(), 64);
+        let _view = external.create_view(&TextureViewDescriptor::default());
     }
 
     #[test]
     fn write_mip_rejects_out_of_range_level() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(
-            gpu,
-            &TextureDescriptor {
-                label: "mips",
-                size: wgpu::Extent3d {
-                    width: 4,
-                    height: 4,
-                    depth_or_array_layers: 1,
-                },
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                mip_level_count: 2,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-            },
-        );
-
-        assert_eq!(store.mip_level_count(handle).unwrap(), 2);
-        let err = store
+        let mut desc = descriptor("mips");
+        desc.mip_level_count = 2;
+        let handle = store.create(gpu, &desc);
+        let error = store
             .write_mip(
                 gpu,
                 handle,
                 2,
                 &[255, 255, 255, 255],
-                wgpu::TexelCopyBufferLayout {
+                TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(4),
                     rows_per_image: Some(1),
                 },
-                wgpu::Extent3d {
+                Extent3d {
                     width: 1,
                     height: 1,
                     depth_or_array_layers: 1,
@@ -341,7 +292,7 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(
-            err,
+            error,
             GpuError::InvalidTextureMip {
                 level: 2,
                 mip_count: 2

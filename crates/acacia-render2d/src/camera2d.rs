@@ -290,7 +290,7 @@ pub fn viewport_rect_from_transform(
 /// `camera_render_jobs` filters on `(Camera3D, GlobalTransform3D)` — both 3D
 /// components — so a 2D-only entity (`Camera2D + GlobalTransform2D`) is not
 /// matched and the empty-jobs fallback in `render_pipeline_system` falls back
-/// to a default `wgpu::Color::BLACK`. Features that target the swapchain call
+/// to a default `acacia_gpu::api::Color::BLACK`. Features that target the swapchain call
 /// this helper inside their `build()` to override that default.
 pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
     active_camera2d(world).map(|(_, camera)| camera.background_color)
@@ -298,7 +298,7 @@ pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f
 
 /// Piecewise sRGB → linear conversion (IEC 61966-2-1). Used by 2D render
 /// features to convert the sRGB-authored `Camera2D.background_color` into the
-/// linear values `wgpu::LoadOp::Clear` expects when the color attachment is
+/// linear values `acacia_gpu::api::LoadOp::Clear` expects when the color attachment is
 /// an sRGB texture (the swapchain on macOS is `Bgra8UnormSrgb`).
 ///
 /// Identical to the `srgb_to_linear` helper in the sprite shader; kept on the
@@ -319,9 +319,11 @@ pub fn srgb_to_linear(c: f32) -> f32 {
 /// Returns `None` when no `Camera2D` exists — callers should leave the graph's
 /// `color_clear` untouched in that case so the surrounding pipeline keeps its
 /// default.
-pub fn active_camera2d_clear_color(world: &acacia_ecs::world::World) -> Option<wgpu::Color> {
+pub fn active_camera2d_clear_color(
+    world: &acacia_ecs::world::World,
+) -> Option<acacia_gpu::api::Color> {
     let bg = active_camera2d_background(world)?;
-    Some(wgpu::Color {
+    Some(acacia_gpu::api::Color {
         r: srgb_to_linear(bg[0]) as f64,
         g: srgb_to_linear(bg[1]) as f64,
         b: srgb_to_linear(bg[2]) as f64,

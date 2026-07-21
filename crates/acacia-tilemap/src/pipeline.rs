@@ -14,30 +14,39 @@
 //! (binding 3, only consumed by isometric layers), and the per-tile quad
 //! geometry table (binding 4).
 
-use wgpu::{
+use std::collections::BTreeSet;
+
+use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
     BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    Device, FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, ShaderSource, ShaderStages, TextureFormat, VertexState,
+    ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
 };
-
-use crate::TILEMAP_SHADER_SRC;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 /// Compile the tilemap WGSL shader.
-pub fn compile_tilemap_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+pub fn compile_tilemap_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    color_format: TextureFormat,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("tilemap", target_defines(color_format)))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
-        source: ShaderSource::Wgsl(TILEMAP_SHADER_SRC.into()),
-    })
+        package: &package,
+    })?)
 }
 
 /// Bind group layout for group 1 (per-draw tilemap info uniform, visible-
 /// tile storage buffer, per-tile UV lookup table, per-cell grid-coord
 /// table, and per-tile quad-geometry table). Vertex-only since the fragment
 /// shader only samples the atlas.
-pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn info_tiles_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.render2d.info_tiles_bgl"),
         entries: &[
             BindGroupLayoutEntry {
@@ -124,21 +133,19 @@ pub struct TilemapPipelineDescriptor {
 /// `acacia-render2d` so the view uniform + atlas bindings stay compatible
 /// between the sprite and tilemap features.
 pub fn create_tilemap_pipeline(
-    device: &Device,
+    gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     info_tiles_bgl: &BindGroupLayout,
     atlas_bgl: &BindGroupLayout,
     desc: TilemapPipelineDescriptor,
-) -> RenderPipeline {
-    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.render2d.pipeline_layout"),
         bind_group_layouts: &[Some(view_bgl), Some(info_tiles_bgl), Some(atlas_bgl)],
         immediate_size: 0,
-    });
-    let fragment_constants = target_color_constants(desc.color_format);
-
-    device.create_render_pipeline(&RenderPipelineDescriptor {
+    })?;
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.render2d.pipeline"),
         layout: Some(&layout),
         vertex: VertexState {
@@ -155,10 +162,7 @@ pub fn create_tilemap_pipeline(
                 blend: Some(premultiplied_blend()),
                 write_mask: ColorWrites::ALL,
             })],
-            compilation_options: PipelineCompilationOptions {
-                constants: &fragment_constants,
-                ..Default::default()
-            },
+            compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState {
             topology: PrimitiveTopology::TriangleList,
@@ -175,9 +179,12 @@ pub fn create_tilemap_pipeline(
     })
 }
 
-fn target_color_constants(color_format: TextureFormat) -> [(&'static str, f64); 1] {
-    [(
-        "TARGET_NEEDS_SRGB_ENCODE",
-        if color_format.is_srgb() { 0.0 } else { 1.0 },
-    )]
+fn target_defines(color_format: TextureFormat) -> BTreeSet<String> {
+    if color_format.is_srgb() {
+        BTreeSet::new()
+    } else {
+        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
+            .into_iter()
+            .collect()
+    }
 }

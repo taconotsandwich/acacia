@@ -1,11 +1,14 @@
 use acacia_rhi::{
-    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, PowerClass, QueueCapabilities,
-    QueueInfo, RhiError, RhiResult, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureFormatRequirement,
+    AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimitRequirements, GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError,
+    RhiResult, TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
 };
 
 use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, texture_format};
+
+mod adapter;
+
+use adapter::{device_class, driver_description};
 
 pub(crate) fn adapter_info(
     adapter: &wgpu::Adapter,
@@ -210,10 +213,10 @@ pub(crate) fn requested_limits(
             feature: "MULTIVIEW",
         });
     }
-    let mut limits = wgpu::Limits::default();
+    let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(supported.clone());
     macro_rules! set_required {
         ($field:ident) => {
-            limits.$field = required.$field;
+            limits.$field = limits.$field.max(required.$field);
         };
     }
     set_required!(max_texture_dimension_1d);
@@ -231,26 +234,50 @@ pub(crate) fn requested_limits(
     set_required!(max_uniform_buffers_per_shader_stage);
     set_required!(max_dynamic_uniform_buffers_per_pipeline_layout);
     set_required!(max_dynamic_storage_buffers_per_pipeline_layout);
-    limits.max_uniform_buffer_binding_size = required.max_uniform_buffer_binding_size;
-    limits.max_storage_buffer_binding_size = required.max_storage_buffer_binding_size;
+    limits.max_uniform_buffer_binding_size = limits
+        .max_uniform_buffer_binding_size
+        .max(required.max_uniform_buffer_binding_size);
+    limits.max_storage_buffer_binding_size = limits
+        .max_storage_buffer_binding_size
+        .max(required.max_storage_buffer_binding_size);
     set_required!(max_buffer_size);
     set_required!(max_vertex_buffers);
     set_required!(max_vertex_attributes);
     set_required!(max_vertex_buffer_array_stride);
-    limits.max_inter_stage_shader_variables = required
+    limits.max_inter_stage_shader_variables = limits
         .max_inter_stage_shader_variables
+        .max(required.max_inter_stage_shader_variables)
         .max(required.max_inter_stage_shader_components.div_ceil(4));
     set_required!(max_color_attachments);
     set_required!(max_color_attachment_bytes_per_sample);
     set_required!(max_compute_workgroup_storage_size);
-    limits.max_compute_workgroup_size_x = required.max_compute_workgroup_size[0];
-    limits.max_compute_workgroup_size_y = required.max_compute_workgroup_size[1];
-    limits.max_compute_workgroup_size_z = required.max_compute_workgroup_size[2];
+    limits.max_compute_workgroup_size_x = limits
+        .max_compute_workgroup_size_x
+        .max(required.max_compute_workgroup_size[0]);
+    limits.max_compute_workgroup_size_y = limits
+        .max_compute_workgroup_size_y
+        .max(required.max_compute_workgroup_size[1]);
+    limits.max_compute_workgroup_size_z = limits
+        .max_compute_workgroup_size_z
+        .max(required.max_compute_workgroup_size[2]);
     set_required!(max_compute_invocations_per_workgroup);
     set_required!(max_compute_workgroups_per_dimension);
     set_required!(max_non_sampler_bindings);
+    limits.max_bind_groups = limits.max_bind_groups.max(7).min(supported.max_bind_groups);
+    if features.contains(wgpu::Features::TEXTURE_BINDING_ARRAY) {
+        limits.max_sampled_textures_per_shader_stage = limits
+            .max_sampled_textures_per_shader_stage
+            .max(64)
+            .min(supported.max_sampled_textures_per_shader_stage);
+        limits.max_binding_array_elements_per_shader_stage = limits
+            .max_binding_array_elements_per_shader_stage
+            .max(64)
+            .min(supported.max_binding_array_elements_per_shader_stage);
+    }
     if features.contains(wgpu::Features::MULTIVIEW) {
-        limits.max_multiview_view_count = required.max_multiview_view_count;
+        limits.max_multiview_view_count = supported
+            .max_multiview_view_count
+            .max(required.max_multiview_view_count);
     } else {
         limits.max_multiview_view_count = 0;
     }
@@ -261,7 +288,9 @@ pub(crate) fn requested_limits(
         .min_storage_buffer_offset_alignment
         .unwrap_or(supported.min_storage_buffer_offset_alignment);
     if features.contains(wgpu::Features::IMMEDIATES) {
-        limits.max_immediate_size = required.max_immediate_data_size;
+        limits.max_immediate_size = supported
+            .max_immediate_size
+            .max(required.max_immediate_data_size);
     } else {
         limits.max_immediate_size = 0;
     }
@@ -285,7 +314,7 @@ pub(crate) fn rhi_features(value: wgpu::Features) -> GraphicsFeatures {
     features
 }
 
-fn wgpu_features(value: GraphicsFeatures) -> wgpu::Features {
+pub(crate) fn wgpu_features(value: GraphicsFeatures) -> wgpu::Features {
     let mut features = wgpu::Features::empty();
     for (native, rhi) in feature_map() {
         if value.contains(rhi) {
@@ -595,25 +624,6 @@ fn validate_limits(
         }
     }
     Ok(())
-}
-
-fn device_class(value: wgpu::DeviceType) -> DeviceClass {
-    match value {
-        wgpu::DeviceType::IntegratedGpu => DeviceClass::Integrated,
-        wgpu::DeviceType::DiscreteGpu => DeviceClass::Discrete,
-        wgpu::DeviceType::VirtualGpu => DeviceClass::Virtual,
-        wgpu::DeviceType::Cpu => DeviceClass::Software,
-        wgpu::DeviceType::Other => DeviceClass::Other,
-    }
-}
-
-fn driver_description(info: &wgpu::AdapterInfo) -> Option<String> {
-    match (info.driver.is_empty(), info.driver_info.is_empty()) {
-        (true, true) => None,
-        (false, true) => Some(info.driver.clone()),
-        (true, false) => Some(info.driver_info.clone()),
-        (false, false) => Some(format!("{} ({})", info.driver, info.driver_info)),
-    }
 }
 
 #[cfg(test)]

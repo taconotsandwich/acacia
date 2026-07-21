@@ -16,8 +16,8 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // rect, text, shadow, and image pipelines, one static variant each.
-    assert_eq!(total, 4);
+    // Rect, text, shadow, and image each ship linear and sRGB-target variants.
+    assert_eq!(total, 8);
 }
 
 #[test]

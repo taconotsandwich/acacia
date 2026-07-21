@@ -1,19 +1,27 @@
-use acacia_ecs::{GlobalTransform3D, Resource, World};
-use glam::Mat4;
-use wgpu::util::DeviceExt;
+use std::collections::BTreeSet;
 
-use crate::camera::{Camera3D, Frustum};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::graph::RenderGraph;
 use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
+use acacia_ecs::{Resource, World};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingType, BufferBindingType, BufferDescriptor, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+};
+use acacia_gpu::{BufferUsages, ShaderStages};
+use acacia_shader::{ShaderVariantCache, VariantKey};
 
+mod runtime;
+#[cfg(test)]
 mod shader;
 
-use shader::cull_shader_source_with;
+use runtime::{active_camera_frustum, hiz_mip_count_from_buffer};
 #[cfg(test)]
-use shader::{cull_shader_source_guards, CullPhase};
-pub use shader::{two_phase_cull_phase1_source, two_phase_cull_phase2_source};
+use shader::{cull_shader_source_guards, cull_shader_source_with, CullPhase};
+#[cfg(test)]
+use shader::{two_phase_cull_phase1_source, two_phase_cull_phase2_source};
 
 /// Size of `DrawIndexedIndirectArgs` in bytes (5 x u32 = 20 bytes).
 const DRAW_INDIRECT_ARGS_SIZE: u64 = 20;
@@ -35,56 +43,6 @@ struct CullParamsGpu {
 }
 
 const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
-
-/// Resolve the active camera's frustum and view-projection matrix, mirroring
-/// the priority-selection in `active_camera_projection` (ssao/volumetric).
-/// Falls back to an identity view-projection when no camera is configured;
-/// the frustum derived from identity admits everything inside clip space.
-fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
-    let mut selected: Option<(i32, Frustum, Mat4)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled {
-            return;
-        }
-        if selected
-            .as_ref()
-            .is_some_and(|(priority, _, _)| *priority >= camera.priority)
-        {
-            return;
-        }
-        let view_proj = camera.projection_matrix() * camera.view_matrix(transform);
-        selected = Some((camera.priority, camera.frustum(transform), view_proj));
-    });
-
-    selected
-        .map(|(_, frustum, vp)| (frustum, vp))
-        .unwrap_or_else(|| (Frustum::from_view_proj(Mat4::IDENTITY), Mat4::IDENTITY))
-}
-
-/// Number of mip levels packed into a `hiz_pyramid` buffer of `byte_size`
-/// bytes built from a `vp_w` x `vp_h` base. Accumulates per-mip element counts
-/// using the same `max(base >> level, 1)` rule as `mip_dims` in
-/// `acacia-post::hiz` (and `sample_hiz` in the shader) until the cumulative
-/// byte count reaches `byte_size`. Deriving the count from the buffer the HiZ
-/// build actually produced makes `hiz_mip_count` match for any `HiZConfig`,
-/// avoiding a duplicated `max_mip_levels` that could drift out of sync.
-fn hiz_mip_count_from_buffer(vp_w: u32, vp_h: u32, byte_size: u64) -> u32 {
-    if vp_w == 0 || vp_h == 0 || byte_size == 0 {
-        return 0;
-    }
-    let mut acc: u64 = 0;
-    let mut levels = 0u32;
-    loop {
-        let w = (vp_w >> levels).max(1) as u64;
-        let h = (vp_h >> levels).max(1) as u64;
-        acc += w * h * 4;
-        levels += 1;
-        if acc >= byte_size || (w == 1 && h == 1) {
-            break;
-        }
-    }
-    levels
-}
 
 /// Configuration for the multi-batch GPU-driven cull variant (spec task #5).
 ///
@@ -122,7 +80,7 @@ pub struct MultiBatchCull {
 ///
 /// Both phases keep each list's running count in element `[0]` of the buffer
 /// (indices from `[1]`) so neither compute dispatch exceeds the
-/// 4-storage-buffer-per-stage limit of `wgpu::Limits::downlevel_defaults()`:
+/// portable four-storage-buffer-per-stage baseline:
 /// phase 1 binds instances + visible + rejected + hiz (4 storage); phase 2
 /// binds instances + rejected + visible + hiz (4 storage). `indirect_args` is
 /// not bound during either cull dispatch.
@@ -312,7 +270,7 @@ impl RenderFeature for GpuCullFeature {
         graph.add_compute_pass("upload_instances", |b| {
             b.write_buffer(
                 "instance_data",
-                wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
                 instance_data_size,
             );
             b.set_compute_execute(move |_ctx, _res| {
@@ -334,15 +292,15 @@ impl RenderFeature for GpuCullFeature {
             // GPU-driven draw path does) trips a wgpu usage-validation error.
             b.write_buffer(
                 "indirect_args",
-                wgpu::BufferUsages::INDIRECT
-                    | wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::COPY_SRC
-                    | wgpu::BufferUsages::COPY_DST,
+                acacia_gpu::BufferUsages::INDIRECT
+                    | acacia_gpu::BufferUsages::STORAGE
+                    | acacia_gpu::BufferUsages::COPY_SRC
+                    | acacia_gpu::BufferUsages::COPY_DST,
                 indirect_args_size,
             );
             b.write_buffer(
                 "visible_instances",
-                wgpu::BufferUsages::STORAGE,
+                acacia_gpu::BufferUsages::STORAGE,
                 visible_instances_size,
             );
 
@@ -355,9 +313,9 @@ impl RenderFeature for GpuCullFeature {
             if let Some(size) = rejected_indices_size {
                 b.write_buffer(
                     "rejected_instances",
-                    wgpu::BufferUsages::STORAGE
-                        | wgpu::BufferUsages::COPY_SRC
-                        | wgpu::BufferUsages::COPY_DST,
+                    acacia_gpu::BufferUsages::STORAGE
+                        | acacia_gpu::BufferUsages::COPY_SRC
+                        | acacia_gpu::BufferUsages::COPY_DST,
                     size,
                 );
             }
@@ -401,9 +359,6 @@ impl RenderFeature for GpuCullFeature {
                 };
                 let use_hiz = hiz_buffer.is_some();
 
-                let device = res.gpu.device();
-                let queue = res.gpu.queue();
-
                 // Upload the CPU instance records and reset the indirect args so
                 // the shader's atomicAdd starts from zero. The `upload_instances`
                 // pass only declares the buffer; the write happens here so it is
@@ -426,7 +381,7 @@ impl RenderFeature for GpuCullFeature {
                 // forced to zero, so the GPU only accumulates the counts.
                 match multi_batch {
                     None => {
-                        queue.write_buffer(
+                        ctx.write_buffer(
                             indirect_buffer,
                             0,
                             &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize],
@@ -441,7 +396,7 @@ impl RenderFeature for GpuCullFeature {
                                 dst.instance_count = 0;
                             }
                         }
-                        queue.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
+                        ctx.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
                     }
                 }
 
@@ -452,7 +407,7 @@ impl RenderFeature for GpuCullFeature {
                 if instance_count == 0 {
                     return;
                 }
-                queue.write_buffer(instance_buffer, 0, instance_bytes);
+                ctx.write_buffer(instance_buffer, 0, instance_bytes);
 
                 let (frustum, view_proj) = active_camera_frustum(world);
                 let mut frustum_planes = [[0.0f32; 4]; 6];
@@ -473,52 +428,56 @@ impl RenderFeature for GpuCullFeature {
                     instance_count,
                     hiz_mip_count,
                 };
-                let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                let Ok(params_buffer) = res.gpu.create_buffer(&BufferDescriptor {
                     label: Some("gpu_cull_params"),
-                    contents: bytemuck::bytes_of(&params),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+                    size: std::mem::size_of::<CullParamsGpu>() as u64,
+                    usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }) else {
+                    return;
+                };
+                ctx.write_buffer(&params_buffer, 0, bytemuck::bytes_of(&params));
 
                 // Bindings 0-3 are always present; binding 4 (the HiZ pyramid,
                 // read-only storage) is added only on the HiZ path so the
                 // frustum-only layout stays byte-for-byte unchanged and matches
                 // the shader variant compiled without HAS_HIZ.
                 let mut layout_entries = vec![
-                    wgpu::BindGroupLayoutEntry {
+                    BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Storage { read_only: true },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    BindGroupLayoutEntry {
                         binding: 2,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Storage { read_only: false },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    BindGroupLayoutEntry {
                         binding: 3,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Storage { read_only: false },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
@@ -526,78 +485,104 @@ impl RenderFeature for GpuCullFeature {
                     },
                 ];
                 if use_hiz {
-                    layout_entries.push(wgpu::BindGroupLayoutEntry {
+                    layout_entries.push(BindGroupLayoutEntry {
                         binding: 4,
-                        visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Storage { read_only: true },
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     });
                 }
-                let bind_group_layout =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("gpu_cull_bgl"),
-                        entries: &layout_entries,
-                    });
+                let Ok(bind_group_layout) =
+                    res.gpu
+                        .create_bind_group_layout(&BindGroupLayoutDescriptor {
+                            label: Some("gpu_cull_bgl"),
+                            entries: &layout_entries,
+                        })
+                else {
+                    return;
+                };
 
                 let mut bind_entries = vec![
-                    wgpu::BindGroupEntry {
+                    BindGroupEntry {
                         binding: 0,
                         resource: params_buffer.as_entire_binding(),
                     },
-                    wgpu::BindGroupEntry {
+                    BindGroupEntry {
                         binding: 1,
                         resource: instance_buffer.as_entire_binding(),
                     },
-                    wgpu::BindGroupEntry {
+                    BindGroupEntry {
                         binding: 2,
                         resource: indirect_buffer.as_entire_binding(),
                     },
-                    wgpu::BindGroupEntry {
+                    BindGroupEntry {
                         binding: 3,
                         resource: visible_buffer.as_entire_binding(),
                     },
                 ];
                 if let Some(hiz) = hiz_buffer {
-                    bind_entries.push(wgpu::BindGroupEntry {
+                    bind_entries.push(BindGroupEntry {
                         binding: 4,
                         resource: hiz.as_entire_binding(),
                     });
                 }
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("gpu_cull_bg"),
                     layout: &bind_group_layout,
                     entries: &bind_entries,
-                });
+                }) else {
+                    return;
+                };
 
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                let Ok(pipeline_layout) =
+                    res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
                         label: Some("gpu_cull_layout"),
                         bind_group_layouts: &[Some(&bind_group_layout)],
                         immediate_size: 0,
-                    });
+                    })
+                else {
+                    return;
+                };
 
-                let shader_source = cull_shader_source_with(use_hiz, multi_batch.is_some());
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                let Some(shader_cache) = world.get_resource::<ShaderVariantCache>() else {
+                    return;
+                };
+                let mut defines = BTreeSet::new();
+                if use_hiz {
+                    defines.insert("HAS_HIZ".to_string());
+                }
+                if multi_batch.is_some() {
+                    defines.insert("MULTI_BATCH".to_string());
+                }
+                let key = VariantKey::new("gpu_cull", defines);
+                let Ok(package) = shader_cache.library().package(&key) else {
+                    return;
+                };
+                let Ok(shader_module) = res.gpu.create_shader_module(&ShaderModuleDescriptor {
                     label: Some("gpu_cull_shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                });
+                    package,
+                }) else {
+                    return;
+                };
 
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let Ok(pipeline) = res.gpu.create_compute_pipeline(&ComputePipelineDescriptor {
                     label: Some("gpu_cull_pipeline"),
                     layout: Some(&pipeline_layout),
                     module: &shader_module,
                     entry_point: Some("cs_main"),
-                    compilation_options: Default::default(),
+                    compilation_options: PipelineCompilationOptions::default(),
                     cache: None,
-                });
+                }) else {
+                    return;
+                };
 
                 let workgroups = instance_count.div_ceil(64);
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(workgroups, 1, 1);

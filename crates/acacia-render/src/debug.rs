@@ -79,11 +79,11 @@ mod tests {
     fn test_graph() -> RenderGraph {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("gbuffer", |b| {
-            b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.add_pass("lighting", |b| {
             b.read("albedo");
-            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
         });
         graph.import_texture("swap", TextureHandle::PLACEHOLDER);
         graph.add_pass("composite", |b| {
@@ -108,10 +108,10 @@ mod tests {
     fn compile_rejects_orphan_before_compiled_dot_export() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("live", |b| {
-            b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.add_pass("dead", |b| {
-            b.write_color("unused", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("unused", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.import_texture("swap", TextureHandle::PLACEHOLDER);
         graph.add_pass("out", |b| {
@@ -138,10 +138,10 @@ mod tests {
     fn compile_rejects_orphan_before_compiled_pass_names() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("alive", |b| {
-            b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.add_pass("dead_pass", |b| {
-            b.write_color("no_one_reads", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("no_one_reads", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.import_texture("swap", TextureHandle::PLACEHOLDER);
         graph.add_pass("final_pass", |b| {

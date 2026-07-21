@@ -111,43 +111,53 @@ impl RenderFeature for TonemapFeature {
                     contrast,
                     _padding: [0.0; 2],
                 };
-                let params_buffer =
+                let Ok(params_buffer) =
                     res.gpu
-                        .device()
-                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                             label: Some("tonemap_params"),
                             contents: bytemuck::bytes_of(&params),
-                            usage: wgpu::BufferUsages::UNIFORM,
-                        });
+                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                        })
+                else {
+                    tracing::warn!("tonemap: parameter buffer creation failed");
+                    return;
+                };
 
-                let bind_group = res
-                    .gpu
-                    .device()
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("tonemap_bg"),
-                        layout: &fs_res.tonemap_bg_layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(hdr_view),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::Sampler(&fs_res.sampler),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: params_buffer.as_entire_binding(),
-                            },
-                        ],
-                    });
+                let Ok(bind_group) =
+                    res.gpu
+                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("tonemap_bg"),
+                            layout: &fs_res.tonemap_bg_layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: acacia_gpu::api::BindingResource::TextureView(
+                                        hdr_view,
+                                    ),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: acacia_gpu::api::BindingResource::Sampler(
+                                        &fs_res.sampler,
+                                    ),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 2,
+                                    resource: params_buffer.as_entire_binding(),
+                                },
+                            ],
+                        })
+                else {
+                    tracing::warn!("tonemap: bind group creation failed");
+                    return;
+                };
 
                 let Some(pipeline) = fs_res.tonemap_pipeline_for(ldr_format) else {
                     tracing::warn!("tonemap: unsupported LDR format {ldr_format:?}");
                     return;
                 };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
@@ -216,32 +226,39 @@ impl RenderFeature for CompositeFeature {
                     .get("swapchain")
                     .and_then(|id| res.allocations.texture_handle(*id))
                     .and_then(|handle| res.textures.format(handle).ok())
-                    .unwrap_or(wgpu::TextureFormat::Rgba8UnormSrgb);
+                    .unwrap_or(acacia_gpu::api::TextureFormat::Rgba8UnormSrgb);
 
-                let bind_group = res
-                    .gpu
-                    .device()
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("composite_bg"),
-                        layout: &fs_res.composite_bg_layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(ldr_view),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::Sampler(&fs_res.sampler),
-                            },
-                        ],
-                    });
+                let Ok(bind_group) =
+                    res.gpu
+                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("composite_bg"),
+                            layout: &fs_res.composite_bg_layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: acacia_gpu::api::BindingResource::TextureView(
+                                        ldr_view,
+                                    ),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: acacia_gpu::api::BindingResource::Sampler(
+                                        &fs_res.sampler,
+                                    ),
+                                },
+                            ],
+                        })
+                else {
+                    tracing::warn!("composite: bind group creation failed");
+                    return;
+                };
 
                 let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
                     tracing::warn!("composite: unsupported target format {target_format:?}");
                     return;
                 };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_viewport(
                     viewport_x as f32,
                     viewport_y as f32,

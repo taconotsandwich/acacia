@@ -201,7 +201,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             let render_window = current_render_window(world);
             let target_size = screen_target_size(world);
             render_ui_entries(
-                ctx.wgpu_pass(),
+                ctx.pass(),
                 &overlay_list.entries,
                 UiEntryRenderInput {
                     draw_list,
@@ -209,7 +209,6 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     gpu_buffers,
                     target_size,
                     depth_attachment: false,
-                    queue: _res.gpu.queue(),
                 },
                 |entry| entry_targets_render_window(entry, render_window),
                 |_| false,
@@ -283,7 +282,7 @@ impl RenderFeature for UiScreenCameraFeature {
                     .get_resource::<UiScreenCameraAuthoringPreview>()
                     .is_some_and(UiScreenCameraAuthoringPreview::is_active);
                 render_ui_entries(
-                    ctx.wgpu_pass(),
+                    ctx.pass(),
                     &camera_list.entries,
                     UiEntryRenderInput {
                         draw_list,
@@ -291,7 +290,6 @@ impl RenderFeature for UiScreenCameraFeature {
                         gpu_buffers,
                         target_size,
                         depth_attachment: true,
-                        queue: _res.gpu.queue(),
                     },
                     |entry| {
                         entry_targets_render_window(entry, render_window)
@@ -350,7 +348,7 @@ impl RenderFeature for UiWorldSpaceFeature {
             b.read("ldr");
             b.read_depth("depth");
             b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, res| {
+            b.set_execute_with_world(move |ctx, world, _res| {
                 let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
                     return;
                 };
@@ -375,8 +373,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     .unwrap_or_default();
                 let render_window = current_render_window(world);
 
-                let queue = res.gpu.queue();
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 for entry in &world_list.entries {
                     if entry.batch_count == 0 || !entry_targets_render_window(entry, render_window)
                     {
@@ -390,7 +387,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     };
                     let view_index = entry.view_index as usize;
                     let matrix_cols = matrix.to_cols_array();
-                    gpu_buffers.upload_view_matrix_at(queue, view_index, &matrix_cols);
+                    gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
                     let start = entry.batch_start.min(draw_list.batches.len());
                     let end = start
                         .saturating_add(entry.batch_count)

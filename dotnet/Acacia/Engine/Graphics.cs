@@ -7,6 +7,8 @@ namespace Acacia.Engine;
 /// </summary>
 public static class Graphics
 {
+    public static GraphicsRuntimeInfo RuntimeInfo => GraphicsRuntimeInfoJson.Load();
+
     /// <summary>
     /// Blit a source Texture2D into a destination RenderTexture.
     /// </summary>

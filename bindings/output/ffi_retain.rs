@@ -430,7 +430,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_find_kernel();
         #[cfg(feature = "acacia-render")]
-        fn acacia_compute_shader_load();
+        fn acacia_compute_shader_instantiate();
         #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_buffer();
         #[cfg(feature = "acacia-render")]
@@ -561,6 +561,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_get_last_error();
         #[cfg(feature = "acacia-render")]
         fn acacia_graphics_blit();
+        #[cfg(feature = "acacia-render")]
+        fn acacia_graphics_snapshot();
         fn acacia_group_dispose();
         fn acacia_group_error_count();
         fn acacia_group_error_id();
@@ -1329,10 +1331,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_set_execution_order();
         fn acacia_script_set_lifecycle_descriptor();
         fn acacia_script_set_required_components();
-        #[cfg(feature = "acacia-render")]
-        fn acacia_shader_asset_entry_point_count();
-        #[cfg(feature = "acacia-render")]
-        fn acacia_shader_asset_name();
         #[cfg(feature = "acacia-light2d")]
         fn acacia_shadow_caster2d_clear();
         #[cfg(feature = "acacia-light2d")]
@@ -2077,7 +2075,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_find_kernel as *const () as usize);
     #[cfg(feature = "acacia-render")]
-    black_box(acacia_compute_shader_load as *const () as usize);
+    black_box(acacia_compute_shader_instantiate as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_buffer as *const () as usize);
     #[cfg(feature = "acacia-render")]
@@ -2208,6 +2206,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_get_last_error as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_graphics_blit as *const () as usize);
+    #[cfg(feature = "acacia-render")]
+    black_box(acacia_graphics_snapshot as *const () as usize);
     black_box(acacia_group_dispose as *const () as usize);
     black_box(acacia_group_error_count as *const () as usize);
     black_box(acacia_group_error_id as *const () as usize);
@@ -2976,10 +2976,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);
-    #[cfg(feature = "acacia-render")]
-    black_box(acacia_shader_asset_entry_point_count as *const () as usize);
-    #[cfg(feature = "acacia-render")]
-    black_box(acacia_shader_asset_name as *const () as usize);
     #[cfg(feature = "acacia-light2d")]
     black_box(acacia_shadow_caster2d_clear as *const () as usize);
     #[cfg(feature = "acacia-light2d")]

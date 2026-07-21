@@ -1,4 +1,5 @@
 use acacia_ecs::World;
+use acacia_gpu::{BufferUsages, Extent3d, TextureFormat};
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
@@ -16,12 +17,12 @@ pub struct PassBuilder<'g> {
 
 impl<'g> PassBuilder<'g> {
     /// Declare a color attachment output at viewport resolution.
-    pub fn write_color(&mut self, name: &str, format: wgpu::TextureFormat) {
+    pub fn write_color(&mut self, name: &str, format: TextureFormat) {
         self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
     }
 
     /// Declare a color attachment output scaled relative to the viewport.
-    pub fn write_color_scaled(&mut self, name: &str, format: wgpu::TextureFormat, scale: f32) {
+    pub fn write_color_scaled(&mut self, name: &str, format: TextureFormat, scale: f32) {
         self.write_color_impl(name, format, ResourceSizing::ViewportRelative(scale));
     }
 
@@ -29,7 +30,7 @@ impl<'g> PassBuilder<'g> {
     pub fn write_color_fixed(
         &mut self,
         name: &str,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
         width: u32,
         height: u32,
     ) {
@@ -37,7 +38,7 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Declare a depth attachment output at viewport resolution.
-    pub fn write_depth(&mut self, name: &str, format: wgpu::TextureFormat) {
+    pub fn write_depth(&mut self, name: &str, format: TextureFormat) {
         let res_id =
             self.get_or_create_texture(name, format, ResourceSizing::ViewportRelative(1.0), 1);
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
@@ -53,7 +54,7 @@ impl<'g> PassBuilder<'g> {
     pub fn write_depth_array(
         &mut self,
         name: &str,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
         layer_resolution: u32,
         layer_count: u32,
     ) {
@@ -87,7 +88,7 @@ impl<'g> PassBuilder<'g> {
     pub fn write_depth_array_window(
         &mut self,
         name: &str,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
         layer_resolution: u32,
         total_layers: u32,
         base_layer: u32,
@@ -114,12 +115,7 @@ impl<'g> PassBuilder<'g> {
     /// Declare a depth attachment output with fixed dimensions from a region extent.
     /// Used for shadow atlas sub-regions where the texture dimensions are known
     /// at pass declaration time.
-    pub fn write_depth_region(
-        &mut self,
-        name: &str,
-        format: wgpu::TextureFormat,
-        region: wgpu::Extent3d,
-    ) {
+    pub fn write_depth_region(&mut self, name: &str, format: TextureFormat, region: Extent3d) {
         let res_id = self.get_or_create_texture(
             name,
             format,
@@ -216,7 +212,7 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Write a storage buffer resource.
-    pub fn write_buffer(&mut self, name: &str, usage: wgpu::BufferUsages, size: u64) {
+    pub fn write_buffer(&mut self, name: &str, usage: BufferUsages, size: u64) {
         self.try_write_buffer(name, usage, size)
             .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""));
     }
@@ -225,7 +221,7 @@ impl<'g> PassBuilder<'g> {
     pub fn try_write_buffer(
         &mut self,
         name: &str,
-        usage: wgpu::BufferUsages,
+        usage: BufferUsages,
         size: u64,
     ) -> Result<(), RenderGraphError> {
         let res_id = self.try_create_resource(name, VirtualResourceDesc::Buffer { usage, size })?;
@@ -412,12 +408,7 @@ impl<'g> PassBuilder<'g> {
 
     // -- internal helpers --
 
-    fn write_color_impl(
-        &mut self,
-        name: &str,
-        format: wgpu::TextureFormat,
-        sizing: ResourceSizing,
-    ) {
+    fn write_color_impl(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) {
         let res_id = self.get_or_create_texture(name, format, sizing, 1);
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
@@ -429,7 +420,7 @@ impl<'g> PassBuilder<'g> {
     fn get_or_create_texture(
         &mut self,
         name: &str,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
         sizing: ResourceSizing,
         array_layers: u32,
     ) -> VirtualResourceId {

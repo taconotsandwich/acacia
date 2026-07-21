@@ -3,7 +3,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
-use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
+use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
 use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 
 use crate::camera_uniforms::CameraUniformBuffer;

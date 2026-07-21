@@ -9,7 +9,6 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
-use wgpu::util::DeviceExt;
 
 use crate::components::Light2DViewport;
 use crate::light_buffer::Light2DBuffer;
@@ -92,8 +91,9 @@ impl RenderFeature for Light2DRenderFeature {
                 .ldr_format
         };
         let target: &str = &self.target;
+        let shader_package = crate::shader_package::fixed(world, "light2d");
 
-        graph.add_pass("light2d", |b| {
+        graph.add_pass("light2d", move |b| {
             b.read("sprite_color");
             b.read("sprite_normal");
             b.read(SHADOW_MAP_2D_NAME);
@@ -156,191 +156,184 @@ impl RenderFeature for Light2DRenderFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-
-                let sprite_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-                    label: Some("light2d_sprite_sampler"),
-                    mag_filter: wgpu::FilterMode::Nearest,
-                    min_filter: wgpu::FilterMode::Nearest,
-                    ..Default::default()
-                });
-
-                // Group 0: 3 textures + 1 sampler. Sampler is shared between
-                // color and normal (their UVs match — both are
-                // viewport-relative sprite attachments). The shadow map is
-                // sampled via textureLoad (no sampler needed) since it
-                // requires integer coordinates anyway, and it is R32Float
-                // (not filterable).
-                let sprite_bgl =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("light2d_sprite_bgl"),
-                        entries: &[
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Float {
-                                        filterable: true,
-                                    },
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 2,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Float {
-                                        filterable: true,
-                                    },
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 3,
-                                visibility: wgpu::ShaderStages::FRAGMENT,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Float {
-                                        filterable: false,
-                                    },
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
-                                },
-                                count: None,
-                            },
-                        ],
-                    });
-
-                let sprite_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("light2d_sprite_bg"),
-                    layout: &sprite_bgl,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(sprite_color_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&sprite_sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(sprite_normal_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(shadow_map_view),
-                        },
-                    ],
-                });
-
-                // Bind group layout for the light storage buffer (group 1, binding 0).
-                // Constructed per-frame from the stored layout handle so we can share
-                // the layout with the bind group created at init time.
                 let Ok(light_bgl) = res.bind_groups.get_layout(light_buffer.bind_group_layout)
                 else {
                     tracing::warn!("light2d: light bind group layout lookup failed");
                     return;
                 };
 
-                // Group 2: LightViewUniform — cam_uniform vec4 for world-position
-                // reconstruction in the point-light branch of the fragment shader.
-                let view_uniform_bgl =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("light2d_view_uniform_bgl"),
-                        entries: &[wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Buffer {
-                                ty: wgpu::BufferBindingType::Uniform,
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
-                        }],
-                    });
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("light2d: baked shader package is not linked");
+                    return;
+                };
+                let Ok(draw) = build_draw_resources(
+                    res.gpu,
+                    shader_package,
+                    light_bgl,
+                    sprite_color_view,
+                    sprite_normal_view,
+                    shadow_map_view,
+                    viewport.cam_uniform,
+                    format,
+                ) else {
+                    tracing::warn!("light2d: failed to build draw resources");
+                    return;
+                };
 
-                // Upload cam_uniform as a 16-byte uniform buffer ([f32; 4]).
-                let cam_uniform_bytes = bytemuck::bytes_of(&viewport.cam_uniform);
-                let view_uniform_buffer =
-                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("light2d_view_uniform_buf"),
-                        contents: cam_uniform_bytes,
-                        usage: wgpu::BufferUsages::UNIFORM,
-                    });
-                let view_uniform_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("light2d_view_uniform_bg"),
-                    layout: &view_uniform_bgl,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: view_uniform_buffer.as_entire_binding(),
-                    }],
-                });
-
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("light2d_pipeline_layout"),
-                        bind_group_layouts: &[
-                            Some(&sprite_bgl),
-                            Some(light_bgl),
-                            Some(&view_uniform_bgl),
-                        ],
-                        immediate_size: 0,
-                    });
-
-                let shader_src =
-                    include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/light2d.wgsl"));
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("light2d_shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader_src.into()),
-                });
-
-                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("light2d_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &shader_module,
-                        entry_point: Some("vs_main"),
-                        buffers: &[],
-                        compilation_options: Default::default(),
-                    },
-                    primitive: wgpu::PrimitiveState {
-                        topology: wgpu::PrimitiveTopology::TriangleList,
-                        ..Default::default()
-                    },
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &shader_module,
-                        entry_point: Some("fs_main"),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    multiview_mask: None,
-                    cache: None,
-                });
-
-                let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, &sprite_bg, &[]);
+                let pass = ctx.pass();
+                pass.set_pipeline(&draw.pipeline);
+                pass.set_bind_group(0, &draw.sprite_bind_group, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(2, &view_uniform_bg, &[]);
+                pass.set_bind_group(2, &draw.view_bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
         });
+    }
+}
+
+struct Light2DDrawResources {
+    sprite_bind_group: acacia_gpu::api::BindGroup,
+    view_bind_group: acacia_gpu::api::BindGroup,
+    pipeline: acacia_gpu::api::RenderPipeline,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_draw_resources(
+    gpu: &acacia_gpu::GpuDevice,
+    shader_package: &acacia_gpu::ShaderArtifactPackage,
+    light_layout: &acacia_gpu::api::BindGroupLayout,
+    color_view: &acacia_gpu::api::TextureView,
+    normal_view: &acacia_gpu::api::TextureView,
+    shadow_view: &acacia_gpu::api::TextureView,
+    camera: [f32; 4],
+    format: acacia_gpu::api::TextureFormat,
+) -> Result<Light2DDrawResources, acacia_gpu::GpuError> {
+    let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+        label: Some("light2d_sprite_sampler"),
+        mag_filter: acacia_gpu::api::FilterMode::Nearest,
+        min_filter: acacia_gpu::api::FilterMode::Nearest,
+        ..Default::default()
+    })?;
+    let sprite_layout =
+        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("light2d_sprite_bgl"),
+            entries: &[
+                texture_layout_entry(0, true),
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Sampler(
+                        acacia_gpu::api::SamplerBindingType::Filtering,
+                    ),
+                    count: None,
+                },
+                texture_layout_entry(2, true),
+                texture_layout_entry(3, false),
+            ],
+        })?;
+    let sprite_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        label: Some("light2d_sprite_bg"),
+        layout: &sprite_layout,
+        entries: &[
+            acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: acacia_gpu::api::BindingResource::TextureView(color_view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 1,
+                resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 2,
+                resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 3,
+                resource: acacia_gpu::api::BindingResource::TextureView(shadow_view),
+            },
+        ],
+    })?;
+    let view_layout =
+        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("light2d_view_uniform_bgl"),
+            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })?;
+    let view_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+        label: Some("light2d_view_uniform_buf"),
+        contents: bytemuck::bytes_of(&camera),
+        usage: acacia_gpu::api::BufferUsages::UNIFORM,
+    })?;
+    let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        label: Some("light2d_view_uniform_bg"),
+        layout: &view_layout,
+        entries: &[acacia_gpu::api::BindGroupEntry {
+            binding: 0,
+            resource: view_buffer.as_entire_binding(),
+        }],
+    })?;
+    let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some("light2d_pipeline_layout"),
+        bind_group_layouts: &[Some(&sprite_layout), Some(light_layout), Some(&view_layout)],
+        immediate_size: 0,
+    })?;
+    let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some("light2d_shader"),
+        package: shader_package,
+    })?;
+    let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+        label: Some("light2d_pipeline"),
+        layout: Some(&layout),
+        vertex: acacia_gpu::api::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            ..Default::default()
+        },
+        depth_stencil: None,
+        multisample: acacia_gpu::api::MultisampleState::default(),
+        fragment: Some(acacia_gpu::api::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            targets: &[Some(acacia_gpu::api::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: acacia_gpu::api::ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        multiview_mask: None,
+        cache: None,
+    })?;
+    Ok(Light2DDrawResources {
+        sprite_bind_group,
+        view_bind_group,
+        pipeline,
+    })
+}
+
+fn texture_layout_entry(binding: u32, filterable: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
+        binding,
+        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+        ty: acacia_gpu::api::BindingType::Texture {
+            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable },
+            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
     }
 }
 
@@ -387,11 +380,19 @@ mod tests {
         // The sprite and shadow passes must exist before the feature reads
         // sprite_color, sprite_normal, and shadow_map_2d.
         graph.add_pass("sprite_forward", |b| {
-            b.write_color("sprite_color", wgpu::TextureFormat::Rgba8UnormSrgb);
-            b.write_color("sprite_normal", wgpu::TextureFormat::Rgba16Float);
+            b.write_color(
+                "sprite_color",
+                acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            );
+            b.write_color("sprite_normal", acacia_gpu::api::TextureFormat::Rgba16Float);
         });
         graph.add_compute_pass("shadow2d", |b| {
-            b.write_color_fixed(SHADOW_MAP_2D_NAME, wgpu::TextureFormat::R32Float, 256, 16);
+            b.write_color_fixed(
+                SHADOW_MAP_2D_NAME,
+                acacia_gpu::api::TextureFormat::R32Float,
+                256,
+                16,
+            );
         });
 
         let feature = Light2DRenderFeature::default();

@@ -13,10 +13,17 @@ use crate::resource::{VirtualResourceDesc, VirtualResourceId};
 pub struct CompiledGraph {
     /// Passes in execution order (topologically sorted, dead passes removed).
     pub pass_order: Vec<PassId>,
+    pub(crate) recording_schedule: RecordingSchedule,
     /// Set of passes that survived dead pass elimination.
     pub live_passes: HashSet<PassId>,
     /// Lifetime of each live resource (indices into `pass_order`).
     pub resource_lifetimes: HashMap<VirtualResourceId, ResourceLifetime>,
+}
+
+#[derive(Debug)]
+pub(crate) struct RecordingSchedule {
+    pub(crate) initial_dependencies: Vec<u32>,
+    pub(crate) dependents: Vec<Vec<usize>>,
 }
 
 /// The range of pass_order indices during which a resource is alive.
@@ -61,12 +68,11 @@ impl RenderGraph {
         let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); pass_count];
         let mut in_degree: Vec<u32> = vec![0; pass_count];
 
-        // a) Chain edges between consecutive writers of the same resource
+        // a) Chain edges between consecutive writers of the same resource.
         for resource in &self.resources {
             for pair in resource.writers.windows(2) {
                 let (prev, next) = (pair[0], pair[1]);
-                adjacency[prev.0 as usize].push(next.0 as usize);
-                in_degree[next.0 as usize] += 1;
+                add_dependency(&mut adjacency, &mut in_degree, prev, next);
             }
         }
 
@@ -85,8 +91,31 @@ impl RenderGraph {
                     .rev()
                     .find(|writer| writer.0 as usize != reader_index && writer.0 < reader.0)
                 {
-                    adjacency[writer.0 as usize].push(reader_index);
-                    in_degree[reader_index] += 1;
+                    add_dependency(
+                        &mut adjacency,
+                        &mut in_degree,
+                        writer,
+                        PassId(reader_index as u32),
+                    );
+                }
+            }
+        }
+
+        // c) A later writer waits for every reader since the previous writer.
+        // This write-after-read edge is what makes parallel recording safe:
+        // registration order defines the resource version seen by a reader,
+        // and a later overwrite cannot enter the same recording batch.
+        for resource in &self.resources {
+            for (writer_index, &writer) in resource.writers.iter().enumerate() {
+                let previous_writer = writer_index
+                    .checked_sub(1)
+                    .map(|index| resource.writers[index]);
+                for &reader in &resource.readers {
+                    let follows_previous =
+                        previous_writer.is_none_or(|previous| reader.0 > previous.0);
+                    if follows_previous && reader.0 < writer.0 {
+                        add_dependency(&mut adjacency, &mut in_degree, reader, writer);
+                    }
                 }
             }
         }
@@ -123,11 +152,17 @@ impl RenderGraph {
             .filter(|id| live_passes.contains(id))
             .collect();
 
+        // Step 4.5: Keep the live dependency graph instead of reducing it to
+        // barrier-separated levels. The executor can start each pass as soon
+        // as that pass's own prerequisites finish.
+        let recording_schedule = build_recording_schedule(&adjacency, &live_passes, &pass_order);
+
         // Step 5: Compute resource lifetimes
         let resource_lifetimes = compute_resource_lifetimes(self, &pass_order);
 
         Ok(CompiledGraph {
             pass_order,
+            recording_schedule,
             live_passes,
             resource_lifetimes,
         })
@@ -190,6 +225,53 @@ impl RenderGraph {
         }
 
         hasher.finish()
+    }
+}
+
+fn add_dependency(
+    adjacency: &mut [Vec<usize>],
+    in_degree: &mut [u32],
+    before: PassId,
+    after: PassId,
+) {
+    let before = before.0 as usize;
+    let after = after.0 as usize;
+    if before == after || adjacency[before].contains(&after) {
+        return;
+    }
+    adjacency[before].push(after);
+    in_degree[after] += 1;
+}
+
+fn build_recording_schedule(
+    adjacency: &[Vec<usize>],
+    live_passes: &HashSet<PassId>,
+    pass_order: &[PassId],
+) -> RecordingSchedule {
+    let mut order_index = vec![usize::MAX; adjacency.len()];
+    for (index, pass) in pass_order.iter().enumerate() {
+        order_index[pass.0 as usize] = index;
+    }
+
+    let mut initial_dependencies = vec![0_u32; pass_order.len()];
+    let mut dependents = vec![Vec::new(); pass_order.len()];
+    for &before in live_passes {
+        let before_index = order_index[before.0 as usize];
+        for &after in &adjacency[before.0 as usize] {
+            if !live_passes.contains(&PassId(after as u32)) {
+                continue;
+            }
+            let after_index = order_index[after];
+            dependents[before_index].push(after_index);
+            initial_dependencies[after_index] += 1;
+        }
+    }
+    for after in &mut dependents {
+        after.sort_unstable();
+    }
+    RecordingSchedule {
+        initial_dependencies,
+        dependents,
     }
 }
 

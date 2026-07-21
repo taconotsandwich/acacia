@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) struct ActiveCameraOutput {
     pub(super) viewport: CameraViewportPixels,
-    pub(super) color_clear: Option<wgpu::Color>,
+    pub(super) color_clear: Option<acacia_gpu::api::Color>,
     pub(super) clear_depth: bool,
     pub(super) draws_skybox: bool,
 }
@@ -11,7 +11,7 @@ pub(super) struct ActiveCameraOutput {
 pub(super) struct ActiveCameraSettings {
     pub(super) viewport: CameraViewport,
     pub(super) clear_mode: CameraClearMode,
-    pub(super) color_clear: Option<wgpu::Color>,
+    pub(super) color_clear: Option<acacia_gpu::api::Color>,
     pub(super) clear_depth: bool,
     pub(super) draws_skybox: bool,
     pub(super) target_texture: Option<u64>,
@@ -53,9 +53,9 @@ pub(super) fn clear_component(value: f32, default: f64) -> f64 {
 
 pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_skybox) = match camera.clear_mode {
-        CameraClearMode::Skybox => (Some(wgpu::Color::BLACK), true, true),
+        CameraClearMode::Skybox => (Some(acacia_gpu::api::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
-            Some(wgpu::Color {
+            Some(acacia_gpu::api::Color {
                 r: clear_component(camera.clear_color[0], 0.0),
                 g: clear_component(camera.clear_color[1], 0.0),
                 b: clear_component(camera.clear_color[2], 0.0),
@@ -107,7 +107,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
         .unwrap_or(ActiveCameraSettings {
             viewport: CameraViewport::FULL,
             clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(wgpu::Color::BLACK),
+            color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
             draws_skybox: false,
             target_texture: None,

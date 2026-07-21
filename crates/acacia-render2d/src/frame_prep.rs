@@ -10,7 +10,7 @@
 //! 2. The render feature reads `SpritePreparedFrame` + `SpriteInstanceBuffer`
 //!    + `SpriteRenderResources` + `SpriteViewBuffer` and emits draw calls.
 //!
-//! Atlas `wgpu::BindGroup`s are cached by `SpriteRenderResources`; this system
+//! Atlas `acacia_gpu::api::BindGroup`s are cached by `SpriteRenderResources`; this system
 //! only prepares frame-local draw data and atlas metadata.
 
 use std::collections::HashMap;
@@ -67,9 +67,9 @@ impl SpriteNormalMapBindings {
 /// demand; never shrunk (sprite counts in real scenes are stable in the
 /// long run).
 pub struct SpriteInstanceBuffer {
-    /// `wgpu::Buffer` with usage `VERTEX | COPY_DST`. `None` until first
+    /// `acacia_gpu::api::Buffer` with usage `VERTEX | COPY_DST`. `None` until first
     /// frame with any sprites.
-    buffer: Option<wgpu::Buffer>,
+    buffer: Option<acacia_gpu::api::Buffer>,
     /// Capacity in **`SpriteInstance` records**, not bytes.
     capacity: usize,
     /// How many records were written this frame (lower bound for draw calls).
@@ -101,7 +101,7 @@ impl SpriteInstanceBuffer {
         }
     }
 
-    /// Construct an instance buffer wrapping a pre-uploaded `wgpu::Buffer`.
+    /// Construct an instance buffer wrapping a pre-uploaded `acacia_gpu::api::Buffer`.
     ///
     /// The caller guarantees: (1) `buffer` was created with usage
     /// `VERTEX | COPY_DST`; (2) it contains at least `written` valid
@@ -109,7 +109,7 @@ impl SpriteInstanceBuffer {
     /// is the total record count the buffer can hold. Used by integration
     /// tests and by downstream consumers that drive sprite rendering
     /// outside the production `prepare_sprite_frame_system`.
-    pub fn from_buffer(buffer: wgpu::Buffer, capacity: usize, written: usize) -> Self {
+    pub fn from_buffer(buffer: acacia_gpu::api::Buffer, capacity: usize, written: usize) -> Self {
         Self {
             buffer: Some(buffer),
             capacity,
@@ -120,7 +120,7 @@ impl SpriteInstanceBuffer {
 
     /// The underlying GPU buffer, or `None` if no sprite has ever been
     /// uploaded.
-    pub fn buffer(&self) -> Option<&wgpu::Buffer> {
+    pub fn buffer(&self) -> Option<&acacia_gpu::api::Buffer> {
         self.buffer.as_ref()
     }
 
@@ -249,16 +249,22 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
             let new_capacity =
                 SpriteInstanceBuffer::next_capacity(current_capacity, scratch.instances.len());
             let new_buffer = {
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
-                    return;
-                };
+                let gpu = world
+                    .get_resource::<GpuDevice>()
+                    .expect("GPU was checked before sprite frame preparation");
                 let size_bytes = (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
-                gpu.device().create_buffer(&wgpu::BufferDescriptor {
+                gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                     label: Some("acacia.render2d.instance_buffer"),
                     size: size_bytes,
-                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::api::BufferUsages::VERTEX
+                        | acacia_gpu::api::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 })
+            };
+            let Ok(new_buffer) = new_buffer else {
+                tracing::warn!("failed to allocate sprite instance buffer");
+                world.insert_resource(scratch);
+                return;
             };
             if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
                 buf.buffer = Some(new_buffer);
@@ -292,8 +298,16 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
         ) else {
             return;
         };
-        if let Some(buffer) = buffer_res.buffer() {
-            gpu.queue().write_buffer(buffer, 0, bytes);
+        let upload = buffer_res
+            .buffer()
+            .map(|buffer| gpu.write_buffer(buffer, 0, bytes));
+        if let Some(Err(error)) = upload {
+            tracing::warn!(%error, "failed to upload sprite instances");
+            if let Some(buffer_res) = world.get_resource_mut::<SpriteInstanceBuffer>() {
+                buffer_res.uploaded_bytes.clear();
+            }
+            world.insert_resource(scratch);
+            return;
         }
     }
 

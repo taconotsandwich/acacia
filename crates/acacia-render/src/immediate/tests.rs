@@ -85,13 +85,13 @@ fn features_register_on_opposite_sides_of_presentation() {
 
     let mut graph = RenderGraph::new(128, 128);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
-        builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     ImmediateDepthFeature.build(&mut graph, &world);
     graph.add_pass("tonemap", |builder| {
         builder.read("hdr");
-        builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
@@ -126,8 +126,8 @@ fn features_ignore_non_3d_views() {
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
-        builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     let pass_count = graph.pass_count();

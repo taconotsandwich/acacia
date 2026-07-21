@@ -4,7 +4,7 @@
 
 use super::{EmittedEntryPoint, EntryPointStage};
 
-pub(super) fn parse_and_validate(
+pub(crate) fn parse_and_validate(
     wgsl: &str,
 ) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
     let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
@@ -69,7 +69,7 @@ fn spv_bounds_checks() -> naga::proc::BoundsCheckPolicies {
     }
 }
 
-pub(super) fn emit_msl(
+pub(crate) fn emit_msl(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
 ) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
@@ -128,7 +128,7 @@ pub(super) fn emit_msl(
 /// samplers), with the runtime-array sizes buffer on the next free buffer
 /// slot. This is the scheme a user Metal backend can re-derive from the
 /// module alone, without a pipeline layout.
-fn assign_msl_resource_slots(
+pub(crate) fn assign_msl_resource_slots(
     module: &naga::Module,
 ) -> Result<naga::back::msl::EntryPointResources, String> {
     use naga::back::msl;

@@ -36,7 +36,7 @@ pub enum RhiError {
         object: &'static str,
         reason: String,
     },
-    #[error("invalid frame operation {operation}, command {command:?}: {reason}")]
+    #[error("invalid submission operation {operation}, command {command:?}: {reason}")]
     InvalidCommand {
         operation: usize,
         command: Option<usize>,

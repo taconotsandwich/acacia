@@ -46,10 +46,23 @@ pub(crate) fn add_2d_fullscreen_pipeline_resources(app: &mut App) {
     }
 
     let fullscreen_pipeline = {
+        let Some(shaders) = app
+            .world
+            .get_resource::<acacia_shader::ShaderVariantCache>()
+            .map(|cache| std::sync::Arc::clone(cache.library()))
+        else {
+            return;
+        };
         let Some(gpu) = app.world.get_resource::<acacia_gpu::GpuDevice>() else {
             return;
         };
-        acacia_material::FullscreenPipelineRes::new(gpu)
+        match acacia_material::FullscreenPipelineRes::new(gpu, &shaders) {
+            Ok(pipeline) => pipeline,
+            Err(err) => {
+                tracing::error!(%err, "failed to initialize 2D fullscreen pipelines");
+                return;
+            }
+        }
     };
     app.world.insert_resource(fullscreen_pipeline);
 }

@@ -2,13 +2,13 @@ use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, CompiledFrame,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, PollMode,
-    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
-    RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
-    SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
-    TextureViewHandle,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
+    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
+    RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle,
+    TextureViewDescriptor, TextureViewHandle,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -161,8 +161,8 @@ impl RhiDevice for MetalDevice {
         self.destroy_impl(object)
     }
 
-    fn submit(&self, frame: CompiledFrame) -> RhiResult<SubmissionId> {
-        self.submit_impl(frame)
+    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+        self.submit_impl(submission)
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {

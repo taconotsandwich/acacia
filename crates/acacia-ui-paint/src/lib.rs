@@ -6,6 +6,7 @@ pub mod instance;
 pub mod paint_list;
 pub mod painter;
 pub mod pipeline;
+#[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 
 pub use batch::{

@@ -1,13 +1,22 @@
 use crate::{
-    CompiledFrame, ComputeCommand, FrameOperation, GraphicsCapabilities, GraphicsFeatures,
-    ObjectKind, RenderCommand, RhiError, RhiResult, TimestampWrites,
+    CommandPacket, ComputeCommand, FrameOperation, GraphicsCapabilities, GraphicsFeatures,
+    ObjectKind, OrderedSubmission, RenderCommand, RhiError, RhiResult, TimestampWrites,
 };
 
 mod transfer;
 
-impl CompiledFrame {
+impl CommandPacket {
     pub fn validate(&self, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
+        self.validate_from(capabilities, 0)
+    }
+
+    fn validate_from(
+        &self,
+        capabilities: &GraphicsCapabilities,
+        operation_base: usize,
+    ) -> RhiResult<()> {
         for (operation_index, operation) in self.operations.iter().enumerate() {
+            let operation_index = operation_base + operation_index;
             match operation {
                 FrameOperation::Render(packet) => {
                     validate_render(operation_index, packet, capabilities)?;
@@ -28,6 +37,17 @@ impl CompiledFrame {
                     )?;
                 }
             }
+        }
+        Ok(())
+    }
+}
+
+impl OrderedSubmission {
+    pub fn validate(&self, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
+        let mut operation_base = 0;
+        for packet in &self.packets {
+            packet.validate_from(capabilities, operation_base)?;
+            operation_base += packet.operations.len();
         }
         Ok(())
     }

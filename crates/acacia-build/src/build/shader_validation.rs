@@ -1,26 +1,26 @@
-//! Pack-time shader validation.
+//! Build-time shader compilation and graphics-content validation.
 //!
-//! Two gates run during `acacia build`:
+//! Two graphics-content steps run during `acacia build`:
 //!
-//! * **Engine corpus** — [`step_validate_engine_shaders`] composes and
-//!   naga-validates every variant of every engine shader registry via
-//!   `acacia_shader_aot::validate_engine_corpus`. A failure here is a broken
-//!   engine (a shader that cannot compile on any device), so the build fails
-//!   with the aggregated report.
-//! * **Packed project content** — [`PackedShaderAssets`] collects every
-//!   packed `.wgsl` asset and particle-effect document while content groups
-//!   are written, then validates them: shaders with `#import` resolution
-//!   against the project's other packed `.wgsl` assets and span-carrying
-//!   naga diagnostics, effects by composing and validating the exact
-//!   `particle_sim` variant their modifier list derives.
+//! * **One baked shader library** — engine variants and imported project WGSL
+//!   are composed, validated, and compiled together. Runtime project roots are
+//!   replaced by compact immutable shader assets; include-only WGSL remains a
+//!   build input and is omitted from content groups.
+//! * **Packed particle content** — the exact `particle_sim` variant derived
+//!   from every packed particle-effect document is inserted into that library.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
 
+use acacia_asset::AssetRegistry;
 use acacia_core::AssetId;
+use acacia_project::manifest::GraphicsBackend;
 
+use super::content_group_assets::{editor_only_graph_view_asset_ids, CacheFileIndex};
+use super::BuildContext;
 use crate::error::BuildError as CliError;
 
-/// Registry type name the shader importer stamps on packed `.wgsl` assets.
+/// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 const SHADER_TYPE_NAME: &str = "Shader";
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
 const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.particles.ParticleEffect";
@@ -28,6 +28,7 @@ const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.particles.ParticleEffect";
 /// Validate the engine shader corpus once per build. Cheap (CPU-only
 /// compose + naga validate) and gated hard: a corpus failure fails the
 /// build with the aggregated per-variant report.
+#[cfg(test)]
 pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     eprintln!("validating engine shader corpus...");
     let report =
@@ -36,88 +37,187 @@ pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     Ok(())
 }
 
-/// One packed text asset relevant to shader validation.
-struct PackedTextAsset {
-    id: AssetId,
-    /// Canonical project-relative path: the asset key minus its scheme.
-    path: String,
-    text: String,
+#[derive(Debug, Default)]
+pub(super) struct ProjectShaderAssets {
+    runtime: HashMap<AssetId, Vec<u8>>,
+    build_only: HashSet<AssetId>,
 }
 
-/// Shader-relevant assets observed while packing content groups. Feed every
-/// packed asset through [`observe`](Self::observe), then run
-/// [`validate`](Self::validate) once all groups are collected — imports may
-/// cross group boundaries, so validation needs the whole packed shader set.
-#[derive(Default)]
-pub(super) struct PackedShaderAssets {
-    shaders: Vec<PackedTextAsset>,
-    effects: Vec<PackedTextAsset>,
-}
-
-impl PackedShaderAssets {
-    pub(super) fn observe(
-        &mut self,
+impl ProjectShaderAssets {
+    pub(super) fn packed_data(
+        &self,
         id: AssetId,
-        key: &str,
         type_name: &str,
-        data: &[u8],
-    ) -> Result<(), CliError> {
-        let bucket = match type_name {
-            SHADER_TYPE_NAME => &mut self.shaders,
-            PARTICLE_EFFECT_TYPE_NAME => &mut self.effects,
-            _ => return Ok(()),
-        };
-        let text = std::str::from_utf8(data).map_err(|e| {
-            CliError::Other(format!(
-                "packed asset '{key}' ({id}) is not valid UTF-8: {e}"
-            ))
-        })?;
-        bucket.push(PackedTextAsset {
-            id,
-            path: virtual_path(key),
-            text: text.to_string(),
+        imported: Vec<u8>,
+    ) -> Result<Option<Vec<u8>>, CliError> {
+        if type_name != SHADER_TYPE_NAME {
+            return Ok(Some(imported));
+        }
+        if let Some(data) = self.runtime.get(&id) {
+            return Ok(Some(data.clone()));
+        }
+        if self.build_only.contains(&id) {
+            return Ok(None);
+        }
+        Err(CliError::Other(format!(
+            "shader asset {id} was not processed by the build-time shader compiler"
+        )))
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct ShaderBuildOutput {
+    pub(super) library_path: Option<PathBuf>,
+    pub(super) project_assets: ProjectShaderAssets,
+}
+
+pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
+    let inputs = collect_project_shader_inputs(ctx)?;
+    if ctx.is_server() || !ctx.engine_packages.contains("acacia-render") {
+        return Ok(ShaderBuildOutput {
+            library_path: None,
+            project_assets: ProjectShaderAssets {
+                runtime: HashMap::new(),
+                build_only: inputs.source_ids.into_values().collect(),
+            },
         });
-        Ok(())
     }
 
-    pub(super) fn validate(&self) -> Result<(), CliError> {
-        if self.shaders.is_empty() && self.effects.is_empty() {
-            return Ok(());
-        }
+    let backend = match ctx.graphics_backend {
+        GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
+        GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
+    };
+    let backends = [backend];
 
-        let imports: BTreeMap<String, String> = self
-            .shaders
-            .iter()
-            .map(|s| (s.path.clone(), s.text.clone()))
-            .collect();
-
-        for shader in &self.shaders {
-            acacia_shader_aot::validate_wgsl_source(&shader.path, &shader.text, &imports).map_err(
-                |e| {
-                    CliError::Other(format!(
-                        "packed shader asset '{}' ({}) failed validation:\n{e}",
-                        shader.path, shader.id
-                    ))
-                },
-            )?;
-        }
-
-        for effect in &self.effects {
-            acacia_shader_aot::validate_particle_effect_toml(&effect.text).map_err(|e| {
+    eprintln!("building baked shader library for {}...", backend.name());
+    let (library, built_project) = acacia_shader_aot::build_engine_and_project_shader_library(
+        &inputs.sources,
+        &inputs.content_variants,
+        &backends,
+    )
+    .map_err(|error| CliError::Other(error.to_string()))?;
+    let mut project_assets = ProjectShaderAssets::default();
+    for built in built_project {
+        let id = inputs
+            .source_ids
+            .get(&built.library_key)
+            .copied()
+            .ok_or_else(|| {
                 CliError::Other(format!(
-                    "particle effect '{}' ({}) failed shader validation: {e}",
-                    effect.path, effect.id
+                    "shader compiler returned unknown project key '{}'",
+                    built.library_key
                 ))
             })?;
+        match built.asset {
+            Some(asset) => {
+                let encoded = asset
+                    .encode()
+                    .map_err(|error| CliError::Other(error.to_string()))?;
+                project_assets.runtime.insert(id, encoded);
+            }
+            None => {
+                project_assets.build_only.insert(id);
+            }
         }
-
-        eprintln!(
-            "  validated {} shader asset(s), {} particle effect(s)",
-            self.shaders.len(),
-            self.effects.len()
-        );
-        Ok(())
     }
+    if project_assets.runtime.len() + project_assets.build_only.len() != inputs.sources.len() {
+        return Err(CliError::Other(
+            "build-time shader compiler did not classify every project shader".to_string(),
+        ));
+    }
+    let variant_count = library.len();
+    let encoded = library
+        .encode()
+        .map_err(|error| CliError::Other(error.to_string()))?;
+    std::fs::create_dir_all(&ctx.build_dir)?;
+    let path = ctx.build_dir.join("shaders.acsl");
+    if std::fs::read(&path).ok().as_deref() != Some(encoded.as_slice()) {
+        std::fs::write(&path, &encoded)?;
+    }
+    eprintln!(
+        "  baked {variant_count} shader variants into {} bytes",
+        encoded.len()
+    );
+    Ok(ShaderBuildOutput {
+        library_path: Some(path),
+        project_assets,
+    })
+}
+
+struct ProjectShaderInputs {
+    sources: Vec<acacia_shader_aot::ProjectShaderSource>,
+    source_ids: BTreeMap<String, AssetId>,
+    content_variants: Vec<acacia_shader_aot::ComposedVariant>,
+}
+
+fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
+    let registry_path = ctx.project_dir.join("assets.registry");
+    let registry = if registry_path.exists() {
+        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)
+            .map_err(|error| CliError::Other(format!("failed to load asset registry: {error}")))?
+    } else {
+        AssetRegistry::new()
+    };
+    let profile = ctx.target.platform_profile();
+    let cache_index = CacheFileIndex::build(&ctx.cache_dir, &profile.name)?;
+    let excluded = editor_only_graph_view_asset_ids(&ctx.project_dir, &registry, &cache_index)?;
+    let mut sources = Vec::new();
+    let mut source_ids = BTreeMap::new();
+    let mut content_variants = Vec::new();
+    for entry in registry.all_entries() {
+        if excluded.contains(&entry.id) {
+            continue;
+        }
+        let Some(cache_file) = cache_index.lookup(entry.id) else {
+            continue;
+        };
+        let type_name = entry.type_name.as_deref();
+        if type_name != Some(SHADER_TYPE_NAME) && type_name != Some(PARTICLE_EFFECT_TYPE_NAME) {
+            continue;
+        }
+        let key = entry.key.as_ref().ok_or_else(|| {
+            CliError::Other(format!(
+                "shader-relevant asset {} has no canonical asset key",
+                entry.id
+            ))
+        })?;
+        let source = std::fs::read_to_string(&cache_file).map_err(|error| {
+            CliError::Other(format!(
+                "shader-relevant asset '{}' ({}) is not valid UTF-8: {error}",
+                key, entry.id
+            ))
+        })?;
+        if type_name == Some(SHADER_TYPE_NAME) {
+            let library_key = format!("project://{}", entry.id);
+            source_ids.insert(library_key.clone(), entry.id);
+            sources.push(acacia_shader_aot::ProjectShaderSource {
+                library_key,
+                virtual_path: virtual_path(key.as_str()),
+                source,
+            });
+        } else {
+            let variant =
+                acacia_shader_aot::compose_particle_effect_variant(&source).map_err(|error| {
+                    CliError::Other(format!(
+                        "particle effect '{}' ({}) failed build-time shader composition: {error}",
+                        virtual_path(key.as_str()),
+                        entry.id
+                    ))
+                })?;
+            content_variants.push(variant);
+        }
+    }
+    sources.sort_by(|left, right| left.library_key.cmp(&right.library_key));
+    content_variants.sort_by(|left, right| {
+        left.set_name
+            .cmp(&right.set_name)
+            .then_with(|| left.defines.cmp(&right.defines))
+    });
+    Ok(ProjectShaderInputs {
+        sources,
+        source_ids,
+        content_variants,
+    })
 }
 
 /// Canonical project-relative path for diagnostics and `#import` resolution:

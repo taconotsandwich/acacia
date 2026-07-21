@@ -84,7 +84,7 @@ impl RenderFeature for Render2DFeature {
                     graph.set_clear_color(color);
                 }
             } else if let Some(bg) = active_camera2d_background(world) {
-                graph.set_clear_color(wgpu::Color {
+                graph.set_clear_color(acacia_gpu::api::Color {
                     r: bg[0] as f64,
                     g: bg[1] as f64,
                     b: bg[2] as f64,
@@ -122,7 +122,7 @@ impl RenderFeature for Render2DFeature {
                 }
 
                 let instance_buffer = sprite_instances.and_then(SpriteInstanceBuffer::buffer);
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 for command in commands {
                     match command.kind {
                         Draw2DKind::Tilemap { draw_index } => {
@@ -146,7 +146,7 @@ impl RenderFeature for Render2DFeature {
                                 resources,
                                 view,
                                 instance_buffer,
-                                res.gpu.device(),
+                                res.gpu,
                                 res.textures,
                                 prepared,
                                 start,
@@ -165,7 +165,7 @@ fn render2d_target_format(
     world: &World,
     settings: &RenderTargetSettings,
     target: &str,
-) -> wgpu::TextureFormat {
+) -> acacia_gpu::api::TextureFormat {
     if target == FRAME_TARGET_GRAPH_OUTPUT {
         return world
             .get_resource::<FrameTarget>()
@@ -276,7 +276,7 @@ fn sprite_matches_batch(
 }
 
 fn draw_tilemap(
-    pass: &mut wgpu::RenderPass<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
     resources: &TilemapRenderResources,
     view: &SpriteViewBuffer,
     draw: &crate::gpu_frame::TilemapGpuDraw,
@@ -290,11 +290,11 @@ fn draw_tilemap(
 
 #[allow(clippy::too_many_arguments)]
 fn draw_sprite_batch(
-    pass: &mut wgpu::RenderPass<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
     resources: &SpriteRenderResources,
     view: &SpriteViewBuffer,
-    instance_buffer: &wgpu::Buffer,
-    device: &wgpu::Device,
+    instance_buffer: &acacia_gpu::api::Buffer,
+    gpu: &acacia_gpu::GpuDevice,
     textures: &TextureStore,
     prepared: &SpritePreparedFrame,
     start: usize,
@@ -315,13 +315,15 @@ fn draw_sprite_batch(
         return;
     };
 
-    let atlas_bg = resources.atlas_bind_group(device, prepared_atlas.texture, atlas_view);
+    let Ok(atlas_bg) = resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view) else {
+        return;
+    };
     pass.set_pipeline(resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit));
     pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
     pass.set_vertex_buffer(1, instance_buffer.slice(..));
     pass.set_index_buffer(
         resources.quad_index_buffer.slice(..),
-        wgpu::IndexFormat::Uint16,
+        acacia_gpu::api::IndexFormat::Uint16,
     );
     pass.set_bind_group(0, &view.bind_group, &[]);
     pass.set_bind_group(1, &atlas_bg, &[]);
@@ -333,7 +335,9 @@ fn draw_sprite_batch(
         let Ok(normal_view) = textures.view(normal_handle) else {
             return;
         };
-        let normal_bg = resources.normal_bind_group(device, normal_handle, normal_view);
+        let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, normal_view) else {
+            return;
+        };
         pass.set_bind_group(2, &normal_bg, &[]);
     }
 

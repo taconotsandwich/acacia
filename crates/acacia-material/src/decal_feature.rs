@@ -7,7 +7,6 @@ use acacia_render::{
     Camera3D, CurrentRenderCamera, Decal, DecalChannels, MaterialId, RenderTargetSettings,
 };
 use glam::{Mat4, Vec3};
-use wgpu::util::DeviceExt;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::material::{AlphaMode, MaterialStore};
@@ -63,8 +62,8 @@ struct DecalRenderItem {
 
 struct PreparedDecal {
     channel_bits: u8,
-    _uniform_buffer: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
+    _uniform_buffer: acacia_gpu::api::Buffer,
+    bind_group: acacia_gpu::api::BindGroup,
 }
 
 impl RenderFeature for DecalFeature {
@@ -103,12 +102,18 @@ impl RenderFeature for DecalFeature {
             .copied()
             .unwrap_or_default()
             .sample_count;
+        let shader_package = world
+            .get_resource::<acacia_shader::ShaderVariantCache>()
+            .and_then(|cache| crate::shader_package::fixed(cache.library(), "decal").ok());
 
         graph.add_pass("decals", |b| {
             b.read("depth_linear");
-            b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-            b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-            b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color(
+                "metallic_roughness",
+                acacia_gpu::api::TextureFormat::Rg8Unorm,
+            );
 
             b.set_execute_with_world(move |ctx, world, res| {
                 let decals = collect_decal_render_items(world);
@@ -142,22 +147,42 @@ impl RenderFeature for DecalFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-                let depth_layout = create_depth_bind_group_layout(device);
-                let decal_layout = create_decal_bind_group_layout(device);
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("decal_projection_shader"),
-                    source: wgpu::ShaderSource::Wgsl(decal_shader_source().into()),
-                });
+                let device = res.gpu;
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("decals: baked shader package missing");
+                    return;
+                };
+                let Ok(depth_layout) = create_depth_bind_group_layout(device) else {
+                    tracing::warn!("decals: depth layout creation failed");
+                    return;
+                };
+                let Ok(decal_layout) = create_decal_bind_group_layout(device) else {
+                    tracing::warn!("decals: uniform layout creation failed");
+                    return;
+                };
+                let Ok(shader_module) =
+                    device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                        label: Some("decal_projection_shader"),
+                        package: shader_package,
+                    })
+                else {
+                    tracing::warn!("decals: shader package creation failed");
+                    return;
+                };
 
-                let depth_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("decal_depth"),
-                    layout: &depth_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(depth_view),
-                    }],
-                });
+                let Ok(depth_bg) =
+                    device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("decal_depth"),
+                        layout: &depth_layout,
+                        entries: &[acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: acacia_gpu::api::BindingResource::TextureView(depth_view),
+                        }],
+                    })
+                else {
+                    tracing::warn!("decals: depth bind group creation failed");
+                    return;
+                };
 
                 let mut pipelines = BTreeMap::new();
                 for &bits in decals
@@ -166,46 +191,54 @@ impl RenderFeature for DecalFeature {
                     .collect::<BTreeSet<_>>()
                     .iter()
                 {
-                    pipelines.insert(
-                        bits,
-                        create_decal_pipeline(
-                            device,
-                            &shader_module,
-                            camera_layout,
-                            &depth_layout,
-                            &decal_layout,
-                            sample_count,
-                            DecalChannels::from_bits(bits),
-                        ),
-                    );
+                    let Ok(pipeline) = create_decal_pipeline(
+                        device,
+                        &shader_module,
+                        camera_layout,
+                        &depth_layout,
+                        &decal_layout,
+                        sample_count,
+                        DecalChannels::from_bits(bits),
+                    ) else {
+                        tracing::warn!("decals: pipeline creation failed");
+                        return;
+                    };
+                    pipelines.insert(bits, pipeline);
                 }
 
-                let prepared = decals
-                    .iter()
-                    .map(|item| {
-                        let uniform_buffer =
-                            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("decal_uniform"),
-                                contents: bytemuck::bytes_of(&item.uniforms),
-                                usage: wgpu::BufferUsages::UNIFORM,
-                            });
-                        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let mut prepared = Vec::with_capacity(decals.len());
+                for item in &decals {
+                    let Ok(uniform_buffer) =
+                        device.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                            label: Some("decal_uniform"),
+                            contents: bytemuck::bytes_of(&item.uniforms),
+                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                        })
+                    else {
+                        tracing::warn!("decals: uniform buffer creation failed");
+                        return;
+                    };
+                    let Ok(bind_group) =
+                        device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                             label: Some("decal_uniforms"),
                             layout: &decal_layout,
-                            entries: &[wgpu::BindGroupEntry {
+                            entries: &[acacia_gpu::api::BindGroupEntry {
                                 binding: 0,
                                 resource: uniform_buffer.as_entire_binding(),
                             }],
-                        });
-                        PreparedDecal {
-                            channel_bits: item.channel_bits,
-                            _uniform_buffer: uniform_buffer,
-                            bind_group,
-                        }
-                    })
-                    .collect::<Vec<_>>();
+                        })
+                    else {
+                        tracing::warn!("decals: uniform bind group creation failed");
+                        return;
+                    };
+                    prepared.push(PreparedDecal {
+                        channel_bits: item.channel_bits,
+                        _uniform_buffer: uniform_buffer,
+                        bind_group,
+                    });
+                }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &depth_bg, &[]);
 
@@ -358,15 +391,17 @@ fn alpha_cutoff(alpha_mode: AlphaMode) -> f32 {
     }
 }
 
-fn create_depth_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn create_depth_bind_group_layout(
+    device: &acacia_gpu::GpuDevice,
+) -> Result<acacia_gpu::api::BindGroupLayout, acacia_gpu::GpuError> {
+    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("decal_depth"),
-        entries: &[wgpu::BindGroupLayoutEntry {
+        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
             binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2,
+            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+            ty: acacia_gpu::api::BindingType::Texture {
+                sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
+                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                 multisampled: false,
             },
             count: None,
@@ -374,14 +409,17 @@ fn create_depth_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
     })
 }
 
-fn create_decal_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn create_decal_bind_group_layout(
+    device: &acacia_gpu::GpuDevice,
+) -> Result<acacia_gpu::api::BindGroupLayout, acacia_gpu::GpuError> {
+    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("decal_uniforms"),
-        entries: &[wgpu::BindGroupLayoutEntry {
+        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
             binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
+            visibility: acacia_gpu::api::ShaderStages::VERTEX
+                | acacia_gpu::api::ShaderStages::FRAGMENT,
+            ty: acacia_gpu::api::BindingType::Buffer {
+                ty: acacia_gpu::api::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
@@ -391,86 +429,81 @@ fn create_decal_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
 }
 
 fn create_decal_pipeline(
-    device: &wgpu::Device,
-    shader_module: &wgpu::ShaderModule,
-    camera_layout: &wgpu::BindGroupLayout,
-    depth_layout: &wgpu::BindGroupLayout,
-    decal_layout: &wgpu::BindGroupLayout,
+    device: &acacia_gpu::GpuDevice,
+    shader_module: &acacia_gpu::api::ShaderModule,
+    camera_layout: &acacia_gpu::api::BindGroupLayout,
+    depth_layout: &acacia_gpu::api::BindGroupLayout,
+    decal_layout: &acacia_gpu::api::BindGroupLayout,
     sample_count: u32,
     channels: DecalChannels,
-) -> wgpu::RenderPipeline {
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("decal_projection_pipeline"),
-        bind_group_layouts: &[Some(camera_layout), Some(depth_layout), Some(decal_layout)],
-        immediate_size: 0,
-    });
+) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+    let pipeline_layout =
+        device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("decal_projection_pipeline"),
+            bind_group_layouts: &[Some(camera_layout), Some(depth_layout), Some(decal_layout)],
+            immediate_size: 0,
+        })?;
 
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some("decal_projection"),
         layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
+        vertex: acacia_gpu::api::VertexState {
             module: shader_module,
             entry_point: Some("vs_main"),
             buffers: &[],
             compilation_options: Default::default(),
         },
-        fragment: Some(wgpu::FragmentState {
+        fragment: Some(acacia_gpu::api::FragmentState {
             module: shader_module,
             entry_point: Some("fs_main"),
             targets: &[
-                Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                Some(acacia_gpu::api::ColorTargetState {
+                    format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
+                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
                     write_mask: if channels.contains(DecalChannels::ALBEDO) {
-                        wgpu::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::ALL
                     } else {
-                        wgpu::ColorWrites::empty()
+                        acacia_gpu::api::ColorWrites::empty()
                     },
                 }),
-                Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                Some(acacia_gpu::api::ColorTargetState {
+                    format: acacia_gpu::api::TextureFormat::Rgba16Float,
+                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
                     write_mask: if channels.contains(DecalChannels::NORMAL) {
-                        wgpu::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::ALL
                     } else {
-                        wgpu::ColorWrites::empty()
+                        acacia_gpu::api::ColorWrites::empty()
                     },
                 }),
-                Some(wgpu::ColorTargetState {
+                Some(acacia_gpu::api::ColorTargetState {
                     // Rg8Unorm: R=metallic, G=roughness. Alpha-blend (decal
                     // coverage in fragment .a) so decals modulate roughness by
                     // coverage like albedo/normal. GREEN keeps metallic intact.
-                    format: wgpu::TextureFormat::Rg8Unorm,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    format: acacia_gpu::api::TextureFormat::Rg8Unorm,
+                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
                     write_mask: if channels.contains(DecalChannels::ROUGHNESS) {
-                        wgpu::ColorWrites::GREEN
+                        acacia_gpu::api::ColorWrites::GREEN
                     } else {
-                        wgpu::ColorWrites::empty()
+                        acacia_gpu::api::ColorWrites::empty()
                     },
                 }),
             ],
             compilation_options: Default::default(),
         }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            front_face: wgpu::FrontFace::Ccw,
-            cull_mode: Some(wgpu::Face::Front),
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            front_face: acacia_gpu::api::FrontFace::Ccw,
+            cull_mode: Some(acacia_gpu::api::Face::Front),
             ..Default::default()
         },
         depth_stencil: None,
-        multisample: wgpu::MultisampleState {
+        multisample: acacia_gpu::api::MultisampleState {
             count: sample_count,
             ..Default::default()
         },
         multiview_mask: None,
         cache: None,
     })
-}
-
-/// Preprocess the decal shader, composing the
-/// [`crate::shader_registry::DECAL`] entry.
-fn decal_shader_source() -> String {
-    crate::shader_registry::compose(&crate::shader_registry::DECAL, &BTreeSet::new())
 }
 
 const _: () = assert!(std::mem::size_of::<DecalUniforms>() == 176);

@@ -371,9 +371,8 @@ pub fn video_ui_bind_system(world: &mut World) {
         };
         let key = surface_key(id);
         scratch.live_surface_keys.insert(key);
-        buffers.upload_surface_rgba(
-            gpu.device(),
-            gpu.queue(),
+        if let Err(error) = buffers.upload_surface_rgba(
+            gpu,
             pipeline_res,
             UiSurfaceRgbaUpload {
                 key,
@@ -381,7 +380,9 @@ pub fn video_ui_bind_system(world: &mut World) {
                 height: frame.height,
                 rgba: &frame.rgba,
             },
-        );
+        ) {
+            tracing::warn!(%error, "failed to upload video UI surface");
+        }
     }
     buffers.clear_unused_surfaces(&scratch.live_surface_keys);
     scratch.live_surface_keys.clear();

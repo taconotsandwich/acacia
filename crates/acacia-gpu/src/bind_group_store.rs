@@ -1,5 +1,9 @@
 use acacia_ecs::Resource;
 
+use crate::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout,
+    BindGroupLayoutDescriptor, BindingResource, BufferBinding,
+};
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
 use crate::error::GpuError;
@@ -17,8 +21,8 @@ pub enum BindGroupEntry {
 }
 
 pub struct BindGroupStore {
-    layouts: SlotMap<wgpu::BindGroupLayout>,
-    groups: SlotMap<wgpu::BindGroup>,
+    layouts: SlotMap<BindGroupLayout>,
+    groups: SlotMap<BindGroup>,
 }
 
 impl Resource for BindGroupStore {}
@@ -34,9 +38,11 @@ impl BindGroupStore {
     pub fn create_layout(
         &mut self,
         gpu: &GpuDevice,
-        desc: &wgpu::BindGroupLayoutDescriptor,
+        desc: &BindGroupLayoutDescriptor<'_>,
     ) -> BindGroupLayoutHandle {
-        let layout = gpu.device().create_bind_group_layout(desc);
+        let layout = gpu
+            .create_bind_group_layout(desc)
+            .expect("validated Acacia bind-group layout");
         self.layouts.insert(layout)
     }
 
@@ -49,84 +55,53 @@ impl BindGroupStore {
         textures: &TextureStore,
         samplers: &SamplerCache,
     ) -> Result<BindGroupHandle, GpuError> {
-        let layout_ref = self.layouts.get(layout)?;
-
-        let mut wgpu_entries = Vec::with_capacity(entries.len());
-        // We need to collect the resolved resources so they live long enough for
-        // the wgpu::BindGroupDescriptor reference. wgpu::BindingResource borrows
-        // the underlying wgpu objects, so we need to hold refs.
-        // For buffers: wgpu::BindingResource::Buffer needs a BufferBinding
-        // which borrows the wgpu::Buffer.
-
-        // Collect resolved refs first
-        enum ResolvedResource<'a> {
-            Buffer(&'a wgpu::Buffer),
-            TextureView(&'a wgpu::TextureView),
-            Sampler(&'a wgpu::Sampler),
-        }
-
-        let mut resolved = Vec::with_capacity(entries.len());
-        for entry in entries {
-            match entry {
-                BindGroupEntry::Buffer { handle, .. } => {
-                    resolved.push(ResolvedResource::Buffer(buffers.get(*handle)?));
-                }
-                BindGroupEntry::TextureView { handle, .. } => {
-                    resolved.push(ResolvedResource::TextureView(textures.view(*handle)?));
-                }
-                BindGroupEntry::Sampler { handle, .. } => {
-                    resolved.push(ResolvedResource::Sampler(samplers.get(*handle)?));
-                }
-            }
-        }
-
-        for (i, entry) in entries.iter().enumerate() {
-            let binding = match entry {
-                BindGroupEntry::Buffer { binding, .. } => *binding,
-                BindGroupEntry::TextureView { binding, .. } => *binding,
-                BindGroupEntry::Sampler { binding, .. } => *binding,
-            };
-            let resource = match &resolved[i] {
-                ResolvedResource::Buffer(buf) => {
-                    wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: buf,
-                        offset: 0,
-                        size: None,
-                    })
-                }
-                ResolvedResource::TextureView(view) => wgpu::BindingResource::TextureView(view),
-                ResolvedResource::Sampler(sampler) => wgpu::BindingResource::Sampler(sampler),
-            };
-            wgpu_entries.push(wgpu::BindGroupEntry { binding, resource });
-        }
-
-        let group = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        let layout = self.layouts.get(layout)?;
+        let resolved = entries
+            .iter()
+            .map(|entry| {
+                let (binding, resource) = match entry {
+                    BindGroupEntry::Buffer { binding, handle } => (
+                        *binding,
+                        BindingResource::Buffer(BufferBinding {
+                            buffer: buffers.get(*handle)?,
+                            offset: 0,
+                            size: None,
+                        }),
+                    ),
+                    BindGroupEntry::TextureView { binding, handle } => (
+                        *binding,
+                        BindingResource::TextureView(textures.view(*handle)?),
+                    ),
+                    BindGroupEntry::Sampler { binding, handle } => {
+                        (*binding, BindingResource::Sampler(samplers.get(*handle)?))
+                    }
+                };
+                Ok(DeviceBindGroupEntry { binding, resource })
+            })
+            .collect::<Result<Vec<_>, GpuError>>()?;
+        let group = gpu.create_bind_group(&BindGroupDescriptor {
             label: None,
-            layout: layout_ref,
-            entries: &wgpu_entries,
-        });
-
+            layout,
+            entries: &resolved,
+        })?;
         Ok(self.groups.insert(group))
     }
 
-    pub fn get_layout(
-        &self,
-        handle: BindGroupLayoutHandle,
-    ) -> Result<&wgpu::BindGroupLayout, GpuError> {
+    pub fn get_layout(&self, handle: BindGroupLayoutHandle) -> Result<&BindGroupLayout, GpuError> {
         self.layouts.get(handle)
     }
 
-    pub fn get_group(&self, handle: BindGroupHandle) -> Result<&wgpu::BindGroup, GpuError> {
+    pub fn get_group(&self, handle: BindGroupHandle) -> Result<&BindGroup, GpuError> {
         self.groups.get(handle)
     }
 
     pub fn destroy_group(&mut self, handle: BindGroupHandle) -> Result<(), GpuError> {
-        self.groups.remove(handle)?;
+        self.groups.remove(handle)?.destroy();
         Ok(())
     }
 
     pub fn destroy_layout(&mut self, handle: BindGroupLayoutHandle) -> Result<(), GpuError> {
-        self.layouts.remove(handle)?;
+        self.layouts.remove(handle)?.destroy();
         Ok(())
     }
 }
@@ -140,8 +115,27 @@ impl Default for BindGroupStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
     use crate::buffer_store::{BufferDescriptor, BufferStore};
     use crate::test_helpers::try_init_gpu;
+    use crate::BufferUsages;
+
+    fn layout_descriptor() -> BindGroupLayoutDescriptor<'static> {
+        const ENTRIES: [BindGroupLayoutEntry; 1] = [BindGroupLayoutEntry {
+            binding: 0,
+            visibility: ShaderStages::VERTEX,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }];
+        BindGroupLayoutDescriptor {
+            label: Some("test"),
+            entries: &ENTRIES,
+        }
+    }
 
     #[test]
     fn create_bind_group_with_buffer() {
@@ -150,45 +144,28 @@ mod tests {
         let textures = TextureStore::new();
         let samplers = SamplerCache::new();
         let mut store = BindGroupStore::new();
-
-        let buf_handle = buffers.create(
+        let buffer = buffers.create(
             gpu,
             &BufferDescriptor {
                 label: "uniform",
                 size: 64,
-                usage: wgpu::BufferUsages::UNIFORM,
+                usage: BufferUsages::UNIFORM,
             },
         );
-
-        let layout_handle = store.create_layout(
-            gpu,
-            &wgpu::BindGroupLayoutDescriptor {
-                label: Some("test"),
-                entries: &[wgpu::BindGroupLayoutEntry {
+        let layout = store.create_layout(gpu, &layout_descriptor());
+        assert!(store
+            .create_group(
+                gpu,
+                layout,
+                &[BindGroupEntry::Buffer {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
+                    handle: buffer,
                 }],
-            },
-        );
-
-        let result = store.create_group(
-            gpu,
-            layout_handle,
-            &[BindGroupEntry::Buffer {
-                binding: 0,
-                handle: buf_handle,
-            }],
-            &buffers,
-            &textures,
-            &samplers,
-        );
-        assert!(result.is_ok());
+                &buffers,
+                &textures,
+                &samplers,
+            )
+            .is_ok());
     }
 
     #[test]
@@ -198,45 +175,28 @@ mod tests {
         let textures = TextureStore::new();
         let samplers = SamplerCache::new();
         let mut store = BindGroupStore::new();
-
-        let buf_handle = buffers.create(
+        let buffer = buffers.create(
             gpu,
             &BufferDescriptor {
                 label: "temp",
                 size: 64,
-                usage: wgpu::BufferUsages::UNIFORM,
+                usage: BufferUsages::UNIFORM,
             },
         );
-        buffers.destroy(buf_handle).unwrap();
-
-        let layout_handle = store.create_layout(
-            gpu,
-            &wgpu::BindGroupLayoutDescriptor {
-                label: Some("test"),
-                entries: &[wgpu::BindGroupLayoutEntry {
+        buffers.destroy(buffer).unwrap();
+        let layout = store.create_layout(gpu, &layout_descriptor());
+        assert!(store
+            .create_group(
+                gpu,
+                layout,
+                &[BindGroupEntry::Buffer {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
+                    handle: buffer,
                 }],
-            },
-        );
-
-        let result = store.create_group(
-            gpu,
-            layout_handle,
-            &[BindGroupEntry::Buffer {
-                binding: 0,
-                handle: buf_handle,
-            }],
-            &buffers,
-            &textures,
-            &samplers,
-        );
-        assert!(result.is_err());
+                &buffers,
+                &textures,
+                &samplers,
+            )
+            .is_err());
     }
 }

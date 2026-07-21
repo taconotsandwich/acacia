@@ -36,7 +36,7 @@ impl EmitterKey {
 /// reused across frames via `queue.write_buffer`.
 struct EmitterInstances {
     /// GPU vertex buffer holding `ParticleInstance3D`s at slot 1.
-    buffer: wgpu::Buffer,
+    buffer: acacia_gpu::api::Buffer,
     /// Capacity in instances (= the emitter's `max_particles` at creation).
     capacity: u32,
     /// Live instance count uploaded this frame (the draw range).
@@ -47,33 +47,33 @@ struct EmitterInstances {
 /// startup (or the first frame the GPU is available) and reused every frame.
 pub struct VfxRenderResources {
     /// Compiled billboard shader module (kept alive for the pipeline).
-    pub shader: wgpu::ShaderModule,
+    pub shader: acacia_gpu::api::ShaderModule,
     /// Group-0 (view uniform) bind group layout. Reused by [`VfxViewBuffer`].
-    pub view_bgl: wgpu::BindGroupLayout,
+    pub view_bgl: acacia_gpu::api::BindGroupLayout,
     /// Group-1 (texture + sampler) bind group layout. Reused when per-emitter
     /// texture bind groups land (texture resolution is a follow-up).
-    pub texture_bgl: wgpu::BindGroupLayout,
+    pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     /// The billboard render pipeline.
-    pub pipeline: wgpu::RenderPipeline,
+    pub pipeline: acacia_gpu::api::RenderPipeline,
     /// Unit quad vertex buffer (slot 0).
-    pub quad_vertex_buffer: wgpu::Buffer,
+    pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
-    pub quad_index_buffer: wgpu::Buffer,
+    pub quad_index_buffer: acacia_gpu::api::Buffer,
     /// Shared sampler bound at group 1 binding 1.
-    pub sampler: wgpu::Sampler,
+    pub sampler: acacia_gpu::api::Sampler,
     /// Default 1x1 white texture view used when an emitter has no resolved
     /// texture. Kept inline (not in a `TextureStore`) so the bind group can be
     /// built without threading the store through the render feature. Owned here
     /// to keep the view alive for `default_texture_bind_group`.
-    pub default_texture_view: wgpu::TextureView,
+    pub default_texture_view: acacia_gpu::api::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
-    pub default_texture_bind_group: wgpu::BindGroup,
+    pub default_texture_bind_group: acacia_gpu::api::BindGroup,
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
     /// Color format the pipeline was built against.
-    color_format: wgpu::TextureFormat,
+    color_format: acacia_gpu::api::TextureFormat,
     /// Depth format the pipeline was built against.
-    depth_format: wgpu::TextureFormat,
+    depth_format: acacia_gpu::api::TextureFormat,
     /// MSAA sample count the pipeline was built against.
     sample_count: u32,
 }
@@ -89,47 +89,47 @@ impl VfxRenderResources {
     /// Build the cached resources against the given formats / sample count.
     pub fn new(
         gpu: &GpuDevice,
-        color_format: wgpu::TextureFormat,
-        depth_format: wgpu::TextureFormat,
+        shaders: &ShaderLibrary,
+        color_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
-    ) -> Self {
-        let device = gpu.device();
-        let shader = compile_billboard_shader(device);
-        let view_bgl = view_bind_group_layout(device);
-        let texture_bgl = texture_bind_group_layout(device);
+    ) -> Result<Self, ShaderError> {
+        let shader = compile_billboard_shader(gpu, shaders)?;
+        let view_bgl = view_bind_group_layout(gpu)?;
+        let texture_bgl = texture_bind_group_layout(gpu)?;
         let pipeline = create_billboard_pipeline(
-            device,
+            gpu,
             &shader,
             &view_bgl,
             &texture_bgl,
             color_format,
             depth_format,
             sample_count,
-        );
+        )?;
 
-        let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_vb"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            usage: acacia_gpu::api::BufferUsages::VERTEX,
+        })?;
+        let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+            usage: acacia_gpu::api::BufferUsages::INDEX,
+        })?;
 
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("acacia.particles.sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            mag_filter: acacia_gpu::api::FilterMode::Linear,
+            min_filter: acacia_gpu::api::FilterMode::Linear,
+            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
             ..Default::default()
-        });
+        })?;
 
         let (default_texture_view, default_texture_bind_group) =
-            create_default_white_texture(device, gpu.queue(), &texture_bgl, &sampler);
+            create_default_white_texture(gpu, &texture_bgl, &sampler)?;
 
-        Self {
+        Ok(Self {
             shader,
             view_bgl,
             texture_bgl,
@@ -143,15 +143,15 @@ impl VfxRenderResources {
             color_format,
             depth_format,
             sample_count,
-        }
+        })
     }
 
     /// True if the cached pipeline still matches the requested formats /
     /// sample count. The lazy-init system rebuilds when this is false.
     pub fn matches(
         &self,
-        color_format: wgpu::TextureFormat,
-        depth_format: wgpu::TextureFormat,
+        color_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
     ) -> bool {
         self.color_format == color_format
@@ -164,22 +164,22 @@ impl VfxRenderResources {
     /// reference to the entry.
     fn ensure_emitter_buffer(
         &mut self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         key: EmitterKey,
         capacity: u32,
-    ) -> &mut EmitterInstances {
+    ) -> Result<&mut EmitterInstances, GpuError> {
         let cap = capacity.max(1);
         let needs_new = match self.emitter_instances.get(&key) {
             Some(existing) => existing.capacity < cap,
             None => true,
         };
         if needs_new {
-            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
-            });
+            })?;
             self.emitter_instances.insert(
                 key,
                 EmitterInstances {
@@ -189,9 +189,9 @@ impl VfxRenderResources {
                 },
             );
         }
-        self.emitter_instances
+        Ok(self.emitter_instances
             .get_mut(&key)
-            .expect("entry just inserted/confirmed")
+            .expect("entry just inserted/confirmed"))
     }
 
     /// Reconcile cached per-emitter draw counts at the end of a prep frame so

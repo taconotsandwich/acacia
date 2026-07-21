@@ -28,8 +28,8 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
 
     // GBuffer-like producer for the depth/normal that SSAO requires.
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
@@ -75,8 +75,8 @@ fn ssao_with_consumer_survives_compilation() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
@@ -84,7 +84,7 @@ fn ssao_with_consumer_survives_compilation() {
     // Lighting-like consumer reads ao_blurred -- keeps SSAO live.
     graph.add_pass("lighting_stub", |b| {
         b.read("ao_blurred");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);

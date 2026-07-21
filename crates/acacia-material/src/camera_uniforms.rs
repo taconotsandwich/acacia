@@ -44,21 +44,22 @@ impl CameraUniformBuffer {
             &acacia_gpu::BufferDescriptor {
                 label: "camera_uniforms",
                 size: std::mem::size_of::<CameraUniforms>() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
         let layout = bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("camera_uniforms"),
-                entries: &[wgpu::BindGroupLayoutEntry {
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX
-                        | wgpu::ShaderStages::FRAGMENT
-                        | wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX
+                        | acacia_gpu::api::ShaderStages::FRAGMENT
+                        | acacia_gpu::api::ShaderStages::COMPUTE,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },

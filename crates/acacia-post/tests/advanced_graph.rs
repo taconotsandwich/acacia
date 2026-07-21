@@ -13,7 +13,7 @@ use acacia_render::graph::RenderGraph;
 /// Helper: provide a light_buffer resource that VolumetricFeature expects.
 fn provide_light_buffer(graph: &mut RenderGraph) {
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 }
 

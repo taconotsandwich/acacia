@@ -76,7 +76,9 @@ impl AcaciaApp {
                             .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
                         Some((texture_handle, frame))
                     } else {
-                        Surface::present(frame);
+                        if let Err(err) = Surface::present(frame) {
+                            eprintln!("failed to present surface frame: {err}");
+                        }
                         None
                     }
                 }
@@ -118,7 +120,9 @@ impl AcaciaApp {
                 _ => false,
             };
 
-            Surface::present(frame);
+            if let Err(err) = Surface::present(frame) {
+                eprintln!("failed to present surface frame: {err}");
+            }
 
             #[cfg(not(target_arch = "wasm32"))]
             if exit_after_capture {
@@ -202,7 +206,9 @@ impl AcaciaApp {
                 WindowCommand::SetVsync { id, vsync } => {
                     if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
                         if let Some(surface) = self.surfaces.get_mut(&id) {
-                            surface.set_present_mode(gpu, vsync);
+                            if let Err(err) = surface.set_present_mode(gpu, vsync) {
+                                eprintln!("failed to update present mode for window {}: {err}", id.0);
+                            }
                         }
                     }
                     self.update_window_state(id, |state| state.vsync = vsync);
@@ -295,54 +301,57 @@ impl AcaciaApp {
         };
         let view = frame
             .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("acacia_secondary_window_clear"),
-            });
+            .create_view(&TextureViewDescriptor::default());
+        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("acacia_secondary_window_clear"),
+        });
         {
-            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("acacia_secondary_window_clear"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                color_attachments: &[Some(RenderPassColorAttachment {
                     view: &view,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(secondary_window_clear_color(id)),
-                        store: wgpu::StoreOp::Store,
+                    ops: Operations {
+                        load: LoadOp::Clear(secondary_window_clear_color(id)),
+                        store: StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: None,
                 ..Default::default()
             });
         }
-        gpu.submit(encoder.finish());
-        Surface::present(frame);
+        if let Err(err) = gpu.submit(encoder.finish()) {
+            eprintln!("failed to submit clear for window {}: {err}", id.0);
+            return;
+        }
+        if let Err(err) = Surface::present(frame) {
+            eprintln!("failed to present surface frame for window {}: {err}", id.0);
+        }
     }
 }
 
-fn secondary_window_clear_color(id: AcaciaWindowId) -> wgpu::Color {
-    const COLORS: [wgpu::Color; 4] = [
-        wgpu::Color {
+fn secondary_window_clear_color(id: AcaciaWindowId) -> Color {
+    const COLORS: [Color; 4] = [
+        Color {
             r: 0.05,
             g: 0.16,
             b: 0.32,
             a: 1.0,
         },
-        wgpu::Color {
+        Color {
             r: 0.18,
             g: 0.09,
             b: 0.26,
             a: 1.0,
         },
-        wgpu::Color {
+        Color {
             r: 0.10,
             g: 0.24,
             b: 0.18,
             a: 1.0,
         },
-        wgpu::Color {
+        Color {
             r: 0.28,
             g: 0.20,
             b: 0.06,

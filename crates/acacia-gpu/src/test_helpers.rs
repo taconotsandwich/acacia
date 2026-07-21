@@ -16,7 +16,7 @@ use crate::device::GpuDevice;
 #[allow(dead_code)]
 pub(crate) fn try_init_gpu() -> Option<&'static GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
+    GPU.get_or_init(|| match test_device() {
         Ok(device) => {
             extern "C" {
                 fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
@@ -24,7 +24,7 @@ pub(crate) fn try_init_gpu() -> Option<&'static GpuDevice> {
             }
             extern "C" fn destroy_gpu() {
                 if let Some(Some(dev)) = GPU.get() {
-                    dev.poll_and_destroy();
+                    let _ = dev.poll_and_destroy();
                 }
                 // Skip remaining process cleanup to avoid intermittent
                 // SIGSEGV in GPU driver teardown.
@@ -32,11 +32,11 @@ pub(crate) fn try_init_gpu() -> Option<&'static GpuDevice> {
             }
             // SAFETY: atexit and _exit are standard C library functions.
             unsafe {
-                atexit(destroy_gpu);
+                let _ = atexit(destroy_gpu);
             }
             Some(device)
         }
-        Err(crate::error::GpuError::NoAdapter) => {
+        Err(crate::error::GpuError::NoAdapter(_)) => {
             eprintln!("skipping GPU test: no adapter available");
             None
         }
@@ -46,4 +46,17 @@ pub(crate) fn try_init_gpu() -> Option<&'static GpuDevice> {
         }
     })
     .as_ref()
+}
+
+fn test_device() -> Result<GpuDevice, crate::error::GpuError> {
+    #[cfg(feature = "wgpu")]
+    {
+        let mut config = crate::selection::GraphicsConfig::default();
+        config.selection.startup = crate::selection::StartupBackend::Named("wgpu".to_string());
+        GpuDevice::new_with_config(&config)
+    }
+    #[cfg(not(feature = "wgpu"))]
+    {
+        GpuDevice::new(None)
+    }
 }

@@ -265,24 +265,6 @@ params = [
 doc = "Load type of a loaded AudioClipAsset: 0 buffer, 1 streaming."
 
 [[functions]]
-name = "acacia_shader_asset_name"
-returns = "i32"
-params = [
-    { name = "handle", type = "u64" },
-    { name = "out_ptr", type = "*mut u8" },
-    { name = "out_len", type = "i32" },
-]
-doc = "Copy loaded ShaderAsset name."
-
-[[functions]]
-name = "acacia_shader_asset_entry_point_count"
-returns = "i32"
-params = [
-    { name = "handle", type = "u64" },
-]
-doc = "Entry point count of a loaded ShaderAsset."
-
-[[functions]]
 name = "acacia_material_asset_base_color"
 returns = "StatusCode"
 params = [

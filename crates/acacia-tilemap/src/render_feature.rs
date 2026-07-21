@@ -108,7 +108,7 @@ impl RenderFeature for TilemapRenderFeature {
                     graph.set_clear_color(color);
                 }
             } else if let Some(bg) = active_camera2d_background(world) {
-                graph.set_clear_color(wgpu::Color {
+                graph.set_clear_color(acacia_gpu::api::Color {
                     r: bg[0] as f64,
                     g: bg[1] as f64,
                     b: bg[2] as f64,
@@ -135,7 +135,7 @@ impl RenderFeature for TilemapRenderFeature {
                     return;
                 }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
 
                 pass.set_pipeline(&resources.pipeline);
                 pass.set_bind_group(0, &view.bind_group, &[]);

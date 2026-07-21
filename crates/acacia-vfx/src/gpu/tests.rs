@@ -250,6 +250,7 @@ mod tests {
     /// Every registered variant of the three compute kernels (spawn, compact,
     /// and the sim kernel's base + single-modifier + all-modifiers coverage)
     /// composes and naga-validates through the shared AOT harness.
+    #[cfg(feature = "shader-authoring")]
     #[test]
     fn wgsl_registered_kernel_variants_validate() {
         use crate::shader_registry::{PARTICLE_COMPACT, PARTICLE_SIM, PARTICLE_SPAWN};
@@ -264,6 +265,7 @@ mod tests {
     /// shader; we assert the total size and the offsets the Rust `#[repr(C)]`
     /// layout pins, focusing on the shape fields this commit added (the vec3<u32>
     /// vs three-scalar padding trap that inflates the struct to 160 if wrong).
+    #[cfg(feature = "shader-authoring")]
     #[test]
     fn wgsl_sim_params_layout_matches_rust() {
         let module =
@@ -325,6 +327,7 @@ mod tests {
     /// (wrong over-lifetime color/size/force/...). naga reports the std140 offsets
     /// it computes for the shared shader; assert the total size and each array
     /// member offset the Rust `#[repr(C)]` layout pins.
+    #[cfg(feature = "shader-authoring")]
     #[test]
     fn wgsl_over_lifetime_luts_layout_matches_rust() {
         let module =
@@ -368,6 +371,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "shader-authoring")]
     fn wgsl_sim_variant_key_drives_a_validating_variant() {
         // A realistic effect's content-driven variant key composes + validates
         // end to end through the registry's dynamic-variant path.

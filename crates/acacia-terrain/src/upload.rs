@@ -7,11 +7,8 @@
 //! decides which tile occupies which slot (the streaming/asset
 //! integration that wires slot reuse lives with slice 6+).
 //!
-//! Slice 5b ships the allocation + upload helpers as free functions
-//! taking a `wgpu::Device` / `wgpu::Queue`. The lifecycle (drop the
-//! texture when the terrain is destroyed) lives on the
-//! [`TerrainGpuTextures`] struct's `Drop` (`wgpu::Texture` already
-//! cleans itself up via its own `Drop`).
+//! Slice 5b ships allocation and upload helpers that use [`GpuDevice`].
+//! Texture lifetimes remain owned by [`TerrainGpuTextures`].
 //!
 //! Two design choices documented here:
 //! - **Heightmap format on GPU**: this slice uploads as `R16Unorm` or
@@ -23,10 +20,11 @@
 //!   per slot, four layer channels per splatmap, up to 4 slots per
 //!   tile = 16 layers total (spec §3 "Splatmap Format").
 
-use wgpu::{
-    Device, Extent3d, Queue, Texture, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDimension,
+use acacia_gpu::api::{
+    Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDimension,
 };
+use acacia_gpu::GpuDevice;
 
 use crate::components::TexelRect;
 use crate::data::HeightmapFormat;
@@ -128,7 +126,7 @@ pub fn heightmap_mip_levels_for(resolution: u32) -> u32 {
 /// dimension is out of wgpu's per-platform limits (the caller should
 /// reduce tile_capacity or resolution).
 pub fn allocate_terrain_textures(
-    device: &Device,
+    gpu: &GpuDevice,
     alloc: TerrainGpuAllocation,
 ) -> Result<TerrainGpuTextures, UploadError> {
     if alloc.tile_capacity == 0 {
@@ -137,7 +135,7 @@ pub fn allocate_terrain_textures(
     if alloc.layer_capacity == 0 {
         return Err(UploadError::ZeroCapacity);
     }
-    let max_layers = device.limits().max_texture_array_layers;
+    let max_layers = gpu.limits().max_texture_array_layers;
     if alloc.tile_capacity > max_layers {
         return Err(UploadError::TooManyArrayLayers {
             requested: alloc.tile_capacity,
@@ -158,7 +156,7 @@ pub fn allocate_terrain_textures(
     let natural_mips = heightmap_mip_levels_for(alloc.heightmap_resolution);
     let heightmap_mip_count = alloc.heightmap_mip_levels.max(1).min(natural_mips);
 
-    let heightmap = device.create_texture(&TextureDescriptor {
+    let heightmap = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.heightmap"),
         size: Extent3d {
             width: alloc.heightmap_resolution,
@@ -171,7 +169,7 @@ pub fn allocate_terrain_textures(
         format: heightmap_texture_format(alloc.heightmap_format),
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
         view_formats: &[],
-    });
+    })?;
 
     // Splatmap layout reserves 4 array layers per tile so a single
     // terrain can carry the spec's maximum of 16 material layers
@@ -181,7 +179,7 @@ pub fn allocate_terrain_textures(
     // samples chunk 0 only; the upload system already writes every
     // chunk so the data is GPU-resident and ready for the shader-
     // side extension.
-    let splatmap = device.create_texture(&TextureDescriptor {
+    let splatmap = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.splatmap"),
         size: Extent3d {
             width: alloc.splatmap_resolution,
@@ -194,7 +192,7 @@ pub fn allocate_terrain_textures(
         format: TextureFormat::Rgba8Unorm,
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
         view_formats: &[],
-    });
+    })?;
 
     // FORMAT COUPLING: these texture formats are pinned by
     // `crate::pipeline::terrain_texture_bind_group_layout` which declares
@@ -203,7 +201,7 @@ pub fn allocate_terrain_textures(
     // float-castable and filterable — changing any of them requires a
     // matching change to the BGL or wgpu will reject the bind group at
     // runtime with a cryptic message.
-    let layer_albedo = device.create_texture(&TextureDescriptor {
+    let layer_albedo = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.layer_albedo"),
         size: Extent3d {
             width: alloc.layer_resolution,
@@ -216,9 +214,9 @@ pub fn allocate_terrain_textures(
         format: TextureFormat::Rgba8UnormSrgb,
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
         view_formats: &[],
-    });
+    })?;
 
-    let layer_normal = device.create_texture(&TextureDescriptor {
+    let layer_normal = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.layer_normal"),
         size: Extent3d {
             width: alloc.layer_resolution,
@@ -231,7 +229,7 @@ pub fn allocate_terrain_textures(
         format: TextureFormat::Rgba8Unorm,
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
         view_formats: &[],
-    });
+    })?;
 
     // Precomputed per-tile world-space normal map (spec §5 / §11
     // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer layout
@@ -249,7 +247,7 @@ pub fn allocate_terrain_textures(
     // never copies out of this texture (the vertex shader samples it
     // directly), and `COPY_SRC` carries no per-frame cost — wgpu only
     // uses it to widen the set of legal layout transitions.
-    let terrain_normal = device.create_texture(&TextureDescriptor {
+    let terrain_normal = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.terrain_normal"),
         size: Extent3d {
             width: alloc.heightmap_resolution,
@@ -262,7 +260,7 @@ pub fn allocate_terrain_textures(
         format: TextureFormat::Rgba8Unorm,
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
         view_formats: &[],
-    });
+    })?;
 
     Ok(TerrainGpuTextures {
         heightmap,
@@ -287,12 +285,12 @@ pub fn allocate_terrain_textures(
 ///
 /// Convenience wrapper for [`upload_tile_heightmap_mip`] with `mip_level = 0`.
 pub fn upload_tile_heightmap(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     bytes: &[u8],
 ) -> Result<(), UploadError> {
-    upload_tile_heightmap_mip(queue, textures, slot, 0, bytes)
+    upload_tile_heightmap_mip(gpu, textures, slot, 0, bytes)
 }
 
 /// Upload a single mip level of a tile's heightmap.
@@ -308,7 +306,7 @@ pub fn upload_tile_heightmap(
 /// - [`UploadError::ByteCountMismatch`] when `bytes` does not match
 ///   the mip's expected length.
 pub fn upload_tile_heightmap_mip(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     mip_level: u32,
@@ -341,19 +339,19 @@ pub fn upload_tile_heightmap_mip(
             actual: bytes.len(),
         });
     }
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.heightmap,
             mip_level,
-            origin: wgpu::Origin3d {
+            origin: acacia_gpu::api::Origin3d {
                 x: 0,
                 y: 0,
                 z: slot,
             },
-            aspect: wgpu::TextureAspect::All,
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(mip_res * bpt as u32),
             rows_per_image: Some(mip_res),
@@ -363,7 +361,7 @@ pub fn upload_tile_heightmap_mip(
             height: mip_res,
             depth_or_array_layers: 1,
         },
-    );
+    )?;
     Ok(())
 }
 
@@ -381,7 +379,7 @@ pub fn upload_tile_heightmap_mip(
 /// rect is empty the upload short-circuits and returns `Ok(())`
 /// with no GPU work.
 pub fn upload_tile_heightmap_rect(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     rect: TexelRect,
@@ -410,19 +408,19 @@ pub fn upload_tile_heightmap_rect(
         return Ok(());
     }
     let packed = pack_rect_rows(full_bytes, res, bpt as u32, clipped);
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.heightmap,
             mip_level: 0,
-            origin: wgpu::Origin3d {
+            origin: acacia_gpu::api::Origin3d {
                 x: clipped.x,
                 y: clipped.y,
                 z: slot,
             },
-            aspect: wgpu::TextureAspect::All,
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         &packed,
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(clipped.width * bpt as u32),
             rows_per_image: Some(clipped.height),
@@ -432,7 +430,7 @@ pub fn upload_tile_heightmap_rect(
             height: clipped.height,
             depth_or_array_layers: 1,
         },
-    );
+    )?;
     Ok(())
 }
 
@@ -442,7 +440,7 @@ pub fn upload_tile_heightmap_rect(
 /// `splatmap_layer_index(N, 0)`. See [`upload_tile_heightmap_rect`]
 /// for the row-slicing contract.
 pub fn upload_tile_splatmap_chunk_rect(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     chunk_index: u32,
@@ -478,19 +476,19 @@ pub fn upload_tile_splatmap_chunk_rect(
     }
     let packed = pack_rect_rows(full_bytes, res, 4, clipped);
     let layer = splatmap_layer_index(slot, chunk_index);
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.splatmap,
             mip_level: 0,
-            origin: wgpu::Origin3d {
+            origin: acacia_gpu::api::Origin3d {
                 x: clipped.x,
                 y: clipped.y,
                 z: layer,
             },
-            aspect: wgpu::TextureAspect::All,
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         &packed,
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(clipped.width * 4),
             rows_per_image: Some(clipped.height),
@@ -500,7 +498,7 @@ pub fn upload_tile_splatmap_chunk_rect(
             height: clipped.height,
             depth_or_array_layers: 1,
         },
-    );
+    )?;
     Ok(())
 }
 
@@ -531,7 +529,7 @@ fn pack_rect_rows(
 /// array. With the multi-chunk layout (4 chunks per tile), chunk 0
 /// of tile slot N lives at array layer `splatmap_layer_index(N, 0)`.
 pub fn upload_tile_splatmap_chunk(
-    queue: &Queue,
+    gpu: &GpuDevice,
     textures: &TerrainGpuTextures,
     slot: u32,
     chunk_index: u32,
@@ -561,19 +559,19 @@ pub fn upload_tile_splatmap_chunk(
         });
     }
     let layer = splatmap_layer_index(slot, chunk_index);
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.splatmap,
             mip_level: 0,
-            origin: wgpu::Origin3d {
+            origin: acacia_gpu::api::Origin3d {
                 x: 0,
                 y: 0,
                 z: layer,
             },
-            aspect: wgpu::TextureAspect::All,
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(res * 4),
             rows_per_image: Some(res),
@@ -583,7 +581,7 @@ pub fn upload_tile_splatmap_chunk(
             height: res,
             depth_or_array_layers: 1,
         },
-    );
+    )?;
     Ok(())
 }
 
@@ -595,6 +593,8 @@ pub use textures::upload_tile_normal_map;
 /// Errors surfaced by the GPU upload helpers.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UploadError {
+    #[error("GPU operation failed: {0}")]
+    Gpu(String),
     #[error("allocation requested zero capacity")]
     ZeroCapacity,
     #[error("array layers {requested} exceeds device max {max}")]
@@ -607,6 +607,12 @@ pub enum UploadError {
         expected: usize,
         actual: usize,
     },
+}
+
+impl From<acacia_gpu::GpuError> for UploadError {
+    fn from(error: acacia_gpu::GpuError) -> Self {
+        Self::Gpu(error.to_string())
+    }
 }
 
 /// Convenience accessor — the texture view dimension consumers should

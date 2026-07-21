@@ -2,8 +2,8 @@
 //!
 //! See `crates/acacia-render2d/src/shaders/sprite.wgsl` for the shader side.
 
+use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 use bytemuck::{Pod, Zeroable};
-use wgpu::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 
 /// Per-instance data in the sprite render feature's vertex buffer.
 ///

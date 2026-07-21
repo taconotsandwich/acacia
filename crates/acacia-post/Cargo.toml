@@ -8,14 +8,14 @@ edition = "2021"
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
-wgpu.workspace = true
 tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
@@ -26,3 +26,8 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 [dev-dependencies]
 acacia-material = { path = "../acacia-material" }
 half.workspace = true
+
+[[test]]
+name = "shader_registry"
+path = "tests/shader_registry.rs"
+required-features = ["shader-authoring"]

@@ -30,7 +30,7 @@ fn full_advanced_pass_set_compiles_without_cycle() {
     graph.add_compute_pass("upload_instances", |b| {
         b.write_buffer(
             "instance_data",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
             65_536,
         );
     });
@@ -40,15 +40,19 @@ fn full_advanced_pass_set_compiles_without_cycle() {
         b.read_buffer("instance_data");
         b.write_buffer(
             "indirect_args",
-            wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::STORAGE,
+            acacia_gpu::BufferUsages::INDIRECT | acacia_gpu::BufferUsages::STORAGE,
             20,
         );
-        b.write_buffer("visible_instances", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer(
+            "visible_instances",
+            acacia_gpu::BufferUsages::STORAGE,
+            65_536,
+        );
     });
 
     // light_cull -- produces the light_buffer the volumetric scatter reads.
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
 
     // gbuffer -- consumes indirect_args (gpu_cull -> gbuffer edge) and writes
@@ -56,50 +60,54 @@ fn full_advanced_pass_set_compiles_without_cycle() {
     graph.add_pass("gbuffer", |b| {
         b.read_buffer("indirect_args");
         b.read_buffer("visible_instances");
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
 
     // depth_copy -- emits a linearised depth resource consumed by ssao and decals.
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
 
     // decals -- runs after gbuffer + depth_copy; modifies albedo/normal/metallic_roughness.
     graph.add_pass("decals", |b| {
         b.read("depth_linear");
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
     });
 
     // ssao -- depth_linear + normal -> ao (half-res storage texture).
     graph.add_compute_pass("ssao", |b| {
         b.read("depth_linear");
         b.read("normal");
-        b.write_color_scaled("ao", wgpu::TextureFormat::R32Float, 0.5);
+        b.write_color_scaled("ao", acacia_gpu::TextureFormat::R32Float, 0.5);
     });
 
     // ssao_blur -- ao -> ao_blurred.
     graph.add_compute_pass("ssao_blur", |b| {
         b.read("ao");
-        b.write_color_scaled("ao_blurred", wgpu::TextureFormat::R32Float, 0.5);
+        b.write_color_scaled("ao_blurred", acacia_gpu::TextureFormat::R32Float, 0.5);
     });
 
     // volumetric_scatter -- light_buffer -> froxel_grid.
     graph.add_compute_pass("volumetric_scatter", |b| {
         b.read_buffer("light_buffer");
-        b.write_buffer("froxel_grid", wgpu::BufferUsages::STORAGE, 1024 * 1024);
+        b.write_buffer(
+            "froxel_grid",
+            acacia_gpu::BufferUsages::STORAGE,
+            1024 * 1024,
+        );
     });
 
     // volumetric_integrate -- froxel_grid -> volumetric_result.
     graph.add_compute_pass("volumetric_integrate", |b| {
         b.read_buffer("froxel_grid");
-        b.write_color("volumetric_result", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("volumetric_result", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     // lighting -- consumes the deferred attachments, ao_blurred, and
@@ -112,13 +120,13 @@ fn full_advanced_pass_set_compiles_without_cycle() {
         b.read("emissive");
         b.read("ao_blurred");
         b.read("volumetric_result");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     // tonemap + composite to wire `hdr` through to a swapchain output.
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -146,7 +154,7 @@ fn full_pass_set_topological_order_respects_edges() {
     graph.add_compute_pass("upload_instances", |b| {
         b.write_buffer(
             "instance_data",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
             65_536,
         );
     });
@@ -154,49 +162,57 @@ fn full_pass_set_topological_order_respects_edges() {
         b.read_buffer("instance_data");
         b.write_buffer(
             "indirect_args",
-            wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::STORAGE,
+            acacia_gpu::BufferUsages::INDIRECT | acacia_gpu::BufferUsages::STORAGE,
             20,
         );
-        b.write_buffer("visible_instances", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer(
+            "visible_instances",
+            acacia_gpu::BufferUsages::STORAGE,
+            65_536,
+        );
     });
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
     graph.add_pass("gbuffer", |b| {
         b.read_buffer("indirect_args");
         b.read_buffer("visible_instances");
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
     graph.add_pass("decals", |b| {
         b.read("depth_linear");
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
     });
     graph.add_compute_pass("ssao", |b| {
         b.read("depth_linear");
         b.read("normal");
-        b.write_color_scaled("ao", wgpu::TextureFormat::R32Float, 0.5);
+        b.write_color_scaled("ao", acacia_gpu::TextureFormat::R32Float, 0.5);
     });
     graph.add_compute_pass("ssao_blur", |b| {
         b.read("ao");
-        b.write_color_scaled("ao_blurred", wgpu::TextureFormat::R32Float, 0.5);
+        b.write_color_scaled("ao_blurred", acacia_gpu::TextureFormat::R32Float, 0.5);
     });
     graph.add_compute_pass("volumetric_scatter", |b| {
         b.read_buffer("light_buffer");
-        b.write_buffer("froxel_grid", wgpu::BufferUsages::STORAGE, 1024 * 1024);
+        b.write_buffer(
+            "froxel_grid",
+            acacia_gpu::BufferUsages::STORAGE,
+            1024 * 1024,
+        );
     });
     graph.add_compute_pass("volumetric_integrate", |b| {
         b.read_buffer("froxel_grid");
-        b.write_color("volumetric_result", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("volumetric_result", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.add_pass("lighting", |b| {
         b.read("albedo");
@@ -205,7 +221,7 @@ fn full_pass_set_topological_order_respects_edges() {
         b.read("emissive");
         b.read("ao_blurred");
         b.read("volumetric_result");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {

@@ -5,10 +5,10 @@ use std::{
 
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, CompiledFrame,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, PollMode,
-    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
-    RhiError, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
+    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
+    RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
     ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
     SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
     TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
@@ -65,6 +65,7 @@ pub(crate) struct NativeQuerySet {
 pub(crate) struct NativeBindGroup {
     pub(crate) value: wgpu::BindGroup,
     pub(crate) layout: BindGroupLayoutHandle,
+    pub(crate) buffers: Vec<BufferHandle>,
     pub(crate) dynamic_bindings: Vec<NativeDynamicBinding>,
     pub(crate) buffer_sizes: Vec<NativeBoundBufferSizes>,
 }
@@ -281,8 +282,8 @@ impl RhiDevice for WgpuDevice {
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
         self.serialized(|| self.destroy_impl(object))
     }
-    fn submit(&self, frame: CompiledFrame) -> RhiResult<SubmissionId> {
-        self.serialized(|| self.submit_impl(frame))
+    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+        self.serialized(|| self.submit_impl(submission))
     }
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.serialized(|| self.poll_impl(mode))

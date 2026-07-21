@@ -94,9 +94,13 @@ impl SpriteAtlasTextures {
 /// past block boundaries at higher mip levels (e.g. a 1090x1806 mip in a
 /// BC7 chain). Uncompressed formats use 1x1 blocks, so the original
 /// dimensions pass through unchanged.
-fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgpu::Extent3d {
+fn block_aligned_copy_extent(
+    format: ImageFormat,
+    mip_w: u32,
+    mip_h: u32,
+) -> acacia_gpu::api::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
-    wgpu::Extent3d {
+    acacia_gpu::api::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,
         height: mip_h.div_ceil(block_h) * block_h,
         depth_or_array_layers: 1,
@@ -109,22 +113,37 @@ enum UploadColorSpace {
     Linear,
 }
 
-fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> wgpu::TextureFormat {
+fn image_wgpu_format(
+    format: ImageFormat,
+    color_space: UploadColorSpace,
+) -> acacia_gpu::api::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => wgpu::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, UploadColorSpace::Linear) => wgpu::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, UploadColorSpace::Srgb) => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, UploadColorSpace::Linear) => wgpu::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => wgpu::TextureFormat::Astc {
-            block: wgpu::AstcBlock::B4x4,
-            channel: wgpu::AstcChannel::UnormSrgb,
+        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => {
+            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
+        }
+        (ImageFormat::Rgba8, UploadColorSpace::Linear) => {
+            acacia_gpu::api::TextureFormat::Rgba8Unorm
+        }
+        (ImageFormat::Bc7, UploadColorSpace::Srgb) => {
+            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
+        }
+        (ImageFormat::Bc7, UploadColorSpace::Linear) => {
+            acacia_gpu::api::TextureFormat::Bc7RgbaUnorm
+        }
+        (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
+            block: acacia_gpu::api::AstcBlock::B4x4,
+            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
         },
-        (ImageFormat::Astc4x4, UploadColorSpace::Linear) => wgpu::TextureFormat::Astc {
-            block: wgpu::AstcBlock::B4x4,
-            channel: wgpu::AstcChannel::Unorm,
+        (ImageFormat::Astc4x4, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Astc {
+            block: acacia_gpu::api::AstcBlock::B4x4,
+            channel: acacia_gpu::api::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, UploadColorSpace::Srgb) => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, UploadColorSpace::Linear) => wgpu::TextureFormat::Etc2Rgba8Unorm,
+        (ImageFormat::Etc2, UploadColorSpace::Srgb) => {
+            acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb
+        }
+        (ImageFormat::Etc2, UploadColorSpace::Linear) => {
+            acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm
+        }
     }
 }
 
@@ -168,7 +187,12 @@ fn upload_image_inner(
     }
 
     let texture_format = image_wgpu_format(image.format, color_space);
-    if !gpu.features().contains(texture_format.required_features()) {
+    let required_usages =
+        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    if !gpu
+        .texture_format_capabilities(texture_format)
+        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
+    {
         return None;
     }
 
@@ -177,16 +201,16 @@ fn upload_image_inner(
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: &label,
-            size: wgpu::Extent3d {
+            size: acacia_gpu::api::Extent3d {
                 width: image.width,
                 height: image.height,
                 depth_or_array_layers: 1,
             },
             format: texture_format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: required_usages,
             mip_level_count: image.mip_count(),
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::api::TextureDimension::D2,
         },
     );
 
@@ -199,7 +223,7 @@ fn upload_image_inner(
                 handle,
                 level,
                 mip.data,
-                wgpu::TexelCopyBufferLayout {
+                acacia_gpu::api::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
@@ -462,11 +486,11 @@ mod tests {
     fn normal_upload_uses_linear_texture_formats() {
         assert_eq!(
             image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Linear),
-            wgpu::TextureFormat::Rgba8Unorm
+            acacia_gpu::api::TextureFormat::Rgba8Unorm
         );
         assert_eq!(
             image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Srgb),
-            wgpu::TextureFormat::Rgba8UnormSrgb
+            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
         );
     }
 

@@ -35,10 +35,10 @@ fn ssao_builds_two_compute_passes() {
 
     // Provide inputs that ssao reads
     graph.add_compute_pass("depth_copy", |b| {
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     SsaoFeature::new().build(&mut graph, &world);
@@ -54,8 +54,8 @@ fn ssao_both_passes_in_compiled_graph() {
 
     // GBuffer writes emissive and normal
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     // Depth copy: emissive -> depth_linear
@@ -67,7 +67,7 @@ fn ssao_both_passes_in_compiled_graph() {
     // Consumer that reads ao_blurred to keep it alive
     graph.add_pass("composite", |b| {
         b.read("ao_blurred");
-        b.write_color("final_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -92,8 +92,8 @@ fn full_gbuffer_depth_ssao_chain() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     crate::DepthCopyFeature.build(&mut graph, &world);
@@ -101,7 +101,7 @@ fn full_gbuffer_depth_ssao_chain() {
 
     graph.add_pass("composite", |b| {
         b.read("ao_blurred");
-        b.write_color("out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

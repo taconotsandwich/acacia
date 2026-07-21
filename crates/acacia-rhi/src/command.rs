@@ -259,10 +259,21 @@ pub enum FrameOperation {
     Render(RenderPassPacket),
 }
 
+/// Backend-neutral commands recorded by one Acacia command encoder.
+///
+/// Packet boundaries are retained through submission so a backend may encode
+/// independent packets concurrently without changing their queue order.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct CompiledFrame {
+pub struct CommandPacket {
     pub label: Option<String>,
     pub operations: Vec<FrameOperation>,
+}
+
+/// One queue submission containing command packets in deterministic order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OrderedSubmission {
+    pub label: Option<String>,
+    pub packets: Vec<CommandPacket>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

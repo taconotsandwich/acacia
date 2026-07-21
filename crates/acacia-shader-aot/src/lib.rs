@@ -1,7 +1,7 @@
 //! Engine shader corpus aggregation for AOT composition and validation.
 //!
-//! Every engine crate that feeds WGSL to `wgpu` declares its full shader
-//! surface as a static registry of [`ShaderVariantSet`]s. This crate pulls
+//! Every engine crate with authored WGSL declares its full shader surface as a
+//! static registry of [`ShaderVariantSet`]s. This crate pulls
 //! all of those registries into one place — [`ENGINE_SHADER_REGISTRIES`] —
 //! so build tooling can compose and naga-validate the entire engine shader
 //! corpus without a GPU:
@@ -12,10 +12,10 @@
 //! * [`validate_wgsl_source`] — pack-time validation of a project's `.wgsl`
 //!   assets, with `#import` resolution against the project's other packed
 //!   shader assets and diagnostics rewritten to original source spans.
-//! * [`validate_particle_sim_defines`] / [`validate_particle_effect_toml`] —
-//!   pack-time validation of the one content-driven variant family in the
+//! * [`compose_particle_sim_variant`] / [`compose_particle_effect_variant`] —
+//!   pack-time composition of the one content-driven variant family in the
 //!   engine: the vfx `particle_sim` kernel, whose `MOD_*` define subset is
-//!   derived per effect asset.
+//!   derived per effect asset and inserted into the baked library.
 //! * [`emit_corpus`] / [`write_artifact_tree`] — per-target AOT emission of
 //!   the validated corpus (MSL source, SPIR-V words) and the staging
 //!   primitive that lays artifacts out on disk for a later pack step.
@@ -24,6 +24,7 @@
 //! dependency graph; `tests/runtime_graph.rs` pins that invariant.
 
 mod emit;
+mod package;
 mod project;
 
 use std::collections::BTreeSet;
@@ -31,23 +32,29 @@ use std::fmt;
 
 use acacia_shader::{validate_variant_set, ShaderVariantSet, VariantValidationError};
 
+pub use acacia_shader::ComposedVariant;
 pub use emit::{
     emit_corpus, emit_registries, write_artifact_tree, BindingArraySize, BindingType,
     EmissionError, EmissionFailure, EmissionReport, EmitTarget, EmittedArtifact, EmittedEntryPoint,
     EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
     TextureSampleType, TextureViewDimension, VariantReflection,
 };
+pub use package::{
+    build_engine_and_project_shader_library, build_engine_shader_library, build_shader_library,
+    BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError,
+};
 pub use project::{
-    validate_particle_effect_toml, validate_particle_sim_defines, validate_wgsl_source,
+    compose_particle_effect_variant, compose_particle_sim_variant, compose_project_shader,
+    validate_wgsl_source, ProjectShaderSource,
 };
 
 /// One crate's shader registry: `(crate name, its declared variant sets)`.
 pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 
-/// Every engine shader variant registry, one entry per crate that feeds WGSL
-/// to the GPU. This is the complete engine shader surface: all modules are
+/// Every engine shader variant registry, one entry per crate with authored
+/// WGSL. This is the complete engine shader surface: all modules are
 /// compiled into the binary and declared here; the only dynamic composition
-/// is the vfx `particle_sim` kernel (see [`validate_particle_sim_defines`]).
+/// is the vfx `particle_sim` kernel (see [`compose_particle_sim_variant`]).
 pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     (
         "acacia-light2d",
@@ -74,7 +81,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
 /// WGSL text: just enough to identify it and key caches.
 #[derive(Debug, Clone)]
 pub struct VariantRecord {
-    pub set_name: &'static str,
+    pub set_name: String,
     pub defines: BTreeSet<String>,
     /// Content hash over `(composed wgsl, defines)`; matches the runtime
     /// variant cache scheme (see [`acacia_shader::content_key`]).
@@ -249,7 +256,7 @@ mod tests {
             let mut keys: Vec<(&str, u64)> = crate_report
                 .variants
                 .iter()
-                .map(|v| (v.set_name, v.content_key))
+                .map(|v| (v.set_name.as_str(), v.content_key))
                 .collect();
             let before = keys.len();
             keys.sort_unstable();

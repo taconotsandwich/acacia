@@ -30,33 +30,31 @@
 //!    pulling each instance's particle straight out of the compute-written
 //!    storage buffers via the vertex-pull [`VfxGpuBillboardPipeline`].
 
-use std::collections::HashMap;
-
-use acacia_app::App;
-use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
-use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform3D, Phase};
-use acacia_gpu::GpuDevice;
-use acacia_loader::AssetServer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
-use acacia_render::graph::RenderGraph;
-use acacia_render::target_settings::RenderTargetSettings;
-use glam::Vec3;
-use wgpu::util::DeviceExt;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use crate::effect::{EmitterShapeDesc, ParticleEffect};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
     dispatch_size, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,
-    PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC, PARTICLE_COMPACT_SRC, PARTICLE_SIM_SRC,
-    PARTICLE_SPAWN_SRC,
 };
 use crate::render::{
     billboard_color_format, quad_vertex_buffer_layout, VfxBillboardTarget, VfxViewBuffer,
     UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, VFX_COLOR_TARGET, VFX_DEPTH_TARGET,
 };
 use crate::shape::MeshSampleData;
+use acacia_app::App;
+use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
+use acacia_ecs::world::World;
+use acacia_ecs::{GlobalTransform3D, Phase};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_loader::AssetServer;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::target_settings::RenderTargetSettings;
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
+use glam::Vec3;
 
 include!("render_gpu/pipelines.rs");
 include!("render_gpu/compute.rs");

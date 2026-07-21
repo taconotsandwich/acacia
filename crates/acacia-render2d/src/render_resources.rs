@@ -7,16 +7,19 @@
 //! `SpriteRenderPlugin` is safe to bundle into every build.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use acacia_app::App;
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, TextureDescriptor, TextureDimension, TextureHandle, TextureStore};
+use acacia_gpu::{
+    GpuDevice, GpuError, TextureDescriptor, TextureDimension, TextureHandle, TextureStore,
+};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render::{PipelineSlot, RenderPipeline};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
-use wgpu::util::DeviceExt;
 
 use crate::pipeline::{
     atlas_bind_group_layout, compile_sprite_lit_shader, compile_sprite_shader,
@@ -29,32 +32,32 @@ use crate::sprite_asset::AlphaMode;
 /// GPU resources shared across all sprite draws this frame. Cached once at
 /// startup (or first frame the GPU is available); reused every frame.
 pub struct SpriteRenderResources {
-    pub shader: wgpu::ShaderModule,
+    pub shader: acacia_gpu::api::ShaderModule,
     /// Lit-variant shader module used when the sprite pass runs in MRT mode.
     /// Compiled at the same time as `shader` so both variants are always
     /// available without an extra GPU upload at toggle time.
-    pub shader_lit: wgpu::ShaderModule,
-    pub view_bgl: wgpu::BindGroupLayout,
-    pub atlas_bgl: wgpu::BindGroupLayout,
+    pub shader_lit: acacia_gpu::api::ShaderModule,
+    pub view_bgl: acacia_gpu::api::BindGroupLayout,
+    pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
     /// Group-2 layout for the normal-map texture + sampler used by the lit
     /// pipeline. Always created (cheap) so callers can build per-atlas
     /// normal bind groups without a second resource rebuild when lighting
     /// gets toggled.
-    pub normal_bgl: wgpu::BindGroupLayout,
-    pipeline_premul: wgpu::RenderPipeline,
-    pipeline_straight: wgpu::RenderPipeline,
-    pipeline_premul_lit: wgpu::RenderPipeline,
-    pipeline_straight_lit: wgpu::RenderPipeline,
+    pub normal_bgl: acacia_gpu::api::BindGroupLayout,
+    pipeline_premul: acacia_gpu::api::RenderPipeline,
+    pipeline_straight: acacia_gpu::api::RenderPipeline,
+    pipeline_premul_lit: acacia_gpu::api::RenderPipeline,
+    pipeline_straight_lit: acacia_gpu::api::RenderPipeline,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
-    pub quad_vertex_buffer: wgpu::Buffer,
+    pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
-    pub quad_index_buffer: wgpu::Buffer,
+    pub quad_index_buffer: acacia_gpu::api::Buffer,
     /// Shared sampler bound at group 1 binding 1 of every atlas bind group.
     /// Linear filtering; per-atlas filter mode selection lands later.
-    pub sampler: wgpu::Sampler,
+    pub sampler: acacia_gpu::api::Sampler,
     /// Color format the pipelines were built against. Stored so callers can
     /// detect (and refuse) target-format mismatches at render time.
-    pub color_format: wgpu::TextureFormat,
+    pub color_format: acacia_gpu::api::TextureFormat,
     /// MSAA sample count the pipelines were built against.
     pub sample_count: u32,
     /// 1×1 neutral normal-map texture used for sprites without an authored
@@ -62,8 +65,8 @@ pub struct SpriteRenderResources {
     /// `(c*2-1)` produces a `(0, 0, 1)` tangent-space normal — i.e. matches
     /// an unmapped sprite's implicit normal.
     pub default_normal_texture: TextureHandle,
-    atlas_bind_groups: Mutex<HashMap<TextureHandle, wgpu::BindGroup>>,
-    normal_bind_groups: Mutex<HashMap<TextureHandle, wgpu::BindGroup>>,
+    atlas_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
+    normal_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
 }
 
 impl Resource for SpriteRenderResources {}
@@ -85,30 +88,30 @@ impl SpriteRenderResources {
     ///
     pub fn new(
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
-        color_format: wgpu::TextureFormat,
+        color_format: acacia_gpu::api::TextureFormat,
         textures: &mut TextureStore,
-    ) -> Self {
-        let device = gpu.device();
-        Self::build_inner(device, gpu, settings, color_format, textures)
+    ) -> Result<Self, ShaderError> {
+        Self::build_inner(gpu, shaders, settings, color_format, textures)
     }
 
     fn build_inner(
-        device: &wgpu::Device,
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
-        color_format: wgpu::TextureFormat,
+        color_format: acacia_gpu::api::TextureFormat,
         textures: &mut TextureStore,
-    ) -> Self {
-        let shader = compile_sprite_shader(device);
-        let shader_lit = compile_sprite_lit_shader(device);
-        let view_bgl = view_bind_group_layout(device);
-        let atlas_bgl = atlas_bind_group_layout(device);
-        let normal_bgl = normal_bind_group_layout(device);
+    ) -> Result<Self, ShaderError> {
+        let shader = compile_sprite_shader(gpu, shaders, color_format)?;
+        let shader_lit = compile_sprite_lit_shader(gpu, shaders, color_format)?;
+        let view_bgl = view_bind_group_layout(gpu)?;
+        let atlas_bgl = atlas_bind_group_layout(gpu)?;
+        let normal_bgl = normal_bind_group_layout(gpu)?;
         let sample_count = settings.valid_sample_count();
 
         let pipeline_premul = create_sprite_pipeline(
-            device,
+            gpu,
             &shader,
             &view_bgl,
             &atlas_bgl,
@@ -119,9 +122,9 @@ impl SpriteRenderResources {
                 alpha_mode: AlphaMode::Premultiplied,
                 lit: false,
             },
-        );
+        )?;
         let pipeline_straight = create_sprite_pipeline(
-            device,
+            gpu,
             &shader,
             &view_bgl,
             &atlas_bgl,
@@ -132,9 +135,9 @@ impl SpriteRenderResources {
                 alpha_mode: AlphaMode::Straight,
                 lit: false,
             },
-        );
+        )?;
         let pipeline_premul_lit = create_sprite_pipeline(
-            device,
+            gpu,
             &shader_lit,
             &view_bgl,
             &atlas_bgl,
@@ -145,9 +148,9 @@ impl SpriteRenderResources {
                 alpha_mode: AlphaMode::Premultiplied,
                 lit: true,
             },
-        );
+        )?;
         let pipeline_straight_lit = create_sprite_pipeline(
-            device,
+            gpu,
             &shader_lit,
             &view_bgl,
             &atlas_bgl,
@@ -158,30 +161,31 @@ impl SpriteRenderResources {
                 alpha_mode: AlphaMode::Straight,
                 lit: true,
             },
-        );
+        )?;
 
-        let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.render2d.unit_quad_vb"),
-            contents: cast_slice(&UNIT_QUAD_VERTICES),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let quad_vertex_buffer =
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("acacia.render2d.unit_quad_vb"),
+                contents: cast_slice(&UNIT_QUAD_VERTICES),
+                usage: acacia_gpu::api::BufferUsages::VERTEX,
+            })?;
+        let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.render2d.unit_quad_ib"),
             contents: cast_slice(&UNIT_QUAD_INDICES),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+            usage: acacia_gpu::api::BufferUsages::INDEX,
+        })?;
 
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("acacia.render2d.sampler"),
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            mag_filter: acacia_gpu::api::FilterMode::Nearest,
+            min_filter: acacia_gpu::api::FilterMode::Nearest,
+            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Nearest,
             ..Default::default()
-        });
+        })?;
 
-        let default_normal_texture = create_default_normal_texture(gpu, textures);
+        let default_normal_texture = create_default_normal_texture(gpu, textures)?;
 
-        Self {
+        Ok(Self {
             shader,
             shader_lit,
             view_bgl,
@@ -199,74 +203,74 @@ impl SpriteRenderResources {
             default_normal_texture,
             atlas_bind_groups: Mutex::new(HashMap::new()),
             normal_bind_groups: Mutex::new(HashMap::new()),
-        }
+        })
     }
 
     pub fn atlas_bind_group(
         &self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         atlas_texture: TextureHandle,
-        atlas_view: &wgpu::TextureView,
-    ) -> wgpu::BindGroup {
+        atlas_view: &acacia_gpu::api::TextureView,
+    ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
         let mut cache = self
             .atlas_bind_groups
             .lock()
             .expect("sprite atlas bind-group cache poisoned");
         if let Some(bind_group) = cache.get(&atlas_texture) {
-            return bind_group.clone();
+            return Ok(bind_group.clone());
         }
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.atlas_bg"),
             layout: &self.atlas_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(atlas_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
                 },
             ],
-        });
+        })?;
         cache.insert(atlas_texture, bind_group.clone());
-        bind_group
+        Ok(bind_group)
     }
 
     pub fn normal_bind_group(
         &self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         normal_texture: TextureHandle,
-        normal_view: &wgpu::TextureView,
-    ) -> wgpu::BindGroup {
+        normal_view: &acacia_gpu::api::TextureView,
+    ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
         let mut cache = self
             .normal_bind_groups
             .lock()
             .expect("sprite normal bind-group cache poisoned");
         if let Some(bind_group) = cache.get(&normal_texture) {
-            return bind_group.clone();
+            return Ok(bind_group.clone());
         }
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.normal_bg"),
             layout: &self.normal_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(normal_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
                 },
             ],
-        });
+        })?;
         cache.insert(normal_texture, bind_group.clone());
-        bind_group
+        Ok(bind_group)
     }
 
     /// Pick the render pipeline matching the atlas's alpha mode (unlit
     /// single-target variant). Used when `Light2DPlugin` is absent.
-    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {
         match alpha_mode {
             AlphaMode::Premultiplied => &self.pipeline_premul,
             AlphaMode::Straight => &self.pipeline_straight,
@@ -276,7 +280,11 @@ impl SpriteRenderResources {
     /// Pick the (alpha-mode, lit?) render pipeline. The lit variants emit a
     /// second `sprite_normal` color attachment and bind a normal-map at
     /// group(2); see [`crate::pipeline::SpritePipelineDescriptor::lit`].
-    pub fn pipeline_for_variant(&self, alpha_mode: AlphaMode, lit: bool) -> &wgpu::RenderPipeline {
+    pub fn pipeline_for_variant(
+        &self,
+        alpha_mode: AlphaMode,
+        lit: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
         match (alpha_mode, lit) {
             (AlphaMode::Premultiplied, false) => &self.pipeline_premul,
             (AlphaMode::Straight, false) => &self.pipeline_straight,
@@ -290,7 +298,7 @@ impl SpriteRenderResources {
     /// stale cache after a runtime `RenderTargetSettings` change.
     pub fn matches(
         &self,
-        target_format: wgpu::TextureFormat,
+        target_format: acacia_gpu::api::TextureFormat,
         settings: &RenderTargetSettings,
     ) -> bool {
         self.color_format == target_format && self.sample_count == settings.valid_sample_count()
@@ -325,22 +333,31 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     if world.get_resource::<GpuDevice>().is_none() {
         return;
     }
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| Arc::clone(cache.library()))
+    else {
+        return;
+    };
 
     let Some(mut textures) = world.remove_resource::<TextureStore>() else {
         return;
     };
     let resources = {
         let gpu = world.get_resource::<GpuDevice>().unwrap();
-        SpriteRenderResources::new(gpu, &settings, target_format, &mut textures)
+        SpriteRenderResources::new(gpu, &shaders, &settings, target_format, &mut textures)
     };
     world.insert_resource(textures);
-    world.insert_resource(resources);
+    match resources {
+        Ok(resources) => world.insert_resource(resources),
+        Err(error) => tracing::error!(%error, "failed to initialize sprite render resources"),
+    }
 }
 
 fn sprite_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
-) -> wgpu::TextureFormat {
+) -> acacia_gpu::api::TextureFormat {
     if let Some(pipeline) = world.get_resource::<RenderPipeline>() {
         if let Some(feature) = pipeline
             .feature_info()
@@ -390,39 +407,43 @@ fn sprite_target_format(
 /// `Rgba8Unorm` (not sRGB): normals encode linearly. Setting the texture as
 /// `Rgba8UnormSrgb` would gamma-decode the bytes and produce a non-unit
 /// normal.
-fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHandle {
+fn create_default_normal_texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+) -> Result<TextureHandle, GpuError> {
     let handle = textures.create(
         gpu,
         &TextureDescriptor {
             label: "acacia.render2d.default_normal",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::api::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
+                | acacia_gpu::api::TextureUsages::COPY_DST,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
         },
     );
-    let _ = textures.write(
+    textures.write(
         gpu,
         handle,
         &[128u8, 128, 255, 255],
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),
         },
-        wgpu::Extent3d {
+        acacia_gpu::api::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 1,
         },
-    );
-    handle
+    )?;
+    Ok(handle)
 }
 
 /// Helper to register the lazy-init system. Called from `SpriteRenderPlugin`.
@@ -455,8 +476,8 @@ mod tests {
     fn sprite_color_target_uses_hdr_format() {
         let mut world = World::new();
         let settings = RenderTargetSettings {
-            hdr_format: wgpu::TextureFormat::Rgba16Float,
-            ldr_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            hdr_format: acacia_gpu::api::TextureFormat::Rgba16Float,
+            ldr_format: acacia_gpu::api::TextureFormat::Bgra8UnormSrgb,
             ..RenderTargetSettings::default()
         };
         let mut pipeline = RenderPipeline::new();
@@ -467,7 +488,7 @@ mod tests {
 
         assert_eq!(
             sprite_target_format(&world, &settings),
-            wgpu::TextureFormat::Rgba16Float
+            acacia_gpu::api::TextureFormat::Rgba16Float
         );
     }
 }

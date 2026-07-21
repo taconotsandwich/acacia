@@ -27,13 +27,15 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
-override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
-
 fn encode_target(color: vec4<f32>) -> vec4<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
     return vec4<f32>(
-        select(color.rgb, linear_to_srgb(color.rgb), TARGET_NEEDS_SRGB_ENCODE > 0.5),
+        linear_to_srgb(color.rgb),
         color.a,
     );
+#else
+    return color;
+#endif
 }
 
 struct VertexOutput {

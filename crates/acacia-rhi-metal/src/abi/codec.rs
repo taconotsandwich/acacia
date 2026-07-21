@@ -345,11 +345,14 @@ fn validate_entry(entry: &MetalEntryPointAbi) -> Result<(), MetalAbiError> {
             "Metal binding maps are not in canonical logical order",
         ));
     }
-    if !strictly_sorted_by(&entry.sized_bindings, |binding| {
-        (binding.group, binding.binding)
-    }) {
+    let sized_binding_keys: BTreeSet<_> = entry
+        .sized_bindings
+        .iter()
+        .map(|binding| (binding.group, binding.binding))
+        .collect();
+    if sized_binding_keys.len() != entry.sized_bindings.len() {
         return Err(MetalAbiError::new(
-            "Metal sized bindings are not in canonical logical order",
+            "Metal sized bindings contain duplicate logical bindings",
         ));
     }
     if !entry

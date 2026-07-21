@@ -4,38 +4,25 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
+default = ["wgpu"]
+wgpu = ["dep:acacia-rhi-wgpu"]
+metal = ["dep:acacia-rhi-metal"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
-default = []
 server = []
 
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
+acacia-rhi-metal = { path = "../acacia-rhi-metal", optional = true }
 tracing.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
 
-# wgpu backend features are scoped to the backends each OS can actually reach.
-# `Backends::PRIMARY` is a runtime mask that only ever activates a compiled-in
-# backend, so requesting it while narrowing the feature set here drops the
-# unreachable backends' code (ash/MoltenVK, glow) from every native binary.
-#
-# macOS / iOS: Metal only. Vulkan-via-MoltenVK never wins over native Metal.
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-wgpu = { workspace = true, features = ["metal"] }
-
-# Windows: DX12 primary with a Vulkan fallback for drivers that prefer it.
-[target.'cfg(target_os = "windows")'.dependencies]
-wgpu = { workspace = true, features = ["dx12", "vulkan"] }
-
-# Linux / Android: Vulkan.
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
-wgpu = { workspace = true, features = ["vulkan"] }
-
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgpu"] }
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]

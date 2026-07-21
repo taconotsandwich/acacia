@@ -14,9 +14,13 @@ use acacia_app::WebCanvasResizePolicy;
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, ShutdownFailure, Time};
 use acacia_ecs::FixedTimestep;
+use acacia_gpu::api::{
+    CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
+    TextureViewDescriptor,
+};
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
-use acacia_gpu::{Extent3d, TextureStore};
+use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
 use acacia_input::control_path::DeviceId;
 use acacia_input::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 use acacia_input::plugin::InputResource;
@@ -166,7 +170,7 @@ struct AcaciaApp {
     app: AppOwner,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
-    surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
+    surfaces: BTreeMap<AcaciaWindowId, Surface>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
@@ -187,7 +191,7 @@ struct AcaciaApp {
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
     #[cfg(target_arch = "wasm32")]
-    pending_primary_surface: Option<Surface<'static>>,
+    pending_primary_surface: Option<Surface>,
     #[cfg(target_arch = "wasm32")]
     web_input_bridge: Option<WebInputBridge>,
     #[cfg(target_arch = "wasm32")]

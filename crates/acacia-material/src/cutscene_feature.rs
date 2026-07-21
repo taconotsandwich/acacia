@@ -107,25 +107,30 @@ impl RenderFeature for VideoCutsceneFeature {
                     return;
                 };
 
-                let bind_group = res
-                    .gpu
-                    .device()
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("video_cutscene_bg"),
-                        layout: &fs_res.composite_bg_layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(view),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::Sampler(&fs_res.sampler),
-                            },
-                        ],
-                    });
+                let Ok(bind_group) =
+                    res.gpu
+                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("video_cutscene_bg"),
+                            layout: &fs_res.composite_bg_layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: acacia_gpu::api::BindingResource::TextureView(view),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: acacia_gpu::api::BindingResource::Sampler(
+                                        &fs_res.sampler,
+                                    ),
+                                },
+                            ],
+                        })
+                else {
+                    tracing::warn!("video_cutscene: bind group creation failed");
+                    return;
+                };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
@@ -134,8 +139,9 @@ impl RenderFeature for VideoCutsceneFeature {
     }
 }
 
-fn warn_non_srgb_target_once(target: &'static str, target_format: wgpu::TextureFormat) {
-    static WARNED: OnceLock<Mutex<HashSet<(&'static str, wgpu::TextureFormat)>>> = OnceLock::new();
+fn warn_non_srgb_target_once(target: &'static str, target_format: acacia_gpu::api::TextureFormat) {
+    static WARNED: OnceLock<Mutex<HashSet<(&'static str, acacia_gpu::api::TextureFormat)>>> =
+        OnceLock::new();
     let warned = WARNED.get_or_init(|| Mutex::new(HashSet::new()));
     let Ok(mut warned) = warned.lock() else {
         return;
@@ -148,7 +154,7 @@ fn warn_non_srgb_target_once(target: &'static str, target_format: wgpu::TextureF
     }
 }
 
-fn cutscene_target_format(target: &'static str, world: &World) -> wgpu::TextureFormat {
+fn cutscene_target_format(target: &'static str, world: &World) -> acacia_gpu::api::TextureFormat {
     if target == FRAME_TARGET_GRAPH_OUTPUT {
         world
             .get_resource::<FrameTarget>()

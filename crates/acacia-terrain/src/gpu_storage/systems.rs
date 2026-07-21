@@ -30,8 +30,10 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
         TerrainGpuAllocation,
     )> = Vec::new();
     {
-        let device = world.get_resource::<GpuDevice>().expect("checked above");
-        let device_ptr = device.device();
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .expect("checked above")
+            .clone();
         for entity in &terrain_entities {
             let Some(terrain) = world.get_component::<Terrain>(*entity).cloned() else {
                 continue;
@@ -45,7 +47,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
                 1
             };
             let alloc = TerrainGpuAllocation {
-                tile_capacity: tile_capacity_for(&terrain, &data, device_ptr),
+                tile_capacity: tile_capacity_for(&terrain, &data, &gpu),
                 heightmap_resolution: data.heightmap_resolution,
                 splatmap_resolution: data.splatmap_resolution,
                 layer_resolution: DEFAULT_LAYER_RESOLUTION,
@@ -60,7 +62,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
             if !needs_alloc {
                 continue;
             }
-            match allocate_terrain_textures(device_ptr, alloc) {
+            match allocate_terrain_textures(&gpu, alloc) {
                 Ok(textures) => pending.push((*entity, textures, alloc)),
                 Err(err) => {
                     tracing::warn!(
@@ -125,12 +127,8 @@ fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     out
 }
 
-fn tile_capacity_for(
-    terrain: &Terrain,
-    _data: &crate::data::TerrainData,
-    device: &wgpu::Device,
-) -> u32 {
-    let max_layers = device.limits().max_texture_array_layers;
+fn tile_capacity_for(terrain: &Terrain, _data: &crate::data::TerrainData, gpu: &GpuDevice) -> u32 {
+    let max_layers = gpu.limits().max_texture_array_layers;
     let grid_tiles = terrain.grid_size.x.saturating_mul(terrain.grid_size.y);
     // Start with the whole grid (the simplest "every tile resident"
     // policy) and clamp by the GPU limit + the spec's minimum.

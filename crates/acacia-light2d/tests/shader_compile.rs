@@ -1,10 +1,9 @@
 //! Registry-driven shader validation for acacia-light2d.
 //!
-//! `cargo check` does not validate WGSL — the shaders are fed directly to
-//! `wgpu::ShaderSource::Wgsl` at runtime, and a malformed shader silently
-//! aborts the pass each frame. This composes and naga-validates every
-//! variant declared in the crate's shader registry through the shared
-//! `acacia_shader` harness, with no GPU device required.
+//! `cargo check` does not validate WGSL. This composes and naga-validates every
+//! variant declared in the crate's build-time registry through the shared
+//! `acacia_shader` harness, with no GPU device required; the shipping runtime
+//! consumes only the resulting baked packages.
 
 use std::collections::BTreeSet;
 

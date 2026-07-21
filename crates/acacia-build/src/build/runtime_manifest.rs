@@ -10,6 +10,7 @@ use crate::error::BuildError as CliError;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct RuntimeManifest {
     pub(super) project_name: String,
+    pub(super) graphics: RuntimeGraphicsManifest,
     pub(super) startup_world: Option<String>,
     pub(super) startup_node_bin: Option<String>,
     pub(super) max_save_slots: u32,
@@ -43,6 +44,26 @@ pub(super) struct RuntimeManifest {
     pub(super) static_native_plugins: Vec<String>,
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub(super) native_plugins: std::collections::HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(super) struct RuntimeGraphicsManifest {
+    pub(super) backend: String,
+    pub(super) device_preference: String,
+    pub(super) software_adapter: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) adapter_index: Option<u32>,
+}
+
+impl RuntimeGraphicsManifest {
+    fn from_context(ctx: &BuildContext) -> Self {
+        Self {
+            backend: ctx.graphics_backend.as_str().to_string(),
+            device_preference: ctx.manifest.graphics.device_preference.as_str().to_string(),
+            software_adapter: ctx.manifest.graphics.software_adapter.as_str().to_string(),
+            adapter_index: ctx.manifest.graphics.adapter_index,
+        }
+    }
 }
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
@@ -82,6 +103,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
 
     let manifest = RuntimeManifest {
         project_name: ctx.manifest.project.name.clone(),
+        graphics: RuntimeGraphicsManifest::from_context(ctx),
         startup_world,
         startup_node_bin,
         max_save_slots: persistence.max_save_slots,

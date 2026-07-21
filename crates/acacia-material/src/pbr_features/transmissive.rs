@@ -108,7 +108,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     return;
                 };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 // Transmissive layout: the forward (lit) groups plus the
                 // scene-color snapshot at 5. Camera (0), lights (1), instances
                 // (4), and the snapshot (5) are constant across the list;
@@ -121,7 +121,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                 // Opaque depth semantics render order-independently (no
                 // back-to-front reversal). Rebind the pipeline only across a
                 // crossfade / cull-mode boundary.
-                let mut current_pipeline: Option<*const wgpu::RenderPipeline> = None;
+                let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
                 for cmd in &draw_lists.transmissive {
                     if !cmd
                         .material_passes
@@ -132,7 +132,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
 
                     let target_pipeline =
                         pipeline_res.forward_transmissive_pipeline(cmd.crossfade, cmd.double_sided);
-                    let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                    let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                     if current_pipeline != Some(target_ptr) {
                         pass.set_pipeline(target_pipeline);
                         current_pipeline = Some(target_ptr);
@@ -162,12 +162,12 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                         continue;
                     };
-                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
                     if let (Some(indirect_buffer), Some(offset)) =
                         (indirect_args, cmd.indirect_args_offset)
                     {
-                        let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
                         dispatch_indirect_draws(
                             &mut dispatcher,
                             res.gpu.supports_multi_draw_indirect(),

@@ -196,8 +196,8 @@ impl WgpuDevice {
                     .depth_stencil
                     .map(|depth| wgpu::DepthStencilState {
                         format: texture_format(depth.format),
-                        depth_write_enabled: Some(depth.depth_write_enabled),
-                        depth_compare: Some(compare_function(depth.depth_compare)),
+                        depth_write_enabled: depth.depth_write_enabled,
+                        depth_compare: depth.depth_compare.map(compare_function),
                         stencil: wgpu::StencilState {
                             front: stencil_face(depth.stencil.front),
                             back: stencil_face(depth.stencil.back),

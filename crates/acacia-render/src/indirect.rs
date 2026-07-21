@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::{Resource, World};
+use acacia_gpu::api::{Buffer, RenderPass};
 use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 
@@ -38,8 +39,8 @@ pub fn should_use_multi_draw(supports_multi_draw: bool, count: u32) -> bool {
 }
 
 /// Abstraction over the dispatch surface so the branch logic can be exercised
-/// in unit tests without a real GPU. The production implementation forwards
-/// to `wgpu::RenderPass`; the test implementation records calls into a `Vec`.
+/// in unit tests without a real GPU. The production implementation records
+/// Acacia RHI commands; test implementations can record calls into a `Vec`.
 pub trait IndirectDispatcher {
     /// Issue a single indexed indirect draw at `offset` bytes into the args
     /// buffer.
@@ -59,7 +60,7 @@ pub trait IndirectDispatcher {
 /// `count` individual `draw_indexed_indirect` calls at successive offsets
 /// `base_offset + i * INDIRECT_ARGS_STRIDE`.
 ///
-/// The fallback path is correct on every wgpu backend (it relies only on the
+/// The fallback path is correct on every Acacia backend (it relies only on the
 /// always-available `draw_indexed_indirect`) but is slower for large batches
 /// because each draw call crosses the CPU/GPU boundary.
 pub fn dispatch_indirect_draws<D: IndirectDispatcher + ?Sized>(
@@ -80,21 +81,19 @@ pub fn dispatch_indirect_draws<D: IndirectDispatcher + ?Sized>(
     }
 }
 
-/// Bridges [`IndirectDispatcher`] to a live `wgpu::RenderPass` together with
-/// the indirect-args buffer the calls should reference. Created on demand at
-/// each draw site; carries no owned state beyond the borrows.
-pub struct WgpuPassDispatcher<'a, 'p> {
-    pass: &'a mut wgpu::RenderPass<'p>,
-    buffer: &'a wgpu::Buffer,
+/// Records indirect draws into an Acacia render pass.
+pub struct RenderPassDispatcher<'a, 'encoder> {
+    pass: &'a mut RenderPass<'encoder>,
+    buffer: &'a Buffer,
 }
 
-impl<'a, 'p> WgpuPassDispatcher<'a, 'p> {
-    pub fn new(pass: &'a mut wgpu::RenderPass<'p>, buffer: &'a wgpu::Buffer) -> Self {
+impl<'a, 'encoder> RenderPassDispatcher<'a, 'encoder> {
+    pub fn new(pass: &'a mut RenderPass<'encoder>, buffer: &'a Buffer) -> Self {
         Self { pass, buffer }
     }
 }
 
-impl IndirectDispatcher for WgpuPassDispatcher<'_, '_> {
+impl IndirectDispatcher for RenderPassDispatcher<'_, '_> {
     fn draw_indexed_indirect(&mut self, offset: u64) {
         self.pass.draw_indexed_indirect(self.buffer, offset);
     }
@@ -248,9 +247,9 @@ impl IndirectDrawBuffer {
                 &BufferDescriptor {
                     label: "indirect_draw_args",
                     size: capacity,
-                    usage: wgpu::BufferUsages::INDIRECT
-                        | wgpu::BufferUsages::STORAGE
-                        | wgpu::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::BufferUsages::INDIRECT
+                        | acacia_gpu::BufferUsages::STORAGE
+                        | acacia_gpu::BufferUsages::COPY_DST,
                 },
             ));
             self.gpu_capacity_bytes = capacity;
@@ -322,9 +321,9 @@ impl RenderFeature for IndirectDrawFeature {
         graph.add_compute_pass("prepare_indirect_draws", |b| {
             b.write_buffer(
                 "indirect_draw_args",
-                wgpu::BufferUsages::INDIRECT
-                    | wgpu::BufferUsages::STORAGE
-                    | wgpu::BufferUsages::COPY_DST,
+                acacia_gpu::BufferUsages::INDIRECT
+                    | acacia_gpu::BufferUsages::STORAGE
+                    | acacia_gpu::BufferUsages::COPY_DST,
                 size,
             );
             b.set_compute_execute(|_ctx, _res| {});

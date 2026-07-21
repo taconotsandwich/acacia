@@ -74,8 +74,6 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
-override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
-
 fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
     let len_sq = dot(v, v);
     if (len_sq <= 0.00000001) {
@@ -167,7 +165,11 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 
     var out: FragmentOutput;
     let color = sampled.rgb * tint_linear.rgb;
-    let encoded = select(color, linear_to_srgb(color), TARGET_NEEDS_SRGB_ENCODE > 0.5);
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    let encoded = linear_to_srgb(color);
+#else
+    let encoded = color;
+#endif
     out.color = vec4<f32>(encoded, sampled.a * tint_linear.a);
     out.normal = vec4<f32>(view_normal, 1.0);
     return out;

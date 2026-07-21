@@ -35,7 +35,7 @@ fn volumetric_builds_two_compute_passes() {
 
     // Provide the light_buffer input.
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 
     let before = graph.pass_count();
@@ -50,7 +50,7 @@ fn volumetric_both_passes_in_compiled_graph() {
 
     // Light culling produces the light buffer.
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 
     // Volumetric feature.
@@ -59,7 +59,7 @@ fn volumetric_both_passes_in_compiled_graph() {
     // Consumer that reads the volumetric result.
     graph.add_pass("composite", |b| {
         b.read("volumetric_result");
-        b.write_color("final_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -87,14 +87,14 @@ fn volumetric_scatter_precedes_integrate() {
     let world = World::new();
 
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 
     VolumetricFeature::new().build(&mut graph, &world);
 
     graph.add_pass("composite", |b| {
         b.read("volumetric_result");
-        b.write_color("final_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -168,14 +168,14 @@ fn unconsumed_volumetric_result_is_rejected() {
     let world = World::new();
 
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 
     VolumetricFeature::new().build(&mut graph, &world);
 
     // No consumer of volumetric_result — build a separate output chain.
     graph.add_pass("other_pass", |b| {
-        b.write_color("other_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("other_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -201,7 +201,7 @@ fn zero_grid_size_still_builds() {
     let world = World::new();
 
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
 
     VolumetricFeature::new().build(&mut graph, &world);

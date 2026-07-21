@@ -6,12 +6,15 @@
 //! Re-creates the pipeline if the target color format or sample count
 //! changes (e.g. MSAA toggle, swapchain reconfigure).
 
+use std::sync::Arc;
+
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::{atlas_bind_group_layout, view_bind_group_layout};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::render2d_feature::RENDER2D_FEATURE_ID;
 use crate::render_feature::TILEMAP_FEATURE_ID;
@@ -23,38 +26,42 @@ use crate::pipeline::{
 
 /// GPU resources shared across all tilemap draws this frame.
 pub struct TilemapRenderResources {
-    pub shader: wgpu::ShaderModule,
-    pub view_bgl: wgpu::BindGroupLayout,
-    pub info_tiles_bgl: wgpu::BindGroupLayout,
-    pub atlas_bgl: wgpu::BindGroupLayout,
-    pub pipeline: wgpu::RenderPipeline,
+    pub shader: acacia_gpu::api::ShaderModule,
+    pub view_bgl: acacia_gpu::api::BindGroupLayout,
+    pub info_tiles_bgl: acacia_gpu::api::BindGroupLayout,
+    pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
+    pub pipeline: acacia_gpu::api::RenderPipeline,
     /// Linear-filtering sampler bound at group 2 binding 1 of every atlas
     /// bind group. Per-tileset filter mode selection lands later.
-    pub sampler: wgpu::Sampler,
-    pub color_format: wgpu::TextureFormat,
+    pub sampler: acacia_gpu::api::Sampler,
+    pub color_format: acacia_gpu::api::TextureFormat,
     pub sample_count: u32,
 }
 
 impl Resource for TilemapRenderResources {}
 
 impl TilemapRenderResources {
-    pub fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
-        Self::with_color_format(gpu, settings, settings.hdr_format)
+    pub fn new(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        Self::with_color_format(gpu, shaders, settings, settings.hdr_format)
     }
 
     pub fn with_color_format(
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
-        color_format: wgpu::TextureFormat,
-    ) -> Self {
-        let device = gpu.device();
-        let shader = compile_tilemap_shader(device);
-        let view_bgl = view_bind_group_layout(device);
-        let info_tiles_bgl = info_tiles_bind_group_layout(device);
-        let atlas_bgl = atlas_bind_group_layout(device);
+        color_format: acacia_gpu::api::TextureFormat,
+    ) -> Result<Self, ShaderError> {
+        let shader = compile_tilemap_shader(gpu, shaders, color_format)?;
+        let view_bgl = view_bind_group_layout(gpu)?;
+        let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
+        let atlas_bgl = atlas_bind_group_layout(gpu)?;
         let sample_count = settings.valid_sample_count();
         let pipeline = create_tilemap_pipeline(
-            device,
+            gpu,
             &shader,
             &view_bgl,
             &info_tiles_bgl,
@@ -63,16 +70,16 @@ impl TilemapRenderResources {
                 color_format,
                 sample_count,
             },
-        );
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        )?;
+        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("acacia.render2d.sampler"),
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            mag_filter: acacia_gpu::api::FilterMode::Nearest,
+            min_filter: acacia_gpu::api::FilterMode::Nearest,
+            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Nearest,
             ..Default::default()
-        });
+        })?;
 
-        Self {
+        Ok(Self {
             shader,
             view_bgl,
             info_tiles_bgl,
@@ -81,7 +88,7 @@ impl TilemapRenderResources {
             sampler,
             color_format,
             sample_count,
-        }
+        })
     }
 
     /// True iff the cached pipeline matches `target_format` and the sample
@@ -89,7 +96,7 @@ impl TilemapRenderResources {
     /// detect a stale cache after a runtime `RenderTargetSettings` change.
     pub fn matches(
         &self,
-        target_format: wgpu::TextureFormat,
+        target_format: acacia_gpu::api::TextureFormat,
         settings: &RenderTargetSettings,
     ) -> bool {
         self.color_format == target_format && self.sample_count == settings.valid_sample_count()
@@ -116,14 +123,24 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return;
     };
-    let resources = TilemapRenderResources::with_color_format(gpu, &settings, target_format);
-    world.insert_resource(resources);
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| Arc::clone(cache.library()))
+    else {
+        return;
+    };
+    match TilemapRenderResources::with_color_format(gpu, &shaders, &settings, target_format) {
+        Ok(resources) => {
+            world.insert_resource(resources);
+        }
+        Err(error) => tracing::error!(%error, "failed to initialize tilemap render resources"),
+    }
 }
 
 fn tilemap_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
-) -> wgpu::TextureFormat {
+) -> acacia_gpu::api::TextureFormat {
     if let Some(pipeline) = world.get_resource::<RenderPipeline>() {
         if let Some(feature) = pipeline
             .feature_info()

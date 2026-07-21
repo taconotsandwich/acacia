@@ -100,16 +100,16 @@ fn view_uniform_uses_camera_view_projection() {
 fn color_format_uses_hdr_format_without_a_frame_target() {
     let mut world = World::new();
     world.insert_resource(RenderTargetSettings {
-        hdr_format: wgpu::TextureFormat::Rgba16Float,
+        hdr_format: acacia_gpu::api::TextureFormat::Rgba16Float,
         ..Default::default()
     });
 
     assert_eq!(
         line_color_format(&world, FRAME_TARGET_GRAPH_OUTPUT),
-        wgpu::TextureFormat::Rgba16Float
+        acacia_gpu::api::TextureFormat::Rgba16Float
     );
     assert_eq!(
         line_color_format(&world, "hdr"),
-        wgpu::TextureFormat::Rgba16Float
+        acacia_gpu::api::TextureFormat::Rgba16Float
     );
 }

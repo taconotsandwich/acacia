@@ -40,8 +40,12 @@ fn decal_uniform_layout_is_gpu_aligned() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn decal_shader_preprocesses_successfully() {
-    let source = decal_shader_source();
+    let source = crate::shader_registry::compose(
+        &crate::shader_registry::DECAL,
+        &std::collections::BTreeSet::new(),
+    );
     assert!(source.contains("DecalUniforms"));
     assert!(source.contains("textureLoad"));
     assert!(!source.contains("#import"));
@@ -229,15 +233,18 @@ fn graph_compiles_with_decals_pass() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+        b.write_color(
+            "metallic_roughness",
+            acacia_gpu::api::TextureFormat::Rg8Unorm,
+        );
+        b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
     });
 
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::api::TextureFormat::R32Float);
     });
 
     DecalFeature.build(&mut graph, &world);
@@ -246,7 +253,7 @@ fn graph_compiles_with_decals_pass() {
         b.read("albedo");
         b.read("normal");
         b.read("metallic_roughness");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::api::TextureFormat::Rgba16Float);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

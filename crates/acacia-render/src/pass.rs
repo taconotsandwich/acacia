@@ -1,4 +1,5 @@
 use crate::resource::VirtualResourceId;
+use acacia_gpu::{Extent3d, LoadOp, StoreOp};
 
 /// Index into `RenderGraph::passes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -14,8 +15,8 @@ pub enum PassKind {
 /// Stencil configuration for a depth-stencil attachment.
 #[derive(Debug, Clone)]
 pub struct StencilPassConfig {
-    pub load: wgpu::LoadOp<u32>,
-    pub store: wgpu::StoreOp,
+    pub load: LoadOp<u32>,
+    pub store: StoreOp,
 }
 
 /// Multiview configuration for a render pass.
@@ -50,7 +51,7 @@ pub struct PassDescriptor {
     pub(crate) kind: PassKind,
     pub(crate) color_outputs: Vec<VirtualResourceId>,
     pub(crate) depth_output: Option<VirtualResourceId>,
-    pub(crate) depth_region: Option<wgpu::Extent3d>,
+    pub(crate) depth_region: Option<Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
     pub(crate) multiview: Option<MultiviewConfig>,
     pub(crate) reads: Vec<VirtualResourceId>,

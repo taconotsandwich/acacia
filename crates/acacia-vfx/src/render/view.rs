@@ -6,60 +6,59 @@
 /// shader multiplies it by the (linear) instance color, so colored billboards
 /// come out at their authored color.
 fn create_default_white_texture(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    texture_bgl: &wgpu::BindGroupLayout,
-    sampler: &wgpu::Sampler,
-) -> (wgpu::TextureView, wgpu::BindGroup) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    gpu: &GpuDevice,
+    texture_bgl: &acacia_gpu::api::BindGroupLayout,
+    sampler: &acacia_gpu::api::Sampler,
+) -> Result<(acacia_gpu::api::TextureView, acacia_gpu::api::BindGroup), GpuError> {
+    let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
         label: Some("acacia.particles.default_white"),
-        size: wgpu::Extent3d {
+        size: acacia_gpu::api::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        dimension: acacia_gpu::api::TextureDimension::D2,
+        format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
         view_formats: &[],
-    });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
+    })?;
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
+            origin: acacia_gpu::api::Origin3d::default(),
+            aspect: acacia_gpu::api::TextureAspect::All,
         },
         &[255u8, 255, 255, 255],
-        wgpu::TexelCopyBufferLayout {
+        acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),
         },
-        wgpu::Extent3d {
+        acacia_gpu::api::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 1,
         },
-    );
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+    )?;
+    let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+    let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.particles.default_white_bg"),
         layout: texture_bgl,
         entries: &[
-            wgpu::BindGroupEntry {
+            acacia_gpu::api::BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
+                resource: acacia_gpu::api::BindingResource::TextureView(&view),
             },
-            wgpu::BindGroupEntry {
+            acacia_gpu::api::BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
+                resource: acacia_gpu::api::BindingResource::Sampler(sampler),
             },
         ],
-    });
-    (view, bind_group)
+    })?;
+    Ok((view, bind_group))
 }
 
 // ---------------------------------------------------------------------------
@@ -69,12 +68,12 @@ fn create_default_white_texture(
 /// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
 /// view-projection and basis. Created once; contents rewritten each frame.
 pub struct VfxViewBuffer {
-    buffer_3d: wgpu::Buffer,
-    bind_group_3d: wgpu::BindGroup,
+    buffer_3d: acacia_gpu::api::Buffer,
+    bind_group_3d: acacia_gpu::api::BindGroup,
     #[cfg(feature = "particles2d")]
-    buffer_2d: wgpu::Buffer,
+    buffer_2d: acacia_gpu::api::Buffer,
     #[cfg(feature = "particles2d")]
-    bind_group_2d: wgpu::BindGroup,
+    bind_group_2d: acacia_gpu::api::BindGroup,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -85,45 +84,48 @@ unsafe impl Sync for VfxViewBuffer {}
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
-    fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
-        let buffer_3d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+    fn new(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<Self, GpuError> {
+        let buffer_3d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.particles.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        let bind_group_3d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        })?;
+        let bind_group_3d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.particles.view_bg"),
             layout,
-            entries: &[wgpu::BindGroupEntry {
+            entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer_3d.as_entire_binding(),
             }],
-        });
+        })?;
         #[cfg(feature = "particles2d")]
-        let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        let buffer_2d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.particles.view_uniform_2d"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
+        })?;
         #[cfg(feature = "particles2d")]
-        let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group_2d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.particles.view_bg_2d"),
             layout,
-            entries: &[wgpu::BindGroupEntry {
+            entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer_2d.as_entire_binding(),
             }],
-        });
-        Self {
+        })?;
+        Ok(Self {
             buffer_3d,
             bind_group_3d,
             #[cfg(feature = "particles2d")]
             buffer_2d,
             #[cfg(feature = "particles2d")]
             bind_group_2d,
-        }
+        })
     }
 
     /// The underlying view-uniform GPU buffer (view-projection + camera basis,
@@ -132,7 +134,7 @@ impl VfxViewBuffer {
     /// ([`crate::render_gpu::VfxGpuRenderFeature`]) can bind the SAME buffer at
     /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
     /// basis (one buffer, written once per frame).
-    pub fn buffer(&self) -> &wgpu::Buffer {
+    pub fn buffer(&self) -> &acacia_gpu::api::Buffer {
         &self.buffer_3d
     }
 
@@ -142,12 +144,12 @@ impl VfxViewBuffer {
     /// layout is byte-identical to the CPU billboard's, so the two backends share
     /// one camera buffer + bind group (written once per frame) and face the
     /// camera identically.
-    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
+    pub(crate) fn bind_group(&self) -> &acacia_gpu::api::BindGroup {
         &self.bind_group_3d
     }
 
     #[cfg(feature = "particles2d")]
-    pub(crate) fn bind_group_2d(&self) -> &wgpu::BindGroup {
+    pub(crate) fn bind_group_2d(&self) -> &acacia_gpu::api::BindGroup {
         &self.bind_group_2d
     }
 }
@@ -399,7 +401,7 @@ fn dist2(p: [f32; 3], c: Vec3) -> f32 {
 /// graph output) via [`billboard_color_format`], so the cached pipeline matches
 /// whatever attachment the pass writes; depth + sample count come from
 /// `RenderTargetSettings` (the pass always depth-tests the shared `"depth"`).
-fn target_formats(world: &World) -> (wgpu::TextureFormat, wgpu::TextureFormat, u32) {
+fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat, u32) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .copied()

@@ -1,9 +1,0 @@
----
-source: crates/acacia-shader/tests/shader_phase_gate.rs
-assertion_line: 261
-expression: output.wgsl
----
-@vertex
-fn vs_main() -> @builtin(position) vec4<f32> {
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
-}

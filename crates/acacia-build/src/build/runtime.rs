@@ -8,7 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
-use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
+use acacia_project::manifest::{BuildFeaturesSection, GraphicsBackend, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -31,12 +31,15 @@ pub(super) struct RuntimeBuildReceipt {
     pub(super) cargo_features: Option<String>,
 }
 
-pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
+pub(super) fn step_compile_runtime(
+    ctx: &BuildContext,
+    shader_library: Option<&Path>,
+) -> Result<PathBuf, CliError> {
     // Inline single-plugin host build (host client release, one Rust-script
     // plugin): the plugin is compiled inside a generated host crate's cargo graph
     // rather than force-loaded as a prebuilt staticlib. See `inline_host`.
     if let Some(plugin) = &ctx.inline_static_plugin {
-        return super::inline_host::compile_inline_host_runtime(ctx, plugin);
+        return super::inline_host::compile_inline_host_runtime(ctx, plugin, shader_library);
     }
 
     let target_triple = ctx.target.rust_target();
@@ -107,6 +110,7 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
     append_explicit_jobs(&mut command);
     let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    features.extend(runtime_graphics_cargo_features(ctx));
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
@@ -126,6 +130,9 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
             "ACACIA_PLUGIN_STATICLIBS",
             joined.to_string_lossy().to_string(),
         );
+    }
+    if let Some(shader_library) = shader_library {
+        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }
     configure_runtime_build_env(ctx.target, &mut command)?;
     // Release cargo profile knobs from the project's `[build.release]`,
@@ -161,6 +168,16 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
 
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
+}
+
+pub(super) fn runtime_graphics_cargo_features(ctx: &BuildContext) -> Vec<String> {
+    if ctx.is_server() || !ctx.engine_packages.contains("acacia-render") {
+        return Vec::new();
+    }
+    vec![match ctx.graphics_backend {
+        GraphicsBackend::Wgpu => "rhi-wgpu".to_string(),
+        GraphicsBackend::Metal => "rhi-metal".to_string(),
+    }]
 }
 
 pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {

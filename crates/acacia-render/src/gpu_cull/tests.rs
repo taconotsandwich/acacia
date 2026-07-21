@@ -399,11 +399,8 @@ fn phase2_shader_has_phase2_entry_and_bindings() {
 }
 
 /// All six resolver variants (single-phase x {hiz, multi_batch} plus the two
-/// phases) must parse and validate as WGSL through the shared registry
-/// validator, proving the `#ifdef` gating never emits a malformed module.
-/// This runs on the exact strings the runtime feeds to `wgpu` (the registry
-/// harness in `tests/shader_registry.rs` composes the same define sets
-/// independently through the shader preprocessor).
+/// phases) must pass the build-time WGSL validator, proving the define gating
+/// never emits a malformed AOT input module.
 #[test]
 fn all_cull_variants_are_valid_wgsl() {
     let mut variants: Vec<(&str, String)> = Vec::new();

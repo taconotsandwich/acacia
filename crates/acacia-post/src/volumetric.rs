@@ -7,13 +7,24 @@
 //! 2. `"volumetric_integrate"` – front-to-back ray marches through the froxel
 //!    grid to produce a screen-space `"volumetric_result"` (Rgba16Float) texture.
 
+use std::sync::Arc;
+
 use acacia_ecs::{GlobalTransform3D, World};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor,
+    ComputePipelineDescriptor, FilterMode, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
+    TextureDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_gpu::{
+    CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, TextureDimension, TextureUsages,
+};
 use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
 use glam::Mat4;
-use wgpu::util::DeviceExt;
 
 use crate::VolumetricConfig;
 
@@ -45,6 +56,7 @@ impl Default for VolumetricFeature {
 }
 
 include!("volumetric/resources.rs");
+include!("volumetric/integrate.rs");
 include!("volumetric/build.rs");
 
 impl RenderFeature for VolumetricFeature {

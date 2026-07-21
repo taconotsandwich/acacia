@@ -7,7 +7,8 @@ pub mod color_grading;
 pub mod depth_copy;
 pub mod hiz;
 pub mod pipeline_cache;
-pub mod precision;
+mod shader_package;
+#[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod ssao;
 pub mod ssao_config;

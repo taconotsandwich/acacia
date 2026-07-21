@@ -54,7 +54,7 @@ fn bloom_builds_expected_pass_names() {
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     BloomFeature::new().build(&mut graph, &world);
 
@@ -71,12 +71,12 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     BloomFeature::new().build(&mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("bloomed_hdr");
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {

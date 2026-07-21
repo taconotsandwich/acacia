@@ -6,7 +6,8 @@ use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, I
 /// Importer for WGSL shader files.
 ///
 /// Copies `.wgsl` source files to the cache with a `.shader` extension.
-/// The shader source is preserved as-is for runtime compilation by wgpu.
+/// The cached source is a build input only: `acacia build` composes it into the
+/// selected backend library and replaces runtime roots with baked shader assets.
 pub struct ShaderImporter;
 
 impl Importer for ShaderImporter {

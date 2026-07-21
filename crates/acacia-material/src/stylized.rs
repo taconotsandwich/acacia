@@ -275,14 +275,14 @@ impl StylizedMaterial {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("stylized_material"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
@@ -354,8 +354,12 @@ impl StylizedMaterial {
         matcap_mask_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer =
-            buffers.create_init(gpu, "stylized_material", data, wgpu::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(
+            gpu,
+            "stylized_material",
+            data,
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
         let normal_tex = normal_texture.unwrap_or(albedo_texture);
         let matcap_tex = matcap_texture.unwrap_or(albedo_texture);
         let shade_tex = shade_texture.unwrap_or(albedo_texture);
@@ -428,35 +432,35 @@ impl StylizedMaterial {
         (buffer, bind_group)
     }
 
+    #[cfg(feature = "shader-authoring")]
     pub fn shader_source() -> String {
         Self::shader_source_with_defines(&BTreeSet::new())
     }
 
-    /// Preprocess the stylized forward shader with custom variant defines,
-    /// composing the [`crate::shader_registry::STYLIZED_FORWARD`] entry.
+    #[cfg(feature = "shader-authoring")]
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         crate::shader_registry::compose(&crate::shader_registry::STYLIZED_FORWARD, defines)
     }
 }
 
-fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn texture_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
+        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+        ty: acacia_gpu::api::BindingType::Texture {
+            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
             multisampled: false,
         },
         count: None,
     }
 }
 
-fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn sampler_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+        ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
         count: None,
     }
 }

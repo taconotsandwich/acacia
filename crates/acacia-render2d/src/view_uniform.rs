@@ -23,8 +23,8 @@ use crate::render_resources::SpriteRenderResources;
 /// rewritten each frame via `queue.write_buffer`. Survives across camera
 /// changes — only the matrix data needs updating.
 pub struct SpriteViewBuffer {
-    pub buffer: wgpu::Buffer,
-    pub bind_group: wgpu::BindGroup,
+    pub buffer: acacia_gpu::api::Buffer,
+    pub bind_group: acacia_gpu::api::BindGroup,
 }
 
 impl Resource for SpriteViewBuffer {}
@@ -36,22 +36,25 @@ unsafe impl Send for SpriteViewBuffer {}
 unsafe impl Sync for SpriteViewBuffer {}
 
 impl SpriteViewBuffer {
-    fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
-        let buffer = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+    fn new(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<Self, acacia_gpu::GpuError> {
+        let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.render2d.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        let bind_group = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        })?;
+        let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.view_bg"),
             layout,
-            entries: &[wgpu::BindGroupEntry {
+            entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
             }],
-        });
-        Self { buffer, bind_group }
+        })?;
+        Ok(Self { buffer, bind_group })
     }
 }
 
@@ -137,7 +140,10 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
             return;
         };
-        let buffer = SpriteViewBuffer::new(gpu, &resources.view_bgl);
+        let Ok(buffer) = SpriteViewBuffer::new(gpu, &resources.view_bgl) else {
+            tracing::error!("failed to initialize sprite view buffer");
+            return;
+        };
         world.insert_resource(buffer);
         created_buffer = true;
     }
@@ -182,8 +188,11 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         world.insert_resource(upload_state);
         return;
     };
-    gpu.queue()
-        .write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform));
+    if let Err(error) = gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform)) {
+        tracing::warn!(%error, "failed to upload sprite view uniform");
+        world.insert_resource(upload_state);
+        return;
+    }
     upload_state.last_key = Some(uniform_key);
     world.insert_resource(upload_state);
 }

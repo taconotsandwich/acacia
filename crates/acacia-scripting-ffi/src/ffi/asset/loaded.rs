@@ -12,8 +12,6 @@ use acacia_mesh::Mesh;
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "acacia-render")]
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "acacia-render")]
-use acacia_shader::Shader;
 
 use super::{copy_utf8, loaded_asset};
 
@@ -229,32 +227,6 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
         })
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded AudioClipAsset");
-            -1
-        })
-}
-
-#[cfg(feature = "acacia-render")]
-#[no_mangle]
-pub unsafe extern "C" fn acacia_shader_asset_name(
-    handle: u64,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
-    let Some(asset) = loaded_asset::<Shader>(handle) else {
-        set_last_error("handle is not a loaded ShaderAsset");
-        return -1;
-    };
-
-    unsafe { copy_utf8(&asset.name, out_ptr, out_len) }
-}
-
-#[cfg(feature = "acacia-render")]
-#[no_mangle]
-pub extern "C" fn acacia_shader_asset_entry_point_count(handle: u64) -> i32 {
-    loaded_asset::<Shader>(handle)
-        .map(|asset| asset.entry_points.len() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded ShaderAsset");
             -1
         })
 }

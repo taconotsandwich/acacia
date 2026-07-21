@@ -50,8 +50,6 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
-override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
-
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     // Apply pivot: shift the quad so the pivot maps to the local origin, then
@@ -127,6 +125,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // do the right thing. Premultiplied atlases use a `(One, OneMinusSrcAlpha)`
     // blend with sampled.rgb already premultiplied at import time.
     let color = sampled.rgb * tint_linear.rgb;
-    let encoded = select(color, linear_to_srgb(color), TARGET_NEEDS_SRGB_ENCODE > 0.5);
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    let encoded = linear_to_srgb(color);
+#else
+    let encoded = color;
+#endif
     return vec4<f32>(encoded, sampled.a * tint_linear.a);
 }

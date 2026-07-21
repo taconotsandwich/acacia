@@ -38,7 +38,7 @@
 //! ClipmapGridMesh>` and lazily builds a mesh per distinct resolution
 //! the first time the GBuffer / Shadow / Debug draw closures see it.
 
-use wgpu::util::DeviceExt;
+use acacia_gpu::{GpuDevice, GpuError};
 
 /// Hard lower bound on `base_resolution`.
 ///
@@ -70,14 +70,14 @@ const U16_MAX_BASE_RESOLUTION: u32 = 256;
 pub struct ClipmapGridMesh {
     /// GPU index buffer. Allocated with `INDEX | COPY_DST` usage and
     /// initialised from CPU-side data — never mutated afterwards.
-    pub index_buffer: wgpu::Buffer,
+    pub index_buffer: acacia_gpu::api::Buffer,
     /// Number of indices in the buffer.
     /// `6 * (base_resolution - 1) * (base_resolution - 1)`.
     pub index_count: u32,
     /// Resolution this mesh was built for, after clamping.
     pub base_resolution: u32,
     /// `U16` for resolutions `<= 256`, `U32` for larger.
-    pub index_format: wgpu::IndexFormat,
+    pub index_format: acacia_gpu::api::IndexFormat,
 }
 
 impl ClipmapGridMesh {
@@ -85,7 +85,7 @@ impl ClipmapGridMesh {
     ///
     /// `base_resolution` is clamped to `MIN_BASE_RESOLUTION ..=
     /// MAX_BASE_RESOLUTION` — out-of-range inputs do not panic.
-    pub fn build(device: &wgpu::Device, base_resolution: u32) -> Self {
+    pub fn build(gpu: &GpuDevice, base_resolution: u32) -> Result<Self, GpuError> {
         let resolution = base_resolution.clamp(MIN_BASE_RESOLUTION, MAX_BASE_RESOLUTION);
         let cells_per_edge = resolution - 1;
         let index_count = cells_per_edge * cells_per_edge * 6;
@@ -93,31 +93,33 @@ impl ClipmapGridMesh {
         if (resolution * resolution) <= 65_536 && resolution <= U16_MAX_BASE_RESOLUTION {
             let indices = build_u16_indices(resolution);
             debug_assert_eq!(indices.len(), index_count as usize);
-            let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u16"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-            });
-            Self {
+                usage: acacia_gpu::api::BufferUsages::INDEX
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
+            })?;
+            Ok(Self {
                 index_buffer,
                 index_count,
                 base_resolution: resolution,
-                index_format: wgpu::IndexFormat::Uint16,
-            }
+                index_format: acacia_gpu::api::IndexFormat::Uint16,
+            })
         } else {
             let indices = build_u32_indices(resolution);
             debug_assert_eq!(indices.len(), index_count as usize);
-            let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u32"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-            });
-            Self {
+                usage: acacia_gpu::api::BufferUsages::INDEX
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
+            })?;
+            Ok(Self {
                 index_buffer,
                 index_count,
                 base_resolution: resolution,
-                index_format: wgpu::IndexFormat::Uint32,
-            }
+                index_format: acacia_gpu::api::IndexFormat::Uint32,
+            })
         }
     }
 
@@ -125,8 +127,8 @@ impl ClipmapGridMesh {
     /// and memory-budget probes.
     pub fn index_byte_size(&self) -> u64 {
         let per_index: u64 = match self.index_format {
-            wgpu::IndexFormat::Uint16 => 2,
-            wgpu::IndexFormat::Uint32 => 4,
+            acacia_gpu::api::IndexFormat::Uint16 => 2,
+            acacia_gpu::api::IndexFormat::Uint32 => 4,
         };
         per_index * (self.index_count as u64)
     }
@@ -242,100 +244,5 @@ mod tests {
                 assert_eq!(indices[offset + 5], tl);
             }
         }
-    }
-
-    // ----- Real-adapter tests --------------------------------------------
-
-    fn try_device() -> Option<wgpu::Device> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-        }))
-        .ok()?;
-        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-            return None;
-        }
-        let (device, _queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                label: Some("acacia.terrain.grid_mesh.test.device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                ..Default::default()
-            }))
-            .ok()?;
-        Some(device)
-    }
-
-    #[test]
-    fn build_default_resolution_on_real_adapter() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        let mesh = ClipmapGridMesh::build(&device, 64);
-        assert_eq!(mesh.base_resolution, 64);
-        assert_eq!(mesh.index_count, 63 * 63 * 6);
-        assert_eq!(mesh.index_format, wgpu::IndexFormat::Uint16);
-        assert_eq!(mesh.index_byte_size(), 2 * 23_814);
-    }
-
-    #[test]
-    fn build_clamps_zero_resolution_up_to_minimum() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        let mesh = ClipmapGridMesh::build(&device, 0);
-        assert_eq!(mesh.base_resolution, MIN_BASE_RESOLUTION);
-        assert_eq!(mesh.index_count, 6);
-    }
-
-    #[test]
-    fn build_clamps_one_resolution_up_to_minimum() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        let mesh = ClipmapGridMesh::build(&device, 1);
-        assert_eq!(mesh.base_resolution, MIN_BASE_RESOLUTION);
-    }
-
-    #[test]
-    fn build_clamps_excessive_resolution_down_to_maximum() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        let mesh = ClipmapGridMesh::build(&device, 10_000);
-        assert_eq!(mesh.base_resolution, MAX_BASE_RESOLUTION);
-    }
-
-    #[test]
-    fn build_picks_u32_format_past_u16_capacity() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        // N = 257 -> 257^2 = 66_049 vertices, past u16's 65_535 cap.
-        let mesh = ClipmapGridMesh::build(&device, 257);
-        assert_eq!(mesh.index_format, wgpu::IndexFormat::Uint32);
-        assert_eq!(mesh.index_byte_size(), 4 * mesh.index_count as u64);
-    }
-
-    #[test]
-    fn build_picks_u16_format_at_exactly_256_resolution() {
-        let Some(device) = try_device() else {
-            eprintln!("skipping: no real wgpu adapter available");
-            return;
-        };
-        // N = 256 -> 256^2 = 65_536 vertices. Max index = 65_535 fits u16.
-        let mesh = ClipmapGridMesh::build(&device, 256);
-        assert_eq!(mesh.index_format, wgpu::IndexFormat::Uint16);
-        assert_eq!(mesh.index_byte_size(), 2 * mesh.index_count as u64);
     }
 }

@@ -6,6 +6,7 @@ use acacia_material::{
 use acacia_render::shadow::{ShadowConfig, ShadowUniformBuffer};
 use acacia_render::{IndirectDrawBuffer, RenderPipeline, RenderTargetSettings};
 use acacia_scripting_core::StatusCode;
+use acacia_shader::ShaderVariantCache;
 
 use super::builder::{is_native_feature, BuiltPipeline};
 
@@ -20,16 +21,23 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
+        || world.get_resource::<ShaderVariantCache>().is_none()
     {
         return;
     }
 
+    let shaders = world
+        .get_resource::<ShaderVariantCache>()
+        .expect("shader cache presence checked")
+        .library()
+        .clone();
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
 
     let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
         &gpu,
+        &shaders,
         &mut buffers,
         &bind_groups,
         model_bg_layout,
@@ -39,6 +47,8 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(bind_groups);
+    let shadow_depth_pipeline = shadow_depth_pipeline
+        .unwrap_or_else(|error| panic!("shadow pipeline rejected baked shader packages: {error}"));
     let shadow_uniform_handle = shadow_depth_pipeline.shadow_uniform_buffer;
     world.insert_resource(shadow_depth_pipeline);
     world.insert_resource(ShadowUniformBuffer {
@@ -52,6 +62,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<SamplerCache>().is_none()
+        || world.get_resource::<ShaderVariantCache>().is_none()
     {
         return;
     }
@@ -60,6 +71,11 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         .get_resource::<ShadowConfig>()
         .cloned()
         .unwrap_or_default();
+    let shaders = world
+        .get_resource::<ShaderVariantCache>()
+        .expect("shader cache presence checked")
+        .library()
+        .clone();
 
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
@@ -69,6 +85,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
 
     let init = acacia_material::init_gpu_pipeline_resources(
         &gpu,
+        &shaders,
         &mut buffers,
         &mut textures,
         &mut bind_groups,
@@ -76,6 +93,15 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         &shadow_config,
         target_settings,
     );
+    world.insert_resource(gpu);
+    world.insert_resource(buffers);
+    world.insert_resource(textures);
+    world.insert_resource(bind_groups);
+    world.insert_resource(samplers);
+
+    let init = init.unwrap_or_else(|error| {
+        panic!("material pipelines rejected baked shader packages: {error}")
+    });
     let default_materials = DefaultMaterialBindGroups {
         unlit: init.default_material_bg,
         lit: init.default_lit_material_bg,
@@ -90,11 +116,6 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         material_sampler: init.material_sampler,
     };
 
-    world.insert_resource(gpu);
-    world.insert_resource(buffers);
-    world.insert_resource(textures);
-    world.insert_resource(bind_groups);
-    world.insert_resource(samplers);
     world.insert_resource(init.camera_ub);
     world.insert_resource(init.unlit_pipeline);
     world.insert_resource(init.lit_pipeline);

@@ -1,4 +1,5 @@
 use acacia_ecs::Resource;
+use acacia_gpu::api::{Texture, TextureView};
 use acacia_gpu::BufferHandle;
 use glam::{Mat4, Vec3, Vec4};
 
@@ -120,8 +121,8 @@ impl Resource for ShadowConfig {}
 /// Persistent shadow atlas depth texture.
 #[derive(Default)]
 pub struct ShadowAtlas {
-    pub texture: Option<wgpu::Texture>,
-    pub view: Option<wgpu::TextureView>,
+    pub texture: Option<Texture>,
+    pub view: Option<TextureView>,
 }
 
 impl Resource for ShadowAtlas {}

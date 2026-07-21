@@ -1,136 +1,241 @@
-use crate::backend::{ActiveBackend, BackendSurface, GpuBackend, SurfaceFrame, SurfaceParams};
+use std::sync::Arc;
+
+use acacia_rhi::{
+    CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, TextureUsages, WindowSurfaceTarget,
+};
+
+use crate::api::{Texture, TextureFormat};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use wgpu::TextureFormat;
 
-/// Wraps the active backend's window surface. Does NOT implement `Resource`
-/// because it carries a `'window` lifetime (Resource requires `'static`). The
-/// windowing integration crate (acacia-winit) handles storage, via
-/// `Arc<Window>` making `Surface<'static>`.
-///
-/// Creation, configuration, resize, and frame acquire/present all route
-/// through the backend seam ([`crate::backend::GpuBackend`]); this type owns
-/// the engine-side settings ([`SurfaceParams`]) and replays them into the
-/// backend on every reconfigure.
-pub struct Surface<'window> {
-    raw: BackendSurface<'window>,
-    params: SurfaceParams,
-    format: TextureFormat,
+pub struct Surface {
+    owner: Arc<dyn acacia_rhi::RhiDevice>,
+    raw: acacia_rhi::SurfaceHandle,
+    capabilities: SurfaceCapabilities,
+    configuration: SurfaceConfiguration,
 }
 
-impl<'window> Surface<'window> {
-    pub fn new(
+pub struct SurfaceFrame {
+    owner: Arc<dyn acacia_rhi::RhiDevice>,
+    raw: Option<acacia_rhi::SurfaceFrame>,
+    pub texture: Texture,
+    pub suboptimal: bool,
+}
+
+impl Surface {
+    pub fn new<T>(
         gpu: &GpuDevice,
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        target: Arc<T>,
         width: u32,
         height: u32,
-    ) -> Result<Self, GpuError> {
-        Self::new_with_usage(gpu, target, width, height, wgpu::TextureUsages::empty())
+    ) -> Result<Self, GpuError>
+    where
+        T: WindowSurfaceTarget + 'static,
+    {
+        Self::new_with_usage(gpu, target, width, height, TextureUsages::empty())
     }
 
-    /// Like [`Surface::new`] but ORs `extra_usage` into the surface texture
-    /// usage. Used to request `COPY_SRC` so a presented frame can be copied
-    /// back to the CPU for headless capture; pass `TextureUsages::empty()` for
-    /// the normal present-only path.
-    pub fn new_with_usage(
+    pub fn new_with_usage<T>(
         gpu: &GpuDevice,
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        target: Arc<T>,
         width: u32,
         height: u32,
-        extra_usage: wgpu::TextureUsages,
-    ) -> Result<Self, GpuError> {
-        let raw = ActiveBackend::create_surface(gpu.instance(), target.into())?;
-        Self::from_raw(gpu, raw, width, height, extra_usage)
-    }
-
-    /// Creates a surface from raw platform handles. A wgpu-era escape hatch
-    /// that bypasses the backend seam's target type; no engine code calls it.
-    ///
-    /// # Safety
-    ///
-    /// The caller must guarantee that the display and window handles in
-    /// `target` remain valid until the returned surface is dropped.
-    pub unsafe fn new_unsafe(
-        gpu: &GpuDevice,
-        target: wgpu::SurfaceTargetUnsafe,
-        width: u32,
-        height: u32,
-    ) -> Result<Self, GpuError> {
-        let raw = gpu.instance().create_surface_unsafe(target)?;
-        Self::from_raw(gpu, raw, width, height, wgpu::TextureUsages::empty())
-    }
-
-    /// Wrap an externally-created backend surface that was already produced
-    /// by the same instance the supplied `gpu` owns. The surface-first boot
-    /// path (`GpuDevice::new_async_with_surface`) uses this so the surface
-    /// created before the device is reused as-is.
-    pub fn from_existing(
-        gpu: &GpuDevice,
-        raw: BackendSurface<'window>,
-        width: u32,
-        height: u32,
-    ) -> Result<Self, GpuError> {
-        Self::from_raw(gpu, raw, width, height, wgpu::TextureUsages::empty())
-    }
-
-    fn from_raw(
-        gpu: &GpuDevice,
-        raw: BackendSurface<'window>,
-        width: u32,
-        height: u32,
-        extra_usage: wgpu::TextureUsages,
-    ) -> Result<Self, GpuError> {
-        let params = SurfaceParams {
+        extra_usage: TextureUsages,
+    ) -> Result<Self, GpuError>
+    where
+        T: WindowSurfaceTarget + 'static,
+    {
+        Self::from_target(
+            gpu,
+            SharedSurfaceTarget::new(target),
             width,
             height,
-            vsync: true,
             extra_usage,
+        )
+    }
+
+    pub(crate) fn from_target(
+        gpu: &GpuDevice,
+        target: SharedSurfaceTarget,
+        width: u32,
+        height: u32,
+        extra_usage: TextureUsages,
+    ) -> Result<Self, GpuError> {
+        let owner = gpu.raw_device().clone();
+        let raw = owner.create_surface(SurfaceDescriptor {
+            label: Some("Acacia surface".to_string()),
+            target,
+        })?;
+        let capabilities = match owner.surface_capabilities(raw) {
+            Ok(capabilities) => capabilities,
+            Err(error) => {
+                let _ = owner.destroy(ObjectHandle::Surface(raw));
+                return Err(error.into());
+            }
         };
-        let format = ActiveBackend::configure_surface(&raw, gpu.adapter(), gpu.device(), &params)?;
+        let configuration =
+            match surface_configuration(&capabilities, width, height, true, extra_usage) {
+                Ok(configuration) => configuration,
+                Err(error) => {
+                    let _ = owner.destroy(ObjectHandle::Surface(raw));
+                    return Err(error);
+                }
+            };
+        if let Err(error) = owner.configure_surface(raw, &configuration) {
+            let _ = owner.destroy(ObjectHandle::Surface(raw));
+            return Err(error.into());
+        }
         Ok(Self {
+            owner,
             raw,
-            params,
-            format,
+            capabilities,
+            configuration,
         })
     }
 
-    /// Reconfigure the swapchain from the current params. The backend's
-    /// format choice is deterministic for a given adapter + surface, so this
-    /// replay keeps the format chosen at creation; failure is impossible in
-    /// practice and degrades to the acquire path reporting the stale
-    /// swapchain.
-    fn reconfigure(&mut self, gpu: &GpuDevice) {
-        if let Ok(format) =
-            ActiveBackend::configure_surface(&self.raw, gpu.adapter(), gpu.device(), &self.params)
+    pub fn resize(&mut self, _gpu: &GpuDevice, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        let previous = (self.configuration.width, self.configuration.height);
+        self.configuration.width = width;
+        self.configuration.height = height;
+        if self
+            .owner
+            .configure_surface(self.raw, &self.configuration)
+            .is_err()
         {
-            self.format = format;
+            self.configuration.width = previous.0;
+            self.configuration.height = previous.1;
         }
     }
 
-    pub fn resize(&mut self, gpu: &GpuDevice, width: u32, height: u32) {
-        if width > 0 && height > 0 {
-            self.params.width = width;
-            self.params.height = height;
-            self.reconfigure(gpu);
+    pub fn set_present_mode(&mut self, _gpu: &GpuDevice, vsync: bool) -> Result<(), GpuError> {
+        let mode = select_present_mode(&self.capabilities, vsync)?;
+        let previous = self.configuration.present_mode;
+        self.configuration.present_mode = mode;
+        if let Err(error) = self.owner.configure_surface(self.raw, &self.configuration) {
+            self.configuration.present_mode = previous;
+            return Err(error.into());
         }
+        Ok(())
     }
 
-    pub fn set_present_mode(&mut self, gpu: &GpuDevice, vsync: bool) {
-        self.params.vsync = vsync;
-        self.reconfigure(gpu);
+    pub fn acquire(&self) -> Result<SurfaceFrame, GpuError> {
+        let frame = self.owner.acquire_surface_frame(self.raw)?;
+        let texture = Texture::from_surface(
+            frame.texture,
+            self.owner.clone(),
+            acacia_rhi::Extent3d {
+                width: frame.info.width,
+                height: frame.info.height,
+                depth_or_array_layers: 1,
+            },
+            frame.info.format,
+            self.configuration.usage,
+        );
+        let suboptimal = frame.info.suboptimal;
+        Ok(SurfaceFrame {
+            owner: self.owner.clone(),
+            raw: Some(frame),
+            texture,
+            suboptimal,
+        })
     }
 
-    pub fn acquire(&self) -> Result<SurfaceFrame, <ActiveBackend as GpuBackend>::AcquireError> {
-        ActiveBackend::acquire_frame(&self.raw)
+    pub fn present(mut frame: SurfaceFrame) -> Result<(), GpuError> {
+        let raw = frame
+            .raw
+            .take()
+            .expect("surface frame is consumed exactly once");
+        frame.owner.present_surface_frame(raw).map_err(Into::into)
     }
 
-    /// Present an acquired frame. Consumes it: a frame is presented at most
-    /// once.
-    pub fn present(frame: SurfaceFrame) {
-        ActiveBackend::present_frame(frame);
+    pub fn discard(mut frame: SurfaceFrame) -> Result<(), GpuError> {
+        let raw = frame
+            .raw
+            .take()
+            .expect("surface frame is consumed exactly once");
+        frame.owner.discard_surface_frame(raw).map_err(Into::into)
     }
 
+    #[must_use]
     pub fn format(&self) -> TextureFormat {
-        self.format
+        self.configuration.format
     }
+}
+
+impl Drop for Surface {
+    fn drop(&mut self) {
+        let _ = self.owner.destroy(ObjectHandle::Surface(self.raw));
+    }
+}
+
+impl Drop for SurfaceFrame {
+    fn drop(&mut self) {
+        if let Some(frame) = self.raw.take() {
+            let _ = self.owner.discard_surface_frame(frame);
+        }
+    }
+}
+
+fn surface_configuration(
+    capabilities: &SurfaceCapabilities,
+    width: u32,
+    height: u32,
+    vsync: bool,
+    extra_usage: TextureUsages,
+) -> Result<SurfaceConfiguration, GpuError> {
+    let usage = TextureUsages::RENDER_ATTACHMENT | extra_usage;
+    if !capabilities.usages.contains(usage) {
+        return Err(GpuError::UnsupportedSurfaceFormat(format!(
+            "requested usage {usage:?} is unavailable"
+        )));
+    }
+    let format = capabilities
+        .formats
+        .iter()
+        .copied()
+        .find(|format| format.is_srgb())
+        .or_else(|| capabilities.formats.first().copied())
+        .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no format".to_string()))?;
+    let alpha_mode = capabilities
+        .alpha_modes
+        .iter()
+        .copied()
+        .find(|mode| *mode == CompositeAlphaMode::Opaque)
+        .or_else(|| capabilities.alpha_modes.first().copied())
+        .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no alpha mode".to_string()))?;
+    Ok(SurfaceConfiguration {
+        usage,
+        format,
+        width: width.max(1),
+        height: height.max(1),
+        present_mode: select_present_mode(capabilities, vsync)?,
+        alpha_mode,
+        desired_maximum_frame_latency: capabilities.max_frame_latency.unwrap_or(2).clamp(1, 2),
+        view_formats: Vec::new(),
+    })
+}
+
+fn select_present_mode(
+    capabilities: &SurfaceCapabilities,
+    vsync: bool,
+) -> Result<PresentMode, GpuError> {
+    let preferences: &[PresentMode] = if vsync {
+        &[PresentMode::Fifo, PresentMode::FifoRelaxed]
+    } else {
+        &[
+            PresentMode::Mailbox,
+            PresentMode::Immediate,
+            PresentMode::FifoRelaxed,
+            PresentMode::Fifo,
+        ]
+    };
+    preferences
+        .iter()
+        .copied()
+        .find(|mode| capabilities.present_modes.contains(mode))
+        .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no presentation mode".to_string()))
 }

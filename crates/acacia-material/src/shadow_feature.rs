@@ -15,9 +15,8 @@ use acacia_render::shadow::{
     MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
     POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
-use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
+use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
 use glam::{Mat4, Vec3, Vec4};
-use wgpu::util::DeviceExt;
 
 use crate::draw::DrawLists;
 use crate::light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};

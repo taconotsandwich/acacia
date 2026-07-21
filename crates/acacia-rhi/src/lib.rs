@@ -34,9 +34,9 @@ pub use binding::{
 };
 pub use command::{
     AttachmentOps, BufferDataLayout, BufferSlice, BufferTextureCopyView, ColorAttachment,
-    CompiledFrame, ComputeCommand, ComputePassPacket, DepthStencilAttachment, FrameOperation,
-    LoadOp, QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    StoreOp, TextureCopyView, TimestampWrites, TransferCommand, TransferPacket,
+    CommandPacket, ComputeCommand, ComputePassPacket, DepthStencilAttachment, FrameOperation,
+    LoadOp, OrderedSubmission, QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor,
+    RenderPassPacket, StoreOp, TextureCopyView, TimestampWrites, TransferCommand, TransferPacket,
 };
 pub use error::{RhiError, RhiResult, SurfaceIssue};
 pub use handle::{

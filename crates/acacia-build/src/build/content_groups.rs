@@ -7,7 +7,7 @@ use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::content_group_assets::{editor_only_graph_view_asset_ids, CacheFileIndex};
 use super::content_group_format::write_group_file;
-use super::shader_validation::PackedShaderAssets;
+use super::shader_validation::ProjectShaderAssets;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
@@ -57,7 +57,10 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
     }
 }
 
-pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_pack_content_groups(
+    ctx: &BuildContext,
+    project_shaders: &ProjectShaderAssets,
+) -> Result<(), CliError> {
     eprintln!("step 7/14: packing content groups...");
 
     let groups_dir = ctx.build_dir.join("data/groups");
@@ -91,7 +94,6 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
     let mut all_groups: Vec<GroupDescriptor> = Vec::new();
     let mut next_group_id: u32 = 1;
-    let mut shader_assets = PackedShaderAssets::default();
 
     let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
     sorted_group_names.sort();
@@ -135,7 +137,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
                     "content group '{group_name}' references asset {asset_id} but assets.registry has no matching entry"
                 ))
             })?;
-            let data = std::fs::read(&cache_file)?;
+            let imported = std::fs::read(&cache_file)?;
             let type_name = entry.type_name.clone().ok_or_else(|| {
                 CliError::Other(format!(
                     "asset {} has no canonical type identifier",
@@ -145,7 +147,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
             let key = entry.key.as_ref().ok_or_else(|| {
                 CliError::Other(format!("asset {} has no canonical asset key", entry.id))
             })?;
-            shader_assets.observe(*asset_id, key.as_str(), &type_name, &data)?;
+            let Some(data) = project_shaders.packed_data(*asset_id, &type_name, imported)? else {
+                assigned.insert(*asset_id);
+                continue;
+            };
             assets.push((*asset_id, key.to_string(), type_name, data));
             assigned.insert(*asset_id);
         }
@@ -187,7 +192,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
             continue;
         }
         if let Some(cache_file) = cache_index.lookup(entry.id) {
-            let data = std::fs::read(&cache_file)?;
+            let imported = std::fs::read(&cache_file)?;
             let type_name = entry.type_name.clone().ok_or_else(|| {
                 CliError::Other(format!(
                     "asset {} has no canonical type identifier",
@@ -197,7 +202,9 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
             let key = entry.key.as_ref().ok_or_else(|| {
                 CliError::Other(format!("asset {} has no canonical asset key", entry.id))
             })?;
-            shader_assets.observe(entry.id, key.as_str(), &type_name, &data)?;
+            let Some(data) = project_shaders.packed_data(entry.id, &type_name, imported)? else {
+                continue;
+            };
             default_assets.push((entry.id, key.to_string(), type_name, data));
         }
     }
@@ -226,11 +233,6 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
         eprintln!("  group 'default': {} assets", default_assets.len());
     }
-
-    // Validate the packed shader surface as a whole: `#import` between packed
-    // shaders may cross group boundaries, so this runs only after every group
-    // (including the default group) has been collected.
-    shader_assets.validate()?;
 
     let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;

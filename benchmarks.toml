@@ -67,8 +67,8 @@ bench = "gpu_hot_paths"
 samples = ["3d-minimal"]
 capabilities = ["gpu"]
 cases = [
-  "gpu.realtime-render-loop",
-  "gpu.compute-render-loop",
+  "gpu.render-clear-loop",
+  "gpu.ordered-transfer-loop",
   "gpu.buffer-workload.unpooled",
   "gpu.buffer-workload.pooled",
 ]

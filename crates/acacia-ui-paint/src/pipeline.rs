@@ -1,25 +1,28 @@
+use std::collections::BTreeSet;
+
 use acacia_ecs::Resource;
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub struct UiPipelineRes {
-    pub target_format: wgpu::TextureFormat,
-    pub depth_format: wgpu::TextureFormat,
+    pub target_format: acacia_gpu::api::TextureFormat,
+    pub depth_format: acacia_gpu::api::TextureFormat,
     pub view_matrix_stride: u32,
-    pub rect_pipeline: wgpu::RenderPipeline,
-    pub text_pipeline: wgpu::RenderPipeline,
-    pub shadow_pipeline: wgpu::RenderPipeline,
-    pub image_pipeline: wgpu::RenderPipeline,
-    pub rect_depth_pipeline: wgpu::RenderPipeline,
-    pub text_depth_pipeline: wgpu::RenderPipeline,
-    pub shadow_depth_pipeline: wgpu::RenderPipeline,
-    pub image_depth_pipeline: wgpu::RenderPipeline,
-    pub rect_depth_always_pipeline: wgpu::RenderPipeline,
-    pub text_depth_always_pipeline: wgpu::RenderPipeline,
-    pub shadow_depth_always_pipeline: wgpu::RenderPipeline,
-    pub image_depth_always_pipeline: wgpu::RenderPipeline,
-    pub view_bg_layout: wgpu::BindGroupLayout,
-    pub text_bg_layout: wgpu::BindGroupLayout,
-    pub sampler: wgpu::Sampler,
+    pub rect_pipeline: acacia_gpu::api::RenderPipeline,
+    pub text_pipeline: acacia_gpu::api::RenderPipeline,
+    pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
+    pub image_pipeline: acacia_gpu::api::RenderPipeline,
+    pub rect_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub text_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub shadow_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub image_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub rect_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    pub text_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    pub shadow_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
+    pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
+    pub sampler: acacia_gpu::api::Sampler,
 }
 
 impl Resource for UiPipelineRes {}
@@ -33,297 +36,299 @@ fn align_to(value: u64, alignment: u64) -> u64 {
 }
 
 fn depth_state(
-    format: wgpu::TextureFormat,
-    depth_compare: wgpu::CompareFunction,
-) -> wgpu::DepthStencilState {
-    wgpu::DepthStencilState {
+    format: acacia_gpu::api::TextureFormat,
+    depth_compare: acacia_gpu::api::CompareFunction,
+) -> acacia_gpu::api::DepthStencilState {
+    acacia_gpu::api::DepthStencilState {
         format,
         depth_write_enabled: Some(false),
         depth_compare: Some(depth_compare),
-        stencil: wgpu::StencilState::default(),
-        bias: wgpu::DepthBiasState::default(),
+        stencil: acacia_gpu::api::StencilState::default(),
+        bias: acacia_gpu::api::DepthBiasState::default(),
     }
 }
 
 fn create_ui_pipeline(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &'static str,
-    layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
-    target_format: wgpu::TextureFormat,
-    depth_state: Option<wgpu::DepthStencilState>,
-) -> wgpu::RenderPipeline {
-    let fragment_constants = target_color_constants(target_format);
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    layout: &acacia_gpu::api::PipelineLayout,
+    module: &acacia_gpu::api::ShaderModule,
+    target_format: acacia_gpu::api::TextureFormat,
+    depth_state: Option<acacia_gpu::api::DepthStencilState>,
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
-        vertex: wgpu::VertexState {
+        vertex: acacia_gpu::api::VertexState {
             module,
             entry_point: Some("vs_main"),
             buffers: &[],
             compilation_options: Default::default(),
         },
-        fragment: Some(wgpu::FragmentState {
+        fragment: Some(acacia_gpu::api::FragmentState {
             module,
             entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
+            targets: &[Some(acacia_gpu::api::ColorTargetState {
                 format: target_format,
-                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                write_mask: wgpu::ColorWrites::ALL,
+                blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                write_mask: acacia_gpu::api::ColorWrites::ALL,
             })],
-            compilation_options: wgpu::PipelineCompilationOptions {
-                constants: &fragment_constants,
-                ..Default::default()
-            },
+            compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil: depth_state,
-        multisample: wgpu::MultisampleState::default(),
+        multisample: acacia_gpu::api::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })
 }
 
-fn target_color_constants(color_format: wgpu::TextureFormat) -> [(&'static str, f64); 1] {
-    [(
-        "TARGET_NEEDS_SRGB_ENCODE",
-        if color_format.is_srgb() { 0.0 } else { 1.0 },
-    )]
-}
-
 impl UiPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
-        target_format: wgpu::TextureFormat,
-        depth_format: wgpu::TextureFormat,
-    ) -> Self {
+        shaders: &ShaderLibrary,
+        target_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
+    ) -> Result<Self, ShaderError> {
         let view_matrix_stride = align_to(
             64,
             u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
         ) as u32;
 
         let view_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("ui_view_bg"),
-                    entries: &[
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::VERTEX,
-                            ty: wgpu::BindingType::Buffer {
-                                ty: wgpu::BufferBindingType::Uniform,
-                                has_dynamic_offset: true,
-                                min_binding_size: wgpu::BufferSize::new(64),
-                            },
-                            count: None,
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("ui_view_bg"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
+                            has_dynamic_offset: true,
+                            min_binding_size: acacia_gpu::api::BufferSize::new(64),
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: wgpu::ShaderStages::VERTEX,
-                            ty: wgpu::BindingType::Buffer {
-                                ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
                         },
-                    ],
-                });
+                        count: None,
+                    },
+                ],
+            })?;
 
         let text_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("ui_text_bg"),
-                    entries: &[
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Texture {
-                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                                view_dimension: wgpu::TextureViewDimension::D2,
-                                multisampled: false,
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("ui_text_bg"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
                             },
-                            count: None,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
                         },
-                        wgpu::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: wgpu::ShaderStages::FRAGMENT,
-                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                            count: None,
-                        },
-                    ],
-                });
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
+                        count: None,
+                    },
+                ],
+            })?;
 
-        let rect_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_rect.wgsl"));
-        let text_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_text.wgsl"));
-        let shadow_shader_src =
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_shadow.wgsl"));
-        let image_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_image.wgsl"));
-
-        let rect_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("ui_rect_shader"),
-                source: wgpu::ShaderSource::Wgsl(rect_shader_src.into()),
-            });
-        let text_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("ui_text_shader"),
-                source: wgpu::ShaderSource::Wgsl(text_shader_src.into()),
-            });
-        let shadow_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("ui_shadow_shader"),
-                source: wgpu::ShaderSource::Wgsl(shadow_shader_src.into()),
-            });
-        let image_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("ui_image_shader"),
-                source: wgpu::ShaderSource::Wgsl(image_shader_src.into()),
-            });
+        let rect_package = fixed_package(shaders, "ui_rect", target_format)?;
+        let text_package = fixed_package(shaders, "ui_text", target_format)?;
+        let shadow_package = fixed_package(shaders, "ui_shadow", target_format)?;
+        let image_package = fixed_package(shaders, "ui_image", target_format)?;
+        let rect_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_rect_shader"),
+            package: &rect_package,
+        })?;
+        let text_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_text_shader"),
+            package: &text_package,
+        })?;
+        let shadow_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_shadow_shader"),
+            package: &shadow_package,
+        })?;
+        let image_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_image_shader"),
+            package: &image_package,
+        })?;
 
         let rect_pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("ui_rect_pipeline"),
-                    bind_group_layouts: &[Some(&view_bg_layout)],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_rect_pipeline"),
+                bind_group_layouts: &[Some(&view_bg_layout)],
+                immediate_size: 0,
+            })?;
         let shadow_pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("ui_shadow_pipeline"),
-                    bind_group_layouts: &[Some(&view_bg_layout)],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_shadow_pipeline"),
+                bind_group_layouts: &[Some(&view_bg_layout)],
+                immediate_size: 0,
+            })?;
         let text_pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("ui_text_pipeline"),
-                    bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_text_pipeline"),
+                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+                immediate_size: 0,
+            })?;
 
         let rect_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_rect",
             &rect_pipeline_layout,
             &rect_module,
             target_format,
             None,
-        );
+        )?;
         let rect_depth_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_rect_depth",
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
         let rect_depth_always_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_rect_depth_always",
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
         let text_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_text",
             &text_pipeline_layout,
             &text_module,
             target_format,
             None,
-        );
+        )?;
         let text_depth_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_text_depth",
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
         let text_depth_always_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_text_depth_always",
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
         let shadow_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_shadow",
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
             None,
-        );
+        )?;
         let shadow_depth_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_shadow_depth",
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
         let shadow_depth_always_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_shadow_depth_always",
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
 
         let image_pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("ui_image_pipeline"),
-                    bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_image_pipeline"),
+                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+                immediate_size: 0,
+            })?;
 
         let image_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_image",
             &image_pipeline_layout,
             &image_module,
             target_format,
             None,
-        );
+        )?;
         let image_depth_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_image_depth",
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
         let image_depth_always_pipeline = create_ui_pipeline(
-            gpu.device(),
+            gpu,
             "ui_image_depth_always",
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
-        );
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
 
-        let sampler = gpu.device().create_sampler(&wgpu::SamplerDescriptor {
+        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("ui_atlas_sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
+            mag_filter: acacia_gpu::api::FilterMode::Linear,
+            min_filter: acacia_gpu::api::FilterMode::Linear,
             ..Default::default()
-        });
+        })?;
 
-        Self {
+        Ok(Self {
             target_format,
             depth_format,
             view_matrix_stride,
@@ -342,6 +347,21 @@ impl UiPipelineRes {
             view_bg_layout,
             text_bg_layout,
             sampler,
-        }
+        })
     }
+}
+
+fn fixed_package(
+    shaders: &ShaderLibrary,
+    name: &str,
+    target_format: acacia_gpu::api::TextureFormat,
+) -> Result<acacia_gpu::ShaderArtifactPackage, ShaderError> {
+    let defines = if target_format.is_srgb() {
+        BTreeSet::new()
+    } else {
+        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
+            .into_iter()
+            .collect()
+    };
+    shaders.package(&VariantKey::new(name, defines)).cloned()
 }

@@ -15,6 +15,7 @@
 // GNU-ld flag for every cross compile from a Linux host -- rust-lld's wasm and
 // MSVC flavors reject it and the bin link fails.
 fn main() {
+    configure_shader_library();
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => {
@@ -29,6 +30,31 @@ fn main() {
 
     link_android_cxx_runtime();
     link_static_native_plugins();
+}
+
+fn configure_shader_library() {
+    const EMPTY_LIBRARY: &[u8; 16] = b"ACSL\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+    const VARIABLE: &str = "ACACIA_SHADER_LIBRARY_PATH";
+
+    println!("cargo:rerun-if-env-changed={VARIABLE}");
+    let path = match std::env::var_os(VARIABLE) {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            let path = std::path::PathBuf::from(
+                std::env::var_os("OUT_DIR").expect("Cargo always provides OUT_DIR"),
+            )
+            .join("empty-shaders.acsl");
+            if std::fs::read(&path).ok().as_deref() != Some(EMPTY_LIBRARY) {
+                std::fs::write(&path, EMPTY_LIBRARY).expect("write empty baked shader library");
+            }
+            path
+        }
+    };
+    if !path.is_file() {
+        panic!("baked shader library does not exist: {}", path.display());
+    }
+    println!("cargo:rerun-if-changed={}", path.display());
+    println!("cargo:rustc-env={VARIABLE}={}", path.display());
 }
 
 // The Android NDK's `libc++_static.a` -- pulled into the link by C++

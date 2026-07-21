@@ -1,4 +1,4 @@
-use acacia_gpu::TextureHandle;
+use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
 
 /// Index into `RenderGraph::resources`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -17,7 +17,7 @@ pub enum ResourceSizing {
 #[derive(Debug, Clone)]
 pub enum VirtualResourceDesc {
     Texture {
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
         sizing: ResourceSizing,
         /// Number of array layers. `1` for an ordinary 2D texture; `> 1` for an
         /// array target (`depth_or_array_layers` on the physical texture, whose
@@ -25,7 +25,7 @@ pub enum VirtualResourceDesc {
         array_layers: u32,
     },
     Buffer {
-        usage: wgpu::BufferUsages,
+        usage: BufferUsages,
         size: u64,
     },
     ImportedTexture {
@@ -93,13 +93,13 @@ mod tests {
     #[test]
     fn virtual_resource_desc_texture() {
         let desc = VirtualResourceDesc::Texture {
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format: TextureFormat::Rgba8Unorm,
             sizing: ResourceSizing::ViewportRelative(1.0),
             array_layers: 1,
         };
         match &desc {
             VirtualResourceDesc::Texture { format, .. } => {
-                assert_eq!(*format, wgpu::TextureFormat::Rgba8Unorm);
+                assert_eq!(*format, TextureFormat::Rgba8Unorm);
             }
             _ => panic!("expected Texture"),
         }
@@ -108,12 +108,12 @@ mod tests {
     #[test]
     fn virtual_resource_desc_buffer() {
         let desc = VirtualResourceDesc::Buffer {
-            usage: wgpu::BufferUsages::STORAGE,
+            usage: BufferUsages::STORAGE,
             size: 1024,
         };
         match &desc {
             VirtualResourceDesc::Buffer { usage, size } => {
-                assert!(usage.contains(wgpu::BufferUsages::STORAGE));
+                assert!(usage.contains(BufferUsages::STORAGE));
                 assert_eq!(*size, 1024);
             }
             _ => panic!("expected Buffer"),

@@ -28,7 +28,7 @@ pub struct ShaderVariantSet {
 /// One successfully composed and validated variant of a [`ShaderVariantSet`].
 #[derive(Debug, Clone)]
 pub struct ComposedVariant {
-    pub set_name: &'static str,
+    pub set_name: String,
     pub defines: BTreeSet<String>,
     /// The fully preprocessed WGSL (imports resolved, defines applied).
     pub wgsl: String,
@@ -39,7 +39,7 @@ pub struct ComposedVariant {
 /// A composition or validation failure for one variant of a set.
 #[derive(Debug, Clone)]
 pub struct VariantValidationError {
-    pub set_name: &'static str,
+    pub set_name: String,
     pub defines: BTreeSet<String>,
     /// Diagnostic text; naga spans are rewritten to original `[file:line]`
     /// locations via the preprocessor source map where possible.
@@ -90,45 +90,50 @@ pub fn validate_composed_wgsl(wgsl: &str) -> Result<(), String> {
         .map_err(|e| e.emit_to_string(wgsl))
 }
 
+/// Compose and validate one requested define set from `set`.
+pub fn compose_variant(
+    set: &ShaderVariantSet,
+    defines: &BTreeSet<String>,
+) -> Result<ComposedVariant, VariantValidationError> {
+    let mut provider = InMemorySourceProvider::new();
+    for (path, source) in set.includes {
+        provider.insert(*path, *source);
+    }
+
+    let output =
+        preprocess(set.root_path, set.root_source, defines, &provider).map_err(|error| {
+            VariantValidationError {
+                set_name: set.name.to_string(),
+                defines: defines.clone(),
+                message: error.to_string(),
+            }
+        })?;
+    if let Err(diagnostic) = validate_composed_wgsl(&output.wgsl) {
+        return Err(VariantValidationError {
+            set_name: set.name.to_string(),
+            defines: defines.clone(),
+            message: output.source_map.rewrite_error(&diagnostic),
+        });
+    }
+
+    Ok(ComposedVariant {
+        set_name: set.name.to_string(),
+        defines: defines.clone(),
+        content_key: content_key(&output.wgsl, defines),
+        wgsl: output.wgsl,
+    })
+}
+
 /// Compose and validate every define set of `set`. Returns the composed WGSL
 /// and content key per variant, or the first failure with its diagnostics
 /// rewritten to original source locations.
 pub fn validate_variant_set(
     set: &ShaderVariantSet,
 ) -> Result<Vec<ComposedVariant>, VariantValidationError> {
-    let mut provider = InMemorySourceProvider::new();
-    for (path, source) in set.includes {
-        provider.insert(*path, *source);
-    }
-
     let mut composed = Vec::with_capacity(set.define_sets.len());
     for define_set in set.define_sets {
         let defines: BTreeSet<String> = define_set.iter().map(|d| (*d).to_string()).collect();
-
-        let output =
-            preprocess(set.root_path, set.root_source, &defines, &provider).map_err(|e| {
-                VariantValidationError {
-                    set_name: set.name,
-                    defines: defines.clone(),
-                    message: e.to_string(),
-                }
-            })?;
-
-        if let Err(diagnostic) = validate_composed_wgsl(&output.wgsl) {
-            return Err(VariantValidationError {
-                set_name: set.name,
-                defines,
-                message: output.source_map.rewrite_error(&diagnostic),
-            });
-        }
-
-        let key = content_key(&output.wgsl, &defines);
-        composed.push(ComposedVariant {
-            set_name: set.name,
-            defines,
-            wgsl: output.wgsl,
-            content_key: key,
-        });
+        composed.push(compose_variant(set, &defines)?);
     }
 
     Ok(composed)

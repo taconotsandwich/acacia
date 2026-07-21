@@ -7,7 +7,10 @@ use acacia_rhi::{
 use parking_lot::Mutex;
 
 use crate::{
-    capabilities::{adapter_info, requested_limits, required_features, required_format_features},
+    capabilities::{
+        adapter_info, requested_limits, required_features, required_format_features, rhi_features,
+        wgpu_features,
+    },
     device::WgpuDevice,
     surface::OwnedSurface,
 };
@@ -130,8 +133,9 @@ impl RhiBackendFactory for WgpuBackendFactory {
                         backend: BackendId::WGPU,
                         adapter_index: request.adapter_index,
                     })?;
-            let features =
-                required_features(request.device.requirements.features, adapter.features())?;
+            let supported = adapter.features();
+            let features = required_features(request.device.requirements.features, supported)?
+                | wgpu_features(request.device.optional_features & rhi_features(supported));
             let features =
                 required_format_features(&request.device.requirements.formats, &adapter, features)?;
             let limits = requested_limits(

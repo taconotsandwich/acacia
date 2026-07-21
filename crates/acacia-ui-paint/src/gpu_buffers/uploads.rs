@@ -11,11 +11,10 @@ impl UiGpuBuffers {
     /// callers should provide sRGB-encoded bytes (as decoders typically do).
     pub fn upload_surface_rgba(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
         upload: UiSurfaceRgbaUpload<'_>,
-    ) {
+    ) -> Result<(), acacia_gpu::GpuError> {
         let UiSurfaceRgbaUpload {
             key,
             width,
@@ -23,7 +22,7 @@ impl UiGpuBuffers {
             rgba,
         } = upload;
         if width == 0 || height == 0 || rgba.len() != (width as usize * height as usize * 4) {
-            return;
+            return Ok(());
         }
 
         let need_alloc = match self.video_surfaces.get(&key) {
@@ -32,64 +31,68 @@ impl UiGpuBuffers {
         };
 
         if need_alloc {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
                 label: Some("ui_video_texture"),
-                size: wgpu::Extent3d {
+                size: acacia_gpu::api::Extent3d {
                     width,
                     height,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
                 sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                dimension: acacia_gpu::api::TextureDimension::D2,
+                format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
+                    | acacia_gpu::api::TextureUsages::COPY_DST,
                 view_formats: &[],
-            });
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+            })?;
+            let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
 
             self.image_bind_groups.insert(
                 key,
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                     label: Some("ui_image_atlas_bg_video"),
                     layout: &pipeline_res.text_bg_layout,
                     entries: &[
-                        wgpu::BindGroupEntry {
+                        acacia_gpu::api::BindGroupEntry {
                             binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&view),
+                            resource: acacia_gpu::api::BindingResource::TextureView(&view),
                         },
-                        wgpu::BindGroupEntry {
+                        acacia_gpu::api::BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                            resource: acacia_gpu::api::BindingResource::Sampler(
+                                &pipeline_res.sampler,
+                            ),
                         },
                     ],
-                }),
+                })?,
             );
 
             self.video_surfaces.insert(key, (texture, view));
         }
 
         if let Some((texture, _)) = self.video_surfaces.get(&key) {
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
+            gpu.write_texture(
+                acacia_gpu::api::TexelCopyTextureInfo {
                     texture,
                     mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
+                    origin: acacia_gpu::api::Origin3d::default(),
+                    aspect: acacia_gpu::api::TextureAspect::All,
                 },
                 rgba,
-                wgpu::TexelCopyBufferLayout {
+                acacia_gpu::api::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(width * 4),
                     rows_per_image: Some(height),
                 },
-                wgpu::Extent3d {
+                acacia_gpu::api::Extent3d {
                     width,
                     height,
                     depth_or_array_layers: 1,
                 },
-            );
+            )?;
         }
+        Ok(())
     }
 
     /// Drop video surface textures and bind groups whose key is no longer live
@@ -104,147 +107,208 @@ impl UiGpuBuffers {
         (index as u64 * u64::from(self.view_stride)) as u32
     }
 
-    pub fn upload_view_matrix_at(&self, queue: &wgpu::Queue, index: usize, matrix: &[f32; 16]) {
+    pub fn upload_view_matrix_at(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        index: usize,
+        matrix: &[f32; 16],
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.view_buffer else {
-            return;
+            return Ok(());
         };
         let key = view_matrix_key(matrix);
-        {
-            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
-            if cache.view_matrices.get(&index) == Some(&key) {
-                return;
-            }
-            cache.view_matrices.insert(index, key);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.view_matrices.get(&index) == Some(&key) {
+            return Ok(());
         }
-        queue.write_buffer(
+        gpu.write_buffer(
             buf,
+            u64::from(self.view_dynamic_offset(index)),
+            bytemuck::cast_slice(matrix),
+        )?;
+        cache.view_matrices.insert(index, key);
+        Ok(())
+    }
+
+    pub fn upload_view_matrix(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        width: f32,
+        height: f32,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let mat = orthographic_2d(width, height);
+        self.upload_view_matrix_at(gpu, 0, &mat)
+    }
+
+    pub fn upload_orthographic_view_matrix_at(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        index: usize,
+        width: f32,
+        height: f32,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let mat = orthographic_2d(width.max(1.0), height.max(1.0));
+        self.upload_view_matrix_at(gpu, index, &mat)
+    }
+
+    pub fn upload_screen_rect_view_matrix_at(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        index: usize,
+        rect: [i32; 4],
+        target_width: u32,
+        target_height: u32,
+        layout_size: [f32; 2],
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let mat = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
+        self.upload_view_matrix_at(gpu, index, &mat)
+    }
+
+    pub fn record_view_matrix_at(
+        &self,
+        pass: &mut acacia_gpu::api::RenderPass<'_>,
+        index: usize,
+        matrix: &[f32; 16],
+    ) {
+        let Some(buffer) = &self.view_buffer else {
+            return;
+        };
+        pass.write_buffer_before(
+            buffer,
             u64::from(self.view_dynamic_offset(index)),
             bytemuck::cast_slice(matrix),
         );
     }
 
-    pub fn upload_view_matrix(&self, queue: &wgpu::Queue, width: f32, height: f32) {
-        let mat = orthographic_2d(width, height);
-        self.upload_view_matrix_at(queue, 0, &mat);
-    }
-
-    pub fn upload_orthographic_view_matrix_at(
+    pub fn record_screen_rect_view_matrix_at(
         &self,
-        queue: &wgpu::Queue,
-        index: usize,
-        width: f32,
-        height: f32,
-    ) {
-        let mat = orthographic_2d(width.max(1.0), height.max(1.0));
-        self.upload_view_matrix_at(queue, index, &mat);
-    }
-
-    pub fn upload_screen_rect_view_matrix_at(
-        &self,
-        queue: &wgpu::Queue,
+        pass: &mut acacia_gpu::api::RenderPass<'_>,
         index: usize,
         rect: [i32; 4],
         target_width: u32,
         target_height: u32,
         layout_size: [f32; 2],
     ) {
-        let mat = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
-        self.upload_view_matrix_at(queue, index, &mat);
+        let matrix = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
+        self.record_view_matrix_at(pass, index, &matrix);
     }
 
-    pub fn upload_rect_instances(&self, queue: &wgpu::Queue, instances: &[UiRectInstance]) {
+    pub fn upload_rect_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiRectInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.rect_buffer else {
-            return;
+            return Ok(());
         };
         if instances.is_empty() {
-            return;
+            return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let should_upload = {
-            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
-            cache_bytes_changed(&mut cache.rect_bytes, bytes)
-        };
-        if should_upload {
-            queue.write_buffer(buf, 0, bytes);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.rect_bytes.as_slice() == bytes {
+            return Ok(());
         }
+        gpu.write_buffer(buf, 0, bytes)?;
+        cache_bytes_changed(&mut cache.rect_bytes, bytes);
+        Ok(())
     }
 
-    pub fn upload_shadow_instances(&self, queue: &wgpu::Queue, instances: &[UiShadowInstance]) {
+    pub fn upload_shadow_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiShadowInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.shadow_buffer else {
-            return;
+            return Ok(());
         };
         if instances.is_empty() {
-            return;
+            return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let should_upload = {
-            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
-            cache_bytes_changed(&mut cache.shadow_bytes, bytes)
-        };
-        if should_upload {
-            queue.write_buffer(buf, 0, bytes);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.shadow_bytes.as_slice() == bytes {
+            return Ok(());
         }
+        gpu.write_buffer(buf, 0, bytes)?;
+        cache_bytes_changed(&mut cache.shadow_bytes, bytes);
+        Ok(())
     }
 
-    pub fn upload_text_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
+    pub fn upload_text_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiTextInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.text_buffer else {
-            return;
+            return Ok(());
         };
         if instances.is_empty() {
-            return;
+            return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let should_upload = {
-            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
-            cache_bytes_changed(&mut cache.text_bytes, bytes)
-        };
-        if should_upload {
-            queue.write_buffer(buf, 0, bytes);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.text_bytes.as_slice() == bytes {
+            return Ok(());
         }
+        gpu.write_buffer(buf, 0, bytes)?;
+        cache_bytes_changed(&mut cache.text_bytes, bytes);
+        Ok(())
     }
 
-    pub fn upload_image_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
+    pub fn upload_image_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiTextInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(buf) = &self.image_buffer else {
-            return;
+            return Ok(());
         };
         if instances.is_empty() {
-            return;
+            return Ok(());
         }
         let bytes = bytemuck::cast_slice(instances);
-        let should_upload = {
-            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
-            cache_bytes_changed(&mut cache.image_bytes, bytes)
-        };
-        if should_upload {
-            queue.write_buffer(buf, 0, bytes);
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if cache.image_bytes.as_slice() == bytes {
+            return Ok(());
         }
+        gpu.write_buffer(buf, 0, bytes)?;
+        cache_bytes_changed(&mut cache.image_bytes, bytes);
+        Ok(())
     }
 
-    pub fn upload_atlas(&self, queue: &wgpu::Queue, data: &[u8], width: u32, height: u32) {
+    pub fn upload_atlas(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        data: &[u8],
+        width: u32,
+        height: u32,
+    ) -> Result<(), acacia_gpu::GpuError> {
         let Some(tex) = &self.atlas_texture else {
-            return;
+            return Ok(());
         };
         if data.is_empty() || width == 0 || height == 0 {
-            return;
+            return Ok(());
         }
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
+        gpu.write_texture(
+            acacia_gpu::api::TexelCopyTextureInfo {
                 texture: tex,
                 mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
+                origin: acacia_gpu::api::Origin3d::default(),
+                aspect: acacia_gpu::api::TextureAspect::All,
             },
             data,
-            wgpu::TexelCopyBufferLayout {
+            acacia_gpu::api::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(width),
                 rows_per_image: Some(height),
             },
-            wgpu::Extent3d {
+            acacia_gpu::api::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
-        );
+        )?;
+        Ok(())
     }
 }

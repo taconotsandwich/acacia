@@ -1,14 +1,13 @@
 # --- ComputeShader API ---
 
 [[functions]]
-name = "acacia_compute_shader_load"
+name = "acacia_compute_shader_instantiate"
 returns = "StatusCode"
 params = [
-    { name = "source_ptr", type = "*const u8" },
-    { name = "source_len", type = "i32" },
+    { name = "asset_handle", type = "u64" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Load a compute shader from WGSL source string."
+doc = "Instantiate a mutable compute shader from a loaded baked Shader asset."
 
 [[functions]]
 name = "acacia_compute_shader_find_kernel"

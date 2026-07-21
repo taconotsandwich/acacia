@@ -46,12 +46,12 @@
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
+use acacia_gpu::api::TextureFormat;
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
-use wgpu::TextureFormat;
 
 use crate::clipmap::compute_clipmap_state;
 use crate::components::Terrain;
@@ -146,14 +146,7 @@ impl RenderFeature for TerrainGBufferFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(
-                    ctx.wgpu_pass(),
-                    world,
-                    resources,
-                    gpu,
-                    TerrainPassKind::GBuffer,
-                    None,
-                );
+                draw_terrain_passes(ctx, world, resources, gpu, TerrainPassKind::GBuffer, None);
             });
         });
     }
@@ -191,12 +184,12 @@ enum TerrainPassKind {
 /// GBuffer / Debug always take, and what the shadow feature falls
 /// back to when no `ShadowState.cascades` are present.
 fn draw_terrain_passes(
-    pass: &mut wgpu::RenderPass<'_>,
+    context: &mut acacia_render::RenderPassContext<'_>,
     world: &World,
     resources: &TerrainRenderResources,
     gpu: &GpuDevice,
     kind: TerrainPassKind,
-    view_bind_group_override: Option<&wgpu::BindGroup>,
+    view_bind_group_override: Option<&acacia_gpu::api::BindGroup>,
 ) {
     // Collect terrain entities up-front so we never iterate
     // archetypes while holding refs into them.
@@ -212,11 +205,9 @@ fn draw_terrain_passes(
         return;
     }
 
-    let device = gpu.device();
-    let queue = gpu.queue();
     let ring_aligned = align_dynamic_offset(
         std::mem::size_of::<RingUniform>() as u32,
-        device.limits().min_uniform_buffer_offset_alignment,
+        gpu.limits().min_uniform_buffer_offset_alignment,
     );
     let camera_xz = camera_xz(world);
     // Frustum is None when no Base camera exists (headless / test);
@@ -242,9 +233,9 @@ fn draw_terrain_passes(
         TerrainPassKind::Shadow => &resources.shadow_pipeline,
         TerrainPassKind::Debug => &resources.debug_pipeline,
     };
-    pass.set_pipeline(pipeline);
+    context.pass().set_pipeline(pipeline);
     let view_bg = view_bind_group_override.unwrap_or(&resources.view_bind_group);
-    pass.set_bind_group(0, view_bg, &[]);
+    context.pass().set_bind_group(0, view_bg, &[]);
 
     // Resolve the runtime render toggles once per pass. Missing
     // resource → spec-default values (everything off, threshold 0.5,
@@ -297,13 +288,19 @@ fn draw_terrain_passes(
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
         let frame = build_frame_uniform(terrain, &terrain_data, storage, render_settings);
-        let frame_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let frame_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
             size: std::mem::size_of::<TerrainFrameUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        queue.write_buffer(&frame_buffer, 0, bytemuck::bytes_of(&frame));
+        }) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain frame uniform");
+                continue;
+            }
+        };
+        context.write_buffer(&frame_buffer, 0, bytemuck::bytes_of(&frame));
 
         // Build per-ring uniforms, packed with dynamic-offset
         // alignment so a single bind group + dynamic offset can
@@ -331,13 +328,19 @@ fn draw_terrain_passes(
             let bytes = bytemuck::bytes_of(&ring_uniform);
             ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
         }
-        let ring_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let ring_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.ring_uniform"),
             size: ring_buffer_size,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        queue.write_buffer(&ring_buffer, 0, &ring_bytes);
+        }) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain ring uniform");
+                continue;
+            }
+        };
+        context.write_buffer(&ring_buffer, 0, &ring_bytes);
 
         // Per-terrain layer params uniform: feeds the fragment-shader
         // height-weighted blend (`height_blend` in `terrain_fragment.wgsl`).
@@ -352,13 +355,19 @@ fn draw_terrain_passes(
                 height_scale: layer.height_scale,
             };
         }
-        let layer_params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let layer_params_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.layer_params_uniform"),
             size: std::mem::size_of::<LayerParamsUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        queue.write_buffer(
+        }) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain layer parameters");
+                continue;
+            }
+        };
+        context.write_buffer(
             &layer_params_buffer,
             0,
             bytemuck::bytes_of(&layer_params_uniform),
@@ -367,61 +376,77 @@ fn draw_terrain_passes(
         // group 1: frame uniform (binding 0, fixed) + ring uniform
         // (binding 1, dynamic offset) + layer params uniform
         // (binding 2, fixed; fragment-only).
-        let frame_ring_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let frame_ring_bg = match gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.terrain.frame_ring_bg"),
             layout: &resources.frame_ring_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 0,
                     resource: frame_buffer.as_entire_binding(),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: &ring_buffer,
-                        offset: 0,
-                        // Only one ring is visible at a time via the
-                        // dynamic offset; size matches one ring.
-                        size: std::num::NonZeroU64::new(std::mem::size_of::<RingUniform>() as u64),
-                    }),
+                    resource: acacia_gpu::api::BindingResource::Buffer(
+                        acacia_gpu::api::BufferBinding {
+                            buffer: &ring_buffer,
+                            offset: 0,
+                            // Only one ring is visible at a time via the
+                            // dynamic offset; size matches one ring.
+                            size: acacia_gpu::api::BufferSize::new(
+                                std::mem::size_of::<RingUniform>() as u64,
+                            ),
+                        },
+                    ),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 2,
                     resource: layer_params_buffer.as_entire_binding(),
                 },
             ],
-        });
+        }) {
+            Ok(bind_group) => bind_group,
+            Err(error) => {
+                tracing::warn!(%error, "failed to create terrain frame bind group");
+                continue;
+            }
+        };
 
         // group 2: texture arrays (heightmap, splatmap, layer
         // albedo/normal) + samplers. Identical layout for every
         // pass — the shadow pipeline only reads bindings 0+1 but
         // binds the rest for layout compatibility.
-        let heightmap_view = textures
-            .heightmap
-            .create_view(&wgpu::TextureViewDescriptor {
-                label: Some("acacia.terrain.heightmap.view"),
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
-        let splatmap_view = textures.splatmap.create_view(&wgpu::TextureViewDescriptor {
-            label: Some("acacia.terrain.splatmap.view"),
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
-            ..Default::default()
-        });
-        let layer_albedo_view = textures
-            .layer_albedo
-            .create_view(&wgpu::TextureViewDescriptor {
-                label: Some("acacia.terrain.layer_albedo.view"),
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
-        let layer_normal_view = textures
-            .layer_normal
-            .create_view(&wgpu::TextureViewDescriptor {
-                label: Some("acacia.terrain.layer_normal.view"),
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
+        let heightmap_view =
+            textures
+                .heightmap
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("acacia.terrain.heightmap.view"),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                    ..Default::default()
+                });
+        let splatmap_view =
+            textures
+                .splatmap
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("acacia.terrain.splatmap.view"),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                    ..Default::default()
+                });
+        let layer_albedo_view =
+            textures
+                .layer_albedo
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("acacia.terrain.layer_albedo.view"),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                    ..Default::default()
+                });
+        let layer_normal_view =
+            textures
+                .layer_normal
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("acacia.terrain.layer_normal.view"),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                    ..Default::default()
+                });
         // Per-tile precomputed world-space normal map (spec §5 / §11
         // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
         // layout as the heightmap so the vertex stage's
@@ -434,9 +459,9 @@ fn draw_terrain_passes(
         let terrain_normal_view =
             textures
                 .terrain_normal
-                .create_view(&wgpu::TextureViewDescriptor {
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
                     label: Some("acacia.terrain.terrain_normal.view"),
-                    dimension: Some(wgpu::TextureViewDimension::D2Array),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
                     ..Default::default()
                 });
         // The slot map buffer must exist (rebuilt by the upload
@@ -461,43 +486,43 @@ fn draw_terrain_passes(
             );
             continue;
         };
-        let texture_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let texture_bg = match gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.terrain.texture_bg"),
             layout: &resources.texture_bgl,
             entries: &[
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&heightmap_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(&heightmap_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(&resources.linear_sampler),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&splatmap_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(&splatmap_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(&resources.linear_sampler),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&layer_albedo_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(&layer_albedo_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 5,
-                    resource: wgpu::BindingResource::TextureView(&layer_normal_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(&layer_normal_view),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 6,
-                    resource: wgpu::BindingResource::Sampler(&resources.linear_sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(&resources.linear_sampler),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 7,
                     resource: slot_map_buf.as_entire_binding(),
                 },
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 8,
                     resource: hole_mask_buf.as_entire_binding(),
                 },
@@ -508,15 +533,23 @@ fn draw_terrain_passes(
                 // chunk. The vertex stage gates its sample against
                 // `frame.use_precomputed_normals` until the first
                 // strict-v1 tile upload completes.
-                wgpu::BindGroupEntry {
+                acacia_gpu::api::BindGroupEntry {
                     binding: 9,
-                    resource: wgpu::BindingResource::TextureView(&terrain_normal_view),
+                    resource: acacia_gpu::api::BindingResource::TextureView(&terrain_normal_view),
                 },
             ],
-        });
+        }) {
+            Ok(bind_group) => bind_group,
+            Err(error) => {
+                tracing::warn!(%error, "failed to create terrain texture bind group");
+                continue;
+            }
+        };
 
-        pass.set_bind_group(2, &texture_bg, &[]);
-        pass.set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
+        context.pass().set_bind_group(2, &texture_bg, &[]);
+        context
+            .pass()
+            .set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
 
         for (ring_idx, ring) in state.rings.iter().enumerate() {
             // Frustum-cull rings whose bounding sphere is entirely
@@ -540,8 +573,12 @@ fn draw_terrain_passes(
                 }
             }
             let dyn_offset = (ring_idx as u32) * ring_aligned;
-            pass.set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
-            pass.draw_indexed(0..grid_mesh.index_count, 0, 0..1);
+            context
+                .pass()
+                .set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
+            context
+                .pass()
+                .draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
     }
 }
@@ -549,8 +586,6 @@ fn draw_terrain_passes(
 mod features;
 mod uniforms;
 
-#[cfg(test)]
-use features::build_cascade_view_bind_group;
 pub use features::{TerrainDebugLodFeature, TerrainShadowFeature};
 use uniforms::{align_dynamic_offset, build_frame_uniform, camera_xz};
 

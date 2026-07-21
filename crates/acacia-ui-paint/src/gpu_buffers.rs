@@ -17,24 +17,28 @@ const INSTANCE_SIZE: usize = 48;
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
 
-fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgpu::Extent3d {
+fn block_aligned_copy_extent(
+    format: ImageFormat,
+    mip_w: u32,
+    mip_h: u32,
+) -> acacia_gpu::api::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
-    wgpu::Extent3d {
+    acacia_gpu::api::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,
         height: mip_h.div_ceil(block_h) * block_h,
         depth_or_array_layers: 1,
     }
 }
 
-fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
     match format {
-        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
-            block: wgpu::AstcBlock::B4x4,
-            channel: wgpu::AstcChannel::UnormSrgb,
+        ImageFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => acacia_gpu::api::TextureFormat::Astc {
+            block: acacia_gpu::api::AstcBlock::B4x4,
+            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
         },
-        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+        ImageFormat::Etc2 => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
     }
 }
 
@@ -107,9 +111,9 @@ fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
 }
 
 pub struct ImageTextureEntry {
-    pub texture: wgpu::Texture,
-    pub view: wgpu::TextureView,
-    pub bind_group: wgpu::BindGroup,
+    pub texture: acacia_gpu::api::Texture,
+    pub view: acacia_gpu::api::TextureView,
+    pub bind_group: acacia_gpu::api::BindGroup,
 }
 
 pub struct UiSurfaceRgbaUpload<'a> {
@@ -120,25 +124,25 @@ pub struct UiSurfaceRgbaUpload<'a> {
 }
 
 pub struct UiGpuBuffers {
-    pub view_buffer: Option<wgpu::Buffer>,
-    pub rect_buffer: Option<wgpu::Buffer>,
-    pub text_buffer: Option<wgpu::Buffer>,
-    pub shadow_buffer: Option<wgpu::Buffer>,
-    pub image_buffer: Option<wgpu::Buffer>,
+    pub view_buffer: Option<acacia_gpu::api::Buffer>,
+    pub rect_buffer: Option<acacia_gpu::api::Buffer>,
+    pub text_buffer: Option<acacia_gpu::api::Buffer>,
+    pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
+    pub image_buffer: Option<acacia_gpu::api::Buffer>,
 
-    pub atlas_texture: Option<wgpu::Texture>,
-    pub atlas_view: Option<wgpu::TextureView>,
+    pub atlas_texture: Option<acacia_gpu::api::Texture>,
+    pub atlas_view: Option<acacia_gpu::api::TextureView>,
     pub atlas_size: (u32, u32),
 
-    pub rect_bg: Option<wgpu::BindGroup>,
-    pub text_bg: Option<wgpu::BindGroup>,
-    pub text_atlas_bg: Option<wgpu::BindGroup>,
-    pub shadow_bg: Option<wgpu::BindGroup>,
-    pub image_bg: Option<wgpu::BindGroup>,
+    pub rect_bg: Option<acacia_gpu::api::BindGroup>,
+    pub text_bg: Option<acacia_gpu::api::BindGroup>,
+    pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
+    pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
+    pub image_bg: Option<acacia_gpu::api::BindGroup>,
     /// Per-surface-key bind groups for per-frame image surfaces (e.g. several
     /// `<Video>` elements), so each can sample its own texture. Keyed by the
     /// `video:<n>` surface key; static background images use `image_textures`.
-    pub image_bind_groups: HashMap<u32, wgpu::BindGroup>,
+    pub image_bind_groups: HashMap<u32, acacia_gpu::api::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
@@ -152,7 +156,7 @@ pub struct UiGpuBuffers {
     /// Persistent textures for per-frame-updated background images (e.g. video),
     /// keyed by texture key. Reused across frames; a texture is reallocated only
     /// when its dimensions change.
-    pub video_surfaces: HashMap<u32, (wgpu::Texture, wgpu::TextureView)>,
+    pub video_surfaces: HashMap<u32, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
 
     upload_cache: Mutex<UiUploadCache>,
 }

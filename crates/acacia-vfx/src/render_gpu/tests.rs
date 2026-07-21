@@ -38,6 +38,7 @@ mod tests {
     /// (resolving `#import "particle_common.wgsl"` for the packed `Particle`
     /// struct). A WGSL syntax/type error is caught in `--lib` (no GPU) rather
     /// than only when the render pipeline is built on hardware.
+    #[cfg(feature = "shader-authoring")]
     #[test]
     fn wgsl_billboard_shaders_validate() {
         use crate::shader_registry::{BILLBOARD, BILLBOARD_GPU};

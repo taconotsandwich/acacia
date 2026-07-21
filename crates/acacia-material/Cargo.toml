@@ -5,6 +5,7 @@ edition = "2021"
 
 [features]
 default = []
+shader-authoring = ["acacia-shader/authoring"]
 # Emit per-pass GPU timestamps from the render graph into the profiler's
 # PendingGpuPassTimings (drained by acacia-app's profiler_finalize). Cascades the
 # timestamp wiring through acacia-render/acacia-app/acacia-profiler.
@@ -14,7 +15,7 @@ profiler-gpu = ["acacia-render/profiler-gpu"]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render" }
 acacia-mesh = { path = "../acacia-mesh" }
@@ -25,7 +26,6 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-post = { path = "../acacia-post" }
 tracing.workspace = true
-wgpu.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
@@ -40,3 +40,8 @@ insta.workspace = true
 serde_json.workspace = true
 image.workspace = true
 image-compare.workspace = true
+
+[[test]]
+name = "lighting_ibl_variant"
+path = "tests/lighting_ibl_variant.rs"
+required-features = ["shader-authoring"]

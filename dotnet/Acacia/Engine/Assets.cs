@@ -10,9 +10,9 @@ public static class Assets
         RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
         RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+        RegisterAssetServerAsset<ComputeShader>("ComputeShader", static (id, handle) => new ComputeShader(id, handle));
         RegisterAssetServerAsset<MeshAsset>("Mesh", static (id, handle) => new MeshAsset(id, handle));
         RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
-        RegisterAssetServerAsset<ShaderAsset>("Shader", static (id, handle) => new ShaderAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO

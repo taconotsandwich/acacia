@@ -89,36 +89,41 @@ impl RenderFeature for VfxGpuRenderFeature {
                 // IN-PLACE write buffer (`read_write().1`) — the exact buffer
                 // sim/compact wrote this frame (no ping-pong; see
                 // `record_emitter_frame`), NOT a stale ping buffer.
-                let device = res.gpu.device();
-                let mut draws: Vec<(wgpu::BindGroup, &wgpu::Buffer)> = Vec::new();
+                let mut draws: Vec<(acacia_gpu::api::BindGroup, &acacia_gpu::api::Buffer)> = Vec::new();
                 for (_entity, buffers) in state.iter_emitters() {
                     let particle_buffer = buffers.read_write().1;
-                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    let bind_group = match res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                         label: Some("acacia.particles.gpu.billboard_storage_bg"),
                         layout: &billboard.storage_layout,
                         entries: &[
-                            wgpu::BindGroupEntry {
+                            acacia_gpu::api::BindGroupEntry {
                                 binding: 0,
                                 resource: particle_buffer.as_entire_binding(),
                             },
-                            wgpu::BindGroupEntry {
+                            acacia_gpu::api::BindGroupEntry {
                                 binding: 1,
                                 resource: buffers.alive_indices.as_entire_binding(),
                             },
                         ],
-                    });
+                    }) {
+                        Ok(bind_group) => bind_group,
+                        Err(error) => {
+                            tracing::warn!(%error, "failed to create VFX GPU draw bind group");
+                            continue;
+                        }
+                    };
                     // `indirect_args` is the GPU-written DrawIndexedIndirect
                     // buffer; its `instance_count` is the compacted alive count
                     // (the CPU never reads it back).
                     draws.push((bind_group, &buffers.indirect_args));
                 }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&billboard.pipeline);
                 pass.set_vertex_buffer(0, billboard.quad_vertex_buffer.slice(..));
                 pass.set_index_buffer(
                     billboard.quad_index_buffer.slice(..),
-                    wgpu::IndexFormat::Uint16,
+                    acacia_gpu::api::IndexFormat::Uint16,
                 );
                 // Shared camera basis: the SAME VfxViewBuffer bind group the CPU
                 // billboard uses, so both backends face the camera identically.

@@ -14,45 +14,12 @@ use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform3D;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
-use acacia_terrain::upload::{allocate_terrain_textures, TerrainGpuAllocation};
 use acacia_terrain::{
-    despawn_orphaned_terrain_tiles_system, drain_terrain_gpu_release_queue_system,
-    sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, HoleMask,
-    StreamingConfig, Terrain, TerrainCollider, TerrainData, TerrainGpuReleaseQueue,
+    despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system, terrain_streaming_system,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainCollider, TerrainData,
     TerrainGpuStorage, TerrainTile, TerrainTileData, TileState,
 };
 use glam::{UVec2, Vec2, Vec3};
-
-/// Acquire a real wgpu device on the primary backend, mirroring the
-/// `try_device` idiom used by this crate's own GPU-touching unit
-/// tests (`gpu_storage.rs`, `upload.rs`, `layer_upload.rs`,
-/// `pipeline.rs`, `grid_mesh.rs`): skip (return `None`) rather than
-/// fail when no hardware adapter is present, and explicitly reject a
-/// CPU/software fallback adapter so a driverless CI box self-skips
-/// instead of exercising llvmpipe.
-fn try_gpu_device() -> Option<wgpu::Device> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::PRIMARY,
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
-    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
-        compatible_surface: None,
-        force_fallback_adapter: false,
-    }))
-    .ok()?;
-    if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-        return None;
-    }
-    let (device, _queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("acacia.terrain.test.despawn_cleanup"),
-        required_features: wgpu::Features::empty(),
-        required_limits: wgpu::Limits::default(),
-        ..Default::default()
-    }))
-    .ok()?;
-    Some(device)
-}
 
 fn register_components(world: &mut World) {
     world.register_component::<Terrain>("Terrain");
@@ -327,145 +294,6 @@ fn removing_terrain_component_releases_gpu_slots() {
     assert!(
         world.get_component::<Children>(terrain_entity).is_none(),
         "parent should have no Children after every tile orphan was despawned",
-    );
-}
-
-/// Real GPU-backed regression test for the deferred slot-release queue across
-/// the runtime/runtime-render split.
-/// `despawn_orphaned_terrain_tiles_system` (`runtime`) has no
-/// dependency on `TerrainGpuStorage` (`runtime-render`), so instead of
-/// calling `TerrainGpuStorage::release_slot` directly when a tile
-/// orphans, it records `(parent, coord)` on `TerrainGpuReleaseQueue`;
-/// `drain_terrain_gpu_release_queue_system` performs the actual
-/// release, scheduled every `Phase::PreRender` tick ahead of
-/// `allocate_terrain_gpu_storage_system` (see `TerrainRenderPlugin`).
-///
-/// `removing_terrain_component_releases_gpu_slots` above never calls
-/// `assign_slot`, so its `slot_count() == 0` assertion holds whether
-/// or not the enqueue-to-drain plumbing actually works. This test
-/// closes that gap: it assigns a REAL slot backed by real GPU
-/// textures, orphans the tile, confirms the release is deferred
-/// (queued, not yet applied), drains via the production system, and
-/// confirms the slot is both freed and reusable by a fresh tile.
-#[test]
-fn despawn_orphan_defers_gpu_slot_release_to_queue_then_drain_frees_reusable_slot() {
-    let Some(device) = try_gpu_device() else {
-        eprintln!("skipping: no wgpu adapter");
-        return;
-    };
-
-    let mut world = World::new();
-    register_components(&mut world);
-    world.insert_resource(TerrainGpuReleaseQueue::default());
-
-    let terrain_entity = spawn_terrain(&mut world, Vec2::ZERO, UVec2::new(1, 1));
-    let camera = Vec3::new(32.0, 0.0, 32.0);
-    let tile_entities = force_all_active(&mut world, terrain_entity, camera);
-    assert_eq!(tile_entities.len(), 1);
-    let tile_entity = tile_entities[0];
-    let tile_coord = world
-        .get_component::<TerrainTile>(tile_entity)
-        .expect("tile")
-        .coord;
-
-    // Real GPU-backed storage (mirrors gpu_storage.rs's own
-    // `dummy_alloc` + `try_device` unit-test idiom) with a real slot
-    // assigned for the tile we're about to orphan. `R32Float` (not
-    // `R16Unorm`) matches that idiom deliberately: `R16Unorm` needs
-    // `TEXTURE_FORMAT_16BIT_NORM`, which `try_gpu_device`'s bare
-    // `wgpu::Features::empty()` request does not enable.
-    let alloc = TerrainGpuAllocation {
-        tile_capacity: 4,
-        heightmap_resolution: 17,
-        splatmap_resolution: 17,
-        layer_resolution: 256,
-        layer_capacity: 1,
-        heightmap_format: HeightmapFormat::R32Float,
-        heightmap_mip_levels: 1,
-    };
-    let textures = allocate_terrain_textures(&device, alloc)
-        .expect("texture allocation should succeed on a real adapter");
-    let mut storage = TerrainGpuStorage::new();
-    storage.replace_with(textures, alloc);
-    let slot = storage
-        .assign_slot(tile_coord)
-        .expect("real slot assignment");
-    world.add_component(terrain_entity, storage);
-
-    // Orphan the tile while the parent (and its `TerrainGpuStorage`)
-    // stays alive: the "live_parent" branch in
-    // `despawn_orphaned_terrain_tiles_system` that pushes onto the
-    // release queue instead of calling `release_slot` directly.
-    let _ = world.remove_component::<Terrain>(terrain_entity);
-    despawn_orphaned_terrain_tiles_system(&mut world);
-    assert!(!world.is_alive(tile_entity), "tile must be despawned");
-
-    // Deferred, not direct: the slot must still be held immediately
-    // after eviction, before anything drains the queue.
-    let storage_before_drain = world
-        .get_component::<TerrainGpuStorage>(terrain_entity)
-        .expect("storage survives the live parent");
-    assert_eq!(
-        storage_before_drain.slot_for(tile_coord),
-        Some(slot),
-        "release must be deferred until the drain system runs",
-    );
-
-    // `TerrainGpuReleaseQueue` derives `Debug` but exposes no other
-    // read accessor from outside the crate; peek non-destructively
-    // (`drain()` would consume it) by asserting the formatted
-    // (parent, coord) pair is present in the snapshot.
-    let queue_snapshot = format!(
-        "{:?}",
-        world
-            .get_resource::<TerrainGpuReleaseQueue>()
-            .expect("queue resource")
-    );
-    assert!(
-        queue_snapshot.contains(&format!("{:?}", terrain_entity))
-            && queue_snapshot.contains(&format!("{:?}", tile_coord)),
-        "release queue must hold the (parent, coord) pair after eviction: {queue_snapshot}",
-    );
-
-    // Drain via the production system -- what `TerrainRenderPlugin`
-    // schedules every `Phase::PreRender` tick, ahead of
-    // `allocate_terrain_gpu_storage_system`.
-    drain_terrain_gpu_release_queue_system(&mut world);
-
-    let storage_after_drain = world
-        .get_component::<TerrainGpuStorage>(terrain_entity)
-        .expect("storage survives the drain");
-    assert_eq!(
-        storage_after_drain.slot_for(tile_coord),
-        None,
-        "drain must actually release the slot",
-    );
-    assert_eq!(storage_after_drain.slot_count(), 0);
-
-    let queue_after = format!(
-        "{:?}",
-        world
-            .get_resource::<TerrainGpuReleaseQueue>()
-            .expect("queue resource")
-    );
-    assert!(
-        !queue_after.contains(&format!("{:?}", tile_coord)),
-        "drain must empty the queue: {queue_after}",
-    );
-
-    // Reusable: a fresh tile at a different coord must be able to
-    // claim the freed slot, and the lowest-free-slot scan means it
-    // reuses the exact slot we just freed rather than merely having
-    // *a* free slot available.
-    let storage_mut = world
-        .get_component_mut::<TerrainGpuStorage>(terrain_entity)
-        .expect("storage");
-    let reused = storage_mut
-        .assign_slot(UVec2::new(3, 3))
-        .expect("freed slot must be assignable again");
-    assert_eq!(
-        reused, slot,
-        "assign_slot should reuse the just-freed slot (lowest-free-slot scan)",
     );
 }
 

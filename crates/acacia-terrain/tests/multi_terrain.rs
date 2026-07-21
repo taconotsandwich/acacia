@@ -213,7 +213,7 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
 
 /// Spawn a terrain, transition tiles to Active, then despawn the
 /// terrain entity. Confirms the world tolerates the despawn — the
-/// `TerrainGpuStorage` Component's `wgpu::Texture` fields drop via
+/// `TerrainGpuStorage` component's backend-owned texture fields drop via
 /// their own `Drop` impls; we just need to verify the engine does
 /// not panic or hold lingering references.
 ///

@@ -92,7 +92,7 @@ pub struct TerrainGpuStorage {
     /// this to sample the correct heightmap slot for each grid
     /// vertex; without it, multi-tile terrains sample the wrong
     /// heightmap and render garbage past the first tile.
-    slot_map_buffer: Option<wgpu::Buffer>,
+    slot_map_buffer: Option<acacia_gpu::api::Buffer>,
     /// Cached grid size the slot map buffer was sized for. When
     /// `Terrain::grid_size` changes (hot-reload) the buffer is
     /// reallocated to match.
@@ -109,7 +109,7 @@ pub struct TerrainGpuStorage {
     /// vertices (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`).
     /// `None` until the storage's heightmap resolution is known
     /// (after `replace_with`).
-    hole_mask_buffer: Option<wgpu::Buffer>,
+    hole_mask_buffer: Option<acacia_gpu::api::Buffer>,
     /// Number of u32 words reserved per tile slot in
     /// `hole_mask_buffer`. Sized for the current allocation's
     /// `heightmap_resolution`; recomputed on `replace_with`.
@@ -305,7 +305,7 @@ impl TerrainGpuStorage {
     /// Returns the GPU slot-map buffer the vertex shader reads to
     /// look up "which array-layer slot holds tile (x, y)". `None`
     /// when the buffer has not been built yet (no slots assigned).
-    pub fn slot_map_buffer(&self) -> Option<&wgpu::Buffer> {
+    pub fn slot_map_buffer(&self) -> Option<&acacia_gpu::api::Buffer> {
         self.slot_map_buffer.as_ref()
     }
 
@@ -319,14 +319,13 @@ impl TerrainGpuStorage {
     /// the return value.
     pub fn rebuild_slot_map(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        gpu: &GpuDevice,
         grid_size: UVec2,
-    ) -> bool {
+    ) -> Result<bool, acacia_gpu::GpuError> {
         let needed_entries = (grid_size.x as usize) * (grid_size.y as usize);
         let needed_bytes = needed_entries * std::mem::size_of::<u32>();
         if needed_entries == 0 {
-            return false;
+            return Ok(false);
         }
 
         // Build the new CPU-side map from the current slot
@@ -343,26 +342,27 @@ impl TerrainGpuStorage {
         // exists yet.
         let needs_realloc = self.slot_map_buffer.is_none() || self.slot_map_grid_size != grid_size;
         if needs_realloc {
-            self.slot_map_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+            self.slot_map_buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("acacia.terrain.slot_map"),
                 size: needed_bytes as u64,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
-            }));
+            })?);
             self.slot_map_grid_size = grid_size;
             self.slot_map_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
         }
 
         // Skip the GPU write when nothing changed.
         if !needs_realloc && self.slot_map_cpu == new_cpu {
-            return false;
+            return Ok(false);
         }
 
         if let Some(buf) = self.slot_map_buffer.as_ref() {
-            queue.write_buffer(buf, 0, bytemuck::cast_slice(&new_cpu));
+            gpu.write_buffer(buf, 0, bytemuck::cast_slice(&new_cpu))?;
         }
         self.slot_map_cpu = new_cpu;
-        true
+        Ok(true)
     }
 
     /// Returns the cached grid size the slot map buffer was sized
@@ -377,7 +377,7 @@ impl TerrainGpuStorage {
     /// `ensure_hole_mask_buffer` has allocated it (which happens on
     /// the first call from the upload system once the storage is
     /// allocated).
-    pub fn hole_mask_buffer(&self) -> Option<&wgpu::Buffer> {
+    pub fn hole_mask_buffer(&self) -> Option<&acacia_gpu::api::Buffer> {
         self.hole_mask_buffer.as_ref()
     }
 
@@ -397,17 +397,20 @@ impl TerrainGpuStorage {
     ///
     /// Returns `true` when the buffer was (re)allocated this call,
     /// `false` for the no-op case.
-    pub fn ensure_hole_mask_buffer(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+    pub fn ensure_hole_mask_buffer(
+        &mut self,
+        gpu: &GpuDevice,
+    ) -> Result<bool, acacia_gpu::GpuError> {
         let Some(textures) = self.textures.as_ref() else {
-            return false;
+            return Ok(false);
         };
         let words_per_slot = self.hole_mask_words_per_slot;
         if words_per_slot == 0 {
-            return false;
+            return Ok(false);
         }
         let total_words = (textures.tile_capacity as u64).saturating_mul(words_per_slot as u64);
         if total_words == 0 {
-            return false;
+            return Ok(false);
         }
         // Storage buffers require a non-zero minimum size; the
         // allocator already handles non-zero sizes natively.
@@ -417,23 +420,23 @@ impl TerrainGpuStorage {
             None => true,
         };
         if !needs_realloc {
-            return false;
+            return Ok(false);
         }
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.hole_mask"),
             size: needed_bytes,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
+        })?;
         // Zero-fill so every slot starts with "no holes". Subsequent
         // tile uploads overwrite the slot's word-range via
         // `write_hole_mask_slot`. Without this, an unloaded slot
         // could contain garbage and the fragment shader would
         // discard over solid terrain.
         let zeros = vec![0u32; total_words as usize];
-        queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&zeros));
+        gpu.write_buffer(&buffer, 0, bytemuck::cast_slice(&zeros))?;
         self.hole_mask_buffer = Some(buffer);
-        true
+        Ok(true)
     }
 
     /// Write the packed hole-mask bits for a single tile slot into
@@ -448,7 +451,7 @@ impl TerrainGpuStorage {
     /// exists; otherwise this returns `HoleMaskUploadError::NotAllocated`.
     pub fn write_hole_mask_slot(
         &self,
-        queue: &wgpu::Queue,
+        gpu: &GpuDevice,
         slot: u32,
         bits: &[u32],
     ) -> Result<(), HoleMaskUploadError> {
@@ -472,7 +475,7 @@ impl TerrainGpuStorage {
             return Err(HoleMaskUploadError::NotAllocated);
         };
         let byte_offset = (slot as u64) * (expected as u64) * (std::mem::size_of::<u32>() as u64);
-        queue.write_buffer(buf, byte_offset, bytemuck::cast_slice(bits));
+        gpu.write_buffer(buf, byte_offset, bytemuck::cast_slice(bits))?;
         Ok(())
     }
 }
@@ -489,8 +492,10 @@ pub enum SlotError {
 }
 
 /// Errors returned by [`TerrainGpuStorage::write_hole_mask_slot`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum HoleMaskUploadError {
+    #[error("GPU operation failed: {0}")]
+    Gpu(String),
     /// Textures have not been allocated, or
     /// `ensure_hole_mask_buffer` has not been called yet.
     #[error("hole-mask buffer not allocated; call ensure_hole_mask_buffer first")]
@@ -502,6 +507,12 @@ pub enum HoleMaskUploadError {
     /// from the cached heightmap resolution.
     #[error("hole-mask word count {actual} does not match expected {expected}")]
     WordCountMismatch { expected: usize, actual: usize },
+}
+
+impl From<acacia_gpu::GpuError> for HoleMaskUploadError {
+    fn from(error: acacia_gpu::GpuError) -> Self {
+        Self::Gpu(error.to_string())
+    }
 }
 
 mod systems;

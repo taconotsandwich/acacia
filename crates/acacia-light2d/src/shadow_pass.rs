@@ -73,7 +73,8 @@ impl ShadowMap2D {
             &BufferDescriptor {
                 label: "shadow2d_edges",
                 size: edges_size,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
         let light_ranges_buffer = buffers.create(
@@ -81,7 +82,8 @@ impl ShadowMap2D {
             &BufferDescriptor {
                 label: "shadow2d_light_ranges",
                 size: ranges_size,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
         let light_positions_buffer = buffers.create(
@@ -89,7 +91,8 @@ impl ShadowMap2D {
             &BufferDescriptor {
                 label: "shadow2d_light_positions",
                 size: positions_size,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
@@ -123,11 +126,12 @@ impl RenderFeature for Shadow2DRenderFeature {
         vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        graph.add_compute_pass("shadow2d", |b| {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let shader_package = crate::shader_package::fixed(world, "shadow2d");
+        graph.add_compute_pass("shadow2d", move |b| {
             b.write_color_fixed(
                 SHADOW_MAP_2D_NAME,
-                wgpu::TextureFormat::R32Float,
+                acacia_gpu::api::TextureFormat::R32Float,
                 SHADOW_ANGLE_SAMPLES,
                 SHADOW_LIGHT_SLOTS,
             );
@@ -162,24 +166,26 @@ impl RenderFeature for Shadow2DRenderFeature {
                     positions_padded[i] = *p;
                 }
 
-                let _ = res.buffers.write(
-                    res.gpu,
-                    shadow_map.light_ranges_buffer,
-                    0,
-                    bytemuck::cast_slice(&ranges_padded),
-                );
-                let _ = res.buffers.write(
-                    res.gpu,
-                    shadow_map.light_positions_buffer,
-                    0,
-                    bytemuck::cast_slice(&positions_padded),
-                );
+                let Ok(edges_buf) = res.buffers.get(shadow_map.edges_buffer) else {
+                    tracing::warn!("shadow2d: edges storage buffer missing");
+                    return;
+                };
+                let Ok(ranges_buf) = res.buffers.get(shadow_map.light_ranges_buffer) else {
+                    tracing::warn!("shadow2d: light ranges storage buffer missing");
+                    return;
+                };
+                let Ok(positions_buf) = res.buffers.get(shadow_map.light_positions_buffer) else {
+                    tracing::warn!("shadow2d: light positions storage buffer missing");
+                    return;
+                };
+
+                ctx.write_buffer(ranges_buf, 0, bytemuck::cast_slice(&ranges_padded));
+                ctx.write_buffer(positions_buf, 0, bytemuck::cast_slice(&positions_padded));
 
                 let edge_count = prepared.edges.len().min(MAX_SHADOW_EDGES_2D);
                 if edge_count > 0 {
-                    let _ = res.buffers.write(
-                        res.gpu,
-                        shadow_map.edges_buffer,
+                    ctx.write_buffer(
+                        edges_buf,
                         0,
                         bytemuck::cast_slice(&prepared.edges[..edge_count]),
                     );
@@ -208,124 +214,123 @@ impl RenderFeature for Shadow2DRenderFeature {
                     return;
                 };
 
-                let Ok(edges_buf) = res.buffers.get(shadow_map.edges_buffer) else {
-                    tracing::warn!("shadow2d: edges storage buffer missing");
-                    return;
-                };
-                let Ok(ranges_buf) = res.buffers.get(shadow_map.light_ranges_buffer) else {
-                    tracing::warn!("shadow2d: light ranges storage buffer missing");
-                    return;
-                };
-                let Ok(positions_buf) = res.buffers.get(shadow_map.light_positions_buffer) else {
-                    tracing::warn!("shadow2d: light positions storage buffer missing");
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("shadow2d: baked shader package is not linked");
                     return;
                 };
 
-                let device = res.gpu.device();
-
-                let bind_group_layout =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("shadow2d_bgl"),
-                        entries: &[
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 2,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: None,
-                                },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 3,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::StorageTexture {
-                                    access: wgpu::StorageTextureAccess::WriteOnly,
-                                    format: wgpu::TextureFormat::R32Float,
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                },
-                                count: None,
-                            },
-                        ],
-                    });
-
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("shadow2d_bg"),
-                    layout: &bind_group_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: positions_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: edges_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: ranges_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::TextureView(shadow_view),
-                        },
-                    ],
-                });
-
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("shadow2d_layout"),
-                        bind_group_layouts: &[Some(&bind_group_layout)],
-                        immediate_size: 0,
-                    });
-
-                let shader_source =
-                    include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/shadow2d.wgsl"));
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("shadow2d_shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                });
-
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some("shadow2d_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader_module,
-                    entry_point: Some("cs_main"),
-                    compilation_options: Default::default(),
-                    cache: None,
-                });
+                let Ok(dispatch) = build_dispatch_resources(
+                    res.gpu,
+                    shader_package,
+                    positions_buf,
+                    edges_buf,
+                    ranges_buf,
+                    shadow_view,
+                ) else {
+                    tracing::warn!("shadow2d: failed to build dispatch resources");
+                    return;
+                };
 
                 // Workgroup (32, 1, 1): 8 dispatches per light × 16 lights.
                 let wg_x = SHADOW_ANGLE_SAMPLES.div_ceil(32);
                 let wg_y = SHADOW_LIGHT_SLOTS;
 
-                let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
+                let pass = ctx.pass();
+                pass.set_pipeline(&dispatch.pipeline);
+                pass.set_bind_group(0, &dispatch.bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
             });
         });
+    }
+}
+
+struct ShadowDispatchResources {
+    bind_group: acacia_gpu::api::BindGroup,
+    pipeline: acacia_gpu::api::ComputePipeline,
+}
+
+fn build_dispatch_resources(
+    gpu: &GpuDevice,
+    shader_package: &acacia_gpu::ShaderArtifactPackage,
+    positions: &acacia_gpu::api::Buffer,
+    edges: &acacia_gpu::api::Buffer,
+    ranges: &acacia_gpu::api::Buffer,
+    output: &acacia_gpu::api::TextureView,
+) -> Result<ShadowDispatchResources, acacia_gpu::GpuError> {
+    let layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+        label: Some("shadow2d_bgl"),
+        entries: &[
+            storage_buffer_layout_entry(0),
+            storage_buffer_layout_entry(1),
+            storage_buffer_layout_entry(2),
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: acacia_gpu::api::ShaderStages::COMPUTE,
+                ty: acacia_gpu::api::BindingType::StorageTexture {
+                    access: acacia_gpu::api::StorageTextureAccess::WriteOnly,
+                    format: acacia_gpu::api::TextureFormat::R32Float,
+                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                },
+                count: None,
+            },
+        ],
+    })?;
+    let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        label: Some("shadow2d_bg"),
+        layout: &layout,
+        entries: &[
+            acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: positions.as_entire_binding(),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 1,
+                resource: edges.as_entire_binding(),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 2,
+                resource: ranges.as_entire_binding(),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 3,
+                resource: acacia_gpu::api::BindingResource::TextureView(output),
+            },
+        ],
+    })?;
+    let pipeline_layout =
+        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("shadow2d_layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        })?;
+    let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some("shadow2d_shader"),
+        package: shader_package,
+    })?;
+    let pipeline = gpu.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
+        label: Some("shadow2d_pipeline"),
+        layout: Some(&pipeline_layout),
+        module: &shader,
+        entry_point: Some("cs_main"),
+        compilation_options: Default::default(),
+        cache: None,
+    })?;
+    Ok(ShadowDispatchResources {
+        bind_group,
+        pipeline,
+    })
+}
+
+fn storage_buffer_layout_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
+        binding,
+        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
+        ty: acacia_gpu::api::BindingType::Buffer {
+            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
     }
 }
 

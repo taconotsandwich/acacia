@@ -39,7 +39,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-ui        = { path = "../acacia-ui", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
-acacia-gpu       = { path = "../acacia-gpu", optional = true }
+acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional = true }
 
 # In-world 3D surface (optional, on by default).
 acacia-render   = { path = "../acacia-render", optional = true }

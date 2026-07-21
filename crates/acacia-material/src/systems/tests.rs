@@ -220,7 +220,7 @@ fn active_camera_output_uses_solid_clear_color() {
     let output = active_camera_settings(&world).output_for_target(1920, 1080);
     assert_eq!(
         output.color_clear,
-        Some(wgpu::Color {
+        Some(acacia_gpu::api::Color {
             r: 0.2f32 as f64,
             g: 0.3f32 as f64,
             b: 0.4f32 as f64,
@@ -299,7 +299,7 @@ fn camera_output_viewport_uses_physical_target_size() {
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::SolidColor,
-        color_clear: Some(wgpu::Color::BLACK),
+        color_clear: Some(acacia_gpu::api::Color::BLACK),
         clear_depth: true,
         draws_skybox: false,
         target_texture: None,

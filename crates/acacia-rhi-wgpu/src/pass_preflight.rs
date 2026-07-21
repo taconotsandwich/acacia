@@ -31,6 +31,9 @@ impl WgpuDevice {
                     dynamic_offsets,
                 } => {
                     let group = self.bind_groups.lock().get_cloned(*bind_group)?;
+                    for buffer in &group.buffers {
+                        self.check_buffer_not_mapped(*buffer)?;
+                    }
                     validate_dynamic_offsets(&group, dynamic_offsets)?;
                     set_bind_group(&mut state.bind_groups, *index, group)?;
                 }
@@ -108,6 +111,9 @@ impl WgpuDevice {
                     dynamic_offsets,
                 } => {
                     let group = self.bind_groups.lock().get_cloned(*bind_group)?;
+                    for buffer in &group.buffers {
+                        self.check_buffer_not_mapped(*buffer)?;
+                    }
                     validate_dynamic_offsets(&group, dynamic_offsets)?;
                     set_bind_group(&mut state.bind_groups, *index, group)?;
                 }

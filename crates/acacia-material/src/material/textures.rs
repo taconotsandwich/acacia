@@ -18,11 +18,11 @@ pub enum SamplerWrap {
 }
 
 impl SamplerWrap {
-    fn address_mode(self) -> wgpu::AddressMode {
+    fn address_mode(self) -> acacia_gpu::api::AddressMode {
         match self {
-            SamplerWrap::Repeat => wgpu::AddressMode::Repeat,
-            SamplerWrap::Clamp => wgpu::AddressMode::ClampToEdge,
-            SamplerWrap::Mirror => wgpu::AddressMode::MirrorRepeat,
+            SamplerWrap::Repeat => acacia_gpu::api::AddressMode::Repeat,
+            SamplerWrap::Clamp => acacia_gpu::api::AddressMode::ClampToEdge,
+            SamplerWrap::Mirror => acacia_gpu::api::AddressMode::MirrorRepeat,
         }
     }
 }
@@ -42,17 +42,17 @@ pub enum SamplerFilter {
 }
 
 impl SamplerFilter {
-    fn filter_mode(self) -> wgpu::FilterMode {
+    fn filter_mode(self) -> acacia_gpu::api::FilterMode {
         match self {
-            SamplerFilter::Linear => wgpu::FilterMode::Linear,
-            SamplerFilter::Nearest => wgpu::FilterMode::Nearest,
+            SamplerFilter::Linear => acacia_gpu::api::FilterMode::Linear,
+            SamplerFilter::Nearest => acacia_gpu::api::FilterMode::Nearest,
         }
     }
 
-    fn mipmap_filter_mode(self) -> wgpu::MipmapFilterMode {
+    fn mipmap_filter_mode(self) -> acacia_gpu::api::MipmapFilterMode {
         match self {
-            SamplerFilter::Linear => wgpu::MipmapFilterMode::Linear,
-            SamplerFilter::Nearest => wgpu::MipmapFilterMode::Nearest,
+            SamplerFilter::Linear => acacia_gpu::api::MipmapFilterMode::Linear,
+            SamplerFilter::Nearest => acacia_gpu::api::MipmapFilterMode::Nearest,
         }
     }
 }
@@ -76,8 +76,8 @@ pub struct TextureSampler {
 impl TextureSampler {
     /// The wgpu sampler descriptor for these settings. Deduplicated by
     /// [`SamplerCache`] on the descriptor contents (the label is not hashed).
-    pub fn descriptor(&self) -> wgpu::SamplerDescriptor<'static> {
-        wgpu::SamplerDescriptor {
+    pub fn descriptor(&self) -> acacia_gpu::api::SamplerDescriptor<'static> {
+        acacia_gpu::api::SamplerDescriptor {
             label: Some("material_texture_sampler"),
             address_mode_u: self.wrap_u.address_mode(),
             address_mode_v: self.wrap_v.address_mode(),

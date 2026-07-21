@@ -7,6 +7,7 @@ macro_rules! ssr_build {
         let thickness = self.config.thickness;
         let max_distance = self.config.max_distance;
         let history_weight = self.config.history_weight;
+        let shader_packages = Arc::new(SsrShaderPackages::from_world(world));
         let has_state = world.get_resource::<SsrTemporalState>().is_some();
         let use_temporal = world
             .get_resource::<SsrTemporalState>()
@@ -15,25 +16,23 @@ macro_rules! ssr_build {
                 bs.has_history && bs.width == vp_width && bs.height == vp_height
             })
             .unwrap_or(false);
-        // Name of the resolved-SSR texture the composite consumes (and that the
-        // history copy snapshots for next frame): `ssr_result_temporal` when the
-        // temporal resolve runs, otherwise `ssr_result`.
+        // The composite and next-frame history use the temporally resolved
+        // texture when that pass runs, otherwise the direct trace result.
         let resolved_name = if use_temporal {
             "ssr_result_temporal"
         } else {
             "ssr_result"
         };
-        // HiZ pyramid layout for this viewport. Shared by the build prepass
-        // (which writes it) and the trace pass (which reports its level count
-        // to the shader). `levels == 0` only for a degenerate viewport, in
-        // which case the trace shader takes the linear-march fallback.
+        // Shared HiZ layout for the build and trace passes. A degenerate
+        // viewport has no levels and uses the shader's linear-march fallback.
         let hiz_levels = ssr_hiz_mip_count(vp_width, vp_height);
         let hiz_buf_size = ssr_hiz_buffer_size(vp_width, vp_height, hiz_levels).max(4);
         // Pass 1: SSR HiZ build — min-depth pyramid from depth_linear. Owned by
         // SSR so HiZ traversal works without the occlusion-culling feature.
+        let hiz_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssr_hiz", |b| {
             b.read("depth_linear");
-            b.write_buffer("ssr_hiz_pyramid", wgpu::BufferUsages::STORAGE, hiz_buf_size);
+            b.write_buffer("ssr_hiz_pyramid", acacia_gpu::BufferUsages::STORAGE, hiz_buf_size);
             b.set_compute_execute(move |ctx, res| {
                 if hiz_levels == 0 {
                     return;
@@ -56,8 +55,15 @@ macro_rules! ssr_build {
                     tracing::warn!("ssr_hiz: ssr_hiz_pyramid buffer not found");
                     return;
                 };
-                let device = res.gpu.device();
-                let (layout, mip0_pipeline, down_pipeline) = build_ssr_hiz_pipelines(device);
+                let device = res.gpu;
+                let Some(hiz_package) = hiz_shaders.hiz.as_ref() else {
+                    return;
+                };
+                let Ok((layout, mip0_pipeline, down_pipeline)) =
+                    build_ssr_hiz_pipelines(device, hiz_package)
+                else {
+                    return;
+                };
                 let mut bind_groups = Vec::with_capacity(hiz_levels as usize);
                 for level in 0..hiz_levels {
                     let (dst_w, dst_h) = ssr_hiz_mip_dims(vp_width, vp_height, level);
@@ -77,33 +83,38 @@ macro_rules! ssr_build {
                         dst_dims: [dst_w, dst_h],
                         _pad: [0; 2],
                     };
-                    let params_buffer =
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    let Ok(params_buffer) =
+                        device.create_buffer_init(&BufferInitDescriptor {
                             label: Some("ssr_hiz_params"),
                             contents: bytemuck::bytes_of(&params),
-                            usage: wgpu::BufferUsages::UNIFORM,
-                        });
-                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            usage: acacia_gpu::BufferUsages::UNIFORM,
+                        })
+                    else {
+                        return;
+                    };
+                    let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                         label: Some("ssr_hiz_bg"),
                         layout: &layout,
                         entries: &[
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 0,
                                 resource: params_buffer.as_entire_binding(),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 1,
                                 resource: pyramid_buffer.as_entire_binding(),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 2,
-                                resource: wgpu::BindingResource::TextureView(depth_view),
+                                resource: BindingResource::TextureView(depth_view),
                             },
                         ],
-                    });
+                    }) else {
+                        return;
+                    };
                     bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
                 }
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
                     if level == 0 {
                         pass.set_pipeline(&mip0_pipeline);
@@ -118,13 +129,14 @@ macro_rules! ssr_build {
         });
         // Pass 2: SSR compute — HiZ traversal to find reflection hits.
         let ssr_cell = Arc::clone(&self.pipelines);
+        let ssr_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");
             b.read("normal");
             b.read("metallic_roughness");
             b.read_buffer("ssr_hiz_pyramid");
             b.read("hdr");
-            b.write_color("ssr_result", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("ssr_result", acacia_gpu::TextureFormat::Rgba16Float);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("ssr: depth_linear resource not found");
@@ -200,8 +212,7 @@ macro_rules! ssr_build {
                     return;
                 };
                 let hiz_mip_count = hiz_levels;
-                let device = res.gpu.device();
-                let queue = res.gpu.queue();
+                let device = res.gpu;
                 let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
                 // Resolve the env-map cubemap. Priority is:
                 //   1. The IBL prefiltered specular cube (mip-mapped,
@@ -226,9 +237,9 @@ macro_rules! ssr_build {
                         env_intensity = intensity;
                     }
                     env_mip_max = (PREFILTER_MIP_COUNT - 1) as f32;
-                    prefilter.texture.create_view(&wgpu::TextureViewDescriptor {
+                    prefilter.texture.create_view(&TextureViewDescriptor {
                         label: Some("ssr_env_prefilter_view"),
-                        dimension: Some(wgpu::TextureViewDimension::Cube),
+                        dimension: Some(TextureViewDimension::Cube),
                         array_layer_count: Some(6),
                         ..Default::default()
                     })
@@ -241,31 +252,36 @@ macro_rules! ssr_build {
                         {
                             env_intensity = intensity;
                             let texture = res.textures.texture(handle).unwrap();
-                            texture.create_view(&wgpu::TextureViewDescriptor {
+                            texture.create_view(&TextureViewDescriptor {
                                 label: Some("ssr_env_cubemap_view"),
-                                dimension: Some(wgpu::TextureViewDimension::Cube),
+                                dimension: Some(TextureViewDimension::Cube),
                                 array_layer_count: Some(6),
                                 ..Default::default()
                             })
                         }
                         _ => {
-                            fallback_texture = create_default_env_cubemap(device, queue);
-                            fallback_texture.create_view(&wgpu::TextureViewDescriptor {
+                            let Ok(texture) = create_default_env_cubemap(device, ctx) else {
+                                return;
+                            };
+                            fallback_texture = texture;
+                            fallback_texture.create_view(&TextureViewDescriptor {
                                 label: Some("ssr_env_cubemap_default_view"),
-                                dimension: Some(wgpu::TextureViewDimension::Cube),
+                                dimension: Some(TextureViewDimension::Cube),
                                 array_layer_count: Some(6),
                                 ..Default::default()
                             })
                         }
                     }
                 };
-                let env_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                let Ok(env_sampler) = device.create_sampler(&SamplerDescriptor {
                     label: Some("ssr_env_sampler"),
-                    mag_filter: wgpu::FilterMode::Linear,
-                    min_filter: wgpu::FilterMode::Linear,
-                    mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                    mag_filter: FilterMode::Linear,
+                    min_filter: FilterMode::Linear,
+                    mipmap_filter: acacia_gpu::MipmapFilterMode::Linear,
                     ..Default::default()
-                });
+                }) else {
+                    return;
+                };
                 // Uniform buffer for SSR parameters.
                 // WGSL uniform layout rounds struct size to 16-byte alignment:
                 // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32*3 (12)
@@ -283,63 +299,76 @@ macro_rules! ssr_build {
                     env_mip_max,
                     hiz_mip_count,
                 };
-                let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                     label: Some("ssr_params_buffer"),
                     contents: bytemuck::bytes_of(&params),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+                    usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+                }) else {
+                    return;
+                };
                 // Build (once) or fetch the cached SSR pipelines. The kernel
                 // variant is the only pipeline determinant, so the bundle is
                 // keyed on the device's f16 support.
-                let pipelines = ssr_cell.get_or_build(
-                    PostPipelineKey::variant_only(res.gpu.supports_f16()),
-                    || SsrPipelines::build(device, res.gpu.supports_f16()),
-                );
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let supports_f16 = res.gpu.supports_f16();
+                let (Some(trace_package), Some(composite_package)) = (
+                    ssr_shaders.trace(supports_f16),
+                    ssr_shaders.composite.as_ref(),
+                ) else {
+                    return;
+                };
+                let Ok(pipelines) = ssr_cell.get_or_try_build(
+                    PostPipelineKey::variant_only(supports_f16),
+                    || SsrPipelines::build(device, trace_package, composite_package),
+                ) else {
+                    return;
+                };
+                let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                     label: Some("ssr_bg"),
                     layout: &pipelines.ssr_layout,
                     entries: &[
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 0,
-                            resource: wgpu::BindingResource::TextureView(depth_view),
+                            resource: BindingResource::TextureView(depth_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(normal_view),
+                            resource: BindingResource::TextureView(normal_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 2,
-                            resource: wgpu::BindingResource::TextureView(mr_view),
+                            resource: BindingResource::TextureView(mr_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 3,
-                            resource: wgpu::BindingResource::TextureView(hdr_view),
+                            resource: BindingResource::TextureView(hdr_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 4,
-                            resource: wgpu::BindingResource::TextureView(ssr_view),
+                            resource: BindingResource::TextureView(ssr_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 5,
                             resource: params_buffer.as_entire_binding(),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 6,
-                            resource: wgpu::BindingResource::TextureView(&env_view),
+                            resource: BindingResource::TextureView(&env_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 7,
-                            resource: wgpu::BindingResource::Sampler(&env_sampler),
+                            resource: BindingResource::Sampler(&env_sampler),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 8,
                             resource: hiz_buffer.as_entire_binding(),
                         },
                     ],
-                });
+                }) else {
+                    return;
+                };
                 let wg_x = vp_width.div_ceil(8);
                 let wg_y = vp_height.div_ceil(8);
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipelines.ssr_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -359,16 +388,21 @@ macro_rules! ssr_build {
                 // pass DOES run, it owns the snapshot instead (see below).
                 if has_state && !use_temporal {
                     if let Some(state) = world.get_resource::<SsrTemporalState>() {
-                        store_ssr_history(
+                        if store_ssr_history(
                             state,
                             device,
-                            ctx.wgpu_pass(),
+                            ctx.pass(),
                             ssr_view,
                             Some(depth_view),
                             proj * view,
                             vp_width,
                             vp_height,
-                        );
+                            &ssr_shaders,
+                        )
+                        .is_err()
+                        {
+                            return;
+                        }
                     }
                 }
             });
@@ -380,10 +414,11 @@ macro_rules! ssr_build {
         // the resource absent or on the first frame this pass is skipped, so the
         // composite reads `ssr_result` directly.
         if use_temporal {
+            let temporal_shaders = Arc::clone(&shader_packages);
             graph.add_compute_pass("ssr_temporal", |b| {
                 b.read("ssr_result");
                 b.read("depth_linear");
-                b.write_color("ssr_result_temporal", wgpu::TextureFormat::Rgba16Float);
+                b.write_color("ssr_result_temporal", acacia_gpu::TextureFormat::Rgba16Float);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
                     let Some(state) = world.get_resource::<SsrTemporalState>() else {
                         tracing::warn!("ssr_temporal: temporal state missing");
@@ -425,12 +460,16 @@ macro_rules! ssr_build {
                         tracing::warn!("ssr_temporal: ssr_result_temporal texture view failed");
                         return;
                     };
-                    let device = res.gpu.device();
-                    let (ssr_history, prev_depth) = state.ensure_size(device, vp_width, vp_height);
+                    let device = res.gpu;
+                    let Ok((ssr_history, prev_depth)) =
+                        state.ensure_size(device, vp_width, vp_height)
+                    else {
+                        return;
+                    };
                     let history_view =
-                        ssr_history.create_view(&wgpu::TextureViewDescriptor::default());
+                        ssr_history.create_view(&TextureViewDescriptor::default());
                     let prev_depth_view =
-                        prev_depth.create_view(&wgpu::TextureViewDescriptor::default());
+                        prev_depth.create_view(&TextureViewDescriptor::default());
                     let (proj, _inv_proj, _inv_view, view) = active_camera_view_projection(world);
                     let view_proj = proj * view;
                     let inv_view_proj = view_proj.inverse();
@@ -445,96 +484,113 @@ macro_rules! ssr_build {
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
-                    let uniform_buffer =
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    let Ok(uniform_buffer) =
+                        device.create_buffer_init(&BufferInitDescriptor {
                             label: Some("ssr_temporal_params_buf"),
                             contents: bytemuck::bytes_of(&params),
-                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                        });
-                    let bind_group_layout =
-                        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                            usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+                        })
+                    else {
+                        return;
+                    };
+                    let Ok(bind_group_layout) =
+                        device.create_bind_group_layout(&BindGroupLayoutDescriptor {
                             label: Some("ssr_temporal_bgl"),
                             entries: &[
                                 sampled_tex_entry(0),
                                 sampled_tex_entry(1),
                                 sampled_tex_entry(2),
                                 sampled_tex_entry(3),
-                                wgpu::BindGroupLayoutEntry {
+                                BindGroupLayoutEntry {
                                     binding: 4,
-                                    visibility: wgpu::ShaderStages::COMPUTE,
-                                    ty: wgpu::BindingType::StorageTexture {
-                                        access: wgpu::StorageTextureAccess::WriteOnly,
-                                        format: wgpu::TextureFormat::Rgba16Float,
-                                        view_dimension: wgpu::TextureViewDimension::D2,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::StorageTexture {
+                                        access: StorageTextureAccess::WriteOnly,
+                                        format: acacia_gpu::TextureFormat::Rgba16Float,
+                                        view_dimension: TextureViewDimension::D2,
                                     },
                                     count: None,
                                 },
-                                wgpu::BindGroupLayoutEntry {
+                                BindGroupLayoutEntry {
                                     binding: 5,
-                                    visibility: wgpu::ShaderStages::COMPUTE,
-                                    ty: wgpu::BindingType::Buffer {
-                                        ty: wgpu::BufferBindingType::Uniform,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::Buffer {
+                                        ty: BufferBindingType::Uniform,
                                         has_dynamic_offset: false,
                                         min_binding_size: None,
                                     },
                                     count: None,
                                 },
                             ],
-                        });
-                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        })
+                    else {
+                        return;
+                    };
+                    let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                         label: Some("ssr_temporal_bg"),
                         layout: &bind_group_layout,
                         entries: &[
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 0,
-                                resource: wgpu::BindingResource::TextureView(ssr_view),
+                                resource: BindingResource::TextureView(ssr_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 1,
-                                resource: wgpu::BindingResource::TextureView(depth_view),
+                                resource: BindingResource::TextureView(depth_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 2,
-                                resource: wgpu::BindingResource::TextureView(&history_view),
+                                resource: BindingResource::TextureView(&history_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 3,
-                                resource: wgpu::BindingResource::TextureView(&prev_depth_view),
+                                resource: BindingResource::TextureView(&prev_depth_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 4,
-                                resource: wgpu::BindingResource::TextureView(&out_view),
+                                resource: BindingResource::TextureView(&out_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 5,
                                 resource: uniform_buffer.as_entire_binding(),
                             },
                         ],
-                    });
-                    let pipeline_layout =
-                        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    }) else {
+                        return;
+                    };
+                    let Ok(pipeline_layout) =
+                        device.create_pipeline_layout(&PipelineLayoutDescriptor {
                             label: Some("ssr_temporal_layout"),
                             bind_group_layouts: &[Some(&bind_group_layout)],
                             immediate_size: 0,
-                        });
-                    let shader_source =
-                        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
-                    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                        })
+                    else {
+                        return;
+                    };
+                    let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
+                        return;
+                    };
+                    let Ok(shader_module) = device.create_shader_module(&ShaderModuleDescriptor {
                         label: Some("ssr_temporal_shader"),
-                        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                    });
-                    let pipeline =
-                        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        package: temporal_package,
+                    }) else {
+                        return;
+                    };
+                    let Ok(pipeline) =
+                        device.create_compute_pipeline(&ComputePipelineDescriptor {
                             label: Some("ssr_temporal_pipeline"),
                             layout: Some(&pipeline_layout),
                             module: &shader_module,
                             entry_point: Some("cs_main"),
-                            compilation_options: Default::default(),
+                            compilation_options: PipelineCompilationOptions::default(),
                             cache: None,
-                        });
+                        })
+                    else {
+                        return;
+                    };
                     let wg_x = vp_width.div_ceil(8);
                     let wg_y = vp_height.div_ceil(8);
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
                     pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -552,78 +608,32 @@ macro_rules! ssr_build {
                     // becomes the new `ssr_history`, and this frame's depth the
                     // new `prev_depth`. Both copies write only the persistent
                     // textures, never `ssr_result_temporal`/`hdr`.
-                    store_ssr_history(
+                    if store_ssr_history(
                         state,
                         device,
-                        ctx.wgpu_pass(),
+                        ctx.pass(),
                         &out_view,
                         Some(depth_view),
                         view_proj,
                         vp_width,
                         vp_height,
-                    );
+                        &temporal_shaders,
+                    )
+                    .is_err()
+                    {
+                        return;
+                    }
                 });
             });
         }
-        // Pass 4: SSR composite — alpha blend the resolved SSR result into HDR.
-        // Reads `ssr_result_temporal` when the temporal resolve ran, otherwise
-        // `ssr_result`. The composite selects the matching resolved input.
-        let composite_cell = Arc::clone(&self.pipelines);
-        graph.add_pass("ssr_composite", move |b| {
-            b.read(resolved_name);
-            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
-            b.set_execute(move |ctx, res| {
-                let Some(&ssr_id) = res.resource_names.get(resolved_name) else {
-                    tracing::warn!("ssr_composite: {resolved_name} resource not found");
-                    return;
-                };
-                let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
-                    tracing::warn!("ssr_composite: {resolved_name} texture handle missing");
-                    return;
-                };
-                let Ok(ssr_view) = res.textures.view(ssr_handle) else {
-                    tracing::warn!("ssr_composite: {resolved_name} texture view failed");
-                    return;
-                };
-                let device = res.gpu.device();
-                let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-                    label: Some("ssr_composite_sampler"),
-                    mag_filter: wgpu::FilterMode::Linear,
-                    min_filter: wgpu::FilterMode::Linear,
-                    ..Default::default()
-                });
-                // Reuse the cached bundle (built by the ssr pass, which runs
-                // first in graph order). The composite pipeline has no variable
-                // determinant, but it shares this feature's key.
-                let pipelines = composite_cell.get_or_build(
-                    PostPipelineKey::variant_only(res.gpu.supports_f16()),
-                    || SsrPipelines::build(device, res.gpu.supports_f16()),
-                );
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("ssr_composite_bg"),
-                    layout: &pipelines.composite_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(ssr_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&sampler),
-                        },
-                    ],
-                });
-                let pass = ctx.wgpu_pass();
-                pass.set_pipeline(&pipelines.composite_pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-                tracing::trace!(
-                    "ssr_composite: drew fullscreen triangle ({}x{})",
-                    vp_width,
-                    vp_height,
-                );
-            });
-        });
+        add_ssr_composite_pass(
+            graph,
+            resolved_name,
+            vp_width,
+            vp_height,
+            Arc::clone(&self.pipelines),
+            Arc::clone(&shader_packages),
+        );
     }
     };
 }

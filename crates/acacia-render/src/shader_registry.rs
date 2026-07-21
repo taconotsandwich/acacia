@@ -1,8 +1,8 @@
 //! Static shader variant registry for acacia-render.
 //!
-//! Declares every WGSL module this crate feeds to `wgpu` together with the
-//! define sets its call sites can request, so the whole variant space is
-//! statically enumerable for AOT composition and validation via
+//! Declares every authored WGSL module together with the define sets its
+//! runtime package lookups can request, so the whole variant space is
+//! statically enumerable for AOT composition, validation, and backend compilation via
 //! [`acacia_shader::validate_variant_set`].
 //!
 //! Feed sites covered:
@@ -21,9 +21,9 @@
 //! (pass/resource) compilation. acacia-render has no runtime-provided shader
 //! sources; every module it compiles is embedded below.
 //!
-//! Sources are the minified `OUT_DIR` copies — byte-identical to what the
-//! feed sites hand to `wgpu` — and canonical paths follow the workspace
-//! `shaders/` layout used by the shader preprocessor.
+//! Sources are the minified `OUT_DIR` copies used by the AOT compiler, and
+//! canonical paths follow the workspace `shaders/` layout used by the shader
+//! preprocessor.
 
 use acacia_shader::ShaderVariantSet;
 

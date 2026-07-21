@@ -1,20 +1,47 @@
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
+use acacia_gpu::api::{
+    VertexAttribute, VertexBufferLayout, VertexFormat as GpuVertexFormat, VertexStepMode,
+};
+
 use crate::Mesh;
 
 pub const SURFACE_VERTEX_STRIDE: u64 = std::mem::size_of::<SurfaceVertex>() as u64;
 
-const SURFACE_VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
-    0 => Float32x3,
-    1 => Float32x3,
-    2 => Float32x2,
-    3 => Float32x4,
-    4 => Float32x4
+const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 5] = [
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x3,
+        offset: 0,
+        shader_location: 0,
+    },
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x3,
+        offset: 12,
+        shader_location: 1,
+    },
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x2,
+        offset: 24,
+        shader_location: 2,
+    },
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x4,
+        offset: 32,
+        shader_location: 3,
+    },
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x4,
+        offset: 48,
+        shader_location: 4,
+    },
 ];
 
-const SURFACE_POSITION_ATTRIBUTE: [wgpu::VertexAttribute; 1] =
-    wgpu::vertex_attr_array![0 => Float32x3];
+const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
+    format: GpuVertexFormat::Float32x3,
+    offset: 0,
+    shader_location: 0,
+}];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VertexFormat {
@@ -38,18 +65,18 @@ impl SurfaceVertex {
         bytemuck::cast_slice(vertices).to_vec()
     }
 
-    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
-        wgpu::VertexBufferLayout {
+    pub fn layout() -> VertexBufferLayout<'static> {
+        VertexBufferLayout {
             array_stride: SURFACE_VERTEX_STRIDE,
-            step_mode: wgpu::VertexStepMode::Vertex,
+            step_mode: VertexStepMode::Vertex,
             attributes: &SURFACE_VERTEX_ATTRIBUTES,
         }
     }
 
-    pub fn position_only_layout() -> wgpu::VertexBufferLayout<'static> {
-        wgpu::VertexBufferLayout {
+    pub fn position_only_layout() -> VertexBufferLayout<'static> {
+        VertexBufferLayout {
             array_stride: SURFACE_VERTEX_STRIDE,
-            step_mode: wgpu::VertexStepMode::Vertex,
+            step_mode: VertexStepMode::Vertex,
             attributes: &SURFACE_POSITION_ATTRIBUTE,
         }
     }

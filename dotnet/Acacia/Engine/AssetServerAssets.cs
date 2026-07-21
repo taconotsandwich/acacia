@@ -245,32 +245,6 @@ public sealed class TextureAsset : Asset
         "TextureAsset is not loaded.");
 }
 
-/// <summary>Compiled shader metadata loaded through the AssetServer.</summary>
-[AssetCatalogType("Shader")]
-public sealed class ShaderAsset : Asset
-{
-    private readonly AssetServerAssetState _state;
-
-    internal ShaderAsset(AssetId id, ulong handle)
-    {
-        Id = id;
-        _state = new AssetServerAssetState(handle);
-    }
-
-    internal ulong Handle => _state.Handle;
-
-    /// <summary>Shader display name.</summary>
-    public string Name => AssetServerAssetInterop.ReadUtf8(
-        Handle,
-        NativeMethods.acacia_shader_asset_name,
-        "ShaderAsset is not loaded.");
-
-    /// <summary>Number of shader entry points.</summary>
-    public int EntryPointCount => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_shader_asset_entry_point_count(Handle),
-        "ShaderAsset is not loaded.");
-}
-
 /// <summary>Material metadata loaded through the AssetServer.</summary>
 [AssetCatalogType("Material")]
 public sealed class MaterialAsset : Asset

@@ -4,6 +4,7 @@ use crate::device::GpuDevice;
 use crate::handle::Handle;
 use crate::slot_map::SlotMap;
 use crate::texture_store::{TextureDescriptor, TextureStore};
+use crate::{Extent3d, TexelCopyBufferLayout, TextureDimension, TextureFormat, TextureUsages};
 
 /// Pixel format for runtime textures.
 #[repr(u8)]
@@ -286,18 +287,18 @@ impl Tex2DRegistry {
                     gpu,
                     &TextureDescriptor {
                         label: "runtime_texture",
-                        size: wgpu::Extent3d {
+                        size: Extent3d {
                             width: tex.width,
                             height: tex.height,
                             depth_or_array_layers: 1,
                         },
                         format: runtime_texture_format(tex.format),
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING
-                            | wgpu::TextureUsages::COPY_DST
-                            | wgpu::TextureUsages::COPY_SRC,
+                        usage: TextureUsages::TEXTURE_BINDING
+                            | TextureUsages::COPY_DST
+                            | TextureUsages::COPY_SRC,
                         mip_level_count: 1,
                         sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
+                        dimension: TextureDimension::D2,
                     },
                 );
                 tex.gpu_texture = Some(handle);
@@ -312,24 +313,18 @@ impl Tex2DRegistry {
                     gpu,
                     gpu_texture,
                     &tex.cpu_buffer,
-                    wgpu::TexelCopyBufferLayout {
+                    TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(tex.width * tex.format.bytes_per_pixel() as u32),
                         rows_per_image: Some(tex.height),
                     },
-                    wgpu::Extent3d {
+                    Extent3d {
                         width: tex.width,
                         height: tex.height,
                         depth_or_array_layers: 1,
                     },
                 )
                 .ok()?;
-            let encoder = gpu
-                .device()
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("runtime_texture_upload_flush"),
-                });
-            gpu.submit(encoder.finish());
             tex.gpu_dirty = false;
         }
 
@@ -343,15 +338,15 @@ impl Default for Tex2DRegistry {
     }
 }
 
-fn runtime_texture_format(format: RuntimeTextureFormat) -> wgpu::TextureFormat {
+fn runtime_texture_format(format: RuntimeTextureFormat) -> TextureFormat {
     match format {
-        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGB8 => wgpu::TextureFormat::Rgba8Unorm,
-        RuntimeTextureFormat::RGBA8Srgb => wgpu::TextureFormat::Rgba8UnormSrgb,
-        RuntimeTextureFormat::RG8 => wgpu::TextureFormat::Rg8Unorm,
-        RuntimeTextureFormat::R8 => wgpu::TextureFormat::R8Unorm,
-        RuntimeTextureFormat::RGBA16F => wgpu::TextureFormat::Rgba16Float,
-        RuntimeTextureFormat::RG16F => wgpu::TextureFormat::Rg16Float,
-        RuntimeTextureFormat::R32F => wgpu::TextureFormat::R32Float,
+        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGB8 => TextureFormat::Rgba8Unorm,
+        RuntimeTextureFormat::RGBA8Srgb => TextureFormat::Rgba8UnormSrgb,
+        RuntimeTextureFormat::RG8 => TextureFormat::Rg8Unorm,
+        RuntimeTextureFormat::R8 => TextureFormat::R8Unorm,
+        RuntimeTextureFormat::RGBA16F => TextureFormat::Rgba16Float,
+        RuntimeTextureFormat::RG16F => TextureFormat::Rg16Float,
+        RuntimeTextureFormat::R32F => TextureFormat::R32Float,
     }
 }
 

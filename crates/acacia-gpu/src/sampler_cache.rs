@@ -3,13 +3,14 @@ use std::hash::{Hash, Hasher};
 
 use acacia_ecs::Resource;
 
+use crate::api::{Sampler, SamplerDescriptor};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::handle::SamplerHandle;
 use crate::slot_map::SlotMap;
 
 pub struct SamplerCache {
-    slots: SlotMap<wgpu::Sampler>,
+    slots: SlotMap<Sampler>,
     cache: HashMap<u64, SamplerHandle>,
 }
 
@@ -26,7 +27,7 @@ impl SamplerCache {
     pub fn get_or_create(
         &mut self,
         gpu: &GpuDevice,
-        desc: &wgpu::SamplerDescriptor,
+        desc: &SamplerDescriptor<'_>,
     ) -> SamplerHandle {
         let hash = hash_sampler_desc(desc);
         if let Some(&handle) = self.cache.get(&hash) {
@@ -34,13 +35,15 @@ impl SamplerCache {
                 return handle;
             }
         }
-        let sampler = gpu.device().create_sampler(desc);
+        let sampler = gpu
+            .create_sampler(desc)
+            .expect("validated Acacia sampler descriptor");
         let handle = self.slots.insert(sampler);
         self.cache.insert(hash, handle);
         handle
     }
 
-    pub fn get(&self, handle: SamplerHandle) -> Result<&wgpu::Sampler, GpuError> {
+    pub fn get(&self, handle: SamplerHandle) -> Result<&Sampler, GpuError> {
         self.slots.get(handle)
     }
 }
@@ -51,7 +54,7 @@ impl Default for SamplerCache {
     }
 }
 
-fn hash_sampler_desc(desc: &wgpu::SamplerDescriptor) -> u64 {
+fn hash_sampler_desc(desc: &SamplerDescriptor<'_>) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     desc.address_mode_u.hash(&mut hasher);
     desc.address_mode_v.hash(&mut hasher);
@@ -70,16 +73,17 @@ fn hash_sampler_desc(desc: &wgpu::SamplerDescriptor) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::FilterMode;
     use crate::test_helpers::try_init_gpu;
 
     #[test]
     fn sampler_dedup() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut cache = SamplerCache::new();
-        let desc = wgpu::SamplerDescriptor {
+        let desc = SamplerDescriptor {
             label: Some("linear"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
             ..Default::default()
         };
         let h1 = cache.get_or_create(gpu, &desc);
@@ -91,16 +95,16 @@ mod tests {
     fn different_desc_different_handle() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut cache = SamplerCache::new();
-        let linear = wgpu::SamplerDescriptor {
+        let linear = SamplerDescriptor {
             label: Some("linear"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
             ..Default::default()
         };
-        let nearest = wgpu::SamplerDescriptor {
+        let nearest = SamplerDescriptor {
             label: Some("nearest"),
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
+            mag_filter: FilterMode::Nearest,
+            min_filter: FilterMode::Nearest,
             ..Default::default()
         };
         let h1 = cache.get_or_create(gpu, &linear);

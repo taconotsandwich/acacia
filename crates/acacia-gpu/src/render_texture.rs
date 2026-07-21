@@ -1,5 +1,6 @@
 use acacia_ecs::Resource;
 
+use crate::api::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use crate::device::GpuDevice;
 use crate::handle::Handle;
 use crate::slot_map::SlotMap;
@@ -21,7 +22,7 @@ pub struct RenderTextureTarget {
     pub color_texture: crate::TextureHandle,
     pub width: u32,
     pub height: u32,
-    pub format: wgpu::TextureFormat,
+    pub format: TextureFormat,
     pub sample_count: u32,
 }
 
@@ -47,11 +48,11 @@ impl RenderTextureFormat {
         }
     }
 
-    pub fn color_format(self) -> wgpu::TextureFormat {
+    pub fn color_format(self) -> TextureFormat {
         match self {
-            Self::Default => wgpu::TextureFormat::Rgba8UnormSrgb,
-            Self::RGBA16Float => wgpu::TextureFormat::Rgba16Float,
-            Self::R32Float => wgpu::TextureFormat::R32Float,
+            Self::Default => TextureFormat::Rgba8UnormSrgb,
+            Self::RGBA16Float => TextureFormat::Rgba16Float,
+            Self::R32Float => TextureFormat::R32Float,
         }
     }
 }
@@ -155,19 +156,19 @@ impl RenderTextureRegistry {
                     gpu,
                     &TextureDescriptor {
                         label: "render_texture_color",
-                        size: wgpu::Extent3d {
+                        size: Extent3d {
                             width: rt.width,
                             height: rt.height,
                             depth_or_array_layers: 1,
                         },
                         format: rt.format.color_format(),
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                            | wgpu::TextureUsages::TEXTURE_BINDING
-                            | wgpu::TextureUsages::COPY_SRC
-                            | wgpu::TextureUsages::COPY_DST,
+                        usage: TextureUsages::RENDER_ATTACHMENT
+                            | TextureUsages::TEXTURE_BINDING
+                            | TextureUsages::COPY_SRC
+                            | TextureUsages::COPY_DST,
                         mip_level_count: 1,
                         sample_count: rt.sample_count,
-                        dimension: wgpu::TextureDimension::D2,
+                        dimension: TextureDimension::D2,
                     },
                 );
                 rt.color_texture = Some(color_texture);
@@ -267,7 +268,7 @@ mod tests {
         let target = reg.ensure_gpu_target(h, gpu, &mut textures).unwrap();
         assert_eq!(target.width, 64);
         assert_eq!(target.height, 32);
-        assert_eq!(target.format, wgpu::TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(target.format, TextureFormat::Rgba8UnormSrgb);
         assert_eq!(target.sample_count, 1);
         assert_eq!(textures.sample_count(target.color_texture).unwrap(), 1);
         assert!(textures.view(target.color_texture).is_ok());
@@ -279,11 +280,11 @@ mod tests {
     fn render_texture_formats_map_to_color_attachment_formats() {
         assert_eq!(
             RenderTextureFormat::Default.color_format(),
-            wgpu::TextureFormat::Rgba8UnormSrgb
+            TextureFormat::Rgba8UnormSrgb
         );
         assert_eq!(
             RenderTextureFormat::RGBA16Float.color_format(),
-            wgpu::TextureFormat::Rgba16Float
+            TextureFormat::Rgba16Float
         );
     }
 }

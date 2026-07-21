@@ -6,9 +6,14 @@ use acacia_engine_packages::{resolve_engine_packages, EnginePackageError, Resolv
 use serde::Deserialize;
 
 mod build_config;
+mod graphics_config;
 pub use build_config::{
     BuildFeaturesSection, BuildReleaseSection, Lto, OptLevel, PackCompression, PanicStrategy,
     StripMode, TracingLevel,
+};
+pub use graphics_config::{
+    GraphicsBackend, GraphicsBackendTargets, GraphicsDevicePreference, GraphicsSection,
+    GraphicsSoftwareAdapterPolicy,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -49,6 +54,9 @@ pub struct ProjectManifest {
 
     #[serde(default)]
     pub build: BuildSection,
+
+    #[serde(default)]
+    pub graphics: GraphicsSection,
 
     #[serde(default)]
     pub scripting: ScriptingSection,

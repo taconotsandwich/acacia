@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_gpu::{
+    api::{Buffer, ComputePass, Extent3d, RenderPass, TexelCopyBufferLayout, TexelCopyTextureInfo},
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
 };
 
@@ -20,34 +21,60 @@ pub struct RenderResources<'a> {
     pub resource_names: &'a HashMap<String, VirtualResourceId>,
 }
 
-/// Wrapper around `wgpu::RenderPass` passed to render pass execute callbacks.
 pub struct RenderPassContext<'a> {
-    pass: wgpu::RenderPass<'a>,
+    pass: RenderPass<'a>,
 }
 
 impl<'a> RenderPassContext<'a> {
-    pub(crate) fn new(pass: wgpu::RenderPass<'a>) -> Self {
+    pub(crate) fn new(pass: RenderPass<'a>) -> Self {
         Self { pass }
     }
 
-    /// Access the underlying wgpu render pass for issuing draw commands.
-    pub fn wgpu_pass(&mut self) -> &mut wgpu::RenderPass<'a> {
+    pub fn pass(&mut self) -> &mut RenderPass<'a> {
         &mut self.pass
+    }
+
+    pub fn write_buffer(&mut self, buffer: &Buffer, offset: u64, data: &[u8]) {
+        self.pass.write_buffer_before(buffer, offset, data);
+    }
+
+    pub fn write_texture(
+        &mut self,
+        destination: TexelCopyTextureInfo<'_>,
+        data: &[u8],
+        layout: TexelCopyBufferLayout,
+        size: Extent3d,
+    ) {
+        self.pass
+            .write_texture_before(destination, data, layout, size);
     }
 }
 
-/// Wrapper around `wgpu::ComputePass` passed to compute pass execute callbacks.
 pub struct ComputePassContext<'a> {
-    pass: wgpu::ComputePass<'a>,
+    pass: ComputePass<'a>,
 }
 
 impl<'a> ComputePassContext<'a> {
-    pub(crate) fn new(pass: wgpu::ComputePass<'a>) -> Self {
+    pub(crate) fn new(pass: ComputePass<'a>) -> Self {
         Self { pass }
     }
 
-    /// Access the underlying wgpu compute pass for issuing dispatch commands.
-    pub fn wgpu_pass(&mut self) -> &mut wgpu::ComputePass<'a> {
+    pub fn pass(&mut self) -> &mut ComputePass<'a> {
         &mut self.pass
+    }
+
+    pub fn write_buffer(&mut self, buffer: &Buffer, offset: u64, data: &[u8]) {
+        self.pass.write_buffer_before(buffer, offset, data);
+    }
+
+    pub fn write_texture(
+        &mut self,
+        destination: TexelCopyTextureInfo<'_>,
+        data: &[u8],
+        layout: TexelCopyBufferLayout,
+        size: Extent3d,
+    ) {
+        self.pass
+            .write_texture_before(destination, data, layout, size);
     }
 }

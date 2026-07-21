@@ -64,13 +64,7 @@ impl RenderFeature for ImmediateDepthFeature {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
                     return;
                 };
-                gpu_draw.draw(
-                    context.wgpu_pass(),
-                    resources.gpu,
-                    key,
-                    view_projection,
-                    &batch,
-                );
+                gpu_draw.draw(context.pass(), resources.gpu, key, view_projection, &batch);
             });
         });
     }
@@ -137,7 +131,7 @@ impl RenderFeature for ImmediateOverlayFeature {
                     depth_format: None,
                     sample_count: 1,
                 };
-                let pass = context.wgpu_pass();
+                let pass = context.pass();
                 pass.set_viewport(
                     viewport.0 as f32,
                     viewport.1 as f32,

@@ -17,6 +17,7 @@ physics-2d = ["dep:acacia-physics2d"]
 # particle packages does not drag in acacia-physics3d. Mirrors the physics-2d
 # gate above.
 physics-3d = ["dep:acacia-physics3d"]
+shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -30,12 +31,11 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }
-wgpu = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
 
@@ -49,5 +49,3 @@ uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
 # same major as the workspace `wgpu = "=29.0.4"`, which re-exports this exact naga.
 naga = { version = "=29.0.4", features = ["wgsl-in"] }
-# PNG artifact output for the GPU render-to-texture test (human inspection).
-image = { workspace = true }

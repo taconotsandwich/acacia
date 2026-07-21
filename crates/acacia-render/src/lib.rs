@@ -36,6 +36,7 @@ pub mod plugin;
 pub mod resource;
 pub mod screen;
 pub mod settings;
+#[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
 pub mod skinned_mesh;
@@ -68,10 +69,7 @@ pub use feature::{PipelineSlot, RenderFeature};
 pub use frame_target::{
     FrameTarget, FrameTargetDescriptor, FrameTargetKind, FRAME_TARGET_GRAPH_OUTPUT,
 };
-pub use gpu_cull::{
-    two_phase_cull_phase1_source, two_phase_cull_phase2_source, GpuCullFeature, MultiBatchArgs,
-    MultiBatchCull, TwoPhaseCull,
-};
+pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{
     invalidate_mesh_gpu_cache_system, GpuMesh, MeshGpuStore, MeshVertexOverrideStore,
 };
@@ -89,7 +87,7 @@ pub use immediate::{
 pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,
     IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature,
-    WgpuPassDispatcher, INDIRECT_ARGS_STRIDE,
+    RenderPassDispatcher, INDIRECT_ARGS_STRIDE,
 };
 pub use instance_buffer::{extract_instance_buffer_system, InstanceBuffer, InstanceData};
 pub use light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};

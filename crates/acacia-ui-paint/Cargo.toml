@@ -8,11 +8,12 @@ edition = "2021"
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
 acacia-image = { path = "../acacia-image", default-features = false }
@@ -21,7 +22,6 @@ acacia-shader = { path = "../acacia-shader" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
-wgpu = { workspace = true }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 thiserror = { workspace = true }
@@ -31,3 +31,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-render2d = { path = "../acacia-render2d" }
+
+[[test]]
+name = "shader_registry"
+required-features = ["shader-authoring"]

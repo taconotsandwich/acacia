@@ -172,17 +172,17 @@ impl AcaciaApp {
     /// frame capture reads the primary window's presented texture back to the
     /// CPU, which requires `COPY_SRC`; every other surface stays present-only.
     #[cfg(not(target_arch = "wasm32"))]
-    fn surface_extra_usage(&self, id: AcaciaWindowId) -> wgpu::TextureUsages {
+    fn surface_extra_usage(&self, id: AcaciaWindowId) -> TextureUsages {
         if id == PRIMARY_WINDOW_ID && self.capture.is_some() {
-            wgpu::TextureUsages::COPY_SRC
+            TextureUsages::COPY_SRC
         } else {
-            wgpu::TextureUsages::empty()
+            TextureUsages::empty()
         }
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn surface_extra_usage(&self, _id: AcaciaWindowId) -> wgpu::TextureUsages {
-        wgpu::TextureUsages::empty()
+    fn surface_extra_usage(&self, _id: AcaciaWindowId) -> TextureUsages {
+        TextureUsages::empty()
     }
 
     /// Rebuild the render surface for an existing window if it isn't already

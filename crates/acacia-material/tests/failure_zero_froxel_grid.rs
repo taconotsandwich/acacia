@@ -46,7 +46,7 @@ fn zero_grid_volumetric_feature_builds_without_panic() {
     // Light buffer prerequisite -- the volumetric feature short-circuits
     // entirely if light_buffer is missing.
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
 
     let before = graph.pass_count();
@@ -71,7 +71,7 @@ fn zero_grid_volumetric_passes_compile_when_consumed() {
     let world = World::new();
 
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
 
     VolumetricFeature::with_config(VolumetricConfig {
@@ -84,7 +84,7 @@ fn zero_grid_volumetric_passes_compile_when_consumed() {
     // we can confirm compilation works even with a zero grid configuration.
     graph.add_pass("composite", |b| {
         b.read("volumetric_result");
-        b.write_color("final_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("final_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -122,7 +122,7 @@ fn zero_grid_volumetric_compile_does_not_dispatch_at_build_time() {
     let world = World::new();
 
     graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", wgpu::BufferUsages::STORAGE, 65_536);
+        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
 
     VolumetricFeature::with_config(VolumetricConfig {

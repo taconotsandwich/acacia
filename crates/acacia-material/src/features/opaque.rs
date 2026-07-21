@@ -1,5 +1,9 @@
 use super::*;
 
+mod resources;
+
+use resources::forward_plus_bind_group;
+
 /// Forward unlit pass for opaque geometry.
 pub struct OpaqueUnlitFeature;
 
@@ -111,39 +115,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
-                    let params_id = *res.resource_names.get("forward_plus_params")?;
-                    let clusters_id = *res.resource_names.get("forward_plus_clusters")?;
-                    let indices_id = *res.resource_names.get("forward_plus_light_indices")?;
-                    let params_handle = res.allocations.buffer_handle(params_id)?;
-                    let clusters_handle = res.allocations.buffer_handle(clusters_id)?;
-                    let indices_handle = res.allocations.buffer_handle(indices_id)?;
-                    let params_buffer = res.buffers.get(params_handle).ok()?;
-                    let clusters_buffer = res.buffers.get(clusters_handle).ok()?;
-                    let indices_buffer = res.buffers.get(indices_handle).ok()?;
-                    Some(
-                        res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
-                                label: Some("forward_plus_lighting"),
-                                layout: &pipeline.forward_plus_bg_layout,
-                                entries: &[
-                                    wgpu::BindGroupEntry {
-                                        binding: 0,
-                                        resource: params_buffer.as_entire_binding(),
-                                    },
-                                    wgpu::BindGroupEntry {
-                                        binding: 1,
-                                        resource: clusters_buffer.as_entire_binding(),
-                                    },
-                                    wgpu::BindGroupEntry {
-                                        binding: 2,
-                                        resource: indices_buffer.as_entire_binding(),
-                                    },
-                                ],
-                            }),
-                    )
-                });
+                let forward_plus_bg =
+                    lit_pipeline.and_then(|pipeline| forward_plus_bind_group(res, pipeline));
 
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("unlit_forward: camera bind group lookup failed");
@@ -235,29 +208,28 @@ impl RenderFeature for OpaqueUnlitFeature {
                         if let (Some(mat_bg), Some(vb), Some(ib)) = (material_ok, vb, ib) {
                             // Only homogeneous culling needs its index count patched.
                             if let (None, Some(index_count)) = (&batches, homogeneous_index_count) {
-                                res.gpu.queue().write_buffer(
-                                    indirect_buffer,
-                                    0,
-                                    &index_count.to_le_bytes(),
-                                );
+                                ctx.write_buffer(indirect_buffer, 0, &index_count.to_le_bytes());
                             }
-                            let group4 =
+                            let Ok(group4) =
                                 res.gpu
-                                    .device()
-                                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                                    .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                         label: Some("unlit_gpu_driven_instances"),
                                         layout: &pipeline_res.gpu_driven_instance_bgl,
                                         entries: &[
-                                            wgpu::BindGroupEntry {
+                                            acacia_gpu::api::BindGroupEntry {
                                                 binding: 0,
                                                 resource: instance_data.as_entire_binding(),
                                             },
-                                            wgpu::BindGroupEntry {
+                                            acacia_gpu::api::BindGroupEntry {
                                                 binding: 1,
                                                 resource: visible_instances.as_entire_binding(),
                                             },
                                         ],
-                                    });
+                                    })
+                            else {
+                                tracing::warn!("unlit_forward: GPU-driven bind group failed");
+                                return;
+                            };
                             // Bindless multi-material path (#15): active only
                             // when `BindlessDraw { enabled: true }` AND a
                             // `BindlessTextures` registry (with a built group-5
@@ -280,7 +252,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 })
                                 .flatten();
                             let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
-                            let pass = ctx.wgpu_pass();
+                            let pass = ctx.pass();
                             match bindless {
                                 Some((bindless_pipeline, _)) => {
                                     pass.set_pipeline(bindless_pipeline)
@@ -303,7 +275,10 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 pass.set_bind_group(5, bindless_bg, &[]);
                             }
                             pass.set_vertex_buffer(0, vb.slice(..));
-                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                            pass.set_index_buffer(
+                                ib.slice(..),
+                                acacia_gpu::api::IndexFormat::Uint32,
+                            );
                             match &batches {
                                 Some(mb) => {
                                     // ONE multi_draw_indexed_indirect over the K
@@ -313,7 +288,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                                     // to K draw_indexed_indirect calls otherwise --
                                     // both reference the same per-batch args range.
                                     let mut dispatcher =
-                                        WgpuPassDispatcher::new(pass, indirect_buffer);
+                                        RenderPassDispatcher::new(pass, indirect_buffer);
                                     dispatch_indirect_draws(
                                         &mut dispatcher,
                                         supports_multi_draw,
@@ -340,9 +315,9 @@ impl RenderFeature for OpaqueUnlitFeature {
                 // Either way it re-sets its own pipeline (`current_pipeline` starts
                 // `None`) and re-binds groups 0/1/4 here plus per-command 2/3, so
                 // any bind state left by the GPU-driven draw is fully overwritten.
-                let mut current_pipeline: Option<&wgpu::RenderPipeline> = None;
+                let mut current_pipeline: Option<&acacia_gpu::api::RenderPipeline> = None;
                 {
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
                     pass.set_bind_group(4, instance_bg, &[]);
@@ -353,7 +328,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                         }
                         let target_pipeline =
                             pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided);
-                        let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                        let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                         let need_switch = current_pipeline
                             .map(|p| !std::ptr::eq(p, target_ptr))
                             .unwrap_or(true);
@@ -386,12 +361,12 @@ impl RenderFeature for OpaqueUnlitFeature {
                         let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                             continue;
                         };
-                        pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
                         if let (Some(indirect_buffer), Some(offset)) =
                             (indirect_args, cmd.indirect_args_offset)
                         {
-                            let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                            let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
                             dispatch_indirect_draws(
                                 &mut dispatcher,
                                 res.gpu.supports_multi_draw_indirect(),
@@ -455,22 +430,27 @@ impl RenderFeature for OpaqueUnlitFeature {
                                     res.buffers.get(mb.vertex_buffer).ok(),
                                     res.buffers.get(mb.index_buffer).ok(),
                                 ) {
-                                    let group4 = res.gpu.device().create_bind_group(
-                                        &wgpu::BindGroupDescriptor {
+                                    let Ok(group4) = res.gpu.create_bind_group(
+                                        &acacia_gpu::api::BindGroupDescriptor {
                                             label: Some("lit_gpu_driven_instances"),
                                             layout: &lit_pipeline.gpu_driven_instance_bgl,
                                             entries: &[
-                                                wgpu::BindGroupEntry {
+                                                acacia_gpu::api::BindGroupEntry {
                                                     binding: 0,
                                                     resource: instance_data.as_entire_binding(),
                                                 },
-                                                wgpu::BindGroupEntry {
+                                                acacia_gpu::api::BindGroupEntry {
                                                     binding: 1,
                                                     resource: visible_instances.as_entire_binding(),
                                                 },
                                             ],
                                         },
-                                    );
+                                    ) else {
+                                        tracing::warn!(
+                                            "unlit_forward: lit GPU-driven bind group failed"
+                                        );
+                                        return;
+                                    };
                                     let supports_multi_draw =
                                         res.gpu.supports_multi_draw_indirect();
                                     pass.set_pipeline(bindless_pipeline);
@@ -485,9 +465,12 @@ impl RenderFeature for OpaqueUnlitFeature {
                                     pass.set_bind_group(5, &lit_pipeline.empty_bg, &[]);
                                     pass.set_bind_group(6, bindless_bg, &[]);
                                     pass.set_vertex_buffer(0, vb.slice(..));
-                                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                                    pass.set_index_buffer(
+                                        ib.slice(..),
+                                        acacia_gpu::api::IndexFormat::Uint32,
+                                    );
                                     let mut dispatcher =
-                                        WgpuPassDispatcher::new(pass, indirect_buffer);
+                                        RenderPassDispatcher::new(pass, indirect_buffer);
                                     dispatch_indirect_draws(
                                         &mut dispatcher,
                                         supports_multi_draw,
@@ -515,7 +498,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 use_forward_plus,
                                 cmd.crossfade,
                             );
-                            let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                            let target_ptr =
+                                target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline
                                 .map(|p| !std::ptr::eq(p, target_ptr))
                                 .unwrap_or(true);
@@ -549,12 +533,16 @@ impl RenderFeature for OpaqueUnlitFeature {
                             let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                                 continue;
                             };
-                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                            pass.set_index_buffer(
+                                ib.slice(..),
+                                acacia_gpu::api::IndexFormat::Uint32,
+                            );
 
                             if let (Some(indirect_buffer), Some(offset)) =
                                 (indirect_args, cmd.indirect_args_offset)
                             {
-                                let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                                let mut dispatcher =
+                                    RenderPassDispatcher::new(pass, indirect_buffer);
                                 dispatch_indirect_draws(
                                     &mut dispatcher,
                                     res.gpu.supports_multi_draw_indirect(),
@@ -578,7 +566,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                             }
                             let target_pipeline = stylized_pipeline
                                 .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade);
-                            let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
+                            let target_ptr =
+                                target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline
                                 .map(|p| !std::ptr::eq(p, target_ptr))
                                 .unwrap_or(true);
@@ -612,12 +601,16 @@ impl RenderFeature for OpaqueUnlitFeature {
                             let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                                 continue;
                             };
-                            pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                            pass.set_index_buffer(
+                                ib.slice(..),
+                                acacia_gpu::api::IndexFormat::Uint32,
+                            );
 
                             if let (Some(indirect_buffer), Some(offset)) =
                                 (indirect_args, cmd.indirect_args_offset)
                             {
-                                let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                                let mut dispatcher =
+                                    RenderPassDispatcher::new(pass, indirect_buffer);
                                 dispatch_indirect_draws(
                                     &mut dispatcher,
                                     res.gpu.supports_multi_draw_indirect(),

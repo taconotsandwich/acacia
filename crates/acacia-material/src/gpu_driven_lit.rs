@@ -183,7 +183,7 @@ pub fn build_lit_batches(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     textures: &TextureStore,
-    fallback_view: &wgpu::TextureView,
+    fallback_view: &acacia_gpu::api::TextureView,
 ) -> Option<LitBatches> {
     let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view)?;
     Some(LitBatches {

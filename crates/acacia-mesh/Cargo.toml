@@ -7,9 +7,9 @@ edition = "2021"
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-app = { path = "../acacia-app" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 bytemuck.workspace = true
 serde.workspace = true
-wgpu.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 meshopt.workspace = true

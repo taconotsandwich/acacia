@@ -11,7 +11,8 @@ use std::sync::OnceLock;
 
 use acacia_gpu::{
     read_texture_rgba8, Extent3d, GpuDevice, GpuError, RuntimeTextureFormat, Tex2DRegistry,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
+    TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat, TextureStore,
+    TextureUsages,
 };
 
 // Mirrors the gpu_phase_gate teardown: a single shared device destroyed via an
@@ -27,7 +28,7 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
             }
             extern "C" fn destroy_gpu() {
                 if let Some(Some(dev)) = GPU.get() {
-                    dev.poll_and_destroy();
+                    let _ = dev.poll_and_destroy();
                 }
                 unsafe { _exit(0) }
             }
@@ -36,7 +37,7 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
             }
             Some(device)
         }
-        Err(GpuError::NoAdapter) => {
+        Err(GpuError::NoAdapter(_)) => {
             eprintln!("skipping GPU test: no adapter available");
             None
         }
@@ -85,28 +86,25 @@ fn read_texture_rgba8_strips_row_padding() {
         },
     );
 
-    let texture = textures.texture(handle).unwrap();
-    gpu.queue().write_texture(
-        // NB: `texture` borrows `textures`; that's fine, we only read it here.
-        wgpu::TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &pattern,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(WIDTH * 4),
-            rows_per_image: Some(HEIGHT),
-        },
-        Extent3d {
-            width: WIDTH,
-            height: HEIGHT,
-            depth_or_array_layers: 1,
-        },
-    );
+    textures
+        .write(
+            gpu,
+            handle,
+            &pattern,
+            TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(WIDTH * 4),
+                rows_per_image: Some(HEIGHT),
+            },
+            Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("write readback pattern");
 
+    let texture = textures.texture(handle).unwrap();
     let result = read_texture_rgba8(gpu, texture, WIDTH, HEIGHT);
 
     assert_eq!(

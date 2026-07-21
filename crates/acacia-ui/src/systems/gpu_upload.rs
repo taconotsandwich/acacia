@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_image::Image;
@@ -27,8 +28,7 @@ impl Resource for UiGpuUploadScratch {}
 
 struct UiImageUploadInput<'a> {
     asset_server: Option<&'a AssetServer>,
-    device: &'a wgpu::Device,
-    queue: &'a wgpu::Queue,
+    gpu: &'a acacia_gpu::GpuDevice,
     pipeline_res: &'a UiPipelineRes,
     image_keys: &'a [String],
     image_resolvers: Option<&'a UiImageResolvers>,
@@ -41,7 +41,7 @@ struct UiImageUploadInput<'a> {
 fn ui_pipeline_target_format(
     world: &World,
     settings: &acacia_render::RenderTargetSettings,
-) -> Option<wgpu::TextureFormat> {
+) -> Option<acacia_gpu::api::TextureFormat> {
     let Some(pipeline) = world.get_resource::<acacia_render::RenderPipeline>() else {
         return Some(settings.ldr_format);
     };
@@ -88,8 +88,19 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 
     if needs_pipeline {
         if let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() {
-            let pipeline_res = UiPipelineRes::new(gpu, target_format, depth_format);
-            world.insert_resource(pipeline_res);
+            let Some(shaders) = world
+                .get_resource::<acacia_shader::ShaderVariantCache>()
+                .map(|cache| Arc::clone(cache.library()))
+            else {
+                return;
+            };
+            match UiPipelineRes::new(gpu, &shaders, target_format, depth_format) {
+                Ok(pipeline_res) => world.insert_resource(pipeline_res),
+                Err(error) => {
+                    tracing::error!(%error, "failed to initialize UI pipeline");
+                    return;
+                }
+            }
         }
     }
 
@@ -158,61 +169,68 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         let pipeline_res = &*pipeline_ptr;
         let atlas = &mut *atlas_ptr;
 
-        let device = gpu.device();
-        let queue = gpu.queue();
-
-        gpu_buffers.ensure_buffers(
-            device,
-            view_matrix_count,
-            draw_list.rect_instances.len(),
-            draw_list.text_instances.len(),
-            draw_list.shadow_instances.len(),
-            draw_list.image_instances.len(),
-            pipeline_res,
-        );
-        gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        resolve_referenced_ui_images_into(
-            gpu_buffers,
-            UiImageUploadInput {
-                asset_server: if asset_server_ptr.is_null() {
-                    None
-                } else {
-                    Some(&*asset_server_ptr)
-                },
-                device,
-                queue,
+        let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+            gpu_buffers.ensure_buffers(
+                gpu,
+                view_matrix_count,
+                draw_list.rect_instances.len(),
+                draw_list.text_instances.len(),
+                draw_list.shadow_instances.len(),
+                draw_list.image_instances.len(),
                 pipeline_res,
-                image_keys: &upload_scratch.image_keys,
-                image_resolvers: if image_resolvers_ptr.is_null() {
-                    None
-                } else {
-                    Some(&*image_resolvers_ptr)
+            )?;
+            gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+            resolve_referenced_ui_images_into(
+                gpu_buffers,
+                UiImageUploadInput {
+                    asset_server: if asset_server_ptr.is_null() {
+                        None
+                    } else {
+                        Some(&*asset_server_ptr)
+                    },
+                    gpu,
+                    pipeline_res,
+                    image_keys: &upload_scratch.image_keys,
+                    image_resolvers: if image_resolvers_ptr.is_null() {
+                        None
+                    } else {
+                        Some(&*image_resolvers_ptr)
+                    },
                 },
-            },
-            &mut upload_scratch.resolved_image_uvs,
-        );
-        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-            &draw_list.image_instances
-        } else {
-            resolved_ui_image_instances_into(
-                draw_list,
-                &upload_scratch.resolved_image_uvs,
-                &mut upload_scratch.resolved_image_instances,
-            );
-            &upload_scratch.resolved_image_instances
-        };
-        gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
-        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
-            gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
-        }
-        gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
-        gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
-        gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
-        gpu_buffers.upload_image_instances(queue, image_instances);
+                &mut upload_scratch.resolved_image_uvs,
+            )?;
+            let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
+                &draw_list.image_instances
+            } else {
+                resolved_ui_image_instances_into(
+                    draw_list,
+                    &upload_scratch.resolved_image_uvs,
+                    &mut upload_scratch.resolved_image_instances,
+                );
+                &upload_scratch.resolved_image_instances
+            };
+            gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
+            for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
+                gpu_buffers.upload_orthographic_view_matrix_at(
+                    gpu,
+                    *view_index,
+                    *width,
+                    *height,
+                )?;
+            }
+            gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+            gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+            gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+            gpu_buffers.upload_image_instances(gpu, image_instances)?;
 
-        if atlas.is_dirty() {
-            gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
-            atlas.clear_dirty();
+            if atlas.is_dirty() {
+                gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
+                atlas.clear_dirty();
+            }
+            Ok(())
+        })();
+        if let Err(error) = upload_result {
+            tracing::warn!(%error, "failed to upload UI GPU data");
         }
     }
     world.insert_resource(upload_scratch);
@@ -240,8 +258,19 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         });
 
     if needs_pipeline {
-        let pipeline_res = UiPipelineRes::new(gpu, target_format, depth_format);
-        world.insert_resource(pipeline_res);
+        let Some(shaders) = world
+            .get_resource::<acacia_shader::ShaderVariantCache>()
+            .map(|cache| Arc::clone(cache.library()))
+        else {
+            return;
+        };
+        match UiPipelineRes::new(gpu, &shaders, target_format, depth_format) {
+            Ok(pipeline_res) => world.insert_resource(pipeline_res),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize UI pipeline");
+                return;
+            }
+        }
     }
 
     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
@@ -302,61 +331,68 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         let pipeline_res = &*pipeline_ptr;
         let atlas = &mut *atlas_ptr;
 
-        let device = gpu.device();
-        let queue = gpu.queue();
-
-        gpu_buffers.ensure_buffers(
-            device,
-            view_matrix_count,
-            draw_list.rect_instances.len(),
-            draw_list.text_instances.len(),
-            draw_list.shadow_instances.len(),
-            draw_list.image_instances.len(),
-            pipeline_res,
-        );
-        gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        resolve_referenced_ui_images_into(
-            gpu_buffers,
-            UiImageUploadInput {
-                asset_server: if asset_server_ptr.is_null() {
-                    None
-                } else {
-                    Some(&*asset_server_ptr)
-                },
-                device,
-                queue,
+        let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+            gpu_buffers.ensure_buffers(
+                gpu,
+                view_matrix_count,
+                draw_list.rect_instances.len(),
+                draw_list.text_instances.len(),
+                draw_list.shadow_instances.len(),
+                draw_list.image_instances.len(),
                 pipeline_res,
-                image_keys: &upload_scratch.image_keys,
-                image_resolvers: if image_resolvers_ptr.is_null() {
-                    None
-                } else {
-                    Some(&*image_resolvers_ptr)
+            )?;
+            gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+            resolve_referenced_ui_images_into(
+                gpu_buffers,
+                UiImageUploadInput {
+                    asset_server: if asset_server_ptr.is_null() {
+                        None
+                    } else {
+                        Some(&*asset_server_ptr)
+                    },
+                    gpu,
+                    pipeline_res,
+                    image_keys: &upload_scratch.image_keys,
+                    image_resolvers: if image_resolvers_ptr.is_null() {
+                        None
+                    } else {
+                        Some(&*image_resolvers_ptr)
+                    },
                 },
-            },
-            &mut upload_scratch.resolved_image_uvs,
-        );
-        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-            &draw_list.image_instances
-        } else {
-            resolved_ui_image_instances_into(
-                draw_list,
-                &upload_scratch.resolved_image_uvs,
-                &mut upload_scratch.resolved_image_instances,
-            );
-            &upload_scratch.resolved_image_instances
-        };
-        gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
-        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
-            gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
-        }
-        gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
-        gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
-        gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
-        gpu_buffers.upload_image_instances(queue, image_instances);
+                &mut upload_scratch.resolved_image_uvs,
+            )?;
+            let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
+                &draw_list.image_instances
+            } else {
+                resolved_ui_image_instances_into(
+                    draw_list,
+                    &upload_scratch.resolved_image_uvs,
+                    &mut upload_scratch.resolved_image_instances,
+                );
+                &upload_scratch.resolved_image_instances
+            };
+            gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
+            for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
+                gpu_buffers.upload_orthographic_view_matrix_at(
+                    gpu,
+                    *view_index,
+                    *width,
+                    *height,
+                )?;
+            }
+            gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+            gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+            gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+            gpu_buffers.upload_image_instances(gpu, image_instances)?;
 
-        if atlas.is_dirty() {
-            gpu_buffers.upload_atlas(queue, atlas.data(), atlas.width(), atlas.height());
-            atlas.clear_dirty();
+            if atlas.is_dirty() {
+                gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
+                atlas.clear_dirty();
+            }
+            Ok(())
+        })();
+        if let Err(error) = upload_result {
+            tracing::warn!(%error, "failed to upload UI GPU data");
         }
     }
     world.insert_resource(upload_scratch);
@@ -428,18 +464,17 @@ fn resolve_referenced_ui_images_into(
     gpu_buffers: &mut UiGpuBuffers,
     input: UiImageUploadInput<'_>,
     sprite_uvs: &mut HashMap<String, ResolvedUiImage>,
-) {
+) -> Result<(), acacia_gpu::GpuError> {
     let UiImageUploadInput {
         asset_server,
-        device,
-        queue,
+        gpu,
         pipeline_res,
         image_keys,
         image_resolvers,
     } = input;
     sprite_uvs.clear();
     let Some(asset_server) = asset_server else {
-        return;
+        return Ok(());
     };
 
     for key in image_keys {
@@ -448,8 +483,7 @@ fn resolve_referenced_ui_images_into(
                 let mut context = UiImageResolveContext {
                     gpu_buffers,
                     asset_server,
-                    device,
-                    queue,
+                    gpu,
                     pipeline_res,
                 };
                 image_resolvers.resolve(&mut context, key)
@@ -466,12 +500,13 @@ fn resolve_referenced_ui_images_into(
             continue;
         };
         if gpu_buffers.image_bind_group(key).is_none() {
-            gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
+            gpu_buffers.ensure_image_texture(gpu, pipeline_res, key, &image)?;
         }
         if gpu_buffers.image_bind_group(key).is_some() {
             sprite_uvs.insert(key.clone(), ordinary_image_resolution(&image));
         }
     }
+    Ok(())
 }
 
 pub(super) fn ordinary_image_resolution(image: &Image) -> ResolvedUiImage {

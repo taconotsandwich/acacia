@@ -27,8 +27,8 @@ runtime-render = [
     "dep:acacia-render",
     "dep:acacia-shader",
     "dep:bytemuck",
-    "dep:wgpu",
 ]
+shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-render3d`
 # engine package (3D rendering, which terrain requires) does not drag in
@@ -44,7 +44,7 @@ acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
-acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
@@ -58,7 +58,6 @@ thiserror.workspace = true
 toml.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-wgpu = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
@@ -69,7 +68,6 @@ criterion.workspace = true
 half.workspace = true
 image.workspace = true
 insta.workspace = true
-pollster.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
@@ -102,7 +100,7 @@ required-features = ["runtime"]
 [[test]]
 name = "shader_parse"
 path = "tests/shader_parse.rs"
-required-features = ["runtime-render"]
+required-features = ["shader-authoring"]
 
 [[test]]
 name = "streaming_asset_io"

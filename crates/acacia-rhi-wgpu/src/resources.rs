@@ -6,10 +6,9 @@ use std::{
 use acacia_rhi::{
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
-    BufferBindingType, BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor,
-    QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor, SamplerHandle,
-    ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle, TextureUsages,
-    TextureViewDescriptor, TextureViewHandle,
+    BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor, QuerySetHandle, QueryType,
+    RhiError, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
+    TextureDescriptor, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewHandle,
 };
 
 use crate::{
@@ -21,8 +20,7 @@ use crate::{
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
         NativeBindGroup, NativeBindGroupLayout, NativeBoundBufferSizes, NativeBuffer,
-        NativeDynamicBinding, NativeQuerySet, NativeSampler, NativeShader, NativeTexture,
-        NativeTextureView, WgpuDevice,
+        NativeQuerySet, NativeSampler, NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
     },
     formats::{
         buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages,
@@ -34,6 +32,10 @@ use crate::{
     },
     shader_artifact::{enabled_naga_capabilities, validate_shader_artifact},
 };
+
+mod prepared;
+
+use prepared::{invalid, PreparedBuffer, PreparedResource};
 
 impl WgpuDevice {
     pub(crate) fn create_buffer_impl(
@@ -379,9 +381,16 @@ impl WgpuDevice {
         }
         dynamic_bindings.sort_unstable_by_key(|binding| binding.binding);
         buffer_sizes.sort_unstable_by_key(|binding| binding.binding);
+        let mut buffers = prepared
+            .iter()
+            .flat_map(PreparedResource::buffer_handles)
+            .collect::<Vec<_>>();
+        buffers.sort_unstable_by_key(|handle| handle.to_bits());
+        buffers.dedup();
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
             value,
             layout: descriptor.layout,
+            buffers,
             dynamic_bindings,
             buffer_sizes,
         }))
@@ -501,6 +510,7 @@ impl WgpuDevice {
             &self.info.capabilities,
         )?;
         Ok(PreparedBuffer {
+            handle: binding.buffer,
             buffer,
             offset: binding.offset,
             size,
@@ -517,118 +527,5 @@ impl WgpuDevice {
         let texture = self.textures.lock().get_cloned(view.texture)?;
         validate_texture_binding(expected, &view, &texture, self.device.features())?;
         Ok(view)
-    }
-}
-
-struct PreparedBuffer {
-    buffer: NativeBuffer,
-    offset: u64,
-    size: Option<NonZeroU64>,
-    effective_size: u64,
-}
-enum PreparedResource {
-    Buffer(PreparedBuffer),
-    BufferArray(Vec<PreparedBuffer>),
-    Sampler(NativeSampler),
-    SamplerArray(Vec<NativeSampler>),
-    TextureView(NativeTextureView),
-    TextureViewArray(Vec<NativeTextureView>),
-}
-
-impl PreparedResource {
-    fn buffer_sizes(&self) -> Option<Vec<u64>> {
-        match self {
-            Self::Buffer(value) => Some(vec![value.effective_size]),
-            Self::BufferArray(values) => {
-                Some(values.iter().map(|value| value.effective_size).collect())
-            }
-            _ => None,
-        }
-    }
-
-    fn dynamic_binding(
-        &self,
-        layout: &acacia_rhi::BindGroupLayoutEntry,
-        capabilities: &acacia_rhi::GraphicsCapabilities,
-    ) -> RhiResult<NativeDynamicBinding> {
-        let Self::Buffer(value) = self else {
-            return Err(invalid(
-                "bind group",
-                "dynamic buffer binding must be singular",
-            ));
-        };
-        let BindingType::Buffer { ty, .. } = layout.ty else {
-            return Err(invalid("bind group", "dynamic binding is not a buffer"));
-        };
-        let alignment = match ty {
-            BufferBindingType::Uniform => {
-                u64::from(capabilities.limits.min_uniform_buffer_offset_alignment)
-            }
-            BufferBindingType::Storage { .. } => {
-                u64::from(capabilities.limits.min_storage_buffer_offset_alignment)
-            }
-        };
-        Ok(NativeDynamicBinding {
-            binding: layout.binding,
-            base_offset: value.offset,
-            binding_size: value.effective_size,
-            buffer_size: value.buffer.descriptor.size,
-            alignment,
-        })
-    }
-    fn buffer_array(&self) -> Option<Vec<wgpu::BufferBinding<'_>>> {
-        let Self::BufferArray(values) = self else {
-            return None;
-        };
-        Some(values.iter().map(PreparedBuffer::binding).collect())
-    }
-    fn sampler_array(&self) -> Option<Vec<&wgpu::Sampler>> {
-        let Self::SamplerArray(values) = self else {
-            return None;
-        };
-        Some(values.iter().map(|value| &value.value).collect())
-    }
-    fn view_array(&self) -> Option<Vec<&wgpu::TextureView>> {
-        let Self::TextureViewArray(values) = self else {
-            return None;
-        };
-        Some(values.iter().map(|value| &value.value).collect())
-    }
-    fn as_binding_resource<'a>(
-        &'a self,
-        buffers: Option<&'a [wgpu::BufferBinding<'a>]>,
-        samplers: Option<&'a [&'a wgpu::Sampler]>,
-        views: Option<&'a [&'a wgpu::TextureView]>,
-    ) -> RhiResult<wgpu::BindingResource<'a>> {
-        Ok(match self {
-            Self::Buffer(value) => wgpu::BindingResource::Buffer(value.binding()),
-            Self::BufferArray(_) => wgpu::BindingResource::BufferArray(
-                buffers.ok_or_else(|| invalid("bind group", "buffer array was not prepared"))?,
-            ),
-            Self::Sampler(value) => wgpu::BindingResource::Sampler(&value.value),
-            Self::SamplerArray(_) => wgpu::BindingResource::SamplerArray(
-                samplers.ok_or_else(|| invalid("bind group", "sampler array was not prepared"))?,
-            ),
-            Self::TextureView(value) => wgpu::BindingResource::TextureView(&value.value),
-            Self::TextureViewArray(_) => wgpu::BindingResource::TextureViewArray(
-                views.ok_or_else(|| invalid("bind group", "texture array was not prepared"))?,
-            ),
-        })
-    }
-}
-impl PreparedBuffer {
-    fn binding(&self) -> wgpu::BufferBinding<'_> {
-        wgpu::BufferBinding {
-            buffer: &self.buffer.value,
-            offset: self.offset,
-            size: self.size,
-        }
-    }
-}
-
-fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
     }
 }

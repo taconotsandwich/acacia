@@ -1,203 +1,112 @@
-use std::borrow::Cow;
-
 use acacia_benchmark_support::criterion_case;
+use acacia_gpu::api::{
+    Buffer, BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor,
+    RenderPassColorAttachment, RenderPassDescriptor, Texture,
+    TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
+};
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, GpuDevice, GpuError,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Color, Extent3d,
+    GpuDevice, GpuError, LoadOp, Operations, StoreOp, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 use criterion::{criterion_group, criterion_main, Criterion};
 
 const BUFFER_COUNT: usize = 500;
 const BUFFER_SIZES: [u64; 6] = [64, 256, 1_024, 4_096, 16_384, 65_536];
 const GPU_UNAVAILABLE: &str = "ACACIA_BENCH_UNAVAILABLE:gpu";
-const SHADER: &str = r#"
-@group(0) @binding(0) var<storage, read_write> values: array<u32>;
-
-@compute @workgroup_size(64)
-fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
-    if (id.x < 4096u) {
-        values[id.x] = values[id.x] + 1u;
-    }
-}
-
-@vertex
-fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
-    var positions = array<vec2<f32>, 3>(
-        vec2<f32>(-1.0, -3.0),
-        vec2<f32>(3.0, 1.0),
-        vec2<f32>(-1.0, 1.0),
-    );
-    return vec4<f32>(positions[index], 0.0, 1.0);
-}
-
-@fragment
-fn fs_main() -> @location(0) vec4<f32> {
-    return vec4<f32>(0.1, 0.3, 0.7, 1.0);
-}
-"#;
 
 struct FrameFixture {
-    render_pipeline: wgpu::RenderPipeline,
-    compute_pipeline: wgpu::ComputePipeline,
-    compute_bind_group: wgpu::BindGroup,
-    _compute_buffer: wgpu::Buffer,
-    _color_texture: wgpu::Texture,
-    color_view: wgpu::TextureView,
-    clear_color: wgpu::Color,
+    transfer_buffer: Buffer,
+    _color_texture: Texture,
+    color_view: TextureView,
+    clear_color: Color,
 }
 
 impl FrameFixture {
     fn new(gpu: &GpuDevice, sample_seed: u64) -> Self {
-        let device = gpu.device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("benchmark.gpu.shader"),
-            source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SHADER)),
-        });
-        let render_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("benchmark.gpu.render-layout"),
-            bind_group_layouts: &[],
-            immediate_size: 0,
-        });
-        let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("benchmark.gpu.render-pipeline"),
-            layout: Some(&render_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let compute_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("benchmark.gpu.compute-bind-layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: false },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+        let transfer_buffer = gpu
+            .create_buffer(&DeviceBufferDescriptor {
+                label: Some("benchmark ordered transfer"),
+                size: 4,
+                usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+            .expect("create benchmark transfer buffer");
+        let color_texture = gpu
+            .create_texture(&DeviceTextureDescriptor {
+                label: Some("benchmark clear target"),
+                size: Extent3d {
+                    width: 512,
+                    height: 512,
+                    depth_or_array_layers: 1,
                 },
-                count: None,
-            }],
-        });
-        let compute_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("benchmark.gpu.compute-layout"),
-                bind_group_layouts: &[Some(&compute_layout)],
-                immediate_size: 0,
-            });
-        let compute_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("benchmark.gpu.compute-pipeline"),
-            layout: Some(&compute_pipeline_layout),
-            module: &shader,
-            entry_point: Some("cs_main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-        let compute_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("benchmark.gpu.compute-buffer"),
-            size: 4_096 * 4,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let compute_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("benchmark.gpu.compute-bind-group"),
-            layout: &compute_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: compute_buffer.as_entire_binding(),
-            }],
-        });
-        let color_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("benchmark.gpu.color"),
-            size: wgpu::Extent3d {
-                width: 512,
-                height: 512,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let color_view = color_texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let clear_color = wgpu::Color {
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            })
+            .expect("create benchmark clear target");
+        let color_view = color_texture.create_view(&TextureViewDescriptor::default());
+        let clear_color = Color {
             r: (sample_seed & 0xff) as f64 / 255.0,
             g: ((sample_seed >> 8) & 0xff) as f64 / 255.0,
             b: ((sample_seed >> 16) & 0xff) as f64 / 255.0,
             a: 1.0,
         };
         Self {
-            render_pipeline,
-            compute_pipeline,
-            compute_bind_group,
-            _compute_buffer: compute_buffer,
+            transfer_buffer,
             _color_texture: color_texture,
             color_view,
             clear_color,
         }
     }
 
-    fn submit(&self, gpu: &GpuDevice, include_compute: bool) {
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("benchmark.gpu.frame"),
-            });
-        if include_compute {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("benchmark.gpu.compute-pass"),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.compute_pipeline);
-            pass.set_bind_group(0, Some(&self.compute_bind_group), &[]);
-            pass.dispatch_workgroups(64, 1, 1);
-        }
+    fn submit_clear(&self, gpu: &GpuDevice) {
+        let attachments = [Some(RenderPassColorAttachment {
+            view: &self.color_view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: Operations {
+                load: LoadOp::Clear(self.clear_color),
+                store: StoreOp::Store,
+            },
+        })];
+        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("benchmark clear frame"),
+        });
         {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("benchmark.gpu.render-pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.color_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(self.clear_color),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
+            let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("benchmark clear pass"),
+                color_attachments: &attachments,
                 ..Default::default()
             });
-            pass.set_pipeline(&self.render_pipeline);
-            pass.draw(0..3, 0..1);
         }
-        gpu.submit(encoder.finish());
-        gpu.poll_wait();
+        gpu.submit(encoder.finish())
+            .expect("submit benchmark clear");
+        gpu.poll_wait().expect("wait for benchmark clear");
+    }
+
+    fn submit_ordered_transfer(&self, gpu: &GpuDevice) {
+        let mut first = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("benchmark ordered transfer first"),
+        });
+        first.write_buffer(&self.transfer_buffer, 0, &[1, 1, 1, 1]);
+        let mut second = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("benchmark ordered transfer second"),
+        });
+        second.write_buffer(&self.transfer_buffer, 0, &[2, 2, 2, 2]);
+        gpu.submit_ordered([first.finish(), second.finish()])
+            .expect("submit benchmark ordered transfer");
+        gpu.poll_wait().expect("wait for benchmark transfer");
     }
 }
 
 fn gpu_or_exit() -> GpuDevice {
     match GpuDevice::new(None) {
         Ok(gpu) => gpu,
-        Err(GpuError::NoAdapter) => {
+        Err(GpuError::NoAdapter(_)) => {
             eprintln!("{GPU_UNAVAILABLE}");
             std::process::exit(1);
         }
@@ -219,7 +128,7 @@ fn acquire_buffers(
                     store,
                     gpu,
                     &BufferDescriptor {
-                        label: "benchmark.pooled",
+                        label: "benchmark pooled",
                         size: BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
                         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
                     },
@@ -231,7 +140,7 @@ fn acquire_buffers(
                 handles.push(store.create(
                     gpu,
                     &BufferDescriptor {
-                        label: "benchmark.unpooled",
+                        label: "benchmark unpooled",
                         size: BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
                         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
                     },
@@ -261,27 +170,27 @@ fn benchmark_suite(c: &mut Criterion) {
     for handle in warm {
         buffer_pool.release(handle);
     }
-    gpu.poll_wait();
+    gpu.poll_wait().expect("wait for benchmark warmup");
 
     let mut group = c.benchmark_group("gpu");
     group.sample_size(10);
-    criterion_case!(group, "gpu.realtime-render-loop", |b| {
-        b.iter(|| frames.submit(&gpu, false));
+    criterion_case!(group, "gpu.render-clear-loop", |bencher| {
+        bencher.iter(|| frames.submit_clear(&gpu));
     });
-    criterion_case!(group, "gpu.compute-render-loop", |b| {
-        b.iter(|| frames.submit(&gpu, true));
+    criterion_case!(group, "gpu.ordered-transfer-loop", |bencher| {
+        bencher.iter(|| frames.submit_ordered_transfer(&gpu));
     });
-    criterion_case!(group, "gpu.buffer-workload.unpooled", |b| {
-        b.iter(|| {
+    criterion_case!(group, "gpu.buffer-workload.unpooled", |bencher| {
+        bencher.iter(|| {
             let handles = acquire_buffers(&mut unpooled_store, None, &gpu, sample_rotation);
             for handle in handles.into_iter().rev() {
                 unpooled_store.destroy(handle).expect("live buffer handle");
             }
-            gpu.poll_wait();
+            gpu.poll_wait().expect("wait for unpooled workload");
         });
     });
-    criterion_case!(group, "gpu.buffer-workload.pooled", |b| {
-        b.iter(|| {
+    criterion_case!(group, "gpu.buffer-workload.pooled", |bencher| {
+        bencher.iter(|| {
             let handles = acquire_buffers(
                 &mut pooled_store,
                 Some(&mut buffer_pool),
@@ -291,7 +200,7 @@ fn benchmark_suite(c: &mut Criterion) {
             for handle in handles {
                 buffer_pool.release(handle);
             }
-            gpu.poll_wait();
+            gpu.poll_wait().expect("wait for pooled workload");
         });
     });
     group.finish();
@@ -300,7 +209,8 @@ fn benchmark_suite(c: &mut Criterion) {
     drop(pooled_store);
     drop(unpooled_store);
     drop(frames);
-    gpu.poll_and_destroy();
+    gpu.poll_and_destroy()
+        .expect("destroy benchmark GPU after completion");
 }
 
 criterion_group!(benches, benchmark_suite);

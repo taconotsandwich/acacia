@@ -178,7 +178,7 @@ pub(crate) fn build_batch_resources(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     textures: &TextureStore,
-    fallback_view: &wgpu::TextureView,
+    fallback_view: &acacia_gpu::api::TextureView,
 ) -> Option<BatchResources> {
     // Partition into eligible / ineligible, preserving caller order.
     let mut eligible: Vec<(usize, &UnlitBatchInput)> = Vec::new();
@@ -208,7 +208,7 @@ pub(crate) fn build_batch_resources(
     let mut batch_geom: Vec<BatchGeom> = Vec::new();
     let mut instances = InstanceBuffer::with_capacity(eligible.len() as u32);
     // Bindless registry: one slot per distinct material.
-    let mut bindless = BindlessTextures::new(gpu);
+    let mut bindless = BindlessTextures::new(gpu).ok()?;
 
     for (_idx, input) in &eligible {
         let (batch, new_batch) = batch_keys.index((input.mesh_key, input.material_key));
@@ -239,7 +239,7 @@ pub(crate) fn build_batch_resources(
     }
 
     let batch_count = batch_geom.len() as u32;
-    bindless.rebuild_bind_group(gpu, fallback_view);
+    bindless.rebuild_bind_group(gpu, fallback_view).ok()?;
 
     // Per-batch `visible_indices` segment size. The cull writes a surviving
     // instance to `visible_indices[batch * max_per_batch + local]`, so each
@@ -271,7 +271,7 @@ pub(crate) fn build_batch_resources(
         &acacia_gpu::BufferDescriptor {
             label: "gpu_driven_unified_vertex",
             size: total_vertex_bytes.max(vertex_stride),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
         },
     );
     let unified_index = buffers.create(
@@ -279,7 +279,7 @@ pub(crate) fn build_batch_resources(
         &acacia_gpu::BufferDescriptor {
             label: "gpu_driven_unified_index",
             size: total_index_bytes.max(index_stride),
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
         },
     );
 
@@ -294,11 +294,9 @@ pub(crate) fn build_batch_resources(
         };
         let dst_index = dst_index.clone();
 
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("gpu_driven_unify"),
-            });
+        let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
+            label: Some("gpu_driven_unify"),
+        });
         let mut base_vertex: i32 = 0;
         let mut first_index: u32 = 0;
         let mut vertex_offset: u64 = 0;
@@ -330,7 +328,7 @@ pub(crate) fn build_batch_resources(
             vertex_offset += vbytes;
             index_offset += ibytes;
         }
-        gpu.submit(encoder.finish());
+        gpu.submit(encoder.finish()).ok()?;
     }
 
     Some(BatchResources {
@@ -364,7 +362,7 @@ pub fn build_unlit_batches(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     textures: &TextureStore,
-    fallback_view: &wgpu::TextureView,
+    fallback_view: &acacia_gpu::api::TextureView,
 ) -> Option<UnlitBatches> {
     let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view)?;
     Some(UnlitBatches {

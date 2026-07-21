@@ -5,11 +5,12 @@ use acacia_ecs::Resource;
 use crate::buffer_store::{BufferDescriptor, BufferStore};
 use crate::device::GpuDevice;
 use crate::handle::BufferHandle;
+use crate::BufferUsages;
 
 #[derive(Hash, Eq, PartialEq, Clone)]
 struct PoolKey {
     size: u64,
-    usage: wgpu::BufferUsages,
+    usage: BufferUsages,
 }
 
 struct PoolEntry {
@@ -104,7 +105,7 @@ mod tests {
         BufferDescriptor {
             label: "pool_test",
             size: 256,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         }
     }
 
@@ -180,7 +181,7 @@ mod tests {
         let desc1 = BufferDescriptor {
             label: "uniform",
             size: 256,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         };
         let h1 = pool.acquire(&mut buffers, gpu, &desc1);
         pool.release(h1);
@@ -188,7 +189,7 @@ mod tests {
         let desc2 = BufferDescriptor {
             label: "storage",
             size: 256,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         };
         let h2 = pool.acquire(&mut buffers, gpu, &desc2);
 
@@ -204,7 +205,7 @@ mod tests {
         let desc1 = BufferDescriptor {
             label: "small",
             size: 64,
-            usage: wgpu::BufferUsages::STORAGE,
+            usage: BufferUsages::STORAGE,
         };
         let h1 = pool.acquire(&mut buffers, gpu, &desc1);
         pool.release(h1);
@@ -212,7 +213,7 @@ mod tests {
         let desc2 = BufferDescriptor {
             label: "large",
             size: 4096,
-            usage: wgpu::BufferUsages::STORAGE,
+            usage: BufferUsages::STORAGE,
         };
         let h2 = pool.acquire(&mut buffers, gpu, &desc2);
 

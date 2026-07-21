@@ -30,6 +30,8 @@ mod config;
 mod coreclr_host;
 mod error;
 mod ffi_exports;
+#[cfg(all(feature = "acacia-render", not(feature = "server")))]
+mod graphics;
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),

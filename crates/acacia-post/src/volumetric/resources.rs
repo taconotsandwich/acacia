@@ -107,100 +107,38 @@ fn active_camera_view(world: &World) -> Mat4 {
     selected.map(|(_, view)| view).unwrap_or(Mat4::IDENTITY)
 }
 
-/// Build the scatter shader source by inlining the `#import` directives so
-/// `wgpu::ShaderSource::Wgsl` can compile it without a preprocessor crate.
-///
-/// When `clustered` is true the `CLUSTERED_LIGHTS` define is set, which keeps
-/// the Forward+ cluster bindings and selects the clustered local-light path.
-fn scatter_shader_source(clustered: bool) -> String {
-    let constants = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
-    let froxel = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
-    let scatter = include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/post/volumetric_scatter.wgsl"
-    ));
-    let defines: &[&str] = if clustered {
-        &["CLUSTERED_LIGHTS"]
-    } else {
-        &[]
-    };
-    inline_imports(scatter, &[constants, froxel], defines)
+struct VolumetricShaderPackages {
+    cluster_params: Option<ShaderArtifactPackage>,
+    scatter: Option<ShaderArtifactPackage>,
+    scatter_clustered: Option<ShaderArtifactPackage>,
+    integrate: Option<ShaderArtifactPackage>,
 }
 
-/// Build the integrate shader source by inlining the `#import` directives.
-fn integrate_shader_source() -> String {
-    let froxel = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
-    let integrate = include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/post/volumetric_integrate.wgsl"
-    ));
-    inline_imports(integrate, &[froxel], &[])
-}
+impl VolumetricShaderPackages {
+    fn from_world(world: &World) -> Self {
+        let mut clustered = std::collections::BTreeSet::new();
+        clustered.insert("CLUSTERED_LIGHTS".to_string());
+        Self {
+            cluster_params: crate::shader_package::fixed(world, "volumetric_cluster_params"),
+            scatter: crate::shader_package::fixed(world, "volumetric_scatter"),
+            scatter_clustered: crate::shader_package::variant(
+                world,
+                "volumetric_scatter",
+                clustered,
+            ),
+            integrate: crate::shader_package::fixed(world, "volumetric_integrate"),
+        }
+    }
 
-/// Source for the prepass that copies the Forward+ params storage buffer into a
-/// uniform-capable buffer. No imports/ifdefs to resolve.
-fn cluster_params_shader_source() -> String {
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/post/volumetric_cluster_params.wgsl"
-    ))
-    .to_string()
+    fn scatter(&self, clustered: bool) -> Option<&ShaderArtifactPackage> {
+        if clustered {
+            self.scatter_clustered.as_ref()
+        } else {
+            self.scatter.as_ref()
+        }
+    }
 }
 
 /// Byte size of the WGSL `ForwardPlusParams` struct (12 * u32 = 48 bytes),
 /// matching `ForwardPlusParamsGpu` in `acacia-material::forward_plus`.
 const FORWARD_PLUS_PARAMS_BYTES: u64 = 48;
-
-/// Strip `#import` lines from `root`, prepend the imported sources, and resolve
-/// `#ifdef`/`#else`/`#endif` blocks against `defines`. Each import is only
-/// included once (the WGSL preprocessor uses include-guards, but our manual
-/// inlining only adds each helper file once here so this is equivalent for our
-/// two-shader setup). Only the simple single-symbol `#ifdef` form used by these
-/// shaders is supported; nested conditionals are handled via a boolean stack.
-fn inline_imports(root: &str, imports: &[&str], defines: &[&str]) -> String {
-    let mut out = String::new();
-    for src in imports {
-        out.push_str(src);
-        out.push('\n');
-    }
-    // Per-#ifdef frame: `symbol_matched` records whether the guarded symbol is
-    // defined; `active` is the live flag for the current branch. `#else` flips
-    // `active` to the negation of `symbol_matched`. Nesting is handled by AND-ing
-    // all frames' `active` flags.
-    struct Frame {
-        symbol_matched: bool,
-        active: bool,
-    }
-    let mut stack: Vec<Frame> = Vec::new();
-    let parents_active = |stack: &[Frame]| stack.iter().all(|f| f.active);
-    for line in root.lines() {
-        let trimmed = line.trim_start();
-        if let Some(symbol) = trimmed.strip_prefix("#ifdef ") {
-            let matched = defines.contains(&symbol.trim());
-            stack.push(Frame {
-                symbol_matched: matched,
-                active: matched,
-            });
-            continue;
-        }
-        if trimmed == "#else" {
-            if let Some(frame) = stack.last_mut() {
-                frame.active = !frame.symbol_matched;
-            }
-            continue;
-        }
-        if trimmed == "#endif" {
-            stack.pop();
-            continue;
-        }
-        if !parents_active(&stack) {
-            continue;
-        }
-        if trimmed.starts_with("#import") {
-            continue;
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
-}

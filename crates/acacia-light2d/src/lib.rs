@@ -25,6 +25,8 @@ pub mod light_buffer;
 mod pointlight2d_serde;
 pub mod render_feature;
 mod serde_helpers;
+mod shader_package;
+#[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;

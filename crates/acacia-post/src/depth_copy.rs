@@ -2,6 +2,12 @@
 //! into a standalone R32Float texture suitable for sampling in later passes.
 
 use acacia_ecs::World;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
+};
+use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 
@@ -34,13 +40,14 @@ impl RenderFeature for DepthCopyFeature {
         vec![PipelineSlot::Color("depth_linear".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
+        let shader_package = crate::shader_package::fixed(world, "depth_copy");
 
         graph.add_compute_pass("depth_copy", |b| {
             b.read("emissive");
-            b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+            b.write_color("depth_linear", TextureFormat::R32Float);
             b.set_compute_execute(move |ctx, res| {
                 let Some(&emissive_id) = res.resource_names.get("emissive") else {
                     tracing::warn!("depth_copy: emissive resource not found");
@@ -67,79 +74,90 @@ impl RenderFeature for DepthCopyFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-
-                let bind_group_layout =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                        label: Some("depth_copy_bgl"),
-                        entries: &[
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 0,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::Texture {
-                                    sample_type: wgpu::TextureSampleType::Float {
-                                        filterable: false,
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("depth_copy: baked shader package missing");
+                    return;
+                };
+                let Ok(bind_group_layout) =
+                    res.gpu
+                        .create_bind_group_layout(&BindGroupLayoutDescriptor {
+                            label: Some("depth_copy_bgl"),
+                            entries: &[
+                                BindGroupLayoutEntry {
+                                    binding: 0,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::Texture {
+                                        sample_type: TextureSampleType::Float { filterable: false },
+                                        view_dimension: TextureViewDimension::D2,
+                                        multisampled: false,
                                     },
-                                    view_dimension: wgpu::TextureViewDimension::D2,
-                                    multisampled: false,
+                                    count: None,
                                 },
-                                count: None,
-                            },
-                            wgpu::BindGroupLayoutEntry {
-                                binding: 1,
-                                visibility: wgpu::ShaderStages::COMPUTE,
-                                ty: wgpu::BindingType::StorageTexture {
-                                    access: wgpu::StorageTextureAccess::WriteOnly,
-                                    format: wgpu::TextureFormat::R32Float,
-                                    view_dimension: wgpu::TextureViewDimension::D2,
+                                BindGroupLayoutEntry {
+                                    binding: 1,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::StorageTexture {
+                                        access: StorageTextureAccess::WriteOnly,
+                                        format: TextureFormat::R32Float,
+                                        view_dimension: TextureViewDimension::D2,
+                                    },
+                                    count: None,
                                 },
-                                count: None,
-                            },
-                        ],
-                    });
+                            ],
+                        })
+                else {
+                    return;
+                };
 
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("depth_copy_bg"),
                     layout: &bind_group_layout,
                     entries: &[
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 0,
-                            resource: wgpu::BindingResource::TextureView(emissive_view),
+                            resource: BindingResource::TextureView(emissive_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(depth_view),
+                            resource: BindingResource::TextureView(depth_view),
                         },
                     ],
-                });
+                }) else {
+                    return;
+                };
 
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                let Ok(pipeline_layout) =
+                    res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
                         label: Some("depth_copy_layout"),
                         bind_group_layouts: &[Some(&bind_group_layout)],
                         immediate_size: 0,
-                    });
+                    })
+                else {
+                    return;
+                };
 
-                let shader_source =
-                    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
-                let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                let Ok(shader_module) = res.gpu.create_shader_module(&ShaderModuleDescriptor {
                     label: Some("depth_copy_shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                });
+                    package: shader_package,
+                }) else {
+                    return;
+                };
 
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let Ok(pipeline) = res.gpu.create_compute_pipeline(&ComputePipelineDescriptor {
                     label: Some("depth_copy_pipeline"),
                     layout: Some(&pipeline_layout),
                     module: &shader_module,
                     entry_point: Some("cs_main"),
-                    compilation_options: Default::default(),
+                    compilation_options: PipelineCompilationOptions::default(),
                     cache: None,
-                });
+                }) else {
+                    return;
+                };
 
                 let wg_x = vp_width.div_ceil(8);
                 let wg_y = vp_height.div_ceil(8);
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -194,7 +212,7 @@ mod tests {
 
         // Provide the emissive input that depth_copy reads
         graph.add_pass("gbuffer", |b| {
-            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("emissive", TextureFormat::Rgba16Float);
         });
 
         DepthCopyFeature.build(&mut graph, &world);
@@ -209,7 +227,7 @@ mod tests {
 
         // gbuffer writes emissive
         graph.add_pass("gbuffer", |b| {
-            b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("emissive", TextureFormat::Rgba16Float);
         });
 
         // depth_copy reads emissive, writes depth_linear
@@ -218,7 +236,7 @@ mod tests {
         // A consumer that reads depth_linear to keep it alive
         graph.add_pass("consumer", |b| {
             b.read("depth_linear");
-            b.write_color("final_out", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("final_out", TextureFormat::Rgba8Unorm);
         });
 
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

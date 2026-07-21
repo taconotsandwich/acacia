@@ -50,13 +50,19 @@
 //! color packing, uv rect, sort order) are unit-tested in
 //! [`crate::instance`] and below.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
+use crate::effect::{ParticleEffect, RenderMode};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
+use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
 use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform3D, Phase};
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -66,17 +72,11 @@ use acacia_render::{Camera3D, CurrentRenderCamera};
 use acacia_render2d::{
     active_camera2d_with_transform, build_view_projection, Camera2D, PixelsPerUnit, ScreenSize,
 };
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
 use glam::Vec3;
-use wgpu::util::DeviceExt;
-
-use crate::effect::{ParticleEffect, RenderMode};
-#[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
-use crate::instance::{self, ParticleInstance3D};
 
 include!("render/targets.rs");
 include!("render/resources.rs");

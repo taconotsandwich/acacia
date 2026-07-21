@@ -259,15 +259,9 @@ fn schedule_upload(
 }
 
 fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
-    // Clone the device + queue handles so the per-tile loop can
-    // grab `&mut` on world components without conflicting with the
-    // GpuDevice borrow.
-    let (device, queue_owned): (wgpu::Device, wgpu::Queue) = match world.get_resource::<GpuDevice>()
-    {
-        Some(gpu) => (gpu.device().clone(), gpu.queue().clone()),
-        None => return,
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+        return;
     };
-    let queue: &wgpu::Queue = &queue_owned;
 
     // Lazy-allocate the hole-mask buffer on every terrain that has
     // pending uploads. Done up front so the per-tile loop can write
@@ -280,7 +274,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     }
     for terrain_entity in &terrains_with_uploads {
         if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
-            storage.ensure_hole_mask_buffer(&device, queue);
+            if let Err(error) = storage.ensure_hole_mask_buffer(&gpu) {
+                tracing::warn!(%error, "failed to allocate terrain hole-mask buffer");
+            }
         }
     }
 
@@ -339,9 +335,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             // coordinates. The mip refinement still happens via the
             // separate mip-upload branch on the next tick when the
             // dirty region clears.
-            upload_tile_heightmap_rect(queue, textures, job.slot, rect, &job.heightmap)
+            upload_tile_heightmap_rect(&gpu, textures, job.slot, rect, &job.heightmap)
         } else {
-            upload_tile_heightmap_mip(queue, textures, job.slot, effective_mip, heightmap_bytes)
+            upload_tile_heightmap_mip(&gpu, textures, job.slot, effective_mip, heightmap_bytes)
         };
         if let Err(err) = result {
             tracing::warn!(
@@ -372,9 +368,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             }
             let chunk_idx = chunk_idx as u32;
             let splat_result = if let Some(rect) = job.dirty_region {
-                upload_tile_splatmap_chunk_rect(queue, textures, job.slot, chunk_idx, rect, chunk)
+                upload_tile_splatmap_chunk_rect(&gpu, textures, job.slot, chunk_idx, rect, chunk)
             } else {
-                upload_tile_splatmap_chunk(queue, textures, job.slot, chunk_idx, chunk)
+                upload_tile_splatmap_chunk(&gpu, textures, job.slot, chunk_idx, chunk)
             };
             if let Err(err) = splat_result {
                 critical_upload_failed = true;
@@ -392,7 +388,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         // heightmap resolution than the GPU allocation) are logged
         // rather than panicked — the streaming layer should already
         // have caught a stale tile blob.
-        if let Err(err) = storage.write_hole_mask_slot(queue, job.slot, &job.hole_bits) {
+        if let Err(err) = storage.write_hole_mask_slot(&gpu, job.slot, &job.hole_bits) {
             critical_upload_failed = true;
             tracing::warn!(
                 "upload_active_tiles_system: hole-mask upload failed for tile {:?}: {err}",
@@ -402,7 +398,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         // Upload required baked normals on first activation and whenever an
         // authoring edit rebuilds the derived payload.
         if job.dirty_region.is_some() || !storage.has_normal_map_for_slot(job.slot) {
-            match upload_tile_normal_map(queue, textures, job.slot, &job.normal_map) {
+            match upload_tile_normal_map(&gpu, textures, job.slot, &job.normal_map) {
                 Ok(()) => normal_map_writes.push((job.terrain_entity, job.slot)),
                 Err(err) => {
                     critical_upload_failed = true;
@@ -493,8 +489,12 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             None => continue,
         };
         if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
-            storage.rebuild_slot_map(&device, queue, grid_size);
-            storage.ensure_hole_mask_buffer(&device, queue);
+            if let Err(error) = storage.rebuild_slot_map(&gpu, grid_size) {
+                tracing::warn!(%error, "failed to update terrain slot-map buffer");
+            }
+            if let Err(error) = storage.ensure_hole_mask_buffer(&gpu) {
+                tracing::warn!(%error, "failed to allocate terrain hole-mask buffer");
+            }
         }
     }
 }

@@ -326,7 +326,6 @@ mod tests {
     /// WGSL to the registry entry they are declared to delegate to.
     #[test]
     fn runtime_helpers_compose_from_the_registry() {
-        use crate::forward_plus::cluster_shader_source;
         use crate::lit::LitMaterial;
         use crate::pbr::PbrMaterial;
         use crate::stylized::StylizedMaterial;
@@ -353,10 +352,6 @@ mod tests {
         assert_eq!(
             StylizedMaterial::shader_source_with_defines(&crossfade),
             compose(&STYLIZED_FORWARD, &crossfade)
-        );
-        assert_eq!(
-            cluster_shader_source(),
-            compose(&FORWARD_PLUS_CLUSTER, &BTreeSet::new())
         );
     }
 

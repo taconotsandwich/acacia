@@ -64,14 +64,14 @@ impl MeshGpuStore {
             gpu,
             "mesh_vertex",
             &vertex_data,
-            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
+            acacia_gpu::BufferUsages::VERTEX | acacia_gpu::BufferUsages::COPY_SRC,
         );
 
         let index_buffer = buffers.create_init(
             gpu,
             "mesh_index",
             index_data,
-            wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
+            acacia_gpu::BufferUsages::INDEX | acacia_gpu::BufferUsages::COPY_SRC,
         );
 
         let gpu_mesh = GpuMesh {

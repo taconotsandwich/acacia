@@ -1,6 +1,4 @@
-// Pack-time shader validation: the engine corpus gate plus per-asset
-// validation of packed `.wgsl` shaders and particle-effect documents wired
-// into `step_pack_content_groups`.
+// Build-time shader compilation and packed particle-effect validation.
 
 /// Minimal manifest with no labels or content groups: every asset lands in
 /// the default group, which the shader-validation hook must still cover.
@@ -14,7 +12,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-render"]
 "#,
     )
     .unwrap();
@@ -31,7 +29,8 @@ fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String 
     )
 }
 
-const CLEAN_WGSL: &str = "@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    return vec4<f32>(1.0, 0.0, 1.0, 1.0);\n}\n";
+const CLEAN_WGSL: &str =
+    "@compute @workgroup_size(8, 4, 1)\nfn main(@builtin(global_invocation_id) id: vec3<u32>) {\n    _ = id;\n}\n";
 
 const EFFECT_TOML: &str = r#"
 type = "acacia.particles.ParticleEffect"
@@ -43,7 +42,37 @@ max_particles = 128
 [[modifiers]]
 type = "Gravity"
 acceleration = [0.0, -9.8, 0.0]
+
+[[modifiers]]
+type = "LinearDrag"
+drag = 0.1
 "#;
+
+fn read_group_asset(
+    path: &std::path::Path,
+    asset_id: AssetId,
+) -> (Vec<AssetId>, Vec<u8>) {
+    let bytes = std::fs::read(path).unwrap();
+    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
+    let compression = match group.compression() {
+        acacia_asset::AssetGroupCompressionV1::None => Compression::None,
+        acacia_asset::AssetGroupCompressionV1::Lz4 => Compression::Lz4,
+        acacia_asset::AssetGroupCompressionV1::Zstd => Compression::Zstd,
+    };
+    let ids = group
+        .records()
+        .iter()
+        .map(|record| record.asset_id)
+        .collect();
+    let payload = acacia_loader::decompress(
+        group
+            .encoded_asset(asset_id)
+            .expect("asset must be present in group"),
+        compression,
+    )
+    .unwrap();
+    (ids, payload)
+}
 
 /// The engine corpus gate itself: every registry variant composes and
 /// naga-validates. This is the exact call `cmd_build` makes once per build.
@@ -52,9 +81,32 @@ fn engine_shader_corpus_step_passes() {
     step_validate_engine_shaders().expect("engine shader corpus must validate");
 }
 
-/// A clean packed `.wgsl` asset packs successfully.
 #[test]
-fn pack_validates_clean_wgsl_asset() {
+fn direct_metal_shader_library_rejects_non_macos_target() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "invalid-metal-target"
+[engine.packages]
+enabled = ["acacia-render"]
+
+[graphics.backend]
+linux = "metal"
+"#,
+    )
+    .unwrap();
+    let error = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
+        .err()
+        .expect("non-macOS Metal target must fail while resolving the build");
+    assert!(error.to_string().contains("only be built for macOS"));
+}
+
+/// A project shader is replaced by immutable metadata that points into the
+/// combined library; the content group never receives the imported WGSL.
+#[test]
+fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
@@ -69,12 +121,32 @@ fn pack_validates_clean_wgsl_asset() {
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_pack_content_groups(&ctx).unwrap();
+    let output = build_and_pack_content_groups(&ctx).unwrap();
 
-    assert!(ctx.build_dir.join("data/groups/default.group").exists());
+    let (_, payload) = read_group_asset(
+        &ctx.build_dir.join("data/groups/default.group"),
+        id,
+    );
+    assert_eq!(&payload[..4], b"ACSA");
+    assert!(!payload
+        .windows(b"@compute".len())
+        .any(|window| window == b"@compute"));
+
+    let asset = acacia_shader::ShaderAsset::decode(&payload).unwrap();
+    assert_eq!(asset.key().shader, format!("project://{id}"));
+    let compute = asset.compute().expect("compute metadata must be baked");
+    assert_eq!(compute.kernels()[0].name, "main");
+    assert_eq!(compute.kernels()[0].workgroup_size, [8, 4, 1]);
+
+    let library_path = output.library_path.expect("client build must emit library");
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(library_path).unwrap(),
+    )
+    .unwrap();
+    assert!(library.package(asset.key()).is_ok());
 }
 
-/// A broken packed `.wgsl` asset fails the pack step with a diagnostic that
+/// A broken imported `.wgsl` asset fails the library build with a diagnostic that
 /// names the asset file and carries the rewritten `[file:line]` span.
 #[test]
 fn pack_fails_on_broken_wgsl_asset() {
@@ -92,12 +164,12 @@ fn pack_fails_on_broken_wgsl_asset() {
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_pack_content_groups(&ctx)
+    let err = build_and_pack_content_groups(&ctx)
         .expect_err("broken shader must fail the pack step")
         .to_string();
 
     assert!(
-        err.contains("packed shader asset 'assets/shaders/broken.wgsl'"),
+        err.contains("shader 'assets/shaders/broken.wgsl'"),
         "error must name the asset file:\n{err}"
     );
     assert!(
@@ -106,9 +178,8 @@ fn pack_fails_on_broken_wgsl_asset() {
     );
 }
 
-/// `#import` between two packed shaders resolves — including across group
-/// boundaries (one shader in a labeled group, its import in the default
-/// group), which is why validation runs after all groups are collected.
+/// `#import` resolves across authored group labels at build time. Only the
+/// entry-point root is packed; its include is absent from groups and catalog.
 #[test]
 fn pack_resolves_imports_across_packed_shaders() {
     let dir = tempfile::tempdir().unwrap();
@@ -127,7 +198,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-render"]
 
 [assets.labels]
 fx = ["{id_root}"]
@@ -160,14 +231,24 @@ compression = "lz4"
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_pack_content_groups(&ctx).unwrap();
+    build_and_pack_content_groups(&ctx).unwrap();
 
-    assert!(ctx.build_dir.join("data/groups/fx.group").exists());
-    assert!(ctx.build_dir.join("data/groups/default.group").exists());
+    let fx_path = ctx.build_dir.join("data/groups/fx.group");
+    let (ids, payload) = read_group_asset(&fx_path, id_root);
+    assert_eq!(ids, vec![id_root]);
+    assert_eq!(&payload[..4], b"ACSA");
+    assert!(!ctx.build_dir.join("data/groups/default.group").exists());
+
+    step_generate_catalog(&ctx).unwrap();
+    let catalog = BinaryCatalog::from_bytes(
+        &std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap(),
+    )
+    .unwrap();
+    assert!(catalog.resolve_id(id_root).is_some());
+    assert!(catalog.resolve_id(id_common).is_none());
 }
 
-/// An `#import` that names no packed `.wgsl` asset is a hard pack failure:
-/// that source cannot exist at runtime.
+/// An `#import` that names no project `.wgsl` build input is a hard failure.
 #[test]
 fn pack_fails_on_unresolved_wgsl_import() {
     let dir = tempfile::tempdir().unwrap();
@@ -184,21 +265,21 @@ fn pack_fails_on_unresolved_wgsl_import() {
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_pack_content_groups(&ctx)
+    let err = build_and_pack_content_groups(&ctx)
         .expect_err("unresolved import must fail the pack step")
         .to_string();
 
     assert!(
-        err.contains("does not name a packed .wgsl asset"),
-        "expected packed-asset guidance in:\n{err}"
+        err.contains("does not name a project .wgsl asset"),
+        "expected project-asset guidance in:\n{err}"
     );
     assert!(err.contains("assets/shaders/root.wgsl"), "{err}");
 }
 
-/// A packed particle-effect document has its modifier-derived `particle_sim`
-/// define set composed and validated at pack time.
+/// A packed particle-effect document inserts its exact modifier-derived
+/// `particle_sim` variant into the runtime library.
 #[test]
-fn pack_validates_particle_effect_defines() {
+fn pack_bakes_exact_particle_effect_variant() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
@@ -220,9 +301,18 @@ fn pack_validates_particle_effect_defines() {
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_pack_content_groups(&ctx).unwrap();
+    let output = build_and_pack_content_groups(&ctx).unwrap();
 
     assert!(ctx.build_dir.join("data/groups/default.group").exists());
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
+    )
+    .unwrap();
+    let defines = ["MOD_DRAG".to_string(), "MOD_GRAVITY".to_string()]
+        .into_iter()
+        .collect();
+    let key = acacia_shader::VariantKey::new("vfx_particle_sim", defines);
+    assert!(library.package(&key).is_ok());
 }
 
 /// An unparseable particle-effect document fails the pack step with a
@@ -250,7 +340,7 @@ fn pack_fails_on_unparseable_particle_effect() {
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_pack_content_groups(&ctx)
+    let err = build_and_pack_content_groups(&ctx)
         .expect_err("unparseable effect must fail the pack step")
         .to_string();
 
@@ -258,6 +348,6 @@ fn pack_fails_on_unparseable_particle_effect() {
         err.contains("particle effect 'assets/effects/bad.acaciadata'"),
         "error must name the asset file:\n{err}"
     );
-    assert!(err.contains("failed shader validation"), "{err}");
+    assert!(err.contains("failed build-time shader composition"), "{err}");
     assert!(err.contains("failed to parse particle effect"), "{err}");
 }

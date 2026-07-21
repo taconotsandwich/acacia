@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_gpu::GpuDevice;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 #[cfg(feature = "editor-package-acacia-render2d")]
@@ -8,7 +8,7 @@ use super::drawing::clear_rgba_rect;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::drawing::draw_editor_2d_grid;
 use super::drawing::restore_rgba_rect;
-use super::readback::{finish_ready_readback, poll_readback};
+use super::readback::poll_readback;
 use super::{RenderSurface, ViewportRenderer};
 use crate::viewport_contract::ViewportPresentation;
 
@@ -43,20 +43,21 @@ impl ViewportRenderer {
         }
     }
 
-    pub(super) fn direct_presentation(&self) -> Option<ViewportPresentation> {
-        let textures = self.app.world.get_resource::<TextureStore>()?;
-        let texture = textures.texture(self.target.texture).ok()?.clone();
-        let image = match Image::try_from(texture) {
-            Ok(image) => image,
-            Err(err) => {
-                tracing::error!(target: "viewport", "viewport texture import failed: {err}");
-                return None;
-            }
-        };
-        Some(ViewportPresentation {
-            image,
+    pub fn poll_pending_presentation(&mut self) -> Option<ViewportPresentation> {
+        self.poll_pending_frame()?;
+        Some(self.readback_presentation())
+    }
+
+    pub(super) fn readback_presentation(&self) -> ViewportPresentation {
+        let pixels = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+            &self.last_frame,
+            self.width,
+            self.height,
+        );
+        ViewportPresentation {
+            image: Image::from_rgba8(pixels),
             overlay: self.authoring_overlay_image(),
-        })
+        }
     }
 
     fn authoring_overlay_image(&self) -> Image {
@@ -133,29 +134,29 @@ impl ViewportRenderer {
 
     /// Wait up to `timeout` for the currently pending GPU readback, returning
     /// the accepted frame when the readback contained presentable pixels. Used
-    /// by explicit captures and smoke tests; live presentation imports the
-    /// frame-target texture directly.
+    /// by explicit captures and smoke tests; live presentation polls the same
+    /// backend-independent readback path without waiting.
     pub fn wait_for_pending_readback(&mut self, timeout: Duration) -> Option<Vec<u8>> {
         if !self.gpu_ready || self.pending_readback.is_none() {
             return None;
         }
-        let completed = {
-            let gpu = self
-                .app
-                .world
-                .get_resource::<GpuDevice>()
-                .expect("gpu_ready implies GpuDevice present");
-            if gpu
-                .device()
-                .poll(wgpu::PollType::Wait {
-                    submission_index: None,
-                    timeout: Some(timeout),
-                })
-                .is_err()
-            {
-                return None;
+        let deadline = std::time::Instant::now().checked_add(timeout)?;
+        let completed = loop {
+            let completed = {
+                let gpu = self
+                    .app
+                    .world
+                    .get_resource::<GpuDevice>()
+                    .expect("gpu_ready implies GpuDevice present");
+                poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu)
+            };
+            if completed {
+                break true;
             }
-            finish_ready_readback(&mut self.pending_readback, &mut self.last_frame)
+            if self.pending_readback.is_none() || std::time::Instant::now() >= deadline {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(1));
         };
         if completed {
             self.completed_readbacks += 1;

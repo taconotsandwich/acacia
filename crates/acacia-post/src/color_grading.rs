@@ -6,14 +6,22 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
+    BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    TextureViewDimension, VertexState,
+};
+use acacia_gpu::{
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
+    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
+};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use wgpu::util::DeviceExt;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-
-const COLOR_GRADING_SHADER: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,21 +95,26 @@ impl ColorGradingSettings {
 /// buffer, and bind group are rebuilt each frame. The shader has no `f16`
 /// variant, so the bundle is keyed solely on the HDR target format.
 struct ColorGradingPipeline {
-    layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::RenderPipeline,
+    layout: BindGroupLayout,
+    pipeline: RenderPipeline,
 }
 
 impl ColorGradingPipeline {
-    fn build(device: &wgpu::Device, hdr_format: wgpu::TextureFormat) -> Self {
-        let layout = texture_params_layout(device, "color_grading_bgl");
+    fn build(
+        gpu: &GpuDevice,
+        shader_package: &ShaderArtifactPackage,
+        hdr_format: TextureFormat,
+    ) -> Result<Self, GpuError> {
+        let layout = texture_params_layout(gpu, "color_grading_bgl")?;
         let pipeline = render_pipeline(
-            device,
+            gpu,
             "color_grading_pipeline",
             &layout,
             hdr_format,
             "fs_grade",
-        );
-        Self { layout, pipeline }
+            shader_package,
+        )?;
+        Ok(Self { layout, pipeline })
     }
 }
 
@@ -171,6 +184,7 @@ impl RenderFeature for ColorGradingFeature {
             .unwrap_or_default()
             .hdr_format;
         let settings = ColorGradingSettings::from_config(self.config);
+        let shader_package = crate::shader_package::fixed(world, "color_grading");
 
         let cell = Arc::clone(&self.pipeline);
         graph.add_pass("color_grading", move |b| {
@@ -195,17 +209,25 @@ impl RenderFeature for ColorGradingFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
+                let device = res.gpu;
                 // Build (once) or fetch the cached color-grading pipeline. The
                 // HDR target format is the only pipeline determinant.
-                let pipeline = cell.get_or_build(
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("color_grading: baked shader package missing");
+                    return;
+                };
+                let Ok(pipeline) = cell.get_or_try_build(
                     PostPipelineKey {
                         supports_f16: res.gpu.supports_f16(),
                         target_format: hdr_format,
                     },
-                    || ColorGradingPipeline::build(device, hdr_format),
-                );
-                let sampler = linear_sampler(device, "color_grading_sampler");
+                    || ColorGradingPipeline::build(device, shader_package, hdr_format),
+                ) else {
+                    return;
+                };
+                let Ok(sampler) = linear_sampler(device, "color_grading_sampler") else {
+                    return;
+                };
                 let params = ColorGradingParamsGpu {
                     post_exposure: settings.post_exposure,
                     contrast: settings.contrast,
@@ -216,17 +238,22 @@ impl RenderFeature for ColorGradingFeature {
                     _pad1: 0.0,
                     _pad2: 0.0,
                 };
-                let params_buffer = uniform_buffer(device, "color_grading_params", &params);
-                let bind_group = texture_params_bind_group(
+                let Ok(params_buffer) = uniform_buffer(device, "color_grading_params", &params)
+                else {
+                    return;
+                };
+                let Ok(bind_group) = texture_params_bind_group(
                     device,
                     "color_grading_bg",
                     &pipeline.layout,
                     hdr_view,
                     &sampler,
                     &params_buffer,
-                );
+                ) else {
+                    return;
+                };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipeline.pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
@@ -239,53 +266,56 @@ impl RenderFeature for ColorGradingFeature {
     }
 }
 
-fn linear_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
-    device.create_sampler(&wgpu::SamplerDescriptor {
+fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {
+    gpu.create_sampler(&SamplerDescriptor {
         label: Some(label),
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        mag_filter: FilterMode::Linear,
+        min_filter: FilterMode::Linear,
+        mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
     })
 }
 
 fn uniform_buffer<T: bytemuck::Pod>(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &'static str,
     value: &T,
-) -> wgpu::Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+) -> Result<Buffer, GpuError> {
+    gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some(label),
         contents: bytemuck::bytes_of(value),
-        usage: wgpu::BufferUsages::UNIFORM,
+        usage: BufferUsages::UNIFORM,
     })
 }
 
-fn texture_params_layout(device: &wgpu::Device, label: &'static str) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn texture_params_layout(
+    gpu: &GpuDevice,
+    label: &'static str,
+) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some(label),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
             },
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
                 count: None,
             },
-            wgpu::BindGroupLayoutEntry {
+            BindGroupLayoutEntry {
                 binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -296,26 +326,26 @@ fn texture_params_layout(device: &wgpu::Device, label: &'static str) -> wgpu::Bi
 }
 
 fn texture_params_bind_group<'a>(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &'static str,
-    layout: &'a wgpu::BindGroupLayout,
-    texture_view: &'a wgpu::TextureView,
-    sampler: &'a wgpu::Sampler,
-    params_buffer: &'a wgpu::Buffer,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    layout: &'a BindGroupLayout,
+    texture_view: &'a TextureView,
+    sampler: &'a Sampler,
+    params_buffer: &'a Buffer,
+) -> Result<BindGroup, GpuError> {
+    gpu.create_bind_group(&BindGroupDescriptor {
         label: Some(label),
         layout,
         entries: &[
-            wgpu::BindGroupEntry {
+            BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(texture_view),
+                resource: BindingResource::TextureView(texture_view),
             },
-            wgpu::BindGroupEntry {
+            BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
+                resource: BindingResource::Sampler(sampler),
             },
-            wgpu::BindGroupEntry {
+            BindGroupEntry {
                 binding: 2,
                 resource: params_buffer.as_entire_binding(),
             },
@@ -324,46 +354,48 @@ fn texture_params_bind_group<'a>(
 }
 
 fn render_pipeline(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &'static str,
-    bind_group_layout: &wgpu::BindGroupLayout,
-    target_format: wgpu::TextureFormat,
+    bind_group_layout: &BindGroupLayout,
+    target_format: TextureFormat,
     fragment_entry: &'static str,
-) -> wgpu::RenderPipeline {
-    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    shader_package: &ShaderArtifactPackage,
+) -> Result<RenderPipeline, GpuError> {
+    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("color_grading_shader"),
-        source: wgpu::ShaderSource::Wgsl(COLOR_GRADING_SHADER.into()),
-    });
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        package: shader_package,
+    })?;
+    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[Some(bind_group_layout)],
         immediate_size: 0,
-    });
+    })?;
+    let targets = [Some(ColorTargetState {
+        format: target_format,
+        blend: None,
+        write_mask: ColorWrites::ALL,
+    })];
 
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
+        vertex: VertexState {
             module: &shader_module,
             entry_point: Some("vs_main"),
             buffers: &[],
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
         },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
+        multisample: MultisampleState::default(),
+        fragment: Some(FragmentState {
             module: &shader_module,
             entry_point: Some(fragment_entry),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
+            targets: &targets,
+            compilation_options: PipelineCompilationOptions::default(),
         }),
         multiview_mask: None,
         cache: None,
@@ -427,7 +459,7 @@ mod tests {
         let world = World::new();
 
         graph.add_pass("lighting", |b| {
-            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
         });
         ColorGradingFeature::new().build(&mut graph, &world);
 
@@ -442,12 +474,12 @@ mod tests {
         let world = World::new();
 
         graph.add_pass("lighting", |b| {
-            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
         });
         ColorGradingFeature::new().build(&mut graph, &world);
         graph.add_pass("tonemap", |b| {
             b.read("color_graded_hdr");
-            b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+            b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
         });
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
         graph.add_pass("composite", |b| {

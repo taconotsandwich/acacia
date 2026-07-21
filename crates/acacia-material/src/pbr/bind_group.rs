@@ -7,265 +7,319 @@ impl PbrMaterial {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("pbr_material"),
                 entries: &[
                     // binding 0: uniform buffer
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
                     // binding 1: albedo texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 2: albedo sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 3: normal texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 3,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 4: normal sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 4,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 5: emissive texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 5,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 6: emissive sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 6,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 7: metallic-roughness texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 7,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 8: metallic-roughness sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 8,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 9: occlusion texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 9,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 10: occlusion sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 10,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 11: alpha texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 11,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 12: alpha sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 12,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 13: clearcoat strength texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 13,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 14: clearcoat strength sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 14,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 15: clearcoat roughness texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 15,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 16: clearcoat roughness sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 16,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 17: clearcoat normal texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 17,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 18: clearcoat normal sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 18,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 19: sheen color texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 19,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 20: sheen color sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 20,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 21: sheen roughness texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 21,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 22: sheen roughness sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 22,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 23: specular texture (F0 color RGB, strength A)
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 23,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 24: transmission texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 24,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 25: thickness texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 25,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
                     // binding 26: shared specular/transmission/thickness/anisotropy sampler
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 26,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                     // binding 27: anisotropy direction/strength texture
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 27,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
@@ -383,7 +437,12 @@ impl PbrMaterial {
         anisotropy_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "pbr_material", data, wgpu::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(
+            gpu,
+            "pbr_material",
+            data,
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
 
         let normal_tex = normal_texture.unwrap_or(albedo_texture);
         let emissive_tex = emissive_texture.unwrap_or(albedo_texture);

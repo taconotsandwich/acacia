@@ -1,0 +1,10 @@
+ffi_group = "Render"
+
+[[functions]]
+name = "acacia_graphics_snapshot"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the current linked-backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error."

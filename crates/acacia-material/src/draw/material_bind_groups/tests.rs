@@ -211,17 +211,17 @@ fn texture_signature_rejects_incomplete_mip_data() {
 fn compressed_image_formats_map_to_gpu_formats() {
     assert_eq!(
         image_wgpu_format(ImageFormat::Bc7),
-        wgpu::TextureFormat::Bc7RgbaUnormSrgb
+        acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Etc2),
-        wgpu::TextureFormat::Etc2Rgba8UnormSrgb
+        acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Astc4x4),
-        wgpu::TextureFormat::Astc {
-            block: wgpu::AstcBlock::B4x4,
-            channel: wgpu::AstcChannel::UnormSrgb,
+        acacia_gpu::api::TextureFormat::Astc {
+            block: acacia_gpu::api::AstcBlock::B4x4,
+            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
         }
     );
 }

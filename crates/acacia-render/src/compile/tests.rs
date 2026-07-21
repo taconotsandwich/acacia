@@ -4,11 +4,11 @@ use acacia_gpu::TextureHandle;
 pub(super) fn simple_chain() -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("a", |b| {
-        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("b", |b| {
         b.read("color");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("c", |b| {
@@ -38,11 +38,11 @@ fn compile_cached_reuses_identical_rebuilt_graph() {
 
     graph.clear();
     graph.add_pass("a", |b| {
-        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("b", |b| {
         b.read("color");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("c", |b| {
@@ -60,18 +60,18 @@ fn diamond_dag() {
     let mut graph = RenderGraph::new(1920, 1080);
     // A writes color and depth
     graph.add_pass("a", |b| {
-        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     // B reads color
     graph.add_pass("b", |b| {
         b.read("color");
-        b.write_color("b_out", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("b_out", acacia_gpu::TextureFormat::Rgba16Float);
     });
     // C reads depth
     graph.add_pass("c", |b| {
         b.read("depth");
-        b.write_color("c_out", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("c_out", acacia_gpu::TextureFormat::Rgba16Float);
     });
     // D reads both B and C outputs
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
@@ -94,6 +94,15 @@ fn diamond_dag() {
     assert_eq!(names[3], "d");
     assert!(names[1..3].contains(&"b"));
     assert!(names[1..3].contains(&"c"));
+
+    assert_eq!(
+        compiled.recording_schedule.initial_dependencies,
+        vec![0, 1, 1, 2]
+    );
+    assert_eq!(
+        compiled.recording_schedule.dependents,
+        vec![vec![1, 2], vec![3], vec![3], vec![]]
+    );
 }
 
 #[test]
@@ -141,10 +150,10 @@ fn single_pass() {
 fn multiple_independent_passes() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("a", |b| {
-        b.write_color("a_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("a_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("b", |b| {
-        b.write_color("b_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("b_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("c", |b| {
@@ -158,6 +167,51 @@ fn multiple_independent_passes() {
     assert_eq!(compiled.pass_order.len(), 3);
     // c must be last
     assert_eq!(compiled.pass_order[2], PassId(2));
+    assert_eq!(
+        compiled.recording_schedule.initial_dependencies,
+        vec![0, 0, 2]
+    );
+    assert_eq!(
+        compiled.recording_schedule.dependents,
+        vec![vec![2], vec![2], vec![]]
+    );
+}
+
+#[test]
+fn later_writer_waits_for_all_prior_readers() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("write_first", |b| {
+        b.write_color("shared", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("read_left", |b| {
+        b.read("shared");
+        b.write_color("left", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("read_right", |b| {
+        b.read("shared");
+        b.write_color("right", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("write_second", |b| {
+        b.read("left");
+        b.read("right");
+        b.write_color("shared", acacia_gpu::TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("output", |b| {
+        b.read("shared");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    assert_eq!(
+        compiled.recording_schedule.initial_dependencies,
+        vec![0, 1, 1, 3, 1]
+    );
+    assert_eq!(
+        compiled.recording_schedule.dependents,
+        vec![vec![1, 2, 3], vec![3], vec![3], vec![4], vec![]]
+    );
 }
 
 #[test]
@@ -166,7 +220,7 @@ fn imported_resource_no_writer_edge() {
     graph.import_texture("shadow_atlas", TextureHandle::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("shadow_atlas");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -197,10 +251,10 @@ fn no_output_returns_error() {
 fn unused_pass_is_rejected() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("used", |b| {
-        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("unused", |b| {
-        b.write_color("nobody_reads_this", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("nobody_reads_this", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -222,11 +276,11 @@ fn unused_pass_chain_is_rejected() {
     // A chain of passes: a -> b -> c, but only c writes to output
     // d -> e is an unrelated chain that should be eliminated
     graph.add_pass("a", |b| {
-        b.write_color("a_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("a_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("b", |b| {
         b.read("a_out");
-        b.write_color("b_out", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("b_out", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("c", |b| {
@@ -235,11 +289,11 @@ fn unused_pass_chain_is_rejected() {
     });
     // Unrelated chain
     graph.add_pass("d", |b| {
-        b.write_color("d_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("d_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("e", |b| {
         b.read("d_out");
-        b.write_color("e_out", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("e_out", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.set_output("swap");
 
@@ -264,7 +318,7 @@ fn imported_resources_used_by_live_passes_survive() {
     graph.import_texture("shadow_atlas", TextureHandle::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("shadow_atlas");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -301,16 +355,16 @@ fn lifetime_spans_first_write_to_last_read() {
 fn unconsumed_bloom_is_rejected() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |b| {
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("lighting", |b| {
         b.read("albedo");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     // Bloom writes bloom_result but nothing reads it
     graph.add_pass("bloom_downsample", |b| {
         b.read("hdr");
-        b.write_color_scaled("bloom_result", wgpu::TextureFormat::Rgba16Float, 0.5);
+        b.write_color_scaled("bloom_result", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
     });
     // Tonemap only reads hdr, not bloom_result
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
@@ -336,11 +390,11 @@ fn resource_lifetime_acquire_release_order() {
     let mut graph = RenderGraph::new(1920, 1080);
 
     graph.add_pass("pass1", |b| {
-        b.write_color("R", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("R", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("pass2", |b| {
         b.read("R");
-        b.write_color("intermediate", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("intermediate", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("pass3", |b| {
@@ -389,16 +443,16 @@ fn conditional_pass_exclusion() {
     let make_graph = |include_bloom: bool| -> RenderGraph {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("gbuffer", |b| {
-            b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+            b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
         });
         graph.add_pass("lighting", |b| {
             b.read("albedo");
-            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+            b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
         });
         if include_bloom {
             graph.add_pass("bloom_downsample", |b| {
                 b.read("hdr");
-                b.write_color_scaled("bloom_result", wgpu::TextureFormat::Rgba16Float, 0.5);
+                b.write_color_scaled("bloom_result", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
             });
         }
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -449,16 +503,16 @@ fn full_spec_graph_compiles() {
     let mut graph = RenderGraph::new(1920, 1080);
 
     graph.add_pass("shadow_csm_0", |b| {
-        b.write_depth("shadow_atlas", wgpu::TextureFormat::Depth32Float);
+        b.write_depth("shadow_atlas", acacia_gpu::TextureFormat::Depth32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     graph.add_compute_pass("light_cluster", |b| {
         b.read("depth");
-        b.write_buffer("light_clusters", wgpu::BufferUsages::STORAGE, 65536);
+        b.write_buffer("light_clusters", acacia_gpu::BufferUsages::STORAGE, 65536);
     });
     graph.add_pass("lighting", |b| {
         b.read("albedo");
@@ -466,16 +520,16 @@ fn full_spec_graph_compiles() {
         b.read("depth");
         b.read("shadow_atlas");
         b.read_buffer("light_clusters");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.add_pass("bloom_downsample", |b| {
         b.read("hdr");
-        b.write_color_scaled("bloom_result", wgpu::TextureFormat::Rgba16Float, 0.5);
+        b.write_color_scaled("bloom_result", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
     });
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.read("bloom_result");
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -515,13 +569,13 @@ fn full_spec_graph_compiles() {
 fn overdraw_chain_all_writers_survive() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("unlit_forward", |b| {
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("tonemap", |b| {
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("editor_grid", |b| {
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -547,13 +601,13 @@ fn overdraw_chain_all_writers_survive() {
 fn overdraw_chain_topological_order() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("first", |b| {
-        b.write_color("target", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("target", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("second", |b| {
-        b.write_color("target", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("target", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("third", |b| {
-        b.write_color("target", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("target", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("output", |b| {

@@ -14,7 +14,7 @@ pub use parameters::{
 };
 pub use shader::{
     acacia_compute_shader_destroy, acacia_compute_shader_dispatch,
-    acacia_compute_shader_find_kernel, acacia_compute_shader_load,
+    acacia_compute_shader_find_kernel, acacia_compute_shader_instantiate,
 };
 
 #[cfg(test)]
@@ -22,7 +22,6 @@ mod tests {
     use acacia_ecs::World;
     use acacia_gpu::compute_buffer::ComputeBufferRegistry;
     use acacia_gpu::compute_shader::ComputeShaderRegistry;
-    use acacia_gpu::handle::Handle;
     use acacia_gpu::readback::ReadbackRegistry;
     use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
@@ -57,64 +56,6 @@ mod tests {
         world.insert_resource(ComputeBufferRegistry::new());
         world.insert_resource(ReadbackRegistry::new());
         world
-    }
-
-    #[test]
-    fn compute_shader_load_preprocesses_source() {
-        let mut world = setup_world();
-        let _guard = WorldPtrTestGuard::new(&mut world);
-        let source = b"
-            @compute @workgroup_size(8, 2)
-            fn main() {}
-        ";
-        let mut handle = 0_u64;
-
-        let status = unsafe {
-            acacia_compute_shader_load(source.as_ptr(), source.len() as i32, &mut handle)
-        };
-
-        assert_eq!(status, StatusCode::Ok);
-        let registry = world.resource::<ComputeShaderRegistry>();
-        let entry = registry
-            .get(unsafe { Handle::from_bits(handle) })
-            .expect("shader should be loaded");
-        assert_eq!(entry.kernels[0].name, "main");
-        assert_eq!(entry.kernels[0].workgroup_size, [8, 2, 1]);
-        assert!(entry.module.is_none());
-    }
-
-    #[test]
-    fn compute_shader_load_rejects_missing_import() {
-        let mut world = setup_world();
-        let _guard = WorldPtrTestGuard::new(&mut world);
-        let source = br#"
-            #import "missing.wgsl"
-            @compute @workgroup_size(1)
-            fn main() {}
-        "#;
-        let mut handle = 0_u64;
-
-        let status = unsafe {
-            acacia_compute_shader_load(source.as_ptr(), source.len() as i32, &mut handle)
-        };
-
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(handle, 0);
-    }
-
-    #[test]
-    fn compute_shader_load_missing_registry_returns_error() {
-        let mut world = World::new();
-        let _guard = WorldPtrTestGuard::new(&mut world);
-        let source = b"@compute @workgroup_size(1)\nfn main() {}";
-        let mut handle = 0_u64;
-
-        let status = unsafe {
-            acacia_compute_shader_load(source.as_ptr(), source.len() as i32, &mut handle)
-        };
-
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(handle, 0);
     }
 
     #[test]
@@ -231,7 +172,10 @@ mod tests {
 
             let mut readback_status = ReadbackStatus::Pending as u8;
             for _ in 0..64 {
-                world.resource::<GpuDevice>().poll_wait();
+                world
+                    .resource::<GpuDevice>()
+                    .poll_wait()
+                    .expect("readback submission completes");
                 let status = unsafe { acacia_readback_poll(readback_handle, &mut readback_status) };
                 assert_eq!(status, StatusCode::Ok);
                 assert!(world.get_resource::<GpuDevice>().is_some());
@@ -254,7 +198,8 @@ mod tests {
 
         let _ = world.remove_resource::<BufferStore>();
         if let Some(gpu) = world.remove_resource::<GpuDevice>() {
-            gpu.poll_and_destroy();
+            gpu.poll_and_destroy()
+                .expect("readback GPU resources retire");
         }
     }
 }

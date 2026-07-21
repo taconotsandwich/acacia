@@ -245,7 +245,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
         TextureHandle::PLACEHOLDER,
         1920,
         1080,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
     ));
 
     let camera = world.spawn();

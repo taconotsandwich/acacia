@@ -137,7 +137,7 @@ fn insert_frame_target(world: &mut acacia_ecs::World, width: u32, height: u32) {
         TextureHandle::PLACEHOLDER,
         width,
         height,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
     ));
 }
 

@@ -114,7 +114,7 @@ pub use visible_range::{visible_tile_range, TileRange};
 /// Source for `tilemap.wgsl` — embedded into the binary at compile time so
 /// the pipeline can be built without filesystem access (matches the
 /// `SPRITE_SHADER_SRC` convention).
-#[cfg(feature = "render")]
+#[cfg(feature = "shader-authoring")]
 pub const TILEMAP_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));
 
@@ -125,12 +125,12 @@ pub const TILEMAP_SHADER_SRC: &str =
 /// `tests/shader_parse.rs` validates the registry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
 /// learn the crate's full shader surface without scanning source.
-#[cfg(feature = "render")]
+#[cfg(feature = "shader-authoring")]
 pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
     &[acacia_shader::ShaderVariantSet {
         name: "tilemap",
         root_path: "tilemap.wgsl",
         root_source: TILEMAP_SHADER_SRC,
         includes: &[],
-        define_sets: &[&[]],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     }];

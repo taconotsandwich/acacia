@@ -93,13 +93,13 @@ pub fn create_model_bind_group_layout(
 ) -> BindGroupLayoutHandle {
     bind_groups.create_layout(
         gpu,
-        &wgpu::BindGroupLayoutDescriptor {
+        &acacia_gpu::api::BindGroupLayoutDescriptor {
             label: Some("model_matrix"),
-            entries: &[wgpu::BindGroupLayoutEntry {
+            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
+                visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -123,7 +123,7 @@ pub fn create_model_bind_group(
         gpu,
         "model_matrix",
         data,
-        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
     );
     let textures = TextureStore::new();
     let samplers = SamplerCache::new();

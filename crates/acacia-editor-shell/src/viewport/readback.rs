@@ -1,10 +1,15 @@
 use std::sync::mpsc::{self, TryRecvError};
 
-use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{
+    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
+};
+use acacia_gpu::{
+    BufferUsages, Extent3d, GpuDevice, GpuError, MemoryIntent, Origin3d, TexelCopyBufferLayout,
+    TextureAspect, COPY_BYTES_PER_ROW_ALIGNMENT,
+};
 
 pub(super) struct PendingViewportReadback {
-    staging: wgpu::Buffer,
-    receiver: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    receiver: mpsc::Receiver<Result<Vec<u8>, String>>,
     height: u32,
     padded_bytes_per_row: u32,
     unpadded_bytes_per_row: u32,
@@ -26,9 +31,9 @@ pub(super) fn poll_readback(
     if pending_readback.is_none() {
         return false;
     }
-    gpu.device()
-        .poll(wgpu::PollType::Poll)
-        .expect("device poll");
+    if let Err(err) = gpu.poll() {
+        tracing::warn!(target: "viewport", "gpu poll failed during readback: {err}");
+    }
     finish_ready_readback(pending_readback, last_frame)
 }
 
@@ -41,9 +46,9 @@ pub(super) fn finish_ready_readback(
     };
     let status = pending.receiver.try_recv();
     match status {
-        Ok(Ok(())) => {
+        Ok(Ok(bytes)) => {
             let pending = pending_readback.take().expect("pending readback");
-            if let Some(frame) = finish_texture_readback(pending) {
+            if let Some(frame) = finish_texture_readback(pending, &bytes) {
                 *last_frame = frame;
                 true
             } else {
@@ -66,77 +71,84 @@ pub(super) fn finish_ready_readback(
 
 pub(super) fn start_texture_readback(
     gpu: &GpuDevice,
-    texture: &wgpu::Texture,
+    texture: &Texture,
     width: u32,
     height: u32,
-) -> PendingViewportReadback {
+) -> Result<PendingViewportReadback, GpuError> {
     const BYTES_PER_PIXEL: u32 = 4;
-    const ALIGN: u32 = 256;
 
     let unpadded_bytes_per_row = width * BYTES_PER_PIXEL;
-    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(ALIGN) * ALIGN;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT)
+        * COPY_BYTES_PER_ROW_ALIGNMENT;
+    let readback_size = u64::from(padded_bytes_per_row) * u64::from(height);
 
-    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-        label: Some("editor_viewport_async_readback"),
-        size: (padded_bytes_per_row * height) as u64,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-
-    let mut encoder = gpu
-        .device()
-        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+    let staging = gpu.create_buffer_with_memory(
+        &BufferDescriptor {
             label: Some("editor_viewport_async_readback"),
-        });
+            size: readback_size,
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        },
+        Some(MemoryIntent::CpuReadback),
+    )?;
+
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("editor_viewport_async_readback"),
+    });
     encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
+        TexelCopyTextureInfo {
             texture,
             mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
         },
-        wgpu::TexelCopyBufferInfo {
+        TexelCopyBufferInfo {
             buffer: &staging,
-            layout: wgpu::TexelCopyBufferLayout {
+            layout: TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(padded_bytes_per_row),
                 rows_per_image: Some(height),
             },
         },
-        wgpu::Extent3d {
+        Extent3d {
             width,
             height,
             depth_or_array_layers: 1,
         },
     );
-    gpu.submit(encoder.finish());
+    let submission = gpu.submit(encoder.finish())?;
 
-    let slice = staging.slice(..);
     let (sender, receiver) = mpsc::channel();
-    slice.map_async(wgpu::MapMode::Read, move |result| {
-        let _ = sender.send(result);
-    });
+    let readback_gpu = gpu.clone();
+    std::thread::Builder::new()
+        .name("acacia-editor-readback".to_string())
+        .spawn(move || {
+            let result = pollster::block_on(readback_gpu.read_buffer(
+                &staging,
+                0..readback_size,
+                Some(submission),
+            ))
+            .map_err(|err| err.to_string());
+            let _ = sender.send(result);
+        })
+        .map_err(|err| GpuError::Command(format!("failed to spawn viewport readback: {err}")))?;
 
-    PendingViewportReadback {
-        staging,
+    Ok(PendingViewportReadback {
         receiver,
         height,
         padded_bytes_per_row,
         unpadded_bytes_per_row,
-    }
+    })
 }
 
-fn finish_texture_readback(pending: PendingViewportReadback) -> Option<Vec<u8>> {
-    let slice = pending.staging.slice(..);
-    let mapped = slice.get_mapped_range();
+fn finish_texture_readback(pending: PendingViewportReadback, bytes: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity((pending.unpadded_bytes_per_row * pending.height) as usize);
     for row in 0..pending.height as usize {
         let start = row * pending.padded_bytes_per_row as usize;
         let end = start + pending.unpadded_bytes_per_row as usize;
-        out.extend_from_slice(&mapped[start..end]);
+        let row = bytes.get(start..end)?;
+        out.extend_from_slice(row);
     }
-    drop(mapped);
-    pending.staging.unmap();
     if is_debug_magenta_contaminated(&out) || is_transparent_frame(&out) {
         None
     } else {

@@ -1,5 +1,5 @@
 use acacia_rhi::{
-    BufferTextureCopyView, BufferUsages, CompiledFrame, FrameOperation, RhiError, RhiResult,
+    BufferTextureCopyView, BufferUsages, FrameOperation, OrderedSubmission, RhiError, RhiResult,
     TextureCopyView, TextureUsages, TransferCommand, TransferPacket,
 };
 
@@ -12,12 +12,14 @@ use crate::{
 };
 
 impl WgpuDevice {
-    pub(crate) fn preflight_frame(&self, frame: &CompiledFrame) -> RhiResult<()> {
-        for operation in &frame.operations {
-            match operation {
-                FrameOperation::Transfer(packet) => self.preflight_transfer(packet)?,
-                FrameOperation::Compute(packet) => self.preflight_compute(packet)?,
-                FrameOperation::Render(packet) => self.preflight_render(packet)?,
+    pub(crate) fn preflight_submission(&self, submission: &OrderedSubmission) -> RhiResult<()> {
+        for command_packet in &submission.packets {
+            for operation in &command_packet.operations {
+                match operation {
+                    FrameOperation::Transfer(packet) => self.preflight_transfer(packet)?,
+                    FrameOperation::Compute(packet) => self.preflight_compute(packet)?,
+                    FrameOperation::Render(packet) => self.preflight_render(packet)?,
+                }
             }
         }
         Ok(())
@@ -253,6 +255,7 @@ impl WgpuDevice {
         slice: acacia_rhi::BufferSlice,
         usage: BufferUsages,
     ) -> RhiResult<()> {
+        self.check_buffer_not_mapped(slice.buffer)?;
         let buffer = self.buffers.lock().get_cloned(slice.buffer)?;
         require_usage(buffer.descriptor.usage, usage, "buffer slice")?;
         let size = slice
@@ -268,6 +271,7 @@ impl WgpuDevice {
         size: u64,
         usage: BufferUsages,
     ) -> RhiResult<NativeBuffer> {
+        self.check_buffer_not_mapped(handle)?;
         let buffer = self.buffers.lock().get_cloned(handle)?;
         require_usage(buffer.descriptor.usage, usage, "buffer operation")?;
         validate_range(buffer.descriptor.size, offset, size, "buffer operation")?;
@@ -283,6 +287,7 @@ impl WgpuDevice {
         texture: &NativeTexture,
         side: TextureBufferSide,
     ) -> RhiResult<()> {
+        self.check_buffer_not_mapped(view.buffer)?;
         let buffer = self.buffers.lock().get_cloned(view.buffer)?;
         require_usage(buffer.descriptor.usage, usage, "buffer-texture copy")?;
         validate_texel_layout(
@@ -294,6 +299,19 @@ impl WgpuDevice {
             true,
             side,
         )
+    }
+
+    pub(crate) fn check_buffer_not_mapped(
+        &self,
+        handle: acacia_rhi::BufferHandle,
+    ) -> RhiResult<()> {
+        if self.active_readbacks.lock().contains(&handle.to_bits()) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "compiled frame",
+                reason: "submission references a buffer with an active readback".into(),
+            });
+        }
+        Ok(())
     }
 
     fn check_texture(

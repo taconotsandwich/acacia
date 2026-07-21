@@ -1,45 +1,47 @@
-//! wgpu pipeline + bind group layout construction for the sprite renderer.
+//! Backend-neutral pipeline and bind-group layout construction for sprites.
 //!
 //! Exposed as plain functions so the render plugin and integration tests can
 //! both build pipelines without depending on a project-wide pipeline cache.
 //!
-//! Shader at [crate::shaders] / `sprite.wgsl` is included at compile time so
-//! the pipeline can be built without filesystem access (works in headless
-//! tests and downstream consumers without a shader directory).
+//! Authored WGSL is exposed only behind `shader-authoring` for the build-time
+//! AOT registry. Shipped runtimes resolve immutable packages from the baked
+//! [`ShaderLibrary`].
 
-use acacia_shader::ShaderVariantSet;
-use bytemuck::{Pod, Zeroable};
-use wgpu::{
+use std::collections::BTreeSet;
+
+use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
     BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    Device, FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor,
-    SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderSource, ShaderStages,
-    TextureFormat, TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout,
-    VertexFormat, VertexState, VertexStepMode,
+    SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderStages, TextureFormat,
+    TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
+    VertexState, VertexStepMode,
 };
+use acacia_gpu::{GpuDevice, GpuError};
+#[cfg(feature = "shader-authoring")]
+use acacia_shader::ShaderVariantSet;
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+use bytemuck::{Pod, Zeroable};
 
 use crate::instance;
 use crate::sprite_asset::AlphaMode;
 
 /// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
+#[cfg(feature = "shader-authoring")]
 pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
 
 /// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
 /// Selected at pipeline build time when `Light2DPlugin` is installed.
 ///
-/// Two shader strings (one per variant) rather than a single string with
-/// `#ifdef HAS_NORMAL_MAP` guards: the sprite shader is loaded via
-/// `include_str!` + `wgpu::ShaderSource::Wgsl` directly and does not go
-/// through `acacia-shader`'s preprocessor, so `#ifdef` directives would land
-/// unprocessed in the WGSL feed and fail compilation. Wiring the preprocessor
-/// in just for the sprite shader would be a much bigger change than this
-/// phase warrants; two strings is the smaller, more localized fix.
+/// This remains a separate static module rather than a preprocessor variant of
+/// the base sprite shader, so each module has an independent baked package.
+#[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
 
-/// Every WGSL module this crate feeds to wgpu, as statically enumerable
-/// shader variant sets. The lit MRT variant is a separate static module
+/// Every authored WGSL module this crate registers for AOT compilation, as
+/// statically enumerable shader variant sets. The lit MRT variant is a separate static module
 /// rather than a define of the base sprite shader (see
 /// [`SPRITE_LIT_SHADER_SRC`]), so both register as single static variants:
 /// no includes, one empty define set.
@@ -48,20 +50,21 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.
+#[cfg(feature = "shader-authoring")]
 pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
     ShaderVariantSet {
         name: "sprite",
         root_path: "sprite.wgsl",
         root_source: SPRITE_SHADER_SRC,
         includes: &[],
-        define_sets: &[&[]],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "sprite_lit",
         root_path: "sprite_lit.wgsl",
         root_source: SPRITE_LIT_SHADER_SRC,
         includes: &[],
-        define_sets: &[&[]],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
 ];
 
@@ -126,30 +129,43 @@ pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
     }
 }
 
-/// Compile the sprite WGSL shader. Naga errors out at this call site if the
-/// shader has any syntax / binding / type mismatch; the result is reused for
-/// every pipeline derived from it.
-pub fn compile_sprite_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+/// Resolve the baked sprite package and create the backend shader module reused
+/// by every pipeline derived from it.
+pub fn compile_sprite_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    color_format: TextureFormat,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("sprite", target_defines(color_format)))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
-        source: ShaderSource::Wgsl(SPRITE_SHADER_SRC.into()),
-    })
+        package: &package,
+    })?)
 }
 
-/// Compile the lit (MRT) variant of the sprite shader. Emits `@location(0)`
+/// Resolve the baked lit (MRT) sprite package. It emits `@location(0)`
 /// color and `@location(1)` float normal (`Rgba16Float`; see
 /// [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines built with
 /// `lit: true` when `Light2DPlugin` is installed.
-pub fn compile_sprite_lit_shader(device: &Device) -> ShaderModule {
-    device.create_shader_module(ShaderModuleDescriptor {
+pub fn compile_sprite_lit_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    color_format: TextureFormat,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("sprite_lit", target_defines(color_format)))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader_lit"),
-        source: ShaderSource::Wgsl(SPRITE_LIT_SHADER_SRC.into()),
-    })
+        package: &package,
+    })?)
 }
 
 /// Bind group layout for group 0 (per-frame view uniform).
-pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.render2d.view_bgl"),
         entries: &[BindGroupLayoutEntry {
             binding: 0,
@@ -165,8 +181,8 @@ pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
 }
 
 /// Bind group layout for group 1 (per-atlas texture + sampler).
-pub fn atlas_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn atlas_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.render2d.atlas_bgl"),
         entries: &[
             BindGroupLayoutEntry {
@@ -193,8 +209,8 @@ pub fn atlas_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// Same shape as [`atlas_bind_group_layout`] but used by the lit pipeline
 /// variant. Only created when `Light2DPlugin` is installed; the unlit
 /// pipeline does not include this layout.
-pub fn normal_bind_group_layout(device: &Device) -> BindGroupLayout {
-    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.render2d.normal_bgl"),
         entries: &[
             BindGroupLayoutEntry {
@@ -227,7 +243,8 @@ pub fn normal_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// format that round-trips a signed-normalized 3-component normal with
 /// enough precision, and matches the existing 3D normal-buffer choice at
 /// `crates/acacia-material/src/pbr_features.rs:50`.
-pub const SPRITE_NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+pub const SPRITE_NORMAL_FORMAT: acacia_gpu::api::TextureFormat =
+    acacia_gpu::api::TextureFormat::Rgba16Float;
 
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,
@@ -285,13 +302,13 @@ pub struct SpritePipelineDescriptor {
 /// the unlit pipeline. Passing `None` while `lit == true` is a programmer
 /// error and panics with a clear message.
 pub fn create_sprite_pipeline(
-    device: &Device,
+    gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     atlas_bgl: &BindGroupLayout,
     normal_bgl: Option<&BindGroupLayout>,
     desc: SpritePipelineDescriptor,
-) -> RenderPipeline {
+) -> Result<RenderPipeline, GpuError> {
     let label = if desc.lit {
         "acacia.render2d.pipeline_lit"
     } else {
@@ -299,18 +316,18 @@ pub fn create_sprite_pipeline(
     };
     let layout = if desc.lit {
         let normal_bgl = normal_bgl.expect("create_sprite_pipeline: lit=true requires normal_bgl");
-        device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.render2d.pipeline_layout_lit"),
             bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl), Some(normal_bgl)],
             immediate_size: 0,
         })
     } else {
-        device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.render2d.pipeline_layout"),
             bind_group_layouts: &[Some(view_bgl), Some(atlas_bgl)],
             immediate_size: 0,
         })
-    };
+    }?;
 
     let vertex_layouts = [
         quad_vertex_buffer_layout(),
@@ -341,9 +358,7 @@ pub fn create_sprite_pipeline(
     } else {
         &unlit_targets
     };
-    let fragment_constants = target_color_constants(desc.color_format);
-
-    device.create_render_pipeline(&RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(&layout),
         vertex: VertexState {
@@ -356,10 +371,7 @@ pub fn create_sprite_pipeline(
             module: shader,
             entry_point: Some("fs_main"),
             targets,
-            compilation_options: PipelineCompilationOptions {
-                constants: &fragment_constants,
-                ..Default::default()
-            },
+            compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState {
             topology: PrimitiveTopology::TriangleList,
@@ -376,9 +388,12 @@ pub fn create_sprite_pipeline(
     })
 }
 
-fn target_color_constants(color_format: TextureFormat) -> [(&'static str, f64); 1] {
-    [(
-        "TARGET_NEEDS_SRGB_ENCODE",
-        if color_format.is_srgb() { 0.0 } else { 1.0 },
-    )]
+fn target_defines(color_format: TextureFormat) -> BTreeSet<String> {
+    if color_format.is_srgb() {
+        BTreeSet::new()
+    } else {
+        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
+            .into_iter()
+            .collect()
+    }
 }

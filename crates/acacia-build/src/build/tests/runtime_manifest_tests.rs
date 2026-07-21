@@ -53,6 +53,43 @@ format_version = 1
     assert_eq!(manifest.persistence_integrity, "none");
     assert_eq!(manifest.persistence_secret_key_env, None);
     assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
+    assert_eq!(manifest.graphics.backend, "wgpu");
+    assert_eq!(manifest.graphics.device_preference, "auto");
+    assert_eq!(manifest.graphics.software_adapter, "forbid");
+    assert_eq!(manifest.graphics.adapter_index, None);
+}
+
+#[test]
+fn runtime_manifest_carries_exact_graphics_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "graphics-config"
+[engine.packages]
+enabled = []
+
+[graphics]
+device_preference = "performance"
+software_adapter = "require"
+adapter_index = 3
+
+[graphics.backend]
+macos = "metal"
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+    let text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml")).unwrap();
+    let manifest: RuntimeManifest = toml::from_str(&text).unwrap();
+    assert_eq!(manifest.graphics.backend, "metal");
+    assert_eq!(manifest.graphics.device_preference, "performance");
+    assert_eq!(manifest.graphics.software_adapter, "require");
+    assert_eq!(manifest.graphics.adapter_index, Some(3));
 }
 
 #[test]
@@ -98,6 +135,9 @@ format_version = 1
         manifest.startup_node_bin.as_deref(),
         Some("scenes/main.runtime.bin")
     );
+    assert_eq!(manifest.graphics.backend, "wgpu");
+    assert_eq!(manifest.graphics.device_preference, "auto");
+    assert_eq!(manifest.graphics.software_adapter, "forbid");
 }
 
 #[test]

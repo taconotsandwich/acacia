@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::BackendId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,8 +56,8 @@ impl ArtifactFormatId {
 pub struct ShaderArtifact {
     pub backend: BackendId,
     pub format: ArtifactFormatId,
-    pub payload: Vec<u8>,
-    pub backend_abi: Vec<u8>,
+    pub payload: Arc<[u8]>,
+    pub backend_abi: Arc<[u8]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +69,7 @@ pub struct ShaderDescriptor {
     pub artifact: ShaderArtifact,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ShaderStage {
     Vertex,
     Fragment,
@@ -76,6 +78,8 @@ pub enum ShaderStage {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use crate::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderEntryPointId};
 
     #[test]
@@ -84,8 +88,8 @@ mod tests {
         let artifact = ShaderArtifact {
             backend: BackendId::WGPU,
             format: custom,
-            payload: vec![1],
-            backend_abi: vec![2],
+            payload: Arc::from([1]),
+            backend_abi: Arc::from([2]),
         };
         assert_eq!(artifact.format.get(), 7);
     }

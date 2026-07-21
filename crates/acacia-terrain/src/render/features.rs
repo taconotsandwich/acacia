@@ -51,7 +51,7 @@ impl RenderFeature for TerrainShadowFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_shadow(ctx.wgpu_pass(), world, resources, gpu);
+                draw_terrain_shadow(ctx, world, resources, gpu);
             });
         });
     }
@@ -65,7 +65,7 @@ impl RenderFeature for TerrainShadowFeature {
 /// [`draw_terrain_passes`] per terrain.
 ///
 fn draw_terrain_shadow(
-    pass: &mut wgpu::RenderPass<'_>,
+    context: &mut acacia_render::RenderPassContext<'_>,
     world: &World,
     resources: &TerrainRenderResources,
     gpu: &GpuDevice,
@@ -84,12 +84,21 @@ fn draw_terrain_shadow(
         if vw == 0 || vh == 0 {
             continue;
         }
-        pass.set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
-        pass.set_scissor_rect(vx, vy, vw, vh);
+        context
+            .pass()
+            .set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
+        context.pass().set_scissor_rect(vx, vy, vw, vh);
 
-        let cascade_bg = build_cascade_view_bind_group(gpu, resources, cascade.view_proj);
+        let cascade_bg =
+            match build_cascade_view_bind_group(context, gpu, resources, cascade.view_proj) {
+                Ok(bind_group) => bind_group,
+                Err(error) => {
+                    tracing::warn!(%error, "failed to create terrain cascade bind group");
+                    continue;
+                }
+            };
         draw_terrain_passes(
-            pass,
+            context,
             world,
             resources,
             gpu,
@@ -107,12 +116,11 @@ fn draw_terrain_shadow(
 /// `ViewUniform` so it matches the bind-group layout's binding-size
 /// expectations without needing a separate layout.
 pub(super) fn build_cascade_view_bind_group(
+    context: &mut acacia_render::RenderPassContext<'_>,
     gpu: &GpuDevice,
     resources: &TerrainRenderResources,
     view_proj: glam::Mat4,
-) -> wgpu::BindGroup {
-    let device = gpu.device();
-    let queue = gpu.queue();
+) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
     let view_uniform = crate::pipeline::ViewUniform {
         view_projection: view_proj.to_cols_array_2d(),
         // `camera_world` is unused by the shadow shader — pad with
@@ -120,17 +128,17 @@ pub(super) fn build_cascade_view_bind_group(
         // stage never reads this field anyway.
         camera_world: [0.0, 0.0, 0.0, 0.0],
     };
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+    let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.terrain.shadow.cascade_view_proj"),
         size: std::mem::size_of::<crate::pipeline::ViewUniform>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
         mapped_at_creation: false,
-    });
-    queue.write_buffer(&buffer, 0, bytemuck::bytes_of(&view_uniform));
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    })?;
+    context.write_buffer(&buffer, 0, bytemuck::bytes_of(&view_uniform));
+    gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.terrain.shadow.cascade_view_bg"),
         layout: &resources.view_bgl,
-        entries: &[wgpu::BindGroupEntry {
+        entries: &[acacia_gpu::api::BindGroupEntry {
             binding: 0,
             resource: buffer.as_entire_binding(),
         }],
@@ -179,14 +187,7 @@ impl RenderFeature for TerrainDebugLodFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(
-                    ctx.wgpu_pass(),
-                    world,
-                    resources,
-                    gpu,
-                    TerrainPassKind::Debug,
-                    None,
-                );
+                draw_terrain_passes(ctx, world, resources, gpu, TerrainPassKind::Debug, None);
             });
         });
     }

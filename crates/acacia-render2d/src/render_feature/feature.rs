@@ -139,7 +139,7 @@ impl RenderFeature for SpriteRenderFeature {
                     graph.set_clear_color(color);
                 }
             } else if let Some(bg) = active_camera2d_background(world) {
-                graph.set_clear_color(wgpu::Color {
+                graph.set_clear_color(acacia_gpu::api::Color {
                     r: bg[0] as f64,
                     g: bg[1] as f64,
                     b: bg[2] as f64,
@@ -190,13 +190,12 @@ impl RenderFeature for SpriteRenderFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
                 pass.set_vertex_buffer(1, instance_buffer.slice(..));
                 pass.set_index_buffer(
                     resources.quad_index_buffer.slice(..),
-                    wgpu::IndexFormat::Uint16,
+                    acacia_gpu::api::IndexFormat::Uint16,
                 );
                 pass.set_bind_group(0, &view.bind_group, &[]);
 
@@ -233,8 +232,12 @@ impl RenderFeature for SpriteRenderFeature {
                         continue;
                     };
 
-                    let atlas_bg =
-                        resources.atlas_bind_group(device, prepared_atlas.texture, atlas_view);
+                    let Ok(atlas_bg) =
+                        resources.atlas_bind_group(res.gpu, prepared_atlas.texture, atlas_view)
+                    else {
+                        batch_start = batch_end;
+                        continue;
+                    };
                     pass.set_bind_group(1, &atlas_bg, &[]);
 
                     if lit {
@@ -244,8 +247,12 @@ impl RenderFeature for SpriteRenderFeature {
                             batch_start = batch_end;
                             continue;
                         };
-                        let normal_bg =
-                            resources.normal_bind_group(device, normal_handle, normal_view);
+                        let Ok(normal_bg) =
+                            resources.normal_bind_group(res.gpu, normal_handle, normal_view)
+                        else {
+                            batch_start = batch_end;
+                            continue;
+                        };
                         pass.set_bind_group(2, &normal_bg, &[]);
                     }
 

@@ -22,6 +22,7 @@ mod fullscreen;
 mod pipeline;
 
 pub use fullscreen::FullscreenPipelineRes;
+#[cfg(feature = "shader-authoring")]
 pub(crate) use fullscreen::TONEMAP_SHADER_SRC;
 pub use pipeline::UnlitPipelineRes;
 
@@ -201,33 +202,37 @@ impl UnlitMaterial {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("unlit_material"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                 ],
@@ -279,7 +284,12 @@ impl UnlitMaterial {
         sampler_handle: SamplerHandle,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "unlit_material", data, wgpu::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(
+            gpu,
+            "unlit_material",
+            data,
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
         let bind_group = bind_groups
             .create_group(
                 gpu,
@@ -306,13 +316,12 @@ impl UnlitMaterial {
         (buffer, bind_group)
     }
 
-    fn shader_source() -> String {
+    #[cfg(feature = "shader-authoring")]
+    pub fn shader_source() -> String {
         Self::shader_source_with_defines(&BTreeSet::new())
     }
 
-    /// Preprocess the unlit forward shader with custom variant defines (e.g.
-    /// `GPU_DRIVEN_INSTANCING` for the GPU-driven instanced draw path),
-    /// composing the [`crate::shader_registry::UNLIT_FORWARD`] entry.
+    #[cfg(feature = "shader-authoring")]
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         crate::shader_registry::compose(&crate::shader_registry::UNLIT_FORWARD, defines)
     }
@@ -325,16 +334,17 @@ pub fn create_white_fallback_texture(
 ) -> TextureHandle {
     let desc = acacia_gpu::TextureDescriptor {
         label: "white_fallback",
-        size: wgpu::Extent3d {
+        size: acacia_gpu::api::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 1,
         },
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
+            | acacia_gpu::api::TextureUsages::COPY_DST,
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
+        dimension: acacia_gpu::api::TextureDimension::D2,
     };
     let handle = textures.create(gpu, &desc);
     textures
@@ -342,12 +352,12 @@ pub fn create_white_fallback_texture(
             gpu,
             handle,
             &[255u8, 255, 255, 255],
-            wgpu::TexelCopyBufferLayout {
+            acacia_gpu::api::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(4),
                 rows_per_image: None,
             },
-            wgpu::Extent3d {
+            acacia_gpu::api::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 1,

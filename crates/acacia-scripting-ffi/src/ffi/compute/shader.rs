@@ -7,19 +7,9 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderMo
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
-use acacia_shader::{preprocess, InMemorySourceProvider};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use acacia_shader::{ShaderAsset, ShaderVariantCache};
 
-const INLINE_COMPUTE_SHADER_PATH: &str = "__acacia_compute_inline.wgsl";
-
-fn preprocess_compute_source(source: &str) -> Result<String, String> {
-    let mut provider = InMemorySourceProvider::new();
-    provider.insert(INLINE_COMPUTE_SHADER_PATH, source);
-    let defines = std::collections::BTreeSet::new();
-    preprocess(INLINE_COMPUTE_SHADER_PATH, source, &defines, &provider)
-        .map(|output| output.wgsl)
-        .map_err(|err| err.to_string())
-}
+use crate::ffi::asset::loaded_asset;
 
 struct RemovedComputeGpuResources {
     world: *mut World,
@@ -58,10 +48,6 @@ impl RemovedComputeGpuResources {
             pipelines,
         }
     }
-
-    fn has_shader_module_path(&self) -> bool {
-        self.gpu.is_some() && self.shader_modules.is_some()
-    }
 }
 
 impl Drop for RemovedComputeGpuResources {
@@ -87,36 +73,70 @@ impl Drop for RemovedComputeGpuResources {
     }
 }
 
-fn load_compute_shader_in_world(world: &mut World, source: String) -> Result<u64, String> {
-    if world.get_resource::<ComputeShaderRegistry>().is_none() {
-        return Err("compute shader registry missing".to_string());
+/// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
+///
+/// # Safety
+///
+/// `out_handle` must be a valid writable pointer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_compute_shader_instantiate(
+    asset_handle: u64,
+    out_handle: *mut u64,
+) -> StatusCode {
+    if asset_handle == 0 || out_handle.is_null() {
+        set_last_error("invalid compute shader asset arguments");
+        return StatusCode::InvalidArgument;
     }
+    let Some(asset) = loaded_asset::<ShaderAsset>(asset_handle) else {
+        set_last_error("handle is not a loaded baked shader asset");
+        return StatusCode::InvalidArgument;
+    };
 
-    let mut gpu_resources = RemovedComputeGpuResources::take(world, false);
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        let registry = world
-            .get_resource_mut::<ComputeShaderRegistry>()
-            .ok_or_else(|| "compute shader registry missing".to_string())?;
-        if gpu_resources.has_shader_module_path() {
-            let gpu = gpu_resources.gpu.as_ref().expect("checked above");
-            let shader_modules = gpu_resources
-                .shader_modules
-                .as_mut()
-                .expect("checked above");
-            registry
-                .load_with_module(source, gpu, shader_modules)
-                .map_err(|err| err.to_string())
-        } else {
-            registry
-                .load_preprocessed(source)
-                .map_err(|err| err.to_string())
+    match with_world_mut(|world| {
+        let package = {
+            let Some(cache) = world.get_resource::<ShaderVariantCache>() else {
+                set_last_error("baked shader library missing");
+                return StatusCode::InternalError;
+            };
+            match asset.compute_package(cache.library()) {
+                Ok(package) => package,
+                Err(error) => {
+                    set_last_error(&error);
+                    return StatusCode::InvalidArgument;
+                }
+            }
+        };
+        if world.get_resource::<ComputeShaderRegistry>().is_none() {
+            set_last_error("compute shader registry missing");
+            return StatusCode::InternalError;
         }
-    }));
 
-    match result {
-        Ok(Ok(handle)) => Ok(handle.to_bits()),
-        Ok(Err(err)) => Err(err),
-        Err(_) => Err("compute shader load panicked".to_string()),
+        let mut gpu_resources = RemovedComputeGpuResources::take(world, false);
+        let Some(gpu) = gpu_resources.gpu.as_ref() else {
+            set_last_error("GPU device missing");
+            return StatusCode::InternalError;
+        };
+        let Some(shader_modules) = gpu_resources.shader_modules.as_mut() else {
+            set_last_error("shader module store missing");
+            return StatusCode::InternalError;
+        };
+        let registry = world.resource_mut::<ComputeShaderRegistry>();
+        match registry.load_package(package, gpu, shader_modules) {
+            Ok(handle) => {
+                unsafe { *out_handle = handle.to_bits() };
+                StatusCode::Ok
+            }
+            Err(error) => {
+                set_last_error(&error.to_string());
+                StatusCode::InternalError
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
     }
 }
 
@@ -148,60 +168,6 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
         Ok(())
     } else {
         Err("invalid compute shader handle".to_string())
-    }
-}
-
-/// Load a compute shader from WGSL source string.
-///
-/// # Safety
-///
-/// `source_ptr` must point to at least `source_len` readable bytes.
-/// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_compute_shader_load(
-    source_ptr: *const u8,
-    source_len: i32,
-    out_handle: *mut u64,
-) -> StatusCode {
-    if source_ptr.is_null() || out_handle.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if source_len < 0 {
-        set_last_error("negative source length");
-        return StatusCode::InvalidArgument;
-    }
-    let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
-    let source = match std::str::from_utf8(source) {
-        Ok(s) => s.to_string(),
-        Err(_) => {
-            set_last_error("invalid UTF-8 in shader source");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    let source = match preprocess_compute_source(&source) {
-        Ok(source) => source,
-        Err(err) => {
-            set_last_error(&format!("failed to preprocess compute shader: {err}"));
-            return StatusCode::InvalidArgument;
-        }
-    };
-
-    match with_world_mut(|world| match load_compute_shader_in_world(world, source) {
-        Ok(handle) => {
-            unsafe { *out_handle = handle };
-            StatusCode::Ok
-        }
-        Err(err) => {
-            set_last_error(&format!("failed to load compute shader: {err}"));
-            StatusCode::InvalidArgument
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
     }
 }
 

@@ -1,13 +1,14 @@
 use acacia_ecs::Resource;
+use acacia_gpu::TextureFormat;
 
 /// Native-backed render target settings shared by graph allocation and pipeline
 /// descriptor creation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RenderTargetSettings {
     pub render_scale: f32,
-    pub hdr_format: wgpu::TextureFormat,
-    pub ldr_format: wgpu::TextureFormat,
-    pub depth_format: wgpu::TextureFormat,
+    pub hdr_format: TextureFormat,
+    pub ldr_format: TextureFormat,
+    pub depth_format: TextureFormat,
     pub sample_count: u32,
 }
 
@@ -39,9 +40,9 @@ impl Default for RenderTargetSettings {
     fn default() -> Self {
         Self {
             render_scale: 1.0,
-            hdr_format: wgpu::TextureFormat::Rgba16Float,
-            ldr_format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            depth_format: wgpu::TextureFormat::Depth32Float,
+            hdr_format: TextureFormat::Rgba16Float,
+            ldr_format: TextureFormat::Rgba8UnormSrgb,
+            depth_format: TextureFormat::Depth32Float,
             sample_count: 1,
         }
     }

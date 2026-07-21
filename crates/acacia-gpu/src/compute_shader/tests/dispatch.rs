@@ -1,6 +1,6 @@
 #[test]
 fn load_and_find_kernel() {
-    let mut reg = ComputeShaderRegistry::new();
+    let mut registry = ComputeShaderRegistry::new();
     let source = r#"
             @group(0) @binding(0) var<storage, read_write> data: array<f32>;
 
@@ -9,10 +9,22 @@ fn load_and_find_kernel() {
                 data[id.x] = data[id.x] * 2.0;
             }
         "#;
-    let h = reg.load(source.to_string());
-    assert_eq!(reg.find_kernel(h, "main"), Some(0));
-    assert_eq!(reg.find_kernel(h, "nonexistent"), None);
-    assert!(reg.get(h).unwrap().module.is_none());
+    let handle = registry.register_package(baked_compute_package(
+        source,
+        vec![kernel("main", [64, 1, 1], &[0])],
+        Vec::new(),
+        vec![ComputeStorageBufferLayout {
+            name: "data".to_string(),
+            binding: 0,
+            read_only: false,
+        }],
+        Vec::new(),
+        Vec::new(),
+        0,
+    ));
+    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
+    assert_eq!(registry.find_kernel(handle, "nonexistent"), None);
+    assert!(registry.get(handle).unwrap().module.is_none());
 }
 
 #[test]
@@ -30,7 +42,33 @@ fn parses_storage_and_uniform_bindings() {
             fn main() {}
         "#;
 
-    let handle = reg.load(source.to_string());
+    let handle = reg.register_package(baked_compute_package(
+        source,
+        vec![kernel("main", [1, 1, 1], &[0, 1, 2])],
+        vec![ComputeUniformField {
+            name: "multiplier".to_string(),
+            offset: 0,
+            size: 4,
+        }],
+        vec![
+            ComputeStorageBufferLayout {
+                name: "input".to_string(),
+                binding: 1,
+                read_only: true,
+            },
+            ComputeStorageBufferLayout {
+                name: "output".to_string(),
+                binding: 2,
+                read_only: false,
+            },
+        ],
+        vec![ComputeUniformLayout {
+            name: "params".to_string(),
+            binding: 0,
+        }],
+        Vec::new(),
+        4,
+    ));
     let entry = reg.get(handle).unwrap();
 
     assert_eq!(
@@ -75,56 +113,7 @@ fn dispatch_queue_drain_preserves_pending_capacity() {
 }
 
 #[test]
-fn dispatch_rejects_unsupported_sampler_binding_without_panic() {
-    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let mut modules = ShaderModuleStore::new();
-    let mut shaders = ComputeShaderRegistry::new();
-    let mut compute_buffers = ComputeBufferRegistry::new();
-    let mut bind_groups = BindGroupStore::new();
-    let mut buffer_store = BufferStore::new();
-    let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
-    let sampler_cache = SamplerCache::new();
-    let mut pipeline_cache = PipelineCache::new();
-    let mut queue = ComputeDispatchQueue::new();
-    let source = r#"
-            @group(0) @binding(0) var source_sampler: sampler;
-
-            @compute @workgroup_size(1)
-            fn main() {}
-        "#;
-    let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
-        .unwrap();
-    queue.push(PendingDispatch {
-        shader_handle: shader,
-        kernel_index: 0,
-        groups: [1, 1, 1],
-    });
-
-    let mut context = ComputeDispatchContext {
-        gpu,
-        shader_modules: &modules,
-        bind_groups: &mut bind_groups,
-        buffer_store: &mut buffer_store,
-        texture_store: &mut texture_store,
-        runtime_textures: &mut runtime_textures,
-        sampler_cache: &sampler_cache,
-        pipeline_cache: &mut pipeline_cache,
-    };
-    let err =
-        execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
-            .unwrap_err();
-
-    assert!(matches!(
-        err,
-        ComputeDispatchError::UnsupportedBinding { name, .. } if name == "source_sampler"
-    ));
-}
-
-#[test]
+#[cfg(feature = "wgpu")]
 fn execute_dispatch_binds_runtime_texture() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -151,7 +140,27 @@ fn execute_dispatch_binds_runtime_texture() {
             }
         "#;
     let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
+        .load_package(
+            baked_compute_package(
+                source,
+                vec![kernel("main", [1, 1, 1], &[0, 1])],
+                Vec::new(),
+                vec![ComputeStorageBufferLayout {
+                    name: "output".to_string(),
+                    binding: 1,
+                    read_only: false,
+                }],
+                Vec::new(),
+                vec![ComputeTextureLayout {
+                    name: "source_tex".to_string(),
+                    binding: 0,
+                    sample_type: ComputeTextureSampleType::Float,
+                }],
+                0,
+            ),
+            gpu,
+            &mut modules,
+        )
         .unwrap();
     let texture = runtime_textures
         .create(2, 3, crate::RuntimeTextureFormat::RGBA8)
@@ -193,61 +202,7 @@ fn execute_dispatch_binds_runtime_texture() {
 }
 
 #[test]
-fn dispatch_rejects_integer_sampled_texture_binding_without_panic() {
-    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let mut modules = ShaderModuleStore::new();
-    let mut shaders = ComputeShaderRegistry::new();
-    let mut compute_buffers = ComputeBufferRegistry::new();
-    let mut bind_groups = BindGroupStore::new();
-    let mut buffer_store = BufferStore::new();
-    let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
-    let sampler_cache = SamplerCache::new();
-    let mut pipeline_cache = PipelineCache::new();
-    let mut queue = ComputeDispatchQueue::new();
-    let source = r#"
-            @group(0) @binding(0) var source_tex: texture_2d<u32>;
-
-            @compute @workgroup_size(1)
-            fn main() {
-                _ = textureDimensions(source_tex);
-            }
-        "#;
-    let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
-        .unwrap();
-    let texture = runtime_textures
-        .create(2, 2, crate::RuntimeTextureFormat::RGBA8)
-        .unwrap();
-    assert!(!shaders.set_texture_binding(shader, "source_tex", texture.to_bits()));
-    queue.push(PendingDispatch {
-        shader_handle: shader,
-        kernel_index: 0,
-        groups: [1, 1, 1],
-    });
-
-    let mut context = ComputeDispatchContext {
-        gpu,
-        shader_modules: &modules,
-        bind_groups: &mut bind_groups,
-        buffer_store: &mut buffer_store,
-        texture_store: &mut texture_store,
-        runtime_textures: &mut runtime_textures,
-        sampler_cache: &sampler_cache,
-        pipeline_cache: &mut pipeline_cache,
-    };
-    let err =
-        execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
-            .unwrap_err();
-    assert!(matches!(
-        err,
-        ComputeDispatchError::UnsupportedBinding { name, .. } if name == "source_tex"
-    ));
-}
-
-#[test]
+#[cfg(feature = "wgpu")]
 fn multi_kernel_dispatch_only_requires_used_bindings() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -277,7 +232,33 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
             }
         "#;
     let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
+        .load_package(
+            baked_compute_package(
+                source,
+                vec![
+                    kernel("use_first", [1, 1, 1], &[0]),
+                    kernel("use_second", [1, 1, 1], &[1]),
+                ],
+                Vec::new(),
+                vec![
+                    ComputeStorageBufferLayout {
+                        name: "first".to_string(),
+                        binding: 0,
+                        read_only: false,
+                    },
+                    ComputeStorageBufferLayout {
+                        name: "second".to_string(),
+                        binding: 1,
+                        read_only: false,
+                    },
+                ],
+                Vec::new(),
+                Vec::new(),
+                0,
+            ),
+            gpu,
+            &mut modules,
+        )
         .unwrap();
     let first = compute_buffers
         .create(1, 4, crate::ComputeBufferType::Default)
@@ -310,6 +291,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
 }
 
 #[test]
+#[cfg(feature = "wgpu")]
 fn multi_kernel_binding_filter_follows_helper_calls() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -343,7 +325,33 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
             }
         "#;
     let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
+        .load_package(
+            baked_compute_package(
+                source,
+                vec![
+                    kernel("use_first_indirectly", [1, 1, 1], &[0]),
+                    kernel("use_second", [1, 1, 1], &[1]),
+                ],
+                Vec::new(),
+                vec![
+                    ComputeStorageBufferLayout {
+                        name: "first".to_string(),
+                        binding: 0,
+                        read_only: false,
+                    },
+                    ComputeStorageBufferLayout {
+                        name: "second".to_string(),
+                        binding: 1,
+                        read_only: false,
+                    },
+                ],
+                Vec::new(),
+                Vec::new(),
+                0,
+            ),
+            gpu,
+            &mut modules,
+        )
         .unwrap();
     let first = compute_buffers
         .create(1, 4, crate::ComputeBufferType::Default)
@@ -376,6 +384,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
 }
 
 #[test]
+#[cfg(feature = "wgpu")]
 fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -399,7 +408,23 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
             }
         "#;
     let shader = shaders
-        .load_with_module(source.to_string(), gpu, &mut modules)
+        .load_package(
+            baked_compute_package(
+                source,
+                vec![kernel("main", [1, 1, 1], &[0])],
+                Vec::new(),
+                vec![ComputeStorageBufferLayout {
+                    name: "data".to_string(),
+                    binding: 0,
+                    read_only: false,
+                }],
+                Vec::new(),
+                Vec::new(),
+                0,
+            ),
+            gpu,
+            &mut modules,
+        )
         .unwrap();
     let buffer = compute_buffers
         .create(4, 4, crate::ComputeBufferType::Default)

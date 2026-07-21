@@ -10,11 +10,18 @@
 use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, World};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
+    ComputePass, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureSampleType,
+    TextureView, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
 use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use glam::Mat4;
-use wgpu::util::DeviceExt;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::ssao_temporal::{SsaoTemporalState, DISOCCLUSION_TOLERANCE};
@@ -87,6 +94,7 @@ impl RenderFeature for SsaoFeature {
         let bias = self.config.bias;
         let sample_count = self.config.sample_count;
         let history_weight = self.config.history_weight;
+        let shader_packages = Arc::new(SsaoShaderPackages::from_world(world));
 
         // Half-resolution dimensions for dispatch.
         let half_width = vp_width.div_ceil(2);
@@ -120,10 +128,11 @@ impl RenderFeature for SsaoFeature {
 
         // --- Pass 1: SSAO ---
         let main_cell = Arc::clone(&self.pipelines);
+        let main_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssao", move |b| {
             b.read("depth_linear");
             b.read("normal");
-            b.write_color_scaled("ao", wgpu::TextureFormat::R32Float, 0.5);
+            b.write_color_scaled("ao", acacia_gpu::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 // Resolve resource handles.
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
@@ -163,16 +172,25 @@ impl RenderFeature for SsaoFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
+                let device = res.gpu;
                 let (proj, inv_proj, view) = active_camera_projection(world);
 
                 // Build (once) or fetch the cached SSAO pipelines. The kernel
                 // variant is the only pipeline determinant, so the bundle is
                 // keyed on the device's f16 support.
-                let pipelines = main_cell.get_or_build(
+                let supports_f16 = res.gpu.supports_f16();
+                let (Some(main_package), Some(blur_package)) =
+                    (main_shaders.main(supports_f16), main_shaders.blur.as_ref())
+                else {
+                    tracing::warn!("ssao: baked shader package missing");
+                    return;
+                };
+                let Ok(pipelines) = main_cell.get_or_try_build(
                     PostPipelineKey::variant_only(res.gpu.supports_f16()),
-                    || SsaoPipelines::build(device, res.gpu.supports_f16()),
-                );
+                    || SsaoPipelines::build(device, main_package, blur_package),
+                ) else {
+                    return;
+                };
 
                 // Create the uniform buffer from the feature's explicit SSAO settings.
                 let params = SsaoParamsGpu {
@@ -186,39 +204,43 @@ impl RenderFeature for SsaoFeature {
                     viewport_size: [vp_width as f32, vp_height as f32],
                     _padding: [0.0; 2],
                 };
-                let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                     label: Some("ssao_params_buf"),
                     contents: bytemuck::bytes_of(&params),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
+                    usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
+                }) else {
+                    return;
+                };
 
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                     label: Some("ssao_bg"),
                     layout: &pipelines.main_layout,
                     entries: &[
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 0,
-                            resource: wgpu::BindingResource::TextureView(depth_view),
+                            resource: BindingResource::TextureView(depth_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(normal_view),
+                            resource: BindingResource::TextureView(normal_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 2,
-                            resource: wgpu::BindingResource::TextureView(ao_view),
+                            resource: BindingResource::TextureView(ao_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 3,
                             resource: uniform_buffer.as_entire_binding(),
                         },
                     ],
-                });
+                }) else {
+                    return;
+                };
 
                 let wg_x = half_width.div_ceil(8);
                 let wg_y = half_height.div_ceil(8);
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipelines.main_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -235,10 +257,11 @@ impl RenderFeature for SsaoFeature {
 
         // --- Pass 2: Temporal resolve (only with valid prior-frame history) ---
         if use_temporal {
+            let temporal_shaders = Arc::clone(&shader_packages);
             graph.add_compute_pass("ssao_temporal", |b| {
                 b.read("ao");
                 b.read("depth_linear");
-                b.write_color_scaled("ao_accum", wgpu::TextureFormat::R32Float, 0.5);
+                b.write_color_scaled("ao_accum", acacia_gpu::TextureFormat::R32Float, 0.5);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
                     let Some(state) = world.get_resource::<SsaoTemporalState>() else {
                         tracing::warn!("ssao_temporal: temporal state missing");
@@ -281,12 +304,14 @@ impl RenderFeature for SsaoFeature {
                         return;
                     };
 
-                    let device = res.gpu.device();
-                    let (ao_history, prev_depth) = state.ensure_size(device, vp_width, vp_height);
-                    let history_view =
-                        ao_history.create_view(&wgpu::TextureViewDescriptor::default());
-                    let prev_depth_view =
-                        prev_depth.create_view(&wgpu::TextureViewDescriptor::default());
+                    let device = res.gpu;
+                    let Ok((ao_history, prev_depth)) =
+                        state.ensure_size(device, vp_width, vp_height)
+                    else {
+                        return;
+                    };
+                    let history_view = ao_history.create_view(&TextureViewDescriptor::default());
+                    let prev_depth_view = prev_depth.create_view(&TextureViewDescriptor::default());
 
                     let (proj, inv_proj, view) = active_camera_projection(world);
                     let _ = inv_proj;
@@ -304,103 +329,117 @@ impl RenderFeature for SsaoFeature {
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
-                    let uniform_buffer =
-                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("ssao_temporal_params_buf"),
-                            contents: bytemuck::bytes_of(&params),
-                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                        });
+                    let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
+                        label: Some("ssao_temporal_params_buf"),
+                        contents: bytemuck::bytes_of(&params),
+                        usage: acacia_gpu::BufferUsages::UNIFORM
+                            | acacia_gpu::BufferUsages::COPY_DST,
+                    }) else {
+                        return;
+                    };
 
-                    let bind_group_layout =
-                        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    let Ok(bind_group_layout) =
+                        device.create_bind_group_layout(&BindGroupLayoutDescriptor {
                             label: Some("ssao_temporal_bgl"),
                             entries: &[
                                 sampled_tex_entry(0),
                                 sampled_tex_entry(1),
                                 sampled_tex_entry(2),
                                 sampled_tex_entry(3),
-                                wgpu::BindGroupLayoutEntry {
+                                BindGroupLayoutEntry {
                                     binding: 4,
-                                    visibility: wgpu::ShaderStages::COMPUTE,
-                                    ty: wgpu::BindingType::StorageTexture {
-                                        access: wgpu::StorageTextureAccess::WriteOnly,
-                                        format: wgpu::TextureFormat::R32Float,
-                                        view_dimension: wgpu::TextureViewDimension::D2,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::StorageTexture {
+                                        access: StorageTextureAccess::WriteOnly,
+                                        format: acacia_gpu::TextureFormat::R32Float,
+                                        view_dimension: TextureViewDimension::D2,
                                     },
                                     count: None,
                                 },
-                                wgpu::BindGroupLayoutEntry {
+                                BindGroupLayoutEntry {
                                     binding: 5,
-                                    visibility: wgpu::ShaderStages::COMPUTE,
-                                    ty: wgpu::BindingType::Buffer {
-                                        ty: wgpu::BufferBindingType::Uniform,
+                                    visibility: ShaderStages::COMPUTE,
+                                    ty: BindingType::Buffer {
+                                        ty: BufferBindingType::Uniform,
                                         has_dynamic_offset: false,
                                         min_binding_size: None,
                                     },
                                     count: None,
                                 },
                             ],
-                        });
+                        })
+                    else {
+                        return;
+                    };
 
-                    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                         label: Some("ssao_temporal_bg"),
                         layout: &bind_group_layout,
                         entries: &[
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 0,
-                                resource: wgpu::BindingResource::TextureView(ao_view),
+                                resource: BindingResource::TextureView(ao_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 1,
-                                resource: wgpu::BindingResource::TextureView(depth_view),
+                                resource: BindingResource::TextureView(depth_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 2,
-                                resource: wgpu::BindingResource::TextureView(&history_view),
+                                resource: BindingResource::TextureView(&history_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 3,
-                                resource: wgpu::BindingResource::TextureView(&prev_depth_view),
+                                resource: BindingResource::TextureView(&prev_depth_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 4,
-                                resource: wgpu::BindingResource::TextureView(accum_view),
+                                resource: BindingResource::TextureView(accum_view),
                             },
-                            wgpu::BindGroupEntry {
+                            BindGroupEntry {
                                 binding: 5,
                                 resource: uniform_buffer.as_entire_binding(),
                             },
                         ],
-                    });
+                    }) else {
+                        return;
+                    };
 
-                    let pipeline_layout =
-                        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    let Ok(pipeline_layout) =
+                        device.create_pipeline_layout(&PipelineLayoutDescriptor {
                             label: Some("ssao_temporal_layout"),
                             bind_group_layouts: &[Some(&bind_group_layout)],
                             immediate_size: 0,
-                        });
+                        })
+                    else {
+                        return;
+                    };
 
-                    let shader_source =
-                        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
-                    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
+                        return;
+                    };
+                    let Ok(shader_module) = device.create_shader_module(&ShaderModuleDescriptor {
                         label: Some("ssao_temporal_shader"),
-                        source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-                    });
+                        package: temporal_package,
+                    }) else {
+                        return;
+                    };
 
-                    let pipeline =
-                        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                            label: Some("ssao_temporal_pipeline"),
-                            layout: Some(&pipeline_layout),
-                            module: &shader_module,
-                            entry_point: Some("cs_main"),
-                            compilation_options: Default::default(),
-                            cache: None,
-                        });
+                    let Ok(pipeline) = device.create_compute_pipeline(&ComputePipelineDescriptor {
+                        label: Some("ssao_temporal_pipeline"),
+                        layout: Some(&pipeline_layout),
+                        module: &shader_module,
+                        entry_point: Some("cs_main"),
+                        compilation_options: PipelineCompilationOptions::default(),
+                        cache: None,
+                    }) else {
+                        return;
+                    };
 
                     let wg_x = half_width.div_ceil(8);
                     let wg_y = half_height.div_ceil(8);
 
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
                     pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -421,6 +460,7 @@ impl RenderFeature for SsaoFeature {
         // otherwise `ao`) and produces the final `ao_blurred`. The blur shader
         // and its output are shared by both paths.
         let blur_cell = Arc::clone(&self.pipelines);
+        let blur_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssao_blur", move |b| {
             b.read(resolved_name);
             // When temporal accumulation is enabled, the blur pass also captures
@@ -431,7 +471,7 @@ impl RenderFeature for SsaoFeature {
             if has_state {
                 b.read("depth_linear");
             }
-            b.write_color_scaled("ao_blurred", wgpu::TextureFormat::R32Float, 0.5);
+            b.write_color_scaled("ao_blurred", acacia_gpu::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&ao_id) = res.resource_names.get(resolved_name) else {
                     tracing::warn!("ssao_blur: {resolved_name} resource not found");
@@ -458,35 +498,46 @@ impl RenderFeature for SsaoFeature {
                     return;
                 };
 
-                let device = res.gpu.device();
+                let device = res.gpu;
 
                 // Reuse the cached bundle (built by the ssao pass, which runs
                 // first in graph order). The blur pipeline has no variable
                 // determinant, but it shares this feature's key.
-                let pipelines = blur_cell.get_or_build(
-                    PostPipelineKey::variant_only(res.gpu.supports_f16()),
-                    || SsaoPipelines::build(device, res.gpu.supports_f16()),
-                );
+                let supports_f16 = res.gpu.supports_f16();
+                let (Some(main_package), Some(blur_package)) =
+                    (blur_shaders.main(supports_f16), blur_shaders.blur.as_ref())
+                else {
+                    return;
+                };
+                let Ok(pipelines) = blur_cell
+                    .get_or_try_build(PostPipelineKey::variant_only(supports_f16), || {
+                        SsaoPipelines::build(device, main_package, blur_package)
+                    })
+                else {
+                    return;
+                };
 
-                let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                     label: Some("ssao_blur_bg"),
                     layout: &pipelines.blur_layout,
                     entries: &[
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 0,
-                            resource: wgpu::BindingResource::TextureView(ao_view),
+                            resource: BindingResource::TextureView(ao_view),
                         },
-                        wgpu::BindGroupEntry {
+                        BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(blurred_view),
+                            resource: BindingResource::TextureView(blurred_view),
                         },
                     ],
-                });
+                }) else {
+                    return;
+                };
 
                 let wg_x = half_width.div_ceil(8);
                 let wg_y = half_height.div_ceil(8);
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipelines.blur_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
@@ -509,33 +560,49 @@ impl RenderFeature for SsaoFeature {
                 // output `ao_blurred`, so single-frame output stays byte-identical.
                 if has_state {
                     if let Some(state) = world.get_resource::<SsaoTemporalState>() {
-                        let (ao_history, prev_depth) =
-                            state.ensure_size(device, vp_width, vp_height);
+                        let Ok((ao_history, prev_depth)) =
+                            state.ensure_size(device, vp_width, vp_height)
+                        else {
+                            return;
+                        };
                         let history_view =
-                            ao_history.create_view(&wgpu::TextureViewDescriptor::default());
-                        run_r32_copy(
+                            ao_history.create_view(&TextureViewDescriptor::default());
+                        let Some(history_copy_package) = blur_shaders.history_copy.as_ref() else {
+                            return;
+                        };
+                        if run_r32_copy(
                             device,
-                            ctx.wgpu_pass(),
+                            ctx.pass(),
                             ao_view,
                             &history_view,
                             half_width,
                             half_height,
-                        );
+                            history_copy_package,
+                        )
+                        .is_err()
+                        {
+                            return;
+                        }
 
                         // Capture current depth into prev_depth for next frame.
                         if let Some(&depth_id) = res.resource_names.get("depth_linear") {
                             if let Some(depth_handle) = res.allocations.texture_handle(depth_id) {
                                 if let Ok(depth_view) = res.textures.view(depth_handle) {
-                                    let prev_depth_view = prev_depth
-                                        .create_view(&wgpu::TextureViewDescriptor::default());
-                                    run_r32_copy(
+                                    let prev_depth_view =
+                                        prev_depth.create_view(&TextureViewDescriptor::default());
+                                    if run_r32_copy(
                                         device,
-                                        ctx.wgpu_pass(),
+                                        ctx.pass(),
                                         depth_view,
                                         &prev_depth_view,
                                         vp_width,
                                         vp_height,
-                                    );
+                                        history_copy_package,
+                                    )
+                                    .is_err()
+                                    {
+                                        return;
+                                    }
                                 }
                             }
                         }

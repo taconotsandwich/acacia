@@ -26,6 +26,8 @@
 use std::sync::Mutex;
 
 use acacia_core::Resource;
+use acacia_gpu::api::{Texture, TextureDescriptor};
+use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
 use glam::Mat4;
 
 /// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
@@ -39,9 +41,9 @@ pub(crate) use crate::ssao_temporal::DISOCCLUSION_TOLERANCE;
 struct SsrTemporalInner {
     /// Previous frame's resolved reflection colour, full-resolution
     /// `Rgba16Float` (RGB = reflected colour, A = confidence/fade).
-    ssr_history: Option<wgpu::Texture>,
+    ssr_history: Option<Texture>,
     /// Previous frame's linear depth, full-resolution `R32Float`.
-    prev_depth: Option<wgpu::Texture>,
+    prev_depth: Option<Texture>,
     /// Previous frame's `view * projection` matrix.
     prev_view_proj: Mat4,
     /// Whether `ssr_history`/`prev_depth`/`prev_view_proj` hold a valid prior
@@ -123,36 +125,34 @@ impl SsrTemporalState {
     /// execution context exposes the GPU device.
     pub(crate) fn ensure_size(
         &self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         full_width: u32,
         full_height: u32,
-    ) -> (wgpu::Texture, wgpu::Texture) {
+    ) -> Result<(Texture, Texture), GpuError> {
         let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
 
         let size_changed = inner.width != full_width || inner.height != full_height;
         if size_changed || inner.ssr_history.is_none() || inner.prev_depth.is_none() {
-            inner.ssr_history = Some(create_rgba16f(
-                device,
-                "ssr_history",
-                full_width,
-                full_height,
-            ));
-            inner.prev_depth = Some(create_r32(
-                device,
-                "ssr_prev_depth",
-                full_width,
-                full_height,
-            ));
+            inner.ssr_history = Some(create_rgba16f(gpu, "ssr_history", full_width, full_height)?);
+            inner.prev_depth = Some(create_r32(gpu, "ssr_prev_depth", full_width, full_height)?);
             inner.width = full_width;
             inner.height = full_height;
             // Freshly (re)allocated textures contain no valid prior frame.
             inner.has_history = false;
         }
 
-        (
-            inner.ssr_history.as_ref().unwrap().clone(),
-            inner.prev_depth.as_ref().unwrap().clone(),
-        )
+        Ok((
+            inner
+                .ssr_history
+                .as_ref()
+                .expect("history allocated")
+                .clone(),
+            inner
+                .prev_depth
+                .as_ref()
+                .expect("history allocated")
+                .clone(),
+        ))
     }
 
     /// Record that a full frame of history has been populated: store the
@@ -179,9 +179,9 @@ impl SsrTemporalState {
     /// The history copy is a verbatim copy of the resolved SSR result, so this
     /// is the exact signal the composite blended — the data multi-frame tests
     /// inspect to verify accumulation, blending, and disocclusion rejection.
-    /// The returned [`wgpu::Texture`] is created with `COPY_SRC`, so callers can
+    /// The returned [`Texture`] is created with `COPY_SRC`, so callers can
     /// copy it to a staging buffer for readback.
-    pub fn history_texture(&self) -> Option<wgpu::Texture> {
+    pub fn history_texture(&self) -> Option<Texture> {
         self.inner
             .lock()
             .expect("ssr temporal state poisoned")
@@ -190,45 +190,50 @@ impl SsrTemporalState {
     }
 }
 
-fn create_rgba16f(device: &wgpu::Device, label: &str, width: u32, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+fn create_rgba16f(
+    gpu: &GpuDevice,
+    label: &str,
+    width: u32,
+    height: u32,
+) -> Result<Texture, GpuError> {
+    gpu.create_texture(&TextureDescriptor {
         label: Some(label),
-        size: wgpu::Extent3d {
+        size: Extent3d {
             width: width.max(1),
             height: height.max(1),
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba16Float,
         // Sampled by the temporal-resolve pass and written by the
         // history-population copy dispatch; COPY_DST lets tests seed it and
         // COPY_SRC lets them read it back.
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::STORAGE_BINDING
-            | wgpu::TextureUsages::COPY_DST
-            | wgpu::TextureUsages::COPY_SRC,
+        usage: TextureUsages::TEXTURE_BINDING
+            | TextureUsages::STORAGE_BINDING
+            | TextureUsages::COPY_DST
+            | TextureUsages::COPY_SRC,
         view_formats: &[],
     })
 }
 
-fn create_r32(device: &wgpu::Device, label: &str, width: u32, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
+    gpu.create_texture(&TextureDescriptor {
         label: Some(label),
-        size: wgpu::Extent3d {
+        size: Extent3d {
             width: width.max(1),
             height: height.max(1),
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::R32Float,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::STORAGE_BINDING
-            | wgpu::TextureUsages::COPY_DST
-            | wgpu::TextureUsages::COPY_SRC,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::R32Float,
+        usage: TextureUsages::TEXTURE_BINDING
+            | TextureUsages::STORAGE_BINDING
+            | TextureUsages::COPY_DST
+            | TextureUsages::COPY_SRC,
         view_formats: &[],
     })
 }

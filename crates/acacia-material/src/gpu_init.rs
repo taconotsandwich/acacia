@@ -4,6 +4,7 @@ use acacia_gpu::{
 };
 use acacia_render::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
+use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{create_model_bind_group_layout, DrawLists};
@@ -55,37 +56,39 @@ pub struct GpuPipelineInit {
 /// the editor when initializing its render stores.
 pub fn init_gpu_pipeline_resources(
     gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
     buffers: &mut BufferStore,
     textures: &mut TextureStore,
     bind_groups: &mut BindGroupStore,
     samplers: &mut SamplerCache,
     shadow_config: &ShadowConfig,
     target_settings: &RenderTargetSettings,
-) -> GpuPipelineInit {
+) -> Result<GpuPipelineInit, ShaderError> {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
     let model_bg_layout = create_model_bind_group_layout(gpu, bind_groups);
     let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, buffers, bind_groups);
     let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
     let unlit_pipeline = UnlitPipelineRes::new(
         gpu,
+        shaders,
         bind_groups,
         camera_ub.layout,
         model_bg_layout,
         instance_bg_layout,
         target_settings,
-    );
-    let fullscreen_pipeline = FullscreenPipelineRes::new(gpu);
+    )?;
+    let fullscreen_pipeline = FullscreenPipelineRes::new(gpu, shaders)?;
 
     let material_bg_layout = unlit_pipeline.material_bg_layout;
 
     let white_fallback_texture = create_white_fallback_texture(gpu, textures);
     let material_sampler = samplers.get_or_create(
         gpu,
-        &wgpu::SamplerDescriptor {
+        &acacia_gpu::api::SamplerDescriptor {
             label: Some("material_sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            mag_filter: acacia_gpu::api::FilterMode::Linear,
+            min_filter: acacia_gpu::api::FilterMode::Linear,
+            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
             ..Default::default()
         },
     );
@@ -123,13 +126,14 @@ pub fn init_gpu_pipeline_resources(
     let light_buffer = LightBuffer::new(gpu, buffers, bind_groups);
     let lit_pipeline = LitPipelineRes::new(
         gpu,
+        shaders,
         bind_groups,
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
         instance_bg_layout,
         target_settings,
-    );
+    )?;
     let (_, default_lit_material_bg) = default_lit_mat.create_bind_group(
         gpu,
         buffers,
@@ -142,22 +146,30 @@ pub fn init_gpu_pipeline_resources(
     );
     let pbr_pipeline = PbrPipelineRes::new(
         gpu,
+        shaders,
         bind_groups,
         camera_ub.layout,
         light_buffer.bind_group_layout,
         model_bg_layout,
         instance_bg_layout,
         target_settings,
-    );
+    )?;
     let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
         gpu,
+        shaders,
         camera_ub.layout,
         light_buffer.bind_group_layout,
         bind_groups,
         target_settings,
-    );
-    let shadow_depth_pipeline =
-        ShadowDepthPipelineRes::new(gpu, buffers, bind_groups, model_bg_layout, shadow_config);
+    )?;
+    let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
+        gpu,
+        shaders,
+        buffers,
+        bind_groups,
+        model_bg_layout,
+        shadow_config,
+    )?;
 
     // Default PBR material bind group
     let pbr_material_bg_layout = pbr_pipeline.material_bg_layout;
@@ -176,12 +188,13 @@ pub fn init_gpu_pipeline_resources(
     let lit_material_bg_layout = lit_pipeline.material_bg_layout;
     let stylized_pipeline = StylizedPipelineRes::new(
         gpu,
+        shaders,
         bind_groups,
         camera_ub.layout,
         model_bg_layout,
         instance_bg_layout,
         target_settings,
-    );
+    )?;
     let stylized_material_bg_layout = stylized_pipeline.material_bg_layout;
     let default_stylized_mat = StylizedMaterial::default();
     let (_, default_stylized_material_bg) = default_stylized_mat.create_bind_group(
@@ -195,7 +208,7 @@ pub fn init_gpu_pipeline_resources(
         material_sampler,
     );
 
-    GpuPipelineInit {
+    Ok(GpuPipelineInit {
         camera_ub,
         unlit_pipeline,
         lit_pipeline,
@@ -220,5 +233,5 @@ pub fn init_gpu_pipeline_resources(
         default_pbr_material_bg,
         stylized_material_bg_layout,
         default_stylized_material_bg,
-    }
+    })
 }

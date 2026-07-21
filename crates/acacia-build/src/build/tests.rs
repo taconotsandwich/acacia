@@ -11,7 +11,7 @@ use super::runtime::{
     write_runtime_build_receipt, RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
     RUNTIME_BUILD_RECEIPT_V1,
 };
-use super::runtime_manifest::RuntimeManifest;
+use super::runtime_manifest::{RuntimeGraphicsManifest, RuntimeManifest};
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
 use acacia_core::AssetId;
@@ -19,6 +19,14 @@ use acacia_loader::{catalog::Compression, BinaryCatalog, Catalog};
 use acacia_project::manifest::BuildFeaturesSection;
 use std::path::PathBuf;
 use std::str::FromStr;
+
+fn build_and_pack_content_groups(
+    ctx: &BuildContext,
+) -> Result<shader_validation::ShaderBuildOutput, CliError> {
+    let shaders = step_build_shader_library(ctx)?;
+    step_pack_content_groups(ctx, &shaders.project_assets)?;
+    Ok(shaders)
+}
 
 include!("tests/project_context_tests.rs");
 include!("tests/project_web_tests.rs");

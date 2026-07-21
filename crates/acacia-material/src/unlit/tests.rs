@@ -46,6 +46,7 @@ fn uniforms_from_color_helper() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn shader_preprocesses_successfully() {
     let source = UnlitMaterial::shader_source();
     assert!(source.contains("MaterialUniforms"));

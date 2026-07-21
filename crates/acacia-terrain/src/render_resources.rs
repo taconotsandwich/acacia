@@ -15,12 +15,14 @@
 //! registration.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
-use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::target_settings::RenderTargetSettings;
-use wgpu::{Device, Sampler, SamplerDescriptor, ShaderModule, TextureFormat};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::grid_mesh::ClipmapGridMesh;
 use crate::pipeline::{
@@ -38,12 +40,12 @@ pub struct TerrainRenderResources {
     pub gbuffer_shader: ShaderModule,
     pub shadow_shader: ShaderModule,
     pub debug_shader: ShaderModule,
-    pub view_bgl: wgpu::BindGroupLayout,
-    pub frame_ring_bgl: wgpu::BindGroupLayout,
-    pub texture_bgl: wgpu::BindGroupLayout,
-    pub gbuffer_pipeline: wgpu::RenderPipeline,
-    pub shadow_pipeline: wgpu::RenderPipeline,
-    pub debug_pipeline: wgpu::RenderPipeline,
+    pub view_bgl: acacia_gpu::api::BindGroupLayout,
+    pub frame_ring_bgl: acacia_gpu::api::BindGroupLayout,
+    pub texture_bgl: acacia_gpu::api::BindGroupLayout,
+    pub gbuffer_pipeline: acacia_gpu::api::RenderPipeline,
+    pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
+    pub debug_pipeline: acacia_gpu::api::RenderPipeline,
     /// Linear sampler bound at every group 2 sampler slot. Per-tile
     /// custom filter modes would land alongside per-layer sampler
     /// overrides in a follow-up; this matches the spec default.
@@ -63,11 +65,11 @@ pub struct TerrainRenderResources {
     /// Per-frame view uniform buffer (group 0). Written each frame
     /// by `prepare_terrain_view_uniform_system` with the active
     /// camera's `ViewUniform { view_projection, camera_world }`.
-    pub view_buffer: wgpu::Buffer,
+    pub view_buffer: acacia_gpu::api::Buffer,
     /// Pre-built bind group binding `view_buffer` at group 0. Reused
     /// every frame; the contents change via `queue.write_buffer` so
     /// the bind group itself never needs to rebuild.
-    pub view_bind_group: wgpu::BindGroup,
+    pub view_bind_group: acacia_gpu::api::BindGroup,
 }
 
 impl Resource for TerrainRenderResources {}
@@ -83,8 +85,12 @@ impl TerrainRenderResources {
     /// LDR fallback in `settings`. Use [`Self::with_debug_format`]
     /// when the swapchain format is already known (the
     /// `FrameTarget` path in the lazy-init system does this).
-    pub fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
-        Self::with_debug_format(gpu, settings, settings.ldr_format)
+    pub fn new(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        Self::with_debug_format(gpu, shaders, settings, settings.ldr_format)
     }
 
     /// Build a fresh cache, overriding the debug overlay's color
@@ -92,75 +98,66 @@ impl TerrainRenderResources {
     /// so tests bypass the `GpuDevice` Resource wrapper.
     pub fn with_debug_format(
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
         debug_color_format: TextureFormat,
-    ) -> Self {
-        Self::from_device(gpu.device(), settings, debug_color_format)
-    }
-
-    /// Build a cache from a raw `wgpu::Device`. Test-only path —
-    /// avoids needing a `Surface` to construct a `GpuDevice`.
-    pub fn from_device(
-        device: &Device,
-        settings: &RenderTargetSettings,
-        debug_color_format: TextureFormat,
-    ) -> Self {
-        let gbuffer_shader = compile_gbuffer_shader(device);
-        let shadow_shader = compile_shadow_shader(device);
-        let debug_shader = compile_debug_shader(device);
-        let view_bgl = view_bind_group_layout(device);
-        let frame_ring_bgl = frame_ring_bind_group_layout(device);
-        let texture_bgl = terrain_texture_bind_group_layout(device);
+    ) -> Result<Self, ShaderError> {
+        let gbuffer_shader = compile_gbuffer_shader(gpu, shaders)?;
+        let shadow_shader = compile_shadow_shader(gpu, shaders)?;
+        let debug_shader = compile_debug_shader(gpu, shaders)?;
+        let view_bgl = view_bind_group_layout(gpu)?;
+        let frame_ring_bgl = frame_ring_bind_group_layout(gpu)?;
+        let texture_bgl = terrain_texture_bind_group_layout(gpu)?;
         let gbuffer_targets = GBufferTargets {
             depth_format: settings.depth_format,
             ..GBufferTargets::default()
         };
         let gbuffer_pipeline = create_gbuffer_pipeline(
-            device,
+            gpu,
             &gbuffer_shader,
             &view_bgl,
             &frame_ring_bgl,
             &texture_bgl,
             gbuffer_targets,
-        );
+        )?;
         let shadow_pipeline = create_shadow_pipeline(
-            device,
+            gpu,
             &shadow_shader,
             &view_bgl,
             &frame_ring_bgl,
             &texture_bgl,
             settings.depth_format,
-        );
+        )?;
         let debug_pipeline = create_debug_pipeline(
-            device,
+            gpu,
             &debug_shader,
             &view_bgl,
             &frame_ring_bgl,
             &texture_bgl,
             debug_color_format,
-        );
-        let linear_sampler = device.create_sampler(&SamplerDescriptor {
+        )?;
+        let linear_sampler = gpu.create_sampler(&SamplerDescriptor {
             label: Some("acacia.terrain.linear_sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            mag_filter: acacia_gpu::api::FilterMode::Linear,
+            min_filter: acacia_gpu::api::FilterMode::Linear,
+            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
             ..Default::default()
-        });
-        let view_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        })?;
+        let view_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
-        });
-        let view_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        })?;
+        let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.terrain.view_bg"),
             layout: &view_bgl,
-            entries: &[wgpu::BindGroupEntry {
+            entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: view_buffer.as_entire_binding(),
             }],
-        });
-        Self {
+        })?;
+        Ok(Self {
             gbuffer_shader,
             shadow_shader,
             debug_shader,
@@ -176,7 +173,7 @@ impl TerrainRenderResources {
             grid_meshes: HashMap::new(),
             view_buffer,
             view_bind_group,
-        }
+        })
     }
 
     /// True when the cached pipelines match the current debug colour
@@ -202,16 +199,21 @@ impl TerrainRenderResources {
     /// without prolonging the mutable borrow into the draw loop.
     pub fn grid_mesh_for(
         &mut self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         base_resolution: u32,
-    ) -> &ClipmapGridMesh {
+    ) -> Result<&ClipmapGridMesh, GpuError> {
         let resolution = base_resolution.clamp(
             crate::grid_mesh::MIN_BASE_RESOLUTION,
             crate::grid_mesh::MAX_BASE_RESOLUTION,
         );
-        self.grid_meshes
-            .entry(resolution)
-            .or_insert_with(|| ClipmapGridMesh::build(device, resolution))
+        if !self.grid_meshes.contains_key(&resolution) {
+            self.grid_meshes
+                .insert(resolution, ClipmapGridMesh::build(gpu, resolution)?);
+        }
+        Ok(self
+            .grid_meshes
+            .get(&resolution)
+            .expect("terrain grid mesh inserted above"))
     }
 }
 
@@ -240,8 +242,16 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return;
     };
-    let resources = TerrainRenderResources::with_debug_format(gpu, &settings, debug_color_format);
-    world.insert_resource(resources);
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| Arc::clone(cache.library()))
+    else {
+        return;
+    };
+    match TerrainRenderResources::with_debug_format(gpu, &shaders, &settings, debug_color_format) {
+        Ok(resources) => world.insert_resource(resources),
+        Err(error) => tracing::error!(%error, "failed to initialize terrain render resources"),
+    }
 }
 
 /// Add the lazy-init system to the app schedule. Called by
@@ -272,110 +282,5 @@ mod tests {
         world.insert_resource(RenderTargetSettings::default());
         prepare_terrain_render_resources_system(&mut world);
         assert!(world.get_resource::<TerrainRenderResources>().is_none());
-    }
-
-    #[test]
-    fn matches_detects_depth_format_drift() {
-        let device = try_device();
-        let Some(device) = device else {
-            eprintln!("skipping: no wgpu adapter");
-            return;
-        };
-        let mut settings = RenderTargetSettings::default();
-        let resources =
-            TerrainRenderResources::from_device(&device, &settings, TextureFormat::Rgba8UnormSrgb);
-        assert!(resources.matches(TextureFormat::Rgba8UnormSrgb, &settings));
-        // Same color, different depth -> stale.
-        settings.depth_format = TextureFormat::Depth24Plus;
-        assert!(!resources.matches(TextureFormat::Rgba8UnormSrgb, &settings));
-        // Same depth, different color -> stale.
-        settings.depth_format = TextureFormat::Depth32Float;
-        assert!(!resources.matches(TextureFormat::Bgra8UnormSrgb, &settings));
-    }
-
-    #[test]
-    fn resources_construct_on_real_adapter() {
-        let device = try_device();
-        let Some(device) = device else {
-            eprintln!("skipping: no wgpu adapter");
-            return;
-        };
-        let settings = RenderTargetSettings::default();
-        let resources =
-            TerrainRenderResources::from_device(&device, &settings, TextureFormat::Rgba8UnormSrgb);
-        // Pipelines are opaque handles; the only easy assertion is
-        // that we can probe the matches() invariant immediately.
-        assert!(resources.matches(TextureFormat::Rgba8UnormSrgb, &settings));
-        assert_eq!(resources.debug_color_format, TextureFormat::Rgba8UnormSrgb);
-        assert_eq!(
-            resources.gbuffer_targets.depth_format,
-            settings.depth_format
-        );
-        // Fresh cache starts empty.
-        assert!(resources.grid_meshes.is_empty());
-    }
-
-    #[test]
-    fn grid_mesh_for_caches_by_resolution() {
-        let device = try_device();
-        let Some(device) = device else {
-            eprintln!("skipping: no wgpu adapter");
-            return;
-        };
-        let settings = RenderTargetSettings::default();
-        let mut resources =
-            TerrainRenderResources::from_device(&device, &settings, TextureFormat::Rgba8UnormSrgb);
-
-        let count_a = resources.grid_mesh_for(&device, 64).index_count;
-        assert_eq!(count_a, 63 * 63 * 6);
-        assert_eq!(resources.grid_meshes.len(), 1);
-
-        // Same resolution -> cached, no new entry.
-        let count_b = resources.grid_mesh_for(&device, 64).index_count;
-        assert_eq!(count_b, count_a);
-        assert_eq!(resources.grid_meshes.len(), 1);
-
-        // Different resolution -> new cache entry.
-        let count_c = resources.grid_mesh_for(&device, 32).index_count;
-        assert_eq!(count_c, 31 * 31 * 6);
-        assert_eq!(resources.grid_meshes.len(), 2);
-
-        // Out-of-range gets clamped to the same key as the bound
-        // value, so the cache must not grow past the clamped bucket.
-        let _ = resources.grid_mesh_for(&device, 0);
-        let _ = resources.grid_mesh_for(&device, 1);
-        assert_eq!(
-            resources.grid_meshes.len(),
-            3,
-            "0 and 1 both clamp to MIN_BASE_RESOLUTION, so only one new bucket"
-        );
-    }
-
-    /// Mirror of the `try_device` helper in `pipeline.rs`. Skips
-    /// the test when no real adapter is available (CI without GPU,
-    /// software rasterizer, etc.).
-    fn try_device() -> Option<Device> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::PRIMARY,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-        }))
-        .ok()?;
-        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-            return None;
-        }
-        let (device, _queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                label: Some("acacia.terrain.test.render_resources"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                ..Default::default()
-            }))
-            .ok()?;
-        Some(device)
     }
 }

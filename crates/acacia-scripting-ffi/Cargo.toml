@@ -160,7 +160,7 @@ acacia-image = { path = "../acacia-image", default-features = false, optional = 
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
-acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
@@ -188,6 +188,7 @@ tracing.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 serde_json.workspace = true
+serde.workspace = true
 xxhash-rust.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

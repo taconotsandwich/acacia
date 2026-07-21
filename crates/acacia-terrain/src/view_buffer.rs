@@ -48,7 +48,7 @@ use crate::render_resources::TerrainRenderResources;
 /// as "no visible terrain" and skip the draw, which is the correct
 /// behaviour for editor-without-camera and smoke tests.
 pub fn prepare_terrain_view_uniform_system(world: &mut World) {
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
         return;
     };
     let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
@@ -56,8 +56,9 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     };
 
     let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
-    gpu.queue()
-        .write_buffer(&resources.view_buffer, 0, bytemuck::bytes_of(&uniform));
+    if let Err(error) = gpu.write_buffer(&resources.view_buffer, 0, bytemuck::bytes_of(&uniform)) {
+        tracing::warn!(%error, "failed to update terrain view buffer");
+    }
 }
 
 /// Build the view frustum of the highest-priority enabled `Base`
@@ -132,14 +133,15 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
         return;
     }
 
-    let device = world
+    let gpu = world
         .get_resource::<GpuDevice>()
         .expect("checked above")
-        .device()
         .clone();
     let resources = world.resource_mut::<TerrainRenderResources>();
     for res in needed {
-        let _ = resources.grid_mesh_for(&device, res);
+        if let Err(error) = resources.grid_mesh_for(&gpu, res) {
+            tracing::warn!(%error, resolution = res, "failed to build terrain grid mesh");
+        }
     }
 }
 

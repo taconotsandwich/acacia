@@ -1,227 +1,581 @@
+use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::Resource;
+use acacia_rhi::{
+    AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
+    MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
+    TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
+};
 
-use crate::backend::{ActiveBackend, GpuBackend};
+use crate::api::{
+    BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer,
+    BufferDescriptor, BufferInitDescriptor, BufferUsages, CommandBuffer, CommandEncoder,
+    CommandEncoderDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineLayout,
+    PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
+    TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureDescriptor,
+};
 use crate::error::GpuError;
+use crate::selection::{
+    BackendRegistry, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
+};
 use crate::surface::Surface;
 
-/// Fixed capacity of bindless `binding_array<texture_2d<f32>>` declarations
-/// (spec task #15). The device raises `max_sampled_textures_per_shader_stage`
-/// to fit this when `TEXTURE_BINDING_ARRAY` is supported, and the material
-/// crate's bindless registry uses the same value for its array + layout, so the
-/// limit and the declared array size can never drift.
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
-/// Holds shareable wgpu instance, adapter, device, and queue handles. Inserted
-/// as `Res<GpuDevice>` during `GpuPlugin::build()`. Never mutated after init.
-///
-/// Boot flows through the backend seam ([`ActiveBackend`]); everything past
-/// boot hands out the backend's handles directly (see `crate::backend` for the
-/// seam's scope).
 #[derive(Clone)]
 pub struct GpuDevice {
-    instance: wgpu::Instance,
-    adapter: wgpu::Adapter,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    limits: wgpu::Limits,
-    features: wgpu::Features,
+    raw: Arc<dyn RhiDevice>,
+    adapter: Arc<AdapterInfo>,
+    backend: LinkedBackend,
+    linked_backends: Arc<[LinkedBackend]>,
+    diagnostics: Arc<SelectionDiagnostics>,
+    latest_submission: Arc<Mutex<Option<SubmissionId>>>,
     device_lost: Arc<AtomicBool>,
-    /// Serializes `push_error_scope` / scope `.pop()` pairs so they don't
-    /// interleave when multiple threads share a single device (e.g. tests).
-    error_scope_lock: Arc<Mutex<()>>,
 }
 
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
-    pub fn new(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self, GpuError> {
+    pub fn new(compatible_surface: Option<SharedSurfaceTarget>) -> Result<Self, GpuError> {
         pollster::block_on(Self::new_async(compatible_surface))
     }
 
     pub async fn new_async(
-        compatible_surface: Option<&wgpu::Surface<'_>>,
+        compatible_surface: Option<SharedSurfaceTarget>,
     ) -> Result<Self, GpuError> {
-        let instance = ActiveBackend::create_instance();
-        let adapter = ActiveBackend::select_adapter(&instance, compatible_surface).await?;
-        let (device, queue) = ActiveBackend::request_device(&adapter).await?;
-        Ok(Self::from_parts(instance, adapter, device, queue))
+        Self::new_async_with_config(compatible_surface, &GraphicsConfig::default()).await
     }
 
-    pub async fn new_async_with_surface<'window>(
-        target: impl Into<wgpu::SurfaceTarget<'window>>,
+    pub fn new_with_config(config: &GraphicsConfig) -> Result<Self, GpuError> {
+        pollster::block_on(Self::new_async_with_config(None, config))
+    }
+
+    pub async fn new_async_with_config(
+        compatible_surface: Option<SharedSurfaceTarget>,
+        config: &GraphicsConfig,
+    ) -> Result<Self, GpuError> {
+        let registry = BackendRegistry::with_linked_backends()?;
+        Self::new_async_with_registry(compatible_surface, config, &registry).await
+    }
+
+    pub async fn new_async_with_registry(
+        compatible_surface: Option<SharedSurfaceTarget>,
+        config: &GraphicsConfig,
+        registry: &BackendRegistry,
+    ) -> Result<Self, GpuError> {
+        let linked_backends = registry.linked_backends();
+        let selected = registry
+            .select_and_open(
+                compatible_surface,
+                config.requirements.clone(),
+                &config.selection,
+            )
+            .await?;
+        Ok(Self::from_selected(selected, linked_backends))
+    }
+
+    pub async fn new_async_with_surface<T>(
+        target: Arc<T>,
         width: u32,
         height: u32,
-    ) -> Result<(Self, Surface<'window>), GpuError> {
-        let instance = ActiveBackend::create_instance();
-        let raw_surface = ActiveBackend::create_surface(&instance, target.into())?;
-        let adapter = ActiveBackend::select_adapter(&instance, Some(&raw_surface)).await?;
-        let (device, queue) = ActiveBackend::request_device(&adapter).await?;
-        let gpu = Self::from_parts(instance, adapter, device, queue);
-        let surface = Surface::from_existing(&gpu, raw_surface, width, height)?;
+    ) -> Result<(Self, Surface), GpuError>
+    where
+        T: WindowSurfaceTarget + 'static,
+    {
+        Self::new_async_with_surface_config(target, width, height, &GraphicsConfig::default()).await
+    }
+
+    pub async fn new_async_with_surface_config<T>(
+        target: Arc<T>,
+        width: u32,
+        height: u32,
+        config: &GraphicsConfig,
+    ) -> Result<(Self, Surface), GpuError>
+    where
+        T: WindowSurfaceTarget + 'static,
+    {
+        let target = SharedSurfaceTarget::new(target);
+        let gpu = Self::new_async_with_config(Some(target.clone()), config).await?;
+        let surface = Surface::from_target(
+            &gpu,
+            target,
+            width,
+            height,
+            acacia_rhi::TextureUsages::empty(),
+        )?;
         Ok((gpu, surface))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub async fn new_async_with_html_canvas(
-        canvas: web_sys::HtmlCanvasElement,
-        width: u32,
-        height: u32,
-    ) -> Result<(Self, Surface<'static>), GpuError> {
-        Self::new_async_with_surface(wgpu::SurfaceTarget::Canvas(canvas), width, height).await
-    }
-
-    /// Construct a `GpuDevice` from previously-acquired wgpu parts. The boot
-    /// constructors above funnel through this after driving the backend seam;
-    /// external callers that create the adapter/device/queue themselves may
-    /// also use it. Caller-supplied parts must have been issued together by a
-    /// single `wgpu::Instance`.
-    pub fn from_parts(
-        instance: wgpu::Instance,
-        adapter: wgpu::Adapter,
-        device: wgpu::Device,
-        queue: wgpu::Queue,
-    ) -> Self {
-        let device_lost = Arc::new(AtomicBool::new(false));
-        let device_lost_clone = device_lost.clone();
-        device.set_device_lost_callback(move |_reason, _msg| {
-            device_lost_clone.store(true, Ordering::Release);
-        });
-        let limits = device.limits();
-        let features = device.features();
+    fn from_selected(selected: SelectedDevice, linked_backends: Vec<LinkedBackend>) -> Self {
         Self {
-            limits,
-            features,
-            instance,
-            adapter,
-            device,
-            queue,
-            device_lost,
-            error_scope_lock: Arc::new(Mutex::new(())),
+            raw: selected.opened.device,
+            adapter: Arc::new(selected.opened.adapter),
+            backend: selected.backend,
+            linked_backends: linked_backends.into(),
+            diagnostics: Arc::new(selected.diagnostics),
+            latest_submission: Arc::new(Mutex::new(None)),
+            device_lost: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    pub fn device(&self) -> &wgpu::Device {
-        &self.device
+    #[must_use]
+    pub fn backend(&self) -> &LinkedBackend {
+        &self.backend
     }
 
-    pub fn queue(&self) -> &wgpu::Queue {
-        &self.queue
+    #[must_use]
+    pub fn linked_backends(&self) -> &[LinkedBackend] {
+        &self.linked_backends
     }
 
-    pub fn instance(&self) -> &wgpu::Instance {
-        &self.instance
+    #[must_use]
+    pub fn selection_diagnostics(&self) -> &SelectionDiagnostics {
+        &self.diagnostics
     }
 
-    pub fn adapter(&self) -> &wgpu::Adapter {
+    #[must_use]
+    pub fn adapter_info(&self) -> &AdapterInfo {
         &self.adapter
     }
 
-    pub fn limits(&self) -> &wgpu::Limits {
-        &self.limits
+    #[must_use]
+    pub fn capabilities(&self) -> &GraphicsCapabilities {
+        &self.adapter.capabilities
     }
 
-    pub fn features(&self) -> wgpu::Features {
-        self.features
+    #[must_use]
+    pub fn limits(&self) -> &GraphicsLimits {
+        &self.adapter.capabilities.limits
     }
 
-    pub fn adapter_info(&self) -> wgpu::AdapterInfo {
-        self.adapter.get_info()
+    #[must_use]
+    pub fn features(&self) -> GraphicsFeatures {
+        self.adapter.capabilities.features
     }
 
-    pub fn submit(&self, commands: wgpu::CommandBuffer) {
-        self.queue.submit(std::iter::once(commands));
-    }
-
-    /// Whether the adapter supports GPU timestamp queries.
-    pub fn supports_timestamp_queries(&self) -> bool {
-        self.features.contains(wgpu::Features::TIMESTAMP_QUERY)
-    }
-
-    /// Whether the device enabled multiview render passes (and the
-    /// `@builtin(view_index)` shader builtin). Required to render to an array
-    /// target's layers in a single pass.
-    pub fn supports_multiview(&self) -> bool {
-        self.features.contains(wgpu::Features::MULTIVIEW)
-    }
-
-    /// Whether the device enabled the `f16` shader type (`enable f16;`).
-    /// Post-processing compute kernels use this to run precision-tolerant
-    /// intermediate ALU in half precision (faster/lower-power on Apple Silicon),
-    /// falling back to an f32 variant when this returns `false`.
-    pub fn supports_f16(&self) -> bool {
-        self.features.contains(wgpu::Features::SHADER_F16)
-    }
-
-    /// Whether indexed multi-draw indirect calls may be issued.
-    ///
-    /// In wgpu, fixed-count multi-draw indirect is gated by the adapter's
-    /// downlevel indirect-execution flag rather than a device feature bit.
-    pub fn supports_multi_draw_indirect(&self) -> bool {
+    #[must_use]
+    pub fn texture_format_capabilities(
+        &self,
+        format: TextureFormat,
+    ) -> Option<&TextureFormatCapabilities> {
         self.adapter
-            .get_downlevel_capabilities()
-            .flags
-            .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)
+            .capabilities
+            .formats
+            .iter()
+            .find(|capabilities| capabilities.format == format)
     }
 
-    /// Whether the device can sample `texture_depth_cube_array` with a
-    /// `sampler_comparison`, both required by the deferred-lighting
-    /// `HAS_SHADOWS` shader variants (point-light shadow cube arrays + PCF
-    /// comparison sampling). The iOS Simulator and some low-end GPUs lack the
-    /// `CUBE_ARRAY_TEXTURES` / `COMPARISON_SAMPLERS` downlevel flags; on those
-    /// the engine skips building the shadow lighting variants and renders point
-    /// lights without shadows. Real iOS devices and desktop Metal advertise both.
+    pub fn create_buffer(&self, descriptor: &BufferDescriptor<'_>) -> Result<Buffer, GpuError> {
+        self.create_buffer_with_memory(descriptor, None)
+    }
+
+    pub fn create_buffer_with_memory(
+        &self,
+        descriptor: &BufferDescriptor<'_>,
+        memory: Option<MemoryIntent>,
+    ) -> Result<Buffer, GpuError> {
+        let raw_descriptor = descriptor.to_rhi(memory);
+        let raw = self.checked(self.raw.create_buffer(&raw_descriptor))?;
+        Ok(Buffer::new(
+            raw,
+            self.raw.clone(),
+            descriptor.size,
+            raw_descriptor.usage,
+        ))
+    }
+
+    pub fn create_buffer_init(
+        &self,
+        descriptor: &BufferInitDescriptor<'_>,
+    ) -> Result<Buffer, GpuError> {
+        let size = u64::try_from(descriptor.contents.len())
+            .map_err(|_| GpuError::Command("buffer contents exceed u64::MAX".to_string()))?
+            .max(4);
+        let contents = descriptor.contents;
+        let descriptor = BufferDescriptor {
+            label: descriptor.label,
+            size,
+            usage: descriptor.usage | acacia_rhi::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        };
+        let buffer =
+            self.create_buffer_with_memory(&descriptor, Some(MemoryIntent::CpuWriteOnce))?;
+        if !contents.is_empty() {
+            self.write_buffer(&buffer, 0, contents)?;
+        }
+        Ok(buffer)
+    }
+
+    pub fn create_texture(&self, descriptor: &TextureDescriptor<'_>) -> Result<Texture, GpuError> {
+        self.create_texture_with_memory(descriptor, MemoryIntent::GpuOnly)
+    }
+
+    pub fn create_texture_with_memory(
+        &self,
+        descriptor: &TextureDescriptor<'_>,
+        memory: MemoryIntent,
+    ) -> Result<Texture, GpuError> {
+        let raw_descriptor = descriptor.to_rhi(memory);
+        let raw = self.checked(self.raw.create_texture(&raw_descriptor))?;
+        Ok(Texture::new(
+            raw,
+            self.raw.clone(),
+            descriptor.size,
+            descriptor.mip_level_count,
+            descriptor.sample_count,
+            descriptor.dimension,
+            descriptor.format,
+            descriptor.usage,
+        ))
+    }
+
+    pub fn create_sampler(&self, descriptor: &SamplerDescriptor<'_>) -> Result<Sampler, GpuError> {
+        let raw = self.checked(self.raw.create_sampler(&descriptor.to_rhi()))?;
+        Ok(Sampler::new(raw, self.raw.clone()))
+    }
+
+    pub fn create_shader_module(
+        &self,
+        descriptor: &ShaderModuleDescriptor<'_>,
+    ) -> Result<ShaderModule, GpuError> {
+        let mut artifact = descriptor
+            .package
+            .artifact(self.backend.id)
+            .cloned()
+            .ok_or_else(|| {
+                GpuError::ShaderCompilation(format!(
+                    "shader package has no artifact for linked backend '{}'",
+                    self.backend.name
+                ))
+            })?;
+        if descriptor.label.is_some() {
+            artifact.label = descriptor.label.map(str::to_string);
+        }
+        let raw = self.checked(self.raw.create_shader(&artifact))?;
+        let entries = descriptor
+            .package
+            .entries()
+            .iter()
+            .map(|entry| ((entry.stage, entry.name.clone()), entry.id))
+            .collect::<BTreeMap<_, _>>();
+        let overrides = descriptor
+            .package
+            .overrides()
+            .iter()
+            .map(|value| (value.name.clone(), (value.id, value.ty)))
+            .collect::<BTreeMap<_, _>>();
+        Ok(ShaderModule::new(raw, self.raw.clone(), entries, overrides))
+    }
+
+    pub fn create_bind_group_layout(
+        &self,
+        descriptor: &BindGroupLayoutDescriptor<'_>,
+    ) -> Result<BindGroupLayout, GpuError> {
+        let raw = self.checked(self.raw.create_bind_group_layout(&descriptor.to_rhi()))?;
+        Ok(BindGroupLayout::new(raw, self.raw.clone()))
+    }
+
+    pub fn create_bind_group(
+        &self,
+        descriptor: &BindGroupDescriptor<'_>,
+    ) -> Result<BindGroup, GpuError> {
+        let raw = self.checked(self.raw.create_bind_group(&descriptor.to_rhi()))?;
+        Ok(BindGroup::new(
+            raw,
+            self.raw.clone(),
+            descriptor.layout.clone(),
+            descriptor.retained_resources(),
+        ))
+    }
+
+    pub fn create_pipeline_layout(
+        &self,
+        descriptor: &PipelineLayoutDescriptor<'_>,
+    ) -> Result<PipelineLayout, GpuError> {
+        descriptor.build().map_err(GpuError::Command)
+    }
+
+    pub fn create_render_pipeline(
+        &self,
+        descriptor: &RenderPipelineDescriptor<'_>,
+    ) -> Result<RenderPipeline, GpuError> {
+        let descriptor = descriptor.to_rhi().map_err(GpuError::Command)?;
+        let raw = self.checked(self.raw.create_render_pipeline(&descriptor))?;
+        Ok(RenderPipeline::new(raw, self.raw.clone()))
+    }
+
+    pub fn create_compute_pipeline(
+        &self,
+        descriptor: &ComputePipelineDescriptor<'_>,
+    ) -> Result<ComputePipeline, GpuError> {
+        let descriptor = descriptor.to_rhi().map_err(GpuError::Command)?;
+        let raw = self.checked(self.raw.create_compute_pipeline(&descriptor))?;
+        Ok(ComputePipeline::new(raw, self.raw.clone()))
+    }
+
+    pub fn create_query_set(
+        &self,
+        descriptor: &QuerySetDescriptor<'_>,
+    ) -> Result<QuerySet, GpuError> {
+        let descriptor = acacia_rhi::QuerySetDescriptor {
+            label: descriptor.label.map(str::to_string),
+            ty: descriptor.ty,
+            count: descriptor.count,
+        };
+        let raw = self.checked(self.raw.create_query_set(&descriptor))?;
+        Ok(QuerySet::new(raw, self.raw.clone()))
+    }
+
+    #[must_use]
+    pub fn create_command_encoder(
+        &self,
+        descriptor: &CommandEncoderDescriptor<'_>,
+    ) -> CommandEncoder {
+        CommandEncoder::new(descriptor)
+    }
+
+    pub fn write_buffer(
+        &self,
+        buffer: &Buffer,
+        offset: u64,
+        data: &[u8],
+    ) -> Result<SubmissionId, GpuError> {
+        let packet = acacia_rhi::CommandPacket {
+            label: Some("write buffer".to_string()),
+            operations: vec![acacia_rhi::FrameOperation::Transfer(
+                acacia_rhi::TransferPacket {
+                    label: None,
+                    commands: vec![acacia_rhi::TransferCommand::WriteBuffer {
+                        buffer: buffer.raw(),
+                        offset,
+                        data: data.to_vec(),
+                    }],
+                },
+            )],
+        };
+        self.submit_packet(packet)
+    }
+
+    pub fn write_texture(
+        &self,
+        destination: TexelCopyTextureInfo<'_>,
+        data: &[u8],
+        layout: TexelCopyBufferLayout,
+        size: acacia_rhi::Extent3d,
+    ) -> Result<SubmissionId, GpuError> {
+        let packet = acacia_rhi::CommandPacket {
+            label: Some("write texture".to_string()),
+            operations: vec![acacia_rhi::FrameOperation::Transfer(
+                acacia_rhi::TransferPacket {
+                    label: None,
+                    commands: vec![acacia_rhi::TransferCommand::WriteTexture {
+                        destination: destination.to_rhi(),
+                        layout: layout.to_rhi(),
+                        size,
+                        data: data.to_vec(),
+                    }],
+                },
+            )],
+        };
+        self.submit_packet(packet)
+    }
+
+    pub fn submit(&self, commands: CommandBuffer) -> Result<SubmissionId, GpuError> {
+        let (packet, resources) = commands.into_parts();
+        let result = self.submit_packet(packet);
+        drop(resources);
+        result
+    }
+
+    pub fn submit_ordered(
+        &self,
+        command_buffers: impl IntoIterator<Item = CommandBuffer>,
+    ) -> Result<SubmissionId, GpuError> {
+        let mut packets = Vec::new();
+        let mut resources = Vec::new();
+        for command_buffer in command_buffers {
+            let (packet, packet_resources) = command_buffer.into_parts();
+            packets.push(packet);
+            resources.push(packet_resources);
+        }
+        let result = self.submit_submission(acacia_rhi::OrderedSubmission {
+            label: Some("ordered command packets".to_string()),
+            packets,
+        });
+        drop(resources);
+        result
+    }
+
+    pub async fn read_buffer(
+        &self,
+        buffer: &Buffer,
+        range: Range<u64>,
+        after: Option<SubmissionId>,
+    ) -> Result<Vec<u8>, GpuError> {
+        if range.start > range.end || range.end > buffer.size() {
+            return Err(GpuError::Command(format!(
+                "buffer readback range {:?} exceeds the {}-byte buffer",
+                range,
+                buffer.size()
+            )));
+        }
+        if range.is_empty() {
+            return Ok(Vec::new());
+        }
+        if !buffer.usage().contains(BufferUsages::COPY_SRC) {
+            return Err(GpuError::Command(
+                "buffer readback source lacks COPY_SRC usage".to_string(),
+            ));
+        }
+        if range.start % 4 != 0 {
+            return Err(GpuError::Command(
+                "buffer readback offset must be four-byte aligned".to_string(),
+            ));
+        }
+        if let Some(required) = after {
+            let latest = *self.latest_submission.lock().unwrap();
+            if latest.is_none_or(|latest| latest.get() < required.get()) {
+                return Err(GpuError::Command(format!(
+                    "buffer readback dependency {} has not been submitted",
+                    required.get()
+                )));
+            }
+        }
+
+        let requested_size = range.end - range.start;
+        let copy_size = requested_size
+            .checked_add(3)
+            .map(|size| size & !3)
+            .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
+        let copy_end = range
+            .start
+            .checked_add(copy_size)
+            .ok_or_else(|| GpuError::Command("buffer readback range overflows".to_string()))?;
+        if copy_end > buffer.size() {
+            return Err(GpuError::Command(
+                "unaligned buffer tail cannot be copied for readback".to_string(),
+            ));
+        }
+        let staging = self.create_buffer(&BufferDescriptor {
+            label: Some("buffer readback staging"),
+            size: copy_size,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        })?;
+        let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("buffer readback copy"),
+        });
+        encoder.copy_buffer_to_buffer(buffer, range.start, &staging, 0, copy_size);
+        let copy_submission = self.submit(encoder.finish())?;
+        let result = self
+            .raw
+            .read_buffer(BufferReadback {
+                buffer: staging.raw(),
+                range: 0..copy_size,
+                after: copy_submission,
+            })
+            .await;
+        let mut data = self.checked(result)?;
+        data.truncate(
+            usize::try_from(requested_size)
+                .map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?,
+        );
+        Ok(data)
+    }
+
+    pub fn poll(&self) -> Result<SubmissionProgress, GpuError> {
+        self.checked(self.raw.poll(PollMode::Poll))
+    }
+
+    pub fn poll_wait(&self) -> Result<SubmissionProgress, GpuError> {
+        let latest = *self.latest_submission.lock().unwrap();
+        match latest {
+            Some(submission) => self.checked(self.raw.poll(PollMode::WaitFor(submission))),
+            None => self.poll(),
+        }
+    }
+
+    pub fn poll_and_destroy(&self) -> Result<SubmissionProgress, GpuError> {
+        self.poll_wait()
+    }
+
+    #[must_use]
+    pub fn supports_timestamp_queries(&self) -> bool {
+        self.features().contains(GraphicsFeatures::TIMESTAMP_QUERY)
+    }
+
+    #[must_use]
+    pub fn supports_multiview(&self) -> bool {
+        self.features().contains(GraphicsFeatures::MULTIVIEW)
+    }
+
+    #[must_use]
+    pub fn supports_f16(&self) -> bool {
+        self.features().contains(GraphicsFeatures::SHADER_F16)
+    }
+
+    #[must_use]
+    pub fn supports_multi_draw_indirect(&self) -> bool {
+        self.features()
+            .contains(GraphicsFeatures::MULTI_DRAW_INDIRECT)
+    }
+
+    #[must_use]
     pub fn supports_cube_array_shadows(&self) -> bool {
-        let flags = self.adapter.get_downlevel_capabilities().flags;
-        flags.contains(wgpu::DownlevelFlags::CUBE_ARRAY_TEXTURES)
-            && flags.contains(wgpu::DownlevelFlags::COMPARISON_SAMPLERS)
+        self.features()
+            .contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES | GraphicsFeatures::COMPARISON_SAMPLERS)
     }
 
-    /// Whether count-buffer variants of multi-draw indirect calls are enabled.
+    #[must_use]
     pub fn supports_multi_draw_indirect_count(&self) -> bool {
-        self.features
-            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT)
+        self.features()
+            .contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
     }
 
-    /// The maximum number of views (contiguous array layers) a single multiview
-    /// render pass may target. Empirically below the 32-bit mask ceiling on some
-    /// adapters (e.g. 8 on Apple/Metal), so multiview passes must keep their
-    /// `view_count` at or under this cap.
+    #[must_use]
     pub fn max_multiview_view_count(&self) -> u32 {
-        self.limits.max_multiview_view_count
+        self.limits().max_multiview_view_count
     }
 
-    /// Required byte alignment for a uniform buffer binding's offset. Offsets
-    /// passed to `BufferBinding`/dynamic bind groups must be a multiple of this
-    /// (256 on most adapters). Used to stride per-light uniform sub-ranges.
+    #[must_use]
     pub fn min_uniform_buffer_offset_alignment(&self) -> u32 {
-        self.limits.min_uniform_buffer_offset_alignment
+        self.limits().min_uniform_buffer_offset_alignment
     }
 
+    #[must_use]
     pub fn is_device_lost(&self) -> bool {
         self.device_lost.load(Ordering::Acquire)
     }
 
-    pub fn poll_wait(&self) {
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("device poll");
+    pub(crate) fn raw_device(&self) -> &Arc<dyn RhiDevice> {
+        &self.raw
     }
 
-    /// Poll the device to completion, then destroy it. Used by test cleanup
-    /// to prevent intermittent SIGSEGV during process exit.
-    pub fn poll_and_destroy(&self) {
-        self.poll_wait();
-        self.device.destroy();
+    fn submit_packet(&self, packet: acacia_rhi::CommandPacket) -> Result<SubmissionId, GpuError> {
+        let label = packet.label.clone();
+        self.submit_submission(acacia_rhi::OrderedSubmission {
+            label,
+            packets: vec![packet],
+        })
     }
 
-    /// Lock that serializes `push_error_scope` / scope `.pop()` pairs.
-    pub fn error_scope_lock(&self) -> std::sync::MutexGuard<'_, ()> {
-        self.error_scope_lock.lock().unwrap()
+    fn submit_submission(
+        &self,
+        submission: acacia_rhi::OrderedSubmission,
+    ) -> Result<SubmissionId, GpuError> {
+        let submission = self.checked(self.raw.submit(submission))?;
+        *self.latest_submission.lock().unwrap() = Some(submission);
+        Ok(submission)
+    }
+
+    fn checked<T>(&self, result: acacia_rhi::RhiResult<T>) -> Result<T, GpuError> {
+        if matches!(result, Err(acacia_rhi::RhiError::DeviceLost { .. })) {
+            self.device_lost.store(true, Ordering::Release);
+        }
+        result.map_err(GpuError::from)
     }
 }
-
-#[cfg(test)]
-mod tests;

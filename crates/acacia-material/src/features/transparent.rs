@@ -80,28 +80,26 @@ impl RenderFeature for TransparentFeature {
                     let params_buffer = res.buffers.get(params_handle).ok()?;
                     let clusters_buffer = res.buffers.get(clusters_handle).ok()?;
                     let indices_buffer = res.buffers.get(indices_handle).ok()?;
-                    Some(
-                        res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
-                                label: Some("forward_plus_lighting"),
-                                layout: &pipeline.forward_plus_bg_layout,
-                                entries: &[
-                                    wgpu::BindGroupEntry {
-                                        binding: 0,
-                                        resource: params_buffer.as_entire_binding(),
-                                    },
-                                    wgpu::BindGroupEntry {
-                                        binding: 1,
-                                        resource: clusters_buffer.as_entire_binding(),
-                                    },
-                                    wgpu::BindGroupEntry {
-                                        binding: 2,
-                                        resource: indices_buffer.as_entire_binding(),
-                                    },
-                                ],
-                            }),
-                    )
+                    res.gpu
+                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("forward_plus_lighting"),
+                            layout: &pipeline.forward_plus_bg_layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: params_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: clusters_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 2,
+                                    resource: indices_buffer.as_entire_binding(),
+                                },
+                            ],
+                        })
+                        .ok()
                 });
 
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
@@ -125,7 +123,7 @@ impl RenderFeature for TransparentFeature {
                     return;
                 };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 let use_forward_plus = forward_plus_bg.is_some();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline pointer (so we
@@ -133,7 +131,7 @@ impl RenderFeature for TransparentFeature {
                 // without redundantly rebinding for a same-kind same-variant
                 // run).
                 let mut current_kind: Option<MaterialPipelineKind> = None;
-                let mut current_pipeline_ptr: Option<*const wgpu::RenderPipeline> = None;
+                let mut current_pipeline_ptr: Option<*const acacia_gpu::api::RenderPipeline> = None;
                 for cmd in draw_lists.transparent.iter().rev() {
                     if !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                         continue;
@@ -144,7 +142,7 @@ impl RenderFeature for TransparentFeature {
                             // Unlit has no crossfade variant.
                             let target =
                                 unlit_pipeline.pipeline_for(AlphaMode::Blend, cmd.double_sided);
-                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);
                                 current_pipeline_ptr = Some(target_ptr);
@@ -166,7 +164,7 @@ impl RenderFeature for TransparentFeature {
                                 use_forward_plus,
                                 cmd.crossfade,
                             );
-                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);
                                 current_pipeline_ptr = Some(target_ptr);
@@ -188,7 +186,7 @@ impl RenderFeature for TransparentFeature {
                             };
                             let target =
                                 pbr_pipeline.transparent_pipeline(cmd.crossfade, cmd.double_sided);
-                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);
                                 current_pipeline_ptr = Some(target_ptr);
@@ -206,7 +204,7 @@ impl RenderFeature for TransparentFeature {
                             };
                             let target = stylized_pipeline
                                 .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade);
-                            let target_ptr = target as *const wgpu::RenderPipeline;
+                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);
                                 current_pipeline_ptr = Some(target_ptr);
@@ -244,12 +242,12 @@ impl RenderFeature for TransparentFeature {
                     let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                         continue;
                     };
-                    pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
                     if let (Some(indirect_buffer), Some(offset)) =
                         (indirect_args, cmd.indirect_args_offset)
                     {
-                        let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
                         dispatch_indirect_draws(
                             &mut dispatcher,
                             res.gpu.supports_multi_draw_indirect(),

@@ -500,7 +500,7 @@ mod tests {
                 }
                 extern "C" fn destroy_gpu() {
                     if let Some(Some(dev)) = GPU.get() {
-                        dev.poll_and_destroy();
+                        let _ = dev.poll_and_destroy();
                     }
                     unsafe { _exit(0) }
                 }

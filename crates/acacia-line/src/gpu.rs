@@ -1,10 +1,13 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::mem::size_of;
+use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::{Camera3D, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
 use crate::draw::LineDrawLists;
@@ -13,6 +16,7 @@ use crate::mesh_gen::RibbonVertex;
 const INITIAL_VERTEX_CAPACITY: usize = 4;
 const INITIAL_INDEX_CAPACITY: usize = 6;
 
+#[cfg(feature = "shader-authoring")]
 pub(crate) const LINE_SHADER: &str = r#"
 struct ViewUniform {
     view_projection: mat4x4<f32>,
@@ -100,16 +104,16 @@ struct LineGpuUpload {
 }
 
 pub struct LineGpuResources {
-    pub(crate) pipeline: wgpu::RenderPipeline,
-    pub(crate) view_bind_group: wgpu::BindGroup,
-    pub(crate) vertex_buffer: wgpu::Buffer,
-    pub(crate) index_buffer: wgpu::Buffer,
+    pub(crate) pipeline: acacia_gpu::api::RenderPipeline,
+    pub(crate) view_bind_group: acacia_gpu::api::BindGroup,
+    pub(crate) vertex_buffer: acacia_gpu::api::Buffer,
+    pub(crate) index_buffer: acacia_gpu::api::Buffer,
     pub(crate) draws: Vec<LineGpuDraw>,
-    view_buffer: wgpu::Buffer,
+    view_buffer: acacia_gpu::api::Buffer,
     vertex_capacity: usize,
     index_capacity: usize,
-    color_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
+    color_format: acacia_gpu::api::TextureFormat,
+    depth_format: acacia_gpu::api::TextureFormat,
     sample_count: u32,
 }
 
@@ -123,90 +127,95 @@ impl Resource for LineGpuResources {}
 impl LineGpuResources {
     pub fn new(
         gpu: &GpuDevice,
-        color_format: wgpu::TextureFormat,
-        depth_format: wgpu::TextureFormat,
+        shaders: &ShaderLibrary,
+        color_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
-    ) -> Self {
-        let device = gpu.device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    ) -> Result<Self, ShaderError> {
+        let package = shaders
+            .package(&VariantKey::new("line", BTreeSet::new()))?
+            .clone();
+        let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("acacia.line.shader"),
-            source: wgpu::ShaderSource::Wgsl(LINE_SHADER.into()),
-        });
-        let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("acacia.line.view_layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("acacia.line.pipeline_layout"),
-            bind_group_layouts: &[Some(&view_layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            package: &package,
+        })?;
+        let view_layout =
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("acacia.line.view_layout"),
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })?;
+        let pipeline_layout =
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("acacia.line.pipeline_layout"),
+                bind_group_layouts: &[Some(&view_layout)],
+                immediate_size: 0,
+            })?;
+        let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some("acacia.line.pipeline"),
             layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
+            vertex: acacia_gpu::api::VertexState {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 buffers: &[ribbon_vertex_layout()],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
             },
-            fragment: Some(wgpu::FragmentState {
+            fragment: Some(acacia_gpu::api::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
+                targets: &[Some(acacia_gpu::api::ColorTargetState {
                     format: color_format,
                     blend: Some(alpha_blend()),
-                    write_mask: wgpu::ColorWrites::ALL,
+                    write_mask: acacia_gpu::api::ColorWrites::ALL,
                 })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
             }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
+            primitive: acacia_gpu::api::PrimitiveState {
+                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
                 cull_mode: None,
                 ..Default::default()
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
+            depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                 format: depth_format,
                 depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
+                depth_compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
+                stencil: acacia_gpu::api::StencilState::default(),
+                bias: acacia_gpu::api::DepthBiasState::default(),
             }),
-            multisample: wgpu::MultisampleState {
+            multisample: acacia_gpu::api::MultisampleState {
                 count: sample_count,
                 mask: !0,
                 alpha_to_coverage_enabled: false,
             },
             multiview_mask: None,
             cache: None,
-        });
+        })?;
         let view_buffer = create_buffer(
-            device,
+            gpu,
             "acacia.line.view_buffer",
             size_of::<LineViewUniform>(),
-            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        );
-        let view_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
+        )?;
+        let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.line.view_bind_group"),
             layout: &view_layout,
-            entries: &[wgpu::BindGroupEntry {
+            entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: view_buffer.as_entire_binding(),
             }],
-        });
-        let vertex_buffer = create_vertex_buffer(device, INITIAL_VERTEX_CAPACITY);
-        let index_buffer = create_index_buffer(device, INITIAL_INDEX_CAPACITY);
+        })?;
+        let vertex_buffer = create_vertex_buffer(gpu, INITIAL_VERTEX_CAPACITY)?;
+        let index_buffer = create_index_buffer(gpu, INITIAL_INDEX_CAPACITY)?;
 
-        Self {
+        Ok(Self {
             pipeline,
             view_bind_group,
             vertex_buffer,
@@ -218,7 +227,7 @@ impl LineGpuResources {
             color_format,
             depth_format,
             sample_count,
-        }
+        })
     }
 
     pub fn draw_count(&self) -> usize {
@@ -231,22 +240,25 @@ impl LineGpuResources {
         draw_lists: &LineDrawLists,
         camera: &Camera3D,
         transform: &GlobalTransform3D,
-    ) {
+    ) -> Result<(), GpuError> {
         self.upload(
             gpu,
             build_gpu_upload(draw_lists),
             LineViewUniform::from_camera(camera, transform),
-        );
+        )
     }
 
-    pub fn render(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn render(&self, pass: &mut acacia_gpu::api::RenderPass<'_>) {
         if self.draws.is_empty() {
             return;
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.view_bind_group, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_index_buffer(
+            self.index_buffer.slice(..),
+            acacia_gpu::api::IndexFormat::Uint32,
+        );
         for draw in &self.draws {
             let index_end = draw.index_start + draw.index_count;
             pass.draw_indexed(draw.index_start..index_end, 0, 0..1);
@@ -255,8 +267,8 @@ impl LineGpuResources {
 
     pub fn matches(
         &self,
-        color_format: wgpu::TextureFormat,
-        depth_format: wgpu::TextureFormat,
+        color_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
     ) -> bool {
         self.color_format == color_format
@@ -264,42 +276,58 @@ impl LineGpuResources {
             && self.sample_count == sample_count
     }
 
-    fn upload(&mut self, gpu: &GpuDevice, upload: LineGpuUpload, view: LineViewUniform) {
-        self.ensure_capacity(gpu.device(), upload.vertices.len(), upload.indices.len());
-        gpu.queue()
-            .write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&view));
+    fn upload(
+        &mut self,
+        gpu: &GpuDevice,
+        upload: LineGpuUpload,
+        view: LineViewUniform,
+    ) -> Result<(), GpuError> {
+        self.ensure_capacity(gpu, upload.vertices.len(), upload.indices.len())?;
+        gpu.write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&view))?;
         if !upload.vertices.is_empty() {
-            gpu.queue().write_buffer(
+            gpu.write_buffer(
                 &self.vertex_buffer,
                 0,
                 bytemuck::cast_slice(&upload.vertices),
-            );
+            )?;
         }
         if !upload.indices.is_empty() {
-            gpu.queue()
-                .write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&upload.indices));
+            gpu.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&upload.indices))?;
         }
         self.draws = upload.draws;
+        Ok(())
     }
 
     fn clear_draws(&mut self) {
         self.draws.clear();
     }
 
-    fn ensure_capacity(&mut self, device: &wgpu::Device, vertices: usize, indices: usize) {
+    fn ensure_capacity(
+        &mut self,
+        gpu: &GpuDevice,
+        vertices: usize,
+        indices: usize,
+    ) -> Result<(), GpuError> {
         if vertices > self.vertex_capacity {
             self.vertex_capacity = vertices.next_power_of_two();
-            self.vertex_buffer = create_vertex_buffer(device, self.vertex_capacity);
+            self.vertex_buffer = create_vertex_buffer(gpu, self.vertex_capacity)?;
         }
         if indices > self.index_capacity {
             self.index_capacity = indices.next_power_of_two();
-            self.index_buffer = create_index_buffer(device, self.index_capacity);
+            self.index_buffer = create_index_buffer(gpu, self.index_capacity)?;
         }
+        Ok(())
     }
 }
 
 pub fn prepare_line_gpu_resources(world: &mut World) {
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+        return;
+    };
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| Arc::clone(cache.library()))
+    else {
         return;
     };
     let settings = world
@@ -318,9 +346,19 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         .map(|resources| !resources.matches(color_format, settings.depth_format, sample_count))
         .unwrap_or(true);
     if rebuild {
-        let resources =
-            LineGpuResources::new(gpu, color_format, settings.depth_format, sample_count);
-        world.insert_resource(resources);
+        match LineGpuResources::new(
+            &gpu,
+            &shaders,
+            color_format,
+            settings.depth_format,
+            sample_count,
+        ) {
+            Ok(resources) => world.insert_resource(resources),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize line GPU resources");
+                return;
+            }
+        }
     }
 
     let Some((camera, transform)) = active_camera(world) else {
@@ -334,14 +372,13 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     let mut resources = world
         .remove_resource::<LineGpuResources>()
         .expect("line GPU resources were initialized above");
-    let gpu = world
-        .get_resource::<GpuDevice>()
-        .expect("GPU device was checked above");
-    resources.upload(
-        gpu,
+    if let Err(error) = resources.upload(
+        &gpu,
         upload,
         LineViewUniform::from_camera(&camera, &transform),
-    );
+    ) {
+        tracing::warn!(%error, "failed to upload line GPU data");
+    }
     world.insert_resource(resources);
 }
 
@@ -417,7 +454,7 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     active
 }
 
-pub(crate) fn line_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
+pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .copied()
@@ -432,60 +469,82 @@ pub(crate) fn line_color_format(world: &World, target: &str) -> wgpu::TextureFor
     }
 }
 
-fn alpha_blend() -> wgpu::BlendState {
-    wgpu::BlendState {
-        color: wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::SrcAlpha,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
+fn alpha_blend() -> acacia_gpu::api::BlendState {
+    acacia_gpu::api::BlendState {
+        color: acacia_gpu::api::BlendComponent {
+            src_factor: acacia_gpu::api::BlendFactor::SrcAlpha,
+            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_gpu::api::BlendOperation::Add,
         },
-        alpha: wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
+        alpha: acacia_gpu::api::BlendComponent {
+            src_factor: acacia_gpu::api::BlendFactor::One,
+            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_gpu::api::BlendOperation::Add,
         },
     }
 }
 
-fn ribbon_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
-    const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
-        0 => Float32x3,
-        1 => Float32x3,
-        2 => Float32x2,
-        3 => Float32x4
+fn ribbon_vertex_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
+    const ATTRIBUTES: [acacia_gpu::api::VertexAttribute; 4] = [
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x3,
+            offset: 0,
+            shader_location: 0,
+        },
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x3,
+            offset: 12,
+            shader_location: 1,
+        },
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x2,
+            offset: 24,
+            shader_location: 2,
+        },
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 3,
+        },
     ];
-    wgpu::VertexBufferLayout {
+    acacia_gpu::api::VertexBufferLayout {
         array_stride: size_of::<RibbonVertex>() as u64,
-        step_mode: wgpu::VertexStepMode::Vertex,
+        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
         attributes: &ATTRIBUTES,
     }
 }
 
-fn create_vertex_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+fn create_vertex_buffer(
+    gpu: &GpuDevice,
+    capacity: usize,
+) -> Result<acacia_gpu::api::Buffer, GpuError> {
     create_buffer(
-        device,
+        gpu,
         "acacia.line.vertex_buffer",
         capacity * size_of::<RibbonVertex>(),
-        wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
     )
 }
 
-fn create_index_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+fn create_index_buffer(
+    gpu: &GpuDevice,
+    capacity: usize,
+) -> Result<acacia_gpu::api::Buffer, GpuError> {
     create_buffer(
-        device,
+        gpu,
         "acacia.line.index_buffer",
         capacity * size_of::<u32>(),
-        wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+        acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
     )
 }
 
 fn create_buffer(
-    device: &wgpu::Device,
+    gpu: &GpuDevice,
     label: &'static str,
     size: usize,
-    usage: wgpu::BufferUsages,
-) -> wgpu::Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
+    usage: acacia_gpu::api::BufferUsages,
+) -> Result<acacia_gpu::api::Buffer, GpuError> {
+    gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some(label),
         size: size.max(4) as u64,
         usage,

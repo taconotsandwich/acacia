@@ -32,6 +32,8 @@ pub mod compute;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
+#[cfg(feature = "acacia-render")]
+pub mod graphics;
 #[cfg(feature = "acacia-input")]
 pub mod input;
 #[cfg(feature = "acacia-physics3d")]

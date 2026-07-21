@@ -1,0 +1,248 @@
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::Arc;
+
+use acacia_rhi_metal::{
+    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalEntryPointAbi,
+    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+};
+
+use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
+
+use super::metadata::PreparedVariant;
+
+pub(super) struct MetalVariantArtifact {
+    pub payload: Arc<[u8]>,
+    pub backend_abi: Arc<[u8]>,
+}
+
+pub(super) fn compile_metal_variants(
+    variants: &[PreparedVariant],
+) -> Result<Vec<MetalVariantArtifact>, String> {
+    if variants.iter().any(|variant| !variant.overrides.is_empty()) {
+        return Err(
+            "direct Metal packages require every pipeline override to be expanded into a build-time shader variant"
+                .to_string(),
+        );
+    }
+
+    let temporary = tempfile::tempdir()
+        .map_err(|error| format!("failed to create Metal build directory: {error}"))?;
+    let mut air_paths = Vec::with_capacity(variants.len());
+    let mut encoded_abis = Vec::with_capacity(variants.len());
+    for (index, variant) in variants.iter().enumerate() {
+        let source_path = temporary.path().join(format!("variant-{index}.metal"));
+        let air_path = temporary.path().join(format!("variant-{index}.air"));
+        let (source, abi) = emit_variant(variant)?;
+        std::fs::write(&source_path, source)
+            .map_err(|error| format!("failed to stage Metal source: {error}"))?;
+        compile_air(&source_path, &air_path)?;
+        air_paths.push(air_path);
+        encoded_abis.push(
+            encode_metal_backend_abi(&abi)
+                .map_err(|error| format!("failed to encode Metal backend ABI: {error}"))?,
+        );
+    }
+
+    let library_path = temporary.path().join("acacia.metallib");
+    link_metallib(&air_paths, &library_path)?;
+    let payload: Arc<[u8]> = std::fs::read(&library_path)
+        .map_err(|error| format!("failed to read linked Metal library: {error}"))?
+        .into();
+    if payload.is_empty() {
+        return Err("Metal compiler produced an empty metallib".to_string());
+    }
+    Ok(encoded_abis
+        .into_iter()
+        .map(|backend_abi| MetalVariantArtifact {
+            payload: Arc::clone(&payload),
+            backend_abi: backend_abi.into(),
+        })
+        .collect())
+}
+
+fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+    let mut module = variant.module.clone();
+    let symbol_prefix = format!("ac_{:016x}_", variant.entries[0].id.namespace());
+    for (_, function) in module.functions.iter_mut() {
+        prefix_name(&mut function.name, &symbol_prefix);
+    }
+    for (_, constant) in module.constants.iter_mut() {
+        prefix_name(&mut constant.name, &symbol_prefix);
+    }
+    for (_, global) in module.global_variables.iter_mut() {
+        prefix_name(&mut global.name, &symbol_prefix);
+    }
+    for (entry, logical) in module.entry_points.iter_mut().zip(&variant.entries) {
+        entry.name = format!(
+            "ac_{:016x}_{:016x}",
+            logical.id.namespace(),
+            logical.id.local()
+        );
+    }
+    let resources = assign_msl_resource_slots(&module)?;
+    let (source, emitted_entries) = emit_msl(&module, &variant.info)?;
+    let source = namespace_generated_symbols(&source, &symbol_prefix);
+    if emitted_entries.len() != variant.entries.len() {
+        return Err(format!(
+            "Metal emission for '{}' changed the entry point count",
+            variant.key.shader
+        ));
+    }
+
+    let mut entry_points = Vec::with_capacity(variant.entries.len());
+    for (index, logical) in variant.entries.iter().enumerate() {
+        let emitted = &emitted_entries[index];
+        let metadata = &variant.entry_metadata[index];
+        let mut bindings = Vec::with_capacity(metadata.used_bindings.len());
+        for binding in &metadata.used_bindings {
+            let target = resources.resources.get(binding).ok_or_else(|| {
+                format!(
+                    "Metal emission omitted @group({}) @binding({})",
+                    binding.group, binding.binding
+                )
+            })?;
+            let sampler = match target.sampler {
+                Some(naga::back::msl::BindSamplerTarget::Resource(slot)) => Some(u16::from(slot)),
+                Some(naga::back::msl::BindSamplerTarget::Inline(_)) => {
+                    return Err("engine shaders do not use inline Metal samplers".to_string())
+                }
+                None => None,
+            };
+            if target.external_texture.is_some() {
+                return Err("engine shaders do not use external Metal textures".to_string());
+            }
+            bindings.push(MetalBindingMap {
+                group: binding.group,
+                binding: binding.binding,
+                buffer: target.buffer.map(u16::from),
+                texture: target.texture.map(u16::from),
+                sampler,
+            });
+        }
+        bindings.sort_by_key(|binding| (binding.group, binding.binding));
+        let sized_bindings = metadata
+            .sized_bindings
+            .iter()
+            .map(|binding| MetalSizedBinding {
+                group: binding.group,
+                binding: binding.binding,
+            })
+            .collect::<Vec<_>>();
+        entry_points.push(MetalEntryPointAbi {
+            id: logical.id,
+            entry_point: logical.name.clone(),
+            function_name: emitted.emitted_name.clone(),
+            stage: logical.stage,
+            workgroup_size: metadata.workgroup_size,
+            workgroup_memory_size: metadata.workgroup_memory_size,
+            threadgroup_memory_lengths: Vec::new(),
+            immediate_data_size: metadata
+                .uses_immediate
+                .then_some(variant.immediate_data_size),
+            sizes_buffer_slot: (!sized_bindings.is_empty())
+                .then_some(resources.sizes_buffer)
+                .flatten()
+                .map(u16::from),
+            immediates_buffer_slot: metadata
+                .uses_immediate
+                .then_some(resources.immediates_buffer)
+                .flatten()
+                .map(u16::from),
+            bindings,
+            sized_bindings,
+            function_constant_ids: Vec::new(),
+            baked_constants: Vec::new(),
+        });
+    }
+    entry_points.sort_by_key(|entry| entry.id);
+    Ok((
+        source,
+        MetalBackendAbi {
+            target: MetalTarget {
+                platform: MetalTargetPlatform::MacOs,
+                environment: MetalTargetEnvironment::Native,
+                minimum_os_version: [12, 0, 0],
+            },
+            interface_digest: variant.interface_digest,
+            entry_points,
+        },
+    ))
+}
+
+fn namespace_generated_symbols(source: &[u8], prefix: &str) -> Vec<u8> {
+    let mut output = Vec::with_capacity(source.len());
+    let mut cursor = 0;
+    while cursor < source.len() {
+        if is_identifier_byte(source[cursor]) {
+            let start = cursor;
+            cursor += 1;
+            while cursor < source.len() && is_identifier_byte(source[cursor]) {
+                cursor += 1;
+            }
+            let identifier = &source[start..cursor];
+            if identifier.starts_with(b"naga_") {
+                output.extend_from_slice(prefix.as_bytes());
+            }
+            output.extend_from_slice(identifier);
+        } else {
+            output.push(source[cursor]);
+            cursor += 1;
+        }
+    }
+    output
+}
+
+const fn is_identifier_byte(value: u8) -> bool {
+    value == b'_' || value.is_ascii_alphanumeric()
+}
+
+fn prefix_name(name: &mut Option<String>, prefix: &str) {
+    if let Some(value) = name {
+        value.insert_str(0, prefix);
+    }
+}
+
+fn compile_air(source: &Path, output: &Path) -> Result<(), String> {
+    let result = Command::new("xcrun")
+        .arg("--sdk")
+        .arg("macosx")
+        .arg("metal")
+        .arg("-c")
+        .arg("-std=macos-metal2.4")
+        .arg("-mmacosx-version-min=12.0")
+        .arg(source)
+        .arg("-o")
+        .arg(output)
+        .output()
+        .map_err(|error| format!("failed to launch the Metal compiler: {error}"))?;
+    require_success("Metal compiler", result)
+}
+
+fn link_metallib(inputs: &[PathBuf], output: &Path) -> Result<(), String> {
+    let mut command = Command::new("xcrun");
+    command.arg("--sdk").arg("macosx").arg("metallib");
+    for input in inputs {
+        command.arg(input);
+    }
+    let result = command
+        .arg("-o")
+        .arg(output)
+        .output()
+        .map_err(|error| format!("failed to launch metallib: {error}"))?;
+    require_success("metallib", result)
+}
+
+fn require_success(tool: &str, output: Output) -> Result<(), String> {
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Err(format!(
+        "{tool} failed with {}:\n{}{}",
+        output.status,
+        stdout.trim(),
+        stderr.trim()
+    ))
+}

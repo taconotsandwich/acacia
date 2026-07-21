@@ -10,6 +10,7 @@ fn uniforms_carry_texture_flags() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn shader_preprocesses_successfully() {
     let source = StylizedMaterial::shader_source();
     assert!(source.contains("fs_main"));

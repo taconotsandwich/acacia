@@ -88,18 +88,17 @@ impl<T> Handle<T> {
 
 // -- Type aliases --
 // With single-generic SlotMap<T>, Handle<T> carries the stored type directly.
-// Type safety comes from the fact that Handle<wgpu::Buffer> cannot be passed
-// where Handle<wgpu::Sampler> is expected.
+// Type safety comes from the stored Acacia object type.
 
-pub type BufferHandle = Handle<wgpu::Buffer>;
+pub type BufferHandle = Handle<crate::api::Buffer>;
 pub type TextureHandle = Handle<TextureEntry>;
-pub type TextureViewHandle = Handle<wgpu::TextureView>;
-pub type SamplerHandle = Handle<wgpu::Sampler>;
-pub type ShaderModuleHandle = Handle<wgpu::ShaderModule>;
+pub type TextureViewHandle = Handle<crate::api::TextureView>;
+pub type SamplerHandle = Handle<crate::api::Sampler>;
+pub type ShaderModuleHandle = Handle<crate::api::ShaderModule>;
 pub type RenderPipelineHandle = Handle<RenderPipelineEntry>;
 pub type ComputePipelineHandle = Handle<ComputePipelineEntry>;
-pub type BindGroupHandle = Handle<wgpu::BindGroup>;
-pub type BindGroupLayoutHandle = Handle<wgpu::BindGroupLayout>;
+pub type BindGroupHandle = Handle<crate::api::BindGroup>;
+pub type BindGroupLayoutHandle = Handle<crate::api::BindGroupLayout>;
 
 // Re-export internal entry types used in handle aliases.
 pub use crate::pipeline_cache::{ComputePipelineEntry, RenderPipelineEntry};

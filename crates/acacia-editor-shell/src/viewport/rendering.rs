@@ -34,7 +34,10 @@ impl ViewportRenderer {
         surface: RenderSurface,
     ) -> Option<ViewportPresentation> {
         if self.update_surface(surface) {
-            self.direct_presentation()
+            if self.advance_surface_readback() {
+                self.completed_readbacks += 1;
+            }
+            Some(self.readback_presentation())
         } else {
             None
         }
@@ -45,33 +48,39 @@ impl ViewportRenderer {
             return self.presentable_frame();
         }
 
-        let width = self.width;
-        let height = self.height;
-        let completed = {
-            let (app, pending_readback, last_frame) =
-                (&self.app, &mut self.pending_readback, &mut self.last_frame);
-            let gpu = app
-                .world
-                .get_resource::<GpuDevice>()
-                .expect("gpu_ready implies GpuDevice present");
-            let textures = app
-                .world
-                .get_resource::<TextureStore>()
-                .expect("GpuPlugin inserts TextureStore");
-            let texture = textures
-                .texture(self.target.texture)
-                .expect("frame target texture must be live");
-            let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
-            let completed = poll_readback(pending_readback, last_frame, gpu);
-            if pending_readback.is_none() {
-                *pending_readback = Some(start_texture_readback(gpu, texture, width, height));
-            }
-            completed
-        };
-        if completed {
+        if self.advance_surface_readback() {
             self.completed_readbacks += 1;
         }
         self.presentable_frame()
+    }
+
+    fn advance_surface_readback(&mut self) -> bool {
+        let width = self.width;
+        let height = self.height;
+        let (app, pending_readback, last_frame) =
+            (&self.app, &mut self.pending_readback, &mut self.last_frame);
+        let gpu = app
+            .world
+            .get_resource::<GpuDevice>()
+            .expect("gpu_ready implies GpuDevice present");
+        let textures = app
+            .world
+            .get_resource::<TextureStore>()
+            .expect("GpuPlugin inserts TextureStore");
+        let texture = textures
+            .texture(self.target.texture)
+            .expect("frame target texture must be live");
+        let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
+        let completed = poll_readback(pending_readback, last_frame, gpu);
+        if pending_readback.is_none() {
+            match start_texture_readback(gpu, texture, width, height) {
+                Ok(pending) => *pending_readback = Some(pending),
+                Err(err) => {
+                    tracing::warn!(target: "viewport", "failed to start viewport readback: {err}");
+                }
+            }
+        }
+        completed
     }
 
     fn update_surface(&mut self, surface: RenderSurface) -> bool {

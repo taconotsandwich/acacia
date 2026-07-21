@@ -179,33 +179,37 @@ impl LitMaterial {
     ) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("lit_material"),
                 entries: &[
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
                             has_dynamic_offset: false,
                             min_binding_size: None,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Float {
+                                filterable: true,
+                            },
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
                         count: None,
                     },
-                    wgpu::BindGroupLayoutEntry {
+                    acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Sampler(
+                            acacia_gpu::api::SamplerBindingType::Filtering,
+                        ),
                         count: None,
                     },
                 ],
@@ -254,7 +258,12 @@ impl LitMaterial {
         sampler_handle: SamplerHandle,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "lit_material", data, wgpu::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(
+            gpu,
+            "lit_material",
+            data,
+            acacia_gpu::api::BufferUsages::UNIFORM,
+        );
         let bind_group = bind_groups
             .create_group(
                 gpu,
@@ -281,13 +290,12 @@ impl LitMaterial {
         (buffer, bind_group)
     }
 
-    /// Preprocess the lit forward shader from `shaders/lit/forward.wgsl`.
+    #[cfg(feature = "shader-authoring")]
     pub fn shader_source() -> String {
         Self::shader_source_with_defines(&BTreeSet::new())
     }
 
-    /// Preprocess the lit forward shader with custom variant defines,
-    /// composing the [`crate::shader_registry::LIT_FORWARD`] entry.
+    #[cfg(feature = "shader-authoring")]
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         crate::shader_registry::compose(&crate::shader_registry::LIT_FORWARD, defines)
     }

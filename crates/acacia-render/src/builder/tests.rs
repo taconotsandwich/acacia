@@ -8,7 +8,7 @@ fn test_graph() -> RenderGraph {
 fn write_color_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color("albedo", wgpu::TextureFormat::Rgba8Unorm);
+        builder.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     assert_eq!(graph.resource_count(), 1);
 }
@@ -17,7 +17,7 @@ fn write_color_creates_resource() {
 fn write_depth_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
     assert_eq!(graph.resource_count(), 1);
 }
@@ -26,7 +26,7 @@ fn write_depth_creates_resource() {
 fn write_color_scaled_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color_scaled("bloom", wgpu::TextureFormat::Rgba16Float, 0.5);
+        builder.write_color_scaled("bloom", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
     });
     assert_eq!(graph.resource_count(), 1);
     match &graph.resources[0].desc {
@@ -41,7 +41,12 @@ fn write_color_scaled_creates_resource() {
 fn write_color_fixed_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color_fixed("shadow", wgpu::TextureFormat::Depth32Float, 2048, 2048);
+        builder.write_color_fixed(
+            "shadow",
+            acacia_gpu::TextureFormat::Depth32Float,
+            2048,
+            2048,
+        );
     });
     match &graph.resources[0].desc {
         VirtualResourceDesc::Texture { sizing, .. } => {
@@ -61,7 +66,7 @@ fn write_color_fixed_creates_resource() {
 fn read_links_resource_to_pass() {
     let mut graph = test_graph();
     graph.add_pass("writer", |builder| {
-        builder.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        builder.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("reader", |builder| {
         builder.read("color");
@@ -86,12 +91,12 @@ fn try_read_reports_missing_resource() {
 fn write_buffer_creates_buffer_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("cluster", |builder| {
-        builder.write_buffer("clusters", wgpu::BufferUsages::STORAGE, 4096);
+        builder.write_buffer("clusters", acacia_gpu::BufferUsages::STORAGE, 4096);
     });
     assert_eq!(graph.resource_count(), 1);
     match &graph.resources[0].desc {
         VirtualResourceDesc::Buffer { usage, size } => {
-            assert!(usage.contains(wgpu::BufferUsages::STORAGE));
+            assert!(usage.contains(acacia_gpu::BufferUsages::STORAGE));
             assert_eq!(*size, 4096);
         }
         _ => panic!("expected Buffer"),
@@ -103,10 +108,10 @@ fn try_write_buffer_reports_duplicate_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("writer", |builder| {
         builder
-            .try_write_buffer("data", wgpu::BufferUsages::STORAGE, 1024)
+            .try_write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024)
             .expect("first write should succeed");
         let err = builder
-            .try_write_buffer("data", wgpu::BufferUsages::STORAGE, 1024)
+            .try_write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024)
             .expect_err("duplicate write should be an error");
         assert!(matches!(err, RenderGraphError::DuplicateResource(name) if name == "data"));
     });
@@ -116,7 +121,7 @@ fn try_write_buffer_reports_duplicate_resource() {
 fn read_buffer_links_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("writer", |builder| {
-        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 1024);
+        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024);
     });
     graph.add_pass("reader", |builder| {
         builder.read_buffer("data");
@@ -150,10 +155,10 @@ fn try_write_to_reports_missing_resource() {
 fn write_color_to_existing_creates_ordering_dependency() {
     let mut graph = test_graph();
     graph.add_pass("tonemap", |builder| {
-        builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("gizmos", |builder| {
-        builder.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     // gizmos should have an implicit read on ldr for ordering
     let gizmos_reads = &graph.passes[1].reads;
@@ -201,10 +206,10 @@ fn set_compute_execute_stores_compute_callback() {
 fn duplicate_buffer_name_panics() {
     let mut graph = test_graph();
     graph.add_compute_pass("a", |builder| {
-        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 1024);
+        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024);
     });
     graph.add_compute_pass("b", |builder| {
-        builder.write_buffer("data", wgpu::BufferUsages::STORAGE, 2048);
+        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 2048);
     });
 }
 

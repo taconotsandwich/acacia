@@ -222,6 +222,7 @@ fn catalog_type_names_for_runtime_type(short_type_name: &str) -> &'static [&'sta
     match short_type_name {
         "Image" => &["Texture"],
         "NodeAsset" => &["Node"],
+        "ShaderAsset" => &["Shader"],
         // Materials use the namespaced type strings emitted by importers reading
         // the `.acaciadata` envelope's `type = "..."` header.
         "UnlitMaterial" => &["acacia.material.unlit"],

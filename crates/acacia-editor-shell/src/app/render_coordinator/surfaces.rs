@@ -213,8 +213,9 @@ fn drive_world_viewport_surface(
         live_frame_available,
     );
     if !should_render {
+        let frame = renderer.poll_pending_presentation().filter(|_| visible);
         return WorldViewportSurfaceTick {
-            frame: None,
+            frame,
             view_mode: None,
             play_error: None,
             preview_error: None,
@@ -328,8 +329,9 @@ fn drive_asset_preview_surface(
     let requested_frames = *frame_requests;
     let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
     if !should_render {
+        let frame = renderer.poll_pending_presentation().filter(|_| visible);
         return AssetPreviewSurfaceTick {
-            frame: None,
+            frame,
             image: None,
             error: None,
             advanced: false,
@@ -416,8 +418,9 @@ fn drive_game_view_surface(
         live_frame_available,
     );
     if !should_render {
+        let frame = renderer.poll_pending_presentation().filter(|_| visible);
         return GameViewSurfaceTick {
-            frame: None,
+            frame,
             camera_status: None,
             play_error: None,
             advanced: false,

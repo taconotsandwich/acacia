@@ -21,6 +21,7 @@ use crate::sampler_cache::SamplerCache;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::texture_pool::TexturePool;
 use crate::texture_store::TextureStore;
+use crate::GraphicsConfig;
 
 pub struct GpuPlugin;
 
@@ -31,7 +32,10 @@ impl GpuPlugin {
         if app.world.get_resource::<GpuDevice>().is_some() {
             return Ok(());
         }
-        let gpu = GpuDevice::new(None)?;
+        let gpu = match app.world.get_resource::<GraphicsConfig>().cloned() {
+            Some(config) => GpuDevice::new_with_config(&config)?,
+            None => GpuDevice::new(None)?,
+        };
         Self::insert_resources(app, gpu);
         Ok(())
     }

@@ -103,7 +103,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
         let viewport_width = graph.viewport_width();
         let viewport_height = graph.viewport_height();
         let tile_count_x = div_ceil(viewport_width, self.config.tile_size).max(1);
@@ -131,21 +131,26 @@ impl RenderFeature for ForwardPlusLightingFeature {
         let indices_size = u64::from(cluster_count)
             .saturating_mul(u64::from(self.config.max_lights_per_cluster))
             .saturating_mul(std::mem::size_of::<u32>() as u64);
+        let shader_package = world
+            .get_resource::<acacia_shader::ShaderVariantCache>()
+            .and_then(|cache| {
+                crate::shader_package::fixed(cache.library(), "forward_plus_cluster").ok()
+            });
 
         graph.add_compute_pass("forward_plus_lighting", |b| {
             b.write_buffer(
                 "forward_plus_params",
-                wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
                 std::mem::size_of::<ForwardPlusParamsGpu>() as u64,
             );
             b.write_buffer(
                 "forward_plus_clusters",
-                wgpu::BufferUsages::STORAGE,
+                acacia_gpu::api::BufferUsages::STORAGE,
                 clusters_size.max(std::mem::size_of::<ForwardPlusClusterGpu>() as u64),
             );
             b.write_buffer(
                 "forward_plus_light_indices",
-                wgpu::BufferUsages::STORAGE,
+                acacia_gpu::api::BufferUsages::STORAGE,
                 indices_size.max(std::mem::size_of::<u32>() as u64),
             );
             b.set_compute_execute_with_world(move |ctx, world, res| {
@@ -177,15 +182,6 @@ impl RenderFeature for ForwardPlusLightingFeature {
                     return;
                 };
 
-                if res
-                    .buffers
-                    .write(res.gpu, params_handle, 0, bytemuck::bytes_of(&params))
-                    .is_err()
-                {
-                    tracing::warn!("forward_plus_lighting: params upload failed");
-                    return;
-                }
-
                 let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
                     return;
                 };
@@ -208,28 +204,42 @@ impl RenderFeature for ForwardPlusLightingFeature {
                 let Ok(indices_buffer) = res.buffers.get(indices_handle) else {
                     return;
                 };
+                ctx.write_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
+                let Some(shader_package) = shader_package.as_ref() else {
+                    tracing::warn!("forward_plus_lighting: baked shader package missing");
+                    return;
+                };
 
-                let device = res.gpu.device();
-                let cluster_layout =
-                    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                let device = res.gpu;
+                let Ok(cluster_layout) =
+                    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                         label: Some("forward_plus_cluster_compute"),
                         entries: &[
                             storage_entry(0, true),
                             storage_entry(1, false),
                             storage_entry(2, false),
                         ],
-                    });
-                let cluster_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("forward_plus_cluster_compute"),
-                    layout: &cluster_layout,
-                    entries: &[
-                        buffer_entry(0, params_buffer),
-                        buffer_entry(1, clusters_buffer),
-                        buffer_entry(2, indices_buffer),
-                    ],
-                });
-                let pipeline_layout =
-                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    })
+                else {
+                    tracing::warn!("forward_plus_lighting: cluster layout creation failed");
+                    return;
+                };
+                let Ok(cluster_bg) =
+                    device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("forward_plus_cluster_compute"),
+                        layout: &cluster_layout,
+                        entries: &[
+                            buffer_entry(0, params_buffer),
+                            buffer_entry(1, clusters_buffer),
+                            buffer_entry(2, indices_buffer),
+                        ],
+                    })
+                else {
+                    tracing::warn!("forward_plus_lighting: cluster bind group creation failed");
+                    return;
+                };
+                let Ok(pipeline_layout) =
+                    device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                         label: Some("forward_plus_cluster_pipeline_layout"),
                         bind_group_layouts: &[
                             Some(camera_layout),
@@ -237,21 +247,35 @@ impl RenderFeature for ForwardPlusLightingFeature {
                             Some(&cluster_layout),
                         ],
                         immediate_size: 0,
-                    });
-                let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("forward_plus_cluster"),
-                    source: wgpu::ShaderSource::Wgsl(cluster_shader_source().into()),
-                });
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some("forward_plus_cluster"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader,
-                    entry_point: Some("cs_main"),
-                    compilation_options: Default::default(),
-                    cache: None,
-                });
+                    })
+                else {
+                    tracing::warn!("forward_plus_lighting: pipeline layout creation failed");
+                    return;
+                };
+                let Ok(shader) =
+                    device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                        label: Some("forward_plus_cluster"),
+                        package: shader_package,
+                    })
+                else {
+                    tracing::warn!("forward_plus_lighting: shader package creation failed");
+                    return;
+                };
+                let Ok(pipeline) =
+                    device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
+                        label: Some("forward_plus_cluster"),
+                        layout: Some(&pipeline_layout),
+                        module: &shader,
+                        entry_point: Some("cs_main"),
+                        compilation_options: Default::default(),
+                        cache: None,
+                    })
+                else {
+                    tracing::warn!("forward_plus_lighting: compute pipeline creation failed");
+                    return;
+                };
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
@@ -260,15 +284,6 @@ impl RenderFeature for ForwardPlusLightingFeature {
             });
         });
     }
-}
-
-/// Preprocess the Forward+ cluster compute shader, composing the
-/// [`crate::shader_registry::FORWARD_PLUS_CLUSTER`] entry.
-pub fn cluster_shader_source() -> String {
-    crate::shader_registry::compose(
-        &crate::shader_registry::FORWARD_PLUS_CLUSTER,
-        &Default::default(),
-    )
 }
 
 fn sanitize_config(config: ForwardPlusConfig) -> ForwardPlusConfig {
@@ -283,12 +298,12 @@ fn div_ceil(value: u32, divisor: u32) -> u32 {
     value.saturating_add(divisor.saturating_sub(1)) / divisor.max(1)
 }
 
-fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
+fn storage_entry(binding: u32, read_only: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only },
+        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
+        ty: acacia_gpu::api::BindingType::Buffer {
+            ty: acacia_gpu::api::BufferBindingType::Storage { read_only },
             has_dynamic_offset: false,
             min_binding_size: None,
         },
@@ -296,8 +311,11 @@ fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-fn buffer_entry(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-    wgpu::BindGroupEntry {
+fn buffer_entry(
+    binding: u32,
+    buffer: &acacia_gpu::api::Buffer,
+) -> acacia_gpu::api::BindGroupEntry<'_> {
+    acacia_gpu::api::BindGroupEntry {
         binding,
         resource: buffer.as_entire_binding(),
     }
@@ -377,8 +395,12 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "shader-authoring")]
     fn cluster_shader_preprocesses() {
-        let source = cluster_shader_source();
+        let source = crate::shader_registry::compose(
+            &crate::shader_registry::FORWARD_PLUS_CLUSTER,
+            &std::collections::BTreeSet::new(),
+        );
         assert!(source.contains("fn cs_main"));
         assert!(source.contains("ForwardPlusCluster"));
     }

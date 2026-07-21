@@ -5,17 +5,19 @@ use acacia_ecs::Resource;
 use crate::device::GpuDevice;
 use crate::handle::TextureHandle;
 use crate::texture_store::{TextureDescriptor, TextureStore};
+use crate::{MemoryIntent, TextureDimension, TextureFormat};
 
 #[derive(Hash, Eq, PartialEq, Clone)]
 struct PoolKey {
-    format: wgpu::TextureFormat,
+    format: TextureFormat,
     width: u32,
     height: u32,
     depth_or_array_layers: u32,
     mip_level_count: u32,
     sample_count: u32,
-    dimension: wgpu::TextureDimension,
+    dimension: TextureDimension,
     usage_bits: u32,
+    memory: MemoryIntent,
 }
 
 struct PoolEntry {
@@ -44,6 +46,16 @@ impl TexturePool {
         gpu: &GpuDevice,
         desc: &TextureDescriptor,
     ) -> TextureHandle {
+        self.acquire_with_memory(textures, gpu, desc, MemoryIntent::GpuOnly)
+    }
+
+    pub fn acquire_with_memory(
+        &mut self,
+        textures: &mut TextureStore,
+        gpu: &GpuDevice,
+        desc: &TextureDescriptor,
+        memory: MemoryIntent,
+    ) -> TextureHandle {
         let key = PoolKey {
             format: desc.format,
             width: desc.size.width,
@@ -53,6 +65,7 @@ impl TexturePool {
             sample_count: desc.sample_count,
             dimension: desc.dimension,
             usage_bits: desc.usage.bits(),
+            memory,
         };
 
         if let Some(entries) = self.available.get_mut(&key) {
@@ -62,7 +75,7 @@ impl TexturePool {
             }
         }
 
-        let handle = textures.create(gpu, desc);
+        let handle = textures.create_with_memory(gpu, desc, memory);
         self.in_use.insert(handle, key);
         handle
     }
@@ -111,20 +124,21 @@ impl Default for TexturePool {
 mod tests {
     use super::*;
     use crate::test_helpers::try_init_gpu;
+    use crate::{Extent3d, TextureUsages};
 
     fn test_desc() -> TextureDescriptor<'static> {
         TextureDescriptor {
             label: "pool_test",
-            size: wgpu::Extent3d {
+            size: Extent3d {
                 width: 512,
                 height: 512,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: TextureFormat::Rgba8UnormSrgb,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: TextureDimension::D2,
         }
     }
 
@@ -198,12 +212,12 @@ mod tests {
         let mut pool = TexturePool::new();
 
         let mut desc1 = test_desc();
-        desc1.format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        desc1.format = TextureFormat::Rgba8UnormSrgb;
         let h1 = pool.acquire(&mut textures, gpu, &desc1);
         pool.release(h1);
 
         let mut desc2 = test_desc();
-        desc2.format = wgpu::TextureFormat::Rgba16Float;
+        desc2.format = TextureFormat::Rgba16Float;
         let h2 = pool.acquire(&mut textures, gpu, &desc2);
 
         assert_ne!(h1, h2);
@@ -216,14 +230,14 @@ mod tests {
         let mut pool = TexturePool::new();
 
         let mut desc1 = test_desc();
-        desc1.format = wgpu::TextureFormat::Rgba8Unorm;
-        desc1.usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        desc1.format = TextureFormat::Rgba8Unorm;
+        desc1.usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
         let h1 = pool.acquire(&mut textures, gpu, &desc1);
         pool.release(h1);
 
         let mut desc2 = test_desc();
-        desc2.format = wgpu::TextureFormat::Rgba8Unorm;
-        desc2.usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        desc2.format = TextureFormat::Rgba8Unorm;
+        desc2.usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
         let h2 = pool.acquire(&mut textures, gpu, &desc2);
 
         assert_ne!(h1, h2);

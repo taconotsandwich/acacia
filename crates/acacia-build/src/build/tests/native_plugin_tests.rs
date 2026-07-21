@@ -238,6 +238,13 @@ fn runtime_manifest_with_native_plugins(
 ) -> RuntimeManifest {
     RuntimeManifest {
         project_name: "plugin-game".to_string(),
+        graphics: RuntimeGraphicsManifest {
+            backends: vec!["wgpu".to_string()],
+            startup_backend: "auto".to_string(),
+            device_preference: "auto".to_string(),
+            software_adapter: "forbid".to_string(),
+            adapter_index: None,
+        },
         startup_world: None,
         startup_node_bin: None,
         max_save_slots: 1,

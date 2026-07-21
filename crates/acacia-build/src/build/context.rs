@@ -4,7 +4,7 @@ use acacia_engine_packages::{
     host_platform_package_id, platform_build_target, platform_build_targets,
     resolve_engine_packages, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
 };
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::manifest::{GraphicsBackend, ProjectManifest};
 
 use crate::error::BuildError as CliError;
 use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
@@ -34,6 +34,10 @@ pub struct BuildContext {
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
     pub engine_packages: ResolvedEnginePackages,
+    /// The one graphics backend compiled into this game target. Editors own
+    /// their separate multi-backend selection policy; a player build never
+    /// carries a backend set or chooses a backend at runtime.
+    pub graphics_backend: GraphicsBackend,
     pub profile: BuildProfile,
     pub target: TargetPlatform,
     pub build_dir: PathBuf,
@@ -124,6 +128,8 @@ impl BuildContext {
         } else {
             engine_packages
         };
+        let graphics_backend = manifest.graphics.backend.for_target(target.package_token());
+        validate_graphics_backend(target, role, &engine_packages, graphics_backend)?;
         let mut build_dir = project_dir
             .join("build")
             .join(target.as_str())
@@ -142,6 +148,7 @@ impl BuildContext {
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,
+            graphics_backend,
             profile,
             target,
             build_dir,
@@ -185,6 +192,24 @@ impl BuildContext {
         };
         Some(self.build_dir.join("linked").join(filename))
     }
+}
+
+fn validate_graphics_backend(
+    target: TargetPlatform,
+    role: BuildRole,
+    packages: &ResolvedEnginePackages,
+    backend: GraphicsBackend,
+) -> Result<(), CliError> {
+    if role.is_server() || !packages.contains("acacia-render") {
+        return Ok(());
+    }
+    if backend == GraphicsBackend::Metal && target != TargetPlatform::MacOS {
+        return Err(CliError::Other(format!(
+            "direct Metal graphics can only be built for macOS, not '{}'",
+            target.package_token()
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn validate_platform_build_package(

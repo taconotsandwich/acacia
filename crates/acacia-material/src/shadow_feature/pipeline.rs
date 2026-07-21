@@ -1,4 +1,5 @@
 use super::*;
+use acacia_shader::{ShaderError, ShaderLibrary};
 
 pub struct ShadowSamplingPaths {
     pub cascade_array: bool,
@@ -12,8 +13,8 @@ pub struct ShadowDepthPipelineRes {
     /// Single view-projection depth pipeline. Renders one shadow tile per draw
     /// into the 2D `shadow_atlas` (used for the fallback path's cascades and for
     /// every local point/spot tile).
-    pub pipeline: wgpu::RenderPipeline,
-    pub light_vp_bg_layout: wgpu::BindGroupLayout,
+    pub pipeline: acacia_gpu::api::RenderPipeline,
+    pub light_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub shadow_uniform_buffer: BufferHandle,
     /// Multiview cascade depth pipeline, built with
@@ -21,10 +22,10 @@ pub struct ShadowDepthPipelineRes {
     /// `config.cascade_count >= 1`; `ShadowFeature` only *uses* it when the
     /// device supports multiview. Rebuilt with the rest of this resource when
     /// the shadow config (and thus `cascade_count`) changes.
-    pub cascade_pipeline: Option<wgpu::RenderPipeline>,
+    pub cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the cascade view-projection uniform array (group 0
     /// of `cascade_pipeline`).
-    pub cascade_vp_bg_layout: wgpu::BindGroupLayout,
+    pub cascade_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Uniform buffer holding `[mat4x4; MAX_CASCADES]` of cascade VPs.
     pub cascade_vp_buffer: BufferHandle,
     /// Cascade count `cascade_pipeline` was built for (its multiview mask).
@@ -35,10 +36,10 @@ pub struct ShadowDepthPipelineRes {
     /// `multiview_mask = (1 << 6) - 1` (six cube faces per pass). `Some` whenever
     /// the device supports multiview; used to render each point light's six faces
     /// into its window of the `shadow_point_cubes` depth cube-array.
-    pub point_cube_pipeline: Option<wgpu::RenderPipeline>,
+    pub point_cube_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-light cube-face view-projection uniform
     /// (group 0 of `point_cube_pipeline`).
-    pub point_cube_vp_bg_layout: wgpu::BindGroupLayout,
+    pub point_cube_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Uniform buffer holding, per point light, six face VPs padded to the
     /// device's uniform-offset alignment (`point_cube_vp_stride` bytes each).
     pub point_cube_vp_buffer: BufferHandle,
@@ -50,10 +51,10 @@ pub struct ShadowDepthPipelineRes {
     /// `multiview_mask = (1 << SPOT_MULTIVIEW_VIEWS) - 1`. `Some` whenever the
     /// device supports multiview; used to render a window of spot lights into
     /// contiguous layers of the `shadow_spot_array` depth `Texture2dArray`.
-    pub spot_pipeline: Option<wgpu::RenderPipeline>,
+    pub spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-window spot view-projection uniform (group 0
     /// of `spot_pipeline`).
-    pub spot_vp_bg_layout: wgpu::BindGroupLayout,
+    pub spot_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Uniform buffer holding, per spot multiview window, `SPOT_MULTIVIEW_VIEWS`
     /// VPs padded to the device's uniform-offset alignment (`spot_vp_stride`
     /// bytes each).
@@ -69,107 +70,102 @@ impl Resource for ShadowDepthPipelineRes {}
 impl ShadowDepthPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
         buffers: &mut BufferStore,
         bind_groups: &BindGroupStore,
         model_bg_layout: BindGroupLayoutHandle,
         config: &ShadowConfig,
-    ) -> Self {
+    ) -> Result<Self, ShaderError> {
         let light_vp_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("shadow_light_vp"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    }],
-                });
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("shadow_light_vp"),
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })?;
 
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
 
         let pipeline_layout =
-            gpu.device()
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("shadow_depth_pipeline"),
-                    bind_group_layouts: &[Some(&light_vp_bg_layout), Some(model_layout)],
-                    immediate_size: 0,
-                });
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("shadow_depth_pipeline"),
+                bind_group_layouts: &[Some(&light_vp_bg_layout), Some(model_layout)],
+                immediate_size: 0,
+            })?;
 
-        let shader_source = crate::shader_registry::SHADOW_DEPTH.root_source;
-        let shader_module = gpu
-            .device()
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("shadow_depth_shader"),
-                source: wgpu::ShaderSource::Wgsl(shader_source.into()),
-            });
+        let shader_package = crate::shader_package::fixed(shaders, "shadow_depth")?;
+        let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("shadow_depth_shader"),
+            package: &shader_package,
+        })?;
 
         let vertex_layout = SurfaceVertex::position_only_layout();
 
-        let pipeline = gpu
-            .device()
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("shadow_depth"),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader_module,
-                    entry_point: Some("vs_main"),
-                    buffers: std::slice::from_ref(&vertex_layout),
-                    compilation_options: Default::default(),
+        let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+            label: Some("shadow_depth"),
+            layout: Some(&pipeline_layout),
+            vertex: acacia_gpu::api::VertexState {
+                module: &shader_module,
+                entry_point: Some("vs_main"),
+                buffers: std::slice::from_ref(&vertex_layout),
+                compilation_options: Default::default(),
+            },
+            fragment: None,
+            primitive: acacia_gpu::api::PrimitiveState {
+                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                front_face: acacia_gpu::api::FrontFace::Ccw,
+                cull_mode: Some(acacia_gpu::api::Face::Front),
+                ..Default::default()
+            },
+            depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                format: acacia_gpu::api::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                stencil: acacia_gpu::api::StencilState::default(),
+                bias: acacia_gpu::api::DepthBiasState {
+                    constant: (config.depth_bias * 1000.0).round() as i32,
+                    slope_scale: config.slope_bias,
+                    clamp: 0.0,
                 },
-                fragment: None,
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: Some(wgpu::Face::Front),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState {
-                        constant: (config.depth_bias * 1000.0).round() as i32,
-                        slope_scale: config.slope_bias,
-                        clamp: 0.0,
-                    },
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            });
+            }),
+            multisample: acacia_gpu::api::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })?;
 
         let shadow_uniform_buffer = buffers.create(
             gpu,
             &acacia_gpu::BufferDescriptor {
                 label: "shadow_uniforms",
                 size: std::mem::size_of::<ShadowBuffer>() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
         // --- Multiview cascade pipeline (one draw broadcast across cascade
         // array layers, indexed by `@builtin(view_index)`). ---
         let cascade_vp_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("shadow_cascade_vp_array"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    }],
-                });
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("shadow_cascade_vp_array"),
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })?;
 
         // Uniform array of cascade view-projections: [mat4x4<f32>; MAX_CASCADES].
         let cascade_vp_buffer = buffers.create(
@@ -177,7 +173,8 @@ impl ShadowDepthPipelineRes {
             &acacia_gpu::BufferDescriptor {
                 label: "shadow_cascade_vp_array",
                 size: (std::mem::size_of::<[[f32; 4]; 4]>() * MAX_CASCADES) as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
@@ -192,20 +189,18 @@ impl ShadowDepthPipelineRes {
         // driven by the same `supports_multiview()` check).
         let cascade_pipeline = if gpu.supports_multiview() {
             let cascade_pipeline_layout =
-                gpu.device()
-                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("shadow_cascade_multiview_pipeline"),
-                        bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
-                        immediate_size: 0,
-                    });
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("shadow_cascade_multiview_pipeline"),
+                    bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
+                    immediate_size: 0,
+                })?;
 
-            let cascade_shader_source = crate::shader_registry::SHADOW_DEPTH_MULTIVIEW.root_source;
+            let cascade_package = crate::shader_package::fixed(shaders, "shadow_depth_multiview")?;
             let cascade_shader_module =
-                gpu.device()
-                    .create_shader_module(wgpu::ShaderModuleDescriptor {
-                        label: Some("shadow_depth_multiview_shader"),
-                        source: wgpu::ShaderSource::Wgsl(cascade_shader_source.into()),
-                    });
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("shadow_depth_multiview_shader"),
+                    package: &cascade_package,
+                })?;
 
             // Plain MULTIVIEW (no SELECTIVE_MULTIVIEW) requires the full
             // contiguous mask `(1 << cascade_count) - 1`; the pass enabling
@@ -213,38 +208,37 @@ impl ShadowDepthPipelineRes {
             let multiview_mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
 
             Some(
-                gpu.device()
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some("shadow_depth_multiview"),
-                        layout: Some(&cascade_pipeline_layout),
-                        vertex: wgpu::VertexState {
-                            module: &cascade_shader_module,
-                            entry_point: Some("vs_main"),
-                            buffers: std::slice::from_ref(&vertex_layout),
-                            compilation_options: Default::default(),
+                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                    label: Some("shadow_depth_multiview"),
+                    layout: Some(&cascade_pipeline_layout),
+                    vertex: acacia_gpu::api::VertexState {
+                        module: &cascade_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: None,
+                    primitive: acacia_gpu::api::PrimitiveState {
+                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                        front_face: acacia_gpu::api::FrontFace::Ccw,
+                        cull_mode: Some(acacia_gpu::api::Face::Front),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                        format: acacia_gpu::api::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                        stencil: acacia_gpu::api::StencilState::default(),
+                        bias: acacia_gpu::api::DepthBiasState {
+                            constant: (config.depth_bias * 1000.0).round() as i32,
+                            slope_scale: config.slope_bias,
+                            clamp: 0.0,
                         },
-                        fragment: None,
-                        primitive: wgpu::PrimitiveState {
-                            topology: wgpu::PrimitiveTopology::TriangleList,
-                            front_face: wgpu::FrontFace::Ccw,
-                            cull_mode: Some(wgpu::Face::Front),
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(wgpu::DepthStencilState {
-                            format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: Some(true),
-                            depth_compare: Some(wgpu::CompareFunction::Less),
-                            stencil: wgpu::StencilState::default(),
-                            bias: wgpu::DepthBiasState {
-                                constant: (config.depth_bias * 1000.0).round() as i32,
-                                slope_scale: config.slope_bias,
-                                clamp: 0.0,
-                            },
-                        }),
-                        multisample: wgpu::MultisampleState::default(),
-                        multiview_mask,
-                        cache: None,
                     }),
+                    multisample: acacia_gpu::api::MultisampleState::default(),
+                    multiview_mask,
+                    cache: None,
+                })?,
             )
         } else {
             None
@@ -253,20 +247,19 @@ impl ShadowDepthPipelineRes {
         // --- Multiview point-cube pipeline (one draw broadcast across the six
         // cube faces of a point light, indexed by `@builtin(view_index)`). ---
         let point_cube_vp_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("shadow_point_cube_vp"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    }],
-                });
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("shadow_point_cube_vp"),
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })?;
 
         let point_cube_vp_stride = point_cube_vp_stride(gpu);
         let point_cube_vp_buffer = buffers.create(
@@ -274,65 +267,63 @@ impl ShadowDepthPipelineRes {
             &acacia_gpu::BufferDescriptor {
                 label: "shadow_point_cube_vp",
                 size: point_cube_vp_stride * MAX_POINT_SHADOWS as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
         let point_cube_resolution = point_cube_resolution(config);
 
         let point_cube_pipeline = if gpu.supports_multiview() {
             let point_cube_pipeline_layout =
-                gpu.device()
-                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("shadow_point_cube_multiview_pipeline"),
-                        bind_group_layouts: &[Some(&point_cube_vp_bg_layout), Some(model_layout)],
-                        immediate_size: 0,
-                    });
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("shadow_point_cube_multiview_pipeline"),
+                    bind_group_layouts: &[Some(&point_cube_vp_bg_layout), Some(model_layout)],
+                    immediate_size: 0,
+                })?;
 
-            let cube_shader_source =
-                crate::shader_registry::SHADOW_DEPTH_CUBE_MULTIVIEW.root_source;
+            let cube_package =
+                crate::shader_package::fixed(shaders, "shadow_depth_cube_multiview")?;
             let cube_shader_module =
-                gpu.device()
-                    .create_shader_module(wgpu::ShaderModuleDescriptor {
-                        label: Some("shadow_depth_cube_multiview_shader"),
-                        source: wgpu::ShaderSource::Wgsl(cube_shader_source.into()),
-                    });
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("shadow_depth_cube_multiview_shader"),
+                    package: &cube_package,
+                })?;
 
             // Six views (cube faces); plain MULTIVIEW requires the full mask.
             let multiview_mask = std::num::NonZeroU32::new((1u32 << POINT_SHADOW_FACE_COUNT) - 1);
 
             Some(
-                gpu.device()
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some("shadow_depth_cube_multiview"),
-                        layout: Some(&point_cube_pipeline_layout),
-                        vertex: wgpu::VertexState {
-                            module: &cube_shader_module,
-                            entry_point: Some("vs_main"),
-                            buffers: std::slice::from_ref(&vertex_layout),
-                            compilation_options: Default::default(),
+                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                    label: Some("shadow_depth_cube_multiview"),
+                    layout: Some(&point_cube_pipeline_layout),
+                    vertex: acacia_gpu::api::VertexState {
+                        module: &cube_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: None,
+                    primitive: acacia_gpu::api::PrimitiveState {
+                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                        front_face: acacia_gpu::api::FrontFace::Ccw,
+                        cull_mode: Some(acacia_gpu::api::Face::Front),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                        format: acacia_gpu::api::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                        stencil: acacia_gpu::api::StencilState::default(),
+                        bias: acacia_gpu::api::DepthBiasState {
+                            constant: (config.depth_bias * 1000.0).round() as i32,
+                            slope_scale: config.slope_bias,
+                            clamp: 0.0,
                         },
-                        fragment: None,
-                        primitive: wgpu::PrimitiveState {
-                            topology: wgpu::PrimitiveTopology::TriangleList,
-                            front_face: wgpu::FrontFace::Ccw,
-                            cull_mode: Some(wgpu::Face::Front),
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(wgpu::DepthStencilState {
-                            format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: Some(true),
-                            depth_compare: Some(wgpu::CompareFunction::Less),
-                            stencil: wgpu::StencilState::default(),
-                            bias: wgpu::DepthBiasState {
-                                constant: (config.depth_bias * 1000.0).round() as i32,
-                                slope_scale: config.slope_bias,
-                                clamp: 0.0,
-                            },
-                        }),
-                        multisample: wgpu::MultisampleState::default(),
-                        multiview_mask,
-                        cache: None,
                     }),
+                    multisample: acacia_gpu::api::MultisampleState::default(),
+                    multiview_mask,
+                    cache: None,
+                })?,
             )
         } else {
             None
@@ -341,20 +332,19 @@ impl ShadowDepthPipelineRes {
         // --- Multiview spot pipeline (one draw broadcast across a window of spot
         // layers, indexed by `@builtin(view_index)`). ---
         let spot_vp_bg_layout =
-            gpu.device()
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("shadow_spot_vp"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    }],
-                });
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("shadow_spot_vp"),
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })?;
 
         let spot_vp_stride = spot_vp_stride(gpu);
         let spot_vp_buffer = buffers.create(
@@ -362,72 +352,70 @@ impl ShadowDepthPipelineRes {
             &acacia_gpu::BufferDescriptor {
                 label: "shadow_spot_vp",
                 size: spot_vp_stride * SPOT_MULTIVIEW_WINDOWS as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
         let spot_array_resolution = spot_array_resolution(config);
 
         let spot_pipeline = if gpu.supports_multiview() {
             let spot_pipeline_layout =
-                gpu.device()
-                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                        label: Some("shadow_spot_multiview_pipeline"),
-                        bind_group_layouts: &[Some(&spot_vp_bg_layout), Some(model_layout)],
-                        immediate_size: 0,
-                    });
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("shadow_spot_multiview_pipeline"),
+                    bind_group_layouts: &[Some(&spot_vp_bg_layout), Some(model_layout)],
+                    immediate_size: 0,
+                })?;
 
-            let spot_shader_source =
-                crate::shader_registry::SHADOW_DEPTH_SPOT_MULTIVIEW.root_source;
+            let spot_package =
+                crate::shader_package::fixed(shaders, "shadow_depth_spot_multiview")?;
             let spot_shader_module =
-                gpu.device()
-                    .create_shader_module(wgpu::ShaderModuleDescriptor {
-                        label: Some("shadow_depth_spot_multiview_shader"),
-                        source: wgpu::ShaderSource::Wgsl(spot_shader_source.into()),
-                    });
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("shadow_depth_spot_multiview_shader"),
+                    package: &spot_package,
+                })?;
 
             // `SPOT_MULTIVIEW_VIEWS` views per window; plain MULTIVIEW requires the
             // full contiguous mask.
             let multiview_mask = std::num::NonZeroU32::new((1u32 << SPOT_MULTIVIEW_VIEWS) - 1);
 
             Some(
-                gpu.device()
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some("shadow_depth_spot_multiview"),
-                        layout: Some(&spot_pipeline_layout),
-                        vertex: wgpu::VertexState {
-                            module: &spot_shader_module,
-                            entry_point: Some("vs_main"),
-                            buffers: std::slice::from_ref(&vertex_layout),
-                            compilation_options: Default::default(),
+                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                    label: Some("shadow_depth_spot_multiview"),
+                    layout: Some(&spot_pipeline_layout),
+                    vertex: acacia_gpu::api::VertexState {
+                        module: &spot_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: None,
+                    primitive: acacia_gpu::api::PrimitiveState {
+                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                        front_face: acacia_gpu::api::FrontFace::Ccw,
+                        cull_mode: Some(acacia_gpu::api::Face::Front),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                        format: acacia_gpu::api::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                        stencil: acacia_gpu::api::StencilState::default(),
+                        bias: acacia_gpu::api::DepthBiasState {
+                            constant: (config.depth_bias * 1000.0).round() as i32,
+                            slope_scale: config.slope_bias,
+                            clamp: 0.0,
                         },
-                        fragment: None,
-                        primitive: wgpu::PrimitiveState {
-                            topology: wgpu::PrimitiveTopology::TriangleList,
-                            front_face: wgpu::FrontFace::Ccw,
-                            cull_mode: Some(wgpu::Face::Front),
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(wgpu::DepthStencilState {
-                            format: wgpu::TextureFormat::Depth32Float,
-                            depth_write_enabled: Some(true),
-                            depth_compare: Some(wgpu::CompareFunction::Less),
-                            stencil: wgpu::StencilState::default(),
-                            bias: wgpu::DepthBiasState {
-                                constant: (config.depth_bias * 1000.0).round() as i32,
-                                slope_scale: config.slope_bias,
-                                clamp: 0.0,
-                            },
-                        }),
-                        multisample: wgpu::MultisampleState::default(),
-                        multiview_mask,
-                        cache: None,
                     }),
+                    multisample: acacia_gpu::api::MultisampleState::default(),
+                    multiview_mask,
+                    cache: None,
+                })?,
             )
         } else {
             None
         };
 
-        Self {
+        Ok(Self {
             pipeline,
             light_vp_bg_layout,
             model_bg_layout,
@@ -447,7 +435,7 @@ impl ShadowDepthPipelineRes {
             spot_vp_buffer,
             spot_vp_stride,
             spot_array_resolution,
-        }
+        })
     }
 
     /// Upload the `ShadowBuffer` uniforms to the GPU.

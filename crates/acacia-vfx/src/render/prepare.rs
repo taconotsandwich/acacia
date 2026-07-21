@@ -10,14 +10,25 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
             return;
         }
     }
-    if world.get_resource::<GpuDevice>().is_none() {
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
         return;
-    }
-    let resources = {
-        let gpu = world.get_resource::<GpuDevice>().unwrap();
-        VfxRenderResources::new(gpu, color_format, depth_format, sample_count)
     };
-    world.insert_resource(resources);
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| Arc::clone(cache.library()))
+    else {
+        return;
+    };
+    match VfxRenderResources::new(
+        &gpu,
+        &shaders,
+        color_format,
+        depth_format,
+        sample_count,
+    ) {
+        Ok(resources) => world.insert_resource(resources),
+        Err(error) => tracing::error!(%error, "failed to initialize VFX render resources"),
+    }
 }
 
 /// `PreRender`: pick the active 3D camera and write the view uniform.
@@ -26,17 +37,22 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
 /// factor reflects this frame's live particle state.
 pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     if world.get_resource::<VfxViewBuffer>().is_none() {
-        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
             return;
         };
         let Some(resources) = world.get_resource::<VfxRenderResources>() else {
             return;
         };
-        let buffer = VfxViewBuffer::new(gpu, &resources.view_bgl);
-        world.insert_resource(buffer);
+        match VfxViewBuffer::new(&gpu, &resources.view_bgl) {
+            Ok(buffer) => world.insert_resource(buffer),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize VFX view buffer");
+                return;
+            }
+        }
     }
 
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
         return;
     };
     let Some(view) = world.get_resource::<VfxViewBuffer>() else {
@@ -45,8 +61,11 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
 
     if let Some((camera, transform)) = active_camera(world) {
         let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
-        gpu.queue()
-            .write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform));
+        if let Err(error) =
+            gpu.write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform))
+        {
+            tracing::warn!(%error, "failed to update VFX 3D view buffer");
+        }
     }
 
     #[cfg(feature = "particles2d")]
@@ -67,8 +86,11 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
                 &ppu,
                 max_active_stretch_2d(world),
             );
-            gpu.queue()
-                .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+            if let Err(error) =
+                gpu.write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform))
+            {
+                tracing::warn!(%error, "failed to update VFX 2D view buffer");
+            }
         }
     }
 }
@@ -95,6 +117,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         return;
     }
 
+    let gpu = world
+        .get_resource::<GpuDevice>()
+        .expect("GpuDevice confirmed present above")
+        .clone();
     let camera_pos_3d = active_camera(world)
         .map(|(_, xf)| camera_world_position(&xf))
         .unwrap_or(Vec3::ZERO);
@@ -224,15 +250,18 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         return;
     }
     {
-        let gpu = world
-            .get_resource::<GpuDevice>()
-            .expect("GpuDevice confirmed present above");
-        let device = gpu.device();
-        let queue = gpu.queue();
         for up in scratch.active_uploads() {
-            let entry = resources.ensure_emitter_buffer(device, up.key, up.max_particles);
-            queue.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances));
-            entry.count = up.instances.len() as u32;
+            match resources.ensure_emitter_buffer(&gpu, up.key, up.max_particles) {
+                Ok(entry) => match gpu.write_buffer(
+                    &entry.buffer,
+                    0,
+                    bytemuck::cast_slice(&up.instances),
+                ) {
+                    Ok(_) => entry.count = up.instances.len() as u32,
+                    Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
+                },
+                Err(error) => tracing::warn!(%error, "failed to allocate VFX instance buffer"),
+            }
         }
     }
     // Zero draw counts for stopped/drained emitters and drop entries for

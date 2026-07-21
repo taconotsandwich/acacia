@@ -139,7 +139,7 @@ impl Default for PrimitiveState {
             topology: PrimitiveTopology::TriangleList,
             strip_index_format: None,
             front_face: FrontFace::Ccw,
-            cull_mode: Some(Face::Back),
+            cull_mode: None,
             unclipped_depth: false,
         }
     }
@@ -182,10 +182,42 @@ pub struct BlendComponent {
     pub operation: BlendOperation,
 }
 
+impl BlendComponent {
+    pub const REPLACE: Self = Self {
+        src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::Zero,
+        operation: BlendOperation::Add,
+    };
+    pub const OVER: Self = Self {
+        src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::OneMinusSrcAlpha,
+        operation: BlendOperation::Add,
+    };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlendState {
     pub color: BlendComponent,
     pub alpha: BlendComponent,
+}
+
+impl BlendState {
+    pub const REPLACE: Self = Self {
+        color: BlendComponent::REPLACE,
+        alpha: BlendComponent::REPLACE,
+    };
+    pub const ALPHA_BLENDING: Self = Self {
+        color: BlendComponent {
+            src_factor: BlendFactor::SrcAlpha,
+            dst_factor: BlendFactor::OneMinusSrcAlpha,
+            operation: BlendOperation::Add,
+        },
+        alpha: BlendComponent::OVER,
+    };
+    pub const PREMULTIPLIED_ALPHA_BLENDING: Self = Self {
+        color: BlendComponent::OVER,
+        alpha: BlendComponent::OVER,
+    };
 }
 
 bitflags! {
@@ -195,6 +227,7 @@ bitflags! {
         const GREEN = 1 << 1;
         const BLUE = 1 << 2;
         const ALPHA = 1 << 3;
+        const COLOR = Self::RED.bits() | Self::GREEN.bits() | Self::BLUE.bits();
         const ALL = Self::RED.bits() | Self::GREEN.bits() | Self::BLUE.bits() | Self::ALPHA.bits();
     }
 }
@@ -226,12 +259,34 @@ pub struct StencilFaceState {
     pub pass_op: StencilOperation,
 }
 
+impl Default for StencilFaceState {
+    fn default() -> Self {
+        Self {
+            compare: CompareFunction::Always,
+            fail_op: StencilOperation::Keep,
+            depth_fail_op: StencilOperation::Keep,
+            pass_op: StencilOperation::Keep,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct StencilState {
     pub front: StencilFaceState,
     pub back: StencilFaceState,
     pub read_mask: u32,
     pub write_mask: u32,
+}
+
+impl Default for StencilState {
+    fn default() -> Self {
+        Self {
+            front: StencilFaceState::default(),
+            back: StencilFaceState::default(),
+            read_mask: u32::MAX,
+            write_mask: u32::MAX,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -244,8 +299,8 @@ pub struct DepthBiasState {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct DepthStencilState {
     pub format: TextureFormat,
-    pub depth_write_enabled: bool,
-    pub depth_compare: CompareFunction,
+    pub depth_write_enabled: Option<bool>,
+    pub depth_compare: Option<CompareFunction>,
     pub stencil: StencilState,
     pub bias: DepthBiasState,
 }
@@ -313,7 +368,7 @@ mod tests {
     #[test]
     fn pipeline_defaults_are_explicit() {
         assert_eq!(MultisampleState::default().count, 1);
-        assert!(PrimitiveState::default().cull_mode.is_some());
+        assert!(PrimitiveState::default().cull_mode.is_none());
         assert!(ColorWrites::ALL.contains(ColorWrites::ALPHA));
     }
 }

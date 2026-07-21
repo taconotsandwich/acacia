@@ -8,8 +8,8 @@ use acacia_rhi::{
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLComputePipelineState, MTLDataType, MTLDepthStencilDescriptor, MTLDevice, MTLFunction,
-    MTLFunctionConstantValues, MTLLibrary, MTLRenderPipelineDescriptor,
+    MTLCompareFunction, MTLComputePipelineState, MTLDataType, MTLDepthStencilDescriptor, MTLDevice,
+    MTLFunction, MTLFunctionConstantValues, MTLLibrary, MTLRenderPipelineDescriptor,
 };
 
 use crate::MetalEntryPointAbi;
@@ -349,8 +349,12 @@ impl MetalDevice {
         label: Option<&str>,
     ) -> RhiResult<Retained<ProtocolObject<dyn objc2_metal::MTLDepthStencilState>>> {
         let descriptor = MTLDepthStencilDescriptor::new();
-        descriptor.setDepthCompareFunction(compare_function(state.depth_compare));
-        descriptor.setDepthWriteEnabled(state.depth_write_enabled);
+        descriptor.setDepthCompareFunction(
+            state
+                .depth_compare
+                .map_or(MTLCompareFunction::Always, compare_function),
+        );
+        descriptor.setDepthWriteEnabled(state.depth_write_enabled.unwrap_or(false));
         descriptor.setFrontFaceStencil(Some(&stencil_descriptor(
             state.stencil.front,
             state.stencil.read_mask,
@@ -415,7 +419,11 @@ fn load_function(
                     ),
                 });
             }
-        } else if abi.function_constant_ids.binary_search(&constant.id).is_ok() {
+        } else if abi
+            .function_constant_ids
+            .binary_search(&constant.id)
+            .is_ok()
+        {
             live_constants.push(*constant);
         } else {
             return Err(RhiError::InvalidDescriptor {

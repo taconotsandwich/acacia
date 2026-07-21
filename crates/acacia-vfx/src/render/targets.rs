@@ -56,7 +56,7 @@ impl Resource for VfxBillboardTarget {}
 /// attachment and uses `hdr_format`. Mirrors the format selection in
 /// `acacia_render2d`'s render feature + lazy-init so the cached pipeline always
 /// matches the attachment it draws into.
-pub(crate) fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
+pub(crate) fn billboard_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .copied()
@@ -136,22 +136,22 @@ pub const UNIT_QUAD_VERTICES: [VfxQuadVertex; 4] = [
 /// Six indices for two triangles covering the unit quad.
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
-pub(crate) fn quad_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
-    const ATTRS: &[wgpu::VertexAttribute] = &[
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x2,
+pub(crate) fn quad_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
+    const ATTRS: &[acacia_gpu::api::VertexAttribute] = &[
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x2,
             offset: 0,
             shader_location: 0,
         },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x2,
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x2,
             offset: 8,
             shader_location: 1,
         },
     ];
-    wgpu::VertexBufferLayout {
+    acacia_gpu::api::VertexBufferLayout {
         array_stride: std::mem::size_of::<VfxQuadVertex>() as u64,
-        step_mode: wgpu::VertexStepMode::Vertex,
+        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
         attributes: ATTRS,
     }
 }
@@ -160,26 +160,34 @@ pub(crate) fn quad_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
 // Pipeline construction
 // ---------------------------------------------------------------------------
 
-/// Billboard shader source, embedded at compile time so the pipeline builds
-/// without filesystem access (works in headless tests / downstream consumers).
+/// Billboard authoring source exposed only to the build-time AOT registry.
+#[cfg(feature = "shader-authoring")]
 pub const BILLBOARD_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/billboard.wgsl"));
 
-fn compile_billboard_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+fn compile_billboard_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+) -> Result<acacia_gpu::api::ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new("vfx_billboard", BTreeSet::new()))?
+        .clone();
+    Ok(gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
         label: Some("acacia.particles.billboard.shader"),
-        source: wgpu::ShaderSource::Wgsl(BILLBOARD_SHADER_SRC.into()),
-    })
+        package: &package,
+    })?)
 }
 
-fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn view_bind_group_layout(
+    gpu: &GpuDevice,
+) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("acacia.particles.view_bgl"),
-        entries: &[wgpu::BindGroupLayoutEntry {
+        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
             binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
+            visibility: acacia_gpu::api::ShaderStages::VERTEX,
+            ty: acacia_gpu::api::BindingType::Buffer {
+                ty: acacia_gpu::api::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
@@ -188,24 +196,26 @@ fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-fn texture_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn texture_bind_group_layout(
+    gpu: &GpuDevice,
+) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("acacia.particles.texture_bgl"),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
+            acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Texture {
+                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
             },
-            wgpu::BindGroupLayoutEntry {
+            acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                 count: None,
             },
         ],
@@ -217,78 +227,78 @@ fn texture_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 /// emits straight RGB + alpha. (Additive blending is a follow-up driven by the
 /// effect's blend mode; this commit uses the alpha-over default, which is
 /// correct for the common case and matches sprite's straight-alpha path.)
-fn particle_blend_state() -> wgpu::BlendState {
-    wgpu::BlendState {
-        color: wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::SrcAlpha,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
+fn particle_blend_state() -> acacia_gpu::api::BlendState {
+    acacia_gpu::api::BlendState {
+        color: acacia_gpu::api::BlendComponent {
+            src_factor: acacia_gpu::api::BlendFactor::SrcAlpha,
+            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_gpu::api::BlendOperation::Add,
         },
-        alpha: wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
+        alpha: acacia_gpu::api::BlendComponent {
+            src_factor: acacia_gpu::api::BlendFactor::One,
+            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_gpu::api::BlendOperation::Add,
         },
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn create_billboard_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    view_bgl: &wgpu::BindGroupLayout,
-    texture_bgl: &wgpu::BindGroupLayout,
-    color_format: wgpu::TextureFormat,
-    depth_format: wgpu::TextureFormat,
+    gpu: &GpuDevice,
+    shader: &acacia_gpu::api::ShaderModule,
+    view_bgl: &acacia_gpu::api::BindGroupLayout,
+    texture_bgl: &acacia_gpu::api::BindGroupLayout,
+    color_format: acacia_gpu::api::TextureFormat,
+    depth_format: acacia_gpu::api::TextureFormat,
     sample_count: u32,
-) -> wgpu::RenderPipeline {
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some("acacia.particles.billboard.pipeline_layout"),
         bind_group_layouts: &[Some(view_bgl), Some(texture_bgl)],
         immediate_size: 0,
-    });
+    })?;
 
     let vertex_layouts = [
         quad_vertex_buffer_layout(),
         instance::vertex_buffer_layout(),
     ];
 
-    let color_target = wgpu::ColorTargetState {
+    let color_target = acacia_gpu::api::ColorTargetState {
         format: color_format,
         blend: Some(particle_blend_state()),
-        write_mask: wgpu::ColorWrites::ALL,
+        write_mask: acacia_gpu::api::ColorWrites::ALL,
     };
 
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some("acacia.particles.billboard.pipeline"),
         layout: Some(&layout),
-        vertex: wgpu::VertexState {
+        vertex: acacia_gpu::api::VertexState {
             module: shader,
             entry_point: Some("vs_main"),
             buffers: &vertex_layouts,
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         },
-        fragment: Some(wgpu::FragmentState {
+        fragment: Some(acacia_gpu::api::FragmentState {
             module: shader,
             entry_point: Some("fs_main"),
             targets: &[Some(color_target)],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            ..wgpu::PrimitiveState::default()
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            ..acacia_gpu::api::PrimitiveState::default()
         },
         // Depth-test against the scene depth but do NOT write depth:
         // transparent particles must not occlude each other or later
         // transparent draws. Mirrors a standard transparent pass.
-        depth_stencil: Some(wgpu::DepthStencilState {
+        depth_stencil: Some(acacia_gpu::api::DepthStencilState {
             format: depth_format,
             depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
+            depth_compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
+            stencil: acacia_gpu::api::StencilState::default(),
+            bias: acacia_gpu::api::DepthBiasState::default(),
         }),
-        multisample: wgpu::MultisampleState {
+        multisample: acacia_gpu::api::MultisampleState {
             count: sample_count,
             mask: !0,
             alpha_to_coverage_enabled: false,

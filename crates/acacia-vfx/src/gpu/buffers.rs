@@ -2,7 +2,7 @@
 //! set (ping-pong + bookkeeping buffers), a warm/cool buffer pool, and the
 //! budget-enforcement decision logic.
 //!
-//! The buffer *handles* are real [`wgpu::Buffer`]s, so the pool's reuse and the
+//! The buffer *handles* are real [`acacia_gpu::api::Buffer`]s, so the pool's reuse and the
 //! per-emitter allocation are only exercised end-to-end with a GPU. The pieces
 //! that matter for CI — buffer sizing math, pool key reuse, and the budget
 //! degradation order — are factored into pure functions / `Arc`-handle identity
@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_gpu::{GpuDevice, GpuError};
 use bytemuck::{Pod, Zeroable};
 
 /// Packed (AoS) GPU particle. Must match `struct Particle` in
@@ -115,9 +116,14 @@ pub fn free_list_seed_contents(capacity: u32) -> Vec<u32> {
 ///
 /// COMPILE-VERIFIED ONLY (needs a queue); the seed *contents* are unit-tested
 /// via [`free_list_seed_contents`].
-pub fn seed_free_list(queue: &wgpu::Queue, dead_indices: &wgpu::Buffer, capacity: u32) {
+pub fn seed_free_list(
+    gpu: &GpuDevice,
+    dead_indices: &acacia_gpu::api::Buffer,
+    capacity: u32,
+) -> Result<(), GpuError> {
     let seed = free_list_seed_contents(capacity);
-    queue.write_buffer(dead_indices, 0, bytemuck::cast_slice(&seed));
+    gpu.write_buffer(dead_indices, 0, bytemuck::cast_slice(&seed))?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -126,8 +132,10 @@ pub fn seed_free_list(queue: &wgpu::Queue, dead_indices: &wgpu::Buffer, capacity
 
 /// Storage-buffer usage flags shared by every particle storage buffer. Pulled
 /// out so the pool key (`size`, `usage`) and the actual allocation agree.
-pub fn particle_storage_usage() -> wgpu::BufferUsages {
-    wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC
+pub fn particle_storage_usage() -> acacia_gpu::api::BufferUsages {
+    acacia_gpu::api::BufferUsages::STORAGE
+        | acacia_gpu::api::BufferUsages::COPY_DST
+        | acacia_gpu::api::BufferUsages::COPY_SRC
 }
 
 /// Usage flags for the indirect-args buffer (read by `draw_indexed_indirect`).
@@ -135,11 +143,11 @@ pub fn particle_storage_usage() -> wgpu::BufferUsages {
 /// `COPY_SRC` is included so the GPU-written `instance_count` (the alive count)
 /// can be copied to a staging buffer for readback — used by the multi-frame GPU
 /// test to verify the free-list lifecycle, and harmless for the draw path.
-pub fn indirect_args_usage() -> wgpu::BufferUsages {
-    wgpu::BufferUsages::INDIRECT
-        | wgpu::BufferUsages::STORAGE
-        | wgpu::BufferUsages::COPY_DST
-        | wgpu::BufferUsages::COPY_SRC
+pub fn indirect_args_usage() -> acacia_gpu::api::BufferUsages {
+    acacia_gpu::api::BufferUsages::INDIRECT
+        | acacia_gpu::api::BufferUsages::STORAGE
+        | acacia_gpu::api::BufferUsages::COPY_DST
+        | acacia_gpu::api::BufferUsages::COPY_SRC
 }
 
 /// The full set of GPU buffers backing one GPU-simulated emitter.
@@ -151,20 +159,20 @@ pub fn indirect_args_usage() -> wgpu::BufferUsages {
 /// (no separate buffer) so the compact pass stays within the 4-storage-buffer
 /// downlevel limit.
 ///
-/// COMPILE-VERIFIED ONLY: allocation requires a [`wgpu::Device`]; the dispatch
+/// COMPILE-VERIFIED ONLY: allocation requires a [`acacia_gpu::api::Device`]; the dispatch
 /// that consumes these buffers cannot run without a GPU.
 pub struct ParticleGpuBuffers {
     /// Ping particle buffer (read source for simulate).
-    pub buffer_a: Arc<wgpu::Buffer>,
+    pub buffer_a: Arc<acacia_gpu::api::Buffer>,
     /// Pong particle buffer (write target for simulate).
-    pub buffer_b: Arc<wgpu::Buffer>,
+    pub buffer_b: Arc<acacia_gpu::api::Buffer>,
     /// Free-list of dead slots for the spawn pass to reclaim.
-    pub dead_indices: Arc<wgpu::Buffer>,
+    pub dead_indices: Arc<acacia_gpu::api::Buffer>,
     /// Compacted alive-slot index list (instance N -> alive_indices[N]).
-    pub alive_indices: Arc<wgpu::Buffer>,
+    pub alive_indices: Arc<acacia_gpu::api::Buffer>,
     /// `DrawIndexedIndirect` args (20 bytes); `instance_count` (field 1) is the
     /// atomic alive counter written by compact.
-    pub indirect_args: Arc<wgpu::Buffer>,
+    pub indirect_args: Arc<acacia_gpu::api::Buffer>,
     /// Slot capacity these buffers were sized for (== emitter max_particles).
     pub capacity: u32,
     /// Which buffer is the current read source (`false` = A, `true` = B). The
@@ -184,42 +192,41 @@ impl ParticleGpuBuffers {
     ///
     /// COMPILE-VERIFIED ONLY (needs a device + queue).
     pub fn acquire(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        gpu: &GpuDevice,
         pool: &mut BufferPool,
         capacity: u32,
-    ) -> Self {
+    ) -> Result<Self, GpuError> {
         let cap = capacity.max(1);
         let pbytes = particle_buffer_size(cap);
         let usage = particle_storage_usage();
         let dead_indices = pool.acquire(
-            device,
+            gpu,
             dead_indices_size(cap),
             usage,
             "acacia.particles.gpu.dead_indices",
-        );
+        )?;
         // Seed the free list so spawn sees `cap` free slots on the very first
         // frame (and to scrub any stale contents of a pool-recycled buffer).
-        seed_free_list(queue, &dead_indices, cap);
-        Self {
-            buffer_a: pool.acquire(device, pbytes, usage, "acacia.particles.gpu.particles_a"),
-            buffer_b: pool.acquire(device, pbytes, usage, "acacia.particles.gpu.particles_b"),
+        seed_free_list(gpu, &dead_indices, cap)?;
+        Ok(Self {
+            buffer_a: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_a")?,
+            buffer_b: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_b")?,
             dead_indices,
             alive_indices: pool.acquire(
-                device,
+                gpu,
                 alive_indices_size(cap),
                 usage,
                 "acacia.particles.gpu.alive_indices",
-            ),
+            )?,
             indirect_args: pool.acquire(
-                device,
+                gpu,
                 INDIRECT_ARGS_SIZE,
                 indirect_args_usage(),
                 "acacia.particles.gpu.indirect_args",
-            ),
+            )?,
             capacity: cap,
             read_is_b: false,
-        }
+        })
     }
 
     /// Return every owned buffer to `pool`'s warm pool for reuse.
@@ -243,7 +250,7 @@ impl ParticleGpuBuffers {
 
     /// `(read, write)` particle buffers for this frame's simulate pass, honoring
     /// the ping-pong flag.
-    pub fn read_write(&self) -> (&Arc<wgpu::Buffer>, &Arc<wgpu::Buffer>) {
+    pub fn read_write(&self) -> (&Arc<acacia_gpu::api::Buffer>, &Arc<acacia_gpu::api::Buffer>) {
         if self.read_is_b {
             (&self.buffer_b, &self.buffer_a)
         } else {
@@ -276,13 +283,13 @@ impl ParticleGpuBuffers {
 pub struct PoolKey {
     /// Buffer size in bytes.
     pub size: u64,
-    /// `wgpu::BufferUsages` bits.
+    /// `acacia_gpu::api::BufferUsages` bits.
     pub usage: u32,
 }
 
 impl PoolKey {
     /// Build a key from a size and usage flags.
-    pub fn new(size: u64, usage: wgpu::BufferUsages) -> Self {
+    pub fn new(size: u64, usage: acacia_gpu::api::BufferUsages) -> Self {
         Self {
             size,
             usage: usage.bits(),
@@ -292,7 +299,7 @@ impl PoolKey {
 
 /// A warm buffer waiting for reuse, tagged with how many frames it has been idle.
 struct PooledBuffer {
-    buffer: Arc<wgpu::Buffer>,
+    buffer: Arc<acacia_gpu::api::Buffer>,
     idle_frames: u32,
 }
 
@@ -304,7 +311,7 @@ struct PooledBuffer {
 /// once a buffer has been idle for [`cool_after`](Self::cool_after) frames it is
 /// dropped (its GPU memory reclaimed).
 ///
-/// The reuse path and aging are pure bookkeeping over `Arc<wgpu::Buffer>`
+/// The reuse path and aging are pure bookkeeping over `Arc<acacia_gpu::api::Buffer>`
 /// handles and are unit-tested via handle identity (`Arc::ptr_eq`) using a
 /// real device when one is available, and via the pure helpers otherwise.
 pub struct BufferPool {
@@ -350,33 +357,40 @@ impl BufferPool {
 
     /// Acquire a buffer for `(size, usage)`, reusing a warm one if available.
     ///
-    /// Returns the *same* `Arc<wgpu::Buffer>` handle that was last released for
+    /// Returns the *same* `Arc<acacia_gpu::api::Buffer>` handle that was last released for
     /// this key when one is warm (no realloc), else creates a new buffer.
     /// COMPILE-VERIFIED ONLY for the allocation path (needs a device).
     pub fn acquire(
         &mut self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         size: u64,
-        usage: wgpu::BufferUsages,
+        usage: acacia_gpu::api::BufferUsages,
         label: &str,
-    ) -> Arc<wgpu::Buffer> {
+    ) -> Result<Arc<acacia_gpu::api::Buffer>, GpuError> {
         let key = PoolKey::new(size, usage);
         if let Some(list) = self.warm.get_mut(&key) {
             if let Some(pooled) = list.pop() {
                 self.warm_bytes = self.warm_bytes.saturating_sub(size);
-                return pooled.buffer;
+                return Ok(pooled.buffer);
             }
         }
-        Arc::new(device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-            mapped_at_creation: false,
-        }))
+        Ok(Arc::new(gpu.create_buffer(
+            &acacia_gpu::api::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage,
+                mapped_at_creation: false,
+            },
+        )?))
     }
 
     /// Return a buffer to the warm pool, keyed by `(size, usage)`.
-    pub fn release(&mut self, size: u64, usage: wgpu::BufferUsages, buffer: Arc<wgpu::Buffer>) {
+    pub fn release(
+        &mut self,
+        size: u64,
+        usage: acacia_gpu::api::BufferUsages,
+        buffer: Arc<acacia_gpu::api::Buffer>,
+    ) {
         let key = PoolKey::new(size, usage);
         self.warm.entry(key).or_default().push(PooledBuffer {
             buffer,
@@ -465,16 +479,15 @@ mod tests {
     #[test]
     fn pool_reuse_returns_same_handle_no_realloc() {
         // Requires a GPU to allocate the buffer; skipped headlessly. This is the
-        // core pool invariant: release a buffer, acquire the same (size, usage)
-        // -> the SAME underlying wgpu buffer comes back (no reallocation).
+        // Core pool invariant: release a buffer, acquire the same (size, usage)
+        // -> the same Acacia buffer comes back (no reallocation).
         let Some(gpu) = try_gpu() else {
             return;
         };
-        let device = gpu.device();
         let mut pool = BufferPool::default();
         let usage = particle_storage_usage();
 
-        let first = pool.acquire(device, 256, usage, "test");
+        let first = pool.acquire(&gpu, 256, usage, "test").unwrap();
         let first_ptr = Arc::as_ptr(&first);
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 0);
 
@@ -482,7 +495,7 @@ mod tests {
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 1);
         assert_eq!(pool.warm_bytes(), 256);
 
-        let second = pool.acquire(device, 256, usage, "test");
+        let second = pool.acquire(&gpu, 256, usage, "test").unwrap();
         // Same handle reused: no realloc.
         assert!(
             std::ptr::eq(Arc::as_ptr(&second), first_ptr),
@@ -498,19 +511,18 @@ mod tests {
         let Some(gpu) = try_gpu() else {
             return;
         };
-        let device = gpu.device();
         let mut pool = BufferPool::default();
         let usage = particle_storage_usage();
 
-        let a = pool.acquire(device, 256, usage, "a");
+        let a = pool.acquire(&gpu, 256, usage, "a").unwrap();
         pool.release(256, usage, a);
         // A different size must NOT reuse the 256-byte warm buffer.
-        let b = pool.acquire(device, 512, usage, "b");
+        let b = pool.acquire(&gpu, 512, usage, "b").unwrap();
         let b_ptr = Arc::as_ptr(&b);
         // The 256 buffer is still warm; the 512 one was freshly allocated.
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 1);
         pool.release(512, usage, b);
-        let b2 = pool.acquire(device, 512, usage, "b");
+        let b2 = pool.acquire(&gpu, 512, usage, "b").unwrap();
         assert!(std::ptr::eq(Arc::as_ptr(&b2), b_ptr));
     }
 
@@ -519,11 +531,10 @@ mod tests {
         let Some(gpu) = try_gpu() else {
             return;
         };
-        let device = gpu.device();
         // Cool after 2 idle frames.
         let mut pool = BufferPool::new(2);
         let usage = particle_storage_usage();
-        let buf = pool.acquire(device, 128, usage, "cool");
+        let buf = pool.acquire(&gpu, 128, usage, "cool").unwrap();
         pool.release(128, usage, buf);
         assert_eq!(pool.warm_bytes(), 128);
 
@@ -541,10 +552,8 @@ mod tests {
         let Some(gpu) = try_gpu() else {
             return;
         };
-        let device = gpu.device();
-        let queue = gpu.queue();
         let mut pool = BufferPool::default();
-        let buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, 100);
+        let buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 100).unwrap();
         // 2 particle buffers + dead_indices + alive_indices + indirect_args
         // (the alive count lives in indirect_args.instance_count, no separate
         // buffer).
@@ -563,10 +572,8 @@ mod tests {
         let Some(gpu) = try_gpu() else {
             return;
         };
-        let device = gpu.device();
-        let queue = gpu.queue();
         let mut pool = BufferPool::default();
-        let mut buffers = ParticleGpuBuffers::acquire(device, queue, &mut pool, 8);
+        let mut buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 8).unwrap();
         let (r0, w0) = buffers.read_write();
         let (r0p, w0p) = (Arc::as_ptr(r0), Arc::as_ptr(w0));
         buffers.swap();
@@ -578,11 +585,11 @@ mod tests {
 
     #[test]
     fn pool_key_distinguishes_size_and_usage() {
-        let a = PoolKey::new(64, wgpu::BufferUsages::STORAGE);
-        let b = PoolKey::new(128, wgpu::BufferUsages::STORAGE);
-        let c = PoolKey::new(64, wgpu::BufferUsages::INDIRECT);
+        let a = PoolKey::new(64, acacia_gpu::api::BufferUsages::STORAGE);
+        let b = PoolKey::new(128, acacia_gpu::api::BufferUsages::STORAGE);
+        let c = PoolKey::new(64, acacia_gpu::api::BufferUsages::INDIRECT);
         assert_ne!(a, b);
         assert_ne!(a, c);
-        assert_eq!(a, PoolKey::new(64, wgpu::BufferUsages::STORAGE));
+        assert_eq!(a, PoolKey::new(64, acacia_gpu::api::BufferUsages::STORAGE));
     }
 }

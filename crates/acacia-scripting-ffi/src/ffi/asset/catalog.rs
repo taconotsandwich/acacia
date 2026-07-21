@@ -15,7 +15,6 @@ fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
         "TextAsset" => &["TextAsset"],
         "Mesh" => &["Mesh"],
         "Texture" => &["Texture"],
-        "Shader" => &["Shader"],
         "Material" => &[
             "UnlitMaterial",
             "LitMaterial",
@@ -25,6 +24,7 @@ fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
             "acacia.material.pbr",
             "acacia.material.stylized",
         ],
+        "ComputeShader" => &["Shader"],
         "AudioClip" => &["AudioClip"],
         "AnimationClip3D" => &["AnimationClip3D"],
         "Montage" => &["Montage"],

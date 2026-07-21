@@ -201,6 +201,7 @@ dependencies = [
  "acacia-project",
  "acacia-scripting-build",
  "acacia-scripting-core",
+ "acacia-shader",
  "acacia-shader-aot",
  "acacia-storage",
  "acacia-ui-core",
@@ -590,6 +591,7 @@ dependencies = [
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
  "opener",
+ "pollster 1.0.0",
  "raw-window-handle",
  "rfd",
  "serde",
@@ -603,7 +605,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -673,6 +674,9 @@ dependencies = [
  "acacia-app",
  "acacia-benchmark-support",
  "acacia-ecs",
+ "acacia-rhi",
+ "acacia-rhi-metal",
+ "acacia-rhi-wgpu",
  "bytemuck",
  "criterion",
  "insta",
@@ -681,7 +685,6 @@ dependencies = [
  "thiserror 2.0.18",
  "tracing",
  "web-sys",
- "wgpu",
 ]
 
 [[package]]
@@ -907,7 +910,6 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -923,7 +925,7 @@ dependencies = [
  "acacia-shader",
  "bytemuck",
  "glam 0.30.10",
- "wgpu",
+ "tracing",
 ]
 
 [[package]]
@@ -936,7 +938,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-image",
  "acacia-mesh",
- "acacia-shader",
  "arc-swap",
  "dashmap",
  "flume",
@@ -979,7 +980,6 @@ dependencies = [
  "serde_json",
  "toml 0.8.23",
  "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -988,11 +988,11 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-gpu",
  "acacia-loader",
  "bytemuck",
  "meshopt",
  "serde",
- "wgpu",
 ]
 
 [[package]]
@@ -1248,7 +1248,6 @@ dependencies = [
  "glam 0.30.10",
  "half",
  "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -1308,12 +1307,12 @@ dependencies = [
  "half",
  "insta",
  "proptest",
+ "rayon",
  "serde",
  "smallvec",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -1341,7 +1340,6 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -1426,6 +1424,7 @@ dependencies = [
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-shader",
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
@@ -1580,6 +1579,7 @@ dependencies = [
  "dashmap",
  "glam 0.30.10",
  "rayon",
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
@@ -1600,9 +1600,10 @@ dependencies = [
  "acacia-gpu",
  "acacia-graph",
  "acacia-loader",
+ "acacia-rhi",
+ "acacia-rhi-wgpu",
  "insta",
  "naga",
- "serde",
  "serde_json",
  "thiserror 2.0.18",
  "xxhash-rust",
@@ -1612,12 +1613,16 @@ dependencies = [
 name = "acacia-shader-aot"
 version = "0.1.0"
 dependencies = [
+ "acacia-gpu",
  "acacia-light2d",
  "acacia-line",
  "acacia-material",
  "acacia-post",
  "acacia-render",
  "acacia-render2d",
+ "acacia-rhi",
+ "acacia-rhi-metal",
+ "acacia-rhi-wgpu",
  "acacia-shader",
  "acacia-terrain",
  "acacia-tilemap",
@@ -1626,6 +1631,8 @@ dependencies = [
  "naga",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "toml 0.8.23",
 ]
 
@@ -1682,7 +1689,6 @@ dependencies = [
  "half",
  "image 0.25.10",
  "insta",
- "pollster 1.0.0",
  "proptest",
  "serde",
  "serde_json",
@@ -1691,7 +1697,6 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -1733,7 +1738,6 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
- "wgpu",
 ]
 
 [[package]]
@@ -1779,6 +1783,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-shader",
  "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",
@@ -1791,7 +1796,6 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -1836,7 +1840,6 @@ dependencies = [
  "bytemuck",
  "glam 0.30.10",
  "thiserror 2.0.18",
- "wgpu",
 ]
 
 [[package]]
@@ -1886,7 +1889,6 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
- "image 0.25.10",
  "naga",
  "proptest",
  "serde",
@@ -1894,7 +1896,6 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "uuid",
- "wgpu",
 ]
 
 [[package]]
@@ -1949,11 +1950,11 @@ dependencies = [
  "acacia-render",
  "acacia-window",
  "png",
+ "pollster 1.0.0",
  "thiserror 2.0.18",
  "tracing",
  "wasm-bindgen",
  "web-sys",
- "wgpu",
  "winit",
 ]
 
@@ -2200,15 +2201,6 @@ dependencies = [
  "ndk-sys",
  "num_enum",
  "thiserror 2.0.18",
-]
-
-[[package]]
-name = "android-build"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9fc9904ad2ad097c3c1cfe2eacaaf0fc24710936fa9ed941cb310b7c6ed2ab7"
-dependencies = [
- "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4271,7 +4263,6 @@ dependencies = [
  "swash 0.2.9",
  "wasm-bindgen",
  "web-sys",
- "wgpu",
 ]
 
 [[package]]
@@ -5247,20 +5238,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "i-slint-backend-android-activity"
-version = "1.17.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9805bcdcbeea6626a0054347ee55d2424e0d5574b563472719d3fc7a11852242"
-dependencies = [
- "android-build",
- "i-slint-common",
- "i-slint-core",
- "i-slint-renderer-skia",
- "jni 0.22.4",
- "raw-window-handle",
-]
-
-[[package]]
 name = "i-slint-backend-linuxkms"
 version = "1.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5463,7 +5440,6 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "web-time",
- "wgpu",
  "windows 0.62.2",
 ]
 
@@ -5498,7 +5474,6 @@ dependencies = [
  "rgb",
  "wasm-bindgen",
  "web-sys",
- "wgpu",
 ]
 
 [[package]]
@@ -5507,7 +5482,6 @@ version = "1.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b6eed7f3f0a9a3d3ca6e8b9d4ca233371d989351fdb2a7ab88ec368b99e7b57"
 dependencies = [
- "ash",
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
@@ -5533,12 +5507,9 @@ dependencies = [
  "scoped-tls-hkt",
  "skia-safe",
  "softbuffer",
- "spin_on",
  "unicode-segmentation",
  "vtable",
- "wgpu",
  "windows 0.62.2",
- "windows-core 0.62.2",
  "write-fonts",
 ]
 
@@ -6103,17 +6074,6 @@ dependencies = [
  "bitflags 2.13.0",
  "serde",
  "unicode-segmentation",
-]
-
-[[package]]
-name = "khronos-egl"
-version = "6.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
-dependencies = [
- "libc",
- "libloading 0.8.9",
- "pkg-config",
 ]
 
 [[package]]
@@ -9170,7 +9130,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce12038f57f8f3a423564b0c9301a2ab3fda4246e4cbadd6b97acf9124bdc315"
 dependencies = [
  "const-field-offset",
- "i-slint-backend-android-activity",
  "i-slint-backend-selector",
  "i-slint-backend-winit",
  "i-slint-common",
@@ -9186,7 +9145,6 @@ dependencies = [
  "slint-macros",
  "unicode-segmentation",
  "vtable",
- "wgpu",
 ]
 
 [[package]]
@@ -10796,7 +10754,6 @@ dependencies = [
  "js-sys",
  "log",
  "naga",
- "parking_lot",
  "portable-atomic",
  "profiling",
  "raw-window-handle",
@@ -10836,7 +10793,6 @@ dependencies = [
  "smallvec",
  "thiserror 2.0.18",
  "wgpu-core-deps-apple",
- "wgpu-core-deps-emscripten",
  "wgpu-core-deps-windows-linux-android",
  "wgpu-hal",
  "wgpu-naga-bridge",
@@ -10848,15 +10804,6 @@ name = "wgpu-core-deps-apple"
 version = "29.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f5e39e26c4c0e07589e67d18546cf79ff45383659fc72fca4dd293358a0347f3"
-dependencies = [
- "wgpu-hal",
-]
-
-[[package]]
-name = "wgpu-core-deps-emscripten"
-version = "29.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01e09be551dc939498bdd5f6b2c66e55ab275dad25825267a08605a80fc9f0af"
 dependencies = [
  "wgpu-hal",
 ]
@@ -10885,18 +10832,13 @@ dependencies = [
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
- "glow",
- "glutin_wgl_sys",
  "gpu-allocator",
  "gpu-descriptor",
  "hashbrown 0.16.1",
- "js-sys",
- "khronos-egl",
  "libc",
  "libloading 0.8.9",
  "log",
  "naga",
- "ndk-sys",
  "objc2 0.6.4",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
@@ -10914,14 +10856,10 @@ dependencies = [
  "renderdoc-sys",
  "smallvec",
  "thiserror 2.0.18",
- "wasm-bindgen",
- "wayland-sys",
- "web-sys",
  "wgpu-naga-bridge",
  "wgpu-types",
  "windows 0.62.2",
  "windows-core 0.62.2",
- "windows-result 0.4.1",
 ]
 
 [[package]]

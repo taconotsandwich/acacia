@@ -1,11 +1,70 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::RuntimeError;
 
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RuntimeGraphicsConfig {
+    #[serde(default = "default_graphics_backend")]
+    pub(crate) backend: String,
+    #[serde(default = "default_auto")]
+    pub(crate) device_preference: String,
+    #[serde(default = "default_software_adapter")]
+    pub(crate) software_adapter: String,
+    #[serde(default)]
+    pub(crate) adapter_index: Option<u32>,
+}
+
+impl Default for RuntimeGraphicsConfig {
+    fn default() -> Self {
+        Self {
+            backend: default_graphics_backend(),
+            device_preference: default_auto(),
+            software_adapter: default_software_adapter(),
+            adapter_index: None,
+        }
+    }
+}
+
+#[cfg(all(feature = "acacia-render", not(feature = "server")))]
+impl RuntimeGraphicsConfig {
+    pub(crate) fn to_gpu_config(&self) -> Result<acacia_gpu::GraphicsConfig, String> {
+        let startup = match self.backend.as_str() {
+            "wgpu" | "metal" => acacia_gpu::StartupBackend::Named(self.backend.clone()),
+            value => return Err(format!("unknown graphics backend '{value}'")),
+        };
+        let preference = match self.device_preference.as_str() {
+            "auto" => acacia_gpu::DevicePreference::Auto,
+            "performance" => acacia_gpu::DevicePreference::Performance,
+            "efficiency" => acacia_gpu::DevicePreference::Efficiency,
+            value => return Err(format!("unknown graphics device preference '{value}'")),
+        };
+        let software = match self.software_adapter.as_str() {
+            "forbid" => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+            "allow_fallback" => acacia_gpu::SoftwareAdapterPolicy::AllowFallback,
+            "require" => acacia_gpu::SoftwareAdapterPolicy::Require,
+            value => return Err(format!("unknown software adapter policy '{value}'")),
+        };
+        Ok(acacia_gpu::GraphicsConfig {
+            selection: acacia_gpu::GraphicsSelection {
+                startup,
+                adapter: acacia_gpu::AdapterSelection {
+                    preference,
+                    software,
+                    forced_adapter_index: self.adapter_index,
+                },
+            },
+            ..acacia_gpu::GraphicsConfig::default()
+        })
+    }
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RuntimeConfig {
     #[serde(default)]
     pub(crate) project_name: String,
+    #[serde(default)]
+    pub(crate) graphics: RuntimeGraphicsConfig,
     #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) startup_world: Option<String>,
@@ -71,6 +130,7 @@ impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
             project_name: String::new(),
+            graphics: RuntimeGraphicsConfig::default(),
             startup_world: None,
             startup_node_bin: None,
             engine_packages: vec!["acacia-core".to_string()],
@@ -85,6 +145,18 @@ impl Default for RuntimeConfig {
             native_plugins: std::collections::HashMap::new(),
         }
     }
+}
+
+fn default_graphics_backend() -> String {
+    "wgpu".to_string()
+}
+
+fn default_auto() -> String {
+    "auto".to_string()
+}
+
+fn default_software_adapter() -> String {
+    "forbid".to_string()
 }
 
 impl RuntimeConfig {

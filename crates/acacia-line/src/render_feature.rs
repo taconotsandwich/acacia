@@ -82,7 +82,7 @@ impl RenderFeature for LineRenderFeature {
                 let Some(resources) = world.get_resource::<LineGpuResources>() else {
                     return;
                 };
-                resources.render(context.wgpu_pass());
+                resources.render(context.pass());
             });
         });
     }

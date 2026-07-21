@@ -17,18 +17,18 @@ fn missing_mesh_no_crash() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -79,18 +79,18 @@ fn invalid_shader_no_crash() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -144,18 +144,18 @@ fn zero_index_mesh_skip() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -195,7 +195,7 @@ fn clear_and_rebuild_no_state_leaks() {
 
     // Frame 1
     graph.add_pass("pass_a", |b| {
-        b.write_color("res_a", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("res_a", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("out_a", |b| {
@@ -213,7 +213,7 @@ fn clear_and_rebuild_no_state_leaks() {
 
     // Frame 2 - completely different graph
     graph.add_pass("pass_b", |b| {
-        b.write_color("res_b", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("res_b", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swap2", TextureHandle::PLACEHOLDER);
     graph.add_pass("out_b", |b| {

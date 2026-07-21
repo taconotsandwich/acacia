@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn gpu_error_wrapping() {
-        let gpu_err = GpuError::NoAdapter;
+        let gpu_err = GpuError::NoAdapter(Default::default());
         let err = RenderGraphError::Gpu(gpu_err);
         assert!(format!("{err}").contains("gpu error"));
     }

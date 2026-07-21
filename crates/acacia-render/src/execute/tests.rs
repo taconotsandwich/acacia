@@ -29,18 +29,18 @@ fn minimal_clear_pass_executes() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -80,29 +80,29 @@ fn compute_pass_executes() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_compute_pass("compute", |b| {
-        b.write_buffer("data", wgpu::BufferUsages::STORAGE, 256);
+        b.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 256);
         b.set_compute_execute(|_ctx, _res| {});
     });
     graph.add_pass("render", |b| {
         b.read_buffer("data");
-        b.write_color("color", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     graph.import_texture("output", output_handle);
     graph.add_pass("final", |b| {
@@ -139,26 +139,26 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
     let mut graph = RenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
-        b.write_color("hdr", wgpu::TextureFormat::Rgba8Unorm);
-        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         b.set_execute(|_ctx, _res| {});
     });
     graph.import_texture("output", output_handle);
@@ -197,18 +197,18 @@ fn two_pass_chain_executes_in_order() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -221,7 +221,7 @@ fn two_pass_chain_executes_in_order() {
 
     let s1 = sequence.clone();
     graph.add_pass("first", |b| {
-        b.write_color("intermediate", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("intermediate", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(move |_ctx, _res| {
             assert_eq!(
                 s1.fetch_add(1, Ordering::SeqCst),
@@ -274,36 +274,34 @@ fn overdraw_uses_load_not_clear() {
 
     let width = 64u32;
     let height = 64u32;
-    let bytes_per_row = width * 4;
-    let total_bytes = (bytes_per_row * height) as u64;
 
     let output_handle = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::COPY_DST
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::COPY_DST
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
     let mut graph = RenderGraph::new(width, height);
     graph.add_pass("tonemap", |b| {
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(|_ctx, _res| {});
     });
     graph.add_pass("gizmos", |b| {
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(|_ctx, _res| {});
     });
     graph.import_texture("output", output_handle);
@@ -338,51 +336,8 @@ fn overdraw_uses_load_not_clear() {
         )
         .unwrap();
 
-    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-        label: Some("staging"),
-        size: total_bytes,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-
     let texture = textures.texture(output_handle).unwrap();
-    let mut encoder = gpu
-        .device()
-        .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-    encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        wgpu::TexelCopyBufferInfo {
-            buffer: &staging,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(bytes_per_row),
-                rows_per_image: None,
-            },
-        },
-        wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-    );
-    gpu.submit(encoder.finish());
-
-    let slice = staging.slice(..);
-    let (tx, rx) = std::sync::mpsc::channel();
-    slice.map_async(wgpu::MapMode::Read, move |result| {
-        tx.send(result).unwrap();
-    });
-    gpu.device()
-        .poll(wgpu::PollType::wait_indefinitely())
-        .unwrap();
-    rx.recv().unwrap().unwrap();
-
-    let data = slice.get_mapped_range();
+    let data = acacia_gpu::read_texture_rgba8(gpu, texture, width, height);
     for (i, chunk) in data.chunks(4).enumerate() {
         assert_eq!(
             chunk,
@@ -408,18 +363,18 @@ fn orphan_pass_callback_never_invoked() {
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
-            size: wgpu::Extent3d {
+            size: acacia_gpu::Extent3d {
                 width: 64,
                 height: 64,
                 depth_or_array_layers: 1,
             },
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::TextureDimension::D2,
         },
     );
 
@@ -438,7 +393,7 @@ fn orphan_pass_callback_never_invoked() {
 
     let dc = dead_called.clone();
     graph.add_pass("dead", |b| {
-        b.write_color("nobody_reads_this", wgpu::TextureFormat::Rgba8Unorm);
+        b.write_color("nobody_reads_this", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(move |_ctx, _res| {
             dc.store(true, Ordering::SeqCst);
         });

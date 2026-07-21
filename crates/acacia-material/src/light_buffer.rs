@@ -61,19 +61,21 @@ impl LightBuffer {
             &acacia_gpu::BufferDescriptor {
                 label: "light_buffer",
                 size: BUFFER_SIZE,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
         let bind_group_layout = bind_groups.create_layout(
             gpu,
-            &wgpu::BindGroupLayoutDescriptor {
+            &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("light_buffer"),
-                entries: &[wgpu::BindGroupLayoutEntry {
+                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT
+                        | acacia_gpu::api::ShaderStages::COMPUTE,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },

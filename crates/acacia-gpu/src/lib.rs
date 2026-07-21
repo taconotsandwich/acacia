@@ -1,4 +1,4 @@
-pub mod backend;
+pub mod api;
 pub mod bind_group_store;
 pub mod blit_queue;
 pub mod buffer_pool;
@@ -14,6 +14,7 @@ pub mod readback;
 pub mod render_texture;
 pub mod runtime_texture;
 pub mod sampler_cache;
+pub mod selection;
 pub mod shader_module_store;
 pub(crate) mod slot_map;
 pub mod surface;
@@ -22,27 +23,24 @@ pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
 
-// wgpu spec-level re-exports (stable WebGPU types, not implementation details)
-pub use wgpu::BlendState;
-pub use wgpu::BufferUsages;
-pub use wgpu::ColorTargetState;
-pub use wgpu::CompareFunction;
-pub use wgpu::DepthStencilState;
-pub use wgpu::Extent3d;
-pub use wgpu::MultisampleState;
-pub use wgpu::PrimitiveState;
-pub use wgpu::PrimitiveTopology;
-pub use wgpu::SamplerDescriptor;
-pub use wgpu::TexelCopyBufferLayout;
-pub use wgpu::TextureDimension;
-pub use wgpu::TextureFormat;
-pub use wgpu::TextureUsages;
-pub use wgpu::VertexAttribute;
-pub use wgpu::VertexBufferLayout;
-pub use wgpu::VertexFormat;
-pub use wgpu::VertexStepMode;
+pub use acacia_rhi::{
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
+    FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PowerClass,
+    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
+};
 
-pub use backend::{ActiveBackend, GpuBackend, SurfaceFrame, SurfaceParams};
+pub use api::{
+    AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState,
+    BufferUsages, Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
+    DepthStencilState, Extent3d, Face, FilterMode as GpuFilterMode, FrontFace, GraphicsFeatures,
+    GraphicsLimits, IndexFormat, LoadOp, MemoryIntent, MipmapFilterMode, MultisampleState,
+    Operations, Origin3d, PrimitiveState, PrimitiveTopology, SamplerBorderColor, SamplerDescriptor,
+    ShaderArtifactPackage, ShaderEntryPoint, ShaderOverride, ShaderStage, ShaderStages,
+    StencilFaceState, StencilOperation, StencilState, StorageTextureAccess, StoreOp,
+    TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat, TextureFormatFeatures,
+    TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout,
+    VertexFormat, VertexStepMode, COPY_BYTES_PER_ROW_ALIGNMENT,
+};
 pub use bind_group_store::{BindGroupEntry, BindGroupStore};
 pub use blit_queue::{BlitQueue, PendingBlit};
 pub use buffer_pool::BufferPool;
@@ -52,9 +50,10 @@ pub use compute_buffer::{
 };
 pub use compute_shader::{
     execute_compute_dispatches, ComputeDispatchContext, ComputeDispatchError, ComputeDispatchQueue,
-    ComputeKernel, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry,
+    ComputeKernel, ComputeKernelDescriptor, ComputeShaderEntry, ComputeShaderHandle,
+    ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
-    ComputeUniformLayout, ComputeUnsupportedBinding, PendingDispatch,
+    ComputeUniformField, ComputeUniformLayout, PendingDispatch,
 };
 pub use device::{GpuDevice, BINDLESS_TEXTURE_ARRAY_SIZE};
 pub use error::GpuError;
@@ -76,51 +75,13 @@ pub use runtime_texture::{
     FilterMode, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureWrapMode,
 };
 pub use sampler_cache::SamplerCache;
+pub use selection::{
+    BackendRegistration, BackendRegistry, BackendRequirements, GraphicsConfig, GraphicsSelection,
+    LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome,
+    StartupBackend,
+};
 pub use shader_module_store::ShaderModuleStore;
-pub use surface::Surface;
+pub use surface::{Surface, SurfaceFrame};
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};
 pub use timestamp_query::TimestampQueryPool;
-
-#[cfg(target_arch = "wasm32")]
-mod wasm_resource_safety {
-    use super::*;
-
-    // SAFETY: `wasm32-unknown-unknown` browser builds are single-threaded in
-    // Acacia's web runtime. wgpu's WebGPU backend stores browser handles in
-    // `Rc`/`RefCell`, so Rust cannot derive `Send + Sync`, but the ECS resource
-    // bound is only used to protect native multi-threaded resource movement.
-    // These impls must not be reused for atomics/threaded wasm targets.
-    unsafe impl Send for GpuDevice {}
-    unsafe impl Sync for GpuDevice {}
-    unsafe impl Send for BufferStore {}
-    unsafe impl Sync for BufferStore {}
-    unsafe impl Send for TextureStore {}
-    unsafe impl Sync for TextureStore {}
-    unsafe impl Send for ReadbackRegistry {}
-    unsafe impl Sync for ReadbackRegistry {}
-    unsafe impl Send for BindGroupStore {}
-    unsafe impl Sync for BindGroupStore {}
-    unsafe impl Send for ShaderModuleStore {}
-    unsafe impl Sync for ShaderModuleStore {}
-    unsafe impl Send for PipelineCache {}
-    unsafe impl Sync for PipelineCache {}
-    unsafe impl Send for SamplerCache {}
-    unsafe impl Sync for SamplerCache {}
-    unsafe impl Send for RenderTextureRegistry {}
-    unsafe impl Sync for RenderTextureRegistry {}
-    unsafe impl Send for BufferPool {}
-    unsafe impl Sync for BufferPool {}
-    unsafe impl Send for TexturePool {}
-    unsafe impl Sync for TexturePool {}
-    unsafe impl Send for Tex2DRegistry {}
-    unsafe impl Sync for Tex2DRegistry {}
-    unsafe impl Send for ComputeShaderRegistry {}
-    unsafe impl Sync for ComputeShaderRegistry {}
-    unsafe impl Send for ComputeBufferRegistry {}
-    unsafe impl Sync for ComputeBufferRegistry {}
-    unsafe impl Send for ComputeDispatchQueue {}
-    unsafe impl Sync for ComputeDispatchQueue {}
-    unsafe impl Send for BlitQueue {}
-    unsafe impl Sync for BlitQueue {}
-}

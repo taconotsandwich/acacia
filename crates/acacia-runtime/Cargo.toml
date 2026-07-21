@@ -20,7 +20,7 @@ path = "src/main.rs"
 # `acacia-script-cs` engine package (which re-adds `scripting` explicitly). This
 # feature name and its entries are produced by the engine-package generator from
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
-default = ["scripting", "runtime-codecs", "gamepad", "hot-reload", "env-filter"]
+default = ["scripting", "runtime-codecs", "gamepad", "hot-reload", "env-filter", "rhi-wgpu"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
@@ -81,6 +81,8 @@ tracing-max-warn = ["tracing/release_max_level_warn"]
 # knob: a shipped game has no dev shell to set RUST_LOG from, so there is
 # nothing for a project to opt back into.
 env-filter = ["tracing-subscriber/env-filter"]
+rhi-wgpu = ["acacia-gpu?/wgpu"]
+rhi-metal = ["acacia-gpu?/metal"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal
@@ -127,6 +129,7 @@ acacia-render = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render",
+    "dep:acacia-shader",
     "acacia-script-cs?/acacia-render",
 ]
 acacia-render2d = [
@@ -306,7 +309,7 @@ acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
-acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
@@ -329,6 +332,7 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }

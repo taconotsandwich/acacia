@@ -87,6 +87,7 @@ fn uniforms_from_params_helper() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn gbuffer_shader_preprocesses_successfully() {
     let source = PbrMaterial::gbuffer_shader_source();
     assert!(source.contains("PbrMaterialUniforms"));
@@ -99,6 +100,7 @@ fn gbuffer_shader_preprocesses_successfully() {
 }
 
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn lighting_shader_preprocesses_successfully() {
     let source = PbrMaterial::lighting_shader_source();
     assert!(source.contains("fn vs_main"));
@@ -112,6 +114,7 @@ fn lighting_shader_preprocesses_successfully() {
 /// `HAS_IBL`-enabled lighting shader must expose the IBL bindings
 /// at group 6 that `DeferredLightingPipelineRes` reserves.
 #[test]
+#[cfg(feature = "shader-authoring")]
 fn lighting_shader_ibl_variant_contains_bindings() {
     let mut defines = BTreeSet::new();
     defines.insert("HAS_IBL".to_string());

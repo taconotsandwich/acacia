@@ -109,7 +109,7 @@ impl RenderFeature for ShadowFeature {
             graph.add_pass("shadow_cascades", move |b| {
                 b.write_depth_array(
                     "shadow_cascades",
-                    wgpu::TextureFormat::Depth32Float,
+                    acacia_gpu::api::TextureFormat::Depth32Float,
                     cascade_resolution,
                     cascade_count,
                 );
@@ -137,19 +137,22 @@ impl RenderFeature for ShadowFeature {
                     else {
                         return;
                     };
-                    let cascade_vp_bg =
+                    let Ok(cascade_vp_bg) =
                         res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                 label: Some("shadow_cascade_vp_array"),
                                 layout: &shadow_pipeline.cascade_vp_bg_layout,
-                                entries: &[wgpu::BindGroupEntry {
+                                entries: &[acacia_gpu::api::BindGroupEntry {
                                     binding: 0,
                                     resource: cascade_vp_buf.as_entire_binding(),
                                 }],
-                            });
+                            })
+                    else {
+                        tracing::warn!("failed to create cascade shadow bind group");
+                        return;
+                    };
 
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_pipeline(cascade_pipeline);
                     // The whole array layer is the cascade; viewport spans it.
                     let res_f = cascade_resolution as f32;
@@ -175,7 +178,7 @@ impl RenderFeature for ShadowFeature {
             graph.add_pass(&pass_name, move |b| {
                 b.write_depth_array_window(
                     "shadow_point_cubes",
-                    wgpu::TextureFormat::Depth32Float,
+                    acacia_gpu::api::TextureFormat::Depth32Float,
                     point_cube_resolution,
                     POINT_CUBE_ARRAY_LAYERS,
                     base_layer,
@@ -208,23 +211,28 @@ impl RenderFeature for ShadowFeature {
                     let stride = shadow_pipeline.point_cube_vp_stride;
                     let vp_bytes = (POINT_SHADOW_FACE_COUNT as u64)
                         * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
-                    let cube_vp_bg =
+                    let Ok(cube_vp_bg) =
                         res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                 label: Some("shadow_point_cube_vp"),
                                 layout: &shadow_pipeline.point_cube_vp_bg_layout,
-                                entries: &[wgpu::BindGroupEntry {
+                                entries: &[acacia_gpu::api::BindGroupEntry {
                                     binding: 0,
-                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                                        buffer: cube_vp_buf,
-                                        offset: cube_index as u64 * stride,
-                                        size: std::num::NonZeroU64::new(vp_bytes),
-                                    }),
+                                    resource: acacia_gpu::api::BindingResource::Buffer(
+                                        acacia_gpu::api::BufferBinding {
+                                            buffer: cube_vp_buf,
+                                            offset: cube_index as u64 * stride,
+                                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                                        },
+                                    ),
                                 }],
-                            });
+                            })
+                    else {
+                        tracing::warn!("failed to create point shadow bind group");
+                        return;
+                    };
 
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_pipeline(cube_pipeline);
                     let res_f = point_cube_resolution as f32;
                     pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
@@ -249,7 +257,7 @@ impl RenderFeature for ShadowFeature {
             graph.add_pass(&pass_name, move |b| {
                 b.write_depth_array_window(
                     "shadow_spot_array",
-                    wgpu::TextureFormat::Depth32Float,
+                    acacia_gpu::api::TextureFormat::Depth32Float,
                     spot_array_resolution,
                     MAX_SPOT_SHADOWS,
                     base_layer,
@@ -282,23 +290,28 @@ impl RenderFeature for ShadowFeature {
                     let stride = shadow_pipeline.spot_vp_stride;
                     let vp_bytes =
                         (SPOT_MULTIVIEW_VIEWS as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
-                    let spot_vp_bg =
+                    let Ok(spot_vp_bg) =
                         res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                 label: Some("shadow_spot_vp"),
                                 layout: &shadow_pipeline.spot_vp_bg_layout,
-                                entries: &[wgpu::BindGroupEntry {
+                                entries: &[acacia_gpu::api::BindGroupEntry {
                                     binding: 0,
-                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                                        buffer: spot_vp_buf,
-                                        offset: window_index as u64 * stride,
-                                        size: std::num::NonZeroU64::new(vp_bytes),
-                                    }),
+                                    resource: acacia_gpu::api::BindingResource::Buffer(
+                                        acacia_gpu::api::BufferBinding {
+                                            buffer: spot_vp_buf,
+                                            offset: window_index as u64 * stride,
+                                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                                        },
+                                    ),
                                 }],
-                            });
+                            })
+                    else {
+                        tracing::warn!("failed to create spot shadow bind group");
+                        return;
+                    };
 
-                    let pass = ctx.wgpu_pass();
+                    let pass = ctx.pass();
                     pass.set_pipeline(spot_pipeline);
                     let res_f = spot_array_resolution as f32;
                     pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
@@ -316,8 +329,8 @@ impl RenderFeature for ShadowFeature {
         graph.add_pass("shadow_csm", move |b| {
             b.write_depth_region(
                 "shadow_atlas",
-                wgpu::TextureFormat::Depth32Float,
-                wgpu::Extent3d {
+                acacia_gpu::api::TextureFormat::Depth32Float,
+                acacia_gpu::api::Extent3d {
                     width: atlas_size,
                     height: atlas_size,
                     depth_or_array_layers: 1,
@@ -362,7 +375,7 @@ impl RenderFeature for ShadowFeature {
                     return;
                 }
 
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&shadow_pipeline.pipeline);
 
                 let shadow_views = cascade_tiles
@@ -378,26 +391,32 @@ impl RenderFeature for ShadowFeature {
 
                     let vp_data = vp.to_cols_array_2d();
                     let vp_bytes = bytemuck::bytes_of(&vp_data);
-                    let vp_buffer =
+                    let Ok(vp_buffer) =
                         res.gpu
-                            .device()
-                            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                                 label: Some("shadow_cascade_vp"),
                                 contents: vp_bytes,
-                                usage: wgpu::BufferUsages::UNIFORM,
-                            });
+                                usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                            })
+                    else {
+                        tracing::warn!("failed to create shadow view-projection buffer");
+                        continue;
+                    };
 
-                    let light_vp_bg =
+                    let Ok(light_vp_bg) =
                         res.gpu
-                            .device()
-                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                 label: Some("shadow_light_vp"),
                                 layout: &shadow_pipeline.light_vp_bg_layout,
-                                entries: &[wgpu::BindGroupEntry {
+                                entries: &[acacia_gpu::api::BindGroupEntry {
                                     binding: 0,
                                     resource: vp_buffer.as_entire_binding(),
                                 }],
-                            });
+                            })
+                    else {
+                        tracing::warn!("failed to create shadow view-projection bind group");
+                        continue;
+                    };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
                     draw_shadow_casters(pass, draw_lists, res, indirect_args);
@@ -419,7 +438,7 @@ fn draw_lists_empty(draw_lists: &DrawLists) -> bool {
 fn indirect_args_buffer<'a>(
     world: &World,
     res: &'a RenderResources<'_>,
-) -> Option<&'a wgpu::Buffer> {
+) -> Option<&'a acacia_gpu::api::Buffer> {
     if !res.gpu.supports_multi_draw_indirect() {
         return None;
     }
@@ -435,10 +454,10 @@ fn indirect_args_buffer<'a>(
 /// (group 1) and issues the indexed draw. In a multiview pass the single draw is
 /// broadcast across all cascade layers.
 fn draw_shadow_casters(
-    pass: &mut wgpu::RenderPass<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
     draw_lists: &DrawLists,
     res: &RenderResources<'_>,
-    indirect_args: Option<&wgpu::Buffer>,
+    indirect_args: Option<&acacia_gpu::api::Buffer>,
 ) {
     for cmd in draw_lists
         .gbuffer
@@ -464,10 +483,10 @@ fn draw_shadow_casters(
         let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
             continue;
         };
-        pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
-            let mut dispatcher = WgpuPassDispatcher::new(pass, indirect_buffer);
+            let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
             dispatch_indirect_draws(
                 &mut dispatcher,
                 res.gpu.supports_multi_draw_indirect(),

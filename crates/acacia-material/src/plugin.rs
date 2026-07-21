@@ -8,6 +8,7 @@ use acacia_render::{
     IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, RenderPipeline, RenderTargetSettings,
     VisibilityBitset,
 };
+use acacia_shader::ShaderVariantCache;
 
 use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
@@ -210,6 +211,7 @@ impl UnlitPlugin {
             || world.get_resource::<TextureStore>().is_none()
             || world.get_resource::<BindGroupStore>().is_none()
             || world.get_resource::<SamplerCache>().is_none()
+            || world.get_resource::<ShaderVariantCache>().is_none()
         {
             // No complete GPU context is available; keep headless render
             // systems able to run by inserting the CPU-side draw-list resource.
@@ -225,6 +227,11 @@ impl UnlitPlugin {
             .get_resource::<RenderTargetSettings>()
             .copied()
             .unwrap_or_default();
+        let shaders = world
+            .get_resource::<ShaderVariantCache>()
+            .expect("shader cache presence checked")
+            .library()
+            .clone();
 
         // Remove stores temporarily to avoid borrow conflicts with World
         let gpu = world.remove_resource::<GpuDevice>().unwrap();
@@ -235,6 +242,7 @@ impl UnlitPlugin {
 
         let init = crate::gpu_init::init_gpu_pipeline_resources(
             &gpu,
+            &shaders,
             &mut buffers,
             &mut textures,
             &mut bind_groups,
@@ -242,6 +250,17 @@ impl UnlitPlugin {
             &shadow_config,
             &target_settings,
         );
+
+        // Re-insert GPU stores
+        world.insert_resource(gpu);
+        world.insert_resource(buffers);
+        world.insert_resource(textures);
+        world.insert_resource(bind_groups);
+        world.insert_resource(samplers);
+
+        let init = init.unwrap_or_else(|error| {
+            panic!("material GPU initialization rejected baked shader packages: {error}")
+        });
         let default_materials = DefaultMaterialBindGroups {
             unlit: init.default_material_bg,
             lit: init.default_lit_material_bg,
@@ -255,13 +274,6 @@ impl UnlitPlugin {
             white_texture: init.white_fallback_texture,
             material_sampler: init.material_sampler,
         };
-
-        // Re-insert GPU stores
-        world.insert_resource(gpu);
-        world.insert_resource(buffers);
-        world.insert_resource(textures);
-        world.insert_resource(bind_groups);
-        world.insert_resource(samplers);
 
         // Insert pipeline resources
         world.insert_resource(init.camera_ub);

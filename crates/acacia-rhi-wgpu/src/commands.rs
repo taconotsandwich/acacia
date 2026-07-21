@@ -1,8 +1,8 @@
 use std::sync::atomic::Ordering;
 
 use acacia_rhi::{
-    BufferDataLayout, BufferTextureCopyView, CompiledFrame, FrameOperation, RhiError, RhiResult,
-    SubmissionId, TextureCopyView, TransferCommand, TransferPacket,
+    BufferDataLayout, BufferTextureCopyView, FrameOperation, OrderedSubmission, RhiError,
+    RhiResult, SubmissionId, TextureCopyView, TransferCommand, TransferPacket,
 };
 
 use crate::{
@@ -13,23 +13,25 @@ use crate::{
 };
 
 impl WgpuDevice {
-    pub(crate) fn submit_impl(&self, frame: CompiledFrame) -> RhiResult<SubmissionId> {
+    pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
-        if !self.active_readbacks.lock().is_empty() {
-            return Err(RhiError::InvalidDescriptor {
-                object: "submission",
-                reason: "cannot submit while a buffer readback is reserved or mapped".into(),
-            });
-        }
-        frame.validate(&self.info.capabilities)?;
-        self.preflight_frame(&frame)?;
+        submission.validate(&self.info.capabilities)?;
+        self.preflight_submission(&submission)?;
         let mut submissions = self.submissions.lock();
-        let mut stream = EncoderStream::new(&self.device, &self.queue, frame.label.as_deref());
-        for operation in frame.operations {
-            match operation {
-                FrameOperation::Transfer(packet) => self.encode_transfer(&mut stream, packet)?,
-                FrameOperation::Compute(packet) => encode_compute(self, stream.encoder(), packet)?,
-                FrameOperation::Render(packet) => encode_render(self, stream.encoder(), packet)?,
+        let mut stream = EncoderStream::new(&self.device, &self.queue, submission.label.as_deref());
+        for command_packet in submission.packets {
+            for operation in command_packet.operations {
+                match operation {
+                    FrameOperation::Transfer(packet) => {
+                        self.encode_transfer(&mut stream, packet)?
+                    }
+                    FrameOperation::Compute(packet) => {
+                        encode_compute(self, stream.encoder(), packet)?
+                    }
+                    FrameOperation::Render(packet) => {
+                        encode_render(self, stream.encoder(), packet)?
+                    }
+                }
             }
         }
         let native_index = stream.finish();

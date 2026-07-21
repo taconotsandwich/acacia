@@ -126,8 +126,6 @@ public class RenderingApiValidationTests
     {
         var shader = ComputeShader.WrapBorrowed(123);
 
-        Assert.Throws<ArgumentNullException>(() => ComputeShader.Load(null!));
-        Assert.Throws<ArgumentException>(() => ComputeShader.Load(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
         Assert.Throws<ArgumentException>(() => shader.TryFindKernel("", out _));

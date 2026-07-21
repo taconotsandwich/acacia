@@ -156,15 +156,13 @@ fn execute_single_dispatch(
     };
 
     let result = (|| {
-        let mut encoder =
-            context
-                .gpu
-                .device()
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("compute_dispatch"),
-                });
+        let mut encoder = context
+            .gpu
+            .create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("compute_dispatch"),
+            });
         {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
                 label: Some("compute_dispatch"),
                 timestamp_writes: None,
             });
@@ -175,7 +173,7 @@ fn execute_single_dispatch(
             }
             pass.dispatch_workgroups(dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
         }
-        context.gpu.submit(encoder.finish());
+        context.gpu.submit(encoder.finish())?;
         Ok(())
     })();
 
@@ -241,22 +239,14 @@ fn build_dispatch_plan(
         .get(dispatch.kernel_index)
         .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
     let kernel_name = kernel.name.clone();
+    let active_bindings = kernel.bindings.clone();
     let bind_group_layout = kernel.bind_group_layout;
     let pipeline = kernel.pipeline;
-    let kernel_count = entry.kernels.len();
 
-    if let Some(binding) = entry.unsupported_bindings.iter().find(|binding| {
-        binding_used_by_kernel(&entry.source, &kernel_name, &binding.name, kernel_count)
-    }) {
-        return Err(ComputeDispatchError::UnsupportedBinding {
-            name: binding.name.clone(),
-            reason: binding.reason.clone(),
-        });
-    }
-
-    let active_storage_layouts = entry.storage_buffer_layouts.iter().filter(|layout| {
-        binding_used_by_kernel(&entry.source, &kernel_name, &layout.name, kernel_count)
-    });
+    let active_storage_layouts = entry
+        .storage_buffer_layouts
+        .iter()
+        .filter(|layout| active_bindings.contains(&layout.binding));
     let mut storage_buffers = Vec::new();
     for layout in active_storage_layouts {
         let Some(bits) = entry.buffer_bindings.get(&layout.name) else {
@@ -281,9 +271,7 @@ fn build_dispatch_plan(
     let uniform_buffers = entry
         .uniform_layouts
         .iter()
-        .filter(|layout| {
-            binding_used_by_kernel(&entry.source, &kernel_name, &layout.name, kernel_count)
-        })
+        .filter(|layout| active_bindings.contains(&layout.binding))
         .map(|layout| {
             let buffer = uniform_buffer.ok_or_else(|| ComputeDispatchError::EmptyUniformData {
                 name: layout.name.clone(),
@@ -295,9 +283,10 @@ fn build_dispatch_plan(
         })
         .collect::<Result<Vec<_>, ComputeDispatchError>>()?;
 
-    let active_texture_layouts = entry.texture_layouts.iter().filter(|layout| {
-        binding_used_by_kernel(&entry.source, &kernel_name, &layout.name, kernel_count)
-    });
+    let active_texture_layouts = entry
+        .texture_layouts
+        .iter()
+        .filter(|layout| active_bindings.contains(&layout.binding));
     let mut textures = Vec::new();
     for layout in active_texture_layouts {
         let Some(bits) = entry.texture_bindings.get(&layout.name) else {
@@ -341,7 +330,7 @@ fn ensure_uniform_buffer(
         return Ok(None);
     }
 
-    let usage = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
+    let usage = BufferUsages::UNIFORM | BufferUsages::COPY_DST;
     match entry.uniform_buffer {
         Some(buffer) => {
             if entry.uniform_dirty {
@@ -369,11 +358,11 @@ fn create_compute_bind_group_layout(
         plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len(),
     );
     for uniform in &plan.uniform_buffers {
-        entries.push(wgpu::BindGroupLayoutEntry {
+        entries.push(BindGroupLayoutEntry {
             binding: uniform.binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
+            visibility: ShaderStages::COMPUTE,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
@@ -381,11 +370,11 @@ fn create_compute_bind_group_layout(
         });
     }
     for storage in &plan.storage_buffers {
-        entries.push(wgpu::BindGroupLayoutEntry {
+        entries.push(BindGroupLayoutEntry {
             binding: storage.binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage {
+            visibility: ShaderStages::COMPUTE,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Storage {
                     read_only: storage.read_only,
                 },
                 has_dynamic_offset: false,
@@ -395,12 +384,12 @@ fn create_compute_bind_group_layout(
         });
     }
     for texture in &plan.textures {
-        entries.push(wgpu::BindGroupLayoutEntry {
+        entries.push(BindGroupLayoutEntry {
             binding: texture.binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Texture {
+            visibility: ShaderStages::COMPUTE,
+            ty: BindingType::Texture {
                 sample_type: texture_sample_type(texture.sample_type),
-                view_dimension: wgpu::TextureViewDimension::D2,
+                view_dimension: TextureViewDimension::D2,
                 multisampled: false,
             },
             count: None,
@@ -410,7 +399,7 @@ fn create_compute_bind_group_layout(
     ensure_unique_bindings(entries.iter().map(|entry| entry.binding))?;
     Ok(bind_groups.create_layout(
         gpu,
-        &wgpu::BindGroupLayoutDescriptor {
+        &BindGroupLayoutDescriptor {
             label: Some("compute_dispatch"),
             entries: &entries,
         },
@@ -469,11 +458,11 @@ fn create_compute_bind_group(
         .map_err(ComputeDispatchError::Gpu)
 }
 
-fn texture_sample_type(sample_type: ComputeTextureSampleType) -> wgpu::TextureSampleType {
+fn texture_sample_type(sample_type: ComputeTextureSampleType) -> TextureSampleType {
     match sample_type {
-        ComputeTextureSampleType::Float => wgpu::TextureSampleType::Float { filterable: false },
-        ComputeTextureSampleType::Uint => wgpu::TextureSampleType::Uint,
-        ComputeTextureSampleType::Sint => wgpu::TextureSampleType::Sint,
+        ComputeTextureSampleType::Float => TextureSampleType::Float { filterable: false },
+        ComputeTextureSampleType::Uint => TextureSampleType::Uint,
+        ComputeTextureSampleType::Sint => TextureSampleType::Sint,
     }
 }
 

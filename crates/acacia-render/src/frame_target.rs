@@ -1,5 +1,8 @@
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, TextureDescriptor, TextureHandle, TextureStore};
+use acacia_gpu::{
+    Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
+    TextureStore, TextureUsages,
+};
 
 /// Stable graph resource name used by render features that write the final
 /// color target. The physical target behind this name may be a window surface,
@@ -23,11 +26,11 @@ pub struct FrameTargetDescriptor {
     pub label: String,
     pub width: u32,
     pub height: u32,
-    pub format: wgpu::TextureFormat,
+    pub format: TextureFormat,
     /// Presentable frame targets are single-sampled. Scene MSAA is resolved
     /// into this texture by graph-managed intermediate attachments.
     pub sample_count: u32,
-    pub usage: wgpu::TextureUsages,
+    pub usage: TextureUsages,
     pub debug_readback: bool,
     pub output_resource: &'static str,
 }
@@ -38,7 +41,7 @@ pub struct FrameTarget {
     pub texture: TextureHandle,
     pub width: u32,
     pub height: u32,
-    pub format: wgpu::TextureFormat,
+    pub format: TextureFormat,
     pub sample_count: u32,
     pub debug_readback: bool,
     output_resource: &'static str,
@@ -52,7 +55,7 @@ impl FrameTargetDescriptor {
         label: impl Into<String>,
         width: u32,
         height: u32,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
     ) -> Self {
         Self {
             kind,
@@ -61,7 +64,7 @@ impl FrameTargetDescriptor {
             height: height.max(1),
             format,
             sample_count: 1,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
             debug_readback: false,
             output_resource: FRAME_TARGET_GRAPH_OUTPUT,
         }
@@ -73,7 +76,7 @@ impl FrameTargetDescriptor {
             "editor_viewport_frame_target",
             width,
             height,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            TextureFormat::Rgba8UnormSrgb,
         )
     }
 
@@ -83,17 +86,17 @@ impl FrameTargetDescriptor {
             "game_view_frame_target",
             width,
             height,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            TextureFormat::Rgba8UnormSrgb,
         )
     }
 
     pub fn with_debug_readback(mut self) -> Self {
         self.debug_readback = true;
-        self.usage |= wgpu::TextureUsages::COPY_SRC;
+        self.usage |= TextureUsages::COPY_SRC;
         self
     }
 
-    pub fn with_usage(mut self, usage: wgpu::TextureUsages) -> Self {
+    pub fn with_usage(mut self, usage: TextureUsages) -> Self {
         self.usage |= usage;
         self
     }
@@ -103,7 +106,7 @@ impl FrameTargetDescriptor {
             gpu,
             &TextureDescriptor {
                 label: &self.label,
-                size: wgpu::Extent3d {
+                size: Extent3d {
                     width: self.width,
                     height: self.height,
                     depth_or_array_layers: 1,
@@ -112,7 +115,7 @@ impl FrameTargetDescriptor {
                 usage: self.usage,
                 mip_level_count: 1,
                 sample_count: self.sample_count,
-                dimension: wgpu::TextureDimension::D2,
+                dimension: TextureDimension::D2,
             },
         );
 
@@ -135,7 +138,7 @@ impl FrameTarget {
         texture: TextureHandle,
         width: u32,
         height: u32,
-        format: wgpu::TextureFormat,
+        format: TextureFormat,
     ) -> Self {
         Self {
             kind,
@@ -168,15 +171,15 @@ mod tests {
         assert_eq!(desc.width, 1);
         assert_eq!(desc.height, 1);
         assert_eq!(desc.sample_count, 1);
-        assert!(desc.usage.contains(wgpu::TextureUsages::COPY_SRC));
+        assert!(desc.usage.contains(TextureUsages::COPY_SRC));
         assert_eq!(desc.output_resource, FRAME_TARGET_GRAPH_OUTPUT);
     }
 
     #[test]
     fn non_debug_readback_targets_do_not_request_copy_src() {
         let desc = FrameTargetDescriptor::game_view(1920, 1080);
-        assert!(!desc.usage.contains(wgpu::TextureUsages::COPY_SRC));
-        assert!(desc.usage.contains(wgpu::TextureUsages::RENDER_ATTACHMENT));
+        assert!(!desc.usage.contains(TextureUsages::COPY_SRC));
+        assert!(desc.usage.contains(TextureUsages::RENDER_ATTACHMENT));
     }
 
     #[test]
@@ -186,7 +189,7 @@ mod tests {
             TextureHandle::PLACEHOLDER,
             0,
             0,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            TextureFormat::Rgba8UnormSrgb,
         );
         assert_eq!(target.width, 1);
         assert_eq!(target.height, 1);
@@ -204,7 +207,7 @@ mod tests {
             TextureHandle::PLACEHOLDER,
             1280,
             720,
-            wgpu::TextureFormat::Bgra8UnormSrgb,
+            TextureFormat::Bgra8UnormSrgb,
         );
         assert_eq!(target.sample_count, 1);
     }

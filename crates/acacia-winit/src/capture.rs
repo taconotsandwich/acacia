@@ -15,20 +15,25 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_gpu::api::{
+    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
+};
 use acacia_gpu::device::GpuDevice;
+use acacia_gpu::{
+    BufferUsages, Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect,
+    TextureFormat, COPY_BYTES_PER_ROW_ALIGNMENT,
+};
 
 #[derive(Debug, thiserror::Error)]
 enum CaptureError {
     #[error("capture target has zero size")]
     EmptyTarget,
-    #[error("device poll failed while mapping the capture buffer")]
-    Poll,
-    #[error("failed to map the capture staging buffer")]
-    Map,
+    #[error("GPU capture failed: {0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
     #[error("readback buffer is shorter than the target requires")]
     ShortBuffer,
     #[error("unsupported swapchain format for capture: {0:?}")]
-    UnsupportedFormat(wgpu::TextureFormat),
+    UnsupportedFormat(TextureFormat),
     #[error("io error writing capture: {0}")]
     Io(#[source] std::io::Error),
     #[error("png encode error: {0}")]
@@ -64,7 +69,7 @@ impl FrameCapture {
     /// Returns `true` once the capture is complete, signalling the caller to
     /// exit. Call once per presented frame, after the scene has been rendered
     /// into `texture` and before `present()`.
-    pub fn on_frame(&mut self, gpu: &GpuDevice, texture: &wgpu::Texture) -> bool {
+    pub fn on_frame(&mut self, gpu: &GpuDevice, texture: &Texture) -> bool {
         if self.done {
             return true;
         }
@@ -84,7 +89,7 @@ impl FrameCapture {
         true
     }
 
-    fn capture(&self, gpu: &GpuDevice, texture: &wgpu::Texture) -> Result<(), CaptureError> {
+    fn capture(&self, gpu: &GpuDevice, texture: &Texture) -> Result<(), CaptureError> {
         let width = texture.width();
         let height = texture.height();
         let format = texture.format();
@@ -93,68 +98,55 @@ impl FrameCapture {
         }
 
         let bytes_per_row = padded_bytes_per_row(width);
-        let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia_frame_capture_staging"),
-            size: bytes_per_row as u64 * height as u64,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let readback_size = bytes_per_row as u64 * height as u64;
+        let staging = gpu.create_buffer_with_memory(
+            &BufferDescriptor {
+                label: Some("acacia_frame_capture_staging"),
+                size: readback_size,
+                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+            Some(MemoryIntent::CpuReadback),
+        )?;
 
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("acacia_frame_capture"),
-            });
+        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("acacia_frame_capture"),
+        });
         encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
+            TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
             },
-            wgpu::TexelCopyBufferInfo {
+            TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: wgpu::TexelCopyBufferLayout {
+                layout: TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(bytes_per_row),
-                    rows_per_image: None,
+                    rows_per_image: Some(height),
                 },
             },
-            wgpu::Extent3d {
+            Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
         );
-        gpu.submit(encoder.finish());
-
-        let slice = staging.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            let _ = tx.send(result);
-        });
-        gpu.device()
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|_| CaptureError::Poll)?;
-        rx.recv()
-            .map_err(|_| CaptureError::Poll)?
-            .map_err(|_| CaptureError::Map)?;
-
-        let rgba = {
-            let data = slice.get_mapped_range();
-            pack_rgba(&data, width, height, bytes_per_row, format)?
-        };
-        staging.unmap();
+        let submission = gpu.submit(encoder.finish())?;
+        let data =
+            pollster::block_on(gpu.read_buffer(&staging, 0..readback_size, Some(submission)))?;
+        let rgba = pack_rgba(&data, width, height, bytes_per_row, format)?;
 
         write_png(&self.path, width, height, &rgba)
     }
 }
 
-/// Rounds the tight row stride (4 bytes/texel) up to wgpu's required
+/// Rounds the tight row stride (4 bytes/texel) up to the RHI's required
 /// `copy_texture_to_buffer` row alignment.
 fn padded_bytes_per_row(width: u32) -> u32 {
     let unpadded = width * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let align = COPY_BYTES_PER_ROW_ALIGNMENT;
     unpadded.div_ceil(align) * align
 }
 
@@ -166,11 +158,11 @@ fn pack_rgba(
     width: u32,
     height: u32,
     bytes_per_row: u32,
-    format: wgpu::TextureFormat,
+    format: TextureFormat,
 ) -> Result<Vec<u8>, CaptureError> {
     let swizzle_bgra = match format {
-        wgpu::TextureFormat::Bgra8UnormSrgb | wgpu::TextureFormat::Bgra8Unorm => true,
-        wgpu::TextureFormat::Rgba8UnormSrgb | wgpu::TextureFormat::Rgba8Unorm => false,
+        TextureFormat::Bgra8UnormSrgb | TextureFormat::Bgra8Unorm => true,
+        TextureFormat::Rgba8UnormSrgb | TextureFormat::Rgba8Unorm => false,
         other => return Err(CaptureError::UnsupportedFormat(other)),
     };
 
@@ -243,7 +235,7 @@ mod tests {
             width,
             height,
             stride as u32,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            TextureFormat::Rgba8UnormSrgb,
         )
         .unwrap();
         assert_eq!(
@@ -259,26 +251,19 @@ mod tests {
         let stride = 4;
         // BGRA source pixel: B=10 G=20 R=30 A=40 -> RGBA 30,20,10,40.
         let data = vec![10u8, 20, 30, 40];
-        let out = pack_rgba(
-            &data,
-            width,
-            height,
-            stride,
-            wgpu::TextureFormat::Bgra8UnormSrgb,
-        )
-        .unwrap();
+        let out = pack_rgba(&data, width, height, stride, TextureFormat::Bgra8UnormSrgb).unwrap();
         assert_eq!(out, vec![30, 20, 10, 40]);
     }
 
     #[test]
     fn pack_rgba_rejects_unsupported_format() {
-        let err = pack_rgba(&[0; 16], 1, 1, 4, wgpu::TextureFormat::Rgba16Float);
+        let err = pack_rgba(&[0; 16], 1, 1, 4, TextureFormat::Rgba16Float);
         assert!(matches!(err, Err(CaptureError::UnsupportedFormat(_))));
     }
 
     #[test]
     fn pack_rgba_rejects_short_buffer() {
-        let err = pack_rgba(&[0; 3], 1, 1, 4, wgpu::TextureFormat::Rgba8Unorm);
+        let err = pack_rgba(&[0; 3], 1, 1, 4, TextureFormat::Rgba8Unorm);
         assert!(matches!(err, Err(CaptureError::ShortBuffer)));
     }
 }

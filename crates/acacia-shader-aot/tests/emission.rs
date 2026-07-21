@@ -8,7 +8,7 @@ use std::path::Path;
 use acacia_shader_aot::{
     emit_corpus, validate_engine_corpus, write_artifact_tree, BindingArraySize, BindingType,
     EmissionReport, EmitTarget, EntryPointStage, ReflectedBinding, TextureSampleType,
-    TextureViewDimension, VariantReflection,
+    TextureViewDimension, VariantReflection, ENGINE_SHADER_REGISTRIES,
 };
 
 fn find_reflection<'a>(
@@ -47,8 +47,13 @@ fn binding_at(reflection: &VariantReflection, group: u32, binding: u32) -> &Refl
 fn engine_corpus_emits_on_both_targets() {
     let corpus = validate_engine_corpus().unwrap_or_else(|e| panic!("{e}"));
     let report = emit_corpus(EmitTarget::ALL).unwrap_or_else(|e| panic!("{e}"));
+    let registered_variants = ENGINE_SHADER_REGISTRIES
+        .iter()
+        .flat_map(|(_, sets)| sets.iter())
+        .map(|set| set.define_sets.len())
+        .sum::<usize>();
 
-    assert_eq!(corpus.total_variants, 85, "engine corpus size");
+    assert_eq!(corpus.total_variants, registered_variants);
     assert_eq!(report.corpus_variants, corpus.total_variants);
     assert_eq!(
         report.count_for(EmitTarget::Msl),
@@ -122,7 +127,7 @@ fn engine_corpus_emits_on_both_targets() {
     );
     for artifact in &report.artifacts {
         assert!(
-            reflected.contains(&(artifact.set_name, artifact.content_key)),
+            reflected.contains(&(artifact.set_name.as_str(), artifact.content_key)),
             "{}: artifact {:016x} has no reflection record",
             artifact.set_name,
             artifact.content_key

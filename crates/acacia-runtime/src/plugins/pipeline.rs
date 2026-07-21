@@ -18,7 +18,9 @@ pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeCon
 fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     base::add_platform_plugins_before_render_core(app, config);
     app.add_plugin(acacia_render::RenderCorePlugin);
-    add_gpu_plugin(app);
+    if !add_gpu_plugin(app, config) {
+        return;
+    }
     render::add_2d_fullscreen_pipeline_resources(app);
     render::add_2d_render_pipeline(app);
     packages::apply_runtime_config(app, config);
@@ -27,18 +29,32 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
 
 fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     base::add_platform_plugins_before_gpu(app, config);
-    add_gpu_plugin(app);
+    if !add_gpu_plugin(app, config) {
+        return;
+    }
     render::add_platform_plugins_after_gpu(app, config);
     packages::apply_runtime_config(app, config);
 }
 
-fn add_gpu_plugin(app: &mut App) {
-    let _ = app;
+fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
+    let _ = &mut *app;
+    let _ = config;
 
     #[cfg(all(
         not(target_arch = "wasm32"),
         feature = "acacia-render",
         not(feature = "server")
     ))]
-    app.add_plugin(acacia_gpu::GpuPlugin);
+    {
+        if let Err(error) = crate::graphics::install(app, config) {
+            crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
+            return false;
+        }
+        if let Err(error) = acacia_gpu::GpuPlugin::try_build(app) {
+            crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
+            return false;
+        }
+    }
+
+    true
 }

@@ -41,7 +41,7 @@ acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
-acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu", "metal"], optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
@@ -90,7 +90,7 @@ tracing = { workspace = true }
 # env-filter: the editor is a dev tool, RUST_LOG filtering stays available
 # here even though the workspace pin leaves it off for game builds.
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
-wgpu = { workspace = true, optional = true }
+pollster.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.4"
@@ -154,9 +154,7 @@ editor-package-acacia-render = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render",
-    "dep:wgpu",
     "slint/renderer-skia",
-    "slint/unstable-wgpu-29",
     "acacia-editor?/editor-package-acacia-render",
     "acacia-editor-manifest/editor-package-acacia-render",
     "acacia-editor-runtime/editor-package-acacia-render",

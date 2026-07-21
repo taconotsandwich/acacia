@@ -186,8 +186,6 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
-override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
-
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (in.is_empty > 0.5) {
@@ -206,11 +204,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // happens automatically only on sRGB render targets; browser canvas targets
     // can be non-sRGB, so those pipelines encode explicitly here.
     let sampled = textureSample(atlas_texture, atlas_sampler, uv);
-    let encoded = select(
-        sampled.rgb,
-        linear_to_srgb(sampled.rgb),
-        TARGET_NEEDS_SRGB_ENCODE > 0.5,
-    );
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    let encoded = linear_to_srgb(sampled.rgb);
+#else
+    let encoded = sampled.rgb;
+#endif
     // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
     // the atlas is straight (non-premultiplied) alpha. Premultiply here so a
     // transparent texel contributes nothing -- otherwise a straight texel like

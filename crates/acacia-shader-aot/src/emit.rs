@@ -19,7 +19,7 @@
 //! Nothing in the engine consumes these files yet: this is the staging
 //! primitive a later pack step will build on.
 
-mod backends;
+pub(crate) mod backends;
 mod reflect;
 
 use std::collections::BTreeSet;
@@ -100,7 +100,7 @@ pub struct EmittedEntryPoint {
 #[derive(Debug, Clone)]
 pub struct EmittedArtifact {
     pub crate_name: &'static str,
-    pub set_name: &'static str,
+    pub set_name: String,
     pub defines: BTreeSet<String>,
     /// Same content key scheme as the runtime variant cache
     /// (see [`acacia_shader::content_key`]).
@@ -160,7 +160,7 @@ impl fmt::Display for EmissionReport {
 #[derive(Debug)]
 pub struct EmissionFailure {
     pub crate_name: &'static str,
-    pub set_name: &'static str,
+    pub set_name: String,
     pub defines: BTreeSet<String>,
     pub target: Option<EmitTarget>,
     pub message: String,
@@ -245,7 +245,7 @@ pub fn emit_registries(
                     Err(message) => {
                         failures.push(EmissionFailure {
                             crate_name,
-                            set_name: variant.set_name,
+                            set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             target: None,
                             message,
@@ -258,7 +258,7 @@ pub fn emit_registries(
                     Err(message) => {
                         failures.push(EmissionFailure {
                             crate_name,
-                            set_name: variant.set_name,
+                            set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             target: None,
                             message,
@@ -282,7 +282,7 @@ pub fn emit_registries(
                     Err(message) => {
                         failures.push(EmissionFailure {
                             crate_name,
-                            set_name: variant.set_name,
+                            set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             target: None,
                             message,
@@ -299,7 +299,7 @@ pub fn emit_registries(
                     match emitted {
                         Ok((bytes, entry_points)) => artifacts.push(EmittedArtifact {
                             crate_name,
-                            set_name: variant.set_name,
+                            set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             content_key: variant.content_key,
                             target,
@@ -308,7 +308,7 @@ pub fn emit_registries(
                         }),
                         Err(message) => failures.push(EmissionFailure {
                             crate_name,
-                            set_name: variant.set_name,
+                            set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             target: Some(target),
                             message,

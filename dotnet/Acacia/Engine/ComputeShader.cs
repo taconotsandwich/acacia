@@ -5,46 +5,32 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Loads and dispatches WGSL compute shader kernels on the GPU.
+/// A mutable dispatch instance created from a build-time baked compute shader asset.
 /// </summary>
-public sealed class ComputeShader : IDisposable
+[AssetCatalogType("ComputeShader")]
+public sealed class ComputeShader : Asset, IDisposable
 {
+    private readonly AssetServerAssetState? _asset;
     private ulong _handle;
     private bool _disposed;
-    private readonly bool _ownsHandle;
+    private readonly bool _ownsInstance;
 
-    /// <summary>
-    /// Load a compute shader from WGSL source string.
-    /// </summary>
-    public static ComputeShader Load(string source)
+    internal ComputeShader(AssetId id, ulong assetHandle)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source.Length == 0)
-            throw new ArgumentException("Compute shader source must not be empty.", nameof(source));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(source);
-        ulong handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                var status = NativeMethods.acacia_compute_shader_load(
-                    (nint)ptr, bytes.Length, (nint)(&handle));
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("failed to load ComputeShader", status));
-            }
-        }
-        return new ComputeShader(handle);
+        Id = id;
+        _asset = new AssetServerAssetState(assetHandle);
+        _ownsInstance = true;
     }
 
-    private ComputeShader(ulong handle, bool ownsHandle = true)
+    private ComputeShader(ulong handle)
     {
         if (handle == 0)
             throw new ArgumentException("ComputeShader handle must be non-zero.", nameof(handle));
         _handle = handle;
-        _ownsHandle = ownsHandle;
+        _ownsInstance = false;
     }
 
-    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -52,6 +38,7 @@ public sealed class ComputeShader : IDisposable
         get
         {
             ThrowIfDisposed();
+            EnsureInstance();
             return _handle;
         }
     }
@@ -73,13 +60,14 @@ public sealed class ComputeShader : IDisposable
     {
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
+        ulong handle = Handle;
         int foundIndex;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 var status = NativeMethods.acacia_compute_shader_find_kernel(
-                    _handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
+                    handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
                 if (status == StatusCode.InvalidArgument)
                 {
                     index = -1;
@@ -98,12 +86,13 @@ public sealed class ComputeShader : IDisposable
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        ulong handle = Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_float(_handle, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_compute_shader_set_float(handle, (nint)ptr, bytes.Length, value),
                     "failed to set compute shader float parameter");
             }
         }
@@ -114,12 +103,13 @@ public sealed class ComputeShader : IDisposable
     {
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
+        ulong handle = Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_int(_handle, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_compute_shader_set_int(handle, (nint)ptr, bytes.Length, value),
                     "failed to set compute shader int parameter");
             }
         }
@@ -131,13 +121,14 @@ public sealed class ComputeShader : IDisposable
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        ulong handle = Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_vector(
-                        _handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W),
+                        handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W),
                     "failed to set compute shader vector parameter");
             }
         }
@@ -149,13 +140,14 @@ public sealed class ComputeShader : IDisposable
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(buffer);
+        ulong handle = Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_buffer(
-                        _handle, (nint)ptr, bytes.Length, buffer.Handle),
+                        handle, (nint)ptr, bytes.Length, buffer.Handle),
                     "failed to bind compute shader buffer");
             }
         }
@@ -167,13 +159,14 @@ public sealed class ComputeShader : IDisposable
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(texture);
+        ulong handle = Handle;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_texture(
-                        _handle, (nint)ptr, bytes.Length, texture.Handle),
+                        handle, (nint)ptr, bytes.Length, texture.Handle),
                     "failed to bind compute shader texture");
             }
         }
@@ -197,9 +190,10 @@ public sealed class ComputeShader : IDisposable
             throw new ArgumentOutOfRangeException(nameof(threadGroupsY), threadGroupsY, "Thread group count must be positive.");
         if (threadGroupsZ <= 0)
             throw new ArgumentOutOfRangeException(nameof(threadGroupsZ), threadGroupsZ, "Thread group count must be positive.");
+        ulong handle = Handle;
         ThrowIfFailed(
             NativeMethods.acacia_compute_shader_dispatch(
-                _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
+                handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
             "failed to dispatch compute shader");
     }
 
@@ -208,7 +202,7 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            if (_ownsHandle && _handle != 0)
+            if (_ownsInstance && _handle != 0)
                 NativeMethods.acacia_compute_shader_destroy(_handle);
             _handle = 0;
             _disposed = true;
@@ -220,7 +214,7 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            if (_ownsHandle && _handle != 0)
+            if (_ownsInstance && _handle != 0)
                 NativeMethods.acacia_compute_shader_destroy(_handle);
             _disposed = true;
         }
@@ -230,6 +224,22 @@ public sealed class ComputeShader : IDisposable
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(ComputeShader));
+    }
+
+    private unsafe void EnsureInstance()
+    {
+        if (_handle != 0)
+            return;
+        if (_asset == null)
+            throw new InvalidOperationException("Compute shader has no baked asset handle.");
+
+        ulong handle;
+        ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_instantiate(_asset.Handle, (nint)(&handle)),
+            "failed to instantiate baked compute shader");
+        if (handle == 0)
+            throw new InvalidOperationException("Compute shader instantiation returned an empty handle.");
+        _handle = handle;
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

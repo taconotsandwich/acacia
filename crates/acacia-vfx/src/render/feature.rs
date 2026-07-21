@@ -112,12 +112,12 @@ impl RenderFeature for VfxBillboardFeature {
                 }
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
-                let pass = ctx.wgpu_pass();
+                let pass = ctx.pass();
                 pass.set_pipeline(&resources.pipeline);
                 pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
                 pass.set_index_buffer(
                     resources.quad_index_buffer.slice(..),
-                    wgpu::IndexFormat::Uint16,
+                    acacia_gpu::api::IndexFormat::Uint16,
                 );
                 // Default white texture for every emitter (texture resolution
                 // from `ParticleEffect::texture` is a documented follow-up; the

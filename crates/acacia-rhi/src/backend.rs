@@ -2,8 +2,8 @@ use std::{future::Future, ops::Range, pin::Pin, sync::Arc};
 
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, CompiledFrame,
-    ComputePipelineDescriptor, ComputePipelineHandle, GraphicsRequirements, ObjectHandle,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, ComputePipelineDescriptor,
+    ComputePipelineHandle, GraphicsRequirements, ObjectHandle, OrderedSubmission,
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult,
     SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SharedSurfaceTarget,
     SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
@@ -16,6 +16,7 @@ pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 pub struct DeviceDescriptor {
     pub label: Option<String>,
     pub requirements: GraphicsRequirements,
+    pub optional_features: crate::GraphicsFeatures,
 }
 
 #[derive(Debug, Clone)]
@@ -111,7 +112,7 @@ pub trait RhiDevice: Send + Sync {
     /// until every earlier submission that used it has completed.
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()>;
 
-    fn submit(&self, frame: CompiledFrame) -> RhiResult<SubmissionId>;
+    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId>;
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
 

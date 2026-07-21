@@ -1,19 +1,20 @@
 use acacia_ecs::Resource;
-use wgpu::util::DeviceExt;
 
+use crate::api::{Buffer, BufferDescriptor as DeviceBufferDescriptor, BufferInitDescriptor};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::handle::BufferHandle;
 use crate::slot_map::SlotMap;
+use crate::BufferUsages;
 
 pub struct BufferDescriptor<'a> {
     pub label: &'a str,
     pub size: u64,
-    pub usage: wgpu::BufferUsages,
+    pub usage: BufferUsages,
 }
 
 pub struct BufferStore {
-    slots: SlotMap<wgpu::Buffer>,
+    slots: SlotMap<Buffer>,
 }
 
 impl Resource for BufferStore {}
@@ -25,13 +26,15 @@ impl BufferStore {
         }
     }
 
-    pub fn create(&mut self, gpu: &GpuDevice, desc: &BufferDescriptor) -> BufferHandle {
-        let buffer = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some(desc.label),
-            size: desc.size,
-            usage: desc.usage,
-            mapped_at_creation: false,
-        });
+    pub fn create(&mut self, gpu: &GpuDevice, desc: &BufferDescriptor<'_>) -> BufferHandle {
+        let buffer = gpu
+            .create_buffer(&DeviceBufferDescriptor {
+                label: Some(desc.label),
+                size: desc.size,
+                usage: desc.usage,
+                mapped_at_creation: false,
+            })
+            .expect("validated Acacia buffer descriptor");
         self.slots.insert(buffer)
     }
 
@@ -40,15 +43,15 @@ impl BufferStore {
         gpu: &GpuDevice,
         label: &str,
         data: &[u8],
-        usage: wgpu::BufferUsages,
+        usage: BufferUsages,
     ) -> BufferHandle {
         let buffer = gpu
-            .device()
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .create_buffer_init(&BufferInitDescriptor {
                 label: Some(label),
                 contents: data,
                 usage,
-            });
+            })
+            .expect("validated Acacia initialized buffer descriptor");
         self.slots.insert(buffer)
     }
 
@@ -60,32 +63,21 @@ impl BufferStore {
         data: &[u8],
     ) -> Result<(), GpuError> {
         let buffer = self.slots.get(handle)?;
-        gpu.queue().write_buffer(buffer, offset, data);
+        gpu.write_buffer(buffer, offset, data)?;
         Ok(())
     }
 
-    pub fn get(&self, handle: BufferHandle) -> Result<&wgpu::Buffer, GpuError> {
+    pub fn get(&self, handle: BufferHandle) -> Result<&Buffer, GpuError> {
         self.slots.get(handle)
     }
 
     pub fn destroy(&mut self, handle: BufferHandle) -> Result<(), GpuError> {
-        let buffer = self.slots.remove(handle)?;
-        buffer.destroy();
+        self.slots.remove(handle)?.destroy();
         Ok(())
     }
 
-    /// Drop the slot-map entry for `handle` without calling
-    /// `wgpu::Buffer::destroy()` on the underlying buffer. The wgpu buffer
-    /// stays alive as long as any bind groups or command buffers reference
-    /// it via wgpu's internal reference counting, and is freed automatically
-    /// once those references are released.
-    ///
-    /// Used by the render graph allocator to release per-pass buffers
-    /// mid-frame: those buffers must remain valid until the frame's command
-    /// encoder is submitted, even though we no longer want to hand them out
-    /// via a `BufferHandle` lookup.
     pub fn release_handle(&mut self, handle: BufferHandle) -> Result<(), GpuError> {
-        let _ = self.slots.remove(handle)?;
+        self.slots.remove(handle)?;
         Ok(())
     }
 }
@@ -110,7 +102,7 @@ mod tests {
             &BufferDescriptor {
                 label: "test",
                 size: 256,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             },
         );
         assert!(store.get(handle).is_ok());
@@ -125,7 +117,7 @@ mod tests {
             gpu,
             "init",
             &data,
-            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            BufferUsages::VERTEX | BufferUsages::COPY_DST,
         );
         assert!(store.write(gpu, handle, 0, &[5, 6, 7, 8]).is_ok());
     }
@@ -139,7 +131,7 @@ mod tests {
             &BufferDescriptor {
                 label: "temp",
                 size: 64,
-                usage: wgpu::BufferUsages::STORAGE,
+                usage: BufferUsages::STORAGE,
             },
         );
         store.destroy(handle).unwrap();

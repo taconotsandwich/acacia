@@ -7,9 +7,9 @@
 //! (camera-facing quad from a world-space center + size + rotation) happens in
 //! the shader; the CPU side only emits one instance per live particle.
 
+use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
-use wgpu::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 
 use crate::buffer::{ParticleBuffer, ParticleVec};
 

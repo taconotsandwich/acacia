@@ -8,7 +8,6 @@ use acacia_loader::handle::HandleState;
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{BinaryCatalog, DevelopmentCatalog, DevelopmentProvider, LocalProvider};
 use acacia_mesh::{encode_mesh, BoundingBox, Mesh, MeshLoader, VertexFormat};
-use acacia_shader::{Shader, ShaderLoader};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -48,18 +47,6 @@ fn minimal_2x2_png() -> Vec<u8> {
         .expect("encode failed");
     buf
 }
-
-const SAMPLE_WGSL: &str = r#"// Basic shader
-@vertex
-fn vs_main(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32> {
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
-}
-
-@fragment
-fn fs_main() -> @location(0) vec4<f32> {
-    return vec4<f32>(1.0, 0.0, 0.0, 1.0);
-}
-"#;
 
 fn temp_dir_unique(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -107,20 +94,16 @@ fn full_round_trip_pack_catalog_load() {
 
     let png_bytes = minimal_2x2_png();
 
-    let shader_bytes = SAMPLE_WGSL.as_bytes().to_vec();
-
     // 2. Assign AssetIds
     let mesh_id = AssetId::new();
     let image_id = AssetId::new();
-    let shader_id = AssetId::new();
 
-    // 3. Pack all three into the runtime's compact V1 content group.
+    // 3. Pack both assets into the runtime's compact V1 content group.
     let encoded_group = encode_asset_group_v1(
         AssetGroupCompressionV1::None,
         &[
             (mesh_id, mesh_bytes.as_slice()),
             (image_id, png_bytes.as_slice()),
-            (shader_id, shader_bytes.as_slice()),
         ],
     )
     .expect("failed to encode group file");
@@ -129,7 +112,7 @@ fn full_round_trip_pack_catalog_load() {
     // 4. Parse the group file to get its catalog-relative record offsets.
     let group_file = AssetGroupV1::from_bytes(&group_data).expect("failed to parse group file");
     let records = group_file.records();
-    assert_eq!(records.len(), 3);
+    assert_eq!(records.len(), 2);
 
     assert_eq!(
         group_file.encoded_asset(mesh_id),
@@ -139,18 +122,11 @@ fn full_round_trip_pack_catalog_load() {
         group_file.encoded_asset(image_id),
         Some(png_bytes.as_slice())
     );
-    assert_eq!(
-        group_file.encoded_asset(shader_id),
-        Some(shader_bytes.as_slice())
-    );
-
     // 5. Build catalog entries from the canonical V1 record metadata.
     let group_id = GroupId(1);
 
     let mesh_record = records.iter().find(|r| r.asset_id == mesh_id).unwrap();
     let image_record = records.iter().find(|r| r.asset_id == image_id).unwrap();
-    let shader_record = records.iter().find(|r| r.asset_id == shader_id).unwrap();
-
     let entries = vec![
         CatalogEntry {
             asset_id: mesh_id,
@@ -174,17 +150,6 @@ fn full_round_trip_pack_catalog_load() {
             keys: vec!["project://assets/textures/test.png".to_string()],
             labels: vec!["level_1".to_string()],
         },
-        CatalogEntry {
-            asset_id: shader_id,
-            type_name: "Shader".to_string(),
-            content_group: group_id,
-            offset: shader_record.offset,
-            compressed_size: shader_record.compressed_size,
-            uncompressed_size: shader_bytes.len() as u32,
-            dependencies: vec![],
-            keys: vec!["project://assets/shaders/basic.wgsl".to_string()],
-            labels: vec!["level_1".to_string()],
-        },
     ];
 
     let groups = vec![GroupDescriptor {
@@ -203,11 +168,10 @@ fn full_round_trip_pack_catalog_load() {
     let group_path = tmp.join("group_0.bin");
     std::fs::write(&group_path, &group_data).expect("failed to write group file");
 
-    // 7. Create an AssetServer with all three loaders
+    // 7. Create an AssetServer with both loaders
     let mut server = AssetServer::new();
     server.register_loader(MeshLoader);
     server.register_loader(ImageLoader);
-    server.register_loader(ShaderLoader);
 
     // 8. Create a LocalProvider pointing at the tempdir
     let provider = LocalProvider::new(&tmp);
@@ -219,12 +183,10 @@ fn full_round_trip_pack_catalog_load() {
     // 11. Load each asset by ID
     let mesh_handle = server.load::<Mesh>(mesh_id);
     let image_handle = server.load::<Image>(image_id);
-    let shader_handle = server.load::<Shader>(shader_id);
 
     // 12. Wait for async completion
     wait_for_handle_loaded(&mesh_handle);
     wait_for_handle_loaded(&image_handle);
-    wait_for_handle_loaded(&shader_handle);
 
     // 13. Verify the Mesh
     let loaded_mesh = mesh_handle.get().expect("mesh should be loaded");
@@ -241,14 +203,9 @@ fn full_round_trip_pack_catalog_load() {
     assert_eq!(loaded_image.height, 2);
     assert_eq!(loaded_image.data.len(), 16); // 2x2 RGBA8
 
-    // 15. Verify the Shader
-    let loaded_shader = shader_handle.get().expect("shader should be loaded");
-    assert_eq!(loaded_shader.entry_points, vec!["vs_main", "fs_main"]);
-    assert_eq!(loaded_shader.name, "Basic shader");
-
     // Verify events were emitted
     let events = server.drain_events();
-    assert_eq!(events.len(), 3);
+    assert_eq!(events.len(), 2);
     let loaded_ids: Vec<AssetId> = events
         .iter()
         .filter_map(|e| match e {
@@ -258,7 +215,6 @@ fn full_round_trip_pack_catalog_load() {
         .collect();
     assert!(loaded_ids.contains(&mesh_id));
     assert!(loaded_ids.contains(&image_id));
-    assert!(loaded_ids.contains(&shader_id));
 
     // Also test loading by key
     let mesh_by_key = server
@@ -288,14 +244,9 @@ fn development_catalog_provider_flow() {
     let png_bytes = minimal_2x2_png();
     std::fs::write(cache_dir.join("test.png"), &png_bytes).expect("failed to write image cache");
 
-    let shader_bytes = SAMPLE_WGSL.as_bytes();
-    std::fs::write(cache_dir.join("basic.wgsl"), shader_bytes)
-        .expect("failed to write shader cache");
-
     // 2. Create an DevelopmentCatalog, register each asset
     let mesh_id = AssetId::new();
     let image_id = AssetId::new();
-    let shader_id = AssetId::new();
 
     let mut development_catalog = DevelopmentCatalog::new();
     development_catalog.register(
@@ -305,12 +256,6 @@ fn development_catalog_provider_flow() {
         Some("meshes/triangle.mesh"),
     );
     development_catalog.register(image_id, "Image", "test.png", Some("textures/test.png"));
-    development_catalog.register(
-        shader_id,
-        "Shader",
-        "basic.wgsl",
-        Some("shaders/basic.wgsl"),
-    );
 
     // 3. Create an DevelopmentProvider pointing at the cache dir
     let development_provider = DevelopmentProvider::new(&cache_dir);
@@ -319,7 +264,6 @@ fn development_catalog_provider_flow() {
     let mut server = AssetServer::new();
     server.register_loader(MeshLoader);
     server.register_loader(ImageLoader);
-    server.register_loader(ShaderLoader);
     server.add_catalog(development_catalog);
     server.add_provider(development_provider);
 
@@ -330,13 +274,8 @@ fn development_catalog_provider_flow() {
     let image_handle = server
         .load_key::<Image>("textures/test.png")
         .expect("image key should resolve");
-    let shader_handle = server
-        .load_key::<Shader>("shaders/basic.wgsl")
-        .expect("shader key should resolve");
-
     wait_for_handle_loaded(&mesh_handle);
     wait_for_handle_loaded(&image_handle);
-    wait_for_handle_loaded(&shader_handle);
 
     // Verify mesh
     let loaded_mesh = mesh_handle.get().expect("mesh should be loaded");
@@ -347,10 +286,6 @@ fn development_catalog_provider_flow() {
     let loaded_image = image_handle.get().expect("image should be loaded");
     assert_eq!(loaded_image.width, 2);
     assert_eq!(loaded_image.height, 2);
-
-    // Verify shader
-    let loaded_shader = shader_handle.get().expect("shader should be loaded");
-    assert_eq!(loaded_shader.entry_points, vec!["vs_main", "fs_main"]);
 
     // Cleanup
     let _ = std::fs::remove_dir_all(&cache_dir);
@@ -393,13 +328,13 @@ fn toml_and_binary_catalog_agree() {
         },
         CatalogEntry {
             asset_id: id3,
-            type_name: "Shader".to_string(),
+            type_name: "Material".to_string(),
             content_group: GroupId(2),
             offset: 0,
             compressed_size: 256,
             uncompressed_size: 256,
             dependencies: vec![],
-            keys: vec!["project://assets/shaders/basic.wgsl".to_string()],
+            keys: vec!["project://assets/materials/basic.material".to_string()],
             labels: vec!["shared".to_string()],
         },
     ];
@@ -493,7 +428,7 @@ fn toml_and_binary_catalog_agree() {
     for key in &[
         "project://assets/meshes/hero.mesh",
         "project://assets/textures/hero.png",
-        "project://assets/shaders/basic.wgsl",
+        "project://assets/materials/basic.material",
     ] {
         let b = binary.resolve_key(key).expect("binary: key not found");
         let t = toml_catalog.resolve_key(key).expect("toml: key not found");
@@ -562,12 +497,11 @@ fn app_integration_with_all_plugins() {
     // 2. Add AssetLoaderPlugin
     app.add_plugin(AssetLoaderPlugin);
 
-    // 3. Register MeshLoader, ImageLoader, ShaderLoader on the AssetServer resource
+    // 3. Register the runtime asset loaders on the AssetServer resource
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
         server.register_loader(ImageLoader);
-        server.register_loader(ShaderLoader);
     }
 
     // 4. Load a mesh from bytes via load_from_bytes
@@ -595,7 +529,7 @@ fn app_integration_with_all_plugins() {
     assert_eq!(events.len(), 1);
     assert!(matches!(&events[0], AssetEvent::Loaded { id, .. } if *id == mesh_id));
 
-    // Also test image and shader through the App pipeline
+    // Also test image loading through the App pipeline
     let png_bytes = minimal_2x2_png();
     let image_id = AssetId::new();
     let image_handle = {
@@ -605,23 +539,12 @@ fn app_integration_with_all_plugins() {
     assert_eq!(image_handle.state(), HandleState::Loaded);
     assert_eq!(image_handle.get().unwrap().width, 2);
 
-    let shader_id = AssetId::new();
-    let shader_handle = {
-        let server = app.world.resource::<AssetServer>();
-        server.load_from_bytes::<Shader>(shader_id, SAMPLE_WGSL.as_bytes())
-    };
-    assert_eq!(shader_handle.state(), HandleState::Loaded);
-    assert_eq!(
-        shader_handle.get().unwrap().entry_points,
-        vec!["vs_main", "fs_main"]
-    );
-
-    // Two more updates to flush the image and shader events
+    // Two more updates to flush the image event
     app.update();
     app.update();
 
     let events = app.world.read_events::<AssetEvent>().unwrap();
-    assert_eq!(events.len(), 2);
+    assert_eq!(events.len(), 1);
     let loaded_ids: Vec<AssetId> = events
         .iter()
         .filter_map(|e| match e {
@@ -630,5 +553,4 @@ fn app_integration_with_all_plugins() {
         })
         .collect();
     assert!(loaded_ids.contains(&image_id));
-    assert!(loaded_ids.contains(&shader_id));
 }

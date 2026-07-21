@@ -19,6 +19,8 @@
 use std::sync::Mutex;
 
 use acacia_core::Resource;
+use acacia_gpu::api::{Texture, TextureDescriptor};
+use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Mat4, Vec2, Vec3};
 
 /// Half-resolution down-scale applied to AO targets (must match the
@@ -36,9 +38,9 @@ pub(crate) const DISOCCLUSION_TOLERANCE: f32 = 0.1;
 /// Mutable interior of [`SsaoTemporalState`].
 struct SsaoTemporalInner {
     /// Previous frame's resolved AO, half-resolution `R32Float`.
-    ao_history: Option<wgpu::Texture>,
+    ao_history: Option<Texture>,
     /// Previous frame's linear depth, full-resolution `R32Float`.
-    prev_depth: Option<wgpu::Texture>,
+    prev_depth: Option<Texture>,
     /// Previous frame's `view * projection` matrix.
     prev_view_proj: Mat4,
     /// Whether `ao_history`/`prev_depth`/`prev_view_proj` hold a valid prior
@@ -120,10 +122,10 @@ impl SsaoTemporalState {
     /// execution context exposes the GPU device.
     pub(crate) fn ensure_size(
         &self,
-        device: &wgpu::Device,
+        gpu: &GpuDevice,
         full_width: u32,
         full_height: u32,
-    ) -> (wgpu::Texture, wgpu::Texture) {
+    ) -> Result<(Texture, Texture), GpuError> {
         let mut inner = self.inner.lock().expect("ssao temporal state poisoned");
 
         let size_changed = inner.width != full_width || inner.height != full_height;
@@ -131,28 +133,26 @@ impl SsaoTemporalState {
             let half_width = ((full_width as f32 * AO_SCALE) as u32).max(1);
             let half_height = ((full_height as f32 * AO_SCALE) as u32).max(1);
 
-            inner.ao_history = Some(create_r32(
-                device,
-                "ssao_ao_history",
-                half_width,
-                half_height,
-            ));
-            inner.prev_depth = Some(create_r32(
-                device,
-                "ssao_prev_depth",
-                full_width,
-                full_height,
-            ));
+            inner.ao_history = Some(create_r32(gpu, "ssao_ao_history", half_width, half_height)?);
+            inner.prev_depth = Some(create_r32(gpu, "ssao_prev_depth", full_width, full_height)?);
             inner.width = full_width;
             inner.height = full_height;
             // Freshly (re)allocated textures contain no valid prior frame.
             inner.has_history = false;
         }
 
-        (
-            inner.ao_history.as_ref().unwrap().clone(),
-            inner.prev_depth.as_ref().unwrap().clone(),
-        )
+        Ok((
+            inner
+                .ao_history
+                .as_ref()
+                .expect("history allocated")
+                .clone(),
+            inner
+                .prev_depth
+                .as_ref()
+                .expect("history allocated")
+                .clone(),
+        ))
     }
 
     /// Record that a full frame of history has been populated: store the
@@ -179,9 +179,9 @@ impl SsaoTemporalState {
     /// The history copy is a verbatim R32 copy of the resolved AO (it is taken
     /// *before* the bilateral blur), so this is the unblurred resolved AO — the
     /// signal multi-frame tests inspect to verify accumulation, blending, and
-    /// disocclusion rejection. The returned [`wgpu::Texture`] is created with
+    /// disocclusion rejection. The returned [`Texture`] is created with
     /// `COPY_SRC`, so callers can copy it to a staging buffer for readback.
-    pub fn history_texture(&self) -> Option<wgpu::Texture> {
+    pub fn history_texture(&self) -> Option<Texture> {
         self.inner
             .lock()
             .expect("ssao temporal state poisoned")
@@ -190,24 +190,24 @@ impl SsaoTemporalState {
     }
 }
 
-fn create_r32(device: &wgpu::Device, label: &str, width: u32, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
+fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
+    gpu.create_texture(&TextureDescriptor {
         label: Some(label),
-        size: wgpu::Extent3d {
+        size: Extent3d {
             width: width.max(1),
             height: height.max(1),
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::R32Float,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::R32Float,
         // Sampled by the temporal-resolve pass and written by the
         // history-population copy dispatch; COPY_DST lets tests seed it.
-        usage: wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::STORAGE_BINDING
-            | wgpu::TextureUsages::COPY_DST
-            | wgpu::TextureUsages::COPY_SRC,
+        usage: TextureUsages::TEXTURE_BINDING
+            | TextureUsages::STORAGE_BINDING
+            | TextureUsages::COPY_DST
+            | TextureUsages::COPY_SRC,
         view_formats: &[],
     })
 }

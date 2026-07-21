@@ -5,20 +5,22 @@ edition = "2021"
 
 [features]
 default = []
-graph-authoring = ["dep:acacia-graph"]
+authoring = ["dep:naga", "dep:xxhash-rust"]
+graph-authoring = ["authoring", "dep:acacia-graph"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-graph = { path = "../acacia-graph", optional = true }
-naga = { version = "=29.0.4", features = ["wgsl-in"] }
-xxhash-rust.workspace = true
-serde.workspace = true
+naga = { version = "=29.0.4", features = ["wgsl-in"], optional = true }
+xxhash-rust = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 insta.workspace = true
 serde_json.workspace = true

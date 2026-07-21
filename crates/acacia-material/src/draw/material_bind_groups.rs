@@ -556,7 +556,12 @@ fn upload_image_texture(
     }
 
     let texture_format = image_wgpu_format(image.format);
-    if !gpu.features().contains(texture_format.required_features()) {
+    let required_usages =
+        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    if !gpu
+        .texture_format_capabilities(texture_format)
+        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
+    {
         return None;
     }
 
@@ -565,16 +570,16 @@ fn upload_image_texture(
         gpu,
         &acacia_gpu::TextureDescriptor {
             label: &label,
-            size: wgpu::Extent3d {
+            size: acacia_gpu::api::Extent3d {
                 width: image.width,
                 height: image.height,
                 depth_or_array_layers: 1,
             },
             format: texture_format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: required_usages,
             mip_level_count: image.mip_count(),
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: acacia_gpu::api::TextureDimension::D2,
         },
     );
 
@@ -591,12 +596,12 @@ fn upload_image_texture(
                 handle,
                 level,
                 mip.data,
-                wgpu::TexelCopyBufferLayout {
+                acacia_gpu::api::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
                 },
-                wgpu::Extent3d {
+                acacia_gpu::api::Extent3d {
                     width: copy_width,
                     height: copy_height,
                     depth_or_array_layers: 1,
@@ -612,15 +617,15 @@ fn upload_image_texture(
     Some(handle)
 }
 
-pub(crate) fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+pub(crate) fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
     match format {
-        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
-            block: wgpu::AstcBlock::B4x4,
-            channel: wgpu::AstcChannel::UnormSrgb,
+        ImageFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => acacia_gpu::api::TextureFormat::Astc {
+            block: acacia_gpu::api::AstcBlock::B4x4,
+            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
         },
-        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+        ImageFormat::Etc2 => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
     }
 }
 

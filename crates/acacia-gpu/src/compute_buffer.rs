@@ -1,7 +1,5 @@
 use acacia_ecs::Resource;
 
-use std::sync::mpsc;
-
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
 use crate::handle::Handle;
@@ -152,40 +150,9 @@ impl ComputeBufferRegistry {
         };
         let source = buffers.get(gpu_buffer).map_err(|err| err.to_string())?;
         let size = entry.data.len() as u64;
-        let copy_size = align_copy_size(size);
-        let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("compute_buffer_readback"),
-            size: copy_size,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let mut encoder = gpu
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("compute_buffer_readback"),
-            });
-        encoder.copy_buffer_to_buffer(source, 0, &staging, 0, copy_size);
-        gpu.submit(encoder.finish());
-
-        let slice = staging.slice(..);
-        let (sender, receiver) = mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            let _ = sender.send(result);
-        });
-        gpu.device()
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("device poll");
-        receiver
-            .recv()
-            .map_err(|err| err.to_string())?
-            .map_err(|err| err.to_string())?;
-
-        {
-            let mapped = slice.get_mapped_range();
-            entry.data.copy_from_slice(&mapped[..size as usize]);
-        }
-        staging.unmap();
+        let data = pollster::block_on(gpu.read_buffer(source, 0..size, None))
+            .map_err(|error| error.to_string())?;
+        entry.data.copy_from_slice(&data);
         entry.dirty = false;
         Ok(true)
     }
@@ -230,11 +197,12 @@ impl Default for ComputeBufferRegistry {
     }
 }
 
-fn compute_buffer_usage(buffer_type: ComputeBufferType) -> wgpu::BufferUsages {
-    let mut usage =
-        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC;
+fn compute_buffer_usage(buffer_type: ComputeBufferType) -> crate::BufferUsages {
+    let mut usage = crate::BufferUsages::STORAGE
+        | crate::BufferUsages::COPY_DST
+        | crate::BufferUsages::COPY_SRC;
     if buffer_type == ComputeBufferType::IndirectArguments {
-        usage |= wgpu::BufferUsages::INDIRECT;
+        usage |= crate::BufferUsages::INDIRECT;
     }
     usage
 }

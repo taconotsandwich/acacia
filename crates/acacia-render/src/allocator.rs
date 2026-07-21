@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, GpuDevice, TextureDescriptor,
-    TextureHandle, TexturePool, TextureStore,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice,
+    MemoryIntent, TextureDescriptor, TextureDimension, TextureHandle, TexturePool, TextureStore,
+    TextureUsages,
 };
 
 use crate::compile::CompiledGraph;
@@ -55,7 +56,7 @@ impl ResourceAllocations {
                         gpu,
                         &TextureDescriptor {
                             label: &resource.name,
-                            size: wgpu::Extent3d {
+                            size: Extent3d {
                                 width,
                                 height,
                                 depth_or_array_layers: *array_layers,
@@ -64,39 +65,37 @@ impl ResourceAllocations {
                             usage,
                             mip_level_count: 1,
                             sample_count: 1,
-                            dimension: wgpu::TextureDimension::D2,
+                            dimension: TextureDimension::D2,
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
                         // A multisampled color attachment is resolved into its
                         // single-sample `sampled` companion and its own samples
-                        // are never sampled or read back, so it can be allocated
-                        // as a TRANSIENT (memoryless on Apple/mobile) target that
-                        // is discarded after the resolve. Multisampled depth has
-                        // no resolve target and is stored, so it must NOT be
-                        // transient. `execute.rs` pairs this with
-                        // `StoreOp::Discard`, which wgpu requires for TRANSIENT
-                        // color attachments.
-                        let mut msaa_usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-                        if is_resolved_color_attachment(graph, res_id) {
-                            msaa_usage |= wgpu::TextureUsages::TRANSIENT;
-                        }
-                        Some(pool.acquire(
+                        // are never sampled or read back. The renderer expresses
+                        // that lifetime as a memory intent; each RHI backend maps
+                        // it to its native memoryless/transient mechanism.
+                        let memory = if is_resolved_color_attachment(graph, res_id) {
+                            MemoryIntent::TransientAttachment
+                        } else {
+                            MemoryIntent::GpuOnly
+                        };
+                        Some(pool.acquire_with_memory(
                             textures,
                             gpu,
                             &TextureDescriptor {
                                 label: &format!("{}_msaa", resource.name),
-                                size: wgpu::Extent3d {
+                                size: Extent3d {
                                     width,
                                     height,
                                     depth_or_array_layers: *array_layers,
                                 },
                                 format: *format,
-                                usage: msaa_usage,
+                                usage: TextureUsages::RENDER_ATTACHMENT,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
-                                dimension: wgpu::TextureDimension::D2,
+                                dimension: TextureDimension::D2,
                             },
+                            memory,
                         ))
                     } else {
                         None
@@ -113,7 +112,7 @@ impl ResourceAllocations {
                         &BufferDescriptor {
                             label: &resource.name,
                             size: *size,
-                            usage: *usage | wgpu::BufferUsages::COPY_SRC,
+                            usage: *usage | BufferUsages::COPY_SRC,
                         },
                     );
                     PhysicalResource::Buffer(handle)
@@ -176,42 +175,7 @@ impl ResourceAllocations {
         }
     }
 
-    /// Release a single resource back to the pool or release its handle.
-    /// Imported textures are not owned by the graph and are not released.
-    ///
-    /// Buffers are returned to the render graph buffer pool. Graph lifetimes
-    /// guarantee a transient buffer is not released until its last pass use, so
-    /// a later acquire may reuse the same physical buffer without overlapping
-    /// uses in the command stream.
-    pub fn release(
-        &mut self,
-        res_id: VirtualResourceId,
-        pool: &mut TexturePool,
-        buffer_pool: &mut BufferPool,
-    ) {
-        if let Some(physical) = self.map.remove(&res_id) {
-            match physical {
-                PhysicalResource::Texture {
-                    sampled,
-                    attachment,
-                } => {
-                    pool.release(sampled);
-                    if let Some(attachment) = attachment {
-                        pool.release(attachment);
-                    }
-                }
-                PhysicalResource::Buffer(handle) => {
-                    buffer_pool.release(handle);
-                }
-                PhysicalResource::Imported(_) => {
-                    // Imported textures are not owned by the graph
-                }
-            }
-        }
-    }
-
-    /// Release all remaining pool-allocated resources back to the pool.
-    /// This handles imported resources and any resources not yet released.
+    /// Release graph-owned resources back to their pools after submission.
     pub fn release_all(self, pool: &mut TexturePool, buffer_pool: &mut BufferPool) {
         for (_, physical) in self.map {
             match physical {
@@ -272,10 +236,10 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
 /// Whether a virtual resource's multisampled attachment is a *color* attachment
 /// that gets resolved into its single-sample companion.
 ///
-/// Only such attachments are eligible for `TextureUsages::TRANSIENT`: their
-/// multisample contents are consumed entirely by the resolve and then discarded,
-/// so they are never sampled or read back. Multisampled *depth* attachments have
-/// no resolve target and are stored (`StoreOp::Store`), so they are excluded.
+/// Only such attachments are eligible for `MemoryIntent::TransientAttachment`:
+/// their multisample contents are consumed entirely by the resolve and then
+/// discarded, so they are never sampled or read back. Multisampled depth
+/// attachments have no resolve target and are stored, so they are excluded.
 fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
     if !needs_msaa_attachment(graph, res_id) {
         return false;
@@ -294,9 +258,9 @@ fn accumulate_texture_usage(
     graph: &RenderGraph,
     compiled: &CompiledGraph,
     res_id: VirtualResourceId,
-) -> wgpu::TextureUsages {
+) -> TextureUsages {
     let resource = &graph.resources[res_id.0 as usize];
-    let mut usage = wgpu::TextureUsages::empty();
+    let mut usage = TextureUsages::empty();
 
     // Union writer usage across all live passes that write this resource.
     // Render writers need attachment usage, compute writers need storage usage.
@@ -307,23 +271,23 @@ fn accumulate_texture_usage(
 
         let pass = &graph.passes[writer.0 as usize];
         match pass.kind {
-            PassKind::Render => usage |= wgpu::TextureUsages::RENDER_ATTACHMENT,
-            PassKind::Compute => usage |= wgpu::TextureUsages::STORAGE_BINDING,
+            PassKind::Render => usage |= TextureUsages::RENDER_ATTACHMENT,
+            PassKind::Compute => usage |= TextureUsages::STORAGE_BINDING,
         }
     }
 
     // If any live pass reads it
     for reader in &resource.readers {
         if compiled.live_passes.contains(reader) {
-            usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+            usage |= TextureUsages::TEXTURE_BINDING;
         }
     }
 
     // Always allow copy and sampling -- textures allocated through the render
     // graph may be written in one pass and sampled in a later pass, and the
     // texture pool may reuse textures across frames.
-    usage |= wgpu::TextureUsages::COPY_SRC;
-    usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+    usage |= TextureUsages::COPY_SRC;
+    usage |= TextureUsages::TEXTURE_BINDING;
 
     usage
 }

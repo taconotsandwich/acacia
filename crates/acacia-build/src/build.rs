@@ -102,7 +102,8 @@ use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
     acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+    runtime_cargo_target_args, runtime_graphics_cargo_features, runtime_uses_host_target,
+    snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
@@ -111,6 +112,8 @@ use runtime_stage::step_link;
 use scripting_package::validate_scripting_package_for_build;
 #[cfg(test)]
 use scripting_package::{validate_scripting_package, ScriptingValidation};
+use shader_validation::step_build_shader_library;
+#[cfg(test)]
 use shader_validation::step_validate_engine_shaders;
 use size_report::step_size_report;
 pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
@@ -187,11 +190,6 @@ pub fn cmd_build_with_size_report(
     // no sources gets a one-time strippable hint. The other two combos are inert.
     validate_scripting_package_for_build(&ctx)?;
 
-    // Engine shader corpus gate, once per build: every registry variant must
-    // compose and naga-validate. Runs before any expensive step — a failure
-    // here is a broken engine, not a broken project.
-    step_validate_engine_shaders()?;
-
     step_resolve_packages(&mut ctx)?;
     reset_build_data_dir(&ctx)?;
     step_import(&ctx)?;
@@ -199,12 +197,13 @@ pub fn cmd_build_with_size_report(
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
     step_pack_nodes(&ctx)?;
-    step_pack_content_groups(&ctx)?;
+    let shaders = step_build_shader_library(&ctx)?;
+    step_pack_content_groups(&ctx, &shaders.project_assets)?;
     step_generate_catalog(&ctx)?;
     step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
-    let runtime_dir = step_compile_runtime(&ctx)?;
+    let runtime_dir = step_compile_runtime(&ctx, shaders.library_path.as_deref())?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
     let bundle_dir = step_bundle(&ctx, &linked_dir)?;
 

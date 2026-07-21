@@ -62,14 +62,14 @@ fn ssr_builds_three_passes() {
 
     // Provide the inputs that SSR reads
     graph.add_pass("deferred_lighting", |b| {
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
     graph.add_compute_pass("depth_copy", |b| {
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
     });
 
     let before = graph.pass_count();
@@ -85,15 +85,15 @@ fn ssr_appears_in_compiled_graph() {
 
     // GBuffer writes normal + metallic_roughness
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", wgpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", wgpu::TextureFormat::Rg8Unorm);
-        b.write_color("emissive", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
+        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     // Depth copy
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", wgpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
 
     // Deferred lighting writes HDR
@@ -101,7 +101,7 @@ fn ssr_appears_in_compiled_graph() {
         b.read("normal");
         b.read("metallic_roughness");
         b.read("depth_linear");
-        b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
     // SSR
@@ -110,7 +110,7 @@ fn ssr_appears_in_compiled_graph() {
     // Terminal consumer reads hdr (after ssr_composite has written to it)
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
-        b.write_color("ldr", wgpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
 
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);

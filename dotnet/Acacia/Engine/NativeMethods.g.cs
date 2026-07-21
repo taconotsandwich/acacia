@@ -1523,54 +1523,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
-    /// <summary>Copy loaded ShaderAsset name.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_name")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_shader_asset_name_native(ulong handle, IntPtr out_ptr, int out_len);
-
-    internal static int acacia_shader_asset_name(ulong handle, IntPtr out_ptr, int out_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_shader_asset_name_native(handle, out_ptr, out_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_shader_asset_name_native(handle, out_ptr, out_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_shader_asset_name", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
-    /// <summary>Entry point count of a loaded ShaderAsset.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_entry_point_count")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_shader_asset_entry_point_count_native(ulong handle);
-
-    internal static int acacia_shader_asset_entry_point_count(ulong handle)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_shader_asset_entry_point_count_native(handle);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_shader_asset_entry_point_count_native(handle);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_shader_asset_entry_point_count", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy loaded MaterialAsset base color as RGBA floats.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_base_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5856,25 +5808,25 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
-    /// <summary>Load a compute shader from WGSL source string.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_load")]
+    /// <summary>Instantiate a mutable compute shader from a loaded baked Shader asset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_instantiate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_load_native(IntPtr source_ptr, int source_len, IntPtr out_handle);
+    private static partial StatusCode acacia_compute_shader_instantiate_native(ulong asset_handle, IntPtr out_handle);
 
-    internal static StatusCode acacia_compute_shader_load(IntPtr source_ptr, int source_len, IntPtr out_handle)
+    internal static StatusCode acacia_compute_shader_instantiate(ulong asset_handle, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_load_native(source_ptr, source_len, out_handle);
+            return acacia_compute_shader_instantiate_native(asset_handle, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_load_native(source_ptr, source_len, out_handle);
+            return acacia_compute_shader_instantiate_native(asset_handle, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_load", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_instantiate", __ffiStart);
         }
     }
 
@@ -6797,6 +6749,30 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+    /// <summary>Copy the current linked-backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_snapshot")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_graphics_snapshot_native(IntPtr out_buf, int buf_len);
+
+    internal static int acacia_graphics_snapshot(IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_snapshot_native(out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_snapshot_native(out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_snapshot", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Get the parent of an entity. Returns a null entity if none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_parent")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -64,8 +64,6 @@ pub mod components;
 pub mod data;
 #[cfg(feature = "runtime-render")]
 pub mod debug;
-#[cfg(all(test, feature = "runtime-render"))]
-mod gpu_golden;
 #[cfg(feature = "runtime-render")]
 pub mod gpu_storage;
 #[cfg(feature = "runtime-render")]
@@ -210,14 +208,14 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // layout fails the test without needing a GPU.
 
 /// Shared types and helpers consumed by every other terrain shader.
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "shader-authoring")]
 pub const TERRAIN_COMMON_WGSL: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/terrain/terrain_common.wgsl"
 ));
 
 /// Composed GBuffer pipeline source (common + vertex + fragment).
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "shader-authoring")]
 pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -234,7 +232,7 @@ pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
 );
 
 /// Composed shadow pipeline source (common + shadow).
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "shader-authoring")]
 pub const TERRAIN_SHADOW_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -247,7 +245,7 @@ pub const TERRAIN_SHADOW_WGSL: &str = concat!(
 );
 
 /// Composed debug pipeline source (common + debug).
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "shader-authoring")]
 pub const TERRAIN_DEBUG_WGSL: &str = concat!(
     include_str!(concat!(
         env!("OUT_DIR"),
@@ -272,7 +270,7 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "shader-authoring")]
 pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
     acacia_shader::ShaderVariantSet {
         name: "terrain_gbuffer",

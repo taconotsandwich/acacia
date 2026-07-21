@@ -1,18 +1,17 @@
 //! Build-time shader variant registry for `acacia-vfx`.
 //!
-//! One [`ShaderVariantSet`] per WGSL module this crate ships, with the define
-//! sets the runtime requests, exported as [`SHADER_VARIANT_SETS`] so shader
-//! AOT tooling can compose and validate every variant without a GPU.
+//! One [`ShaderVariantSet`] per authored WGSL module, with the define sets the
+//! runtime may request, exported as [`SHADER_VARIANT_SETS`] so shader AOT
+//! tooling can compose, validate, and compile the packages without a GPU.
 //!
-//! Every module here feeds the device directly (`wgpu::ShaderSource::Wgsl`);
-//! none go through the runtime `ShaderVariantCache`:
+//! Runtime call sites resolve only immutable packages from `ShaderLibrary`:
 //!
 //! | entry | runtime call site | defines |
 //! |---|---|---|
 //! | [`PARTICLE_SPAWN`] | `VfxGpuPipelines::new` (`compile_kernel`, `&[]`) | none |
 //! | [`PARTICLE_SIM`] | `VfxGpuPipelines::ensure_sim_variant` (per [`ParticleVariantKey`](crate::gpu::ParticleVariantKey)) | `MOD_*` subsets |
 //! | [`PARTICLE_COMPACT`] | `VfxGpuPipelines::new` (`cs_main` + `cs_reset`) | none |
-//! | [`BILLBOARD`] | `VfxPipelineRes` (raw source, no preprocess) | none |
+//! | [`BILLBOARD`] | `VfxPipelineRes` (baked package) | none |
 //! | [`BILLBOARD_GPU`] | `VfxGpuBillboardPipeline` (`compile_kernel`, `&[]`) | none |
 //!
 //! ## The sim kernel's define sets are content-driven
@@ -23,8 +22,8 @@
 //! modifier list (2^10 possible sets). The registry therefore declares
 //! structural coverage — the base variant, every single-modifier variant, and
 //! the densest all-modifiers variant — and pins the full define universe as
-//! [`PARTICLE_SIM_DEFINE_UNIVERSE`]. Arbitrary runtime keys are validated
-//! through [`validate_dynamic_variant`] instead.
+//! [`PARTICLE_SIM_DEFINE_UNIVERSE`]. Exact subsets required by packed effects
+//! are composed and inserted into the library during the build.
 
 use std::collections::BTreeSet;
 
@@ -74,7 +73,8 @@ pub const PARTICLE_SPAWN: ShaderVariantSet = ShaderVariantSet {
 ///
 /// Registered sets are structural coverage of the content-driven universe:
 /// base, each single-modifier variant, and the densest all-modifiers variant.
-/// Runtime keys combine these arbitrarily; see [`validate_dynamic_variant`].
+/// Packed content may combine these arbitrarily; the build-time content scan
+/// composes and bakes each exact subset.
 pub const PARTICLE_SIM: ShaderVariantSet = ShaderVariantSet {
     name: "vfx_particle_sim",
     root_path: "vfx/particle_sim.wgsl",
@@ -142,14 +142,9 @@ pub fn validate_dynamic_variant(
     set: &ShaderVariantSet,
     defines: &BTreeSet<String>,
 ) -> Result<(), String> {
-    let mut provider = acacia_shader::InMemorySourceProvider::new();
-    for (path, source) in set.includes {
-        provider.insert(*path, *source);
-    }
-    let output = acacia_shader::preprocess(set.root_path, set.root_source, defines, &provider)
-        .map_err(|e| format!("{}: preprocess failed: {e}", set.name))?;
-    acacia_shader::validate_composed_wgsl(&output.wgsl)
-        .map_err(|diagnostic| output.source_map.rewrite_error(&diagnostic))
+    acacia_shader::compose_variant(set, defines)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -284,10 +279,9 @@ mod tests {
         assert_eq!(derived, universe);
     }
 
-    /// A content-driven runtime key that is NOT one of the registered
-    /// structural sets still composes and validates through
-    /// [`validate_dynamic_variant`] — the escape hatch for the sim kernel's
-    /// 2^10 possible modifier subsets.
+    /// A content-driven key that is NOT one of the registered structural sets
+    /// still composes and validates through [`validate_dynamic_variant`], which
+    /// is how the AOT build handles the sim kernel's possible modifier subsets.
     #[test]
     fn dynamic_variant_key_validates_outside_registered_sets() {
         let key = ParticleVariantKey::from_modifiers(&[

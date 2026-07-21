@@ -39,6 +39,7 @@ use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
+use acacia_gpu::{GpuDevice, GpuError};
 use bytemuck::{Pod, Zeroable};
 
 pub use budget::{
@@ -55,17 +56,21 @@ pub use variant::{dispatch_size, ParticleVariantKey, WORKGROUP_SIZE};
 // ---------------------------------------------------------------------------
 
 /// Shared compute definitions (`#import`ed by the three kernels).
+#[cfg(feature = "shader-authoring")]
 pub const PARTICLE_COMMON_SRC: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/vfx/particle_common.wgsl"
 ));
 /// Spawn kernel source (`cs_main`).
+#[cfg(feature = "shader-authoring")]
 pub const PARTICLE_SPAWN_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/particle_spawn.wgsl"));
 /// Simulation uber-shader source (`cs_main`, gated `MOD_*` blocks).
+#[cfg(feature = "shader-authoring")]
 pub const PARTICLE_SIM_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/particle_sim.wgsl"));
 /// Compaction kernel source (`cs_reset` + `cs_main`).
+#[cfg(feature = "shader-authoring")]
 pub const PARTICLE_COMPACT_SRC: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/vfx/particle_compact.wgsl"
@@ -73,6 +78,7 @@ pub const PARTICLE_COMPACT_SRC: &str = include_str!(concat!(
 
 /// Canonical import path the kernels use for the shared file, registered with
 /// the preprocessor's source provider.
+#[cfg(feature = "shader-authoring")]
 pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
 
 include!("params.rs");

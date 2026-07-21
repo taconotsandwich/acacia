@@ -17,12 +17,11 @@ pub(super) struct UiEntryRenderInput<'a> {
     pub(super) gpu_buffers: &'a UiGpuBuffers,
     pub(super) target_size: Option<(u32, u32)>,
     pub(super) depth_attachment: bool,
-    pub(super) queue: &'a wgpu::Queue,
 }
 
 /// Render all UI batches into the current render pass.
 pub(super) fn render_ui_batches(
-    pass: &mut wgpu::RenderPass<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
     batches: &[UiBatch],
     input: UiBatchRenderInput<'_>,
 ) {
@@ -245,7 +244,7 @@ fn clamp_float_rect_to_render_target(
 }
 
 pub(super) fn render_ui_entries(
-    pass: &mut wgpu::RenderPass<'_>,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
     entries: &[UiCanvasDrawEntry],
     input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
@@ -257,7 +256,6 @@ pub(super) fn render_ui_entries(
         gpu_buffers,
         target_size,
         depth_attachment,
-        queue,
     } = input;
     let render_target = target_size.map(|(width, height)| [0, 0, width, height]);
     for entry in entries {
@@ -270,8 +268,8 @@ pub(super) fn render_ui_entries(
             if clamp_screen_rect_to_render_target(rect, render_target).is_none() {
                 continue;
             }
-            gpu_buffers.upload_screen_rect_view_matrix_at(
-                queue,
+            gpu_buffers.record_screen_rect_view_matrix_at(
+                pass,
                 view_index,
                 rect,
                 target_width,
