@@ -98,7 +98,9 @@ impl VideoPlayback {
             }
         }
 
-        self.current_index = frame_index_at(&clip.frames, self.clock);
+        if let Some(frames) = clip.frames() {
+            self.current_index = frame_index_at(frames, self.clock);
+        }
         events
     }
 
@@ -130,7 +132,9 @@ impl VideoPlayback {
                 self.clock = master.max(0.0);
             }
         }
-        self.current_index = frame_index_at(&clip.frames, self.clock);
+        if let Some(frames) = clip.frames() {
+            self.current_index = frame_index_at(frames, self.clock);
+        }
         events
     }
 
@@ -143,7 +147,9 @@ impl VideoPlayback {
         } else {
             0.0
         };
-        self.current_index = frame_index_at(&clip.frames, self.clock);
+        if let Some(frames) = clip.frames() {
+            self.current_index = frame_index_at(frames, self.clock);
+        }
     }
 
     /// Playback position as a fraction in `0.0..=1.0` (0.0 for a zero-duration
@@ -186,6 +192,7 @@ impl Default for VideoState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clip::VideoSource;
     use crate::decode::{VideoCodec, VideoFrame};
     use acacia_core::AssetId;
 
@@ -205,7 +212,8 @@ mod tests {
             height: 1,
             frame_rate: (1.0 / frame_secs) as f32,
             codec: VideoCodec::Gif,
-            frames: frames.into(),
+            frame_count: frames.len(),
+            source: VideoSource::Eager(frames.into()),
             audio: None,
         }
     }

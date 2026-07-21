@@ -366,7 +366,7 @@ pub fn video_ui_bind_system(world: &mut World) {
         let Some(clip) = pb.clip.get() else {
             continue;
         };
-        let Some(frame) = clip.frames.get(pb.current_index) else {
+        let Some(frame) = clip.frames().and_then(|f| f.get(pb.current_index)) else {
             continue;
         };
         let key = surface_key(id);

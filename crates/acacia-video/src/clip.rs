@@ -14,11 +14,26 @@ use crate::decode::avi::AviDecoder;
 use crate::decode::gif::GifDecoder;
 use crate::decode::{VideoAudioTrack, VideoCodec, VideoDecoder, VideoFrame};
 
-/// A decoded video, ready to be presented frame-by-frame.
+/// The pixel backing of a [`VideoClip`].
+///
+/// Small intra-only sources (GIF, AVI, baked AVID) decode every frame to RGBA at
+/// load time; a compressed delivery container (WebM/MP4) keeps its raw bytes and
+/// is decoded on demand so it need not materialize every frame in RAM.
+#[derive(Clone)]
+pub enum VideoSource {
+    /// Fully decoded frames held in RAM (GIF, AVI, baked AVID).
+    Eager(Arc<[VideoFrame]>),
+    /// Raw compressed container bytes (WebM/MP4), decoded on demand.
+    Compressed(Arc<[u8]>),
+}
+
+/// A video asset, ready to be presented frame-by-frame.
 #[derive(Clone)]
 pub struct VideoClip {
-    /// All frames, in presentation order, with cumulative `pts`.
-    pub frames: Arc<[VideoFrame]>,
+    /// Pixel backing: eager RGBA frames, or compressed container bytes.
+    pub source: VideoSource,
+    /// Number of frames in presentation order.
+    pub frame_count: usize,
     pub width: u32,
     pub height: u32,
     pub frame_rate: f32,
@@ -33,22 +48,52 @@ impl Asset for VideoClip {}
 
 impl std::fmt::Debug for VideoClip {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let source = match self.source {
+            VideoSource::Eager(_) => "eager",
+            VideoSource::Compressed(_) => "compressed",
+        };
         f.debug_struct("VideoClip")
             .field("width", &self.width)
             .field("height", &self.height)
             .field("frame_rate", &self.frame_rate)
             .field("duration", &self.duration)
             .field("codec", &self.codec)
-            .field("frames", &self.frames.len())
+            .field("frame_count", &self.frame_count)
+            .field("source", &source)
             .field("audio", &self.audio)
             .finish()
     }
 }
 
 impl VideoClip {
+    /// The eager RGBA frames, or `None` for a [`VideoSource::Compressed`] clip
+    /// (whose frames are decoded on demand by the streaming consumer).
+    pub fn frames(&self) -> Option<&[VideoFrame]> {
+        match &self.source {
+            VideoSource::Eager(frames) => Some(frames),
+            VideoSource::Compressed(_) => None,
+        }
+    }
+
+    /// The first frame to present as a still poster. An eager clip returns its
+    /// first decoded frame; a compressed clip decodes just its first frame via
+    /// the ffmpeg backend (feature `codec-ffmpeg`).
+    pub fn poster_frame(&self) -> Option<VideoFrame> {
+        match &self.source {
+            VideoSource::Eager(frames) => frames.first().cloned(),
+            #[cfg(feature = "codec-ffmpeg")]
+            VideoSource::Compressed(bytes) => {
+                let mut decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes).ok()?;
+                decoder.next_frame().ok().flatten()
+            }
+            #[cfg(not(feature = "codec-ffmpeg"))]
+            VideoSource::Compressed(_) => None,
+        }
+    }
+
     /// Build a clip by draining a decoder, baking all of its frames (and audio
-    /// track). Consumes the decoder because [`VideoDecoder::collect_frames`]
-    /// streams it to the end.
+    /// track) into a [`VideoSource::Eager`] source. Consumes the decoder because
+    /// [`VideoDecoder::collect_frames`] streams it to the end.
     pub fn from_decoder<D: VideoDecoder>(
         mut decoder: D,
         codec: VideoCodec,
@@ -60,8 +105,10 @@ impl VideoClip {
         let frames = decoder
             .collect_frames()
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let frame_count = frames.len();
         Ok(VideoClip {
-            frames: frames.into(),
+            source: VideoSource::Eager(frames.into()),
+            frame_count,
             width,
             height,
             frame_rate,
@@ -83,14 +130,32 @@ impl VideoClip {
         VideoClip::from_decoder(decoder, VideoCodec::Mjpeg)
     }
 
-    /// Decode a compressed WebM/MP4 container (AV1/H.264 video plus Opus/AAC
-    /// audio) into a clip via the `ffmpeg-next` backend (feature `codec-ffmpeg`).
+    /// Load a compressed WebM/MP4 container (AV1/H.264 video plus Opus/AAC audio)
+    /// as a [`VideoSource::Compressed`] clip via the `ffmpeg-next` backend
+    /// (feature `codec-ffmpeg`). The backend probes metadata and eagerly decodes
+    /// the audio, but the video is kept as raw container bytes to be streamed on
+    /// demand rather than materialized at load time.
     #[cfg(feature = "codec-ffmpeg")]
-    pub fn from_ffmpeg_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
+    pub fn from_compressed_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
         let decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes)
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let (width, height) = decoder.dimensions();
+        let frame_rate = decoder.frame_rate();
+        let duration = decoder.duration();
+        let frame_count = decoder.frame_count();
         let codec = decoder.codec();
-        VideoClip::from_decoder(decoder, codec)
+        let audio = decoder.audio();
+        drop(decoder);
+        Ok(VideoClip {
+            source: VideoSource::Compressed(bytes.to_vec().into()),
+            frame_count,
+            width,
+            height,
+            frame_rate,
+            duration,
+            codec,
+            audio,
+        })
     }
 
     /// Decode a video from an in-memory container, dispatching on content magic
@@ -116,7 +181,7 @@ impl VideoClip {
         if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
             || (bytes.len() >= 12 && &bytes[4..8] == b"ftyp")
         {
-            return VideoClip::from_ffmpeg_bytes(bytes);
+            return VideoClip::from_compressed_bytes(bytes);
         }
         Err(AssetError::Deserialize(
             "unrecognized video container (expected AVID, GIF, or AVI/Motion-JPEG)".into(),
@@ -179,7 +244,7 @@ mod tests {
         assert_eq!(clip.width, 4);
         assert_eq!(clip.height, 4);
         assert_eq!(clip.codec, VideoCodec::Gif);
-        assert_eq!(clip.frames.len(), 2);
+        assert_eq!(clip.frame_count, 2);
         assert!((clip.duration - 0.2).abs() < 1e-3);
     }
 
@@ -204,7 +269,7 @@ mod tests {
         let mut ctx = LoadContext::new(AssetId::new());
         let clip = loader.load(&avi, &mut ctx).expect("avi loads");
         assert_eq!(clip.codec, VideoCodec::Mjpeg);
-        assert_eq!(clip.frames.len(), 2);
+        assert_eq!(clip.frame_count, 2);
         assert!(clip.audio.is_some());
         assert_eq!(clip.audio.as_ref().unwrap().sample_rate, 8000);
     }
@@ -227,8 +292,29 @@ mod tests {
 
         let mut ctx2 = LoadContext::new(AssetId::new());
         let reloaded = loader.load(&baked, &mut ctx2).expect("baked loads");
-        assert_eq!(reloaded.frames.len(), decoded.frames.len());
+        assert_eq!(reloaded.frame_count, decoded.frame_count);
         assert_eq!(reloaded.width, decoded.width);
-        assert_eq!(reloaded.frames[0].rgba, decoded.frames[0].rgba);
+        assert_eq!(
+            reloaded.frames().unwrap()[0].rgba,
+            decoded.frames().unwrap()[0].rgba
+        );
+    }
+
+    #[cfg(feature = "codec-ffmpeg")]
+    #[test]
+    fn from_bytes_loads_webm_as_compressed() {
+        const WEBM: &[u8] = include_bytes!("decode/fixtures/tiny_av1_opus.webm");
+        let clip = VideoClip::from_bytes(WEBM).expect("webm loads");
+
+        // Compressed: metadata + audio are probed, but the video frames are NOT
+        // materialized (frames() is None until a streaming consumer decodes them).
+        assert!(clip.frames().is_none(), "webm loads as a compressed source");
+        assert_eq!(clip.frame_count, 6);
+        assert_eq!(clip.codec, VideoCodec::Av1);
+        assert!(clip.audio.is_some(), "opus audio decoded eagerly");
+
+        // The first frame is still decodable on demand as a poster.
+        let poster = clip.poster_frame().expect("poster decodes");
+        assert_eq!((poster.width, poster.height), (64, 64));
     }
 }

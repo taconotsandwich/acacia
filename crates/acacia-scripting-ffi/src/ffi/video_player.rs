@@ -31,7 +31,7 @@ mod tests {
     use acacia_scripting_core::{FfiEntity, FfiVideoPlayer, StatusCode};
     use acacia_video::{
         PlaybackState, VideoClip, VideoCodec, VideoEventKind, VideoFrame, VideoPlayer,
-        VideoRenderMode, VideoState, WorldVideoTextures,
+        VideoRenderMode, VideoSource, VideoState, WorldVideoTextures,
     };
 
     use crate::ffi::asset::{alloc_asset_handle, release_asset_handle};
@@ -65,24 +65,29 @@ mod tests {
     fn two_frame_clip_handle() -> Handle<VideoClip> {
         let handle = Handle::<VideoClip>::new(AssetId::new());
         assert!(handle.set_loading());
+        let frames = vec![
+            VideoFrame {
+                rgba: vec![
+                    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+                ],
+                width: 2,
+                height: 2,
+                pts: 0.0,
+                duration: 0.1,
+            },
+            VideoFrame {
+                rgba: vec![
+                    0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
+                ],
+                width: 2,
+                height: 2,
+                pts: 0.1,
+                duration: 0.1,
+            },
+        ];
         assert!(handle.set_loaded(VideoClip {
-            frames: vec![
-                VideoFrame {
-                    rgba: vec![255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,],
-                    width: 2,
-                    height: 2,
-                    pts: 0.0,
-                    duration: 0.1,
-                },
-                VideoFrame {
-                    rgba: vec![0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,],
-                    width: 2,
-                    height: 2,
-                    pts: 0.1,
-                    duration: 0.1,
-                },
-            ]
-            .into(),
+            frame_count: frames.len(),
+            source: VideoSource::Eager(frames.into()),
             width: 2,
             height: 2,
             frame_rate: 10.0,

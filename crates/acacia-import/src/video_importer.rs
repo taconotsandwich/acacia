@@ -78,11 +78,17 @@ fn decode_clip(bytes: &[u8]) -> Result<VideoClip, AssetRegistryError> {
         VideoClip::from_avi_bytes(bytes)
     } else {
         // WebM/Matroska EBML magic, or MP4/MOV `ftyp` box (feature `codec-ffmpeg`).
+        // The importer bakes an eager AVID blob, so it drains the streaming ffmpeg
+        // decoder in full here (the runtime load path keeps such containers
+        // compressed; baking is a separate build-time concern).
         #[cfg(feature = "codec-ffmpeg")]
         if bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
             || (bytes.len() >= 12 && &bytes[4..8] == b"ftyp")
         {
-            return VideoClip::from_ffmpeg_bytes(bytes)
+            let decoder = acacia_video::FfmpegDecoder::from_bytes(bytes)
+                .map_err(|err| AssetRegistryError::Import(format!("video decode failed: {err}")))?;
+            let codec = decoder.codec();
+            return VideoClip::from_decoder(decoder, codec)
                 .map_err(|err| AssetRegistryError::Import(format!("video decode failed: {err}")));
         }
         return Err(AssetRegistryError::Import(
@@ -155,7 +161,7 @@ mod tests {
 
         // The blob parses back into a clip with the decoded frames.
         let clip = parse_baked(&cached).expect("baked blob parses");
-        assert_eq!(clip.frames.len(), 2);
+        assert_eq!(clip.frame_count, 2);
         assert_eq!((clip.width, clip.height), (4, 4));
 
         fs::remove_dir_all(&source_dir).ok();

@@ -248,7 +248,7 @@ fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let full = project_asset_source_path(project_path, source);
     let bytes = std::fs::read(&full).ok()?;
     let clip = acacia_video::VideoClip::from_bytes(&bytes).ok()?;
-    let frame = clip.frames.first()?;
+    let frame = clip.poster_frame()?;
     if frame.width == 0
         || frame.height == 0
         || frame.rgba.len() != (frame.width as usize) * (frame.height as usize) * 4

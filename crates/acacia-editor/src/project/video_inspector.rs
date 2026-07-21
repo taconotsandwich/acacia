@@ -89,7 +89,7 @@ pub(super) fn video_inspector_fields(
                     "Duration",
                     format!("{:.3} s", clip.duration),
                 ),
-                InspectorField::new("Video Preview", "Frames", clip.frames.len().to_string()),
+                InspectorField::new("Video Preview", "Frames", clip.frame_count.to_string()),
                 InspectorField::new(
                     "Video Preview",
                     "Frame Rate",

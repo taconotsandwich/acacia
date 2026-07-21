@@ -135,7 +135,7 @@ fn ui_video_system_creates_playback_and_marks_node() {
     let pb = state.playbacks.values().next().unwrap();
     assert_eq!(pb.state, PlaybackState::Playing, "autoplay starts playback");
     let clip = pb.clip.get().expect("clip decoded synchronously");
-    assert_eq!(clip.frames.len(), 3);
+    assert_eq!(clip.frame_count, 3);
     assert_eq!((clip.width, clip.height), (8, 8));
 
     // The painter only emits a quad when background-image is set.

@@ -305,7 +305,7 @@ pub fn video_world_system(world: &mut World) {
             continue;
         };
         vp.duration = clip.duration;
-        vp.frame_count = clip.frames.len().min(u32::MAX as usize) as u32;
+        vp.frame_count = clip.frame_count.min(u32::MAX as usize) as u32;
         vp.frame_rate = clip.frame_rate;
         vp.width = clip.width;
         vp.height = clip.height;
@@ -327,8 +327,20 @@ pub fn video_world_system(world: &mut World) {
             crate::audio_route::reset_audio_after_seek(pb, audio_state);
         }
         if let Some(frame) = seek_frame {
-            let frame_index = (frame as usize).min(clip.frames.len().saturating_sub(1));
-            let secs = clip.frames.get(frame_index).map_or(0.0, |frame| frame.pts);
+            let idx = (frame as usize).min(clip.frame_count.saturating_sub(1));
+            // Exact per-frame pts for an eager clip (honors variable-rate GIF);
+            // a compressed clip has no pts table, so approximate from the rate.
+            let secs = clip
+                .frames()
+                .and_then(|f| f.get(idx))
+                .map(|fr| fr.pts)
+                .unwrap_or_else(|| {
+                    if clip.frame_rate > 0.0 {
+                        idx as f64 / clip.frame_rate as f64
+                    } else {
+                        0.0
+                    }
+                });
             pb.seek(secs, &clip);
             #[cfg(feature = "audio")]
             crate::audio_route::reset_audio_after_seek(pb, audio_state);
@@ -360,7 +372,7 @@ pub fn video_world_system(world: &mut World) {
         let Some(rt) = registry.ensure(entity, clip.width, clip.height, tex, textures) else {
             continue;
         };
-        if let Some(frame) = clip.frames.get(index) {
+        if let Some(frame) = clip.frames().and_then(|f| f.get(index)) {
             tex.set_pixels(rt, &frame.rgba);
         }
         live.insert(entity);

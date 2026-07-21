@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 use acacia_loader::AssetError;
 
-use crate::clip::VideoClip;
+use crate::clip::{VideoClip, VideoSource};
 use crate::decode::{VideoAudioTrack, VideoCodec, VideoFrame};
 
 /// Four-byte magic identifying a baked video blob.
@@ -58,11 +58,17 @@ fn codec_from_u32(v: u32) -> Option<VideoCodec> {
 }
 
 /// Serialize a decoded clip into an `AVID` blob.
+///
+/// Baked AVID is raw RGBA, so only an eager clip can be baked; a compressed clip
+/// has no materialized frames and is never baked in this path.
 pub fn write_baked(clip: &VideoClip) -> Vec<u8> {
+    let frames = clip
+        .frames()
+        .expect("write_baked requires an eager clip; compressed clips are never baked");
     let frame_bytes = (clip.width as usize) * (clip.height as usize) * 4;
     let audio_count = clip.audio.as_ref().map_or(0, |a| a.samples.len());
     let mut out =
-        Vec::with_capacity(HEADER_LEN + clip.frames.len() * (16 + frame_bytes) + audio_count * 4);
+        Vec::with_capacity(HEADER_LEN + frames.len() * (16 + frame_bytes) + audio_count * 4);
 
     out.extend_from_slice(BAKED_MAGIC);
     out.extend_from_slice(&BAKED_VIDEO_V1.to_le_bytes());
@@ -71,7 +77,7 @@ pub fn write_baked(clip: &VideoClip) -> Vec<u8> {
     out.extend_from_slice(&clip.frame_rate.to_le_bytes());
     out.extend_from_slice(&clip.duration.to_le_bytes());
     out.extend_from_slice(&codec_to_u32(clip.codec).to_le_bytes());
-    out.extend_from_slice(&(clip.frames.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
 
     match &clip.audio {
         Some(track) => {
@@ -88,7 +94,7 @@ pub fn write_baked(clip: &VideoClip) -> Vec<u8> {
         }
     }
 
-    for frame in clip.frames.iter() {
+    for frame in frames.iter() {
         out.extend_from_slice(&frame.pts.to_le_bytes());
         out.extend_from_slice(&frame.duration.to_le_bytes());
         out.extend_from_slice(&frame.rgba);
@@ -204,7 +210,8 @@ pub fn parse_baked(bytes: &[u8]) -> Result<VideoClip, AssetError> {
     };
 
     Ok(VideoClip {
-        frames: Arc::from(frames),
+        source: VideoSource::Eager(Arc::from(frames)),
+        frame_count,
         width,
         height,
         frame_rate,
@@ -228,8 +235,10 @@ mod tests {
                 duration: 0.1,
             })
             .collect();
+        let frame_count = frames.len();
         VideoClip {
-            frames: frames.into(),
+            source: VideoSource::Eager(frames.into()),
+            frame_count,
             width: 2,
             height: 2,
             frame_rate: 10.0,
@@ -251,12 +260,15 @@ mod tests {
         let parsed = parse_baked(&bytes).expect("parses");
         assert_eq!(parsed.width, 2);
         assert_eq!(parsed.height, 2);
-        assert_eq!(parsed.frames.len(), 3);
+        assert_eq!(parsed.frame_count, 3);
         assert_eq!(parsed.codec, VideoCodec::Mjpeg);
         assert!((parsed.duration - 0.3).abs() < 1e-9);
         assert!(parsed.audio.is_none());
-        assert_eq!(parsed.frames[1].rgba, clip.frames[1].rgba);
-        assert!((parsed.frames[2].pts - 0.2).abs() < 1e-9);
+        assert_eq!(
+            parsed.frames().unwrap()[1].rgba,
+            clip.frames().unwrap()[1].rgba
+        );
+        assert!((parsed.frames().unwrap()[2].pts - 0.2).abs() < 1e-9);
     }
 
     #[test]

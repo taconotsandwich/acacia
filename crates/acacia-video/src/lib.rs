@@ -54,7 +54,7 @@ pub mod world;
 
 pub use av_sync::{decide, target_index, SyncAction};
 pub use baked::{parse_baked, write_baked, BAKED_MAGIC, BAKED_VIDEO_V1};
-pub use clip::{VideoClip, VideoClipLoader};
+pub use clip::{VideoClip, VideoClipLoader, VideoSource};
 pub use decode::{frame_index_at, VideoAudioTrack, VideoCodec, VideoDecoder, VideoFrame};
 pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
