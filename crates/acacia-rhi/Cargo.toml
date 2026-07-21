@@ -1,0 +1,10 @@
+[package]
+name = "acacia-rhi"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+bitflags.workspace = true
+raw-window-handle.workspace = true
+serde.workspace = true
+thiserror.workspace = true

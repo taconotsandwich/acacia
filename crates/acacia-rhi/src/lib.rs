@@ -1,0 +1,69 @@
+//! Backend-neutral graphics contracts owned by Acacia.
+//!
+//! This crate deliberately contains no ECS, application, asset-loader, window,
+//! shader-compiler, or native graphics API integration. `acacia-gpu` builds
+//! engine services on these values, while backend crates translate them to a
+//! concrete API.
+
+pub mod adapter;
+pub mod backend;
+pub mod binding;
+pub mod command;
+pub mod error;
+pub mod handle;
+pub mod pipeline;
+pub mod requirements;
+pub mod resource;
+pub mod shader;
+pub mod surface;
+mod validation;
+
+pub use adapter::{
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
+    FactQuality, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryHeapInfo,
+    MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
+};
+pub use backend::{
+    AdapterRequest, BufferReadback, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
+    RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
+};
+pub use binding::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, SamplerBindingType,
+    ShaderStages, StorageTextureAccess, TextureSampleType,
+};
+pub use command::{
+    AttachmentOps, BufferDataLayout, BufferSlice, BufferTextureCopyView, ColorAttachment,
+    CompiledFrame, ComputeCommand, ComputePassPacket, DepthStencilAttachment, FrameOperation,
+    LoadOp, QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket,
+    StoreOp, TextureCopyView, TimestampWrites, TransferCommand, TransferPacket,
+};
+pub use error::{RhiError, RhiResult, SurfaceIssue};
+pub use handle::{
+    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,
+    ObjectHandle, ObjectKind, QuerySetHandle, RenderPipelineHandle, SamplerHandle, ShaderHandle,
+    SurfaceFrameHandle, SurfaceHandle, TextureHandle, TextureViewHandle,
+};
+pub use pipeline::{
+    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, ColorWrites,
+    ComputePipelineDescriptor, DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace,
+    IndexFormat, MultisampleState, PipelineConstant, PipelineConstantType, PipelineConstantValue,
+    PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor, StencilFaceState,
+    StencilOperation, StencilState, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
+};
+pub use requirements::{GraphicsLimitRequirements, GraphicsRequirements, TextureFormatRequirement};
+pub use resource::{
+    AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, Color, CompareFunction,
+    Extent3d, FilterMode, MemoryIntent, MipmapFilterMode, Origin3d, SamplerBorderColor,
+    SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureFormatCapabilities, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
+    TextureViewDimension,
+};
+pub use shader::{
+    ArtifactFormatId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+};
+pub use surface::{
+    CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
+};

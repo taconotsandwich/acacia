@@ -1,0 +1,141 @@
+use std::{future::Future, ops::Range, pin::Pin, sync::Arc};
+
+use crate::{
+    AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, CompiledFrame,
+    ComputePipelineDescriptor, ComputePipelineHandle, GraphicsRequirements, ObjectHandle,
+    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult,
+    SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SharedSurfaceTarget,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
+    TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle,
+};
+
+pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceDescriptor {
+    pub label: Option<String>,
+    pub requirements: GraphicsRequirements,
+}
+
+#[derive(Debug, Clone)]
+pub struct AdapterRequest {
+    pub adapter_index: u32,
+    pub compatible_surface: Option<SharedSurfaceTarget>,
+    pub device: DeviceDescriptor,
+}
+
+pub struct OpenedDevice {
+    pub adapter: AdapterInfo,
+    pub device: Arc<dyn RhiDevice>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(transparent)]
+pub struct SubmissionId(u64);
+
+impl SubmissionId {
+    #[must_use]
+    pub const fn new(value: u64) -> Option<Self> {
+        if value == 0 {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PollMode {
+    Poll,
+    WaitFor(SubmissionId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubmissionProgress {
+    pub latest_submitted: Option<SubmissionId>,
+    pub latest_completed: Option<SubmissionId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BufferReadback {
+    pub buffer: BufferHandle,
+    pub range: Range<u64>,
+    pub after: SubmissionId,
+}
+
+pub trait RhiBackendFactory: Send + Sync {
+    fn backend_id(&self) -> BackendId;
+
+    fn enumerate_adapters(
+        &self,
+        compatible_surface: Option<SharedSurfaceTarget>,
+    ) -> RhiFuture<'_, RhiResult<Vec<AdapterInfo>>>;
+
+    fn open_device(&self, request: AdapterRequest) -> RhiFuture<'_, RhiResult<OpenedDevice>>;
+}
+
+pub trait RhiDevice: Send + Sync {
+    fn adapter_info(&self) -> &AdapterInfo;
+
+    fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle>;
+    fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle>;
+    fn create_texture_view(
+        &self,
+        texture: TextureHandle,
+        descriptor: &TextureViewDescriptor,
+    ) -> RhiResult<TextureViewHandle>;
+    fn create_sampler(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle>;
+    fn create_shader(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle>;
+    fn create_bind_group_layout(
+        &self,
+        descriptor: &BindGroupLayoutDescriptor,
+    ) -> RhiResult<BindGroupLayoutHandle>;
+    fn create_bind_group(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle>;
+    fn create_render_pipeline(
+        &self,
+        descriptor: &RenderPipelineDescriptor,
+    ) -> RhiResult<RenderPipelineHandle>;
+    fn create_compute_pipeline(
+        &self,
+        descriptor: &ComputePipelineDescriptor,
+    ) -> RhiResult<ComputePipelineHandle>;
+    fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle>;
+
+    /// Invalidates the handle immediately. The backend retains native storage
+    /// until every earlier submission that used it has completed.
+    fn destroy(&self, object: ObjectHandle) -> RhiResult<()>;
+
+    fn submit(&self, frame: CompiledFrame) -> RhiResult<SubmissionId>;
+    fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
+    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
+
+    fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle>;
+    fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities>;
+    fn configure_surface(
+        &self,
+        surface: SurfaceHandle,
+        configuration: &SurfaceConfiguration,
+    ) -> RhiResult<()>;
+    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame>;
+    /// Consumes the frame and invalidates its transient texture handle.
+    fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()>;
+    /// Consumes the frame without presentation and invalidates its texture.
+    fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SubmissionId;
+
+    #[test]
+    fn submission_zero_is_reserved() {
+        assert!(SubmissionId::new(0).is_none());
+        assert_eq!(SubmissionId::new(7).map(SubmissionId::get), Some(7));
+    }
+}

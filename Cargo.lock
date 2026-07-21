@@ -1345,6 +1345,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rhi"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.0",
+ "raw-window-handle",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-run"
 version = "0.1.0"
 dependencies = [
