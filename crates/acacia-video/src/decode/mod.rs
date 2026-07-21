@@ -93,11 +93,14 @@ pub enum VideoError {
     Empty,
 }
 
-/// A decoded video source that can be sampled by presentation time.
+/// A streaming video source: pull frames in presentation order and reposition
+/// by time.
 ///
-/// The slice's [`gif::GifDecoder`] decodes every frame up front, so the
-/// accessors are simple index lookups. A future streaming decoder would
-/// implement the same surface over a sliding window of decoded frames.
+/// The eager decoders ([`gif::GifDecoder`], [`avi::AviDecoder`]) decode every
+/// frame up front and implement the stream trivially over an in-memory vector
+/// plus a cursor; the ffmpeg backend decodes on demand. Callers drive playback
+/// with [`VideoDecoder::next_frame`] / [`VideoDecoder::seek`]; the asset loader
+/// bakes an eager clip with the provided [`VideoDecoder::collect_frames`] drain.
 pub trait VideoDecoder: Send {
     /// Pixel dimensions of the video.
     fn dimensions(&self) -> (u32, u32);
@@ -105,24 +108,32 @@ pub trait VideoDecoder: Send {
     fn frame_rate(&self) -> f32;
     /// Total duration of the clip, in seconds.
     fn duration(&self) -> f64;
-    /// Number of decoded frames available.
+    /// Number of frames in the clip.
     fn frame_count(&self) -> usize;
-    /// Borrow a decoded frame by index.
-    fn frame(&self, index: usize) -> Option<&VideoFrame>;
-
-    /// Collect every decoded frame into an owned vector. Used by the asset
-    /// loader to bake a [`crate::clip::VideoClip`] (the slice decodes the whole
-    /// clip up front; a streaming decoder would not implement playback this
-    /// way).
-    fn collect_frames(&self) -> Vec<VideoFrame> {
-        (0..self.frame_count())
-            .filter_map(|i| self.frame(i).cloned())
-            .collect()
-    }
-
     /// The decoder's audio track, if it carries one. Default: no audio (GIF).
     fn audio(&self) -> Option<VideoAudioTrack> {
         None
+    }
+
+    /// Decode and return the next frame in presentation order; `None` at end of
+    /// stream.
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError>;
+
+    /// Reposition so the next [`VideoDecoder::next_frame`] resumes at or before
+    /// `time` seconds (the nearest preceding keyframe; the caller decodes
+    /// forward to the exact frame). `time` is clamped to `[0, duration]`.
+    fn seek(&mut self, time: f64) -> Result<(), VideoError>;
+
+    /// Drain every remaining frame from the current position into a vector. The
+    /// asset loader bakes an eager [`crate::clip::VideoClip`] with this; the
+    /// default rewinds to the start and pulls to end of stream.
+    fn collect_frames(&mut self) -> Result<Vec<VideoFrame>, VideoError> {
+        self.seek(0.0)?;
+        let mut frames = Vec::new();
+        while let Some(frame) = self.next_frame()? {
+            frames.push(frame);
+        }
+        Ok(frames)
     }
 }
 

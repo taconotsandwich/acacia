@@ -21,6 +21,8 @@ pub struct GifDecoder {
     height: u32,
     frame_rate: f32,
     duration: f64,
+    /// Presentation-order read position for [`VideoDecoder::next_frame`].
+    cursor: usize,
 }
 
 impl GifDecoder {
@@ -76,6 +78,7 @@ impl GifDecoder {
             height,
             frame_rate,
             duration,
+            cursor: 0,
         })
     }
 }
@@ -97,8 +100,17 @@ impl VideoDecoder for GifDecoder {
         self.frames.len()
     }
 
-    fn frame(&self, index: usize) -> Option<&VideoFrame> {
-        self.frames.get(index)
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let frame = self.frames.get(self.cursor).cloned();
+        if frame.is_some() {
+            self.cursor += 1;
+        }
+        Ok(frame)
+    }
+
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        self.cursor = super::frame_index_at(&self.frames, time);
+        Ok(())
     }
 }
 
@@ -127,26 +139,42 @@ mod tests {
 
     #[test]
     fn decodes_two_frames_with_timing() {
-        let decoder = GifDecoder::new(&tiny_gif()).expect("tiny gif decodes");
+        let mut decoder = GifDecoder::new(&tiny_gif()).expect("tiny gif decodes");
         assert_eq!(decoder.dimensions(), (4, 4));
         assert_eq!(decoder.frame_count(), 2);
 
-        let f0 = decoder.frame(0).unwrap();
+        let f0 = decoder.next_frame().unwrap().expect("frame 0");
         assert_eq!(f0.width, 4);
         assert_eq!(f0.height, 4);
         assert_eq!(f0.rgba.len(), 4 * 4 * 4);
         assert!((f0.pts - 0.0).abs() < 1e-9);
         assert!((f0.duration - 0.1).abs() < 1e-3);
 
-        let f1 = decoder.frame(1).unwrap();
+        let f1 = decoder.next_frame().unwrap().expect("frame 1");
         assert!((f1.pts - 0.1).abs() < 1e-3);
         assert!((decoder.duration() - 0.2).abs() < 1e-3);
+
+        // The stream is exhausted after the last frame.
+        assert!(decoder.next_frame().unwrap().is_none());
+    }
+
+    #[test]
+    fn seek_repositions_cursor() {
+        let mut decoder = GifDecoder::new(&tiny_gif()).unwrap();
+        // Seeking into the second frame's window resumes there.
+        decoder.seek(0.15).unwrap();
+        let f = decoder.next_frame().unwrap().expect("frame after seek");
+        assert!((f.pts - 0.1).abs() < 1e-3);
+        // Seeking back to the start replays from frame 0.
+        decoder.seek(0.0).unwrap();
+        let f0 = decoder.next_frame().unwrap().expect("frame 0");
+        assert!((f0.pts - 0.0).abs() < 1e-9);
     }
 
     #[test]
     fn frame_index_advances_with_time() {
-        let decoder = GifDecoder::new(&tiny_gif()).unwrap();
-        let frames = decoder.collect_frames();
+        let mut decoder = GifDecoder::new(&tiny_gif()).unwrap();
+        let frames = decoder.collect_frames().unwrap();
         assert_eq!(super::super::frame_index_at(&frames, 0.0), 0);
         assert_eq!(super::super::frame_index_at(&frames, 0.05), 0);
         assert_eq!(super::super::frame_index_at(&frames, 0.15), 1);

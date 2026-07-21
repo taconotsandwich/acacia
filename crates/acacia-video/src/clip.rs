@@ -46,30 +46,41 @@ impl std::fmt::Debug for VideoClip {
 }
 
 impl VideoClip {
-    /// Build a clip from a decoder, baking all of its frames (and audio track).
-    pub fn from_decoder<D: VideoDecoder>(decoder: &D, codec: VideoCodec) -> VideoClip {
+    /// Build a clip by draining a decoder, baking all of its frames (and audio
+    /// track). Consumes the decoder because [`VideoDecoder::collect_frames`]
+    /// streams it to the end.
+    pub fn from_decoder<D: VideoDecoder>(
+        mut decoder: D,
+        codec: VideoCodec,
+    ) -> Result<VideoClip, AssetError> {
         let (width, height) = decoder.dimensions();
-        VideoClip {
-            frames: decoder.collect_frames().into(),
+        let frame_rate = decoder.frame_rate();
+        let duration = decoder.duration();
+        let audio = decoder.audio();
+        let frames = decoder
+            .collect_frames()
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        Ok(VideoClip {
+            frames: frames.into(),
             width,
             height,
-            frame_rate: decoder.frame_rate(),
-            duration: decoder.duration(),
+            frame_rate,
+            duration,
             codec,
-            audio: decoder.audio(),
-        }
+            audio,
+        })
     }
 
     /// Decode a GIF byte stream into a clip.
     pub fn from_gif_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
         let decoder = GifDecoder::new(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        Ok(VideoClip::from_decoder(&decoder, VideoCodec::Gif))
+        VideoClip::from_decoder(decoder, VideoCodec::Gif)
     }
 
     /// Decode a Motion-JPEG AVI byte stream (with optional PCM audio) into a clip.
     pub fn from_avi_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
         let decoder = AviDecoder::new(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        Ok(VideoClip::from_decoder(&decoder, VideoCodec::Mjpeg))
+        VideoClip::from_decoder(decoder, VideoCodec::Mjpeg)
     }
 
     /// Decode a compressed WebM/MP4 container (AV1/H.264 video plus Opus/AAC
@@ -79,7 +90,7 @@ impl VideoClip {
         let decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes)
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
         let codec = decoder.codec();
-        Ok(VideoClip::from_decoder(&decoder, codec))
+        VideoClip::from_decoder(decoder, codec)
     }
 
     /// Decode a video from an in-memory container, dispatching on content magic

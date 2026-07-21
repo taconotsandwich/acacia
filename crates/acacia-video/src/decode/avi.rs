@@ -34,6 +34,8 @@ pub struct AviDecoder {
     frame_rate: f32,
     duration: f64,
     audio: Option<VideoAudioTrack>,
+    /// Presentation-order read position for [`VideoDecoder::next_frame`].
+    cursor: usize,
 }
 
 impl AviDecoder {
@@ -189,6 +191,7 @@ impl AviDecoder {
             width,
             height,
             audio,
+            cursor: 0,
         })
     }
 }
@@ -220,11 +223,19 @@ impl VideoDecoder for AviDecoder {
     fn frame_count(&self) -> usize {
         self.frames.len()
     }
-    fn frame(&self, index: usize) -> Option<&VideoFrame> {
-        self.frames.get(index)
-    }
     fn audio(&self) -> Option<VideoAudioTrack> {
         self.audio.clone()
+    }
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let frame = self.frames.get(self.cursor).cloned();
+        if frame.is_some() {
+            self.cursor += 1;
+        }
+        Ok(frame)
+    }
+    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        self.cursor = super::frame_index_at(&self.frames, time);
+        Ok(())
     }
 }
 
@@ -353,16 +364,16 @@ pub(crate) mod tests {
             100_000,
             None,
         );
-        let d = AviDecoder::new(&avi).expect("decodes");
+        let mut d = AviDecoder::new(&avi).expect("decodes");
         assert_eq!(d.dimensions(), (8, 8));
         assert_eq!(d.frame_count(), 3);
         assert!((d.duration() - 0.3).abs() < 1e-6);
         assert!((d.frame_rate() - 10.0).abs() < 0.1);
-        let f0 = d.frame(0).unwrap();
+        assert!(d.audio().is_none());
+        let f0 = d.next_frame().unwrap().expect("frame 0");
         assert_eq!(f0.rgba.len(), 8 * 8 * 4);
         // JPEG is lossy; a solid red frame stays close to red.
         assert!(f0.rgba[0] > 200 && f0.rgba[1] < 60 && f0.rgba[2] < 60);
-        assert!(d.audio().is_none());
     }
 
     #[test]
