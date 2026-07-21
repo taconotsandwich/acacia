@@ -1,7 +1,5 @@
 pub mod binary_catalog;
-mod binary_io;
 pub mod binary_manifest;
-pub mod binary_value;
 pub mod catalog;
 pub mod compress;
 pub mod development;
@@ -14,6 +12,12 @@ pub mod loader;
 pub mod plugin;
 pub mod provider;
 pub mod server;
+
+// The AVAL binary codec lives in the cycle-free `acacia-binary` leaf crate.
+// Re-export it so existing `acacia_loader::binary_value::*` call sites and the
+// internal `crate::binary_io::*` primitive paths keep resolving unchanged.
+pub(crate) use acacia_binary::binary_io;
+pub use acacia_binary::binary_value;
 
 pub use binary_catalog::{generate_catalog, BinaryCatalog};
 pub use binary_manifest::{

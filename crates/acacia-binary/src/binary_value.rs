@@ -1,6 +1,6 @@
 //! Hand-rolled binary codec for [`toml::Value`] (the in-memory config DOM).
 //!
-//! Mirrors [`crate::binary_manifest`] and [`crate::binary_catalog`]: a `MAGIC`
+//! Mirrors `binary_manifest` and `binary_catalog`: a `MAGIC`
 //! tag, a `u16` version, then one recursively-encoded value built from the
 //! little-endian, length-prefixed, bounds-checked primitives in
 //! [`crate::binary_io`]. Each value is a single `u8` tag followed by its
@@ -17,7 +17,6 @@ use crate::binary_io::{
     read_bool, read_f64, read_i64, read_str32, read_u16, read_u32, write_bool, write_f64,
     write_i64, write_str32, write_u16, write_u32,
 };
-use crate::error::AssetError;
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -50,12 +49,12 @@ pub fn encode(value: &toml::Value) -> Vec<u8> {
 
 /// Decode a [`toml::Value`] previously produced by [`encode`].
 ///
-/// Returns [`AssetError::Deserialize`] on a bad magic, an unsupported version,
+/// Returns [`crate::BinaryError::Deserialize`] on a bad magic, an unsupported version,
 /// an unknown value tag, a truncated payload, or trailing bytes after the
 /// single top-level value.
-pub fn decode(bytes: &[u8]) -> Result<toml::Value, AssetError> {
+pub fn decode(bytes: &[u8]) -> Result<toml::Value, crate::BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
-        return Err(AssetError::Deserialize(
+        return Err(crate::BinaryError::Deserialize(
             "binary value: bad magic".to_string(),
         ));
     }
@@ -63,14 +62,14 @@ pub fn decode(bytes: &[u8]) -> Result<toml::Value, AssetError> {
 
     let version = read_u16(bytes, &mut pos)?;
     if version != FORMAT_V1 {
-        return Err(AssetError::Deserialize(format!(
+        return Err(crate::BinaryError::Deserialize(format!(
             "binary value: unsupported version: {version}"
         )));
     }
 
     let value = read_value(bytes, &mut pos)?;
     if pos != bytes.len() {
-        return Err(AssetError::Deserialize(format!(
+        return Err(crate::BinaryError::Deserialize(format!(
             "binary value: {} trailing byte(s) after complete value",
             bytes.len() - pos
         )));
@@ -126,9 +125,11 @@ fn write_value(buf: &mut Vec<u8>, value: &toml::Value) {
     }
 }
 
-fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, AssetError> {
+fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, crate::BinaryError> {
     let tag = *bytes.get(*pos).ok_or_else(|| {
-        AssetError::Deserialize("binary value: unexpected end of buffer reading tag".to_string())
+        crate::BinaryError::Deserialize(
+            "binary value: unexpected end of buffer reading tag".to_string(),
+        )
     })?;
     *pos += 1;
 
@@ -140,7 +141,9 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, AssetError> 
         TAG_DATETIME => {
             let text = read_str32(bytes, pos)?;
             let datetime = text.parse::<toml::value::Datetime>().map_err(|e| {
-                AssetError::Deserialize(format!("binary value: invalid datetime {text:?}: {e}"))
+                crate::BinaryError::Deserialize(format!(
+                    "binary value: invalid datetime {text:?}: {e}"
+                ))
             })?;
             Ok(toml::Value::Datetime(datetime))
         }
@@ -164,7 +167,7 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, AssetError> 
             }
             Ok(toml::Value::Table(table))
         }
-        other => Err(AssetError::Deserialize(format!(
+        other => Err(crate::BinaryError::Deserialize(format!(
             "binary value: unknown value tag: {other}"
         ))),
     }
@@ -306,13 +309,13 @@ mod tests {
         let mut bytes = encode(&Value::Integer(1));
         bytes[0] = b'X';
         let err = decode(&bytes).expect_err("bad magic must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 
     #[test]
     fn decode_rejects_short_buffer_for_magic() {
         let err = decode(b"AV").expect_err("short magic must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 
     #[test]
@@ -322,7 +325,7 @@ mod tests {
         bytes[4] = 2;
         bytes[5] = 0;
         let err = decode(&bytes).expect_err("bad version must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 
     #[test]
@@ -330,7 +333,7 @@ mod tests {
         let mut bytes = header();
         bytes.push(99);
         let err = decode(&bytes).expect_err("unknown tag must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 
     #[test]
@@ -340,7 +343,7 @@ mod tests {
         bytes.push(TAG_TABLE);
         write_u32(&mut bytes, 1);
         let err = decode(&bytes).expect_err("truncated value must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 
     #[test]
@@ -348,6 +351,6 @@ mod tests {
         let mut bytes = encode(&Value::Boolean(true));
         bytes.push(0);
         let err = decode(&bytes).expect_err("trailing bytes must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
+        assert!(matches!(err, crate::BinaryError::Deserialize(_)));
     }
 }

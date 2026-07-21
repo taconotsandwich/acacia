@@ -175,6 +175,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-binary"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.18",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
@@ -934,6 +942,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-image",

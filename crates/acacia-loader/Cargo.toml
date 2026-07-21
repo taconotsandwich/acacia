@@ -13,6 +13,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", default-features = false }
+acacia-binary = { path = "../acacia-binary" }
 arc-swap.workspace = true
 dashmap.workspace = true
 flume.workspace = true

@@ -7,6 +7,7 @@ members = [
     "crates/acacia-ecs",
     "crates/acacia-app",
     "crates/acacia-node",
+    "crates/acacia-binary",
     "crates/acacia-loader",
     "crates/acacia-asset",
     "crates/acacia-storage",
