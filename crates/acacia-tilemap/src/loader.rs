@@ -1,4 +1,4 @@
-//! Loader bridging the on-disk [`StoredTileset`] TOML cache file and the
+//! Loader bridging the on-disk [`StoredTileset`] cache file and the
 //! runtime [`Tileset`] handle graph.
 //!
 //! Pattern mirrors `acacia-material` (the original reference) via
@@ -14,17 +14,14 @@ use glam::{UVec2, Vec2};
 
 use crate::tileset::{StoredTileCollision, StoredTileset, TileCollision, TileDef, Tileset};
 
-/// Loads `.tileset` TOML cache files into [`Tileset`].
+/// Loads `.tileset` cache files into [`Tileset`].
 pub struct TilesetLoader;
 
 impl AssetLoader for TilesetLoader {
     type Asset = Tileset;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Tileset, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stored: StoredTileset =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let stored: StoredTileset = decode_stored_tileset(bytes)?;
 
         ctx.add_dependency(stored.atlas);
         let atlas = Handle::<TextureAtlas>::new(stored.atlas);
@@ -49,6 +46,23 @@ impl AssetLoader for TilesetLoader {
 
     fn extensions(&self) -> &[&str] {
         &["tileset"]
+    }
+}
+
+/// Decode a `.tileset` cache payload that may be either a binary `AVAL` value
+/// (emitted by the importer) or TOML text (legacy dev caches and loader tests).
+/// The leading four bytes disambiguate the two encodings.
+fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset, AssetError> {
+    if bytes.starts_with(b"AVAL") {
+        let value = acacia_loader::binary_value::decode(bytes)
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        value
+            .try_into()
+            .map_err(|e: toml::de::Error| AssetError::Deserialize(e.to_string()))
+    } else {
+        let text =
+            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))
     }
 }
 

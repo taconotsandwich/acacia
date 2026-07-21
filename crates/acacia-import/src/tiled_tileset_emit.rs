@@ -345,21 +345,21 @@ fn emit_tileset(
     cache_parent: &Path,
     stored: StoredTileset,
 ) -> Result<ImportOutput, AssetRegistryError> {
-    let serialized = toml::to_string(&stored).map_err(|error| {
+    let serialized = encode_stored(&stored).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to serialize Tiled tileset '{}': {error}",
             tileset.name
         ))
     })?;
     let output_path = cache_parent.join(format!("{}.tileset", ids.tileset_id));
-    fs::write(&output_path, serialized.as_bytes())?;
+    fs::write(&output_path, &serialized)?;
 
     Ok(ImportOutput {
         asset_id: ids.tileset_id,
         subasset: Some(ids.tileset_fragment.clone()),
         type_name: "Tileset".to_string(),
         output_path: output_path.to_string_lossy().to_string(),
-        output_hash: hash_bytes(serialized.as_bytes()),
+        output_hash: hash_bytes(&serialized),
         dependencies: vec![ids.atlas_id],
     })
 }

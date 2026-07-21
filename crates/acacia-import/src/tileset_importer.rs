@@ -5,7 +5,7 @@
 //! - one packed `Texture` (the atlas) at the primary `asset_id`
 //! - one `Sprite` per tile
 //! - one `TextureAtlas` subasset aggregating the per-tile sprites
-//! - one `Tileset` subasset (TOML) that [`acacia_tilemap::TilesetLoader`] can
+//! - one `Tileset` subasset that [`acacia_tilemap::TilesetLoader`] can
 //!   load and round-trip
 //!
 //! The descriptor file is a **standalone TOML** (not a sidecar). Filenames pair
@@ -31,7 +31,7 @@ use crate::compression::{
     compress_mip, format_for_profile, premultiply_srgb_bytes, resolve_texture_format,
     InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
-use crate::sprite_emit::{emit_sprite_outputs, StoredSpriteCommon};
+use crate::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use crate::sprite_slicing::SpriteEmission;
 use crate::tiled_tileset_emit::{
     emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
@@ -250,17 +250,17 @@ impl Importer for TilesetImporter {
         let mut sub_outputs =
             emit_sprite_outputs(ctx, ctx.asset_id, img_w, img_h, &emissions, &common)?;
 
-        // Step 8 & 9: build StoredTileset and write its TOML cache file.
+        // Step 8 & 9: build StoredTileset and write its cache file.
         let atlas_subasset_id = ctx.subasset_id("atlas");
         let tileset_subasset_id = ctx.subasset_id("tileset");
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
-        let tileset_toml = toml::to_string(&stored_tileset).map_err(|err| {
+        let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
             AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}"))
         })?;
         let tileset_cache_path = cache_parent.join(format!("{}.tileset", tileset_subasset_id));
-        fs::write(&tileset_cache_path, tileset_toml.as_bytes())?;
-        let tileset_hash = hash_bytes(tileset_toml.as_bytes());
+        fs::write(&tileset_cache_path, &tileset_bytes)?;
+        let tileset_hash = hash_bytes(&tileset_bytes);
 
         let tileset_output = ImportOutput {
             asset_id: tileset_subasset_id,
