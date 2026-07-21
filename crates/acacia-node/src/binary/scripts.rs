@@ -1,15 +1,15 @@
 fn write_scripts_blob(scripts: &toml::Table) -> Result<Vec<u8>, NodeError> {
     let (managed_table, native_entries) = partition_scripts(scripts)?;
-    let managed_toml = if managed_table.is_empty() {
-        String::new()
+    let managed_bytes = if managed_table.is_empty() {
+        Vec::new()
     } else {
-        toml::to_string(&managed_table).map_err(|e| NodeError::BinarySer(e.to_string()))?
+        binary_value::encode(&toml::Value::Table(managed_table))
     };
 
     let mut out = Vec::new();
     out.push(SCRIPTS_CONTAINER_V1);
-    write_u32_len(&mut out, managed_toml.len(), "scripts managed payload")?;
-    out.extend_from_slice(managed_toml.as_bytes());
+    write_u32_len(&mut out, managed_bytes.len(), "scripts managed payload")?;
+    out.extend_from_slice(&managed_bytes);
     write_u32_len(&mut out, native_entries.len(), "native script count")?;
     for (name, tlv) in &native_entries {
         write_u32_len(&mut out, name.len(), "native script name")?;
@@ -31,14 +31,19 @@ fn read_scripts_blob(bytes: &[u8]) -> Result<toml::Table, NodeError> {
     }
     let managed_len = cursor.read_u32()? as usize;
     let managed_bytes = cursor.read_bytes(managed_len)?;
-    let managed_str = std::str::from_utf8(managed_bytes)
-        .map_err(|e| NodeError::BinaryDe(format!("scripts managed payload: {e}")))?;
-    let mut table = if managed_str.is_empty() {
+    let mut table = if managed_bytes.is_empty() {
         toml::Table::new()
     } else {
-        managed_str
-            .parse::<toml::Table>()
-            .map_err(|e| NodeError::BinaryDe(format!("scripts TOML: {e}")))?
+        match binary_value::decode(managed_bytes)
+            .map_err(|e| NodeError::BinaryDe(format!("scripts managed payload: {e}")))?
+        {
+            toml::Value::Table(table) => table,
+            _ => {
+                return Err(NodeError::BinaryDe(
+                    "scripts managed payload is not a table".to_string(),
+                ));
+            }
+        }
     };
 
     let native_count = cursor.read_u32()?;

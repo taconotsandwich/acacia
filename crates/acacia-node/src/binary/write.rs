@@ -4,7 +4,7 @@
 /// 1. Fixed-size header (magic, version, counts, offsets)
 /// 2. Node table: fixed-stride records
 /// 3. Component blob descriptors
-/// 4. Node header (TOML-encoded string)
+/// 4. Node header (binary_value-encoded)
 /// 5. Concatenated per-node serialized-reference-table blobs
 /// 6. String table: concatenated null-terminated strings
 pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
@@ -33,18 +33,25 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         // which is stored explicitly below; a transformless dimensional node
         // (e.g. a `dimension = "3d"` root with no transform) writes an empty
         // payload here yet keeps its authored dimension.
-        let (transform_kind, transform_toml) = match (&node.transform_2d, &node.transform_3d) {
+        let (transform_kind, transform_bytes) = match (&node.transform_2d, &node.transform_3d) {
             (Some(transform_2d), _) => (
                 TRANSFORM_KIND_2D,
-                toml::to_string(transform_2d).map_err(|e| NodeError::BinarySer(e.to_string()))?,
+                binary_value::encode(
+                    &toml::Value::try_from(transform_2d)
+                        .map_err(|e| NodeError::BinarySer(e.to_string()))?,
+                ),
             ),
             (None, Some(transform_3d)) => (
                 TRANSFORM_KIND_3D,
-                toml::to_string(transform_3d).map_err(|e| NodeError::BinarySer(e.to_string()))?,
+                binary_value::encode(
+                    &toml::Value::try_from(transform_3d)
+                        .map_err(|e| NodeError::BinarySer(e.to_string()))?,
+                ),
             ),
-            (None, None) => (TRANSFORM_KIND_NONE, String::new()),
+            // No transform table: keep the empty (len 0) sentinel; do not encode.
+            (None, None) => (TRANSFORM_KIND_NONE, Vec::new()),
         };
-        let transform_entry = string_table.add(&transform_toml);
+        let transform_entry = string_table.add_bytes(&transform_bytes);
 
         // Authored V1 dimension marker. The V1 validation above rejects missing
         // or unknown markers before they can enter the packed representation.
@@ -54,8 +61,8 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         };
 
         // Scripts: the v1 self-describing container. Managed (C#) entries ride as
-        // TOML; native (Rust) entries ride as compact TLV, so a native script's
-        // authored fields never appear as TOML text in the packed file.
+        // a binary_value payload; native (Rust) entries ride as compact TLV, so a
+        // native script's authored fields never appear as TOML text in the file.
         let scripts_entry = if node.scripts.is_empty() {
             StringEntry { offset: 0, len: 0 }
         } else {
@@ -69,11 +76,11 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
             None => StringEntry { offset: 0, len: 0 },
         };
 
-        // Overrides TOML.
+        // Overrides.
         let overrides_entry = match &node.overrides {
             Some(table) => {
-                let s = toml::to_string(table).map_err(|e| NodeError::BinarySer(e.to_string()))?;
-                string_table.add(&s)
+                let encoded = binary_value::encode(&toml::Value::Table(table.clone()));
+                string_table.add_bytes(&encoded)
             }
             None => StringEntry { offset: 0, len: 0 },
         };
@@ -81,9 +88,8 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         let component_start = component_blobs.len() as u32;
         for (comp_name, comp_value) in &node.components {
             let type_name_entry = string_table.add(comp_name);
-            let comp_toml =
-                toml::to_string(comp_value).map_err(|e| NodeError::BinarySer(e.to_string()))?;
-            let data_entry = string_table.add(&comp_toml);
+            let comp_encoded = binary_value::encode(comp_value);
+            let data_entry = string_table.add_bytes(&comp_encoded);
             component_blobs.push(BinaryComponentBlob {
                 type_name_offset: type_name_entry.offset as u32,
                 type_name_len: type_name_entry.len as u32,
@@ -137,16 +143,17 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         });
     }
 
-    // Serialize node header as TOML string.
-    let node_header_toml =
-        toml::to_string(&tree.header).map_err(|e| NodeError::BinarySer(e.to_string()))?;
+    // Serialize node header via the binary_value codec.
+    let node_header_bytes = binary_value::encode(
+        &toml::Value::try_from(&tree.header).map_err(|e| NodeError::BinarySer(e.to_string()))?,
+    );
 
     // Calculate offsets.
     let node_table_offset = HEADER_SIZE;
     let component_table_offset = node_table_offset + node_records.len() * NODE_RECORD_SIZE;
     let node_header_data_offset =
         component_table_offset + component_blobs.len() * COMPONENT_BLOB_SIZE;
-    let reference_data_offset = node_header_data_offset + node_header_toml.len();
+    let reference_data_offset = node_header_data_offset + node_header_bytes.len();
     let string_table_offset = reference_data_offset + reference_data.len();
 
     let total_size = string_table_offset + string_table.data.len();
@@ -155,7 +162,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
     // 1. Write header.
     let header = BinaryHeader {
         magic: MAGIC,
-        version: BINARY_FORMAT_V1,
+        version: BINARY_FORMAT_V2,
         node_count: node_records.len() as u32,
         component_blob_count: component_blobs.len() as u32,
         string_table_offset: string_table_offset as u64,
@@ -203,8 +210,8 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         buf.extend_from_slice(&blob.data_len.to_le_bytes());
     }
 
-    // 4. Write node header TOML.
-    buf.extend_from_slice(node_header_toml.as_bytes());
+    // 4. Write node header payload.
+    buf.extend_from_slice(&node_header_bytes);
 
     // 5. Write serialized reference tables.
     buf.extend_from_slice(&reference_data);

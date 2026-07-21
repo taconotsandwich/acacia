@@ -6,9 +6,9 @@ pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
         return Err(NodeError::BinaryDe("invalid magic bytes".into()));
     }
     let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-    if version != BINARY_FORMAT_V1 {
+    if version != BINARY_FORMAT_V2 {
         return Err(NodeError::BinaryDe(format!(
-            "unsupported format version: {version}; expected v1"
+            "unsupported format version: {version}; expected v2"
         )));
     }
     read_binary_v1(data)
@@ -85,10 +85,11 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
 
     let node_header_end = reference_data_offset;
     let node_header_bytes = &data[node_header_offset..node_header_end];
-    let node_header_str =
-        std::str::from_utf8(node_header_bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-    let node_header: NodeHeader = toml::from_str(node_header_str)
-        .map_err(|e| NodeError::BinaryDe(format!("node header TOML: {}", e)))?;
+    let node_header_value =
+        binary_value::decode(node_header_bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+    let node_header: NodeHeader = node_header_value
+        .try_into()
+        .map_err(|e: toml::de::Error| NodeError::BinaryDe(format!("node header: {}", e)))?;
 
     let mut comp_blobs = Vec::with_capacity(component_blob_count);
     let mut comp_offset = node_table_end_offset;
@@ -193,14 +194,14 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
 
         let name = strings.read(name_off, name_len)?;
 
-        let transform_str = strings.read(transform_off, transform_len)?;
+        let transform_bytes = strings.read_bytes(transform_off, transform_len)?;
         match transform_kind {
-            TRANSFORM_KIND_NONE if !transform_str.is_empty() => {
+            TRANSFORM_KIND_NONE if !transform_bytes.is_empty() => {
                 return Err(NodeError::BinaryDe(
                     "transformless node has a nonempty transform payload".to_string(),
                 ));
             }
-            TRANSFORM_KIND_2D | TRANSFORM_KIND_3D if transform_str.is_empty() => {
+            TRANSFORM_KIND_2D | TRANSFORM_KIND_3D if transform_bytes.is_empty() => {
                 return Err(NodeError::BinaryDe(
                     "typed transform node has an empty transform payload".to_string(),
                 ));
@@ -211,20 +212,22 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
         // decide the node's dimension. The authored `dimension` marker is read
         // back verbatim below, so a transformless dimensional node keeps its kind.
         let (transform_3d, transform_2d) = match transform_kind {
-            TRANSFORM_KIND_3D => (
-                Some(
-                    toml::from_str::<Transform3DData>(&transform_str)
-                        .map_err(|e| NodeError::BinaryDe(format!("transform_3d TOML: {}", e)))?,
-                ),
-                None,
-            ),
-            TRANSFORM_KIND_2D => (
-                None,
-                Some(
-                    toml::from_str::<Transform2DData>(&transform_str)
-                        .map_err(|e| NodeError::BinaryDe(format!("transform_2d TOML: {}", e)))?,
-                ),
-            ),
+            TRANSFORM_KIND_3D => {
+                let value = binary_value::decode(transform_bytes)
+                    .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+                let transform: Transform3DData = value.try_into().map_err(|e: toml::de::Error| {
+                    NodeError::BinaryDe(format!("transform_3d: {}", e))
+                })?;
+                (Some(transform), None)
+            }
+            TRANSFORM_KIND_2D => {
+                let value = binary_value::decode(transform_bytes)
+                    .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+                let transform: Transform2DData = value.try_into().map_err(|e: toml::de::Error| {
+                    NodeError::BinaryDe(format!("transform_2d: {}", e))
+                })?;
+                (None, Some(transform))
+            }
             TRANSFORM_KIND_NONE => (None, None),
             other => {
                 return Err(NodeError::BinaryDe(format!(
@@ -260,11 +263,17 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
             validate_absent_offset(overrides_off, "overrides")?;
             None
         } else {
-            let s = strings.read(overrides_off, overrides_len)?;
-            Some(
-                s.parse::<toml::Table>()
-                    .map_err(|e| NodeError::BinaryDe(format!("overrides TOML: {}", e)))?,
-            )
+            let bytes = strings.read_bytes(overrides_off, overrides_len)?;
+            let value =
+                binary_value::decode(bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+            match value {
+                toml::Value::Table(table) => Some(table),
+                _ => {
+                    return Err(NodeError::BinaryDe(
+                        "overrides payload is not a table".to_string(),
+                    ));
+                }
+            }
         };
 
         let comp_end = comp_start
@@ -288,9 +297,9 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
         let mut components = toml::Table::new();
         for &(tn_off, tn_len, d_off, d_len) in comp_blobs.iter().skip(comp_start).take(comp_count) {
             let type_name = strings.read(tn_off, tn_len)?;
-            let comp_data_str = strings.read(d_off, d_len)?;
-            let comp_value: toml::Value = toml::from_str(&comp_data_str)
-                .map_err(|e| NodeError::BinaryDe(format!("component TOML: {}", e)))?;
+            let comp_bytes = strings.read_bytes(d_off, d_len)?;
+            let comp_value =
+                binary_value::decode(comp_bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
             if components.insert(type_name.clone(), comp_value).is_some() {
                 return Err(NodeError::BinaryDe(format!(
                     "node {uuid} contains duplicate component key {type_name:?}"

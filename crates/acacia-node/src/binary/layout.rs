@@ -1,3 +1,4 @@
+use acacia_loader::binary_value;
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -12,10 +13,11 @@ use crate::file::{
 
 /// Magic bytes identifying an Acacia node binary file.
 const MAGIC: [u8; 4] = *b"ACND";
-/// The sole supported packed-node format. V1 contains the complete V1
-/// layout, including explicit dimensions, reference tables, and the
-/// binary scripts container.
-const BINARY_FORMAT_V1: u32 = 1;
+/// The sole supported packed-node format. V2 keeps the V1 layout (explicit
+/// dimensions, reference tables, the binary scripts container) but encodes
+/// every per-field payload with the `binary_value` codec where V1 embedded
+/// TOML text.
+const BINARY_FORMAT_V2: u32 = 2;
 
 /// Version byte stamped at the head of each per-node scripts container.
 const SCRIPTS_CONTAINER_V1: u8 = 1;
@@ -33,7 +35,7 @@ struct BinaryHeader {
     node_count: u32,
     component_blob_count: u32,
     string_table_offset: u64,
-    /// Offset to the serialized node header (TOML-encoded).
+    /// Offset to the serialized node header (binary_value-encoded).
     node_header_offset: u64,
     /// Offset to the concatenated per-node serialized-reference blobs.
     reference_data_offset: u64,
@@ -59,9 +61,9 @@ struct BinaryNodeRecord {
     component_count: u32,
     /// Sibling order.
     order: i32,
-    /// Offset into string table for the TOML-encoded transform.
+    /// Offset into string table for the binary_value-encoded transform.
     transform_offset: u32,
-    /// Length of the transform TOML string.
+    /// Length of the transform payload in bytes.
     transform_len: u32,
     /// Offset into string table for the scripts payload (0 if none). Its
     /// encoding is the self-describing binary scripts container.
@@ -72,9 +74,9 @@ struct BinaryNodeRecord {
     instance_offset: u32,
     /// Length of instance path string.
     instance_len: u32,
-    /// Offset into string table for overrides TOML (0 if none).
+    /// Offset into string table for binary_value-encoded overrides (0 if none).
     overrides_offset: u32,
-    /// Length of overrides TOML string.
+    /// Length of the overrides payload in bytes.
     overrides_len: u32,
     /// Offset into string table for the authored `dimension` key (0 if absent).
     dimension_offset: u32,
@@ -104,7 +106,7 @@ struct BinaryComponentBlob {
     type_name_offset: u32,
     /// Length of type name.
     type_name_len: u32,
-    /// Offset into string table for the TOML-encoded component data.
+    /// Offset into string table for the binary_value-encoded component data.
     data_offset: u32,
     /// Length of the component data.
     data_len: u32,

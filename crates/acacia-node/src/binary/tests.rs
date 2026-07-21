@@ -118,7 +118,7 @@ mod tests {
         let second = write_binary(&tree).unwrap();
         assert_eq!(first, second);
         assert_eq!(read_binary(&first).unwrap(), tree);
-        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 2);
     }
 
     #[test]
@@ -171,7 +171,7 @@ mod tests {
         let data = write_binary(&tree).unwrap();
         assert_eq!(&data[0..4], b"ACND");
         let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
     }
 
     #[test]
@@ -231,11 +231,13 @@ mod tests {
         assert_eq!(restored.nodes[0].scripts, tree.nodes[0].scripts);
     }
 
-    /// A managed (C#) script name (no `::`) keeps riding as TOML inside the v1
-    /// container, and mixed managed+native scripts both round-trip.
+    /// Managed (C#) script fields now ride as a binary_value payload inside the
+    /// v1 container (native fields ride as TLV), so neither the managed nor the
+    /// native field TOML appears as text in the packed file; mixed managed+native
+    /// scripts still round-trip.
     #[cfg(feature = "scripting")]
     #[test]
-    fn managed_scripts_stay_toml_and_mixed_scripts_round_trip() {
+    fn mixed_scripts_pack_as_binary_and_round_trip() {
         let mut tree = make_test_tree();
         let mut native_fields = toml::Table::new();
         native_fields.insert("hp".to_string(), toml::Value::Integer(3));
@@ -245,13 +247,19 @@ mod tests {
         scripts.insert("game::Enemy".to_string(), toml::Value::Table(native_fields));
         scripts.insert(
             "MyGame.Boss".to_string(),
-            toml::Value::Table(managed_fields),
+            toml::Value::Table(managed_fields.clone()),
         );
         tree.nodes[0].scripts = scripts;
 
         let data = write_binary(&tree).unwrap();
-        // The managed field TOML survives as text; the native field does not.
-        assert!(find_subslice(&data, b"color = \"red\"").is_some());
+        // Neither the managed nor the native field TOML appears as text: the
+        // managed slot is binary_value and the native slot is TLV.
+        let managed_toml = toml::to_string(&managed_fields).unwrap();
+        assert!(
+            find_subslice(&data, managed_toml.as_bytes()).is_none(),
+            "packed managed fields must not carry TOML text"
+        );
+        assert!(find_subslice(&data, b"color = \"red\"").is_none());
         assert!(find_subslice(&data, b"hp = 3").is_none());
 
         let restored = read_binary(&data).unwrap();
