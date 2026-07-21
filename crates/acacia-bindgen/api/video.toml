@@ -3,8 +3,8 @@
 # transport rides the plain get/set of the POD struct. `texture` is the runtime
 # texture handle backing the player (read-only seam; 0 when none) so a script can
 # route the video onto any material. `render_mode` selects the backed
-# presentation mode (0 MaterialOverride, 1 ApiOnly, 2 CameraNearPlane). Fields
-# are ordered largest-first so the struct has stable padding.
+# presentation mode (0 MaterialOverride, 1 ApiOnly). Fields are ordered
+# largest-first so the struct has stable padding.
 
 [[types]]
 name = "VideoPlayer"

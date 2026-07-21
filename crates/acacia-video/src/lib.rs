@@ -17,8 +17,7 @@
 //! * **Explicit presentation modes:** the UI `<Video>` element (feature `ui`)
 //!   and an in-world [`components::VideoPlayer`] component (feature `world`)
 //!   share one codec/clip/transport path. World players present via
-//!   [`components::VideoRenderMode`] as material override, API-only texture, or
-//!   camera-near-plane fullscreen cutscene.
+//!   [`components::VideoRenderMode`] as material override or API-only texture.
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so it can never drift ([`av_sync`]). Shared by both surfaces.
@@ -59,8 +58,6 @@ pub use clip::{VideoClip, VideoClipLoader};
 pub use decode::{frame_index_at, VideoAudioTrack, VideoCodec, VideoDecoder, VideoFrame};
 pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
-#[cfg(feature = "world")]
-pub use plugin::VideoCutsceneRenderPlugin;
 pub use plugin::VideoPlugin;
 
 #[cfg(feature = "ui")]

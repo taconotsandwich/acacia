@@ -344,8 +344,8 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Video, all three authoring surfaces a shipped game can use (default features
 # = ui + world + audio; the codec-* features stay off — they link external
-# system libs). `world` registers the `VideoPlayer` node descriptor and the
-# fullscreen-cutscene render feature; `ui` wires the `<Video>` UI element into
+# system libs). `world` registers the `VideoPlayer` node descriptor and its
+# in-world surface system; `ui` wires the `<Video>` UI element into
 # the paint pipeline; `audio` routes decoded PCM to the mixer. All transitive
 # deps (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the
 # runtime graph, so this adds no new crates.

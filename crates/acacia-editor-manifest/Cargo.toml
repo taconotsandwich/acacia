@@ -134,8 +134,8 @@ acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # `world`-only: we harvest the VideoPlayer authoring descriptor, not the UI /
-# audio / GPU cutscene paths (those features pull device/window/codec deps the
-# headless manifest build neither needs nor exercises).
+# audio paths (those features pull device/window/codec deps the headless
+# manifest build neither needs nor exercises).
 acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 serde_json.workspace = true
 toml.workspace = true

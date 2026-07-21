@@ -44,10 +44,10 @@ fn video_player_descriptor() -> desc::ComponentDescriptor {
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         // `VideoPlayer` works on any node: `ApiOnly` produces a runtime texture
-        // with no transform, `CameraNearPlane` is a fullscreen cutscene, and
-        // `MaterialOverride` opportunistically drives a `MeshRenderer` when one
-        // is present (analogous to `UICanvas` consuming a transform in
-        // world-space mode). So it is dimension-agnostic, not 3D-only.
+        // with no transform, and `MaterialOverride` opportunistically drives a
+        // `MeshRenderer` when one is present (analogous to `UICanvas` consuming
+        // a transform in world-space mode). So it is dimension-agnostic, not
+        // 3D-only.
         desc::ComponentDimension::Any,
     );
     descriptor.fields = video_player_fields();
@@ -63,11 +63,7 @@ fn video_player_descriptor() -> desc::ComponentDescriptor {
 fn video_player_fields() -> Vec<desc::FieldDescriptor> {
     vec![
         asset_ref_field("clip", "Clip"),
-        enum_field(
-            "render_mode",
-            "Render Mode",
-            &["MaterialOverride", "ApiOnly", "CameraNearPlane"],
-        ),
+        enum_field("render_mode", "Render Mode", &["MaterialOverride", "ApiOnly"]),
         field("looping", "Looping", desc::FieldType::Bool),
         field("speed", "Speed", desc::FieldType::F32),
         enum_field(

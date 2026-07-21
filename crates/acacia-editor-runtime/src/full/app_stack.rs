@@ -60,8 +60,6 @@ pub(super) fn build_render_app() -> App {
     app.add_plugin(acacia_video::VideoPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app

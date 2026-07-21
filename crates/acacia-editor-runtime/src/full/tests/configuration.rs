@@ -247,7 +247,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
 }
 
 #[test]
-fn play_apps_register_video_player_and_render_app_splices_cutscene() {
+fn play_apps_register_video_player() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
@@ -279,27 +279,12 @@ fn play_apps_register_video_player_and_render_app_splices_cutscene() {
         "scripted video package play must preserve VideoPlayer when canonicalizing worlds"
     );
 
-    // The render-capable backend renders the cutscene: the feature must be
-    // present and ordered before the UI overlay so UI draws on top.
+    // The render-capable backend also preserves the VideoPlayer descriptor when
+    // canonicalizing worlds.
     let render_app = RuntimePlayBackend::build_render_app();
     let registry = render_app
         .world
         .get_resource::<NodeComponentRegistry>()
         .unwrap();
     assert!(registry.get_by_name("VideoPlayer").is_some());
-    let pipeline = render_app
-        .world
-        .get_resource::<acacia_render::RenderPipeline>()
-        .unwrap();
-    let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let cutscene = ids.iter().position(|id| *id == "acacia::video_cutscene");
-    let ui = ids.iter().position(|id| *id == "acacia::ui_overlay");
-    assert!(
-        cutscene.is_some(),
-        "render play must install the video cutscene feature, got {ids:?}"
-    );
-    assert!(
-        cutscene < ui,
-        "the cutscene must draw under the UI overlay, got {ids:?}"
-    );
 }

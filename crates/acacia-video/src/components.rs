@@ -1,10 +1,10 @@
 //! In-world video surface components (feature `world`).
 //!
 //! A [`VideoPlayer`] attached to an entity presents a decoded video clip through
-//! an explicit render mode: material override, API-only runtime texture, or
-//! camera-near-plane fullscreen cutscene. Transport mirrors the UI `<Video>`
-//! element (play / pause / stop / loop / speed / seek), so the same clip plays
-//! identically on a UI panel or a 3D screen.
+//! an explicit render mode: material override or API-only runtime texture.
+//! Transport mirrors the UI `<Video>` element (play / pause / stop / loop /
+//! speed / seek), so the same clip plays identically on a UI panel or a 3D
+//! screen.
 
 use acacia_core::AssetRef;
 use acacia_ecs::Component;
@@ -21,7 +21,7 @@ use crate::instance::{PlaybackState, VideoPlayback};
 /// itself is always produced and is queryable via
 /// [`crate::world::WorldVideoTextures::texture_for`], so an [`Self::ApiOnly`]
 /// player can be routed anywhere by a script.
-// `repr(u8)` pins the discriminants (0/1/2) since they cross the C# FFI boundary
+// `repr(u8)` pins the discriminants (0/1) since they cross the C# FFI boundary
 // as a `u8` (see `api/video.toml` and the C# `VideoRenderMode` enum).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
@@ -35,10 +35,6 @@ pub enum VideoRenderMode {
     /// any consumer (a custom material slot, a UI surface, a script). No
     /// `MeshRenderer` is required.
     ApiOnly = 1,
-    /// Present the frame fullscreen over the 3D rendered world (a cutscene). The world
-    /// system routes the resolved texture to the `VideoCutscene` render pass;
-    /// at most one cutscene plays at a time (last writer wins).
-    CameraNearPlane = 2,
 }
 
 /// ECS component: plays a [`VideoClip`] onto the owning entity's mesh material.
@@ -316,7 +312,7 @@ mod tests {
         let mut vp = VideoPlayer::from_ref(AssetRef::new(id));
         vp.looping = true;
         vp.speed = 2.5;
-        vp.render_mode = VideoRenderMode::CameraNearPlane;
+        vp.render_mode = VideoRenderMode::ApiOnly;
         vp.desired_state = PlaybackState::Playing;
         // Runtime-only fields that must NOT serialize (they are rebuilt by the
         // world system on the next tick).
@@ -333,7 +329,7 @@ mod tests {
         assert!(back.has_clip());
         assert!(back.looping);
         assert_eq!(back.speed, 2.5);
-        assert_eq!(back.render_mode, VideoRenderMode::CameraNearPlane);
+        assert_eq!(back.render_mode, VideoRenderMode::ApiOnly);
         assert_eq!(back.desired_state, PlaybackState::Playing);
         // Runtime fields reset to defaults (the world system resolves clip_handle
         // from `clip` via the asset server on the next tick).

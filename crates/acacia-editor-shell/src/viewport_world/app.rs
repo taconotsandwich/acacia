@@ -54,17 +54,12 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-render2d")]
     tilemap::add_plugins(&mut app);
-    // In-world video registers the authoring component and data systems. The
-    // render-graph splice is `VideoCutsceneRenderPlugin` below.
+    // In-world video registers the authoring component and data systems.
     #[cfg(feature = "editor-package-acacia-video")]
     video::add_world_plugin(&mut app);
     pipeline::route_editor_viewport_features_through_composite(&mut app);
     #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_plugins(&mut app);
-    // After UiPlugin so the fullscreen cutscene splices at the `ui_overlay`
-    // slot, drawing over the scene and under editor UI.
-    #[cfg(feature = "editor-package-acacia-video")]
-    video::add_cutscene_render_plugin(&mut app);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
@@ -221,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn editor_viewport_registers_video_player_and_splices_cutscene() {
+    fn editor_viewport_registers_video_player_and_orders_overlays() {
         let app = build_editor_viewport_app();
 
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
@@ -239,17 +234,12 @@ mod tests {
         };
 
         let render2d = pos("acacia::render2d");
-        let cutscene = pos("acacia::video_cutscene");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
 
         assert!(
-            render2d < cutscene,
-            "cutscene must draw over the 2D world content, got {ids:?}"
-        );
-        assert!(
-            cutscene < ui,
-            "cutscene must draw under the UI overlay, got {ids:?}"
+            render2d < ui,
+            "the UI overlay must draw over the 2D world content, got {ids:?}"
         );
         assert!(
             ui < composite,

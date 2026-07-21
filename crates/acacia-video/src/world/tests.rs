@@ -338,31 +338,6 @@ fn switching_render_mode_away_from_material_override_unbinds_base_color() {
         .is_some());
 }
 
-#[test]
-fn select_cutscene_entity_prefers_last_cutscene_player() {
-    let mut world = World::new();
-    let a = world.spawn();
-    let b = world.spawn();
-    let c = world.spawn();
-    let players = [
-        (a, VideoRenderMode::CameraNearPlane),
-        (b, VideoRenderMode::MaterialOverride),
-        (c, VideoRenderMode::CameraNearPlane),
-    ];
-    assert_eq!(
-        select_cutscene_entity(&players),
-        Some(c),
-        "last cutscene wins"
-    );
-
-    let none = [
-        (a, VideoRenderMode::ApiOnly),
-        (b, VideoRenderMode::MaterialOverride),
-    ];
-    assert_eq!(select_cutscene_entity(&none), None);
-    assert_eq!(select_cutscene_entity(&[]), None);
-}
-
 /// End-to-end A/V sync on the in-world surface: an AVI with audio plays
 /// through the mixer and the mesh's frame is driven by the DSP sample clock.
 #[cfg(feature = "audio")]

@@ -73,7 +73,6 @@ public class VideoApiTests
     {
         Assert.Equal((byte)0, (byte)VideoRenderMode.MaterialOverride);
         Assert.Equal((byte)1, (byte)VideoRenderMode.ApiOnly);
-        Assert.Equal((byte)2, (byte)VideoRenderMode.CameraNearPlane);
     }
 
     [Fact]

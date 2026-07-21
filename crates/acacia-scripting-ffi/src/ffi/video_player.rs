@@ -119,7 +119,7 @@ mod tests {
             width: 0,
             height: 0,
             looping: 1,
-            render_mode: 2,   // CameraNearPlane
+            render_mode: 1,   // ApiOnly
             desired_state: 1, // Playing
             state: 0,
             has_clip: 0,
@@ -151,10 +151,7 @@ mod tests {
         }
         assert_eq!(out.looping, 1);
         assert_eq!(out.speed, 2.0);
-        assert_eq!(
-            out.render_mode, 2,
-            "render mode round-trips (CameraNearPlane)"
-        );
+        assert_eq!(out.render_mode, 1, "render mode round-trips (ApiOnly)");
         assert_eq!(out.desired_state, 1);
         assert_eq!(out.frame, 0);
         assert_eq!(out.frame_count, 0);

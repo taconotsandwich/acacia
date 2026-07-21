@@ -100,9 +100,9 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
         feature = "editor-package-acacia-navigation3d"
     ))]
     app.add_plugin(NavigationPlugin);
-    // In-world video surface (VideoPlayer). Data-only here: the GPU cutscene
-    // splice lives in `VideoCutsceneRenderPlugin`, which we deliberately omit so
-    // this harvest stays headless and warning-free.
+    // In-world video surface (VideoPlayer). Data-only: `VideoPlugin` registers
+    // the authoring descriptor without touching the render graph, so this
+    // harvest stays headless and warning-free.
     #[cfg(feature = "editor-package-acacia-video")]
     app.add_plugin(VideoPlugin);
 

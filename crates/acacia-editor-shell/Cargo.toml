@@ -69,8 +69,8 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
-# `world`-only: the World View renders in-world VideoPlayer surfaces + the GPU
-# cutscene pass. The `<Video>` UI element and audio routing are not driven here.
+# `world`-only: the World View renders in-world VideoPlayer surfaces. The
+# `<Video>` UI element and audio routing are not driven here.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }

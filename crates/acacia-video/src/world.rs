@@ -14,11 +14,6 @@
 //!   resources). Skipped if the entity has no `MeshRenderer`.
 //! * `ApiOnly` — produce the texture and bind nothing; a script or another
 //!   system routes the handle wherever it likes.
-//! * `CameraNearPlane` — resolve the frame to a GPU texture and publish it to
-//!   the [`VideoCutscene`] resource for the fullscreen cutscene render pass. At
-//!   most one cutscene plays at a time (last player visited wins). Resolution
-//!   needs a [`GpuDevice`]; without one (e.g. headless) the cutscene is left
-//!   disabled.
 //!
 //! Textures are owned by [`WorldVideoTextures`] keyed by entity, so each is
 //! freed when its entity stops presenting a video (despawn or cleared clip) or
@@ -31,12 +26,11 @@ use acacia_app::Time;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    GpuDevice, Handle as GpuHandle, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry,
-    TextureStore,
+    Handle as GpuHandle, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureStore,
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::MaterialStore;
-use acacia_render::{MeshRenderer, VideoCutscene};
+use acacia_render::MeshRenderer;
 
 use crate::clip::VideoClip;
 use crate::components::{VideoPlayer, VideoRenderMode};
@@ -169,20 +163,6 @@ fn apply_desired_state(
     }
 }
 
-/// Pick which player presents the fullscreen cutscene this frame.
-///
-/// Among the players that produced a frame this tick, the last one (in
-/// iteration order) whose render mode is [`VideoRenderMode::CameraNearPlane`]
-/// wins — at most one fullscreen cutscene plays at a time. `players` is the
-/// ordered list of active players as `(entity, render_mode)`.
-fn select_cutscene_entity(players: &[(Entity, VideoRenderMode)]) -> Option<Entity> {
-    players
-        .iter()
-        .rev()
-        .find(|(_, render_mode)| *render_mode == VideoRenderMode::CameraNearPlane)
-        .map(|(entity, _)| *entity)
-}
-
 /// Resolve a [`VideoClip`] by id into a live handle through the [`AssetServer`].
 ///
 /// Returns `None` when the id is nil / unknown (so the caller tears the player
@@ -206,7 +186,7 @@ fn resolve_clip(server: &AssetServer, id: AssetId) -> Option<Handle<VideoClip>> 
 
 /// LateUpdate: advance every in-world video, upload its frame to a per-entity
 /// runtime texture, and present it on the surface selected by its
-/// [`VideoRenderMode`] (material override, API-only, or camera near plane).
+/// [`VideoRenderMode`] (material override or API-only).
 pub fn video_world_system(world: &mut World) {
     let dt = world
         .get_resource::<Time>()
@@ -233,13 +213,6 @@ pub fn video_world_system(world: &mut World) {
         Some(r) => r,
         None => return,
     };
-    // Optional: only needed to route a `CameraNearPlane` player to the
-    // fullscreen render pass. Absent in a texture/mesh-only or headless setup.
-    let cutscene_ptr: Option<*mut VideoCutscene> = world
-        .get_resource_mut::<VideoCutscene>()
-        .map(|c| c as *mut _);
-    let gpu_ptr: Option<*const GpuDevice> =
-        world.get_resource::<GpuDevice>().map(|g| g as *const _);
     // Resolves a player's `clip` (an `AssetRef`) into a live `Handle<VideoClip>`.
     // Absent in a decode-free unit test that never assigns a clip; a player
     // whose clip cannot be resolved is torn down (see the loop below).
@@ -254,19 +227,17 @@ pub fn video_world_system(world: &mut World) {
         .get_resource::<acacia_audio::AudioClock>()
         .map(|c| c as *const _);
 
-    // SAFETY: Tex2DRegistry, TextureStore, MaterialStore, VideoState,
-    // WorldVideoTextures and VideoCutscene are distinct resource slots, none of
-    // which overlaps the entity component storage touched via get_component(_mut).
-    // Only these resources are mutated, each through its own pointer; GpuDevice,
-    // AssetServer and audio are read-only here (the AssetServer is only used via
-    // `&self` resolve methods, which manage their own interior locking).
+    // SAFETY: Tex2DRegistry, TextureStore, MaterialStore, VideoState and
+    // WorldVideoTextures are distinct resource slots, none of which overlaps the
+    // entity component storage touched via get_component(_mut). Only these
+    // resources are mutated, each through its own pointer; AssetServer and audio
+    // are read-only here (the AssetServer is only used via `&self` resolve
+    // methods, which manage their own interior locking).
     let tex = unsafe { &mut *tex_ptr };
     let textures = unsafe { &mut *textures_ptr };
     let materials = unsafe { &mut *materials_ptr };
     let state = unsafe { &mut *state_ptr };
     let registry = unsafe { &mut *registry_ptr };
-    let cutscene = cutscene_ptr.map(|p| unsafe { &mut *p });
-    let gpu = gpu_ptr.map(|p| unsafe { &*p });
     let server = server_ptr.map(|p| unsafe { &*p });
     #[cfg(feature = "audio")]
     let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
@@ -275,9 +246,6 @@ pub fn video_world_system(world: &mut World) {
 
     let entities: Vec<Entity> = world.all_entities().collect();
     let mut live: HashSet<Entity> = HashSet::new();
-    // Players that produced a frame this tick, in iteration order (used to pick
-    // the active cutscene).
-    let mut active_players: Vec<(Entity, VideoRenderMode)> = Vec::new();
 
     for entity in entities {
         // A MeshRenderer (when present) supplies the material whose base color a
@@ -396,40 +364,15 @@ pub fn video_world_system(world: &mut World) {
             tex.set_pixels(rt, &frame.rgba);
         }
         live.insert(entity);
-        active_players.push((entity, render_mode));
 
         // Present on the selected surface. The mesh material binding is a pure
         // function of the render mode: `MaterialOverride` drives it; `ApiOnly`
-        // and `CameraNearPlane` clear it (so a mid-play render-mode switch
-        // doesn't leave the mesh showing the video) and route the texture
-        // elsewhere. Setting the same value each frame is cheap (the material GPU
-        // signature is stable).
+        // clears it (so a mid-play render-mode switch doesn't leave the mesh
+        // showing the video) and routes the texture elsewhere. Setting the same
+        // value each frame is cheap (the material GPU signature is stable).
         if let Some(material) = material_id_opt.and_then(|id| materials.material_mut(id)) {
             let bound = (render_mode == VideoRenderMode::MaterialOverride).then_some(rt);
             material.set_base_runtime_texture(bound);
-        }
-    }
-
-    // Fullscreen cutscene: publish the last CameraNearPlane player's frame to
-    // the render pass. Resolving the runtime texture to a GPU texture needs a
-    // device; without one (e.g. headless) the cutscene stays disabled.
-    if let Some(cs) = cutscene {
-        let resolved =
-            select_cutscene_entity(&active_players)
-                .zip(gpu)
-                .and_then(|(entity, gpu)| {
-                    registry
-                        .texture_for(entity)
-                        .and_then(|rt| tex.ensure_gpu_texture(rt, gpu, textures))
-                });
-        match resolved {
-            Some(texture) => {
-                *cs = VideoCutscene {
-                    texture,
-                    enabled: true,
-                };
-            }
-            None => cs.enabled = false,
         }
     }
 

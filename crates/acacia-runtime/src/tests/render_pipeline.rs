@@ -141,38 +141,3 @@ fn platform_plugins_register_video_player_descriptor() {
         acacia_video::ui::video_ui_bind_system,
     );
 }
-
-#[cfg(all(
-    feature = "acacia-render3d",
-    feature = "acacia-ui",
-    feature = "acacia-video"
-))]
-#[test]
-fn platform_tail_splices_video_cutscene_under_ui_overlay() {
-    // Mirror a render-capable boot: a `RenderPipeline` with tonemap/composite
-    // (UnlitPlugin), the UI overlay (UiPlugin), then the cutscene splice.
-    // The cutscene feature must land before `ui_overlay` so a CameraNearPlane
-    // video draws over the scene but under the HUD.
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(acacia_render::RenderGraphPlugin);
-    app.add_plugin(acacia_material::UnlitPlugin);
-    app.add_plugin(acacia_ui::UiPlugin);
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
-
-    let pipeline = app
-        .world
-        .get_resource::<acacia_render::RenderPipeline>()
-        .expect("RenderGraphPlugin installs the pipeline");
-    let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let cutscene = ids.iter().position(|id| *id == "acacia::video_cutscene");
-    let ui = ids.iter().position(|id| *id == "acacia::ui_overlay");
-    assert!(
-        cutscene.is_some(),
-        "the runtime tail must splice the video cutscene feature, got {ids:?}"
-    );
-    assert!(
-        cutscene < ui,
-        "the cutscene must draw under the UI overlay, got {ids:?}"
-    );
-}

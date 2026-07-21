@@ -21,8 +21,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     // `VideoPlayer` node descriptor). It MUST run before the startup scene
     // loads: `canonicalize`/`deserialize_node_components` drops any component
     // with no registered descriptor, so without this a built game would fail to
-    // load a scene authored with a `VideoPlayer`. The fullscreen-cutscene render
-    // splice lives in the separate `VideoCutsceneRenderPlugin` (tail plugins).
+    // load a scene authored with a `VideoPlayer`.
     #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoPlugin);

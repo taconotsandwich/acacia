@@ -66,7 +66,6 @@ fn render_mode_from_u8(v: u8) -> Option<VideoRenderMode> {
     match v {
         0 => Some(VideoRenderMode::MaterialOverride),
         1 => Some(VideoRenderMode::ApiOnly),
-        2 => Some(VideoRenderMode::CameraNearPlane),
         _ => None,
     }
 }
@@ -78,7 +77,7 @@ fn validate_transport_write(data: FfiVideoPlayer) -> Result<VideoTransportWrite,
         return Err(StatusCode::InvalidArgument);
     }
     let Some(render_mode) = render_mode_from_u8(data.render_mode) else {
-        set_last_error("VideoPlayer.render_mode must be 0, 1, or 2");
+        set_last_error("VideoPlayer.render_mode must be 0 or 1");
         return Err(StatusCode::InvalidArgument);
     };
     let Some(desired_state) = state_from_u8(data.desired_state) else {

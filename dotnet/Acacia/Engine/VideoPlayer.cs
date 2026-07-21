@@ -10,9 +10,6 @@ public enum VideoRenderMode : byte
 
     /// <summary>Decode and publish <see cref="VideoPlayer.Texture"/> without binding it automatically.</summary>
     ApiOnly = 1,
-
-    /// <summary>Present the frame fullscreen over the rendered world through the camera-near-plane cutscene pass.</summary>
-    CameraNearPlane = 2,
 }
 
 /// <summary>Transport state of an in-world <see cref="VideoPlayer"/>.</summary>
