@@ -1378,6 +1378,7 @@ dependencies = [
  "naga",
  "parking_lot",
  "raw-window-handle",
+ "unicode-ident",
  "wgpu",
 ]
 

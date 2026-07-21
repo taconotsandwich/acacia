@@ -1,0 +1,23 @@
+[package]
+name = "acacia-rhi-wgpu"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-rhi = { path = "../acacia-rhi" }
+naga = { version = "=28.0.0", features = ["wgsl-in"] }
+parking_lot.workspace = true
+raw-window-handle.workspace = true
+unicode-ident = "=1.0.24"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wgpu = { workspace = true, features = ["dx12", "vulkan"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { workspace = true, features = ["webgpu"] }

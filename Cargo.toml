@@ -28,6 +28,7 @@ members = [
     "crates/acacia-model-import",
     "crates/acacia-rhi",
     "crates/acacia-rhi-metal",
+    "crates/acacia-rhi-wgpu",
     "crates/acacia-gpu",
     "crates/acacia-render",
     "crates/acacia-material",

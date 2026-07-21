@@ -1,0 +1,406 @@
+use std::{
+    collections::HashSet,
+    future::poll_fn,
+    sync::{atomic::Ordering, Arc},
+    task::{Poll, Waker},
+};
+
+use parking_lot::Mutex;
+
+use acacia_rhi::{
+    BufferReadback, BufferUsages, ObjectHandle, PollMode, RhiError, RhiFuture, RhiResult,
+    SubmissionId, SubmissionProgress,
+};
+
+use crate::device::{DeferredObject, DeferredResource, WgpuDevice};
+
+impl WgpuDevice {
+    pub(crate) fn destroy_impl(&self, object: ObjectHandle) -> RhiResult<()> {
+        self.check_lost()?;
+        let submissions = self.submissions.lock();
+        let retire_after = submissions.latest_submitted;
+        let mut resources = Vec::new();
+        match object {
+            ObjectHandle::Buffer(handle) => {
+                if self.active_readbacks.lock().contains(&handle.to_bits()) {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "buffer",
+                        reason: "cannot destroy a buffer reserved for readback".into(),
+                    });
+                }
+                resources.push(DeferredResource::Buffer(
+                    self.buffers.lock().remove(handle)?,
+                ));
+            }
+            ObjectHandle::Texture(handle) => {
+                let texture = self.textures.lock().get_cloned(handle)?;
+                if texture.surface_frame.is_some() {
+                    return Err(RhiError::Unsupported {
+                        operation: "destroying an acquired surface texture directly",
+                    });
+                }
+                resources.extend(
+                    self.texture_views
+                        .lock()
+                        .remove_where(|view| view.texture == handle)
+                        .into_iter()
+                        .map(DeferredResource::TextureView),
+                );
+                resources.push(DeferredResource::Texture(
+                    self.textures.lock().remove(handle)?,
+                ));
+            }
+            ObjectHandle::TextureView(handle) => resources.push(DeferredResource::TextureView(
+                self.texture_views.lock().remove(handle)?,
+            )),
+            ObjectHandle::Sampler(handle) => resources.push(DeferredResource::Sampler(
+                self.samplers.lock().remove(handle)?,
+            )),
+            ObjectHandle::Shader(handle) => resources.push(DeferredResource::Shader(
+                self.shaders.lock().remove(handle)?,
+            )),
+            ObjectHandle::RenderPipeline(handle) => resources.push(
+                DeferredResource::RenderPipeline(self.render_pipelines.lock().remove(handle)?),
+            ),
+            ObjectHandle::ComputePipeline(handle) => resources.push(
+                DeferredResource::ComputePipeline(self.compute_pipelines.lock().remove(handle)?),
+            ),
+            ObjectHandle::BindGroup(handle) => resources.push(DeferredResource::BindGroup(
+                self.bind_groups.lock().remove(handle)?,
+            )),
+            ObjectHandle::BindGroupLayout(handle) => resources.push(
+                DeferredResource::BindGroupLayout(self.bind_group_layouts.lock().remove(handle)?),
+            ),
+            ObjectHandle::QuerySet(handle) => resources.push(DeferredResource::QuerySet(
+                self.query_sets.lock().remove(handle)?,
+            )),
+            ObjectHandle::Surface(handle) => {
+                if self
+                    .surface_frames
+                    .lock()
+                    .any(|frame| frame.surface == handle)
+                {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "surface",
+                        reason: "cannot destroy a surface with an acquired frame".into(),
+                    });
+                }
+                resources.push(DeferredResource::Surface(
+                    self.surfaces.lock().remove(handle)?,
+                ));
+            }
+        }
+        let completed = self.completed_submission.load(Ordering::Acquire);
+        if remains_deferred(retire_after, completed) {
+            self.deferred
+                .lock()
+                .extend(resources.into_iter().map(|resource| DeferredObject {
+                    retire_after,
+                    _resource: resource,
+                }));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        self.check_lost()?;
+        let mut submissions = self.submissions.lock();
+        let completed_before = self.completed_submission.load(Ordering::Acquire);
+        let native_mode = match mode {
+            PollMode::Poll => Some(wgpu::PollType::Poll),
+            PollMode::WaitFor(requested) if requested.get() <= completed_before => None,
+            PollMode::WaitFor(requested) => {
+                let latest = submissions
+                    .latest_submitted
+                    .map(SubmissionId::get)
+                    .unwrap_or(0);
+                if requested.get() > latest {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "submission wait",
+                        reason: format!("submission {} has not been submitted", requested.get()),
+                    });
+                }
+                #[cfg(target_arch = "wasm32")]
+                return Err(RhiError::Unsupported {
+                    operation: "synchronous submission waits on WebGPU",
+                });
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let native = submissions
+                        .native_indices
+                        .iter()
+                        .find(|(id, _)| *id == requested)
+                        .map(|(_, index)| index.clone())
+                        .ok_or_else(|| RhiError::Backend {
+                            backend: acacia_rhi::BackendId::WGPU,
+                            code: "submission_index_missing".into(),
+                            message: format!(
+                                "native index for submission {} was retired too early",
+                                requested.get()
+                            ),
+                        })?;
+                    Some(wgpu::PollType::Wait {
+                        submission_index: Some(native),
+                        timeout: None,
+                    })
+                }
+            }
+        };
+        if let Some(native_mode) = native_mode {
+            let status = self.device.poll(native_mode).map_err(poll_error)?;
+            if let PollMode::WaitFor(requested) = mode {
+                self.completed_submission
+                    .fetch_max(requested.get(), Ordering::Release);
+            } else if status.is_queue_empty() {
+                if let Some(latest) = submissions.latest_submitted {
+                    self.completed_submission
+                        .fetch_max(latest.get(), Ordering::Release);
+                }
+            }
+        }
+        let completed = self.completed_submission.load(Ordering::Acquire);
+        while submissions
+            .native_indices
+            .front()
+            .is_some_and(|(id, _)| id.get() <= completed)
+        {
+            submissions.native_indices.pop_front();
+        }
+        drop(submissions);
+        self.deferred
+            .lock()
+            .retain(|object| remains_deferred(object.retire_after, completed));
+        Ok(SubmissionProgress {
+            latest_submitted: self.submissions.lock().latest_submitted,
+            latest_completed: SubmissionId::new(completed),
+        })
+    }
+
+    pub(crate) fn read_buffer_impl(
+        &self,
+        request: BufferReadback,
+    ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        let prepared = self.prepare_readback(&request);
+        Box::pin(async move {
+            let (buffer, native_submission, mut lease) = prepared?;
+            let slice = buffer.value.slice(request.range.clone());
+            let completion = Arc::new(Mutex::new(MapCompletion {
+                result: None,
+                waker: None,
+            }));
+            let callback_completion = Arc::clone(&completion);
+            self.serialized(|| {
+                slice.map_async(wgpu::MapMode::Read, move |result| {
+                    let mut completion = callback_completion.lock();
+                    completion.result = Some(result);
+                    if let Some(waker) = completion.waker.take() {
+                        waker.wake();
+                    }
+                });
+                lease.mapping_started = true;
+                #[cfg(not(target_arch = "wasm32"))]
+                self.device
+                    .poll(wgpu::PollType::Wait {
+                        submission_index: native_submission,
+                        timeout: None,
+                    })
+                    .map_err(poll_error)?;
+                Ok::<(), RhiError>(())
+            })?;
+            poll_fn(|context| {
+                let mut completion = completion.lock();
+                if let Some(result) = completion.result.take() {
+                    Poll::Ready(result)
+                } else {
+                    completion.waker = Some(context.waker().clone());
+                    Poll::Pending
+                }
+            })
+            .await
+            .map_err(|error| RhiError::Backend {
+                backend: acacia_rhi::BackendId::WGPU,
+                code: "buffer_map".into(),
+                message: error.to_string(),
+            })?;
+            let bytes = slice.get_mapped_range().to_vec();
+            lease.finish();
+            Ok(bytes)
+        })
+    }
+
+    fn prepare_readback(
+        &self,
+        request: &BufferReadback,
+    ) -> RhiResult<(
+        crate::device::NativeBuffer,
+        Option<wgpu::SubmissionIndex>,
+        ReadbackLease<'_>,
+    )> {
+        self.check_lost()?;
+        if request.range.start >= request.range.end
+            || request.range.end.checked_sub(request.range.start).is_none()
+            || !request.range.start.is_multiple_of(wgpu::MAP_ALIGNMENT)
+            || !request
+                .range
+                .end
+                .is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT)
+        {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range must be nonempty and satisfy wgpu mapping alignment".into(),
+            });
+        }
+        let buffer = self.buffers.lock().get_cloned(request.buffer)?;
+        if request.range.end > buffer.descriptor.size {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range exceeds the buffer".into(),
+            });
+        }
+        if !buffer.descriptor.usage.contains(BufferUsages::MAP_READ) {
+            return Err(RhiError::UsageMismatch {
+                reason: "readback buffer lacks MAP_READ usage".into(),
+            });
+        }
+        let completed = self.completed_submission.load(Ordering::Acquire);
+        let submissions = self.submissions.lock();
+        let latest = submissions
+            .latest_submitted
+            .map(SubmissionId::get)
+            .unwrap_or(0);
+        if request.after.get() > latest {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "the requested submission has not been submitted".into(),
+            });
+        }
+        let wait_for = submissions.latest_submitted;
+        let native = if wait_for.is_none_or(|submitted| submitted.get() <= completed) {
+            None
+        } else {
+            let wait_for = wait_for.ok_or_else(|| RhiError::Backend {
+                backend: acacia_rhi::BackendId::WGPU,
+                code: "submission_index_missing".into(),
+                message: "latest submission disappeared during readback preparation".into(),
+            })?;
+            Some(
+                submissions
+                    .native_indices
+                    .iter()
+                    .find(|(id, _)| *id == wait_for)
+                    .map(|(_, index)| index.clone())
+                    .ok_or_else(|| RhiError::Backend {
+                        backend: acacia_rhi::BackendId::WGPU,
+                        code: "submission_index_missing".into(),
+                        message: "latest native submission index is unavailable for readback"
+                            .into(),
+                    })?,
+            )
+        };
+        if !reserve_readback_handle(&self.active_readbacks, request.buffer.to_bits()) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "the buffer already has an active readback".into(),
+            });
+        }
+        let lease = ReadbackLease {
+            owner: self,
+            handle: request.buffer.to_bits(),
+            buffer: buffer.value.clone(),
+            mapping_started: false,
+            reserved: true,
+        };
+        Ok((buffer, native, lease))
+    }
+}
+
+struct ReadbackLease<'a> {
+    owner: &'a WgpuDevice,
+    handle: u64,
+    buffer: wgpu::Buffer,
+    mapping_started: bool,
+    reserved: bool,
+}
+
+impl ReadbackLease<'_> {
+    fn finish(mut self) {
+        self.release();
+    }
+
+    fn release(&mut self) {
+        if self.mapping_started {
+            self.owner.serialized(|| self.buffer.unmap());
+            self.mapping_started = false;
+        }
+        if self.reserved {
+            self.owner.active_readbacks.lock().remove(&self.handle);
+            self.reserved = false;
+        }
+    }
+}
+
+impl Drop for ReadbackLease<'_> {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+fn reserve_readback_handle(active: &Mutex<HashSet<u64>>, handle: u64) -> bool {
+    active.lock().insert(handle)
+}
+
+struct MapCompletion {
+    result: Option<Result<(), wgpu::BufferAsyncError>>,
+    waker: Option<Waker>,
+}
+
+fn poll_error(error: wgpu::PollError) -> RhiError {
+    RhiError::Backend {
+        backend: acacia_rhi::BackendId::WGPU,
+        code: "device_poll".into(),
+        message: error.to_string(),
+    }
+}
+
+pub(crate) fn remains_deferred(retire_after: Option<SubmissionId>, completed: u64) -> bool {
+    retire_after.is_some_and(|id| id.get() > completed)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use acacia_rhi::{ObjectKind, SubmissionId};
+    use parking_lot::Mutex;
+
+    use crate::{
+        lifecycle::{remains_deferred, reserve_readback_handle},
+        table::Table,
+    };
+
+    #[test]
+    fn deferred_retirement_boundary_is_inclusive() {
+        let id = SubmissionId::new(4).expect("nonzero");
+        assert!(remains_deferred(Some(id), 3));
+        assert!(!remains_deferred(Some(id), 4));
+        assert!(!remains_deferred(None, 0));
+    }
+
+    #[test]
+    fn stale_handle_cannot_remove_a_new_generation() {
+        let mut table = Table::new(ObjectKind::Sampler, 7);
+        let first: acacia_rhi::SamplerHandle = table.insert(1u8);
+        table.remove(first).expect("first generation is live");
+        let second: acacia_rhi::SamplerHandle = table.insert(2u8);
+        assert!(table.remove(first).is_err());
+        assert_eq!(table.remove(second).expect("second is live"), 2);
+    }
+
+    #[test]
+    fn readback_reservation_rejects_a_second_map() {
+        let active = Mutex::new(HashSet::new());
+        assert!(reserve_readback_handle(&active, 7));
+        assert!(!reserve_readback_handle(&active, 7));
+        assert!(reserve_readback_handle(&active, 8));
+    }
+}
