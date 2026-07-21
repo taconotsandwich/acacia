@@ -2,7 +2,7 @@
 //!
 //! The standalone runtime boot (`project_boot`) loads a project's native C-ABI
 //! plugins from the *built* data dir (`load_native_plugins`, keyed by the
-//! generated `runtime.toml` `[native_plugins]` map) and then wires any Rust
+//! generated `runtime.bin` `[native_plugins]` map) and then wires any Rust
 //! scripts they carry through the native script host (`wire_native_rust_scripts` +
 //! `run_native_boot_attach`). The editor's play mode boots from the *source*
 //! project instead, so it resolves each plugin's dev dylib straight out of the

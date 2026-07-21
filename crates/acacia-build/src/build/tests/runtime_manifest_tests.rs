@@ -5,6 +5,12 @@ fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &
     std::fs::write(path, content).unwrap();
 }
 
+fn decode_runtime_manifest(ctx: &BuildContext) -> RuntimeManifest {
+    let bytes = std::fs::read(ctx.build_dir.join("data/runtime.bin"))
+        .expect("runtime manifest should exist");
+    acacia_loader::binary_manifest::from_bytes(&bytes).expect("runtime manifest should decode")
+}
+
 #[test]
 fn runtime_manifest_points_to_packed_startup_node() {
     let dir = tempfile::tempdir().unwrap();
@@ -41,9 +47,7 @@ format_version = 1
     step_write_runtime_manifest(&ctx).unwrap();
 
     assert!(ctx.build_dir.join("data/worlds/levels/start.bin").exists());
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
         manifest.startup_node_bin.as_deref(),
         Some("worlds/levels/start.bin")
@@ -54,8 +58,14 @@ format_version = 1
     assert_eq!(manifest.persistence_secret_key_env, None);
     assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
     assert_eq!(manifest.graphics.backend, "wgpu");
-    assert_eq!(manifest.graphics.device_preference, "auto");
-    assert_eq!(manifest.graphics.software_adapter, "forbid");
+    assert_eq!(
+        manifest.graphics.device_preference,
+        GraphicsPreference::Auto
+    );
+    assert_eq!(
+        manifest.graphics.software_adapter,
+        SoftwareAdapterPolicy::Forbid
+    );
     assert_eq!(manifest.graphics.adapter_index, None);
 }
 
@@ -84,11 +94,17 @@ macos = "metal"
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
-    let text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml")).unwrap();
-    let manifest: RuntimeManifest = toml::from_str(&text).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.graphics.backend, "metal");
-    assert_eq!(manifest.graphics.device_preference, "performance");
-    assert_eq!(manifest.graphics.software_adapter, "require");
+    assert_eq!(
+        manifest.graphics.device_preference,
+        GraphicsPreference::Performance
+    );
+    assert_eq!(
+        manifest.graphics.software_adapter,
+        SoftwareAdapterPolicy::Require
+    );
     assert_eq!(manifest.graphics.adapter_index, Some(3));
 }
 
@@ -128,16 +144,20 @@ format_version = 1
     step_write_runtime_manifest(&ctx).unwrap();
 
     assert!(ctx.build_dir.join("data/scenes/main.runtime.bin").exists());
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
         manifest.startup_node_bin.as_deref(),
         Some("scenes/main.runtime.bin")
     );
     assert_eq!(manifest.graphics.backend, "wgpu");
-    assert_eq!(manifest.graphics.device_preference, "auto");
-    assert_eq!(manifest.graphics.software_adapter, "forbid");
+    assert_eq!(
+        manifest.graphics.device_preference,
+        GraphicsPreference::Auto
+    );
+    assert_eq!(
+        manifest.graphics.software_adapter,
+        SoftwareAdapterPolicy::Forbid
+    );
 }
 
 #[test]
@@ -162,9 +182,7 @@ enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert!(manifest
         .engine_packages
         .contains(&"acacia-core".to_string()));
@@ -214,13 +232,7 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    assert!(
-        manifest_text.contains("isometric_angle"),
-        "runtime.toml should contain isometric_angle when set"
-    );
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.isometric_angle, Some(30.0));
     assert_eq!(manifest.y_sort_scale, Some(100.0));
     assert_eq!(manifest.max_save_slots, 7);
@@ -250,17 +262,7 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    assert!(
-        !manifest_text.contains("isometric_angle"),
-        "runtime.toml should NOT contain isometric_angle when not set"
-    );
-    assert!(
-        !manifest_text.contains("y_sort_scale"),
-        "runtime.toml should NOT contain y_sort_scale when not set"
-    );
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.isometric_angle, None);
     assert_eq!(manifest.y_sort_scale, None);
 }
@@ -304,10 +306,16 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
         .is_file());
     assert!(!ctx.build_dir.join("data/settings/user").exists());
 
-    let runtime = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml")).unwrap();
-    assert!(runtime.contains("settings/project/layers.acaciadata"));
-    assert!(runtime.contains("settings/player/player.acaciadata"));
-    assert!(!runtime.contains("settings/user/editor.acaciadata"));
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(manifest
+        .project_settings
+        .contains(&"settings/project/layers.acaciadata".to_string()));
+    assert!(manifest
+        .project_settings
+        .contains(&"settings/player/player.acaciadata".to_string()));
+    assert!(!manifest
+        .project_settings
+        .contains(&"settings/user/editor.acaciadata".to_string()));
 }
 
 #[test]
@@ -337,9 +345,7 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
-        .expect("runtime manifest should exist");
-    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.max_save_slots, 5);
     assert_eq!(manifest.persistence_encryption, "aes-256-gcm");
     assert_eq!(manifest.persistence_integrity, "hmac-sha256");

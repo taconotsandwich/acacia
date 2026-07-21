@@ -10,7 +10,6 @@ use crate::pending_scripts::attach_pending_managed_scripts_report;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
 use crate::world_boot::apply_project_renderer_merge;
-#[cfg(any(feature = "server", feature = "scripting"))]
 use crate::StartupFailure;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
@@ -213,7 +212,7 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
 
 #[cfg(feature = "server")]
 fn validate_server_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
-    for required in ["runtime.toml", "catalog.bin"] {
+    for required in ["runtime.bin", "catalog.bin"] {
         let path = data_dir.join(required);
         if !path.is_file() {
             return Err(format!(
@@ -226,23 +225,66 @@ fn validate_server_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
 }
 
 fn handle_startup_error(app: &mut App, message: impl Into<String>) -> bool {
-    let message = message.into();
-    #[cfg(feature = "server")]
-    {
-        StartupFailure::record(app, message);
-        true
-    }
-    #[cfg(not(feature = "server"))]
-    {
-        let _ = app;
-        tracing::warn!("{message}");
-        false
+    StartupFailure::record(app, message);
+    true
+}
+
+#[cfg(test)]
+mod strict_tests {
+    use super::*;
+
+    #[test]
+    fn malformed_runtime_metadata_is_fatal_for_players() {
+        let data_dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            data_dir.path().join("runtime.bin"),
+            b"not a binary manifest",
+        )
+        .unwrap();
+        let mut app = App::new();
+
+        boot_project_from_data_dir(&mut app, data_dir.path());
+
+        let failure = app.world.resource::<StartupFailure>();
+        assert!(failure
+            .summary()
+            .contains("failed to load runtime metadata"));
     }
 }
 
 #[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
+
+    /// A minimal, graphics-disabled binary runtime manifest, used to satisfy the
+    /// server required-files gate without exercising the (separate) decode-error
+    /// path.
+    fn encode_minimal_runtime_manifest() -> Vec<u8> {
+        use acacia_loader::{
+            GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+        };
+        acacia_loader::binary_manifest::encode(&RuntimeManifest {
+            project_name: String::new(),
+            startup_world: None,
+            startup_node_bin: None,
+            engine_packages: Vec::new(),
+            project_settings: Vec::new(),
+            graphics: GraphicsManifest {
+                backend: "disabled".to_string(),
+                device_preference: GraphicsPreference::Auto,
+                software_adapter: SoftwareAdapterPolicy::Forbid,
+                adapter_index: None,
+            },
+            isometric_angle: None,
+            y_sort_scale: None,
+            max_save_slots: 10,
+            persistence_encryption: "none".to_string(),
+            persistence_integrity: "none".to_string(),
+            persistence_secret_key_env: None,
+            static_native_plugins: Vec::new(),
+            native_plugins: Vec::new(),
+        })
+    }
 
     #[test]
     fn empty_data_directory_records_a_fatal_server_startup_error() {
@@ -252,13 +294,17 @@ mod tests {
         boot_project_from_data_dir(&mut app, data_dir.path());
 
         let failure = app.world.resource::<StartupFailure>();
-        assert!(failure.summary().contains("runtime.toml"));
+        assert!(failure.summary().contains("runtime.bin"));
     }
 
     #[test]
     fn missing_catalog_records_a_fatal_server_startup_error() {
         let data_dir = tempfile::tempdir().unwrap();
-        std::fs::write(data_dir.path().join("runtime.toml"), "").unwrap();
+        std::fs::write(
+            data_dir.path().join("runtime.bin"),
+            encode_minimal_runtime_manifest(),
+        )
+        .unwrap();
         let mut app = App::new();
 
         boot_project_from_data_dir(&mut app, data_dir.path());
@@ -271,7 +317,11 @@ mod tests {
     fn malformed_runtime_metadata_records_a_fatal_server_startup_error() {
         let data_dir = tempfile::tempdir().unwrap();
         std::fs::write(data_dir.path().join("catalog.bin"), b"").unwrap();
-        std::fs::write(data_dir.path().join("runtime.toml"), "not = [valid").unwrap();
+        std::fs::write(
+            data_dir.path().join("runtime.bin"),
+            b"not a binary manifest",
+        )
+        .unwrap();
         let mut app = App::new();
 
         boot_project_from_data_dir(&mut app, data_dir.path());
@@ -286,7 +336,11 @@ mod tests {
     #[test]
     fn malformed_project_settings_record_a_fatal_server_startup_error() {
         let data_dir = tempfile::tempdir().unwrap();
-        std::fs::write(data_dir.path().join("runtime.toml"), "").unwrap();
+        std::fs::write(
+            data_dir.path().join("runtime.bin"),
+            encode_minimal_runtime_manifest(),
+        )
+        .unwrap();
         std::fs::write(
             data_dir.path().join("catalog.bin"),
             acacia_loader::BinaryCatalog::encode(&[], &[]),

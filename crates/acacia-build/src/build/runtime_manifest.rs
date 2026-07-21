@@ -2,69 +2,11 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_app::SettingsScope;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
+use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
 
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
-
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct RuntimeManifest {
-    pub(super) project_name: String,
-    pub(super) graphics: RuntimeGraphicsManifest,
-    pub(super) startup_world: Option<String>,
-    pub(super) startup_node_bin: Option<String>,
-    pub(super) max_save_slots: u32,
-    #[serde(default = "default_persistence_encryption")]
-    pub(super) persistence_encryption: String,
-    #[serde(default = "default_persistence_integrity")]
-    pub(super) persistence_integrity: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) persistence_secret_key_env: Option<String>,
-    #[serde(default)]
-    pub(super) engine_packages: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) project_settings: Vec<String>,
-    /// Project-configured isometric sort angle in degrees. When `Some`,
-    /// the runtime installs `IsometricProjection::from_angle_degrees(angle)`
-    /// before `SpritePlugin` runs. When `None`, the renderer falls back to
-    /// the default `x + y` formula.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) isometric_angle: Option<f32>,
-    /// Project-configured YSort/IsometricSort depth scale. When `Some`, the
-    /// runtime installs `YSortScale(scale)` before `SpritePlugin` runs. When
-    /// `None`, the renderer quantizes depth at `1.0` (whole world units).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) y_sort_scale: Option<f32>,
-    /// RELEASE static linking (the design notes): names of native plugins
-    /// force-linked into the host executable. The runtime registers each with
-    /// the C# DllImport resolver under the `@main` sentinel. Empty for dev
-    /// builds (which use the `native_plugins` dylib map instead). Listed before
-    /// the `native_plugins` table so the table stays last in the TOML.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) static_native_plugins: Vec<String>,
-    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
-    pub(super) native_plugins: std::collections::HashMap<String, String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct RuntimeGraphicsManifest {
-    pub(super) backend: String,
-    pub(super) device_preference: String,
-    pub(super) software_adapter: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) adapter_index: Option<u32>,
-}
-
-impl RuntimeGraphicsManifest {
-    fn from_context(ctx: &BuildContext) -> Self {
-        Self {
-            backend: ctx.graphics_backend.as_str().to_string(),
-            device_preference: ctx.manifest.graphics.device_preference.as_str().to_string(),
-            software_adapter: ctx.manifest.graphics.software_adapter.as_str().to_string(),
-            adapter_index: ctx.manifest.graphics.adapter_index,
-        }
-    }
-}
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 10/14: writing runtime metadata...");
@@ -103,23 +45,31 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
 
     let manifest = RuntimeManifest {
         project_name: ctx.manifest.project.name.clone(),
-        graphics: RuntimeGraphicsManifest::from_context(ctx),
         startup_world,
         startup_node_bin,
+        engine_packages: runtime_manifest_engine_packages(ctx),
+        project_settings: collect_project_settings_manifest_paths(ctx)?,
+        graphics: GraphicsManifest {
+            backend: ctx.graphics_backend.as_str().to_string(),
+            device_preference: graphics_preference_from_name(
+                ctx.manifest.graphics.device_preference.as_str(),
+            )?,
+            software_adapter: software_policy_from_name(
+                ctx.manifest.graphics.software_adapter.as_str(),
+            )?,
+            adapter_index: ctx.manifest.graphics.adapter_index,
+        },
+        isometric_angle: rendering_2d.isometric_angle,
+        y_sort_scale: rendering_2d.y_sort_scale,
         max_save_slots: persistence.max_save_slots,
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
         persistence_secret_key_env,
-        engine_packages: runtime_manifest_engine_packages(ctx),
-        project_settings: collect_project_settings_manifest_paths(ctx)?,
-        isometric_angle: rendering_2d.isometric_angle,
-        y_sort_scale: rendering_2d.y_sort_scale,
         static_native_plugins: ctx.native_plugin_statics.clone(),
-        native_plugins: ctx.native_plugin_outputs.clone(),
+        native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
     };
-    let toml = toml::to_string_pretty(&manifest)
-        .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
-    std::fs::write(data_dir.join("runtime.toml"), toml)?;
+    let bytes = acacia_loader::binary_manifest::encode(&manifest);
+    std::fs::write(data_dir.join("runtime.bin"), bytes)?;
     Ok(())
 }
 
@@ -246,10 +196,38 @@ pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliErr
     Ok(normalized)
 }
 
-fn default_persistence_encryption() -> String {
-    "none".to_string()
+fn graphics_preference_from_name(name: &str) -> Result<GraphicsPreference, CliError> {
+    match name {
+        "auto" => Ok(GraphicsPreference::Auto),
+        "performance" => Ok(GraphicsPreference::Performance),
+        "efficiency" => Ok(GraphicsPreference::Efficiency),
+        other => Err(CliError::Other(format!(
+            "unknown graphics preference '{other}' in runtime manifest"
+        ))),
+    }
 }
 
-fn default_persistence_integrity() -> String {
-    "none".to_string()
+fn software_policy_from_name(name: &str) -> Result<SoftwareAdapterPolicy, CliError> {
+    match name {
+        "forbid" => Ok(SoftwareAdapterPolicy::Forbid),
+        "allow_fallback" => Ok(SoftwareAdapterPolicy::AllowFallback),
+        "require" => Ok(SoftwareAdapterPolicy::Require),
+        other => Err(CliError::Other(format!(
+            "unknown software adapter policy '{other}' in runtime manifest"
+        ))),
+    }
+}
+
+/// Flatten the native-plugin dylib map into `(name, path)` pairs sorted by
+/// name, so [`acacia_loader::binary_manifest::encode`] emits a deterministic
+/// manifest regardless of `HashMap` iteration order.
+fn sorted_native_plugins(
+    outputs: &std::collections::HashMap<String, String>,
+) -> Vec<(String, String)> {
+    let mut pairs: Vec<(String, String)> = outputs
+        .iter()
+        .map(|(name, path)| (name.clone(), path.clone()))
+        .collect();
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    pairs
 }

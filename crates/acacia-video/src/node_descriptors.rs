@@ -63,7 +63,11 @@ fn video_player_descriptor() -> desc::ComponentDescriptor {
 fn video_player_fields() -> Vec<desc::FieldDescriptor> {
     vec![
         asset_ref_field("clip", "Clip"),
-        enum_field("render_mode", "Render Mode", &["MaterialOverride", "ApiOnly"]),
+        enum_field(
+            "render_mode",
+            "Render Mode",
+            &["MaterialOverride", "ApiOnly"],
+        ),
         field("looping", "Looping", desc::FieldType::Bool),
         field("speed", "Speed", desc::FieldType::F32),
         enum_field(

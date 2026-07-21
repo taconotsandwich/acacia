@@ -17,9 +17,10 @@ pub(super) async fn load_web_boot_data(
     ),
     RuntimeError,
 > {
-    let runtime_url = web_data_url(data_base_url, "runtime.toml")?;
-    let config_text = fetch_text(&runtime_url).await?;
-    let config: RuntimeConfig = toml::from_str(&config_text)?;
+    let runtime_url = web_data_url(data_base_url, "runtime.bin")?;
+    let config_bytes = fetch_bytes(&runtime_url).await?;
+    let manifest = acacia_loader::binary_manifest::from_bytes(&config_bytes)?;
+    let config = RuntimeConfig::from_manifest(manifest);
 
     let catalog_url = web_data_url(data_base_url, "catalog.bin")?;
     let catalog_bytes = fetch_bytes(&catalog_url).await?;

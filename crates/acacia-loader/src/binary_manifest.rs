@@ -93,7 +93,7 @@ pub struct GraphicsManifest {
     pub adapter_index: Option<u32>,
 }
 
-/// Baked runtime manifest: the binary replacement for `data/runtime.toml`.
+/// Baked runtime manifest stored at `data/runtime.bin`.
 ///
 /// `Eq` is intentionally not derived: the `isometric_angle` and `y_sort_scale`
 /// `f32` fields only implement `PartialEq`.

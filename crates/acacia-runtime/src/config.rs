@@ -3,6 +3,10 @@ use crate::RuntimeError;
 
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(
+    any(not(feature = "acacia-render"), feature = "server"),
+    allow(dead_code)
+)]
 pub(crate) struct RuntimeGraphicsConfig {
     #[serde(default = "default_graphics_backend")]
     pub(crate) backend: String,
@@ -64,6 +68,10 @@ pub(crate) struct RuntimeConfig {
     #[serde(default)]
     pub(crate) project_name: String,
     #[serde(default)]
+    #[cfg_attr(
+        any(not(feature = "acacia-render"), feature = "server"),
+        allow(dead_code)
+    )]
     pub(crate) graphics: RuntimeGraphicsConfig,
     #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -124,6 +132,27 @@ pub(crate) struct RuntimeConfig {
     #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
+}
+
+impl RuntimeGraphicsConfig {
+    fn from_manifest(graphics: acacia_loader::GraphicsManifest) -> Self {
+        Self {
+            backend: graphics.backend,
+            device_preference: (match graphics.device_preference {
+                acacia_loader::GraphicsPreference::Auto => "auto",
+                acacia_loader::GraphicsPreference::Performance => "performance",
+                acacia_loader::GraphicsPreference::Efficiency => "efficiency",
+            })
+            .to_string(),
+            software_adapter: (match graphics.software_adapter {
+                acacia_loader::SoftwareAdapterPolicy::Forbid => "forbid",
+                acacia_loader::SoftwareAdapterPolicy::AllowFallback => "allow_fallback",
+                acacia_loader::SoftwareAdapterPolicy::Require => "require",
+            })
+            .to_string(),
+            adapter_index: graphics.adapter_index,
+        }
+    }
 }
 
 impl Default for RuntimeConfig {
@@ -232,14 +261,37 @@ impl RuntimeConfig {
 }
 
 impl RuntimeConfig {
+    /// Rebuild a [`RuntimeConfig`] from the baked binary runtime manifest
+    /// (`data/runtime.bin`) produced by `acacia-build`. This is the sole decode
+    /// path for the manifest on both native and web; there is no text parse.
+    pub(crate) fn from_manifest(manifest: acacia_loader::RuntimeManifest) -> Self {
+        Self {
+            project_name: manifest.project_name,
+            startup_world: manifest.startup_world,
+            startup_node_bin: manifest.startup_node_bin,
+            engine_packages: manifest.engine_packages,
+            project_settings: manifest.project_settings,
+            graphics: RuntimeGraphicsConfig::from_manifest(manifest.graphics),
+            isometric_angle: manifest.isometric_angle,
+            y_sort_scale: manifest.y_sort_scale,
+            max_save_slots: manifest.max_save_slots,
+            persistence_encryption: manifest.persistence_encryption,
+            persistence_integrity: manifest.persistence_integrity,
+            persistence_secret_key_env: manifest.persistence_secret_key_env,
+            static_native_plugins: manifest.static_native_plugins,
+            native_plugins: manifest.native_plugins.into_iter().collect(),
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
-        let path = data_dir.join("runtime.toml");
+        let path = data_dir.join("runtime.bin");
         if !path.exists() {
             return Ok(Self::default());
         }
-        let text = std::fs::read_to_string(&path)?;
-        Ok(toml::from_str(&text)?)
+        let bytes = std::fs::read(&path)?;
+        let manifest = acacia_loader::binary_manifest::from_bytes(&bytes)?;
+        Ok(Self::from_manifest(manifest))
     }
 }
 

@@ -64,3 +64,57 @@ fn runtime_config_rejects_startup_scene() {
     let result = toml::from_str::<RuntimeConfig>(toml);
     assert!(result.is_err());
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
+    acacia_loader::RuntimeManifest {
+        project_name: String::new(),
+        startup_world: None,
+        startup_node_bin: None,
+        engine_packages: Vec::new(),
+        project_settings: Vec::new(),
+        graphics: acacia_loader::GraphicsManifest {
+            backend: "wgpu".to_string(),
+            device_preference: acacia_loader::GraphicsPreference::Auto,
+            software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
+            adapter_index: None,
+        },
+        isometric_angle: None,
+        y_sort_scale: None,
+        max_save_slots: 10,
+        persistence_encryption: "none".to_string(),
+        persistence_integrity: "none".to_string(),
+        persistence_secret_key_env: None,
+        static_native_plugins: Vec::new(),
+        native_plugins: Vec::new(),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn runtime_config_load_maps_binary_manifest_fields() {
+    let data_dir = tempfile::tempdir().expect("temporary data directory");
+    let mut manifest = minimal_binary_manifest();
+    manifest.project_name = "Mapped".to_string();
+    manifest.engine_packages = vec!["acacia-core".to_string()];
+    manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;
+    manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::AllowFallback;
+    manifest.isometric_angle = Some(30.0);
+    manifest.static_native_plugins = vec!["physics".to_string()];
+    manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
+    std::fs::write(
+        data_dir.path().join("runtime.bin"),
+        acacia_loader::binary_manifest::encode(&manifest),
+    )
+    .expect("write runtime metadata");
+
+    let config = RuntimeConfig::load(data_dir.path()).expect("manifest should load");
+    assert_eq!(config.project_name, "Mapped");
+    assert_eq!(config.graphics.device_preference, "efficiency");
+    assert_eq!(config.graphics.software_adapter, "allow_fallback");
+    assert_eq!(config.isometric_angle, Some(30.0));
+    assert_eq!(config.static_native_plugins, vec!["physics".to_string()]);
+    assert_eq!(
+        config.native_plugins.get("audio").map(String::as_str),
+        Some("plugins/audio.dylib")
+    );
+}
