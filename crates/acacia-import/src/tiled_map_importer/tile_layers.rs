@@ -3,10 +3,15 @@ use std::path::Path;
 
 use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput};
 use acacia_core::AssetId;
-use acacia_tilemap::tile_data::TileData;
+use acacia_tilemap::tile_data::{TileCell, TileData};
 use acacia_tilemap::tilemap::Projection;
 
 use crate::tiled_map::{Layer, Orientation, TiledMap};
+
+const GID_TILE_MASK: u32 = 0x0FFF_FFFF;
+const GID_FLIP_HORIZONTAL: u32 = 0x8000_0000;
+const GID_FLIP_VERTICAL: u32 = 0x4000_0000;
+const GID_FLIP_DIAGONAL: u32 = 0x2000_0000;
 
 pub(super) struct TilesetInfo {
     pub(super) first_gid: u32,
@@ -52,7 +57,7 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                let mut tiles: Vec<Option<u16>> = Vec::with_capacity(cell_count);
+                let mut tiles: Vec<TileCell> = Vec::with_capacity(cell_count);
                 let mut hits = 0usize;
 
                 // Orthogonal maps reverse Tiled's top-first rows for the
@@ -65,38 +70,32 @@ pub(super) fn emit_tile_layer_data(
                     let source_row = source_row_for_output(map.orientation, layer_h, output_row);
                     let base = source_row * layer_w;
                     for &raw_gid in &tile_layer.data[base..base + layer_w] {
-                        if raw_gid == 0 {
-                            tiles.push(None);
+                        let gid = raw_gid & GID_TILE_MASK;
+                        if gid == 0 {
+                            tiles.push(TileCell::EMPTY);
                             continue;
                         }
-                        let gid = raw_gid;
 
                         // GIDs below this tileset's first_gid belong to a
                         // different (earlier) tileset.
                         if gid < ts.first_gid {
-                            tiles.push(None);
+                            tiles.push(TileCell::EMPTY);
                             continue;
                         }
 
                         let local = gid - ts.first_gid;
                         if local >= ts.tile_count {
                             // Belongs to a later tileset (or no tileset).
-                            tiles.push(None);
+                            tiles.push(TileCell::EMPTY);
                             continue;
                         }
 
-                        let local_u16 = local as u16;
-                        if local_u16 == acacia_tilemap::tile_data::EMPTY_TILE {
-                            tracing::warn!(
-                                "Layer '{}': local tile id {local_u16:#x} collides with the EMPTY_TILE \
-                                 sentinel; treating as empty",
-                                tile_layer.name
-                            );
-                            tiles.push(None);
-                            continue;
-                        }
-
-                        tiles.push(Some(local_u16));
+                        tiles.push(TileCell::transformed(
+                            local,
+                            raw_gid & GID_FLIP_HORIZONTAL != 0,
+                            raw_gid & GID_FLIP_VERTICAL != 0,
+                            raw_gid & GID_FLIP_DIAGONAL != 0,
+                        ));
                         hits += 1;
                     }
                 }
@@ -107,13 +106,11 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                let subasset_key = format!("tile_data/{}/{}", tile_layer.id, ts.first_gid);
+                let subasset_key = format!("tile_data/{}/{}.bin", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key);
 
                 let tile_data = TileData::from_tiles(tiles);
-                let bytes = tile_data.to_bytes().map_err(|err| {
-                    AssetRegistryError::Import(format!("TileData encode error: {err}"))
-                })?;
+                let bytes = tile_data.to_bytes();
 
                 let bin_path = cache_parent.join(format!("{tile_data_id}.bin"));
                 fs::write(&bin_path, &bytes)?;
@@ -150,7 +147,7 @@ pub(super) fn emit_tile_layer_data(
             if emitted_for_layer == 0 {
                 // The layer had GIDs but none of them resolved against
                 // any tileset. Surface that to help diagnose bad GID ranges.
-                let any_non_empty = tile_layer.data.iter().any(|&g| g != 0);
+                let any_non_empty = tile_layer.data.iter().any(|&g| g & GID_TILE_MASK != 0);
                 if any_non_empty {
                     tracing::warn!(
                         "Layer '{}': no GIDs resolved against any tileset; no tile data \

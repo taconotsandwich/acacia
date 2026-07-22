@@ -112,17 +112,20 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("texture/1"))
-            .expect("texture/1")
+            .find(|output| output.subasset.as_deref() == Some("texture/1.tex"))
+            .expect("texture/1.tex")
             .asset_id,
-        ctx.subasset_id("texture/1")
+        ctx.subasset_id("texture/1.tex")
     );
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tileset/1"))
-        .expect("tileset/1");
-    assert_eq!(tileset_output.asset_id, ctx.subasset_id("tileset/1"));
+        .find(|output| output.subasset.as_deref() == Some("tileset/1.tileset"))
+        .expect("tileset/1.tileset");
+    assert_eq!(
+        tileset_output.asset_id,
+        ctx.subasset_id("tileset/1.tileset")
+    );
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
     let mut load_ctx = LoadContext::new(ctx.asset_id);
@@ -209,7 +212,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     assert!(result
         .outputs
         .iter()
-        .any(|output| output.subasset.as_deref() == Some("tileset/1")));
+        .any(|output| output.subasset.as_deref() == Some("tileset/1.tileset")));
     assert!(result
         .outputs
         .iter()
@@ -270,8 +273,7 @@ fn emitted_node(result: &ImportResult) -> NodeFile {
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("Node output");
-    let text = fs::read_to_string(&output.output_path).expect("read Node output");
-    let node = acacia_node::parse_node_file(&text).expect("parse Node output");
+    let node = read_packed_node(Path::new(&output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node)
         .expect("Node output passes strict dimension validation");
     node

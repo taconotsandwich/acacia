@@ -11,7 +11,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, TileCollision, TileDef, Tilemap, Tileset};
+use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap, Tileset};
 use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
@@ -58,7 +58,7 @@ fn open_def() -> TileDef {
     TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
-fn spawn_tilemap(tileset: Handle<Tileset>, size: UVec2, tiles: Vec<Option<u16>>) -> FfiEntity {
+fn spawn_tilemap(tileset: Handle<Tileset>, size: UVec2, tiles: Vec<TileCell>) -> FfiEntity {
     let entity = acacia_entity_create();
     let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
         .expect("tile data length matches grid size");
@@ -72,7 +72,7 @@ fn size_and_projection_report_component_state() {
     set_world_ptr(&mut world as *mut World);
 
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-    let entity = spawn_tilemap(tileset, UVec2::new(3, 2), vec![None; 6]);
+    let entity = spawn_tilemap(tileset, UVec2::new(3, 2), vec![TileCell::EMPTY; 6]);
 
     let (mut width, mut height) = (0u32, 0u32);
     assert_eq!(
@@ -123,7 +123,7 @@ fn set_tile_writes_and_get_tile_reads_immediately() {
     set_world_ptr(&mut world as *mut World);
 
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
-    let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![None; 4]);
+    let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell::EMPTY; 4]);
 
     let mut tile = 0i32;
     assert_eq!(
@@ -173,7 +173,7 @@ fn set_tile_requires_loaded_tileset_only_for_real_ids() {
     set_world_ptr(&mut world as *mut World);
 
     let bare = Handle::<Tileset>::new(AssetId::new());
-    let entity = spawn_tilemap(bare, UVec2::new(1, 1), vec![Some(0)]);
+    let entity = spawn_tilemap(bare, UVec2::new(1, 1), vec![TileCell::new(0)]);
 
     assert_eq!(
         acacia_tilemap_set_tile(entity, 0, 0, 0),
@@ -201,7 +201,12 @@ fn collision_queries_read_the_tileset_defs() {
     let entity = spawn_tilemap(
         tileset,
         UVec2::new(2, 2),
-        vec![Some(0), Some(1), None, None],
+        vec![
+            TileCell::new(0),
+            TileCell::new(1),
+            TileCell::EMPTY,
+            TileCell::EMPTY,
+        ],
     );
 
     let mut has = u8::MAX;
@@ -253,7 +258,7 @@ fn tile_property_lookups_enforce_exact_types() {
     def.properties.insert("damage".into(), 7i64.into());
     def.properties.insert("speed".into(), 0.5f64.into());
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![Some(0)]);
+    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
 
     let (mut found, mut b, mut i, mut f) = (u8::MAX, u8::MAX, 0i64, 0f64);
     let key = "solid";
@@ -364,7 +369,7 @@ fn tile_property_string_probes_then_copies() {
     let mut def = open_def();
     def.properties.insert("kind".into(), "lava".into());
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![Some(0)]);
+    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
 
     let key = "kind";
     let (mut len, mut found) = (0i32, u8::MAX);
@@ -451,7 +456,7 @@ fn world_round_trips_cells_in_both_projections() {
     set_world_ptr(&mut world as *mut World);
 
     let tileset = loaded_tileset_handle(UVec2::new(64, 32), vec![open_def()]);
-    let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![None; 16]);
+    let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell::EMPTY; 16]);
     let e = acacia_core::Entity::from(entity);
     with_world_mut(|w| {
         let mut transform = GlobalTransform2D::identity();
@@ -503,7 +508,7 @@ fn coordinate_conversion_requires_global_transform() {
     set_world_ptr(&mut world as *mut World);
 
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![None]);
+    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::EMPTY]);
 
     let (mut out_x, mut out_y) = (0i32, 0i32);
     assert_eq!(
@@ -522,7 +527,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     set_world_ptr(&mut world as *mut World);
 
     let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
-    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![Some(1)]);
+    let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(1)]);
     let e = acacia_core::Entity::from(entity);
 
     enter_deferred();
@@ -556,7 +561,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 
     // ...while the live component is untouched until the flush.
     let live = world.get_component::<Tilemap>(e).expect("tilemap present");
-    assert_eq!(live.get_tile(0, 0), Some(1));
+    assert_eq!(live.get_tile(0, 0), TileCell::new(1));
 
     end_script_overlay();
     assert!(
@@ -568,7 +573,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     crate::domain_commands::flush_domain_commands(&mut world);
 
     let live = world.get_component::<Tilemap>(e).expect("tilemap present");
-    assert_eq!(live.get_tile(0, 0), Some(0));
+    assert_eq!(live.get_tile(0, 0), TileCell::new(0));
 
     clear_world_ptr();
     reset_dispatch_state();

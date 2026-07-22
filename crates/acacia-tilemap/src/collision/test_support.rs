@@ -1,0 +1,104 @@
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::World;
+use acacia_loader::Handle;
+use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_render2d::{Rect2, TextureAtlas};
+use glam::{UVec2, Vec2};
+
+use super::{TilemapColliderChild, TilemapColliderState};
+use crate::{
+    tilemap::Tilemap,
+    tileset::{TileCollision, TileDef, Tileset},
+    TileCell,
+};
+
+pub(super) fn setup_world() -> World {
+    let mut world = World::new();
+    world.register_component::<Tilemap>("Tilemap");
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<Collider2D>("Collider2D");
+    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<TilemapColliderState>("TilemapColliderState");
+    world.register_component::<TilemapColliderChild>("TilemapColliderChild");
+    world
+}
+
+pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> (Handle<Tileset>, AssetId) {
+    let atlas_id = AssetId::new();
+    let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
+    atlas_handle.set_loading();
+    atlas_handle.set_loaded(TextureAtlas {
+        width: 64,
+        height: 64,
+        ..Default::default()
+    });
+
+    let id = AssetId::new();
+    let handle = Handle::<Tileset>::new(id);
+    handle.set_loading();
+    handle.set_loaded(Tileset {
+        atlas: atlas_handle,
+        tile_size,
+        tiles: defs,
+    });
+    (handle, id)
+}
+
+pub(super) fn def_full() -> TileDef {
+    TileDef {
+        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
+        collision: Some(TileCollision::Full),
+        properties: Default::default(),
+    }
+}
+
+pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef {
+    TileDef {
+        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
+        collision: Some(TileCollision::Shape(points)),
+        properties: Default::default(),
+    }
+}
+
+pub(super) fn def_no_collision() -> TileDef {
+    TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))
+}
+
+pub(super) fn make_static_body() -> Rigidbody2D {
+    Rigidbody2D {
+        body_type: BodyType::Static,
+        ..Default::default()
+    }
+}
+
+pub(super) fn spawn_tilemap(
+    world: &mut World,
+    tiles: Vec<TileCell>,
+    size: UVec2,
+    tileset: Handle<Tileset>,
+) -> Entity {
+    let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
+        .expect("tile-length matches size");
+    let entity = world.spawn();
+    world.add_component(entity, tilemap);
+    entity
+}
+
+pub(super) fn collider_children(world: &World, parent: Entity) -> Vec<Entity> {
+    world
+        .collect_descendants(parent)
+        .into_iter()
+        .filter(|child| {
+            world
+                .get_component::<TilemapColliderChild>(*child)
+                .is_some()
+        })
+        .collect()
+}

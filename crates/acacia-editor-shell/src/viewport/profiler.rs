@@ -120,7 +120,7 @@ impl ViewportRenderer {
                     .tilemaps
                     .iter()
                     .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                    .filter(|tile| **tile != 0)
+                    .filter(|tile| tile[1] != 0)
                     .count();
                 stats.prepared_tile_atlases = frame
                     .tilemaps

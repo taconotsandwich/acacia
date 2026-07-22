@@ -58,15 +58,14 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
         "expected 2 TileData outputs (one per layer)"
     );
 
-    // Parse the emitted .node file and verify structure.
+    // Decode the emitted packed Node and verify its structure.
     let node_output = result
         .outputs
         .iter()
         .find(|o| o.type_name == "Node")
         .unwrap();
     let node_bytes = fs::read(&node_output.output_path).expect("read node file");
-    let node_text = String::from_utf8(node_bytes).expect("utf8");
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    let node_file = acacia_node::binary::read_binary(&node_bytes).expect("decode packed Node");
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 

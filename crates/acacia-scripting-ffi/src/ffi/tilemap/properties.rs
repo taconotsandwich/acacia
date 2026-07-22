@@ -46,7 +46,7 @@ fn tile_property(
             Ok(id) => id,
             Err(status) => return status,
         };
-        let value = tileset.tiles[usize::from(id)].properties.get(&key);
+        let value = tileset.tiles[id as usize].properties.get(&key);
         let found = value.map(extract).unwrap_or(false);
         unsafe { *out_found = u8::from(found) };
         StatusCode::Ok

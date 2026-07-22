@@ -89,7 +89,7 @@ cell_size = [16, 16]
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset"))
+        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset file");
     let mut load_ctx = LoadContext::new(asset_id);
@@ -148,7 +148,7 @@ walkable = false
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset"))
+        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
@@ -220,7 +220,7 @@ anchor = [32.0, 176.0]
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset"))
+        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);

@@ -17,7 +17,7 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::tile_data::TileData;
+use crate::tile_data::{TileCell, TileData};
 use crate::tileset::Tileset;
 
 #[cfg(feature = "physics-2d")]
@@ -153,12 +153,11 @@ impl std::error::Error for TileDataLenMismatch {}
 pub struct Tilemap {
     tileset: Handle<Tileset>,
     /// Handle to the binary tile grid asset. Until hydration, `tiles` may be
-    /// an empty placeholder of length `size.x * size.y` filled with `None`.
+    /// an empty placeholder of length `size.x * size.y`.
     tile_data: Handle<TileData>,
     size: UVec2,
     /// Row-major tile grid. `tiles[y * size.x + x]` is the tile at `(x, y)`.
-    /// `None` is an empty cell.
-    tiles: Vec<Option<u16>>,
+    tiles: Vec<TileCell>,
     pub sort_layer: u8,
     pub sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
@@ -173,7 +172,7 @@ pub struct Tilemap {
 }
 
 impl Tilemap {
-    /// Empty placeholder tilemap. All cells start as `None`; the hydration
+    /// Empty placeholder tilemap. All cells start as [`TileCell::EMPTY`]; the hydration
     /// system fills them in once the referenced [`TileData`] asset loads.
     /// Allocates a zero-sized buffer when `size.x * size.y` overflows a
     /// `usize`; the spec mandates `size = (0, 0)` issues zero draw calls and
@@ -190,7 +189,7 @@ impl Tilemap {
             tileset,
             tile_data,
             size,
-            tiles: vec![None; cell_count],
+            tiles: vec![TileCell::EMPTY; cell_count],
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
@@ -208,7 +207,7 @@ impl Tilemap {
         size: UVec2,
         sort_layer: u8,
         sort_order: i16,
-        tiles: Vec<Option<u16>>,
+        tiles: Vec<TileCell>,
     ) -> Result<Self, TileDataLenMismatch> {
         let expected = cell_count(size);
         if tiles.len() != expected {
@@ -249,7 +248,7 @@ impl Tilemap {
         self.size
     }
 
-    pub fn tiles(&self) -> &[Option<u16>] {
+    pub fn tiles(&self) -> &[TileCell] {
         &self.tiles
     }
 
@@ -284,10 +283,25 @@ impl Tilemap {
         self.collision_dirty.mark_all(self.revision);
     }
 
+    /// Select a tile-data asset with its exact grid dimensions. Used by
+    /// animated tilemaps whose frame dimensions may differ. The grid is
+    /// cleared until hydration applies the selected asset.
+    pub fn set_tile_data_frame(&mut self, tile_data: Handle<TileData>, size: UVec2) {
+        if self.tile_data.id() == tile_data.id() && self.size == size {
+            return;
+        }
+        self.tile_data = tile_data;
+        self.size = size;
+        self.tiles = vec![TileCell::EMPTY; cell_count(size)];
+        self.bump_revision();
+        #[cfg(feature = "physics-2d")]
+        self.collision_dirty.mark_all(self.revision);
+    }
+
     pub fn replace_grid(
         &mut self,
         size: UVec2,
-        tiles: Vec<Option<u16>>,
+        tiles: Vec<TileCell>,
     ) -> Result<(), TileDataLenMismatch> {
         let expected = cell_count(size);
         if tiles.len() != expected {
@@ -325,16 +339,16 @@ impl Tilemap {
         Some(y as usize * self.size.x as usize + x as usize)
     }
 
-    /// Tile at `(x, y)`. Returns `None` both for empty cells and for
-    /// out-of-bounds coordinates — the caller bounds-checks via
-    /// [`Self::linear_index`] when the distinction matters.
-    pub fn get_tile(&self, x: u32, y: u32) -> Option<u16> {
-        self.linear_index(x, y).and_then(|i| self.tiles[i])
+    /// Tile at `(x, y)`. Out-of-bounds coordinates read as an empty cell;
+    /// callers use [`Self::linear_index`] when the distinction matters.
+    pub fn get_tile(&self, x: u32, y: u32) -> TileCell {
+        self.linear_index(x, y)
+            .map_or(TileCell::EMPTY, |i| self.tiles[i])
     }
 
     /// Set the tile at `(x, y)`. Returns [`OutOfBounds`] for out-of-range
     /// coordinates.
-    pub fn set_tile(&mut self, x: u32, y: u32, tile: Option<u16>) -> Result<(), OutOfBounds> {
+    pub fn set_tile(&mut self, x: u32, y: u32, tile: TileCell) -> Result<(), OutOfBounds> {
         let i = self.linear_index(x, y).ok_or(OutOfBounds {
             x,
             y,
@@ -352,7 +366,7 @@ impl Tilemap {
     /// Set the tile at `(x, y)`. Silently no-ops for out-of-range coordinates.
     /// Spec lists "silently clamps" as an acceptable failure mode; this is
     /// the no-op variant when callers want it explicit.
-    pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: Option<u16>) {
+    pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: TileCell) {
         if let Some(i) = self.linear_index(x, y) {
             if self.tiles[i] == tile {
                 return;

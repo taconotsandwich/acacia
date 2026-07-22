@@ -92,7 +92,7 @@ mod tests {
     use acacia_render2d::{Rect2, TextureAtlas};
     use glam::Vec2;
 
-    use crate::tile_data::TileData;
+    use crate::tile_data::{TileCell, TileData};
     use crate::tileset::{TileCollision, TileDef};
 
     use super::*;
@@ -120,7 +120,7 @@ mod tests {
             UVec2::ONE,
             0,
             0,
-            vec![Some(0)],
+            vec![TileCell::new(0)],
         )
         .unwrap()
     }

@@ -1,5 +1,6 @@
 use acacia_core::{AssetId, Entity};
 use acacia_scripting_core::FfiLight2D;
+use acacia_tilemap::TileCell;
 use glam::Vec2;
 
 #[derive(Debug)]
@@ -36,6 +37,6 @@ pub enum Render2dCommand {
         entity: Entity,
         x: u32,
         y: u32,
-        tile: Option<u16>,
+        tile: TileCell,
     },
 }

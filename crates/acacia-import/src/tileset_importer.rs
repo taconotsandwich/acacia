@@ -27,12 +27,6 @@ use acacia_asset::{
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 
-use crate::compression::{
-    compress_mip, format_for_profile, premultiply_srgb_bytes, resolve_texture_format,
-    InputColorSpace, ATEX_MAGIC, ATEX_V1,
-};
-use crate::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
-use crate::sprite_slicing::SpriteEmission;
 use crate::tiled_tileset_emit::{
     emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
 };
@@ -42,6 +36,12 @@ use crate::tileset_settings::{
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::compression::{
+    compress_mip, format_for_profile, premultiply_srgb_bytes, resolve_texture_format,
+    InputColorSpace, ATEX_MAGIC, ATEX_V1,
+};
+use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
+use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const TILESET_IMPORTER_FINGERPRINT: &str = "binary-value";
 
@@ -257,12 +257,19 @@ impl Importer for TilesetImporter {
             normal_map: None,
         };
 
-        let mut sub_outputs =
-            emit_sprite_outputs(ctx, ctx.asset_id, img_w, img_h, &emissions, &common)?;
+        let mut sub_outputs = emit_sprite_outputs(
+            ctx,
+            ctx.asset_id,
+            "atlas.atlas",
+            img_w,
+            img_h,
+            &emissions,
+            &common,
+        )?;
 
         // Step 8 & 9: build StoredTileset and write its cache file.
-        let atlas_subasset_id = ctx.subasset_id("atlas");
-        let tileset_subasset_id = ctx.subasset_id("tileset");
+        let atlas_subasset_id = ctx.subasset_id("atlas.atlas");
+        let tileset_subasset_id = ctx.subasset_id("tileset.tileset");
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
@@ -274,7 +281,7 @@ impl Importer for TilesetImporter {
 
         let tileset_output = ImportOutput {
             asset_id: tileset_subasset_id,
-            subasset: Some("tileset".to_string()),
+            subasset: Some("tileset.tileset".to_string()),
             type_name: "Tileset".to_string(),
             output_path: tileset_cache_path.to_string_lossy().to_string(),
             output_hash: tileset_hash,

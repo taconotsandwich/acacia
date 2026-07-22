@@ -43,7 +43,7 @@ fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: u32, y: u32) {
         .get_component_mut::<acacia_tilemap::Tilemap>(entity)
         .expect("entity has a Tilemap component");
     tilemap
-        .set_tile(x, y, Some(0))
+        .set_tile(x, y, acacia_tilemap::TileCell::new(0))
         .expect("tile coordinate in bounds");
 }
 

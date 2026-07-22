@@ -4,12 +4,12 @@
 //! and carries per-tile definitions: a UV rect within the atlas, an optional
 //! collision shape, and a free-form properties table. The on-disk counterpart
 //! [`StoredTileset`] is what [`crate::loader::TilesetLoader`] deserialises
-//! from a `.tileset` TOML cache file.
+//! from a binary `.tileset` cache record.
 //!
 //! These types follow the same pattern as `Sprite` / `TextureAtlas` in
 //! `acacia-render2d`: the runtime form holds a typed [`Handle`] and `glam`
 //! vector types, while the stored form holds raw `AssetId` and `[f32; 2]`
-//! arrays so the on-disk representation is portable and TOML-friendly.
+//! arrays so the binary representation remains stable and portable.
 
 use std::collections::HashMap;
 
@@ -81,7 +81,7 @@ pub struct Tileset {
 impl Tileset {
     /// Look up a tile definition by id. Returns `None` if the id is out of
     /// range.
-    pub fn tile(&self, id: u16) -> Option<&TileDef> {
+    pub fn tile(&self, id: u32) -> Option<&TileDef> {
         self.tiles.get(id as usize)
     }
 }
@@ -90,19 +90,19 @@ impl Resource for Tileset {}
 impl Asset for Tileset {}
 
 // ---------------------------------------------------------------------------
-// Stored types — serde-friendly, hold AssetId references
+// Stored types — serializable, hold AssetId references
 // ---------------------------------------------------------------------------
 
 /// On-disk representation of [`TileCollision`].
 ///
-/// TOML form:
+/// Serialized form:
 /// ```toml
 /// collision = { kind = "full" }
 /// # or
 /// collision = { kind = "shape", points = [[0.0, 0.0], [16.0, 0.0], [16.0, 16.0]] }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StoredTileCollision {
     Full,
     Shape { points: Vec<[f32; 2]> },
@@ -110,24 +110,22 @@ pub enum StoredTileCollision {
 
 /// On-disk representation of a [`TileDef`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredTileDef {
     pub sprite_rect: Rect2,
     /// Anchor pixel from the sprite rect's top-left (+Y down); see
-    /// [`TileDef::anchor`]. Omitted = centred.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// [`TileDef::anchor`]. `None` means centred.
     pub anchor: Option<[f32; 2]>,
-    #[serde(default)]
     pub collision: Option<StoredTileCollision>,
-    #[serde(default)]
     pub properties: HashMap<String, acacia_binary::Value>,
 }
 
 /// On-disk representation of a [`Tileset`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredTileset {
     pub atlas: AssetId,
     pub tile_size: [u32; 2],
-    #[serde(default)]
     pub tiles: Vec<StoredTileDef>,
 }
 
@@ -154,17 +152,22 @@ mod tests {
     }
 
     #[test]
-    fn tile_def_defaults_collision_and_properties_when_absent() {
-        let stored: StoredTileDef = toml::from_str(
+    fn tile_def_requires_properties_and_rejects_unknown_fields() {
+        let missing_properties = toml::from_str::<StoredTileDef>(
             r#"
 sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
 "#,
-        )
-        .expect("deserialize");
-        assert!(stored.collision.is_none());
-        assert!(stored.properties.is_empty());
-        assert_eq!(stored.sprite_rect.min, Vec2::ZERO);
-        assert_eq!(stored.sprite_rect.max, Vec2::new(16.0, 16.0));
+        );
+        assert!(missing_properties.is_err());
+
+        let unknown = toml::from_str::<StoredTileDef>(
+            r#"
+sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
+properties = {}
+unexpected = true
+"#,
+        );
+        assert!(unknown.is_err());
     }
 
     #[test]

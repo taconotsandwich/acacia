@@ -1,7 +1,7 @@
 // Tilemap render shader.
 //
 // One draw call per Tilemap entity. The CPU prep step packs the visible
-// half-open rectangle of tile ids into a flat `array<u32>` storage buffer
+// half-open rectangle of tile cells into a flat `array<vec2<u32>>` storage buffer
 // and computes the matching `TilemapInfo` uniform. The vertex shader
 // synthesises 6 vertices per visible cell from `@builtin(vertex_index)`
 // alone.
@@ -28,7 +28,7 @@
 //
 // Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
-// Group 1 binding 1 = visible-tile storage buffer (`array<u32>`, length
+// Group 1 binding 1 = visible-tile storage buffer (`array<vec2<u32>>`, length
 //                      depends on projection mode).
 // Group 1 binding 2 = per-tile UV lookup table (`array<vec4<f32>>`, length =
 //                      info.tile_uv_count, indexed by tile id, entries are
@@ -63,14 +63,17 @@ const PROJECTION_ISOMETRIC: u32 = 1u;
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var<uniform> info: TilemapInfo;
-@group(1) @binding(1) var<storage, read> tile_data: array<u32>;
+@group(1) @binding(1) var<storage, read> tile_data: array<vec2<u32>>;
 @group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
 @group(1) @binding(3) var<storage, read> cell_coords: array<vec2<u32>>;
 @group(1) @binding(4) var<storage, read> tile_geom: array<vec4<f32>>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
-const EMPTY_TILE: u32 = 0xFFFFFFFFu;
+const CELL_FLIP_HORIZONTAL: u32 = 1u;
+const CELL_FLIP_VERTICAL: u32 = 2u;
+const CELL_FLIP_DIAGONAL: u32 = 4u;
+const CELL_OCCUPIED: u32 = 8u;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -102,11 +105,13 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
 
     var out: VertexOutput;
 
-    let raw = tile_data[tile_index];
+    let cell = tile_data[tile_index];
+    let tile_id = cell.x;
+    let cell_flags = cell.y;
     // Tile ids outside the per-tile UV table also collapse to a degenerate
     // quad — this happens when a tileset has no tile defs (count = 0) or
     // when authored data references a tile id past the tileset.
-    if (raw == EMPTY_TILE || raw >= info.tile_uv_count) {
+    if ((cell_flags & CELL_OCCUPIED) == 0u || tile_id >= info.tile_uv_count) {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         out.uv = vec2<f32>(0.0, 0.0);
         out.is_empty = 1.0;
@@ -146,7 +151,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     // world_h]`; anchor offsets are from the sprite rect's top-left in image
     // space (+Y down), while world +Y is up, so corner.y == 1 (world top,
     // image top) lands `anchor_off_y` above the centre.
-    let geom = tile_geom[raw];
+    let geom = tile_geom[tile_id];
     let world_pos = centre
         + vec2<f32>(
             corner.x * geom.z - geom.x,
@@ -158,7 +163,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     // UV: look up the per-tile rect from the storage-buffer table. Each entry
     // is `[u_min, v_min, u_max, v_max]` in normalised atlas coordinates,
     // already divided by atlas dimensions on the CPU side.
-    let uv_rect = tile_uvs[raw];
+    let uv_rect = tile_uvs[tile_id];
     let uv_min = uv_rect.xy;
     let uv_max = uv_rect.zw;
     // Flip V against the corner: world +Y is up, but atlas +V is down (texture
@@ -166,10 +171,21 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     // must sample the atlas-top of the tile rect (`uv_min.y`); corner.y == 0
     // (world bottom) samples `uv_max.y`. Without this flip every tile renders
     // vertically mirrored. U maps straight through.
-    let uv = vec2<f32>(
-        mix(uv_min.x, uv_max.x, corner.x),
-        mix(uv_max.y, uv_min.y, corner.y),
-    );
+    var sample_corner = vec2<f32>(corner.x, 1.0 - corner.y);
+    // Tiled defines the forward image transform as diagonal, horizontal,
+    // vertical. Texture lookup applies its inverse: vertical, horizontal,
+    // diagonal. Horizontal and vertical commute, but neither commutes with
+    // the diagonal axis swap.
+    if ((cell_flags & CELL_FLIP_VERTICAL) != 0u) {
+        sample_corner.y = 1.0 - sample_corner.y;
+    }
+    if ((cell_flags & CELL_FLIP_HORIZONTAL) != 0u) {
+        sample_corner.x = 1.0 - sample_corner.x;
+    }
+    if ((cell_flags & CELL_FLIP_DIAGONAL) != 0u) {
+        sample_corner = sample_corner.yx;
+    }
+    let uv = mix(uv_min, uv_max, sample_corner);
 
     out.clip_position = clip;
     out.uv = uv;

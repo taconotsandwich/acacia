@@ -7,7 +7,7 @@
 //! further: drive a Tiled map through the public
 //! `ImporterRegistry::with_defaults() -> into_pipeline -> import_file` surface
 //! that downstream callers (the editor, `acacia build`) actually use, then
-//! parse the emitted `.node` cache file through `acacia_node::NodeFile` to
+//! decode the emitted packed Node cache file through `acacia_node::NodeFile` to
 //! confirm the importer's output is loadable by the runtime's node-file path.
 
 use std::fs;
@@ -158,18 +158,15 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .expect("manifest records the primary node output");
     assert!(
         node_path.exists(),
-        ".node cache file should be on disk at {}",
+        "packed Node cache file should be on disk at {}",
         node_path.display()
     );
 
-    // Parse and validate through the strict v1 path node loading and
-    // node-instance expansion apply (`parse_node_file` plus
-    // `resolve_typed_node_dimensions`, which requires the `dimension` key on
-    // every node). A lenient `toml::from_str` here once masked emitted nodes
-    // with no `dimension` key.
-    let node_text = fs::read_to_string(&node_path).expect("read .node file");
+    // Decode the exact packed representation consumed by NodeAssetLoader, then
+    // run the strict typed-dimension validation used by instance expansion.
+    let node_bytes = fs::read(&node_path).expect("read packed Node file");
     let node_file: NodeFile =
-        acacia_node::parse_node_file(&node_text).expect("NodeFile parses emitted TOML");
+        acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
     assert!(

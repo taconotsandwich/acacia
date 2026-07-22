@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(m2.sort_order, -3);
         // Tile array is allocated empty pending hydration.
         assert_eq!(m2.tiles().len(), 64 * 32);
-        assert!(m2.tiles().iter().all(|t| t.is_none()));
+        assert!(m2.tiles().iter().all(|t| t.is_empty()));
         // Default projection survives a round-trip.
         assert_eq!(m2.projection(), Projection::Orthogonal);
     }

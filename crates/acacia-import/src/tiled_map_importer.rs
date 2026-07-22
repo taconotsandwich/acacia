@@ -1,9 +1,9 @@
 //! Tiled map editor `.tmx` / `.tmj` importer.
 //!
 //! Reads a Tiled map file and emits:
-//! - One `.node` TOML file (primary output, type `Node`) with one root node,
-//!   one child per tile layer (carrying a `Tilemap` component), and one child
-//!   per object in every object layer.
+//! - One packed `.acacia` asset (primary output, type `Node`) with one root
+//!   node, one child per tile layer (carrying a `Tilemap` component), and one
+//!   child per object in every object layer.
 //! - One `Texture` + `TextureAtlas` + N `Sprite` + one `Tileset` per embedded
 //!   or external tileset.
 //! - One `.bin` `TileData` blob per tile layer.
@@ -16,14 +16,14 @@
 //! partitions cells by which tileset their GID belongs to and emits one
 //! `TileData` + one child Tilemap node per (layer × tileset) pair that has
 //! at least one in-range cell. Every tileset slice uses the uniform
-//! `tile_data/{layer_id}/{first_gid}` subasset key and a `_ts{first_gid}` child
+//! `tile_data/{layer_id}/{first_gid}.bin` subasset key and a `_ts{first_gid}` child
 //! suffix.
 //!
 //! # Flip bits
 //!
-//! Tiled's top-4 GID bits (bits 28-31) encode flip/rotate flags. This importer
-//! rejects maps that use them because the runtime tile representation cannot
-//! preserve those transforms yet.
+//! Tiled's horizontal, vertical, and diagonal GID flags are retained in each
+//! canonical `TileCell`. The hexagonal-map-only 120-degree rotation flag is
+//! rejected alongside hexagonal projection.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,7 +51,7 @@ use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
 /// Importer fingerprint for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const TILED_MAP_IMPORTER_FINGERPRINT: &str = "canonical-tile-cell-transforms";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -393,7 +393,7 @@ impl Importer for TiledMapImporter {
             }
         }
 
-        // Step 6: Serialize the NodeFile.
+        // Step 6: Pack the NodeFile into the sole importer-emitted runtime form.
         let node_file = NodeFile {
             header: NodeHeader {
                 id: stable_node_uuid(ctx.asset_id, "file"),
@@ -403,12 +403,12 @@ impl Importer for TiledMapImporter {
             },
             nodes,
         };
-        let node_toml = toml::to_string_pretty(&node_file).map_err(|err| {
-            AssetRegistryError::Import(format!("node file serialization failed: {err}"))
+        let node_bytes = acacia_node::binary::write_binary(&node_file).map_err(|err| {
+            AssetRegistryError::Import(format!("node file packing failed: {err}"))
         })?;
-        let node_output_path = cache_parent.join(format!("{}.node", ctx.asset_id));
-        fs::write(&node_output_path, node_toml.as_bytes())?;
-        let node_hash = hash_bytes(node_toml.as_bytes());
+        let node_output_path = cache_parent.join(format!("{}.acacia", ctx.asset_id));
+        fs::write(&node_output_path, &node_bytes)?;
+        let node_hash = hash_bytes(&node_bytes);
 
         let primary = ImportOutput {
             asset_id: ctx.asset_id,
