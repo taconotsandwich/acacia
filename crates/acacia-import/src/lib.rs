@@ -102,9 +102,7 @@ pub use pipeline::{
     ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
-pub use project_catalog::{
-    project_importer_registry, HostPluginRole, ProjectImporterCatalogError,
-};
+pub use project_catalog::{project_importer_registry, HostPluginRole, ProjectImporterCatalogError};
 pub use registry::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;

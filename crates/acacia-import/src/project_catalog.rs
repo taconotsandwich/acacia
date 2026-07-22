@@ -51,13 +51,13 @@ where
     let mut libraries = FunctionRegistry::new();
 
     for artifact in artifacts {
-        let library = libraries
-            .load_shared(&artifact.path)
-            .map_err(|source| ProjectImporterCatalogError::LoadPlugin {
+        let library = libraries.load_shared(&artifact.path).map_err(|source| {
+            ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),
                 source,
-            })?;
+            }
+        })?;
         let importers = library
             .native_importers()
             .map_err(|source| ProjectImporterCatalogError::LoadPlugin {

@@ -361,7 +361,9 @@ impl Importer for AggregateOrderImporter {
         let file_name = source
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+            .ok_or_else(|| {
+                AssetRegistryError::Import("test source has no file name".to_string())
+            })?;
         let (payload, dependencies) = match file_name {
             "z-upstream.order" => (fs::read(source)?, Vec::new()),
             "b-middle.order" => {
@@ -448,7 +450,9 @@ impl Importer for DependencyChainImporter {
         let file_name = source
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+            .ok_or_else(|| {
+                AssetRegistryError::Import("test source has no file name".to_string())
+            })?;
         *self
             .executions
             .lock()
@@ -521,7 +525,9 @@ impl Importer for DependencyCycleImporter {
         let file_name = source
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+            .ok_or_else(|| {
+                AssetRegistryError::Import("test source has no file name".to_string())
+            })?;
         let execution = {
             let mut executions = self.executions.lock().expect("execution counter lock");
             let execution = executions.entry(file_name.to_string()).or_default();
