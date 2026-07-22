@@ -5,13 +5,12 @@ edition = "2021"
 
 [features]
 default = []
-profiler = ["dep:acacia-profiler"]
+profiler = []
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-derive = { path = "../acacia-derive" }
-acacia-profiler = { path = "../acacia-profiler", optional = true }
 uuid.workspace = true
 serde.workspace = true
 smallvec.workspace = true
@@ -25,7 +24,7 @@ dashmap.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 proptest.workspace = true
-toml.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
 insta.workspace = true
 serde_json.workspace = true
 

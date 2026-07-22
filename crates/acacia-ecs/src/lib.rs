@@ -114,10 +114,11 @@ pub use query::{
     Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
+#[cfg(any(feature = "profiler", test))]
+pub use schedule::{enable_profiling, take_frame_timings, FrameTimingData, SystemTimingEntry};
 pub use schedule::{
-    enable_profiling, take_frame_timings, ExecutionPlacement, FixedTimestep, FrameTimingData,
-    IntoSystemConfig, Phase, PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
-    SystemTimingEntry, DEFAULT_FIXED_DELTA_SECS,
+    ExecutionPlacement, FixedTimestep, IntoSystemConfig, Phase, PhaseExecutor, Schedule,
+    ScheduleNodeKey, SystemConfig, SystemSet, DEFAULT_FIXED_DELTA_SECS,
 };
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};

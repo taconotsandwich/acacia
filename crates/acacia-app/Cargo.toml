@@ -6,7 +6,7 @@ edition = "2021"
 [features]
 authoring = ["dep:toml"]
 console = ["dep:acacia-console"]
-profiler = ["dep:acacia-profiler"]
+profiler = ["dep:acacia-profiler", "acacia-ecs/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
 

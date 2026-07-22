@@ -88,17 +88,13 @@ struct ExecutionNode {
 }
 
 /// Executor for systems within a single phase.
-///
-/// When `parallel` is true (default), non-conflicting systems are dispatched
-/// concurrently via rayon. When false, all systems run sequentially (useful
-/// for debugging).
 pub struct PhaseExecutor {
     nodes: Vec<ExecutionNode>,
     ordering_constraints: Vec<(String, String)>,
     next_registration_order: usize,
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
-    /// When true, use rayon-based parallel dispatch. When false, sequential.
+    #[cfg(test)]
     parallel: bool,
 }
 
@@ -115,11 +111,12 @@ impl PhaseExecutor {
             ordering_constraints: Vec::new(),
             next_registration_order: 0,
             graph: None,
+            #[cfg(test)]
             parallel: !cfg!(target_arch = "wasm32"),
         }
     }
 
-    /// Set whether to use parallel execution. Default is true.
+    #[cfg(test)]
     pub fn set_parallel(&mut self, parallel: bool) {
         self.parallel = parallel;
     }

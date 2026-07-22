@@ -11,6 +11,7 @@ pub use phase::Phase;
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
 use std::any::TypeId;
+#[cfg(any(feature = "profiler", test))]
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -82,6 +83,7 @@ impl Resource for FixedTimestep {}
 // ---------------------------------------------------------------------------
 
 /// Timing for a single system within a phase.
+#[cfg(any(feature = "profiler", test))]
 #[derive(Debug, Clone)]
 pub struct SystemTimingEntry {
     pub name: String,
@@ -90,6 +92,7 @@ pub struct SystemTimingEntry {
 }
 
 /// Raw timing data collected during a single frame.
+#[cfg(any(feature = "profiler", test))]
 #[derive(Debug, Clone)]
 pub struct FrameTimingData {
     /// Total frame time in microseconds.
@@ -101,17 +104,20 @@ pub struct FrameTimingData {
     pub system_timings: Vec<SystemTimingEntry>,
 }
 
+#[cfg(any(feature = "profiler", test))]
 thread_local! {
     static PROFILING_ENABLED: RefCell<bool> = const { RefCell::new(false) };
     static FRAME_TIMINGS: RefCell<Option<FrameTimingData>> = const { RefCell::new(None) };
 }
 
 /// Enable or disable per-frame timing collection in the scheduler.
+#[cfg(any(feature = "profiler", test))]
 pub fn enable_profiling(enabled: bool) {
     PROFILING_ENABLED.with(|f| *f.borrow_mut() = enabled);
 }
 
 /// Take the most recent frame's timing data, if any. Clears the stored value.
+#[cfg(any(feature = "profiler", test))]
 pub fn take_frame_timings() -> Option<FrameTimingData> {
     FRAME_TIMINGS.with(|ft| ft.borrow_mut().take())
 }

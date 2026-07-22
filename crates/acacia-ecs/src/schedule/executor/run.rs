@@ -9,32 +9,48 @@ use super::*;
 impl PhaseExecutor {
     /// Run all phase nodes and apply deferred commands at each world barrier.
     pub fn run(&mut self, world: &mut World) {
-        let nested_single_worker =
-            rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
-        if self.parallel && !nested_single_worker {
-            self.run_parallel_graph(world);
-        } else {
-            let _ = self.run_sequential_graph(world, false);
+        #[cfg(test)]
+        if !self.parallel {
+            let _ = self.run_sequential_graph::<false>(world);
+            return;
         }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let nested_single_worker =
+                rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
+            if !nested_single_worker {
+                self.run_parallel_graph(world);
+            } else {
+                let _ = self.run_sequential_graph::<false>(world);
+            }
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        let _ = self.run_sequential_graph::<false>(world);
     }
 
     /// Run all systems with per-system timing. Returns (name, duration_us) pairs.
+    #[cfg(any(feature = "profiler", test))]
     pub fn run_profiled(&mut self, world: &mut World) -> Vec<(String, f64)> {
-        self.run_sequential_graph(world, true)
+        self.run_sequential_graph::<true>(world)
     }
 
-    fn run_sequential_graph(&mut self, world: &mut World, profiled: bool) -> Vec<(String, f64)> {
+    fn run_sequential_graph<const PROFILED: bool>(
+        &mut self,
+        world: &mut World,
+    ) -> Vec<(String, f64)> {
         let mut timings = Vec::new();
         let mut flush_start = 0;
         for index in 0..self.nodes.len() {
             match self.nodes[index].access_mode {
                 AccessMode::Declared => {
                     let cell = unsafe { UnsafeWorldCell::new(world) };
-                    run_native_node(&self.nodes[index], cell, profiled, &mut timings);
+                    run_native_node::<PROFILED>(&self.nodes[index], cell, &mut timings);
                 }
                 AccessMode::WorldExclusive => {
                     flush_commands_range(&self.nodes, world, flush_start, index);
-                    run_world_node(&self.nodes[index], world, profiled, &mut timings);
+                    run_world_node::<PROFILED>(&self.nodes[index], world, &mut timings);
                     flush_start = index + 1;
                 }
             }
@@ -76,7 +92,7 @@ impl PhaseExecutor {
                         }
                         (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
                             scheduled[index] = true;
-                            run_native_node(&nodes[index], cell, false, &mut Vec::new());
+                            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
                             complete_node(index, graph, &mut remaining);
                             completed_count += 1;
                             schedule_thread_progress = true;
@@ -90,7 +106,7 @@ impl PhaseExecutor {
                             scheduled[index] = true;
                             let world = unsafe { cell.world_mut() };
                             flush_commands_range(nodes, world, flush_start, index);
-                            run_world_node(&nodes[index], world, false, &mut Vec::new());
+                            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
                             flush_start = index + 1;
                             complete_node(index, graph, &mut remaining);
                             completed_count += 1;
@@ -136,10 +152,9 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
     }
 }
 
-fn run_native_node(
+fn run_native_node<const PROFILED: bool>(
     node: &ExecutionNode,
     cell: UnsafeWorldCell<'_>,
-    profiled: bool,
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
@@ -148,10 +163,10 @@ fn run_native_node(
         unreachable!("native execution kind must contain a native system");
     };
     let system = &mut entry.system;
-    let name = profiled.then(|| system.name().to_string());
+    let name = PROFILED.then(|| system.name().to_string());
     set_debug_access(system.access());
     let _debug_access = DebugAccessGuard;
-    let start = profiled.then(std::time::Instant::now);
+    let start = PROFILED.then(std::time::Instant::now);
     unsafe { system.run_unsafe(cell) };
     if let (Some(name), Some(start)) = (name, start) {
         timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
@@ -166,10 +181,9 @@ impl Drop for DebugAccessGuard {
     }
 }
 
-fn run_world_node(
+fn run_world_node<const PROFILED: bool>(
     node: &ExecutionNode,
     world: &mut World,
-    profiled: bool,
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
@@ -177,7 +191,7 @@ fn run_world_node(
     let NodeRunner::World(system) = runner else {
         unreachable!("world execution kind must contain a world callback");
     };
-    let start = profiled.then(std::time::Instant::now);
+    let start = PROFILED.then(std::time::Instant::now);
     system(world);
     if let Some(start) = start {
         timings.push((
@@ -222,7 +236,7 @@ fn spawn_parallel_node<'scope>(
 ) {
     scope.spawn(move |_| {
         let result = catch_unwind(AssertUnwindSafe(|| {
-            run_native_node(&nodes[index], cell, false, &mut Vec::new());
+            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
             index
         }));
         let _ = sender.send(result);

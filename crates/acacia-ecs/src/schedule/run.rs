@@ -2,10 +2,9 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use crate::world::World;
 
-use super::{
-    panic_cleanup, FixedTimestep, FrameTimingData, Phase, PhaseExecutor, Schedule,
-    SystemTimingEntry, FRAME_TIMINGS, PROFILING_ENABLED,
-};
+use super::{panic_cleanup, FixedTimestep, Phase, PhaseExecutor, Schedule};
+#[cfg(any(feature = "profiler", test))]
+use super::{FrameTimingData, SystemTimingEntry, FRAME_TIMINGS, PROFILING_ENABLED};
 
 impl Schedule {
     /// Initialize all systems in all phases.
@@ -41,19 +40,21 @@ impl Schedule {
         }
 
         world.swap_events();
-        let profiling = PROFILING_ENABLED.with(|enabled| *enabled.borrow());
         let frame_delta = world
             .get_resource::<FixedTimestep>()
             .map(|fixed| fixed.delta_secs)
             .unwrap_or(0.0);
 
-        if profiling {
+        #[cfg(any(feature = "profiler", test))]
+        if PROFILING_ENABLED.with(|enabled| *enabled.borrow()) {
             self.run_profiled_frame(world, frame_delta);
-        } else {
-            self.run_unprofiled_frame(world, frame_delta);
+            return;
         }
+
+        self.run_unprofiled_frame(world, frame_delta);
     }
 
+    #[cfg(any(feature = "profiler", test))]
     fn run_profiled_frame(&mut self, world: &mut World, frame_delta: f32) {
         let frame_start = std::time::Instant::now();
         let mut timings = [0.0f64; 7];
@@ -66,7 +67,7 @@ impl Schedule {
             let phase_name = phase.as_str();
             if *phase == Phase::FixedUpdate {
                 let start = std::time::Instant::now();
-                let entries = self.run_fixed_update(world, true);
+                let entries = self.run_fixed_update::<true>(world);
                 timings[index] = start.elapsed().as_secs_f64() * 1_000_000.0;
                 append_system_timings(&mut system_timings, phase_name, entries);
             } else if let Some(executor) = self.phases.get_mut(phase) {
@@ -92,14 +93,14 @@ impl Schedule {
                 world.tick_delayed_destroys(frame_delta);
             }
             if *phase == Phase::FixedUpdate {
-                let _ = self.run_fixed_update(world, false);
+                let _ = self.run_fixed_update::<false>(world);
             } else if let Some(executor) = self.phases.get_mut(phase) {
                 executor.run(world);
             }
         }
     }
 
-    fn run_fixed_update(&mut self, world: &mut World, profiled: bool) -> Vec<(String, f64)> {
+    fn run_fixed_update<const PROFILED: bool>(&mut self, world: &mut World) -> Vec<(String, f64)> {
         let executor = match self.phases.get_mut(&Phase::FixedUpdate) {
             Some(executor) => executor as *mut PhaseExecutor,
             None => return Vec::new(),
@@ -109,11 +110,7 @@ impl Schedule {
             if let Some(fixed) = world.get_resource::<FixedTimestep>() {
                 (fixed.fixed_delta_secs, fixed.max_iterations)
             } else {
-                if profiled {
-                    timings.extend(unsafe { &mut *executor }.run_profiled(world));
-                } else {
-                    unsafe { &mut *executor }.run(world);
-                }
+                run_fixed_executor::<PROFILED>(executor, world, &mut timings);
                 return timings;
             };
 
@@ -124,11 +121,7 @@ impl Schedule {
             && iterations < max_iterations
         {
             world.resource_mut::<FixedTimestep>().in_fixed_update = true;
-            if profiled {
-                timings.extend(unsafe { &mut *executor }.run_profiled(world));
-            } else {
-                unsafe { &mut *executor }.run(world);
-            }
+            run_fixed_executor::<PROFILED>(executor, world, &mut timings);
             world.resource_mut::<FixedTimestep>().accumulator -= fixed_delta;
             iterations += 1;
         }
@@ -140,6 +133,21 @@ impl Schedule {
     }
 }
 
+fn run_fixed_executor<const PROFILED: bool>(
+    executor: *mut PhaseExecutor,
+    world: &mut World,
+    _timings: &mut Vec<(String, f64)>,
+) {
+    #[cfg(any(feature = "profiler", test))]
+    if PROFILED {
+        _timings.extend(unsafe { &mut *executor }.run_profiled(world));
+        return;
+    }
+
+    unsafe { &mut *executor }.run(world);
+}
+
+#[cfg(any(feature = "profiler", test))]
 fn append_system_timings(
     target: &mut Vec<SystemTimingEntry>,
     phase: &str,
