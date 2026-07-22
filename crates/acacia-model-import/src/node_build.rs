@@ -1,6 +1,6 @@
 //! Node-file generation.
 //!
-//! Walks [`ModelDocument::nodes`] and produces the standard `NodeFile` TOML,
+//! Walks [`ModelDocument::nodes`] and produces the canonical packed `NodeFile`,
 //! synthesizing a root node and attaching render / animation / camera / light
 //! components. Component payloads and node UUIDs are derived deterministically
 //! so re-imports stay byte-stable. Hoisted from acacia-fbx's
@@ -53,8 +53,8 @@ pub(crate) fn build_node_file(
         name: source_name.to_string(),
         order: 0,
         parent: None,
-        // Strict v1 requires the `dimension` key on every node; imported model
-        // content (meshes, skeleton nodes, cameras, lights) is always 3D.
+        // The canonical node format requires `dimension` on every node;
+        // imported model content is always 3D.
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
@@ -146,16 +146,16 @@ pub(crate) fn build_node_file(
         },
         nodes,
     };
-    let text = toml::to_string_pretty(&file)
-        .map_err(|err| AssetRegistryError::Import(format!("node serialization failed: {err}")))?;
-    Ok(Some(text.into_bytes()))
+    let bytes = acacia_node::binary::write_binary(&file).map_err(|err| {
+        AssetRegistryError::Import(format!("node binary serialization failed: {err}"))
+    })?;
+    Ok(Some(bytes))
 }
 
 pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegistryError> {
-    let text = std::str::from_utf8(bytes)
-        .map_err(|err| AssetRegistryError::Import(format!("node utf8 error: {err}")))?;
-    let file = acacia_node::parse_node_file(text)
-        .map_err(|err| AssetRegistryError::Import(format!("node dependency scan failed: {err}")))?;
+    let file = acacia_node::binary::read_binary(bytes).map_err(|err| {
+        AssetRegistryError::Import(format!("node binary dependency scan failed: {err}"))
+    })?;
     let mut dependencies = Vec::new();
     for node in file.nodes {
         collect_asset_ids_from_table(&node.components, &mut dependencies);

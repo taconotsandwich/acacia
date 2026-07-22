@@ -187,7 +187,11 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     };
     let fragment_asset_id = AssetId::new();
     let fragment_output = profile_cache_path(&cache_root, "desktop", fragment_asset_id);
-    std::fs::write(&fragment_output, toml::to_string_pretty(&fragment).unwrap()).unwrap();
+    std::fs::write(
+        &fragment_output,
+        acacia_node::binary::write_binary(&fragment).unwrap(),
+    )
+    .unwrap();
     let fragment_path = "assets/animated.glb#node.acacia";
     write_fragment_manifest(
         &cache_root,

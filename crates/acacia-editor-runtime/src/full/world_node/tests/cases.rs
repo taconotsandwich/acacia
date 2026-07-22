@@ -1,18 +1,43 @@
 use super::*;
+use acacia_asset::{
+    hash_file, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord, ManifestOutput,
+};
 
 #[test]
 fn canonicalize_file_expands_imported_model_fragment_instance() {
     let project = tempfile::tempdir().unwrap();
     let subasset_id = AssetId::new();
-    let cache_path = profile_cache_path(
-        &project_import_cache_dir(project.path()),
-        "desktop",
-        subasset_id,
-    );
+    let cache_dir = project_import_cache_dir(project.path());
+    let cache_path = profile_cache_path(&cache_dir, "desktop", subasset_id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(
         &cache_path,
-        toml::to_string_pretty(&single_root_node_file("Hero")).unwrap(),
+        acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
+    )
+    .unwrap();
+    let mut manifest = ImportManifest::new();
+    manifest
+        .upsert(ImportRecord {
+            source_path: "assets/hero.glb".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "test.model".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-fingerprint".to_string(),
+            fingerprint_inputs: Vec::<FingerprintInput>::new(),
+            dependency_snapshots: Vec::<DependencySnapshot>::new(),
+            outputs: vec![ManifestOutput {
+                asset_id: subasset_id,
+                subasset: Some("node.acacia".to_string()),
+                type_name: "Node".to_string(),
+                output_path: cache_path.to_string_lossy().to_string(),
+                output_hash: hash_file(&cache_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    std::fs::write(
+        cache_dir.join("import.manifest"),
+        manifest.to_toml().unwrap(),
     )
     .unwrap();
     std::fs::write(

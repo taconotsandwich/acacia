@@ -43,7 +43,7 @@
 //! ```text
 //! <primary>                     # first of: mesh 0, else skeleton, else material 0, else node file
 //! mesh/{i}.mesh                 # each non-primary mesh split (one per material slot / primitive)
-//! lod/{j}                       # generated LOD levels, namespaced under their owning mesh's id
+//! lod/{j}.mesh                  # generated LOD levels, namespaced under their owning mesh's id
 //! skeleton.acskeleton           # the shared skeleton (bincode)
 //! animation/{i}.animclip        # one clip per FBX take / glTF animation
 //! animation/0.acanimgraph       # a play-clip-0 graph wiring skeleton + clip 0

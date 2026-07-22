@@ -344,8 +344,10 @@ mod tests {
 
         // It loads through the same runtime image loader standalone textures
         // use, compressed to the desktop profile's codec (BC7).
+        let mut load_ctx = LoadContext::new(texture.asset_id);
+        load_ctx.extension = Some("tex".to_string());
         let image = acacia_image::ImageLoader
-            .load(&bytes, &mut LoadContext::new(texture.asset_id))
+            .load(&bytes, &mut load_ctx)
             .expect("embedded texture loads as ATEX");
         assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
         assert!(image.is_data_complete());

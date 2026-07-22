@@ -112,8 +112,8 @@ pub fn premultiply_linear(linear: &mut [f32]) {
     }
 }
 
-/// Premultiply RGB by alpha on sRGB bytes. Used as the small fallback for
-/// content that bypasses the linearise path (e.g. precompressed inputs).
+/// Premultiply RGB by alpha on sRGB bytes for precompressed inputs that use
+/// the byte-domain path instead of linear-space processing.
 pub fn premultiply_srgb_bytes(rgba: &mut [u8]) {
     for pixel in rgba.chunks_exact_mut(4) {
         let alpha = pixel[3] as f32 / 255.0;
@@ -436,9 +436,9 @@ pub struct BakedTexture {
 /// each mip per `format`, and serialize the container.
 ///
 /// This is the single source of truth for turning pixels into an ATEX texture,
-/// shared by the standalone [`crate::image_importer::ImageImporter`] and the
-/// embedded-model-texture encoder, so both produce byte-identical output for
-/// the same pixels, size cap, format, and color space.
+/// shared by standalone image importers and embedded-model-texture encoders,
+/// so both produce byte-identical output for the same pixels, size cap,
+/// format, and color space.
 pub fn bake_atex_texture(
     mut rgba: Vec<u8>,
     mut width: u32,

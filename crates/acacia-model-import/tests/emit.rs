@@ -16,7 +16,7 @@ use acacia_model_import::{
     TextureBinding, TextureSource,
 };
 use acacia_node::{
-    expand_all_instances, parse_node_file, NodeData, NodeDimension, NodeError, NodeFile,
+    binary::read_binary, expand_all_instances, NodeData, NodeDimension, NodeError, NodeFile,
     NodeHeader, NodeInstanceResolver, NodeSettings, Transform3DData,
 };
 use glam::{Mat4, Quat, Vec3};
@@ -220,7 +220,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         .find(|output| output.type_name == "Node")
         .expect("node output");
     let bytes = std::fs::read(&node_output.output_path).unwrap();
-    let file = parse_node_file(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let file = read_binary(&bytes).unwrap();
     let camera = file
         .nodes
         .iter()
@@ -382,8 +382,8 @@ fn lod_ids_derive_from_each_mesh_own_id() {
         .iter()
         .filter_map(|output| output.subasset.as_deref())
         .collect();
-    assert!(registry_fragments.contains(&"lod/0"));
-    assert!(registry_fragments.contains(&"mesh/1.mesh/lod/0"));
+    assert!(registry_fragments.contains(&"lod/0.mesh"));
+    assert!(registry_fragments.contains(&"mesh/1.mesh/lod/0.mesh"));
     let unique_registry_fragments: std::collections::HashSet<&str> =
         registry_fragments.iter().copied().collect();
     assert_eq!(unique_registry_fragments.len(), registry_fragments.len());
@@ -429,7 +429,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
 }
 
 #[test]
-fn node_file_parses_with_hierarchy_and_component_refs() {
+fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let doc = rigged_document();
     let Emitted {
         asset_id,
@@ -455,16 +455,13 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
         "node.acacia bytes must be written at the canonical per-profile cache path"
     );
 
-    // Format contract: the bytes must survive the strict v1 validation that
-    // node-instance expansion applies to every resolved source
-    // (`expand_all_instances` runs `resolve_typed_node_dimensions` on it,
-    // which requires the `dimension` key on every node). A lenient
-    // `toml::from_str` here once masked emitted files with no `dimension`
-    // key at all.
+    // Format contract: importer output is the exact packed representation that
+    // runtime loading consumes. Node-instance expansion still validates the
+    // required dimension on every decoded node.
     let bytes = std::fs::read(&node_output.output_path).unwrap();
-    let file = parse_node_file(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let file = read_binary(&bytes).unwrap();
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&file)
-        .expect("emitted node bytes must pass the strict v1 loader expansion uses");
+        .expect("emitted node bytes must pass canonical dimension validation");
     assert!(
         file.nodes
             .iter()
@@ -511,44 +508,33 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
     assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acmorph")));
 }
 
-/// The same thin glue every production consumer wraps around
-/// `acacia_asset::resolve_node_instance_source`: look the fragment path up in
-/// the registered assets, read the exact per-profile manifest output, parse
-/// strictly.
+/// Exact fragment-to-output mapping used by this emitter integration test.
+/// Imported nodes have one representation, so the resolver only decodes the
+/// packed bytes at the registered output path.
 struct FragmentResolver {
-    project_root: std::path::PathBuf,
-    cache_dir: std::path::PathBuf,
-    node_id: AssetId,
+    output_path: std::path::PathBuf,
     fragment_path: String,
 }
 
 impl NodeInstanceResolver for FragmentResolver {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
-        let assets = [acacia_asset::NodeInstanceAsset {
-            id: self.node_id,
-            path: self.fragment_path.as_str(),
-        }];
-        let content = acacia_asset::resolve_node_instance_source(
-            &self.project_root,
-            &self.cache_dir,
-            "desktop",
-            &assets,
-            source_path,
-        )
-        .map_err(NodeError::Io)?;
-        parse_node_file(&content)
+        if source_path != self.fragment_path {
+            return Err(NodeError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("unknown imported node fragment '{source_path}'"),
+            )));
+        }
+        let bytes = std::fs::read(&self.output_path)?;
+        read_binary(&bytes)
     }
 }
 
-/// End-to-end at the expansion level: emit a model into the editor import
-/// cache layout, register its `#node.acacia` fragment, resolve it through the
-/// shared fragment-aware resolver, and expand a world's instance node. This is
-/// the exact live path that failed while emitted nodes lacked the strict-v1
-/// `dimension` key.
+/// End-to-end at the expansion level: emit a model, resolve its packed
+/// `#node.acacia` output, and expand a world's instance node.
 #[test]
 fn emitted_node_fragment_expands_through_instance_expansion() {
-    let project = tempfile::tempdir().unwrap();
-    let cache_dir = acacia_asset::project_import_cache_dir(project.path());
+    let cache = tempfile::tempdir().unwrap();
+    let cache_dir = cache.path().to_path_buf();
     let asset_id = AssetId::new();
     let mut ctx = ImportContext::new(
         asset_id,
@@ -562,42 +548,10 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         .iter()
         .find(|output| output.subasset.as_deref() == Some("node.acacia"))
         .expect("node output");
-    let node_id = node_output.asset_id;
-    let mut manifest = acacia_asset::ImportManifest::new();
-    manifest
-        .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/imported/hero/Hero.fbx".to_string(),
-            profile_name: "desktop".to_string(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-model-output".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: result
-                .outputs
-                .iter()
-                .map(|output| acacia_asset::ManifestOutput {
-                    asset_id: output.asset_id,
-                    subasset: output.subasset.clone(),
-                    type_name: output.type_name.clone(),
-                    output_path: output.output_path.clone(),
-                    output_hash: output.output_hash.clone(),
-                    dependencies: output.dependencies.clone(),
-                })
-                .collect(),
-        })
-        .unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
 
     let fragment_path = "assets/imported/hero/Hero.fbx#node.acacia";
     let mut resolver = FragmentResolver {
-        project_root: project.path().to_path_buf(),
-        cache_dir,
-        node_id,
+        output_path: std::path::PathBuf::from(&node_output.output_path),
         fragment_path: fragment_path.to_string(),
     };
 

@@ -6,15 +6,17 @@ use acacia_asset::{
     Importer, ImporterMetadata,
 };
 
-use crate::compression::{bake_atex_texture, resolve_texture_format, InputColorSpace};
+use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::compression::{
+    bake_atex_texture, resolve_texture_format, InputColorSpace,
+};
 #[cfg(feature = "acacia-render2d")]
-use crate::sprite_emit::{
+use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
-use crate::sprite_settings::{sidecar_path, SpriteImportSettings};
+use acacia_import_support::sprite_settings::{sidecar_path, SpriteImportSettings};
 #[cfg(feature = "acacia-render2d")]
-use crate::sprite_slicing::slice_sprites;
-use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::sprite_slicing::slice_sprites;
 
 /// Importer for common image formats.
 ///
@@ -128,12 +130,16 @@ impl Importer for ImageImporter {
             r.texture
                 .color_space
                 .or(matches!(r.texture.normal_map, Some(true))
-                    .then_some(crate::sprite_settings::SidecarColorSpace::Linear))
+                    .then_some(acacia_import_support::sprite_settings::SidecarColorSpace::Linear))
         });
         let input_color_space = sidecar_color_space
             .map(|cs| match cs {
-                crate::sprite_settings::SidecarColorSpace::Linear => InputColorSpace::Linear,
-                crate::sprite_settings::SidecarColorSpace::Srgb => InputColorSpace::Srgb,
+                acacia_import_support::sprite_settings::SidecarColorSpace::Linear => {
+                    InputColorSpace::Linear
+                }
+                acacia_import_support::sprite_settings::SidecarColorSpace::Srgb => {
+                    InputColorSpace::Srgb
+                }
             })
             .unwrap_or(self.input_color_space);
         let premultiply = resolved
@@ -239,7 +245,7 @@ impl Importer for ImageImporter {
                 normal_map,
             };
             let mut subasset_outputs =
-                emit_sprite_outputs(ctx, ctx.asset_id, w, h, &emissions, &common)?;
+                emit_sprite_outputs(ctx, ctx.asset_id, "atlas.atlas", w, h, &emissions, &common)?;
 
             let mut outputs = Vec::with_capacity(1 + subasset_outputs.len());
             outputs.push(primary);
@@ -445,6 +451,7 @@ mod tests {
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let loader = acacia_image::ImageLoader;
         let mut load_ctx = LoadContext::new(asset_id);
+        load_ctx.extension = Some("tex".to_string());
         let image = loader
             .load(&cached, &mut load_ctx)
             .expect("runtime loader should decode imported texture");
@@ -520,10 +527,11 @@ mod tests {
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let pixel_format =
             u32::from_le_bytes(cached[16..20].try_into().expect("pixel_format slice"));
-        assert_eq!(pixel_format, crate::compression::FORMAT_BC7);
+        assert_eq!(pixel_format, acacia_import_support::compression::FORMAT_BC7);
 
         let loader = acacia_image::ImageLoader;
         let mut load_ctx = LoadContext::new(asset_id);
+        load_ctx.extension = Some("tex".to_string());
         let image = loader
             .load(&cached, &mut load_ctx)
             .expect("runtime loader should decode compressed texture");

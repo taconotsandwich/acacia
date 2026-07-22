@@ -280,7 +280,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(
         &cache_path,
-        toml::to_string(&typed_node_asset_file(10.0)).unwrap(),
+        acacia_node::binary::write_binary(&typed_node_asset_file(10.0)).unwrap(),
     )
     .unwrap();
     write_fragment_manifest(&cache_dir, fragment_id, &cache_path);
@@ -319,7 +319,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
 
     std::fs::write(
         &cache_path,
-        toml::to_string(&typed_node_asset_file(20.0)).unwrap(),
+        acacia_node::binary::write_binary(&typed_node_asset_file(20.0)).unwrap(),
     )
     .unwrap();
     write_fragment_manifest(&cache_dir, fragment_id, &cache_path);

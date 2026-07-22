@@ -150,6 +150,7 @@ fn decode_texture(
 ) -> Option<Image> {
     let bytes = resolve_texture(id)?;
     let mut ctx = LoadContext::new(id);
+    ctx.extension = Some("tex".to_string());
     match ImageLoader.load(&bytes, &mut ctx) {
         Ok(image) => Some(image),
         Err(err) => {

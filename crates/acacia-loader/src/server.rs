@@ -237,20 +237,27 @@ fn catalog_type_names_for_runtime_type(short_type_name: &str) -> &'static [&'sta
 }
 
 fn catalog_entry_extension(entry: &crate::catalog::CatalogEntry) -> Option<String> {
-    entry.keys.iter().find_map(|key| {
-        if let Some(extension) = key
-            .split_once('#')
-            .and_then(|(_, fragment)| fragment.rsplit_once('.').map(|(_, extension)| extension))
+    if let Some(fragment) = entry
+        .keys
+        .iter()
+        .find_map(|key| key.split_once('#').map(|(_, fragment)| fragment))
+    {
+        return fragment
+            .rsplit_once('.')
+            .map(|(_, extension)| extension)
             .filter(|extension| !extension.is_empty())
-        {
-            return Some(extension.to_string());
-        }
-        let path = key.split_once('#').map(|(path, _)| path).unwrap_or(key);
-        path.rsplit_once('.')
+            .map(str::to_string);
+    }
+    entry.keys.iter().find_map(|key| {
+        key.rsplit_once('.')
             .map(|(_, extension)| extension)
             .filter(|extension| !extension.is_empty())
             .map(str::to_string)
     })
+}
+
+fn catalog_entry_has_fragment(entry: &crate::catalog::CatalogEntry) -> bool {
+    entry.keys.iter().any(|key| key.contains('#'))
 }
 
 impl Default for AssetServer {

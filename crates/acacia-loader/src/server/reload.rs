@@ -45,7 +45,11 @@ impl AssetServer {
                 .map(str::to_string)
         });
         let registration = self
-            .loader_registration_for_type(rust_type_id, loader_extension.as_deref())
+            .loader_registration_for_type(
+                rust_type_id,
+                loader_extension.as_deref(),
+                catalog_entry.is_some_and(catalog_entry_has_fragment),
+            )
             .ok_or_else(|| {
                 AssetError::NoLoader(format!(
                     "no original loader registered for {}",
@@ -116,20 +120,16 @@ impl AssetServer {
         &self,
         rust_type_id: TypeId,
         extension: Option<&str>,
+        exact_extension: bool,
     ) -> Option<&LoaderRegistration> {
         let registrations = self.loaders.get(&rust_type_id)?;
-        if let Some(extension) = extension {
-            if let Some(registration) = registrations
-                .iter()
-                .find(|registration| registration.extensions.iter().any(|ext| ext == extension))
-            {
-                return Some(registration);
-            }
-            if registrations.len() > 1 {
-                return None;
-            }
+        if !exact_extension && registrations.len() == 1 {
+            return registrations.first();
         }
-        registrations.first()
+        let extension = extension?;
+        registrations
+            .iter()
+            .find(|registration| registration.extensions.iter().any(|ext| ext == extension))
     }
 
     fn loader_registration_for_asset<T: Asset>(
@@ -137,7 +137,11 @@ impl AssetServer {
         entry: Option<&crate::catalog::CatalogEntry>,
     ) -> Option<&LoaderRegistration> {
         let extension = entry.and_then(catalog_entry_extension);
-        self.loader_registration_for_type(TypeId::of::<T>(), extension.as_deref())
+        self.loader_registration_for_type(
+            TypeId::of::<T>(),
+            extension.as_deref(),
+            entry.is_some_and(catalog_entry_has_fragment),
+        )
     }
 
     /// Drain all pending events, including async completions from the channel.

@@ -161,7 +161,7 @@ detail_density = "detail.png"
 
 /// Split mode: a 9x9 master with `split = 2` emits four resolution-5 tiles.
 /// Tile (0, 0) is the primary output (source asset id, no fragment); the
-/// rest are `tile/xX-yY` subassets. Every blob must match the direct
+/// rest are `tile/xX-yY.terrain-tile` subassets. Every blob must match the direct
 /// `split_master_image` + `import_tile` sequence.
 #[test]
 fn split_sidecar_emits_primary_and_subasset_tiles() {
@@ -215,7 +215,7 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         if i > 0 {
             assert_eq!(
                 output.subasset.as_deref(),
-                Some(format!("tile/x{x}-y{y}").as_str())
+                Some(format!("tile/x{x}-y{y}.terrain-tile").as_str())
             );
         }
         let written = fs::read(&output.output_path).expect("read tile blob");

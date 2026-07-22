@@ -40,7 +40,14 @@ fn build_and_pack_content_groups(
     Ok(shaders)
 }
 
-fn record_import_output(cache_dir: &Path, profile: &str, asset_id: AssetId, output_path: &Path) {
+fn record_import_output(
+    cache_dir: &Path,
+    profile: &str,
+    asset_id: AssetId,
+    subasset: Option<&str>,
+    type_name: &str,
+    output_path: &Path,
+) {
     let manifest_path = cache_dir.join("import.manifest");
     let mut manifest = if manifest_path.exists() {
         acacia_asset::ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap())
@@ -64,8 +71,8 @@ fn record_import_output(cache_dir: &Path, profile: &str, asset_id: AssetId, outp
             dependency_snapshots: Vec::new(),
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
-                subasset: None,
-                type_name: "TestAsset".to_string(),
+                subasset: subasset.map(str::to_string),
+                type_name: type_name.to_string(),
                 output_path: output_path.to_string_lossy().to_string(),
                 output_hash,
                 dependencies: Vec::new(),
@@ -86,7 +93,35 @@ fn write_import_output(
     let output_path = cache_dir.join(profile).join(file_name);
     std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
     std::fs::write(&output_path, contents).unwrap();
-    record_import_output(cache_dir, profile, asset_id, &output_path);
+    record_import_output(
+        cache_dir,
+        profile,
+        asset_id,
+        None,
+        "TestAsset",
+        &output_path,
+    );
+    output_path
+}
+
+fn write_node_import_output(
+    cache_dir: &Path,
+    profile: &str,
+    asset_id: AssetId,
+    file_name: &str,
+    contents: &[u8],
+) -> PathBuf {
+    let output_path = cache_dir.join(profile).join(file_name);
+    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
+    std::fs::write(&output_path, contents).unwrap();
+    record_import_output(
+        cache_dir,
+        profile,
+        asset_id,
+        Some("node.acacia"),
+        "Node",
+        &output_path,
+    );
     output_path
 }
 

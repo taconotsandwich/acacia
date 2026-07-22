@@ -411,7 +411,8 @@ mod gpu_tests {
         let fragment_output = profile_cache_path(&import_cache_dir, "desktop", subasset_id);
         std::fs::write(
             &fragment_output,
-            toml::to_string_pretty(&imported_mesh_subasset(mesh_id, material_id)).unwrap(),
+            acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id))
+                .unwrap(),
         )
         .unwrap();
         write_fragment_manifest(&import_cache_dir, subasset_id, &fragment_output);

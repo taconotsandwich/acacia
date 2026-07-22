@@ -343,7 +343,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
-keys = ["project://assets/child.txt#main"]
+keys = ["project://assets/child.txt#main.txt"]
 "#,
     );
 
@@ -536,4 +536,3 @@ fn reload_with_new_dependency_fails_without_emitting_reloaded() {
         |event| matches!(event, AssetEvent::ReloadFailed { id: event_id, .. } if *event_id == id)
     ));
 }
-
