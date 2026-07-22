@@ -3,7 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_project::{manifest::BuildReleaseSection, native_plugins::resolve_native_plugins};
+use acacia_project::{
+    manifest::BuildReleaseSection,
+    native_plugins::{configure_native_plugin_server_build, resolve_native_plugins},
+};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -94,6 +97,13 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 "  inlining native plugin '{key}' into the host cargo graph (release static, single Rust-script plugin)"
             );
             continue;
+        }
+
+        if !use_static && !plugin.declares_cdylib() {
+            return Err(CliError::Other(format!(
+                "native plugin '{key}': {} [lib].crate-type must include 'cdylib' for a dynamic build",
+                crate_dir.join("Cargo.toml").display()
+            )));
         }
 
         let artifact_lock =
@@ -260,32 +270,6 @@ pub(super) fn configure_native_plugin_panic_strategy(
     }
     if let Some((key, value)) = panic_strategy_cargo_env(release_section) {
         command.env(key, value);
-    }
-}
-
-pub(super) fn configure_native_plugin_server_build(
-    command: &mut std::process::Command,
-    manifest: &toml::Value,
-    server: bool,
-) {
-    if !server {
-        return;
-    }
-
-    // Build scripts can use this unconditionally. A plugin that declares the
-    // standard `server` feature opts into a dependency-stripped build: its
-    // defaults are disabled and the server feature must include every shared
-    // capability it needs. Role-neutral plugins need not declare the feature.
-    command.env("ACACIA_SERVER", "1");
-    let has_server_feature = manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|features| features.contains_key("server"));
-    if has_server_feature {
-        command
-            .arg("--no-default-features")
-            .arg("--features")
-            .arg("server");
     }
 }
 

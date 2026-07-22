@@ -107,6 +107,26 @@ server = []
 }
 
 #[test]
+fn native_plugin_client_build_removes_an_inherited_server_role() {
+    let manifest: toml::Value = toml::from_str(
+        r#"
+[package]
+name = "client-plugin"
+version = "0.1.0"
+"#,
+    )
+    .unwrap();
+    let mut command = std::process::Command::new("cargo");
+
+    configure_native_plugin_server_build(&mut command, &manifest, false);
+
+    assert_eq!(command.get_args().count(), 0);
+    assert!(command
+        .get_envs()
+        .any(|(key, value)| key == "ACACIA_SERVER" && value.is_none()));
+}
+
+#[test]
 fn role_neutral_native_plugin_does_not_require_a_server_feature() {
     let manifest: toml::Value = toml::from_str(
         r#"

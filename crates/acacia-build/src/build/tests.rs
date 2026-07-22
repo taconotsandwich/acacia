@@ -2,9 +2,9 @@ use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::parse_compression;
 use super::native_plugins::{
     acquire_native_plugin_build_lock, configure_native_plugin_panic_strategy,
-    configure_native_plugin_server_build, dylib_filename_for_target,
-    native_plugin_dylib_output_path, native_plugin_staticlib_output_path,
-    snapshot_native_plugin_artifact, staticlib_filename_for_target,
+    dylib_filename_for_target, native_plugin_dylib_output_path,
+    native_plugin_staticlib_output_path, snapshot_native_plugin_artifact,
+    staticlib_filename_for_target,
 };
 use super::runtime::{
     build_features_cargo_features, remove_runtime_build_receipt, runtime_target_abi_matches_host,
@@ -18,7 +18,9 @@ use acacia_loader::{
     catalog::Compression, BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest,
     SoftwareAdapterPolicy,
 };
-use acacia_project::manifest::BuildFeaturesSection;
+use acacia_project::{
+    manifest::BuildFeaturesSection, native_plugins::configure_native_plugin_server_build,
+};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
