@@ -176,10 +176,6 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
             Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
             Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
-            Assert.Contains(session.Declarations.AssetImporters, importer => importer.Id == "managed-sample");
-            Assert.Contains(
-                session.Declarations.AssetPostprocessors,
-                postprocessor => postprocessor.TypeName == typeof(RecordingAssetPostprocessor).FullName);
             Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
             Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
             Assert.Contains(
@@ -378,10 +374,8 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorSurface_IncludesImporterAndGizmoExtensionPoints()
+    public void EditorSurface_IncludesGizmoExtensionPoints()
     {
-        Assert.True(typeof(AssetImporter).IsAbstract);
-        Assert.True(typeof(AssetPostprocessor).IsAbstract);
         Assert.True(typeof(EditorGizmo).IsAbstract);
         Assert.True(typeof(EditorOverlay).IsAbstract);
     }
@@ -543,8 +537,6 @@ public sealed partial class EditorApiSurfaceTests
                     10),
                 _ => { });
             editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
-            editor.Assets.RegisterImporter(() => new SampleManagedImporter());
-            editor.Assets.RegisterPostprocessor(() => new RecordingAssetPostprocessor());
             editor.Inspectors.Register(
                 new InspectorEditorDescriptor(
                     InspectorId,

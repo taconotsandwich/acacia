@@ -1,8 +1,6 @@
 use std::ops::Range;
 use std::path::Path;
 
-use acacia_asset::AssetKey;
-
 use crate::state::{AssetEntry, EditorState};
 
 use super::paths::{
@@ -27,13 +25,6 @@ mod csharp_rename;
 use csharp_rename::{
     is_csharp_source_move, prepare_script_class_rename, report_script_rename_outcome,
 };
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ManagedProjectAssetOutput {
-    pub asset_id: String,
-    pub path: String,
-    pub type_name: String,
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectAssetRefreshMode {
@@ -150,55 +141,6 @@ pub fn register_project_asset(
         AssetLifecycleScan::Fast,
     )?);
     state.report_info(format!("Registered asset {relative_path}"), "assets");
-    Ok(())
-}
-
-pub fn register_managed_project_asset(
-    state: &mut EditorState,
-    asset_id: &str,
-    path: &str,
-    type_name: &str,
-) -> Result<(), EditorProjectError> {
-    register_managed_project_assets(
-        state,
-        &[ManagedProjectAssetOutput {
-            asset_id: asset_id.to_string(),
-            path: path.to_string(),
-            type_name: type_name.to_string(),
-        }],
-    )
-}
-
-pub fn register_managed_project_assets(
-    state: &mut EditorState,
-    outputs: &[ManagedProjectAssetOutput],
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let registry_path = project_dir.join("assets.registry");
-    let mut registry = read_asset_registry(&registry_path)?;
-    let mut registered_paths = Vec::new();
-    for output in outputs {
-        let relative_path = normalize_asset_path(&output.path)?;
-        let id = parse_asset_id(&output.asset_id)?;
-        let key = AssetKey::project(&relative_path).map_err(|err| {
-            EditorProjectError::AssetRegistry(acacia_asset::AssetRegistryError::InvalidAssetKey(
-                err.to_string(),
-            ))
-        })?;
-        registry.register_with_id_key_and_type(id, &relative_path, key, &output.type_name)?;
-        registered_paths.push(relative_path);
-    }
-
-    write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(
-        &project_dir,
-        &registry,
-        AssetLifecycleScan::Fast,
-    )?);
-    state.report_info(
-        format!("Registered managed assets {}", registered_paths.join(", ")),
-        "assets",
-    );
     Ok(())
 }
 

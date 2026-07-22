@@ -209,9 +209,8 @@ pub use asset_registry::{
     delete_project_asset, delete_project_asset_journaled, get_project_asset_by_path,
     move_project_asset, move_project_asset_journaled, refresh_project_assets,
     refresh_project_assets_after_script_build, refresh_project_assets_with_options,
-    register_managed_project_asset, register_managed_project_assets, register_project_asset,
-    rename_project_asset, rename_project_asset_journaled, set_project_asset_labels,
-    ManagedProjectAssetOutput, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
+    register_project_asset, rename_project_asset, rename_project_asset_journaled,
+    set_project_asset_labels, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
     ProjectAssetRefreshOutcome,
 };
 

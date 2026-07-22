@@ -58,7 +58,6 @@ pub(in crate::host) fn dispatch(
         AssetsRoute::AssetsAssetImporterRegistryGetImporters => {
             registry::importer_registry_route(host)
         }
-        AssetsRoute::AssetsManagedAssetImporterCommit => host.commit_managed_import_route(request),
         AssetsRoute::AssetsEditorAssetsRefresh => host.refresh_assets_route(request),
         AssetsRoute::AssetsEditorAssetsGetFolders => host.asset_folders_route(request),
         AssetsRoute::AssetsEditorAssetsGetAssets => host.assets_in_folder_route(request),

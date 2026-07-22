@@ -117,13 +117,6 @@ public sealed class EditorAssetRegistry
         where TProvider : AssetPreviewProvider =>
         AssetPreviewProviderRegistry.Register(factory);
 
-    public void RegisterImporter<TImporter>(Func<TImporter> factory)
-        where TImporter : AssetImporter =>
-        AssetImporterRegistry.Register(factory);
-
-    public void RegisterPostprocessor<TPostprocessor>(Func<TPostprocessor> factory)
-        where TPostprocessor : AssetPostprocessor =>
-        AssetPostprocessorRegistry.Register(factory);
 }
 
 public sealed class EditorInspectorRegistry

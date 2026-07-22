@@ -94,7 +94,6 @@ internal static partial class NativeEditorHostWire
                 && name == "options"
                 && value is AssetImportOptions options)
             {
-                RejectNativeImportSettings(options);
                 wireArguments["force"] = EditorHostWireValue.Bool(options.Force);
                 if (!string.IsNullOrWhiteSpace(options.ImporterId))
                 {
@@ -239,15 +238,6 @@ internal static partial class NativeEditorHostWire
                     ["location"] = EditorHostWireValue.String(typed.Location),
                     ["templateId"] = EditorHostWireValue.String(typed.TemplateId),
                 }),
-            ImportedAssetOutput typed => EditorHostWireValue.Object(
-                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                {
-                    ["asset"] = EditorHostWireValue.String(typed.Asset.ToString()),
-                    ["path"] = EditorHostWireValue.String(typed.Path),
-                    ["typeName"] = EditorHostWireValue.String(typed.TypeName),
-                }),
-            IReadOnlyList<ImportedAssetOutput> typed => EditorHostWireValue.List(
-                typed.Select(output => FromClrValue(output, entities)).ToArray()),
             IReadOnlyList<NodeRef> typed => EditorHostWireValue.List(
                 typed.Select(node => EditorHostWireValue.String(node.ToString())).ToArray()),
             IReadOnlyList<EntityRef> typed => EditorHostWireValue.List(

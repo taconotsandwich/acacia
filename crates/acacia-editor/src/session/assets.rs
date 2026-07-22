@@ -70,43 +70,6 @@ impl EditorSession {
         }
     }
 
-    pub fn register_managed_asset_output(
-        &mut self,
-        asset_id: &str,
-        path: &str,
-        type_name: &str,
-    ) -> EditorCommandResult {
-        let result = project::register_managed_project_asset(
-            &mut self.workspace.state,
-            asset_id,
-            path,
-            type_name,
-        );
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Registered managed asset {path}."),
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Err(err) => self.report_project_error("Managed asset register failed", "assets", err),
-        }
-    }
-
-    pub fn register_managed_asset_outputs(
-        &mut self,
-        outputs: &[project::ManagedProjectAssetOutput],
-    ) -> EditorCommandResult {
-        let result = project::register_managed_project_assets(&mut self.workspace.state, outputs);
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Registered managed asset outputs.",
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Err(err) => self.report_project_error("Managed asset register failed", "assets", err),
-        }
-    }
-
     pub fn import_asset(&mut self, path: &str) -> EditorCommandResult {
         self.import_asset_with_options(path, false, None)
     }

@@ -11,8 +11,8 @@ mod paths;
 
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
-    AssetActionDeclaration, AssetImporterDeclaration, AssetPreviewProviderDeclaration,
-    CommandDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
+    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
+    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
     EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
@@ -190,8 +190,6 @@ mod tests {
             tools: Vec::new(),
             asset_actions: Vec::new(),
             asset_preview_providers: Vec::new(),
-            asset_importers: Vec::new(),
-            asset_postprocessors: Vec::new(),
             overlays: Vec::new(),
             inspector_editors: Vec::new(),
             build_processors: Vec::new(),
@@ -229,7 +227,6 @@ mod tests {
             "EditorToolDeclaration",
             "AssetActionDeclaration",
             "AssetPreviewProviderDeclaration",
-            "AssetImporterDeclaration",
             "ManagedTypeDeclaration",
             "EditorOverlayDeclaration",
             "InspectorEditorDeclaration",

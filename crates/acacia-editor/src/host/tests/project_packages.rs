@@ -342,80 +342,23 @@ fn host_lists_builtin_importer_descriptors() {
     let Some(EditorHostValue::List(importers)) = response.value else {
         panic!("expected importer list");
     };
-    assert!(importers
+    let copy = importers
         .iter()
-        .any(|value| string_field(value, "id") == "copy"));
-    assert!(importers
+        .find(|value| string_field(value, "id") == "copy")
+        .expect("copy importer descriptor");
+    assert_eq!(string_field(copy, "algorithmVersion"), "v1");
+    assert_eq!(string_field(copy, "package"), "acacia-core");
+    assert_eq!(string_field(copy, "stage"), "source");
+    assert!(list_field(copy, "extensions")
         .iter()
-        .any(|value| string_field(value, "id") == "image"));
-    assert!(importers
+        .all(|extension| extension.as_str().is_some_and(|value| {
+            value == value.to_ascii_lowercase() && !value.starts_with('.')
+        })));
+
+    let image = importers
         .iter()
-        .all(|value| !string_field(value, "displayName").contains("fallback")));
-}
-
-#[test]
-fn host_commits_managed_import_outputs_to_project_assets() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let asset_path = project_dir.join("assets/custom/sample.managed");
-    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(&asset_path, "managed").unwrap();
-    let mut host = EditorFixture::with_session(session);
-    let asset_id = "11111111-1111-4111-8111-111111111111";
-
-    let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.ManagedAssetImporter.Commit").with_argument(
-            "outputs",
-            EditorHostValue::List(vec![object([
-                ("asset", asset_id.into()),
-                ("path", "assets/custom/sample.managed".into()),
-                ("typeName", "ManagedSample".into()),
-            ])]),
-        ),
-    );
-
-    assert!(response.is_success());
-    assert_eq!(response.value, Some(asset_id.into()));
-    assert!(host.session.snapshot().assets.iter().any(|asset| {
-        asset.id == asset_id
-            && asset.path == "assets/custom/sample.managed"
-            && asset.kind == "ManagedSample"
-    }));
-}
-
-#[test]
-fn host_rejects_managed_import_batch_without_partial_commit() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let first_path = project_dir.join("assets/custom/first.managed");
-    let second_path = project_dir.join("assets/custom/second.managed");
-    std::fs::create_dir_all(first_path.parent().unwrap()).unwrap();
-    std::fs::write(&first_path, "first").unwrap();
-    std::fs::write(&second_path, "second").unwrap();
-    let mut host = EditorFixture::with_session(session);
-
-    let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.ManagedAssetImporter.Commit").with_argument(
-            "outputs",
-            EditorHostValue::List(vec![
-                object([
-                    ("asset", "11111111-1111-4111-8111-111111111111".into()),
-                    ("path", "assets/custom/first.managed".into()),
-                    ("typeName", "ManagedSample".into()),
-                ]),
-                object([
-                    ("asset", "not-an-asset-id".into()),
-                    ("path", "assets/custom/second.managed".into()),
-                    ("typeName", "ManagedSample".into()),
-                ]),
-            ]),
-        ),
-    );
-
-    assert!(!response.is_success());
-    assert!(host.session.snapshot().assets.iter().all(|asset| {
-        asset.path != "assets/custom/first.managed" && asset.path != "assets/custom/second.managed"
-    }));
+        .find(|value| string_field(value, "id") == "image")
+        .expect("image importer descriptor");
+    assert_eq!(string_field(image, "package"), "acacia-render");
+    assert_eq!(string_field(image, "stage"), "source");
 }

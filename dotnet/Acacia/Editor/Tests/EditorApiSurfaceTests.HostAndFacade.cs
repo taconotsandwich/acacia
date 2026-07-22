@@ -131,7 +131,7 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_MergesManagedImporterDescriptors()
+    public void NativeEditorHost_ReturnsNativeImporterDescriptors()
     {
         var transport = new RecordingTransport
         {
@@ -140,24 +140,30 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            AssetImporterRegistry.Register(() => new SampleManagedImporter());
             var importers = AssetImporterRegistry.GetImporters();
+            var importer = Assert.Single(importers);
 
-            Assert.Contains(importers, importer => importer.Id == "copy");
-            Assert.Contains(importers, importer => importer.Id == "managed-sample");
+            Assert.Equal("copy", importer.Id);
+            Assert.Equal("v1", importer.AlgorithmVersion);
+            Assert.Equal("acacia-core", importer.Package);
+            Assert.Equal(new[] { "txt" }, importer.Extensions);
+            Assert.Equal(AssetImportStage.Source, importer.Stage);
         }
     }
 
     [Theory]
-    [InlineData(null, "missing unsigned integer field 'version'")]
-    [InlineData(99, "expected V1")]
-    public void NativeEditorHost_RequiresV1NativeImporterDescriptorVersion(
-        int? version,
+    [InlineData(null, "acacia-core", "source", "missing string field 'algorithmVersion'")]
+    [InlineData("v1", null, "source", "missing string field 'package'")]
+    [InlineData("v1", "acacia-core", "later", "unsupported asset importer stage 'later'")]
+    public void NativeEditorHost_RequiresExactNativeImporterDescriptorMetadata(
+        string? algorithmVersion,
+        string? package,
+        string? stage,
         string expectedMessage)
     {
         var transport = new RecordingTransport
         {
-            ResponseJson = HostSuccessImporterList(version),
+            ResponseJson = HostSuccessImporterList(algorithmVersion, package, stage),
         };
 
         using (EditorApi.InstallNativeHost(transport))
@@ -166,131 +172,6 @@ public sealed partial class EditorApiSurfaceTests
                 () => AssetImporterRegistry.GetImporters());
             Assert.Contains(expectedMessage, exception.Message);
         }
-    }
-
-    [Fact]
-    public void NativeEditorHost_RequiresV1ManagedImporterDescriptorVersion()
-    {
-        using (EditorApi.InstallNativeHost(new RecordingTransport()))
-        {
-            var exception = Assert.Throws<InvalidOperationException>(
-                () => AssetImporterRegistry.Register(() => new UnsupportedVersionManagedImporter()));
-            Assert.Contains("expected V1", exception.Message);
-        }
-    }
-
-    [Fact]
-    public void NativeEditorHost_InvokesManagedImporterAndPostprocessors()
-    {
-        SampleManagedImporter.OutputAsset = AssetId.New();
-        RecordingAssetPostprocessor.Reset();
-        var transport = new RecordingTransport();
-
-        using (EditorApi.InstallNativeHost(transport))
-        {
-            AssetPostprocessorRegistry.Register(() => new RecordingAssetPostprocessor());
-            AssetImporterRegistry.Register(() => new SampleManagedImporter());
-            transport.ResponsesByApi["Acacia.Editor.Assets.ManagedAssetImporter.Commit"] =
-                HostSuccessString(SampleManagedImporter.OutputAsset.ToString());
-
-            var result = EditorApi.Invoke<ManagedAssetImportResult>(
-                "Acacia.Editor.Assets.ManagedAssetImporter.Invoke",
-                EditorApi.Arg("importerId", "managed-sample"),
-                EditorApi.Arg("sourcePath", "assets/custom/sample.managed"),
-                EditorApi.Arg("options", new AssetImportOptions()));
-            var imported = EditorAssets.Import("assets/custom/sample.managed");
-
-            Assert.Equal("assets/custom/sample.managed", result.SourcePath);
-            Assert.Contains("assets/shared.dep", result.Dependencies);
-            Assert.Equal("red", result.Metadata["color"]);
-            Assert.Contains(result.Outputs, output => output.Asset == SampleManagedImporter.OutputAsset);
-            Assert.Equal(SampleManagedImporter.OutputAsset, imported);
-        }
-
-        var commitRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.Assets.ManagedAssetImporter.Commit");
-        using (var document = JsonDocument.Parse(commitRequest))
-        {
-            Assert.Equal(
-                new[] { "outputs" },
-                document.RootElement
-                    .GetProperty("arguments")
-                    .EnumerateObject()
-                    .Select(property => property.Name)
-                    .Order(StringComparer.Ordinal)
-                    .ToArray());
-        }
-        Assert.Contains("assets/custom/sample.managed", RecordingAssetPostprocessor.Preprocessed);
-        Assert.Contains(SampleManagedImporter.OutputAsset, RecordingAssetPostprocessor.Postprocessed);
-        Assert.Contains(
-            RecordingAssetPostprocessor.Batches,
-            changes => changes.Any(change => change.Asset == SampleManagedImporter.OutputAsset));
-    }
-
-    [Fact]
-    public void NativeEditorHost_DelaysManagedPostprocessorsUntilNativeCommitSucceeds()
-    {
-        SampleManagedImporter.OutputAsset = AssetId.New();
-        RecordingAssetPostprocessor.Reset();
-        var transport = new RecordingTransport();
-
-        using (EditorApi.InstallNativeHost(transport))
-        {
-            AssetPostprocessorRegistry.Register(() => new RecordingAssetPostprocessor());
-            AssetImporterRegistry.Register(() => new SampleManagedImporter());
-            transport.ResponsesByApi["Acacia.Editor.Assets.ManagedAssetImporter.Commit"] =
-                HostFailure("Validation", "Managed commit failed.");
-
-            var exception = Assert.Throws<ArgumentException>(
-                () => EditorAssets.Import("assets/custom/sample.managed"));
-            Assert.Contains("Managed commit failed.", exception.Message);
-        }
-
-        Assert.Contains("assets/custom/sample.managed", RecordingAssetPostprocessor.Preprocessed);
-        Assert.Empty(RecordingAssetPostprocessor.Postprocessed);
-        Assert.Empty(RecordingAssetPostprocessor.Batches);
-    }
-
-    [Fact]
-    public void NativeEditorHost_ReturnsCommittedAssetWhenManagedPostprocessorFails()
-    {
-        SampleManagedImporter.OutputAsset = AssetId.New();
-        var transport = new RecordingTransport();
-
-        using (EditorApi.InstallNativeHost(transport))
-        {
-            AssetPostprocessorRegistry.Register(() => new ThrowingPostprocessAssetPostprocessor());
-            AssetImporterRegistry.Register(() => new SampleManagedImporter());
-            transport.ResponsesByApi["Acacia.Editor.Assets.ManagedAssetImporter.Commit"] =
-                HostSuccessString(SampleManagedImporter.OutputAsset.ToString());
-
-            var imported = EditorAssets.Import("assets/custom/sample.managed");
-
-            Assert.Equal(SampleManagedImporter.OutputAsset, imported);
-        }
-    }
-
-    [Fact]
-    public void NativeEditorHost_IsolatesPostprocessorFailures()
-    {
-        RecordingAssetPostprocessor.Reset();
-        var transport = new RecordingTransport();
-
-        using (EditorApi.InstallNativeHost(transport))
-        {
-            AssetPostprocessorRegistry.Register(() => new ThrowingAssetPostprocessor());
-            AssetPostprocessorRegistry.Register(() => new RecordingAssetPostprocessor());
-
-            var exception = Assert.Throws<InvalidOperationException>(
-                () => EditorApi.Invoke(
-                    "Acacia.Editor.Assets.ManagedAssetPostprocessor.OnPreprocessAsset",
-                    EditorApi.Arg("path", "assets/custom/sample.managed")));
-
-            Assert.Contains(nameof(ThrowingAssetPostprocessor), exception.Message);
-        }
-
-        Assert.Contains("assets/custom/sample.managed", RecordingAssetPostprocessor.Preprocessed);
     }
 
     [Fact]
@@ -600,8 +481,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(typeof(EditorCreationRegistry).GetMethods(), method => method.Name == "RegisterNode");
         Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterAction");
         Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPreviewProvider");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
+        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
+        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
         Assert.Contains(typeof(EditorInspectorRegistry).GetMethods(), method => method.Name == "Register");
         Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterTool");
         Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterOverlay");

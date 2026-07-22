@@ -195,20 +195,28 @@ public sealed partial class EditorApiSurfaceTests
         """;
 
     private static string HostSuccessImporterList() =>
-        HostSuccessImporterList(AssetImporterDescriptor.VersionV1);
+        HostSuccessImporterList("v1", "acacia-core", "source");
 
-    private static string HostSuccessImporterList(int? version)
+    private static string HostSuccessImporterList(
+        string? algorithmVersion,
+        string? package,
+        string? stage)
     {
-        var versionField = version.HasValue
-            ? $",\n              \"version\": {version.Value}"
+        var algorithmVersionField = algorithmVersion is not null
+            ? $",\n              \"algorithmVersion\": \"{algorithmVersion}\""
+            : string.Empty;
+        var packageField = package is not null
+            ? $",\n              \"package\": \"{package}\""
+            : string.Empty;
+        var stageField = stage is not null
+            ? $",\n              \"stage\": \"{stage}\""
             : string.Empty;
         return $$"""
         {
           "value": [
             {
               "id": "copy",
-              "displayName": "copy",
-              "extensions": ["txt"]{{versionField}}
+              "extensions": ["txt"]{{algorithmVersionField}}{{packageField}}{{stageField}}
             }
           ],
           "error": null,
@@ -426,82 +434,6 @@ public sealed partial class EditorApiSurfaceTests
         public override void OnPostprocessBuild(BuildReport report)
         {
             PostprocessCalls++;
-        }
-    }
-
-    private sealed class SampleManagedImporter : AssetImporter
-    {
-        public static AssetId OutputAsset { get; set; } = AssetId.New();
-
-        public override AssetImporterDescriptor Descriptor =>
-            new(
-                "managed-sample",
-                "Managed Sample",
-                new[] { "managed" },
-                AssetImporterDescriptor.VersionV1);
-
-        public override void Import(AssetImportContext context)
-        {
-            context.AddDependency("assets/shared.dep");
-            context.SetMetadata("color", "red");
-            context.AddOutput(new ImportedAssetOutput(OutputAsset, context.SourcePath, "ManagedSample"));
-        }
-    }
-
-    private sealed class UnsupportedVersionManagedImporter : AssetImporter
-    {
-        public override AssetImporterDescriptor Descriptor =>
-            new("unsupported-version", "Unsupported Version", new[] { "unsupported" }, 99);
-
-        public override void Import(AssetImportContext context)
-        {
-        }
-    }
-
-    private sealed class RecordingAssetPostprocessor : AssetPostprocessor
-    {
-        public static List<string> Preprocessed { get; } = new();
-
-        public static List<AssetId> Postprocessed { get; } = new();
-
-        public static List<IReadOnlyList<AssetChangeEvent>> Batches { get; } = new();
-
-        public static void Reset()
-        {
-            Preprocessed.Clear();
-            Postprocessed.Clear();
-            Batches.Clear();
-        }
-
-        public override void OnPreprocessAsset(string path)
-        {
-            Preprocessed.Add(path);
-        }
-
-        public override void OnPostprocessAsset(AssetInfo asset)
-        {
-            Postprocessed.Add(asset.Id);
-        }
-
-        public override void OnPostprocessAllAssets(IReadOnlyList<AssetChangeEvent> changes)
-        {
-            Batches.Add(changes.ToArray());
-        }
-    }
-
-    private sealed class ThrowingAssetPostprocessor : AssetPostprocessor
-    {
-        public override void OnPreprocessAsset(string path)
-        {
-            throw new InvalidOperationException("preprocess failed");
-        }
-    }
-
-    private sealed class ThrowingPostprocessAssetPostprocessor : AssetPostprocessor
-    {
-        public override void OnPostprocessAsset(AssetInfo asset)
-        {
-            throw new InvalidOperationException("postprocess failed");
         }
     }
 

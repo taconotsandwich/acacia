@@ -21,10 +21,6 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub asset_preview_providers: Vec<AssetPreviewProviderDeclaration>,
     #[serde(default)]
-    pub asset_importers: Vec<AssetImporterDeclaration>,
-    #[serde(default)]
-    pub asset_postprocessors: Vec<ManagedTypeDeclaration>,
-    #[serde(default)]
     pub overlays: Vec<EditorOverlayDeclaration>,
     #[serde(default)]
     pub inspector_editors: Vec<InspectorEditorDeclaration>,
@@ -146,16 +142,6 @@ pub struct AssetPreviewProviderDeclaration {
     #[serde(default)]
     pub extensions: Vec<String>,
     pub order: i32,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AssetImporterDeclaration {
-    pub id: String,
-    pub display_name: String,
-    #[serde(default)]
-    pub extensions: Vec<String>,
-    pub version: i32,
 }
 
 #[derive(Clone, Debug, Deserialize)]

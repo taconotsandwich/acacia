@@ -420,18 +420,18 @@ internal static partial class NativeEditorHostWire
     private static AssetImporterDescriptor AssetImporterDescriptorValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        var version = RequiredU64(fields, "version");
-        if (version != AssetImporterDescriptor.VersionV1)
-        {
-            throw new InvalidOperationException(
-                $"Asset importer descriptor version {version} is unsupported; expected V1.");
-        }
-
         return new AssetImporterDescriptor(
             RequiredString(fields, "id"),
-            OptionalString(fields, "displayName") ?? RequiredString(fields, "id"),
+            RequiredString(fields, "algorithmVersion"),
+            RequiredString(fields, "package"),
             RequiredList(fields, "extensions").Select(item => item.AsString()).ToArray(),
-            AssetImporterDescriptor.VersionV1);
+            RequiredString(fields, "stage") switch
+            {
+                "source" => AssetImportStage.Source,
+                "aggregate" => AssetImportStage.Aggregate,
+                var stage => throw new InvalidOperationException(
+                    $"unsupported asset importer stage '{stage}'"),
+            });
     }
 
     private static AssetState AssetStateFromHost(IReadOnlyDictionary<string, EditorHostWireValue> fields)

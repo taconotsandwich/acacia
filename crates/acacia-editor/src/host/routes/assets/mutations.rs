@@ -3,7 +3,7 @@ use crate::{
     asset_tree::normalize_folder_arg,
     host::{
         asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value,
-        command_response, list_string_arg, object_string_field, optional_string_arg, string_arg,
+        command_response, list_string_arg, optional_string_arg, string_arg,
     },
     session::{EditorCommandResult, EditorCommandStatus},
 };
@@ -211,75 +211,5 @@ impl EditorSession {
                 format!("Delete asset folder failed: {err}"),
             ),
         }
-    }
-
-    pub(super) fn commit_managed_import_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let outputs = match request.arguments.get("outputs") {
-            Some(EditorHostValue::List(outputs)) => outputs,
-            _ => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!("Route '{}' requires list argument 'outputs'.", request.api),
-                );
-            }
-        };
-        if outputs.is_empty() {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires at least one output.", request.api),
-            );
-        }
-
-        let mut parsed_outputs = Vec::new();
-        for output in outputs {
-            let EditorHostValue::Object(fields) = output else {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!("Route '{}' requires output objects.", request.api),
-                );
-            };
-            let asset_id = match object_string_field(fields, "asset") {
-                Some(value) => value,
-                None => {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::InvalidArguments,
-                        format!("Route '{}' requires output asset ids.", request.api),
-                    );
-                }
-            };
-            let path = match object_string_field(fields, "path") {
-                Some(value) => value,
-                None => {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::InvalidArguments,
-                        format!("Route '{}' requires output paths.", request.api),
-                    );
-                }
-            };
-            let type_name = match object_string_field(fields, "typeName") {
-                Some(value) => value,
-                None => {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::InvalidArguments,
-                        format!("Route '{}' requires output type names.", request.api),
-                    );
-                }
-            };
-
-            parsed_outputs.push(crate::project::ManagedProjectAssetOutput {
-                asset_id,
-                path,
-                type_name,
-            });
-        }
-
-        let first_asset_id = parsed_outputs[0].asset_id.clone();
-        let result = self.register_managed_asset_outputs(&parsed_outputs);
-        let value = (result.status != EditorCommandStatus::Failed)
-            .then_some(EditorHostValue::String(first_asset_id));
-        command_response(result, value)
     }
 }
