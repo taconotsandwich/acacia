@@ -57,7 +57,7 @@ pub use pending_script_fields::{
     PendingScriptFieldOrigin, PendingScriptFields, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
 pub use reference_table::{
-    encode_owner_payload_from_toml, AdoptedReference, CollectedReference, DetachedReferenceNode,
+    encode_owner_payload_from_value, AdoptedReference, CollectedReference, DetachedReferenceNode,
     DrainedReferenceHandle, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,
     ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceMutation,
     ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,

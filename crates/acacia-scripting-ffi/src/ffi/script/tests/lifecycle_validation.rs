@@ -132,9 +132,10 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"Label = \"Override\"\n".to_vec());
+    pending.insert_authored_fields(
+        "TestScript".to_string(),
+        authored_fields("Label = \"Override\"\n"),
+    );
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(
@@ -147,8 +148,8 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         .expect("authored dynamic storage must be installed before Awake");
     assert_eq!(awake_encoding, DynamicFieldEncoding::Binary as u8);
     assert_eq!(
-        dynamic_binary_to_toml(&awake_label, &dynamic_fields[0]),
-        Some(toml::Value::String("Override".to_string()))
+        dynamic_binary_to_value(&awake_label, &dynamic_fields[0]),
+        Some(acacia_binary::Value::String("Override".to_string()))
     );
 
     let fields = script_dynamic_fields(&world, acacia_core::Entity::from(entity));
@@ -160,15 +161,15 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
             .clone()
     };
     assert_eq!(
-        dynamic_binary_to_toml(&read("Label"), &dynamic_fields[0]),
-        Some(toml::Value::String("Override".to_string()))
+        dynamic_binary_to_value(&read("Label"), &dynamic_fields[0]),
+        Some(acacia_binary::Value::String("Override".to_string()))
     );
     assert_eq!(read("OptionalLabel"), (-1i32).to_le_bytes());
     assert_eq!(
-        dynamic_binary_to_toml(&read("Scores"), &dynamic_fields[2]),
-        Some(toml::Value::Array(vec![
-            toml::Value::Integer(3),
-            toml::Value::Integer(5),
+        dynamic_binary_to_value(&read("Scores"), &dynamic_fields[2]),
+        Some(acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(3),
+            acacia_binary::Value::Integer(5),
         ]))
     );
     assert_eq!(read("OptionalScores"), (-1i32).to_le_bytes());

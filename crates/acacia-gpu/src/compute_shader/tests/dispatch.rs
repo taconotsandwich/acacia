@@ -113,7 +113,7 @@ fn dispatch_queue_drain_preserves_pending_capacity() {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn execute_dispatch_binds_runtime_texture() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -202,7 +202,7 @@ fn execute_dispatch_binds_runtime_texture() {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn multi_kernel_dispatch_only_requires_used_bindings() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -291,7 +291,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn multi_kernel_binding_filter_follows_helper_calls() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -384,7 +384,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;

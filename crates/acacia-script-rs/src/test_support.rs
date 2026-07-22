@@ -75,23 +75,15 @@ pub(crate) fn cid_of(registry: &NativeScriptRegistry, name: &str) -> ComponentTy
         .expect("column registered")
 }
 
-/// Convert an authored field blob into the wire format the runtime stages.
-///
-/// Native (Rust) scripts ship compact TLV, so a readable TOML-text blob is
-/// parsed and re-encoded to TLV exactly as the packer and loader do. A blob
-/// that is not valid TOML (a deliberately corrupt payload) passes through
-/// untouched, so the corrupt-input tests still reach the strict reader. Managed
-/// (C#) scripts keep their TOML payload - the native router ignores them.
-pub(crate) fn authored_fields_blob(name: &str, blob: &[u8]) -> Vec<u8> {
-    // Native script names carry the `::` path separator; managed names do not.
-    if !name.contains("::") {
-        return blob.to_vec();
-    }
+/// Convert readable test fields into the single binary format staged at runtime.
+/// Deliberately corrupt input passes through so strict-reader tests still cover
+/// malformed payloads.
+pub(crate) fn authored_fields_blob(blob: &[u8]) -> Vec<u8> {
     match std::str::from_utf8(blob)
         .ok()
         .and_then(|text| text.parse::<toml::Table>().ok())
     {
-        Some(table) => acacia_scripting_core::field_tlv::encode_toml_table(&table),
+        Some(table) => acacia_scripting_core::field_tlv::encode_value_table(&table),
         None => blob.to_vec(),
     }
 }
@@ -101,8 +93,8 @@ pub(crate) fn authored_fields_blob(name: &str, blob: &[u8]) -> Vec<u8> {
 pub(crate) fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], bool)]) {
     let mut pending = PendingScriptFields::default();
     for (name, blob, enabled) in scripts {
-        let bytes = authored_fields_blob(name, blob);
-        pending.insert_authored_with_enabled((*name).to_string(), bytes, *enabled);
+        let bytes = authored_fields_blob(blob);
+        pending.insert_authored_fields_with_enabled((*name).to_string(), bytes, *enabled);
     }
     world.add_component(entity, pending);
 }

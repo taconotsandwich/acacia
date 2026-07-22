@@ -12,28 +12,28 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let renderer = world.get_component::<MeshRenderer>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Material".to_string(),
-            toml::Value::String(renderer.material.0.to_string()),
+            acacia_binary::Value::String(renderer.material.0.to_string()),
         );
         table.insert(
             "Enabled".to_string(),
-            toml::Value::Boolean(renderer.enabled),
+            acacia_binary::Value::Boolean(renderer.enabled),
         );
         table.insert(
             "SortLayer".to_string(),
-            toml::Value::Integer(renderer.sort_layer as i64),
+            acacia_binary::Value::Integer(renderer.sort_layer as i64),
         );
         table.insert(
             "SortOrder".to_string(),
-            toml::Value::Integer(renderer.sort_order as i64),
+            acacia_binary::Value::Integer(renderer.sort_order as i64),
         );
         table.insert(
             "CastsShadows".to_string(),
-            toml::Value::Boolean(renderer.casts_shadows),
+            acacia_binary::Value::Boolean(renderer.casts_shadows),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -41,7 +41,7 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: schema_name.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let renderer = MeshRenderer {
@@ -60,17 +60,21 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    let mut default_table = toml::map::Map::new();
-    default_table.insert("Enabled".to_string(), toml::Value::Boolean(true));
+    let mut default_table = acacia_binary::Table::new();
+    default_table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
     default_table.insert(
         "Material".to_string(),
-        toml::Value::String(AssetId::NIL.to_string()),
+        acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
-    default_table.insert("SortLayer".to_string(), toml::Value::Integer(0));
-    default_table.insert("SortOrder".to_string(), toml::Value::Integer(0));
-    default_table.insert("CastsShadows".to_string(), toml::Value::Boolean(true));
-    let default_fn: Option<acacia_node::DefaultFn> =
-        Some(Arc::new(move || toml::Value::Table(default_table.clone())));
+    default_table.insert("SortLayer".to_string(), acacia_binary::Value::Integer(0));
+    default_table.insert("SortOrder".to_string(), acacia_binary::Value::Integer(0));
+    default_table.insert(
+        "CastsShadows".to_string(),
+        acacia_binary::Value::Boolean(true),
+    );
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
+        acacia_binary::Value::Table(default_table.clone())
+    }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap(),
@@ -119,7 +123,7 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
 
 fn parse_asset_id_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: AssetId,
 ) -> Result<AssetId, NodeError> {
@@ -141,12 +145,12 @@ fn parse_asset_id_field(
 
 fn bool_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
     match table.get(name) {
-        Some(toml::Value::Boolean(value)) => Ok(*value),
+        Some(acacia_binary::Value::Boolean(value)) => Ok(*value),
         Some(_) => Err(NodeError::ComponentDeserialize {
             component: component.to_string(),
             message: format!("field '{name}' must be a boolean"),
@@ -157,7 +161,7 @@ fn bool_field(
 
 fn integer_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     max: i64,
@@ -228,10 +232,11 @@ mod tests {
 
         let entity = world.spawn();
         let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
-        let mut table = toml::map::Map::new();
-        table.insert("Enabled".into(), toml::Value::Integer(1));
+        let mut table = acacia_binary::Table::new();
+        table.insert("Enabled".into(), acacia_binary::Value::Integer(1));
 
-        let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
+        let result =
+            (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
         assert!(result.is_err());
         assert!(world.get_component::<MeshRenderer>(entity).is_none());

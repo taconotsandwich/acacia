@@ -62,10 +62,12 @@ fn audio_listener_session() -> (EditorSession, String) {
 
     let node_id = uuid::Uuid::new_v4().to_string();
     let mut node = Node::new(node_id.clone(), "Audio Core");
-    let mut listener = toml::Table::new();
-    listener.insert("volume".to_string(), toml::Value::Float(1.0));
-    node.components
-        .insert("AudioListener".to_string(), toml::Value::Table(listener));
+    let mut listener = acacia_binary::Table::new();
+    listener.insert("volume".to_string(), acacia_binary::Value::Float(1.0));
+    node.components.insert(
+        "AudioListener".to_string(),
+        acacia_binary::Value::Table(listener),
+    );
 
     let mut state = EditorState::default();
     state.set_component_manifest(manifest);

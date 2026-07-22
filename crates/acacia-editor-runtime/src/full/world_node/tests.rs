@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_asset::{profile_cache_path, project_import_cache_dir};
+use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
@@ -12,7 +13,7 @@ use acacia_node::{
 };
 use acacia_script_cs::field_map::FieldMapResource;
 use acacia_scripting_core::field_map::{
-    dynamic_binary_to_toml, seal_script_layout_fingerprint, DynamicFieldEntry, DynamicFieldKind,
+    dynamic_binary_to_value, seal_script_layout_fingerprint, DynamicFieldEntry, DynamicFieldKind,
     FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
 };
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle};
@@ -58,7 +59,7 @@ fn first_component_descriptor() -> NodeComponentDescriptor {
     let serialize: SerializeFn = Arc::new(|world, entity| {
         world
             .get_component::<AtomicFirstComponent>(entity)
-            .map(|component| toml::Value::Integer(component.value))
+            .map(|component| Value::Integer(component.value))
     });
     let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
         let value = value
@@ -81,7 +82,7 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
     let serialize: SerializeFn = Arc::new(|world, entity| {
         world
             .get_component::<AtomicLateFailureComponent>(entity)
-            .map(|component| toml::Value::Integer(component.value))
+            .map(|component| Value::Integer(component.value))
     });
     let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
         let value = value.as_integer().ok_or_else(|| {
@@ -172,8 +173,8 @@ fn single_root_node_file(name: &str) -> NodeFile {
             dimension: Some("3d".to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: Table::new(),
+            scripts: Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -250,7 +251,7 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
     (world, entity, node_id, type_id, entry)
 }
 
-fn live_node(node_id: Uuid, scripts: toml::Table) -> NodeData {
+fn live_node(node_id: Uuid, scripts: Table) -> NodeData {
     NodeData {
         id: node_id,
         name: "Live".to_string(),
@@ -259,7 +260,7 @@ fn live_node(node_id: Uuid, scripts: toml::Table) -> NodeData {
         dimension: None,
         transform_3d: None,
         transform_2d: None,
-        components: toml::Table::new(),
+        components: Table::new(),
         scripts,
         refs: SerializedReferenceTable::new(),
         instance: None,
@@ -267,11 +268,11 @@ fn live_node(node_id: Uuid, scripts: toml::Table) -> NodeData {
     }
 }
 
-fn desired_live_script(speed: f64, label: &str, enabled: bool) -> toml::Table {
-    let mut fields = toml::Table::from_iter([
-        ("Speed".to_string(), toml::Value::Float(speed)),
-        ("Label".to_string(), toml::Value::String(label.to_string())),
+fn desired_live_script(speed: f64, label: &str, enabled: bool) -> Table {
+    let mut fields = Table::from_iter([
+        ("Speed".to_string(), Value::Float(speed)),
+        ("Label".to_string(), Value::String(label.to_string())),
     ]);
     acacia_node::set_script_table_enabled(&mut fields, enabled);
-    toml::Table::from_iter([("Game.LiveScript".to_string(), toml::Value::Table(fields))])
+    Table::from_iter([("Game.LiveScript".to_string(), Value::Table(fields))])
 }

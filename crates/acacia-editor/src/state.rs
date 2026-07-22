@@ -11,7 +11,7 @@ use acacia_node::Transform2DData;
 use acacia_node::SCRIPT_METADATA_TABLE;
 #[cfg(test)]
 use acacia_node::{NodeError, NodeInstanceResolver};
-use acacia_node::{NodeFile, NODE_FILE_FORMAT_V1};
+use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
 use std::collections::{HashMap, HashSet};
@@ -125,7 +125,7 @@ pub use dimensions::{
     NodeDimension,
 };
 pub use error::EditorStateError;
-pub use field_display::{format_component_field, format_component_toml};
+pub use field_display::{format_component_field, format_component_value};
 pub(crate) use field_kinds::editor_kind_for_field;
 #[cfg(test)]
 pub(crate) use field_kinds::LAYER_COUNT;
@@ -137,7 +137,7 @@ pub(crate) use field_kinds::{reference_picker_display, reference_type_option_val
 pub use field_path::ComponentArrayOp;
 #[cfg(test)]
 use field_path::{
-    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, FieldPathSeg,
 };
 pub(crate) use field_values::parse_component_field_value;

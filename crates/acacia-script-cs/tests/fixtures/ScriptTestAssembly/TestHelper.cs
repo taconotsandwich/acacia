@@ -331,12 +331,11 @@ public static class TestHelper
         byte* assetIdPtr,
         int assetIdLen,
         ulong typeId,
-        byte* tomlPtr,
-        int tomlLen)
+        byte* payloadPtr,
+        int payloadLen)
     {
         var assetId = Encoding.UTF8.GetString(assetIdPtr, assetIdLen);
-        var toml = Encoding.UTF8.GetString(tomlPtr, tomlLen);
-        return DataBridge.CacheDataAsset(assetId, toml);
+        return DataBridge.CacheDataAsset(assetId, new ReadOnlySpan<byte>(payloadPtr, payloadLen));
     }
 
     [UnmanagedCallersOnly(EntryPoint = "load_test_stats_asset")]

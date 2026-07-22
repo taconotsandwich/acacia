@@ -214,39 +214,49 @@ fn ui_document_preview_world_wraps_asset_in_explicit_screen_overlay_canvas() {
     let canvas = node
         .components
         .get("UICanvas")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("UICanvas component");
     assert_eq!(
-        canvas.get("Document").and_then(toml::Value::as_str),
+        canvas
+            .get("Document")
+            .and_then(acacia_binary::Value::as_str),
         Some("e7ac48ca-a834-4c11-90e1-73cb2af7bc94")
     );
     assert_eq!(
-        canvas.get("RenderMode").and_then(toml::Value::as_str),
+        canvas
+            .get("RenderMode")
+            .and_then(acacia_binary::Value::as_str),
         Some("ScreenSpaceOverlay")
     );
     assert_eq!(
-        canvas.get("ScaleMode").and_then(toml::Value::as_str),
+        canvas
+            .get("ScaleMode")
+            .and_then(acacia_binary::Value::as_str),
         Some("ScaleWithScreenSize")
     );
     assert_eq!(
-        canvas.get("TargetWindow").and_then(toml::Value::as_integer),
+        canvas
+            .get("TargetWindow")
+            .and_then(acacia_binary::Value::as_integer),
         Some(0)
     );
     assert_eq!(
         canvas
             .get("ReferenceResolution")
-            .and_then(toml::Value::as_array)
+            .and_then(acacia_binary::Value::as_array)
             .map(Vec::len),
         Some(2)
     );
     assert_eq!(
-        canvas.get("ScreenMatchMode").and_then(toml::Value::as_str),
+        canvas
+            .get("ScreenMatchMode")
+            .and_then(acacia_binary::Value::as_str),
         Some("MatchWidthOrHeight")
     );
     assert_eq!(
         canvas
             .get("MatchWidthOrHeight")
-            .and_then(toml::Value::as_float),
+            .and_then(acacia_binary::Value::as_float),
         Some(0.5)
     );
 }
@@ -278,16 +288,18 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
     let canvas_table = canvas
         .components
         .get("UICanvas")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("UICanvas component");
     assert_eq!(
-        canvas_table.get("RenderMode").and_then(toml::Value::as_str),
+        canvas_table
+            .get("RenderMode")
+            .and_then(acacia_binary::Value::as_str),
         Some("ScreenSpaceCamera")
     );
     assert_eq!(
         canvas_table
             .get("TargetCamera")
-            .and_then(toml::Value::as_str),
+            .and_then(acacia_binary::Value::as_str),
         Some(camera.id.to_string().as_str())
     );
 
@@ -313,16 +325,18 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
     let canvas_table = canvas
         .components
         .get("UICanvas")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("UICanvas component");
     assert_eq!(
-        canvas_table.get("RenderMode").and_then(toml::Value::as_str),
+        canvas_table
+            .get("RenderMode")
+            .and_then(acacia_binary::Value::as_str),
         Some("WorldSpace")
     );
     assert_eq!(
         canvas_table
             .get("WorldPlacement")
-            .and_then(toml::Value::as_str),
+            .and_then(acacia_binary::Value::as_str),
         Some(placement.id.to_string().as_str())
     );
 }

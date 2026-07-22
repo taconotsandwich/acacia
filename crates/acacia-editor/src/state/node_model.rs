@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::component_tables::{node_components_active, normalize_active_components};
 use super::node_validation::transform_3d_from_transform_2d;
 use super::value_format::{format_euler_degrees, format_f32, format_vec2, format_vec3};
-use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE_FORMAT_V1};
+use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE_FORMAT};
 
 /// Resolve a `NodeData`'s authoritative kind under the strict v1 node-file rule:
 /// the `dimension` key is required and authoritative, including `"general"`.
@@ -15,8 +15,8 @@ use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE
 /// malformed data reaches editor state, fail loudly instead of inferring a kind.
 pub(super) fn resolve_node_data_dimension(node: &NodeData, format_version: u32) -> NodeDimension {
     assert_eq!(
-        format_version, NODE_FILE_FORMAT_V1,
-        "unsupported node-file format_version {format_version}; expected v1"
+        format_version, NODE_FILE_FORMAT,
+        "unsupported node-file format_version {format_version}; expected {NODE_FILE_FORMAT}"
     );
     node.dimension
         .as_deref()
@@ -41,11 +41,11 @@ pub struct Node {
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
     pub transform_2d: Option<Transform2DData>,
-    pub components: toml::Table,
-    pub scripts: toml::Table,
+    pub components: acacia_binary::Table,
+    pub scripts: acacia_binary::Table,
     pub refs: SerializedReferenceTable,
     pub instance: Option<String>,
-    pub overrides: Option<toml::Table>,
+    pub overrides: Option<acacia_binary::Table>,
     pub inspector_fields: Vec<InspectorField>,
 }
 
@@ -75,8 +75,8 @@ impl Node {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -301,7 +301,7 @@ impl Node {
     pub fn script_enabled(&self, script_name: &str) -> bool {
         self.scripts
             .get(script_name)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .map(script_table_enabled)
             .unwrap_or(true)
     }

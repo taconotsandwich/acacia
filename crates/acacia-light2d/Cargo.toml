@@ -8,6 +8,7 @@ default = []
 shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
@@ -19,7 +20,6 @@ acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
-toml.workspace = true
 tracing.workspace = true
 
 [build-dependencies]

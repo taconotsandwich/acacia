@@ -5,7 +5,7 @@ use crate::data_fields::{
 };
 use crate::material_fields::is_material_type;
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_toml, InspectorField,
+    asset_type_for_field, editor_kind_for_field, format_component_value, InspectorField,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
@@ -98,7 +98,7 @@ fn is_engine_data_type(type_header: &str) -> bool {
 pub(super) fn read_data_document(
     project_dir: &Path,
     registry_path: &str,
-) -> Option<(String, toml::Table)> {
+) -> Option<(String, acacia_binary::Table)> {
     let source_path = source_path_from_registry_path(registry_path);
     if !source_path.ends_with(".acaciadata") {
         return None;
@@ -107,8 +107,11 @@ pub(super) fn read_data_document(
         .ok()
         .flatten()?;
     let text = std::fs::read_to_string(&source_file).ok()?;
-    let table: toml::Table = toml::from_str(&text).ok()?;
-    let type_header = table.get("type").and_then(toml::Value::as_str)?.to_string();
+    let table: acacia_binary::Table = toml::from_str(&text).ok()?;
+    let type_header = table
+        .get("type")
+        .and_then(acacia_binary::Value::as_str)?
+        .to_string();
     Some((type_header, table))
 }
 
@@ -118,7 +121,7 @@ pub(super) fn read_data_document(
 /// `set_project_data_field_journaled`); scalars and enums are fully editable.
 fn data_schema_inspector_fields(
     schema: &DataTypeSchema,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
     schema
         .fields
@@ -134,7 +137,7 @@ fn data_schema_inspector_fields(
 fn data_inspector_field(
     type_name: &str,
     descriptor: &DataFieldDescriptor,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> InspectorField {
     use acacia_api_desc::FieldType;
 
@@ -143,7 +146,7 @@ fn data_inspector_field(
     // ("none", _, false) for them, so the row is read-only and shows the formatted
     // value. Scalars/enums stay editable.
     let value = match table.get(&descriptor.key) {
-        Some(stored) => format_component_toml(&descriptor.ty, stored),
+        Some(stored) => format_component_value(&descriptor.ty, stored),
         None => match &descriptor.ty {
             FieldType::Array { .. } => "0".to_string(),
             _ => String::new(),

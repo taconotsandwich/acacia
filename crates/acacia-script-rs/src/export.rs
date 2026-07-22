@@ -134,7 +134,7 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 ///
 /// `fields` is the script's authored-field metadata (a `'static` [`FieldMeta`]
 /// array in `#[field]` declaration order, [`EMPTY_FIELDS`] when it has none), and
-/// `default_fields` is the leaked TOML payload of a `Default`-constructed
+/// `default_fields` is the leaked binary payload of a `Default`-constructed
 /// instance's fields (the empty slice when there are none) - both produced by the
 /// derive so the host and editor recover each field's kind and honest default.
 pub fn make_record<T: Default + Clone>(

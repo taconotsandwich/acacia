@@ -186,7 +186,7 @@ fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
 /// The base-color binding key on the single PBR material, if bound.
 fn base_color_key(result: &ImportResult) -> Option<String> {
     let bytes = read_typed(result, "PbrMaterial");
-    let table: toml::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let table: acacia_binary::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
     for key in ["albedo_texture", "albedo_source"] {
         if table.contains_key(key) {
             return Some(key.to_string());

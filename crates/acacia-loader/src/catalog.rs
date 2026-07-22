@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
+#[cfg(any(feature = "authoring", test))]
 use acacia_asset::AssetKey;
 use acacia_core::AssetId;
+#[cfg(any(feature = "authoring", test))]
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 
@@ -100,6 +102,7 @@ pub trait Catalog: Send + Sync {
 // TomlCatalog
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TomlCatalogFile {
@@ -110,9 +113,11 @@ struct TomlCatalogFile {
     entries: Vec<CatalogEntry>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 const TOML_CATALOG_SCHEMA_V1: u32 = 1;
 
 /// A debug-format catalog backed by TOML. Suitable for development builds.
+#[cfg(any(feature = "authoring", test))]
 pub struct TomlCatalog {
     entries: Vec<CatalogEntry>,
     groups: Vec<GroupDescriptor>,
@@ -122,6 +127,7 @@ pub struct TomlCatalog {
     by_group: HashMap<GroupId, usize>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl TomlCatalog {
     /// Parse a `TomlCatalog` from a TOML string.
     pub fn from_toml(s: &str) -> Result<TomlCatalog, toml::de::Error> {
@@ -198,6 +204,7 @@ impl TomlCatalog {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Catalog for TomlCatalog {
     fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
         self.by_id.get(&id).map(|&i| &self.entries[i])

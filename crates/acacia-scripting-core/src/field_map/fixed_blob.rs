@@ -1,16 +1,16 @@
 //! Fixed-layout field blob <-> TOML conversion: each [`FieldEntry`]'s
 //! `type_tag` selects a fixed-size little-endian slot in the blob and the
-//! matching TOML value type. Out-of-range offsets are skipped.
+//! matching value type. Out-of-range offsets are skipped.
 
 use super::types::{
-    toml_to_u64, u64_to_toml, FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16,
+    u64_to_value, value_to_u64, FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16,
     FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
-/// Serialize a field blob to a TOML table using field metadata.
+/// Serialize a field blob to a value table using field metadata.
 /// Each field is written as a named TOML key with the appropriate value type.
-pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
-    let mut table = toml::Table::new();
+pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary::Table {
+    let mut table = acacia_binary::Table::new();
     for field in fields {
         let offset = field.ecs_offset as usize;
         let value = match field.type_tag {
@@ -18,7 +18,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // f32
                 if offset + 4 <= blob.len() {
                     let v = f32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
-                    toml::Value::Float(v as f64)
+                    acacia_binary::Value::Float(v as f64)
                 } else {
                     continue;
                 }
@@ -27,7 +27,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // i32
                 if offset + 4 <= blob.len() {
                     let v = i32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
-                    toml::Value::Integer(v as i64)
+                    acacia_binary::Value::Integer(v as i64)
                 } else {
                     continue;
                 }
@@ -35,7 +35,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
             2 => {
                 // bool (u8)
                 if offset < blob.len() {
-                    toml::Value::Boolean(blob[offset] != 0)
+                    acacia_binary::Value::Boolean(blob[offset] != 0)
                 } else {
                     continue;
                 }
@@ -44,7 +44,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // f64
                 if offset + 8 <= blob.len() {
                     let v = f64::from_le_bytes(blob[offset..offset + 8].try_into().unwrap());
-                    toml::Value::Float(v)
+                    acacia_binary::Value::Float(v)
                 } else {
                     continue;
                 }
@@ -53,7 +53,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // i64
                 if offset + 8 <= blob.len() {
                     let v = i64::from_le_bytes(blob[offset..offset + 8].try_into().unwrap());
-                    toml::Value::Integer(v)
+                    acacia_binary::Value::Integer(v)
                 } else {
                     continue;
                 }
@@ -62,7 +62,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // i16
                 if offset + 2 <= blob.len() {
                     let v = i16::from_le_bytes(blob[offset..offset + 2].try_into().unwrap());
-                    toml::Value::Integer(v as i64)
+                    acacia_binary::Value::Integer(v as i64)
                 } else {
                     continue;
                 }
@@ -71,7 +71,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // u32
                 if offset + 4 <= blob.len() {
                     let v = u32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
-                    toml::Value::Integer(v as i64)
+                    acacia_binary::Value::Integer(v as i64)
                 } else {
                     continue;
                 }
@@ -80,7 +80,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // u64
                 if offset + 8 <= blob.len() {
                     let v = u64::from_le_bytes(blob[offset..offset + 8].try_into().unwrap());
-                    u64_to_toml(v)
+                    u64_to_value(v)
                 } else {
                     continue;
                 }
@@ -90,9 +90,9 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 if offset + 8 <= blob.len() {
                     let x = f32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
                     let y = f32::from_le_bytes(blob[offset + 4..offset + 8].try_into().unwrap());
-                    toml::Value::Array(vec![
-                        toml::Value::Float(x as f64),
-                        toml::Value::Float(y as f64),
+                    acacia_binary::Value::Array(vec![
+                        acacia_binary::Value::Float(x as f64),
+                        acacia_binary::Value::Float(y as f64),
                     ])
                 } else {
                     continue;
@@ -104,10 +104,10 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                     let x = f32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap());
                     let y = f32::from_le_bytes(blob[offset + 4..offset + 8].try_into().unwrap());
                     let z = f32::from_le_bytes(blob[offset + 8..offset + 12].try_into().unwrap());
-                    toml::Value::Array(vec![
-                        toml::Value::Float(x as f64),
-                        toml::Value::Float(y as f64),
-                        toml::Value::Float(z as f64),
+                    acacia_binary::Value::Array(vec![
+                        acacia_binary::Value::Float(x as f64),
+                        acacia_binary::Value::Float(y as f64),
+                        acacia_binary::Value::Float(z as f64),
                     ])
                 } else {
                     continue;
@@ -120,11 +120,11 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                     let y = f32::from_le_bytes(blob[offset + 4..offset + 8].try_into().unwrap());
                     let z = f32::from_le_bytes(blob[offset + 8..offset + 12].try_into().unwrap());
                     let w = f32::from_le_bytes(blob[offset + 12..offset + 16].try_into().unwrap());
-                    toml::Value::Array(vec![
-                        toml::Value::Float(x as f64),
-                        toml::Value::Float(y as f64),
-                        toml::Value::Float(z as f64),
-                        toml::Value::Float(w as f64),
+                    acacia_binary::Value::Array(vec![
+                        acacia_binary::Value::Float(x as f64),
+                        acacia_binary::Value::Float(y as f64),
+                        acacia_binary::Value::Float(z as f64),
+                        acacia_binary::Value::Float(w as f64),
                     ])
                 } else {
                     continue;
@@ -133,14 +133,14 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
             12 => {
                 // u8 (byte, distinct from bool)
                 if offset < blob.len() {
-                    toml::Value::Integer(blob[offset] as i64)
+                    acacia_binary::Value::Integer(blob[offset] as i64)
                 } else {
                     continue;
                 }
             }
             DYNAMIC_TAG_I8 => {
                 if offset < blob.len() {
-                    toml::Value::Integer(i8::from_le_bytes([blob[offset]]) as i64)
+                    acacia_binary::Value::Integer(i8::from_le_bytes([blob[offset]]) as i64)
                 } else {
                     continue;
                 }
@@ -148,7 +148,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
             DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
                 if offset + 2 <= blob.len() {
                     let value = u16::from_le_bytes(blob[offset..offset + 2].try_into().unwrap());
-                    toml::Value::Integer(value as i64)
+                    acacia_binary::Value::Integer(value as i64)
                 } else {
                     continue;
                 }
@@ -161,9 +161,9 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                     let mut bytes = [0u8; 16];
                     bytes.copy_from_slice(&blob[offset..offset + 16]);
                     if bytes.iter().all(|byte| *byte == 0) {
-                        toml::Value::String(String::new())
+                        acacia_binary::Value::String(String::new())
                     } else {
-                        toml::Value::String(uuid::Uuid::from_bytes(bytes).to_string())
+                        acacia_binary::Value::String(uuid::Uuid::from_bytes(bytes).to_string())
                     }
                 } else {
                     continue;
@@ -175,7 +175,7 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                     if rid > MAX_REFERENCE_RID {
                         continue;
                     }
-                    toml::Value::Integer(rid as i64)
+                    acacia_binary::Value::Integer(rid as i64)
                 } else {
                     continue;
                 }
@@ -187,17 +187,25 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
     table
 }
 
-/// Deserialize a TOML table into a field blob using field metadata.
+/// Deserialize a value table into a field blob using field metadata.
 /// Returns a zeroed blob with values populated from matching TOML keys.
-/// Missing keys in the TOML table leave those bytes as zero (default).
-pub fn toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob_size: usize) -> Vec<u8> {
+/// Missing keys in the value table leave those bytes as zero (default).
+pub fn value_table_to_blob(
+    table: &acacia_binary::Table,
+    fields: &[FieldEntry],
+    blob_size: usize,
+) -> Vec<u8> {
     let mut blob = vec![0u8; blob_size];
-    apply_toml_to_blob(table, fields, &mut blob);
+    apply_value_table_to_blob(table, fields, &mut blob);
     blob
 }
 
 /// Overlay matching TOML keys onto an existing field blob.
-pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut [u8]) {
+pub fn apply_value_table_to_blob(
+    table: &acacia_binary::Table,
+    fields: &[FieldEntry],
+    blob: &mut [u8],
+) {
     for field in fields {
         let value = match field_value(table, &field.name) {
             Some(v) => v,
@@ -269,7 +277,7 @@ pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut
             }
             7 => {
                 // u64
-                if let Some(v) = toml_to_u64(value) {
+                if let Some(v) = value_to_u64(value) {
                     if offset + 8 <= blob.len() {
                         blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
                     }
@@ -379,8 +387,8 @@ pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut
     }
 }
 
-pub fn try_apply_toml_to_blob(
-    table: &toml::Table,
+pub fn try_apply_value_table_to_blob(
+    table: &acacia_binary::Table,
     fields: &[FieldEntry],
     blob: &mut [u8],
 ) -> Result<(), String> {
@@ -439,7 +447,7 @@ pub fn try_apply_toml_to_blob(
             }
             7 => {
                 let value =
-                    toml_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
+                    value_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             8 => write_strict_vector(blob, offset, value, field, 2)?,
@@ -500,7 +508,7 @@ pub fn try_apply_toml_to_blob(
     Ok(())
 }
 
-fn strict_number(value: &toml::Value, field: &FieldEntry) -> Result<f64, String> {
+fn strict_number(value: &acacia_binary::Value, field: &FieldEntry) -> Result<f64, String> {
     value
         .as_float()
         .or_else(|| value.as_integer().map(|value| value as f64))
@@ -510,7 +518,7 @@ fn strict_number(value: &toml::Value, field: &FieldEntry) -> Result<f64, String>
 fn write_strict_vector(
     blob: &mut [u8],
     offset: usize,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     field: &FieldEntry,
     component_count: usize,
 ) -> Result<(), String> {
@@ -552,7 +560,10 @@ fn field_error(field: &FieldEntry, reason: &str) -> String {
     format!("fixed script field {} {reason}", field.name)
 }
 
-fn field_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn field_value<'a>(
+    table: &'a acacia_binary::Table,
+    path: &str,
+) -> Option<&'a acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get(path);
     }

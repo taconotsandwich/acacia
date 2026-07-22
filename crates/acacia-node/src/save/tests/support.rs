@@ -6,7 +6,7 @@ pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;
 #[cfg(feature = "scripting")]
 pub(super) use acacia_scripting_core::field_map::{
-    dynamic_toml_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    dynamic_value_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
     FieldEntry, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_REFERENCE_RID,
 };
 #[cfg(feature = "scripting")]
@@ -76,10 +76,10 @@ pub(super) fn spawn_3d(world: &mut World, transform: LocalTransform3D) -> Entity
 }
 
 #[cfg(feature = "scripting")]
-pub(super) fn aggregate_value(known_name: &str, known_value: i64) -> toml::Value {
-    toml::Value::Table(toml::Table::from_iter([(
+pub(super) fn aggregate_value(known_name: &str, known_value: i64) -> acacia_binary::Value {
+    acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         known_name.to_string(),
-        toml::Value::Integer(known_value),
+        acacia_binary::Value::Integer(known_value),
     )]))
 }
 
@@ -88,25 +88,25 @@ pub(super) fn aggregate_value_with_unknown(
     known_name: &str,
     known_value: i64,
     unknown_value: &str,
-) -> toml::Value {
+) -> acacia_binary::Value {
     let mut value = aggregate_value(known_name, known_value)
         .as_table()
         .cloned()
         .unwrap();
     value.insert(
         "Future".to_string(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "Label".to_string(),
-            toml::Value::String(unknown_value.to_string()),
+            acacia_binary::Value::String(unknown_value.to_string()),
         )])),
     );
-    toml::Value::Table(value)
+    acacia_binary::Value::Table(value)
 }
 
 #[cfg(feature = "scripting")]
-pub(super) fn dictionary_row(key: i64, value: toml::Value) -> toml::Value {
-    toml::Value::Table(toml::Table::from_iter([
-        ("Key".to_string(), toml::Value::Integer(key)),
+pub(super) fn dictionary_row(key: i64, value: acacia_binary::Value) -> acacia_binary::Value {
+    acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+        ("Key".to_string(), acacia_binary::Value::Integer(key)),
         ("Value".to_string(), value),
     ]))
 }
@@ -137,9 +137,9 @@ pub(super) fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldE
 #[cfg(feature = "scripting")]
 pub(super) fn save_active_dynamic_script(
     fields: Vec<DynamicFieldEntry>,
-    live: toml::Table,
-    authored: toml::Table,
-) -> toml::Table {
+    live: acacia_binary::Table,
+    authored: acacia_binary::Table,
+) -> acacia_binary::Table {
     let mut world = setup_world();
     let entity = spawn_3d(&mut world, LocalTransform3D::default());
     world.assign_id(entity);
@@ -170,7 +170,7 @@ pub(super) fn save_active_dynamic_script(
         let Some(value) = live.get(&field.name) else {
             continue;
         };
-        let bytes = dynamic_toml_to_binary(value, field).unwrap();
+        let bytes = dynamic_value_to_binary(value, field).unwrap();
         dynamic.set(
             script_type_id.0,
             field.name.clone(),
@@ -183,9 +183,9 @@ pub(super) fn save_active_dynamic_script(
     insert_managed_script(&mut world, entity, script_type_id, Vec::new(), dynamic);
 
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored(
+    pending.insert_authored_fields(
         "DynamicScript".to_string(),
-        toml::to_string(&authored).unwrap().into_bytes(),
+        acacia_scripting_core::field_tlv::encode_value_table(&authored),
     );
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);

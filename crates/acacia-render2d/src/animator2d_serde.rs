@@ -28,13 +28,16 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let p = world.get_component::<Animator2D>(entity)?;
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Clip".into(),
-            toml::Value::String(p.animation().id().to_string()),
+            acacia_binary::Value::String(p.animation().id().to_string()),
         );
-        t.insert("Speed".into(), toml::Value::Float(p.speed() as f64));
-        Some(toml::Value::Table(t))
+        t.insert(
+            "Speed".into(),
+            acacia_binary::Value::Float(p.speed() as f64),
+        );
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -42,7 +45,7 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let animation = parse_asset_id_field(SCHEMA_NAME, t, "Clip", AssetId::NIL)?;
         let speed = float_field(SCHEMA_NAME, t, "Speed", 1.0)?;
@@ -53,10 +56,13 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
-        t.insert("Clip".into(), toml::Value::String(AssetId::NIL.to_string()));
-        t.insert("Speed".into(), toml::Value::Float(1.0));
-        toml::Value::Table(t)
+        let mut t = acacia_binary::Table::new();
+        t.insert(
+            "Clip".into(),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
+        );
+        t.insert("Speed".into(), acacia_binary::Value::Float(1.0));
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(

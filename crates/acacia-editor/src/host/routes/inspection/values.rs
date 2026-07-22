@@ -51,7 +51,7 @@ impl EditorSession {
         let Some(table) = node
             .components
             .get(&descriptor.name)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
         else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,

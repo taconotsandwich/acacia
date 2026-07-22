@@ -12,7 +12,7 @@ fn apply_node_updates_live_transform_and_active_state() {
     transform.position = [1.0, 2.0, 3.0];
     edit.components.insert(
         "acacia.core.Disabled".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     backend.apply_node(&edit).unwrap();
 
@@ -46,7 +46,7 @@ fn apply_node_rejects_short_disabled_component_key() {
     let mut edit = world.nodes[0].clone();
     edit.components.insert(
         "Disabled".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
 
     let err = backend
@@ -63,10 +63,10 @@ fn apply_node_rejects_short_disabled_component_key() {
 fn authoring_world_drops_unknown_components_with_warnings() {
     use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
 
-    let mut components = toml::Table::new();
+    let mut components = acacia_binary::Table::new();
     components.insert(
         "MadeUpComponent".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let world = NodeFile {
         header: NodeHeader {
@@ -84,7 +84,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components,
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,

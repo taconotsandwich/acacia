@@ -214,7 +214,7 @@ fn clean_merged_output_is_valid_toml() {
     let result = three_way_merge(&base, &ours, &theirs);
     match result {
         MergeResult::Clean(s) => {
-            let parsed: Result<toml::Value, _> = toml::from_str(&s);
+            let parsed: Result<acacia_binary::Value, _> = toml::from_str(&s);
             assert!(
                 parsed.is_ok(),
                 "clean merged output is not valid TOML: {}",

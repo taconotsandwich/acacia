@@ -76,7 +76,9 @@ fn custom_descriptor() {
             ComponentDimension::Any,
         ),
         type_id: ComponentTypeId::of::<TestHealth>(),
-        serialize_fn: Arc::new(|_world, _entity| Some(toml::Value::String("custom".into()))),
+        serialize_fn: Arc::new(|_world, _entity| {
+            Some(acacia_binary::Value::String("custom".into()))
+        }),
         deserialize_fn: Arc::new(|_world, _entity, _value| Ok(())),
         default_fn: None,
         requires: Vec::new(),

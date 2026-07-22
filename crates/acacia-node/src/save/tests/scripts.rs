@@ -95,10 +95,13 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
                 pending.insert_materialized("Game.Pending".to_string(), vec![1, 2, 3]);
             }
             "invalid-utf8" => {
-                pending.insert_authored("Game.Pending".to_string(), vec![0xff]);
+                pending.insert_authored_fields("Game.Pending".to_string(), vec![0xff]);
             }
             "invalid-toml" => {
-                pending.insert_authored("Game.Pending".to_string(), b"Value = [not valid".to_vec());
+                pending.insert_authored_fields(
+                    "Game.Pending".to_string(),
+                    b"Value = [not valid".to_vec(),
+                );
             }
             _ => unreachable!(),
         }
@@ -283,28 +286,28 @@ fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
             ..dynamic_field(DynamicFieldKind::List, "Removed")
         },
     ];
-    let live = toml::Table::from_iter([
+    let live = acacia_binary::Table::from_iter([
         ("Profile".to_string(), aggregate_value("Id", 20)),
         (
             "Items".to_string(),
-            toml::Value::Array(vec![aggregate_value("Id", 2)]),
+            acacia_binary::Value::Array(vec![aggregate_value("Id", 2)]),
         ),
     ]);
-    let authored = toml::Table::from_iter([
+    let authored = acacia_binary::Table::from_iter([
         (
             "Profile".to_string(),
             aggregate_value_with_unknown("Id", 10, "profile"),
         ),
         (
             "Items".to_string(),
-            toml::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
                 aggregate_value_with_unknown("Id", 1, "first"),
                 aggregate_value_with_unknown("Id", 99, "discarded"),
             ]),
         ),
         (
             "Removed".to_string(),
-            toml::Value::Array(vec![aggregate_value_with_unknown("Id", 7, "discarded")]),
+            acacia_binary::Value::Array(vec![aggregate_value_with_unknown("Id", 7, "discarded")]),
         ),
     ]);
 
@@ -339,10 +342,10 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
             ..dynamic_field(DynamicFieldKind::Set, "Set")
         },
     ];
-    let live = toml::Table::from_iter([
+    let live = acacia_binary::Table::from_iter([
         (
             "Map".to_string(),
-            toml::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
                 dictionary_row(2, aggregate_value("Amount", 200)),
                 dictionary_row(1, aggregate_value("Amount", 100)),
                 dictionary_row(4, aggregate_value("Amount", 400)),
@@ -350,7 +353,7 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
         ),
         (
             "Set".to_string(),
-            toml::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
                 aggregate_value("Id", 2),
                 aggregate_value("Id", 1),
                 aggregate_value("Id", 4),
@@ -360,17 +363,17 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
     let mut row_one = dictionary_row(1, aggregate_value_with_unknown("Amount", 10, "value-one"));
     row_one.as_table_mut().unwrap().insert(
         "FutureRow".to_string(),
-        toml::Value::String("row-one".to_string()),
+        acacia_binary::Value::String("row-one".to_string()),
     );
     let mut row_two = dictionary_row(2, aggregate_value_with_unknown("Amount", 20, "value-two"));
     row_two.as_table_mut().unwrap().insert(
         "FutureRow".to_string(),
-        toml::Value::String("row-two".to_string()),
+        acacia_binary::Value::String("row-two".to_string()),
     );
-    let authored = toml::Table::from_iter([
+    let authored = acacia_binary::Table::from_iter([
         (
             "Map".to_string(),
-            toml::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
                 row_one,
                 row_two,
                 dictionary_row(3, aggregate_value_with_unknown("Amount", 30, "discarded")),
@@ -378,7 +381,7 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
         ),
         (
             "Set".to_string(),
-            toml::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
                 aggregate_value_with_unknown("Id", 1, "set-one"),
                 aggregate_value_with_unknown("Id", 2, "set-two"),
                 aggregate_value_with_unknown("Id", 3, "discarded"),

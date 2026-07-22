@@ -57,7 +57,6 @@ format_version = 1
     assert_eq!(manifest.persistence_integrity, "none");
     assert_eq!(manifest.persistence_secret_key_env, None);
     assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
-    assert_eq!(manifest.graphics.backend, "wgpu");
     assert_eq!(
         manifest.graphics.device_preference,
         GraphicsPreference::Auto
@@ -70,7 +69,7 @@ format_version = 1
 }
 
 #[test]
-fn runtime_manifest_carries_exact_graphics_selection() {
+fn runtime_manifest_carries_exact_adapter_selection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
@@ -85,9 +84,6 @@ enabled = []
 device_preference = "performance"
 software_adapter = "require"
 adapter_index = 3
-
-[graphics.backend]
-macos = "metal"
 "#,
     )
     .unwrap();
@@ -96,7 +92,6 @@ macos = "metal"
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(manifest.graphics.backend, "metal");
     assert_eq!(
         manifest.graphics.device_preference,
         GraphicsPreference::Performance
@@ -149,7 +144,6 @@ format_version = 1
         manifest.startup_node_bin.as_deref(),
         Some("scenes/main.runtime.bin")
     );
-    assert_eq!(manifest.graphics.backend, "wgpu");
     assert_eq!(
         manifest.graphics.device_preference,
         GraphicsPreference::Auto
@@ -315,8 +309,8 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
         staged.starts_with(b"AVAL"),
         "staged project settings must be baked to binary AVAL"
     );
-    let toml::Value::Table(decoded) =
-        acacia_loader::binary_value::decode(&staged).expect("baked settings must decode")
+    let acacia_binary::Value::Table(decoded) =
+        acacia_binary::binary_value::decode(&staged).expect("baked settings must decode")
     else {
         panic!("baked settings root must be a table");
     };

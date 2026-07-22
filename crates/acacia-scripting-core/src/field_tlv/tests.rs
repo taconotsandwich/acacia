@@ -9,7 +9,7 @@ fn entries(pairs: Vec<(&str, AuthoredValue)>) -> Vec<(String, AuthoredValue)> {
 #[test]
 fn empty_table_encodes_with_v1_header_and_zero_count() {
     let bytes = encode_fields(&[]);
-    assert_eq!(bytes, [FIELD_TLV_V1, 0, 0, 0, 0]);
+    assert_eq!(bytes, [FIELD_TLV_FORMAT, 0, 0, 0, 0]);
     assert_eq!(decode_fields(&bytes).unwrap(), Vec::new());
 }
 
@@ -31,7 +31,7 @@ fn scalars_round_trip() {
         ),
     ]);
     let bytes = encode_fields(&input);
-    assert_eq!(bytes[0], FIELD_TLV_V1);
+    assert_eq!(bytes[0], FIELD_TLV_FORMAT);
     assert_eq!(decode_fields(&bytes).unwrap(), input);
 }
 
@@ -74,7 +74,7 @@ fn bad_version_is_rejected() {
 #[test]
 fn unknown_tag_is_rejected() {
     // version, count=1, key_len=1, 'k', tag=0x7F (unknown)
-    let bytes = [FIELD_TLV_V1, 1, 0, 0, 0, 1, 0, 0, 0, b'k', 0x7F];
+    let bytes = [FIELD_TLV_FORMAT, 1, 0, 0, 0, 1, 0, 0, 0, b'k', 0x7F];
     assert_eq!(decode_fields(&bytes), Err(TlvError::UnknownTag(0x7F)));
 }
 
@@ -107,15 +107,15 @@ fn toml_bridge_round_trips_every_variant() {
         a = 1
         b = "two"
     "#;
-    let table: toml::Table = text.parse().expect("valid TOML");
-    let bytes = encode_toml_table(&table);
-    let restored = decode_to_toml_table(&bytes).expect("valid TLV");
+    let table: acacia_binary::Table = toml::from_str(text).expect("valid TOML");
+    let bytes = encode_value_table(&table);
+    let restored = decode_value_table(&bytes).expect("valid TLV");
     assert_eq!(restored, table);
 }
 
 #[test]
 fn toml_bridge_empty_table_keeps_v1_header() {
-    let bytes = encode_toml_table(&toml::Table::new());
-    assert_eq!(bytes, [FIELD_TLV_V1, 0, 0, 0, 0]);
-    assert!(decode_to_toml_table(&bytes).unwrap().is_empty());
+    let bytes = encode_value_table(&acacia_binary::Table::new());
+    assert_eq!(bytes, [FIELD_TLV_FORMAT, 0, 0, 0, 0]);
+    assert!(decode_value_table(&bytes).unwrap().is_empty());
 }

@@ -16,7 +16,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
             )));
         }
     }
-    crate::load::validate_node_file_v1(tree)?;
+    crate::load::validate_node_file(tree)?;
 
     let mut string_table = StringTableBuilder::new();
 
@@ -37,14 +37,14 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
             (Some(transform_2d), _) => (
                 TRANSFORM_KIND_2D,
                 binary_value::encode(
-                    &toml::Value::try_from(transform_2d)
+                    &acacia_binary::to_value(transform_2d)
                         .map_err(|e| NodeError::BinarySer(e.to_string()))?,
                 ),
             ),
             (None, Some(transform_3d)) => (
                 TRANSFORM_KIND_3D,
                 binary_value::encode(
-                    &toml::Value::try_from(transform_3d)
+                    &acacia_binary::to_value(transform_3d)
                         .map_err(|e| NodeError::BinarySer(e.to_string()))?,
                 ),
             ),
@@ -53,16 +53,14 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         };
         let transform_entry = string_table.add_bytes(&transform_bytes);
 
-        // Authored V1 dimension marker. The V1 validation above rejects missing
+        // Authored dimension marker. Node validation above rejects missing
         // or unknown markers before they can enter the packed representation.
         let dimension_entry = match &node.dimension {
             Some(dimension) => string_table.add(dimension),
             None => StringEntry { offset: 0, len: 0 },
         };
 
-        // Scripts: the v1 self-describing container. Managed (C#) entries ride as
-        // a binary_value payload; native (Rust) entries ride as compact TLV, so a
-        // native script's authored fields never appear as TOML text in the file.
+        // Every script kind shares one binary-value table representation.
         let scripts_entry = if node.scripts.is_empty() {
             StringEntry { offset: 0, len: 0 }
         } else {
@@ -79,7 +77,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         // Overrides.
         let overrides_entry = match &node.overrides {
             Some(table) => {
-                let encoded = binary_value::encode(&toml::Value::Table(table.clone()));
+                let encoded = binary_value::encode(&acacia_binary::Value::Table(table.clone()));
                 string_table.add_bytes(&encoded)
             }
             None => StringEntry { offset: 0, len: 0 },
@@ -145,7 +143,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
 
     // Serialize node header via the binary_value codec.
     let node_header_bytes = binary_value::encode(
-        &toml::Value::try_from(&tree.header).map_err(|e| NodeError::BinarySer(e.to_string()))?,
+        &acacia_binary::to_value(&tree.header).map_err(|e| NodeError::BinarySer(e.to_string()))?,
     );
 
     // Calculate offsets.
@@ -162,7 +160,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
     // 1. Write header.
     let header = BinaryHeader {
         magic: MAGIC,
-        version: BINARY_FORMAT_V2,
+        version: BINARY_FORMAT,
         node_count: node_records.len() as u32,
         component_blob_count: component_blobs.len() as u32,
         string_table_offset: string_table_offset as u64,
@@ -245,8 +243,8 @@ impl StringTableBuilder {
     }
 
     /// Append a raw-byte entry with the same null-terminated framing as [`add`].
-    /// The stored payload need not be valid UTF-8 (the v1 scripts container is
-    /// binary), so readers must use `read_bytes` rather than `read`.
+    /// The stored payload need not be valid UTF-8, so readers must use
+    /// `read_bytes` rather than `read`.
     fn add_bytes(&mut self, bytes: &[u8]) -> StringEntry {
         let offset = self.data.len();
         let len = bytes.len();

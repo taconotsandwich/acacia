@@ -24,10 +24,9 @@ pub use runtime::{
     mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
     remove_loaded_node_owner_subtree, validate_dimension_edge_kinds, InvalidDimensionEdgeKinds,
 };
-pub use world_io::{
-    load_node_file_into_world, load_node_file_into_world_with_sources, load_node_into_world,
-    save_world_node,
-};
+pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sources};
+#[cfg(any(feature = "authoring", test))]
+pub use world_io::{load_node_into_world, save_world_node};
 
 pub use descriptors::register_layers_node_descriptor;
 

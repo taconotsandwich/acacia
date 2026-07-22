@@ -17,14 +17,14 @@ use crate::serde_helpers::field_error;
 const SCHEMA_NAME: &str = "ShadowCaster2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.ShadowCaster2D";
 
-fn vec2_to_toml(v: Vec2) -> toml::Value {
-    toml::Value::Array(vec![
-        toml::Value::Float(v.x as f64),
-        toml::Value::Float(v.y as f64),
+fn vec2_to_toml(v: Vec2) -> acacia_binary::Value {
+    acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Float(v.x as f64),
+        acacia_binary::Value::Float(v.y as f64),
     ])
 }
 
-fn toml_to_vec2(value: &toml::Value, index: usize) -> Result<Vec2, NodeError> {
+fn toml_to_vec2(value: &acacia_binary::Value, index: usize) -> Result<Vec2, NodeError> {
     let arr = value
         .as_array()
         .ok_or_else(|| NodeError::ComponentDeserialize {
@@ -58,9 +58,9 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let c = world.get_component::<ShadowCaster2D>(entity)?;
         let shape_array = c.shape.iter().copied().map(vec2_to_toml).collect();
-        let mut t = toml::map::Map::new();
-        t.insert("Shape".into(), toml::Value::Array(shape_array));
-        Some(toml::Value::Table(t))
+        let mut t = acacia_binary::Table::new();
+        t.insert("Shape".into(), acacia_binary::Value::Array(shape_array));
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -68,7 +68,7 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let shape = match t.get("Shape") {
             None => Vec::new(),
@@ -90,9 +90,9 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
-        t.insert("Shape".into(), toml::Value::Array(Vec::new()));
-        toml::Value::Table(t)
+        let mut t = acacia_binary::Table::new();
+        t.insert("Shape".into(), acacia_binary::Value::Array(Vec::new()));
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(

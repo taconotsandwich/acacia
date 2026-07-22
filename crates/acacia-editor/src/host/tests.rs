@@ -15,7 +15,7 @@ use acacia_editor_protocol::{
 };
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
-    dynamic_toml_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,
+    dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,
     DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry,
     FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
     ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
@@ -175,8 +175,8 @@ fn test_node_2d(id: uuid::Uuid, name: &str, position: [f32; 2]) -> acacia_node::
             rotation: 0.0,
             scale: [1.0, 1.0],
         }),
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -196,8 +196,8 @@ fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::
             scale: [1.0, 1.0, 1.0],
         }),
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -242,14 +242,16 @@ fn audio_listener_host() -> (EditorFixture, String) {
 
     let node_id = uuid::Uuid::new_v4().to_string();
     let mut node = Node::new(node_id.clone(), "Audio Core");
-    let mut listener = toml::Table::new();
-    listener.insert("volume".to_string(), toml::Value::Float(1.0));
+    let mut listener = acacia_binary::Table::new();
+    listener.insert("volume".to_string(), acacia_binary::Value::Float(1.0));
     listener.insert(
         "targetEmitter".to_string(),
-        toml::Value::String(node_id.clone()),
+        acacia_binary::Value::String(node_id.clone()),
     );
-    node.components
-        .insert("AudioListener".to_string(), toml::Value::Table(listener));
+    node.components.insert(
+        "AudioListener".to_string(),
+        acacia_binary::Value::Table(listener),
+    );
 
     let mut state = EditorState::default();
     state.set_component_manifest(manifest);
@@ -452,12 +454,15 @@ fn host_reference_metadata(
             },
         ],
     );
-    let empty = toml::Value::Array(Vec::new());
+    let empty = acacia_binary::Value::Array(Vec::new());
     let owner_name = "Game.Owner";
     let owner_type_id = xxhash_rust::xxh64::xxh64(owner_name.as_bytes(), 0);
     let label =
         host_reference_dynamic_field("Label", DynamicFieldKind::Array, DYNAMIC_TAG_U8, Vec::new());
-    let label_default = toml::Value::Array(vec![toml::Value::Integer(7), toml::Value::Integer(8)]);
+    let label_default = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Integer(7),
+        acacia_binary::Value::Integer(8),
+    ]);
     let resource = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![FieldBlobEntry {
@@ -477,11 +482,11 @@ fn host_reference_metadata(
                 dynamic_defaults: vec![
                     DynamicFieldDefault {
                         name: targets.name.clone(),
-                        bytes: dynamic_toml_to_binary(&empty, &targets).unwrap(),
+                        bytes: dynamic_value_to_binary(&empty, &targets).unwrap(),
                     },
                     DynamicFieldDefault {
                         name: aggregate_targets.name.clone(),
-                        bytes: dynamic_toml_to_binary(&empty, &aggregate_targets).unwrap(),
+                        bytes: dynamic_value_to_binary(&empty, &aggregate_targets).unwrap(),
                     },
                 ],
             }],
@@ -508,7 +513,7 @@ fn host_reference_metadata(
                     default_blob: vec![4, 5, 6],
                     dynamic_defaults: vec![DynamicFieldDefault {
                         name: label.name.clone(),
-                        bytes: dynamic_toml_to_binary(&label_default, &label).unwrap(),
+                        bytes: dynamic_value_to_binary(&label_default, &label).unwrap(),
                     }],
                 },
             }],

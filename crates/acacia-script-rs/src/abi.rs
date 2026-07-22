@@ -137,7 +137,7 @@ impl DeserializeStatus {
     pub const OK: Self = Self(0);
 
     /// The payload was not a decodable authored-field table (not UTF-8, or not a
-    /// valid TOML table). No fields were applied; the instance keeps its
+    /// valid value table). No fields were applied; the instance keeps its
     /// `Default` values and must not be attached.
     pub const INVALID_PAYLOAD: Self = Self(1);
 
@@ -346,14 +346,14 @@ pub struct ScriptRecord {
     pub fields: *const FieldMeta,
     /// Number of authored `#[field]`s described by `fields`.
     pub field_count: usize,
-    /// Pointer to the default-field TOML payload: the authored-field table of a
+    /// Pointer to the default-field binary payload: the authored-field table of a
     /// freshly `Default`-constructed instance, so the editor seeds and displays
     /// each field's *honest* default (the value `T::default()` gives, not a
     /// type-generic zero). Valid for exactly `default_fields_len` bytes; when that
     /// is `0` (a field-less script, or every field at an unencodable value) it may
     /// be a dangling pointer the host must not dereference.
     pub default_fields_ptr: *const u8,
-    /// Number of bytes in the default-field TOML payload.
+    /// Number of bytes in the default-field binary payload.
     pub default_fields_len: usize,
 }
 

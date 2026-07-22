@@ -127,7 +127,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
     assert_eq!(
         runtime.tiles[0].properties.get("walkable"),
-        Some(&toml::Value::Boolean(false))
+        Some(&acacia_binary::Value::Boolean(false))
     );
 
     fs::remove_dir_all(&dir).ok();
@@ -201,7 +201,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         .expect("load emitted tileset");
     assert_eq!(
         runtime.tiles[1].properties.get("locked"),
-        Some(&toml::Value::Boolean(true))
+        Some(&acacia_binary::Value::Boolean(true))
     );
 
     fs::remove_dir_all(&dir).ok();

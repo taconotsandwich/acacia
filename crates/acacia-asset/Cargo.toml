@@ -5,15 +5,17 @@ edition = "2021"
 
 [features]
 default = []
+authoring = ["dep:toml"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 xxhash-rust.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-toml.workspace = true
+toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid.workspace = true
 
 [dev-dependencies]
 insta = { workspace = true }
 tempfile = { workspace = true }
+toml = { workspace = true, features = ["parse", "display"] }

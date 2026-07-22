@@ -71,7 +71,7 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     registry.register_custom(late_failure_descriptor());
     world.insert_resource(registry);
 
-    let mut node = live_node(node_id, toml::Table::new());
+    let mut node = live_node(node_id, Table::new());
     node.transform_3d = Some(Transform3DData {
         position: [10.0, 20.0, 30.0],
         rotation: [0.0, 0.0, 0.0, 1.0],
@@ -83,9 +83,9 @@ fn live_apply_restores_native_state_after_late_component_failure() {
         scale: [5.0, 5.0],
     });
     node.components
-        .insert("AtomicFirst".to_string(), toml::Value::Integer(2));
+        .insert("AtomicFirst".to_string(), Value::Integer(2));
     node.components
-        .insert("AtomicLateFailure".to_string(), toml::Value::Integer(99));
+        .insert("AtomicLateFailure".to_string(), Value::Integer(99));
 
     let error = apply_to_live_world(&mut world, &node).unwrap_err();
 
@@ -127,7 +127,7 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
         .and_then(|fields| fields.get(type_id.0, "Label"))
         .unwrap();
     assert_eq!(
-        dynamic_binary_to_toml(&dynamic.bytes, &entry.dynamic_fields[0])
+        dynamic_binary_to_value(&dynamic.bytes, &entry.dynamic_fields[0])
             .and_then(|value| value.as_str().map(str::to_owned)),
         Some("updated".to_string())
     );
@@ -180,7 +180,7 @@ fn live_apply_stages_missing_disabled_script_attachment() {
 fn live_apply_removes_script_after_registration_disappears() {
     let (mut world, entity, node_id, type_id, _) = setup_live_script_world(true);
     world.insert_resource(ScriptTypeMap::new());
-    let node = live_node(node_id, toml::Table::new());
+    let node = live_node(node_id, Table::new());
 
     apply_to_live_world(&mut world, &node).unwrap();
 

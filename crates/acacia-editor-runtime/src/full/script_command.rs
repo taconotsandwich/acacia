@@ -1,5 +1,5 @@
 use acacia_editor_play::PlayError;
-use acacia_script_cs::field_map::{dynamic_toml_to_binary, FieldMapResource};
+use acacia_script_cs::field_map::{dynamic_value_to_binary, FieldMapResource};
 use acacia_scripting_core::{DynamicFieldValue, ManagedScriptStore, ScriptTypeId};
 
 use super::session::PlaySession;
@@ -39,7 +39,7 @@ pub(super) fn send(
         (blob.type_id, entry)
     };
 
-    let bytes = dynamic_toml_to_binary(&toml::Value::String(value.to_owned()), &entry)
+    let bytes = dynamic_value_to_binary(&acacia_binary::Value::String(value.to_owned()), &entry)
         .ok_or_else(|| PlayError::backend("failed to encode command value"))?;
 
     let script_type_id = ScriptTypeId(type_id);

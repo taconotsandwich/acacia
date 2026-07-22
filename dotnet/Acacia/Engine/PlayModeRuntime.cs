@@ -173,8 +173,8 @@ public static partial class PlayModeRuntime
     ///   entity_bits: u64 LE
     ///   name_len: u16 LE
     ///   name: utf8[name_len]
-    ///   field_toml_len: u32 LE
-    ///   field_toml: utf8[field_toml_len] (native side resolves this into managed-script field storage)
+    ///   field_payload_len: u32 LE
+    ///   field_payload: bytes[field_payload_len] (native side resolves this into managed-script field storage)
     ///
     /// Output buffer format (per entry, 32 bytes each):
     ///   entity_bits: u64 LE
@@ -221,9 +221,9 @@ public static partial class PlayModeRuntime
                     offset += nameLen;
 
                     if (offset + 4 > bufLen) break;
-                    uint fieldTomlLen = *(uint*)(ptr + offset);
+                    uint fieldPayloadLen = *(uint*)(ptr + offset);
                     offset += 4;
-                    int fieldLen = checked((int)fieldTomlLen);
+                    int fieldLen = checked((int)fieldPayloadLen);
 
                     if (offset + fieldLen > bufLen) break;
 

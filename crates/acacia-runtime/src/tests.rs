@@ -17,6 +17,20 @@ use crate::world_boot::ensure_visible_world;
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
+fn test_authored_fields(
+    entries: &[(&str, acacia_scripting_core::field_tlv::AuthoredValue)],
+) -> Vec<u8> {
+    let owned = entries
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), value.clone()))
+        .collect::<Vec<_>>();
+    acacia_scripting_core::field_tlv::encode_fields(&owned)
+}
+
+fn empty_test_authored_fields() -> Vec<u8> {
+    acacia_scripting_core::field_tlv::encode_fields(&[])
+}
+
 mod support;
 use support::*;
 

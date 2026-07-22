@@ -36,12 +36,13 @@ acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["profiler-gpu"] }
 acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
 acacia-asset = { path = "../acacia-asset" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
-acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu", "metal"], optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
@@ -52,7 +53,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

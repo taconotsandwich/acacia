@@ -70,7 +70,7 @@ GridSizeY = 2
 TileWorldSize = 128.0
 "#
     );
-    let value: toml::Value = toml::from_str(&toml_text).expect("parse minimal TOML");
+    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse minimal TOML");
 
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
     let entity = world.spawn();
@@ -106,8 +106,8 @@ fn deserialize_rejects_non_table_value() {
     let (mut world, registry) = fresh_world_and_registry();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
     let entity = world.spawn();
-    let err =
-        (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Integer(42)).unwrap_err();
+    let err = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Integer(42))
+        .unwrap_err();
     assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
 }
 

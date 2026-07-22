@@ -433,13 +433,14 @@ enabled = true
 }
 
 #[test]
-fn apply_config_invalid_toml_returns_invalid_argument() {
+fn apply_config_invalid_binary_returns_invalid_argument() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
     let config = b"[[features]\nid = ";
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+    let status = unsafe {
+        super::acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32)
+    };
 
     assert_eq!(status, StatusCode::InvalidArgument);
 

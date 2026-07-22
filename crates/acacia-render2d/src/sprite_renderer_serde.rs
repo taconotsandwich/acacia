@@ -1,6 +1,6 @@
 //! `NodeComponentDescriptor` registration for `SpriteRenderer2D`.
 //!
-//! TOML representation: individual scalar fields per the project convention.
+//! value representation: individual scalar fields per the project convention.
 //! Flag bits are serialized as four `Bool` fields (`Visible`, `FlipX`,
 //! `FlipY`, `UseAssetPivot`) so editor TOML is human-readable.
 
@@ -31,33 +31,54 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let r = world.get_component::<SpriteRenderer2D>(entity)?;
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Sprite".into(),
-            toml::Value::String(r.sprite.id().to_string()),
+            acacia_binary::Value::String(r.sprite.id().to_string()),
         );
-        t.insert("PivotX".into(), toml::Value::Float(r.pivot.x as f64));
-        t.insert("PivotY".into(), toml::Value::Float(r.pivot.y as f64));
-        t.insert("ColorR".into(), toml::Value::Float(r.color[0] as f64));
-        t.insert("ColorG".into(), toml::Value::Float(r.color[1] as f64));
-        t.insert("ColorB".into(), toml::Value::Float(r.color[2] as f64));
-        t.insert("ColorA".into(), toml::Value::Float(r.color[3] as f64));
+        t.insert(
+            "PivotX".into(),
+            acacia_binary::Value::Float(r.pivot.x as f64),
+        );
+        t.insert(
+            "PivotY".into(),
+            acacia_binary::Value::Float(r.pivot.y as f64),
+        );
+        t.insert(
+            "ColorR".into(),
+            acacia_binary::Value::Float(r.color[0] as f64),
+        );
+        t.insert(
+            "ColorG".into(),
+            acacia_binary::Value::Float(r.color[1] as f64),
+        );
+        t.insert(
+            "ColorB".into(),
+            acacia_binary::Value::Float(r.color[2] as f64),
+        );
+        t.insert(
+            "ColorA".into(),
+            acacia_binary::Value::Float(r.color[3] as f64),
+        );
         t.insert(
             "SortLayer".into(),
-            toml::Value::Integer(r.sort_layer as i64),
+            acacia_binary::Value::Integer(r.sort_layer as i64),
         );
         t.insert(
             "OrderInLayer".into(),
-            toml::Value::Integer(r.order_in_layer as i64),
+            acacia_binary::Value::Integer(r.order_in_layer as i64),
         );
-        t.insert("Visible".into(), toml::Value::Boolean(r.is_visible()));
-        t.insert("FlipX".into(), toml::Value::Boolean(r.flip_x()));
-        t.insert("FlipY".into(), toml::Value::Boolean(r.flip_y()));
+        t.insert(
+            "Visible".into(),
+            acacia_binary::Value::Boolean(r.is_visible()),
+        );
+        t.insert("FlipX".into(), acacia_binary::Value::Boolean(r.flip_x()));
+        t.insert("FlipY".into(), acacia_binary::Value::Boolean(r.flip_y()));
         t.insert(
             "UseAssetPivot".into(),
-            toml::Value::Boolean(r.flags.get(FLAG_USE_ASSET_PIVOT)),
+            acacia_binary::Value::Boolean(r.flags.get(FLAG_USE_ASSET_PIVOT)),
         );
-        Some(toml::Value::Table(t))
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -65,7 +86,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let sprite_id = parse_asset_id_field(SCHEMA_NAME, t, "Sprite", AssetId::NIL)?;
@@ -128,24 +149,24 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Sprite".into(),
-            toml::Value::String(AssetId::NIL.to_string()),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        t.insert("PivotX".into(), toml::Value::Float(0.5));
-        t.insert("PivotY".into(), toml::Value::Float(0.5));
-        t.insert("ColorR".into(), toml::Value::Float(1.0));
-        t.insert("ColorG".into(), toml::Value::Float(1.0));
-        t.insert("ColorB".into(), toml::Value::Float(1.0));
-        t.insert("ColorA".into(), toml::Value::Float(1.0));
-        t.insert("SortLayer".into(), toml::Value::Integer(0));
-        t.insert("OrderInLayer".into(), toml::Value::Integer(0));
-        t.insert("Visible".into(), toml::Value::Boolean(true));
-        t.insert("FlipX".into(), toml::Value::Boolean(false));
-        t.insert("FlipY".into(), toml::Value::Boolean(false));
-        t.insert("UseAssetPivot".into(), toml::Value::Boolean(true));
-        toml::Value::Table(t)
+        t.insert("PivotX".into(), acacia_binary::Value::Float(0.5));
+        t.insert("PivotY".into(), acacia_binary::Value::Float(0.5));
+        t.insert("ColorR".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ColorG".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ColorB".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ColorA".into(), acacia_binary::Value::Float(1.0));
+        t.insert("SortLayer".into(), acacia_binary::Value::Integer(0));
+        t.insert("OrderInLayer".into(), acacia_binary::Value::Integer(0));
+        t.insert("Visible".into(), acacia_binary::Value::Boolean(true));
+        t.insert("FlipX".into(), acacia_binary::Value::Boolean(false));
+        t.insert("FlipY".into(), acacia_binary::Value::Boolean(false));
+        t.insert("UseAssetPivot".into(), acacia_binary::Value::Boolean(true));
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(

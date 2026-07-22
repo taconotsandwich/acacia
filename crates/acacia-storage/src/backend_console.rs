@@ -119,24 +119,24 @@ mod tests {
     fn console_backend_delegates_storage_operations() {
         let backend = ConsoleSdkBackend::new(MemoryConsoleProvider::default());
 
-        backend.write("saves/slot_0.toml", b"data").unwrap();
+        backend.write("saves/slot_0.bin", b"data").unwrap();
         assert_eq!(
-            backend.read("saves/slot_0.toml").unwrap(),
+            backend.read("saves/slot_0.bin").unwrap(),
             Some(b"data".to_vec())
         );
         assert_eq!(
             backend.list_keys("saves/").unwrap(),
-            vec!["saves/slot_0.toml"]
+            vec!["saves/slot_0.bin"]
         );
 
-        backend.delete("saves/slot_0.toml").unwrap();
-        assert_eq!(backend.read("saves/slot_0.toml").unwrap(), None);
+        backend.delete("saves/slot_0.bin").unwrap();
+        assert_eq!(backend.read("saves/slot_0.bin").unwrap(), None);
     }
 
     #[test]
     fn console_backend_rejects_invalid_keys() {
         let backend = ConsoleSdkBackend::new(MemoryConsoleProvider::default());
-        let err = backend.write("../slot.toml", b"bad").unwrap_err();
+        let err = backend.write("../slot.bin", b"bad").unwrap_err();
         assert!(matches!(err, PersistenceError::InvalidKey(_)));
     }
 }

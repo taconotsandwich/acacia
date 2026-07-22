@@ -324,13 +324,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static void NativePlayFree(nint ptr) => PlayModeRuntime.InvokeFree(ptr);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_load\")]");
-            sb.AppendLine("        public static int NativeDataLoad(nint assetIdPtr, int assetIdLen, ulong typeId, nint tomlPtr, int tomlLen) => DataBridge.InvokeLoadDataAsset(assetIdPtr, assetIdLen, typeId, tomlPtr, tomlLen);");
+            sb.AppendLine("        public static int NativeDataLoad(nint assetIdPtr, int assetIdLen, ulong typeId, nint payloadPtr, int payloadLen) => DataBridge.InvokeLoadDataAsset(assetIdPtr, assetIdLen, typeId, payloadPtr, payloadLen);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_evict\")]");
             sb.AppendLine("        public static int NativeDataEvict(nint assetIdPtr, int assetIdLen) => DataBridge.InvokeEvictDataAsset(assetIdPtr, assetIdLen);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_reload\")]");
-            sb.AppendLine("        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint tomlPtr, int tomlLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, tomlPtr, tomlLen);");
+            sb.AppendLine("        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint payloadPtr, int payloadLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, payloadPtr, payloadLen);");
             sb.AppendLine();
             // ILC only exports [UnmanagedCallersOnly] entry points defined in the
             // ENTRY assembly, and this bootstrap is the entry assembly's whole

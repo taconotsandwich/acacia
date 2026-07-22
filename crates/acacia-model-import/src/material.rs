@@ -471,7 +471,7 @@ mod tests {
         assert_eq!(rendered.extension, "acaciadata");
         assert_eq!(rendered.dependencies, vec![texture_id]);
 
-        let parsed: toml::Table = toml::from_str(&rendered.toml).unwrap();
+        let parsed: acacia_binary::Table = toml::from_str(&rendered.toml).unwrap();
         assert_eq!(
             parsed.get("type").and_then(|v| v.as_str()),
             Some("acacia.material.pbr")

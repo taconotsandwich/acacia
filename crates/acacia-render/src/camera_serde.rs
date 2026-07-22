@@ -47,11 +47,7 @@ fn field_error(name: &str, message: impl Into<String>) -> NodeError {
     }
 }
 
-fn float_field(
-    table: &toml::map::Map<String, toml::Value>,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
+fn float_field(table: &acacia_binary::Table, name: &str, default: f32) -> Result<f32, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -61,11 +57,7 @@ fn float_field(
         .ok_or_else(|| field_error(name, "must be a float"))
 }
 
-fn bool_field(
-    table: &toml::map::Map<String, toml::Value>,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
+fn bool_field(table: &acacia_binary::Table, name: &str, default: bool) -> Result<bool, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -75,7 +67,7 @@ fn bool_field(
 }
 
 fn int_field(
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     min: i64,
@@ -97,7 +89,7 @@ fn int_field(
 }
 
 fn string_field<'a>(
-    table: &'a toml::map::Map<String, toml::Value>,
+    table: &'a acacia_binary::Table,
     name: &str,
     default: &'a str,
 ) -> Result<&'a str, NodeError> {
@@ -110,7 +102,7 @@ fn string_field<'a>(
 }
 
 fn enum_field<T>(
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: &'static str,
     parse: impl FnOnce(&str) -> Option<T>,
@@ -128,7 +120,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let cam = world.get_component::<Camera3D>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         match cam.projection {
             Projection::Perspective {
                 fov_y,
@@ -136,13 +128,16 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
                 near,
                 far,
             } => {
-                table.insert("Fov".into(), toml::Value::Float(fov_y.to_degrees() as f64));
-                table.insert("Aspect".into(), toml::Value::Float(aspect as f64));
-                table.insert("Near".into(), toml::Value::Float(near as f64));
-                table.insert("Far".into(), toml::Value::Float(far as f64));
+                table.insert(
+                    "Fov".into(),
+                    acacia_binary::Value::Float(fov_y.to_degrees() as f64),
+                );
+                table.insert("Aspect".into(), acacia_binary::Value::Float(aspect as f64));
+                table.insert("Near".into(), acacia_binary::Value::Float(near as f64));
+                table.insert("Far".into(), acacia_binary::Value::Float(far as f64));
                 table.insert(
                     "ProjectionType".into(),
-                    toml::Value::String("Perspective".into()),
+                    acacia_binary::Value::String("Perspective".into()),
                 );
             }
             Projection::Orthographic {
@@ -155,67 +150,76 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             } => {
                 let height = (top - bottom).abs().max(1e-6);
                 let width = (right - left).abs().max(1e-6);
-                table.insert("Aspect".into(), toml::Value::Float((width / height) as f64));
-                table.insert("OrthographicSize".into(), toml::Value::Float(height as f64));
-                table.insert("Near".into(), toml::Value::Float(near as f64));
-                table.insert("Far".into(), toml::Value::Float(far as f64));
+                table.insert(
+                    "Aspect".into(),
+                    acacia_binary::Value::Float((width / height) as f64),
+                );
+                table.insert(
+                    "OrthographicSize".into(),
+                    acacia_binary::Value::Float(height as f64),
+                );
+                table.insert("Near".into(), acacia_binary::Value::Float(near as f64));
+                table.insert("Far".into(), acacia_binary::Value::Float(far as f64));
                 table.insert(
                     "ProjectionType".into(),
-                    toml::Value::String("Orthographic".into()),
+                    acacia_binary::Value::String("Orthographic".into()),
                 );
             }
         }
-        table.insert("Priority".into(), toml::Value::Integer(cam.priority as i64));
-        table.insert("Enabled".into(), toml::Value::Boolean(cam.enabled));
+        table.insert(
+            "Priority".into(),
+            acacia_binary::Value::Integer(cam.priority as i64),
+        );
+        table.insert("Enabled".into(), acacia_binary::Value::Boolean(cam.enabled));
         table.insert(
             "ClearMode".into(),
-            toml::Value::String(clear_mode_to_str(cam.clear_mode).into()),
+            acacia_binary::Value::String(clear_mode_to_str(cam.clear_mode).into()),
         );
         table.insert(
             "RenderType".into(),
-            toml::Value::String(render_type_to_str(cam.render_type).into()),
+            acacia_binary::Value::String(render_type_to_str(cam.render_type).into()),
         );
         table.insert(
             "ClearColorR".into(),
-            toml::Value::Float(cam.clear_color[0] as f64),
+            acacia_binary::Value::Float(cam.clear_color[0] as f64),
         );
         table.insert(
             "ClearColorG".into(),
-            toml::Value::Float(cam.clear_color[1] as f64),
+            acacia_binary::Value::Float(cam.clear_color[1] as f64),
         );
         table.insert(
             "ClearColorB".into(),
-            toml::Value::Float(cam.clear_color[2] as f64),
+            acacia_binary::Value::Float(cam.clear_color[2] as f64),
         );
         table.insert(
             "ClearColorA".into(),
-            toml::Value::Float(cam.clear_color[3] as f64),
+            acacia_binary::Value::Float(cam.clear_color[3] as f64),
         );
         table.insert(
             "ViewportX".into(),
-            toml::Value::Float(cam.viewport.x as f64),
+            acacia_binary::Value::Float(cam.viewport.x as f64),
         );
         table.insert(
             "ViewportY".into(),
-            toml::Value::Float(cam.viewport.y as f64),
+            acacia_binary::Value::Float(cam.viewport.y as f64),
         );
         table.insert(
             "ViewportWidth".into(),
-            toml::Value::Float(cam.viewport.width as f64),
+            acacia_binary::Value::Float(cam.viewport.width as f64),
         );
         table.insert(
             "ViewportHeight".into(),
-            toml::Value::Float(cam.viewport.height as f64),
+            acacia_binary::Value::Float(cam.viewport.height as f64),
         );
         table.insert(
             "CullingMask".into(),
-            toml::Value::Integer(cam.culling_mask as i64),
+            acacia_binary::Value::Integer(cam.culling_mask as i64),
         );
         table.insert(
             "TargetTexture".into(),
-            toml::Value::Integer(cam.target_texture as i64),
+            acacia_binary::Value::Integer(cam.target_texture as i64),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -223,7 +227,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: "Camera3D".to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let fov_deg = float_field(table, "Fov", 60.0)?;
@@ -312,7 +316,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let cam = Camera3D::default();
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         if let Projection::Perspective {
             fov_y,
             aspect,
@@ -320,66 +324,72 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             far,
         } = cam.projection
         {
-            table.insert("Fov".into(), toml::Value::Float(fov_y.to_degrees() as f64));
-            table.insert("Aspect".into(), toml::Value::Float(aspect as f64));
-            table.insert("Near".into(), toml::Value::Float(near as f64));
-            table.insert("Far".into(), toml::Value::Float(far as f64));
+            table.insert(
+                "Fov".into(),
+                acacia_binary::Value::Float(fov_y.to_degrees() as f64),
+            );
+            table.insert("Aspect".into(), acacia_binary::Value::Float(aspect as f64));
+            table.insert("Near".into(), acacia_binary::Value::Float(near as f64));
+            table.insert("Far".into(), acacia_binary::Value::Float(far as f64));
         }
-        table.insert("Priority".into(), toml::Value::Integer(cam.priority as i64));
-        table.insert("Enabled".into(), toml::Value::Boolean(cam.enabled));
+        table.insert(
+            "Priority".into(),
+            acacia_binary::Value::Integer(cam.priority as i64),
+        );
+        table.insert("Enabled".into(), acacia_binary::Value::Boolean(cam.enabled));
         table.insert(
             "ProjectionType".into(),
-            toml::Value::String("Perspective".into()),
+            acacia_binary::Value::String("Perspective".into()),
         );
         table.insert(
             "ClearMode".into(),
-            toml::Value::String(clear_mode_to_str(cam.clear_mode).into()),
+            acacia_binary::Value::String(clear_mode_to_str(cam.clear_mode).into()),
         );
         table.insert(
             "RenderType".into(),
-            toml::Value::String(render_type_to_str(cam.render_type).into()),
+            acacia_binary::Value::String(render_type_to_str(cam.render_type).into()),
         );
         table.insert(
             "ClearColorR".into(),
-            toml::Value::Float(cam.clear_color[0] as f64),
+            acacia_binary::Value::Float(cam.clear_color[0] as f64),
         );
         table.insert(
             "ClearColorG".into(),
-            toml::Value::Float(cam.clear_color[1] as f64),
+            acacia_binary::Value::Float(cam.clear_color[1] as f64),
         );
         table.insert(
             "ClearColorB".into(),
-            toml::Value::Float(cam.clear_color[2] as f64),
+            acacia_binary::Value::Float(cam.clear_color[2] as f64),
         );
         table.insert(
             "ClearColorA".into(),
-            toml::Value::Float(cam.clear_color[3] as f64),
+            acacia_binary::Value::Float(cam.clear_color[3] as f64),
         );
         table.insert(
             "ViewportX".into(),
-            toml::Value::Float(cam.viewport.x as f64),
+            acacia_binary::Value::Float(cam.viewport.x as f64),
         );
         table.insert(
             "ViewportY".into(),
-            toml::Value::Float(cam.viewport.y as f64),
+            acacia_binary::Value::Float(cam.viewport.y as f64),
         );
         table.insert(
             "ViewportWidth".into(),
-            toml::Value::Float(cam.viewport.width as f64),
+            acacia_binary::Value::Float(cam.viewport.width as f64),
         );
         table.insert(
             "ViewportHeight".into(),
-            toml::Value::Float(cam.viewport.height as f64),
+            acacia_binary::Value::Float(cam.viewport.height as f64),
         );
         table.insert(
             "CullingMask".into(),
-            toml::Value::Integer(cam.culling_mask as i64),
+            acacia_binary::Value::Integer(cam.culling_mask as i64),
         );
         table.insert(
             "TargetTexture".into(),
-            toml::Value::Integer(cam.target_texture as i64),
+            acacia_binary::Value::Integer(cam.target_texture as i64),
         );
-        toml::Value::Table(table)
+        acacia_binary::Value::Table(table)
     }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(

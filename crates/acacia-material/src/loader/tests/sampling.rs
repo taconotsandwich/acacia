@@ -4,7 +4,7 @@ use super::*;
 fn unlit_sampler_defaults_when_absent() {
     // V1 defines an omitted sampler as repeat wrapping with linear filtering.
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(b"", &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert_eq!(mat.base_color_sampler, TextureSampler::default());
     assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
     assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Repeat);
@@ -19,7 +19,7 @@ fn unlit_sampler_parsed_from_inline_table() {
 base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "nearest" }
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
     assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Clamp);
     assert_eq!(mat.base_color_sampler.mag, SamplerFilter::Linear);
@@ -30,7 +30,7 @@ base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min 
 #[test]
 fn pbr_samplers_default_when_absent() {
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+    let mat = PbrMaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert_eq!(
         mat.samplers,
         [TextureSampler::default(); crate::material::PBR_TEXTURE_SLOT_COUNT]
@@ -49,7 +49,7 @@ sheen_color_sampler = { wrap_u = "clamp", wrap_v = "clamp", mag = "linear", min 
 sheen_roughness_sampler = { wrap_u = "mirror", wrap_v = "repeat", mag = "nearest", min = "linear", mip = "linear" }
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.samplers[0].wrap_v, SamplerWrap::Clamp);
     assert_eq!(mat.samplers[0].mip, SamplerFilter::Nearest);
     assert_eq!(mat.samplers[1].wrap_u, SamplerWrap::Mirror);
@@ -83,7 +83,7 @@ thickness_sampler = { wrap_u = "mirror", wrap_v = "mirror", mag = "linear", min 
 anisotropy_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "linear" }
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
 
     let selected = mat.samplers[12];
     assert_eq!(selected.wrap_u, SamplerWrap::Clamp);

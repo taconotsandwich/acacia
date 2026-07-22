@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 
+use acacia_binary::Table;
+#[cfg(test)]
+use acacia_binary::Value;
 use serde::{Deserialize, Serialize};
 
 /// Generic storage for component data that doesn't have a typed Rust representation.
-/// Each component's data is stored as a TOML table keyed by component name.
+/// Each component's data is stored as a format-neutral table keyed by component name.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DynamicComponents {
-    data: HashMap<String, toml::map::Map<String, toml::Value>>,
+    data: HashMap<String, Table>,
 }
 
 #[allow(dead_code)]
@@ -30,23 +33,23 @@ impl DynamicComponents {
         self.data.contains_key(name)
     }
 
-    /// Get the TOML table for a component by name.
-    pub fn get(&self, name: &str) -> Option<&toml::map::Map<String, toml::Value>> {
+    /// Get the value table for a component by name.
+    pub fn get(&self, name: &str) -> Option<&Table> {
         self.data.get(name)
     }
 
-    /// Get a mutable reference to a component's TOML table.
-    pub fn get_mut(&mut self, name: &str) -> Option<&mut toml::map::Map<String, toml::Value>> {
+    /// Get a mutable reference to a component's value table.
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut Table> {
         self.data.get_mut(name)
     }
 
     /// Set (insert or replace) a component's data.
-    pub fn set(&mut self, name: String, table: toml::map::Map<String, toml::Value>) {
+    pub fn set(&mut self, name: String, table: Table) {
         self.data.insert(name, table);
     }
 
     /// Remove a component by name. Returns the removed data if present.
-    pub fn remove(&mut self, name: &str) -> Option<toml::map::Map<String, toml::Value>> {
+    pub fn remove(&mut self, name: &str) -> Option<Table> {
         self.data.remove(name)
     }
 
@@ -60,8 +63,8 @@ impl DynamicComponents {
 mod tests {
     use super::*;
 
-    fn make_table(pairs: &[(&str, toml::Value)]) -> toml::map::Map<String, toml::Value> {
-        let mut map = toml::map::Map::new();
+    fn make_table(pairs: &[(&str, Value)]) -> Table {
+        let mut map = Table::new();
         for (k, v) in pairs {
             map.insert((*k).to_string(), v.clone());
         }
@@ -78,7 +81,7 @@ mod tests {
     #[test]
     fn set_and_get() {
         let mut dc = DynamicComponents::default();
-        let table = make_table(&[("hp", toml::Value::Integer(100))]);
+        let table = make_table(&[("hp", Value::Integer(100))]);
         dc.set("Health".into(), table.clone());
 
         assert!(dc.has("Health"));
@@ -95,11 +98,11 @@ mod tests {
     #[test]
     fn get_mut_modifies_in_place() {
         let mut dc = DynamicComponents::default();
-        let table = make_table(&[("speed", toml::Value::Float(1.0))]);
+        let table = make_table(&[("speed", Value::Float(1.0))]);
         dc.set("Movement".into(), table);
 
         let entry = dc.get_mut("Movement").expect("should exist");
-        entry.insert("speed".into(), toml::Value::Float(5.0));
+        entry.insert("speed".into(), Value::Float(5.0));
 
         let got = dc.get("Movement").unwrap();
         assert_eq!(got.get("speed").unwrap().as_float(), Some(5.0));
@@ -114,7 +117,7 @@ mod tests {
     #[test]
     fn remove_returns_data_and_clears() {
         let mut dc = DynamicComponents::default();
-        let table = make_table(&[("val", toml::Value::Boolean(true))]);
+        let table = make_table(&[("val", Value::Boolean(true))]);
         dc.set("Flag".into(), table);
 
         let removed = dc.remove("Flag");
@@ -132,9 +135,9 @@ mod tests {
     #[test]
     fn names_returns_all_stored_components() {
         let mut dc = DynamicComponents::default();
-        dc.set("Alpha".into(), toml::map::Map::new());
-        dc.set("Beta".into(), toml::map::Map::new());
-        dc.set("Gamma".into(), toml::map::Map::new());
+        dc.set("Alpha".into(), Table::new());
+        dc.set("Beta".into(), Table::new());
+        dc.set("Gamma".into(), Table::new());
 
         let mut names: Vec<&str> = dc.names().collect();
         names.sort();
@@ -144,8 +147,8 @@ mod tests {
     #[test]
     fn set_replaces_existing() {
         let mut dc = DynamicComponents::default();
-        let table1 = make_table(&[("x", toml::Value::Integer(1))]);
-        let table2 = make_table(&[("x", toml::Value::Integer(2))]);
+        let table1 = make_table(&[("x", Value::Integer(1))]);
+        let table2 = make_table(&[("x", Value::Integer(2))]);
 
         dc.set("Comp".into(), table1);
         dc.set("Comp".into(), table2);
@@ -161,14 +164,11 @@ mod tests {
         dc.set(
             "Health".into(),
             make_table(&[
-                ("hp", toml::Value::Integer(100)),
-                ("name", toml::Value::String("hero".into())),
+                ("hp", Value::Integer(100)),
+                ("name", Value::String("hero".into())),
             ]),
         );
-        dc.set(
-            "Speed".into(),
-            make_table(&[("value", toml::Value::Float(3.5))]),
-        );
+        dc.set("Speed".into(), make_table(&[("value", Value::Float(3.5))]));
 
         let json = serde_json::to_string(&dc).expect("serialize to JSON");
         let restored: DynamicComponents =
@@ -202,9 +202,9 @@ mod tests {
         dc.set(
             "Transform3D".into(),
             make_table(&[
-                ("x", toml::Value::Float(1.0)),
-                ("y", toml::Value::Float(2.0)),
-                ("z", toml::Value::Float(3.0)),
+                ("x", Value::Float(1.0)),
+                ("y", Value::Float(2.0)),
+                ("z", Value::Float(3.0)),
             ]),
         );
 

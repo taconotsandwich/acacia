@@ -7,6 +7,7 @@
 
 use acacia_app::settings::SettingsError;
 use acacia_app::SettingsProvider;
+use acacia_binary::{Table, Value};
 use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
@@ -81,7 +82,7 @@ impl SettingsProvider for Physics2DConfig {
     const KEY: &'static str = "physics2d";
     const DISPLAY_NAME: &'static str = "Physics 2D";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let defaults = Self::default();
 
         let gravity = if let Some(arr) = table.get("gravity").and_then(|v| v.as_array()) {
@@ -138,34 +139,31 @@ impl SettingsProvider for Physics2DConfig {
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
         table.insert(
             "gravity".into(),
-            toml::Value::Array(vec![
-                toml::Value::Float(self.gravity.x as f64),
-                toml::Value::Float(self.gravity.y as f64),
+            Value::Array(vec![
+                Value::Float(self.gravity.x as f64),
+                Value::Float(self.gravity.y as f64),
             ]),
         );
         table.insert(
             "fixed_timestep".into(),
-            toml::Value::Float(self.fixed_timestep as f64),
+            Value::Float(self.fixed_timestep as f64),
         );
         let mode = match self.simulation_mode {
             SimulationMode::FixedUpdate => "fixed_update",
             SimulationMode::Script => "script",
         };
-        table.insert(
-            "simulation_mode".into(),
-            toml::Value::String(mode.to_string()),
-        );
+        table.insert("simulation_mode".into(), Value::String(mode.to_string()));
         table.insert(
             "velocity_iterations".into(),
-            toml::Value::Integer(self.velocity_iterations as i64),
+            Value::Integer(self.velocity_iterations as i64),
         );
         table.insert(
             "position_iterations".into(),
-            toml::Value::Integer(self.position_iterations as i64),
+            Value::Integer(self.position_iterations as i64),
         );
         Ok(table)
     }
@@ -207,19 +205,16 @@ mod tests {
             velocity_iterations: 8,
             position_iterations: 2,
         };
-        let table = c.to_toml_table().unwrap();
-        let back = Physics2DConfig::from_toml_table(&table).unwrap();
+        let table = c.to_value_table().unwrap();
+        let back = Physics2DConfig::from_value_table(&table).unwrap();
         assert_eq!(c, back);
     }
 
     #[test]
     fn toml_unknown_simulation_mode_errors() {
-        let mut table = toml::Table::new();
-        table.insert(
-            "simulation_mode".into(),
-            toml::Value::String("bogus".into()),
-        );
-        let r = Physics2DConfig::from_toml_table(&table);
+        let mut table = Table::new();
+        table.insert("simulation_mode".into(), Value::String("bogus".into()));
+        let r = Physics2DConfig::from_value_table(&table);
         assert!(r.is_err());
     }
 }

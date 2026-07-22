@@ -3,8 +3,6 @@ pub(crate) enum RuntimeError {
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]
-    Toml(#[from] toml::de::Error),
-    #[error("{0}")]
     Asset(#[from] acacia_loader::AssetError),
     #[error("{0}")]
     Node(#[from] acacia_node::NodeError),

@@ -2,6 +2,7 @@ use acacia_app::{
     SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
     SettingsSchema, SettingsSection,
 };
+use acacia_binary::{Table, Value};
 use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -100,7 +101,7 @@ impl SettingsProvider for Physics3DConfig {
     const KEY: &'static str = "physics";
     const DISPLAY_NAME: &'static str = "Physics";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let defaults = Self::default();
 
         let gravity = if let Some(arr) = table.get("gravity").and_then(|v| v.as_array()) {
@@ -187,52 +188,49 @@ impl SettingsProvider for Physics3DConfig {
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
 
         table.insert(
             "gravity".to_string(),
-            toml::Value::Array(vec![
-                toml::Value::Float(self.gravity.x as f64),
-                toml::Value::Float(self.gravity.y as f64),
-                toml::Value::Float(self.gravity.z as f64),
+            Value::Array(vec![
+                Value::Float(self.gravity.x as f64),
+                Value::Float(self.gravity.y as f64),
+                Value::Float(self.gravity.z as f64),
             ]),
         );
         table.insert(
             "fixed_timestep".to_string(),
-            toml::Value::Float(self.fixed_timestep as f64),
+            Value::Float(self.fixed_timestep as f64),
         );
         table.insert(
             "velocity_iterations".to_string(),
-            toml::Value::Integer(self.velocity_iterations as i64),
+            Value::Integer(self.velocity_iterations as i64),
         );
         table.insert(
             "position_iterations".to_string(),
-            toml::Value::Integer(self.position_iterations as i64),
+            Value::Integer(self.position_iterations as i64),
         );
         table.insert(
             "max_velocity".to_string(),
-            toml::Value::Float(self.max_velocity as f64),
+            Value::Float(self.max_velocity as f64),
         );
         table.insert(
             "linear_sleep_threshold".to_string(),
-            toml::Value::Float(self.linear_sleep_threshold as f64),
+            Value::Float(self.linear_sleep_threshold as f64),
         );
         table.insert(
             "angular_sleep_threshold".to_string(),
-            toml::Value::Float(self.angular_sleep_threshold as f64),
+            Value::Float(self.angular_sleep_threshold as f64),
         );
         table.insert(
             "sleep_time_threshold".to_string(),
-            toml::Value::Float(self.sleep_time_threshold as f64),
+            Value::Float(self.sleep_time_threshold as f64),
         );
-        table.insert(
-            "ccd_enabled".to_string(),
-            toml::Value::Boolean(self.ccd_enabled),
-        );
+        table.insert("ccd_enabled".to_string(), Value::Boolean(self.ccd_enabled));
         table.insert(
             "queries_hit_triggers".to_string(),
-            toml::Value::Boolean(self.queries_hit_triggers),
+            Value::Boolean(self.queries_hit_triggers),
         );
 
         Ok(table)

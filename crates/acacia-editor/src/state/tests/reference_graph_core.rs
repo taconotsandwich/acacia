@@ -3,10 +3,10 @@ use super::*;
 #[test]
 fn component_remove_and_reset_sweep_only_their_unreachable_cycle_with_exact_undo() {
     let (mut state, node_id, _, _) = graph_reference_component_and_script_state();
-    state.nodes[0].components["Owner"]["holder"]
+    state.nodes[0].components.get_mut("Owner").unwrap()["holder"]
         .as_table_mut()
         .unwrap()
-        .insert("target".to_string(), toml::Value::Integer(4));
+        .insert("target".to_string(), acacia_binary::Value::Integer(4));
     state.nodes[0]
         .refs
         .insert(4, direct_reference_entry("Game.EnemyTarget", 10, 5))
@@ -38,10 +38,10 @@ fn component_remove_and_reset_sweep_only_their_unreachable_cycle_with_exact_undo
 #[test]
 fn script_detach_sweeps_only_its_unreachable_cycle_and_undo_restores_it() {
     let (mut state, node_id, _, _) = graph_reference_component_and_script_state();
-    state.nodes[0].scripts["Game.OwnerScript"]["holder"]
+    state.nodes[0].scripts.get_mut("Game.OwnerScript").unwrap()["holder"]
         .as_table_mut()
         .unwrap()
-        .insert("target".to_string(), toml::Value::Integer(4));
+        .insert("target".to_string(), acacia_binary::Value::Integer(4));
     state.nodes[0]
         .refs
         .insert(4, direct_reference_entry("Game.EnemyTarget", 10, 5))
@@ -223,13 +223,16 @@ fn graph_reference_picker_threads_fixed_nested_and_all_dynamic_role_paths() {
 #[test]
 fn picker_mark_sweep_preserves_reachable_cycles_and_collects_orphan_cycles() {
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
-    state.nodes[0].components["Owner"]
+    state.nodes[0]
+        .components
+        .get_mut("Owner")
+        .unwrap()
         .as_table_mut()
         .unwrap()
         .get_mut("holder")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .unwrap()
-        .insert("target".to_string(), toml::Value::Integer(4));
+        .insert("target".to_string(), acacia_binary::Value::Integer(4));
     for (rid, entry) in [
         (4, direct_reference_entry("Game.EnemyTarget", 10, 5)),
         (5, direct_reference_entry("Game.FriendlyTarget", 20, 4)),
@@ -261,7 +264,7 @@ fn graph_edit_fails_loudly_when_an_owner_descriptor_is_unknown() {
     let (mut state, node_id, _, friendly_id) = graph_reference_component_state();
     state.nodes[0].components.insert(
         "UnknownOwner".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.rebuild_expanded();
     let before = state.nodes[0].clone();
@@ -379,9 +382,9 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
     assert!(overrides.contains_key("refs"));
     assert!(overrides
         .get("components")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|components| components.get("Owner"))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .is_some_and(|owner| owner.contains_key("aggregate_targets")));
     let effective = state
         .expanded_nodes()

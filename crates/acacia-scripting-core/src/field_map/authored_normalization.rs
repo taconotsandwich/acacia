@@ -1,6 +1,6 @@
 //! Canonical dotted-path normalization for one authored script-field layer.
 
-use super::dynamic_field::{is_null_toml_value, DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD};
+use super::dynamic_field::{is_null_value, DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD};
 use super::types::{
     AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, DYNAMIC_TAG_AGGREGATE,
 };
@@ -10,9 +10,9 @@ use super::types::{
 /// Multiple physical occurrences of one logical field are rejected even when
 /// their values are equal.
 pub fn canonicalize_authored_script_table(
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     entry: &FieldBlobEntry,
-) -> Result<toml::Table, String> {
+) -> Result<acacia_binary::Table, String> {
     let mut normalized = table.clone();
     for field in &entry.fields {
         normalize_path(&mut normalized, &field.name, "script field")?;
@@ -28,7 +28,11 @@ pub fn canonicalize_authored_script_table(
     Ok(normalized)
 }
 
-fn normalize_path(table: &mut toml::Table, canonical: &str, label: &str) -> Result<(), String> {
+fn normalize_path(
+    table: &mut acacia_binary::Table,
+    canonical: &str,
+    label: &str,
+) -> Result<(), String> {
     let Some(value) = take_logical_value(table, canonical, label)? else {
         return Ok(());
     };
@@ -37,10 +41,10 @@ fn normalize_path(table: &mut toml::Table, canonical: &str, label: &str) -> Resu
 }
 
 fn take_logical_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     canonical: &str,
     label: &str,
-) -> Result<Option<toml::Value>, String> {
+) -> Result<Option<acacia_binary::Value>, String> {
     let mut occurrences = Vec::new();
     if table.contains_key(canonical) {
         occurrences.push(Occurrence::Literal(canonical));
@@ -65,7 +69,10 @@ enum Occurrence<'a> {
     Nested(&'a str),
 }
 
-fn nested_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn nested_value<'a>(
+    table: &'a acacia_binary::Table,
+    path: &str,
+) -> Option<&'a acacia_binary::Value> {
     let mut segments = path.split('.');
     let first = segments.next()?;
     let mut value = table.get(first)?;
@@ -75,12 +82,18 @@ fn nested_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Valu
     Some(value)
 }
 
-fn remove_nested_value(table: &mut toml::Table, path: &str) -> Option<toml::Value> {
+fn remove_nested_value(
+    table: &mut acacia_binary::Table,
+    path: &str,
+) -> Option<acacia_binary::Value> {
     let segments = path.split('.').collect::<Vec<_>>();
     remove_nested_segments(table, &segments)
 }
 
-fn remove_nested_segments(table: &mut toml::Table, segments: &[&str]) -> Option<toml::Value> {
+fn remove_nested_segments(
+    table: &mut acacia_binary::Table,
+    segments: &[&str],
+) -> Option<acacia_binary::Value> {
     let (head, tail) = segments.split_first()?;
     if tail.is_empty() {
         return table.remove(*head);
@@ -97,7 +110,7 @@ fn remove_nested_segments(table: &mut toml::Table, segments: &[&str]) -> Option<
 }
 
 fn normalize_dynamic_aggregates(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) -> Result<(), String> {
     match field.kind {
@@ -105,7 +118,7 @@ fn normalize_dynamic_aggregates(
             normalize_role(value, field.value_tag, &field.value_layout, &field.name)
         }
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
-            if is_null_toml_value(value) {
+            if is_null_value(value) {
                 return Ok(());
             }
             let Some(items) = value.as_array_mut() else {
@@ -126,14 +139,14 @@ fn normalize_dynamic_aggregates(
 }
 
 fn normalize_dictionary_aggregates(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) -> Result<(), String> {
-    if is_null_toml_value(value) {
+    if is_null_value(value) {
         return Ok(());
     }
     match value {
-        toml::Value::Array(rows) => {
+        acacia_binary::Value::Array(rows) => {
             for (index, row) in rows.iter_mut().enumerate() {
                 if let Some(row) = row.as_table_mut() {
                     if let Some(key) = row.get_mut(DICTIONARY_KEY_FIELD) {
@@ -172,7 +185,7 @@ fn normalize_dictionary_aggregates(
                 )?;
             }
         }
-        toml::Value::Table(entries) => {
+        acacia_binary::Value::Table(entries) => {
             for (key, value) in entries {
                 normalize_role(
                     value,
@@ -188,7 +201,7 @@ fn normalize_dictionary_aggregates(
 }
 
 fn normalize_role(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     tag: u8,
     layout: &[AggregateLeaf],
     context: &str,
@@ -207,7 +220,7 @@ fn normalize_role(
             &format!("aggregate leaf in {context}"),
         )?;
     }
-    *value = toml::Value::Table(normalized);
+    *value = acacia_binary::Value::Table(normalized);
     Ok(())
 }
 
@@ -252,14 +265,17 @@ mod tests {
 
     #[test]
     fn canonicalizes_nested_paths_and_preserves_unknowns() {
-        let table = toml::toml! {
-            Unknown = 7
-            [Stats]
-            Count = 3
-            [[Targets]]
-            [Targets.Node]
-            Id = "00000000-0000-0000-0000-000000000001"
-        };
+        let table: acacia_binary::Table = toml::from_str(
+            r#"
+                Unknown = 7
+                [Stats]
+                Count = 3
+                [[Targets]]
+                [Targets.Node]
+                Id = "00000000-0000-0000-0000-000000000001"
+            "#,
+        )
+        .unwrap();
         let normalized = canonicalize_authored_script_table(&table, &entry()).unwrap();
         assert_eq!(normalized["Stats.Count"].as_integer(), Some(3));
         assert_eq!(normalized["Unknown"].as_integer(), Some(7));
@@ -273,11 +289,14 @@ mod tests {
 
     #[test]
     fn rejects_equal_duplicate_occurrences_within_one_layer() {
-        let mut table = toml::Table::new();
-        table.insert("Stats.Count".into(), toml::Value::Integer(3));
+        let mut table = acacia_binary::Table::new();
+        table.insert("Stats.Count".into(), acacia_binary::Value::Integer(3));
         table.insert(
             "Stats".into(),
-            toml::Value::Table(toml::toml! { Count = 3 }),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                "Count".into(),
+                acacia_binary::Value::Integer(3),
+            )])),
         );
         assert!(canonicalize_authored_script_table(&table, &entry())
             .unwrap_err()
@@ -319,18 +338,21 @@ mod tests {
             },
         ];
         let aggregate = |value| {
-            toml::Value::Table(toml::Table::from_iter([(
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                 "New".into(),
-                toml::Value::Table(toml::Table::from_iter([(
+                acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                     "Id".into(),
-                    toml::Value::Integer(value),
+                    acacia_binary::Value::Integer(value),
                 )])),
             )]))
         };
         let row = dictionary_row(aggregate(1), aggregate(2));
-        let table = toml::Table::from_iter([
-            ("Map".into(), toml::Value::Array(vec![row])),
-            ("Set".into(), toml::Value::Array(vec![aggregate(3)])),
+        let table = acacia_binary::Table::from_iter([
+            ("Map".into(), acacia_binary::Value::Array(vec![row])),
+            (
+                "Set".into(),
+                acacia_binary::Value::Array(vec![aggregate(3)]),
+            ),
         ]);
 
         let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();

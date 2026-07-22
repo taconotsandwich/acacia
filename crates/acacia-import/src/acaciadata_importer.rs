@@ -1,8 +1,8 @@
 //! Typed `.acaciadata` importer.
 //!
-//! Most data assets are copied as TOML after reading their `type = "..."`
-//! header into the registry. Runtime asset types that need baked cache formats
-//! are converted here while keeping `.acaciadata` as the public authoring file.
+//! Authored TOML is read only during import. Every generic typed asset is baked
+//! into the runtime binary-value format, while specialized types may use a
+//! narrower baked representation.
 
 use std::fs;
 use std::path::Path;
@@ -13,11 +13,11 @@ use crate::sprite_emit::encode_stored;
 use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+use acacia_asset::hash_bytes;
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-use acacia_asset::{hash_bytes, ImportOutput};
+use acacia_asset::ImportOutput;
 use acacia_asset::{
-    hash_file, read_acaciadata_type_header_v1, AssetRegistryError, ImportContext, ImportResult,
-    Importer,
+    read_acaciadata_type_header, AssetRegistryError, ImportContext, ImportResult, Importer,
 };
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d", test))]
 use acacia_core::AssetId;
@@ -33,7 +33,7 @@ use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use serde::Deserialize;
 
-pub const ACACIADATA_IMPORTER_V1: &str = "v1";
+const ACACIADATA_IMPORTER_FINGERPRINT: &str = "binary-value";
 #[cfg(feature = "acacia-render2d")]
 const ANIMATION_CLIP_2D_SCHEMA_V1: &str = "acacia.animation_clip_2d.v1";
 #[cfg(feature = "acacia-animation")]
@@ -331,7 +331,7 @@ impl Importer for AcaciaDataImporter {
     }
 
     fn version(&self) -> &'static str {
-        ACACIADATA_IMPORTER_V1
+        ACACIADATA_IMPORTER_FINGERPRINT
     }
 
     fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {
@@ -341,7 +341,7 @@ impl Importer for AcaciaDataImporter {
         // unchanged source. Other typed envelopes are fully described by the
         // importer version and their type discriminator.
         let type_name =
-            read_acaciadata_type_header_v1(source).unwrap_or_else(|_| "TextAsset".to_owned());
+            read_acaciadata_type_header(source).unwrap_or_else(|_| "TextAsset".to_owned());
         let selected = match type_name.as_str() {
             #[cfg(feature = "acacia-graph")]
             "Graph" => format!(
@@ -350,32 +350,37 @@ impl Importer for AcaciaDataImporter {
             ),
             other => format!("type:{other}"),
         };
-        Ok(format!("{ACACIADATA_IMPORTER_V1}|{selected}"))
+        Ok(format!("{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"))
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        match read_acaciadata_type_header_v1(source)?.as_str() {
+        match read_acaciadata_type_header(source)?.as_str() {
             "AnimationClip2D" => self.import_animation_clip_2d(ctx),
             "AnimationClip3D" => self.import_animation_clip_3d(ctx),
             "Graph" => self.import_graph(ctx),
-            type_name => copy_typed_acaciadata(ctx, type_name.to_string()),
+            type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
     }
 }
 
-fn copy_typed_acaciadata(
+fn bake_typed_acaciadata(
     ctx: &mut ImportContext,
     type_name: String,
 ) -> Result<ImportResult, AssetRegistryError> {
     let source = Path::new(&ctx.source_path);
+    let text = fs::read_to_string(source)?;
+    let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
+        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
+    })?;
+    let bytes = acacia_binary::binary_value::encode(&value);
     let output_path_str = ctx.cache_path(ctx.asset_id);
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::copy(source, &output_path)?;
-    let output_hash = hash_file(&output_path)?;
+    fs::write(&output_path, &bytes)?;
+    let output_hash = hash_bytes(&bytes);
     Ok(ImportResult::single(
         ctx.asset_id,
         type_name,

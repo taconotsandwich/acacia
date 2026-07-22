@@ -4,8 +4,9 @@ use super::common::{
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::authoring::write_heights_region;
-use acacia_terrain::{HoleMask, TerrainTile, TerrainTileData, TexelRect, TileState};
+use acacia_terrain::{
+    write_heights_region, HoleMask, TerrainTile, TerrainTileData, TexelRect, TileState,
+};
 use glam::UVec2;
 
 /// Create a script-owned tile at grid cell `(x, y)`, filling it with the

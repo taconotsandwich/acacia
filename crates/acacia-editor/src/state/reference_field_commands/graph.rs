@@ -333,7 +333,7 @@ impl EditorState {
         };
         let baseline_table = baseline_owners
             .get(owner.name())
-            .and_then(toml::Value::as_table);
+            .and_then(acacia_binary::Value::as_table);
         let mut overrides = v1_override_delta(
             self.nodes[root_index].overrides.as_ref(),
             &meta.instance_root_id,
@@ -362,7 +362,7 @@ impl EditorState {
         if next_effective.refs == meta.source_baseline_refs {
             remove_override_refs(&mut overrides, &meta.source_node_key);
         } else {
-            let refs = toml::Value::try_from(next_effective.refs.clone()).map_err(|error| {
+            let refs = acacia_binary::to_value(next_effective.refs.clone()).map_err(|error| {
                 owner.invalid(field, "", format!("serialized-reference override: {error}"))
             })?;
             set_override_refs(&mut overrides, &meta.source_node_key, refs);

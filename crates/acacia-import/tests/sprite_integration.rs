@@ -187,7 +187,7 @@ rect = [16, 0, 16, 16]
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
-    // Verify atlas TOML records both sprites.
+    // Verify the binary atlas records both sprites.
     let atlas_path = result
         .outputs
         .iter()
@@ -196,10 +196,10 @@ rect = [16, 0, 16, 16]
         .output_path
         .clone();
     let atlas_bytes = fs::read(&atlas_path).expect("atlas cache");
-    let stored: StoredTextureAtlas = acacia_loader::binary_value::decode(&atlas_bytes)
-        .expect("decode atlas AVAL")
-        .try_into()
-        .expect("parse atlas");
+    let stored: StoredTextureAtlas = acacia_binary::from_value(
+        acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
+    )
+    .expect("parse atlas");
     assert_eq!(stored.sprites.len(), 2);
     assert!(stored.sprites.iter().any(|s| s.name == "idle_0"));
     assert!(stored.sprites.iter().any(|s| s.name == "idle_1"));
@@ -241,10 +241,10 @@ sides = 6
         .find(|o| o.type_name == "Sprite")
         .expect("sprite output");
     let sprite_bytes = fs::read(&sprite.output_path).expect("sprite cache");
-    let stored: StoredSprite = acacia_loader::binary_value::decode(&sprite_bytes)
-        .expect("decode sprite AVAL")
-        .try_into()
-        .expect("parse sprite");
+    let stored: StoredSprite = acacia_binary::from_value(
+        acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
+    )
+    .expect("parse sprite");
     let mesh = stored.mesh.expect("polygon mesh");
     assert_eq!(mesh.vertices.len(), 6, "hexagon has 6 vertices");
     assert_eq!(mesh.indices.len(), 12, "4 triangles = 12 indices");

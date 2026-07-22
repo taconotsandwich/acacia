@@ -7,7 +7,7 @@ pub struct DataAssetEntry {
     pub asset_id: String,
     pub type_name: String,
     pub type_id: u64,
-    pub toml_source: String,
+    pub payload: Vec<u8>,
 }
 
 /// Stores loaded data assets indexed by asset ID.
@@ -64,7 +64,7 @@ mod tests {
             asset_id: id.to_owned(),
             type_name: "TestData".to_owned(),
             type_id: 42,
-            toml_source: "type = \"TestData\"\nValue = 1".to_owned(),
+            payload: b"AVAL payload".to_vec(),
         }
     }
 

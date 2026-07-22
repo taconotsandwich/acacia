@@ -5,8 +5,8 @@ edition = "2021"
 
 [features]
 default = []
-# CPU core: data model, stored/TOML descriptors, tile streaming logic,
-# authoring data ops, and node-file descriptor registration. No GPU or
+# CPU core: data model, tile streaming logic, and node-file descriptor
+# registration. No authoring or source-format parser is included. No GPU or
 # render crate in the dependency tree, so a headless/server build can
 # select this alone. Mirrors the `acacia-cloth` / `acacia-animation`
 # `runtime` / `runtime-render` split.
@@ -19,6 +19,8 @@ runtime = [
     "dep:acacia-loader",
     "dep:acacia-node",
 ]
+authoring = ["runtime"]
+source = ["runtime", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
 # modules, layered on top of `runtime`.
 runtime-render = [
@@ -40,6 +42,7 @@ shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 physics-3d = ["dep:acacia-physics3d", "runtime"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
@@ -55,7 +58,7 @@ bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-toml.workspace = true
+toml = { workspace = true, optional = true, features = ["parse"] }
 tracing.workspace = true
 uuid.workspace = true
 
@@ -80,7 +83,7 @@ required-features = ["runtime"]
 [[test]]
 name = "directory_loader"
 path = "tests/directory_loader.rs"
-required-features = ["runtime"]
+required-features = ["source"]
 
 [[test]]
 name = "end_to_end_asset_io"

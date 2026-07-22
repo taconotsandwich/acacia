@@ -295,16 +295,16 @@ impl ReferencePayload {
     }
 }
 
-pub fn encode_owner_payload_from_toml(
+pub fn encode_owner_payload_from_value(
     layout: &FieldBlobEntry,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> Result<ReferencePayload, String> {
     let mut fixed = layout.default_blob.clone();
-    try_apply_toml_to_blob(table, &layout.fields, &mut fixed)?;
+    try_apply_value_table_to_blob(table, &layout.fields, &mut fixed)?;
     let mut dynamic = BTreeMap::new();
     for field in &layout.dynamic_fields {
         let bytes = match owner_table_value(table, &field.name) {
-            Some(value) => dynamic_toml_to_binary(value, field)
+            Some(value) => dynamic_value_to_binary(value, field)
                 .ok_or_else(|| format!("field {:?} has invalid dynamic payload", field.name))?,
             None => layout
                 .dynamic_defaults
@@ -318,7 +318,7 @@ pub fn encode_owner_payload_from_toml(
     Ok(ReferencePayload::new(fixed, dynamic))
 }
 
-fn owner_table_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn owner_table_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {
     if let Some(value) = table.get(path) {
         return Some(value);
     }

@@ -12,7 +12,7 @@ fn baseline_deferred_pipeline() -> RenderPipeline {
         "acacia::gbuffer",
         "acacia::deferred_lighting",
     ] {
-        pipeline.add_feature(builtin_feature(id, &toml::Table::new()).unwrap());
+        pipeline.add_feature(builtin_feature(id, &acacia_binary::Table::new()).unwrap());
     }
     // Plugin-only feature: not authorable, must survive the merge in place.
     pipeline.add_feature(Box::new(TestFeature {
@@ -20,11 +20,11 @@ fn baseline_deferred_pipeline() -> RenderPipeline {
         display_name: "Lit GPU Cull",
     }));
     for id in ["acacia::opaque_unlit", "acacia::skybox", "acacia::tonemap"] {
-        pipeline.add_feature(builtin_feature(id, &toml::Table::new()).unwrap());
+        pipeline.add_feature(builtin_feature(id, &acacia_binary::Table::new()).unwrap());
     }
     #[cfg(feature = "acacia-ui")]
-    pipeline.add_feature(builtin_feature("acacia::ui_overlay", &toml::Table::new()).unwrap());
-    pipeline.add_feature(builtin_feature("acacia::composite", &toml::Table::new()).unwrap());
+    pipeline.add_feature(builtin_feature("acacia::ui_overlay", &acacia_binary::Table::new()).unwrap());
+    pipeline.add_feature(builtin_feature("acacia::composite", &acacia_binary::Table::new()).unwrap());
     pipeline
 }
 

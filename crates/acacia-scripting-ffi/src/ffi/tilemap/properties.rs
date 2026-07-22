@@ -35,7 +35,7 @@ fn tile_property(
     tile_id: i32,
     key: String,
     out_found: *mut u8,
-    extract: impl FnOnce(&toml::Value) -> bool,
+    extract: impl FnOnce(&acacia_binary::Value) -> bool,
 ) -> StatusCode {
     with_tilemap(entity, |world, _, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {

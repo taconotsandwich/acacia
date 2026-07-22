@@ -49,9 +49,9 @@ fn locked_inspector_script_edit_targets_locked_node_without_selecting_it() {
         scripted
             .scripts
             .get("PlayerController")
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get("lives"))
-            .and_then(toml::Value::as_integer),
+            .and_then(acacia_binary::Value::as_integer),
         Some(7)
     );
 }
@@ -59,71 +59,71 @@ fn locked_inspector_script_edit_targets_locked_node_without_selecting_it() {
 #[test]
 fn editor_kind_for_script_value_maps_each_base_type() {
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Boolean(true)),
+        editor_kind_for_script_value(&acacia_binary::Value::Boolean(true)),
         ("bool", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Integer(1)),
+        editor_kind_for_script_value(&acacia_binary::Value::Integer(1)),
         ("text", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Float(1.0)),
+        editor_kind_for_script_value(&acacia_binary::Value::Float(1.0)),
         ("text", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::String("x".to_string())),
+        editor_kind_for_script_value(&acacia_binary::Value::String("x".to_string())),
         ("text", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::Integer(2),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(2),
         ])),
         ("vec2", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(2.0),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(2.0),
         ])),
         ("vec2", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(2.0),
-            toml::Value::Float(3.0),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(2.0),
+            acacia_binary::Value::Float(3.0),
         ])),
         ("vec3", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(2.0),
-            toml::Value::Float(3.0),
-            toml::Value::Float(4.0),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(2.0),
+            acacia_binary::Value::Float(3.0),
+            acacia_binary::Value::Float(4.0),
         ])),
         ("vec4", true)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(Vec::new())),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(Vec::new())),
         ("none", false)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![toml::Value::String(
-            "a".to_string()
-        ),])),
-        ("none", false)
-    );
-    assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::String("two".to_string()),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::String("a".to_string()),
         ])),
         ("none", false)
     );
     assert_eq!(
-        editor_kind_for_script_value(&toml::Value::Table(toml::Table::new())),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::String("two".to_string()),
+        ])),
+        ("none", false)
+    );
+    assert_eq!(
+        editor_kind_for_script_value(&acacia_binary::Value::Table(acacia_binary::Table::new())),
         ("none", false)
     );
 }
@@ -291,12 +291,12 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
     manifest.components.push(descriptor);
 
     let mut node = Node::new("mask-node", "Masked");
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     // bits 0 and 2 -> Default + Enemy.
-    table.insert("layers".to_string(), toml::Value::Integer(0b101));
-    table.insert("count".to_string(), toml::Value::Integer(7));
+    table.insert("layers".to_string(), acacia_binary::Value::Integer(0b101));
+    table.insert("count".to_string(), acacia_binary::Value::Integer(7));
     node.components
-        .insert("MaskSample".to_string(), toml::Value::Table(table));
+        .insert("MaskSample".to_string(), acacia_binary::Value::Table(table));
 
     let mut state = EditorState::default();
     state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
@@ -336,8 +336,8 @@ fn unsigned_field_round_trips_through_format_and_parse_as_integer() {
     // it back without a decimal point.
     let stored =
         parse_component_field_value(&FieldType::U32, "42", "C", "f").expect("whole number parses");
-    assert_eq!(stored, toml::Value::Integer(42));
-    assert_eq!(format_component_toml(&FieldType::U32, &stored), "42");
+    assert_eq!(stored, acacia_binary::Value::Integer(42));
+    assert_eq!(format_component_value(&FieldType::U32, &stored), "42");
     assert!(
         parse_component_field_value(&FieldType::U32, "3.5", "C", "f").is_err(),
         "a fractional value is rejected for an unsigned field"
@@ -345,8 +345,8 @@ fn unsigned_field_round_trips_through_format_and_parse_as_integer() {
     // A signed integer still parses (and keeps its sign) through the text path.
     let signed = parse_component_field_value(&FieldType::I32, "-7", "C", "f")
         .expect("negative whole number parses");
-    assert_eq!(signed, toml::Value::Integer(-7));
-    assert_eq!(format_component_toml(&FieldType::I32, &signed), "-7");
+    assert_eq!(signed, acacia_binary::Value::Integer(-7));
+    assert_eq!(format_component_value(&FieldType::I32, &signed), "-7");
 }
 
 #[test]
@@ -445,15 +445,18 @@ fn script_scalar_edits_round_trip_and_preserve_type() {
     let table = state.to_node_file().unwrap().nodes[0]
         .scripts
         .get("PlayerController")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .cloned()
         .unwrap();
-    assert_eq!(table.get("enabled"), Some(&toml::Value::Boolean(false)));
-    assert_eq!(table.get("lives"), Some(&toml::Value::Integer(5)));
-    assert_eq!(table.get("speed"), Some(&toml::Value::Float(9.25)));
+    assert_eq!(
+        table.get("enabled"),
+        Some(&acacia_binary::Value::Boolean(false))
+    );
+    assert_eq!(table.get("lives"), Some(&acacia_binary::Value::Integer(5)));
+    assert_eq!(table.get("speed"), Some(&acacia_binary::Value::Float(9.25)));
     assert_eq!(
         table.get("title"),
-        Some(&toml::Value::String("Champion".to_string()))
+        Some(&acacia_binary::Value::String("Champion".to_string()))
     );
 
     assert!(state.snapshot().can_undo);
@@ -462,9 +465,9 @@ fn script_scalar_edits_round_trip_and_preserve_type() {
         state.to_node_file().unwrap().nodes[0]
             .scripts
             .get("PlayerController")
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get("title")),
-        Some(&toml::Value::String("Hero".to_string()))
+        Some(&acacia_binary::Value::String("Hero".to_string()))
     );
 }
 
@@ -482,22 +485,22 @@ fn script_numeric_array_edits_preserve_element_type() {
     let table = state.to_node_file().unwrap().nodes[0]
         .scripts
         .get("PlayerController")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .cloned()
         .unwrap();
     assert_eq!(
         table.get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(7),
-            toml::Value::Integer(8),
-            toml::Value::Integer(9),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(7),
+            acacia_binary::Value::Integer(8),
+            acacia_binary::Value::Integer(9),
         ]))
     );
     assert_eq!(
         table.get("weights"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Float(0.25),
-            toml::Value::Float(0.75),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.25),
+            acacia_binary::Value::Float(0.75),
         ]))
     );
 }

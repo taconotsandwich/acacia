@@ -86,7 +86,7 @@ pub(super) fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
 }
 
 fn skybox_config_from_settings(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
 ) -> Result<Option<SkyboxCubemapConfig>, String> {
     let mut faces = Vec::with_capacity(6);
     for key in SKYBOX_FACE_KEYS {
@@ -109,7 +109,7 @@ fn skybox_config_from_settings(
     }))
 }
 
-fn shadow_config_from_settings(settings: &toml::Table) -> Result<ShadowConfig, String> {
+fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<ShadowConfig, String> {
     let quality = shadow_quality_from_settings(settings)?;
     let defaults = shadow_quality_defaults(quality);
     Ok(ShadowConfig {
@@ -137,7 +137,7 @@ fn shadow_config_from_settings(settings: &toml::Table) -> Result<ShadowConfig, S
     })
 }
 
-fn shadow_quality_from_settings(settings: &toml::Table) -> Result<ShadowQuality, String> {
+fn shadow_quality_from_settings(settings: &acacia_binary::Table) -> Result<ShadowQuality, String> {
     match setting_u32(settings, "quality", 1)? {
         0 => Ok(ShadowQuality::Low),
         1 => Ok(ShadowQuality::Medium),

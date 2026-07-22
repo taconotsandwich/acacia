@@ -99,7 +99,7 @@ async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
-    settings: Vec<(acacia_app::SettingsScope, String, toml::Table)>,
+    settings: Vec<(acacia_app::SettingsScope, String, acacia_binary::Table)>,
     script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,

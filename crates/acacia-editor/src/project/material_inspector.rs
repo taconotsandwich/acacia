@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_toml, InspectorField,
+    asset_type_for_field, editor_kind_for_field, format_component_value, InspectorField,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
@@ -34,7 +34,7 @@ pub(super) fn material_inspector_fields(
 fn read_material_document(
     project_dir: &Path,
     registry_path: &str,
-) -> Option<(String, toml::Table)> {
+) -> Option<(String, acacia_binary::Table)> {
     let source_path = source_path_from_registry_path(registry_path);
     if !source_path.ends_with(".acaciadata") {
         return None;
@@ -43,8 +43,11 @@ fn read_material_document(
         .ok()
         .flatten()?;
     let text = std::fs::read_to_string(&source_file).ok()?;
-    let table: toml::Table = toml::from_str(&text).ok()?;
-    let material_type = table.get("type").and_then(toml::Value::as_str)?.to_string();
+    let table: acacia_binary::Table = toml::from_str(&text).ok()?;
+    let material_type = table
+        .get("type")
+        .and_then(acacia_binary::Value::as_str)?
+        .to_string();
     material_fields(&material_type)?;
     Some((material_type, table))
 }
@@ -53,12 +56,12 @@ fn read_material_document(
 /// current value (if present) out of the parsed material `table`.
 fn material_inspector_field(
     descriptor: &MaterialFieldDescriptor,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> InspectorField {
     let (editor_kind, enum_variants, _editable) = editor_kind_for_field(&descriptor.ty);
     let value = table
         .get(descriptor.key)
-        .map(|stored| format_component_toml(&descriptor.ty, stored))
+        .map(|stored| format_component_value(&descriptor.ty, stored))
         .unwrap_or_default();
     InspectorField {
         group: "Material".to_string(),

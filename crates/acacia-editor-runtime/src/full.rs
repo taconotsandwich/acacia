@@ -29,8 +29,6 @@
 
 use std::path::Path;
 
-#[cfg(test)]
-use acacia_app::load_all_settings;
 use acacia_app::App;
 use acacia_editor_play::PlayError;
 #[cfg(test)]

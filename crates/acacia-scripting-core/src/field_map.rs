@@ -5,10 +5,10 @@
 //! The implementation is split by concern into focused submodules; this
 //! entrypoint wires them together and defines the public field-map surface.
 //!
-//! - [`types`]: value types, tag constants, format version, `u64`<->TOML helpers.
+//! - [`types`]: value types, tag constants, format version, and `u64` helpers.
 //! - [`container`]: the `ACSF` header + blob-table parser (`load`/`parse_field_map`).
-//! - [`fixed_blob`]: fixed-layout blob <-> TOML (`blob_to_toml`/`toml_to_blob`).
-//! - [`dynamic_field`]: variable-size field wire format <-> TOML.
+//! - [`fixed_blob`]: fixed-layout blob <-> Acacia values.
+//! - [`dynamic_field`]: variable-size field wire format <-> Acacia values.
 //! - [`array_element`]: in-place element access over the array/list payload.
 //! - [`hash_collection`]: indexed dictionary/hash-set payload access.
 //! - [`cursor`]: little-endian byte-cursor primitives.
@@ -53,10 +53,13 @@ pub use container::{load_field_map, parse_field_map};
 
 pub use authored_normalization::canonicalize_authored_script_table;
 
-pub use fixed_blob::{apply_toml_to_blob, blob_to_toml, toml_to_blob, try_apply_toml_to_blob};
+pub use fixed_blob::{
+    apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob,
+    value_table_to_blob,
+};
 
 pub use dynamic_field::{
-    dynamic_binary_to_toml, dynamic_toml_to_binary, remap_dynamic_node_refs,
+    dynamic_binary_to_value, dynamic_value_to_binary, remap_dynamic_node_refs,
     validate_dynamic_field_payload, validate_dynamic_role_payload,
 };
 

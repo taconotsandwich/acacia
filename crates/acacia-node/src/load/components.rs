@@ -65,13 +65,14 @@ fn deserialize_node_components(
                 component: descriptor.name.to_string(),
                 message,
             })?;
-        (descriptor.deserialize_fn)(world, entity, &toml::Value::Table(fields))?;
+        (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
     }
 
     Ok(())
 }
 
 /// Load a node file from a TOML string into a World.
+#[cfg(any(feature = "authoring", test))]
 pub fn load_node(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -86,6 +87,7 @@ pub fn load_node(
 /// `resolver` (delta-merging their `overrides`) so instances materialize into
 /// the world. Instance roots receive [`crate::NodeInstance`]; every expanded
 /// member receives [`crate::NodeInstanceSource`].
+#[cfg(any(feature = "authoring", test))]
 pub fn load_node_with_resolver(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -134,7 +136,7 @@ pub fn load_node_file(
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
 ) -> Result<NodeLoadResult, NodeError> {
-    validate_node_file_v1(node_file)?;
+    validate_node_file(node_file)?;
     let explicit_3d: HashSet<Uuid> = node_file
         .nodes
         .iter()

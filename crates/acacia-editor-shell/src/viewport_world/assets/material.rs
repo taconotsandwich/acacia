@@ -234,7 +234,7 @@ fn insert_material_from_bytes(
 /// `None` when the bytes are not UTF-8, not valid TOML, or carry no `type`.
 fn material_type_header(bytes: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let table: toml::Table = toml::from_str(text).ok()?;
+    let table: acacia_binary::Table = toml::from_str(text).ok()?;
     table
         .get("type")
         .and_then(|value| value.as_str())

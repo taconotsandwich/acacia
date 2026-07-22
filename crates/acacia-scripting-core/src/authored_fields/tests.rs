@@ -5,11 +5,11 @@
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
-use crate::field_tlv::encode_toml_table;
+use crate::field_tlv::encode_value_table;
 
 fn fields(toml_text: &str) -> AuthoredScriptFields {
-    let table: toml::Table = toml_text.parse().expect("valid TOML");
-    AuthoredScriptFields::parse(&encode_toml_table(&table)).expect("valid TLV")
+    let table: acacia_binary::Table = toml::from_str(toml_text).expect("valid TOML");
+    AuthoredScriptFields::parse(&encode_value_table(&table)).expect("valid TLV")
 }
 
 #[test]
@@ -46,7 +46,8 @@ fn corrupt_blob_is_invalid_payload() {
 fn truncated_blob_is_invalid_payload() {
     // A well-formed payload with its tail lopped off must be rejected, never
     // read partially.
-    let mut good = encode_toml_table(&"a = 1\nb = \"hi\"\n".parse::<toml::Table>().unwrap());
+    let mut good =
+        encode_value_table(&toml::from_str::<acacia_binary::Table>("a = 1\nb = \"hi\"\n").unwrap());
     good.pop();
     let err = AuthoredScriptFields::parse(&good).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));

@@ -1,7 +1,8 @@
+mod binary;
 mod clock;
+mod field_codec;
 mod options;
 mod saves;
-mod toml_bridge;
 
 mod backend_console;
 mod backend_fs;
@@ -21,20 +22,16 @@ pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
 };
+pub use field_codec::{
+    decode_fields, encode_fields, FieldType, PersistenceFields, PersistenceValue,
+};
 pub use options::{OptionsDocument, OptionsEntry};
-pub use saves::{SaveDocument, SaveSlotInfo, SAVE_SCHEMA_V1};
-pub use toml_bridge::{decode_fields, encode_fields, FieldType};
+pub use saves::{SaveDocument, SaveSlotInfo, SAVE_SCHEMA};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PersistenceError {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("TOML parse error: {0}")]
-    Toml(#[from] toml::de::Error),
-    #[error("TOML serialize error: {0}")]
-    TomlSer(#[from] toml::ser::Error),
-    #[error("UTF-8 decode error: {0}")]
-    Utf8(#[from] std::string::FromUtf8Error),
     #[error("invalid persistence key: {0}")]
     InvalidKey(String),
     #[error("slot index {slot_index} is outside configured range 0..{max_save_slots}")]
@@ -116,13 +113,13 @@ impl PersistenceManager {
             });
         }
 
-        Ok(format!("saves/slot_{slot_index}.toml"))
+        Ok(format!("saves/slot_{slot_index}.bin"))
     }
 
     pub fn write_save(
         &self,
         slot_index: u32,
-        data: toml::value::Table,
+        data: PersistenceFields,
         metadata: std::collections::BTreeMap<String, String>,
     ) -> Result<SaveSlotInfo, PersistenceError> {
         saves::write_save(self, slot_index, data, metadata)
@@ -149,7 +146,7 @@ impl PersistenceManager {
     pub fn write_options(
         &self,
         type_id: u32,
-        data: toml::value::Table,
+        data: PersistenceFields,
     ) -> Result<(), PersistenceError> {
         options::write_options(self, type_id, data)
     }
@@ -157,7 +154,7 @@ impl PersistenceManager {
     pub fn read_options(
         &self,
         type_id: u32,
-    ) -> Result<Option<toml::value::Table>, PersistenceError> {
+    ) -> Result<Option<PersistenceFields>, PersistenceError> {
         options::read_options(self, type_id)
     }
 

@@ -11,7 +11,7 @@ use super::cursor::{
 };
 use super::hash_collection::{build_hash_collection_index, HashCollectionSpec};
 use super::types::{
-    toml_to_u64, u64_to_toml, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind,
+    u64_to_value, value_to_u64, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind,
     DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
     DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
     DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
@@ -23,26 +23,38 @@ pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
 pub(crate) const DICTIONARY_KEY_FIELD: &str = "Key";
 pub(crate) const DICTIONARY_VALUE_FIELD: &str = "Value";
 
-pub(crate) fn null_toml_value() -> toml::Value {
-    let mut table = toml::Table::new();
-    table.insert(NULL_MARKER_KEY.to_owned(), toml::Value::Boolean(true));
-    toml::Value::Table(table)
+pub(crate) fn null_value() -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
+    table.insert(
+        NULL_MARKER_KEY.to_owned(),
+        acacia_binary::Value::Boolean(true),
+    );
+    acacia_binary::Value::Table(table)
 }
 
-pub(crate) fn is_null_toml_value(value: &toml::Value) -> bool {
+pub(crate) fn is_null_value(value: &acacia_binary::Value) -> bool {
     value.as_table().is_some_and(|table| {
-        table.len() == 1 && table.get(NULL_MARKER_KEY).and_then(toml::Value::as_bool) == Some(true)
+        table.len() == 1
+            && table
+                .get(NULL_MARKER_KEY)
+                .and_then(acacia_binary::Value::as_bool)
+                == Some(true)
     })
 }
 
-pub(crate) fn dictionary_row(key: toml::Value, value: toml::Value) -> toml::Value {
-    let mut row = toml::Table::new();
+pub(crate) fn dictionary_row(
+    key: acacia_binary::Value,
+    value: acacia_binary::Value,
+) -> acacia_binary::Value {
+    let mut row = acacia_binary::Table::new();
     row.insert(DICTIONARY_KEY_FIELD.to_owned(), key);
     row.insert(DICTIONARY_VALUE_FIELD.to_owned(), value);
-    toml::Value::Table(row)
+    acacia_binary::Value::Table(row)
 }
 
-fn dictionary_row_values(row: &toml::Value) -> Option<(&toml::Value, &toml::Value)> {
+fn dictionary_row_values(
+    row: &acacia_binary::Value,
+) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
     let row = row.as_table()?;
     if row.len() != 2 {
         return None;

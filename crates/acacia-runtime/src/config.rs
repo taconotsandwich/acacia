@@ -1,29 +1,22 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::RuntimeError;
 
-#[derive(Debug, Clone, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone)]
 #[cfg_attr(
     any(not(feature = "acacia-render"), feature = "server"),
     allow(dead_code)
 )]
 pub(crate) struct RuntimeGraphicsConfig {
-    #[serde(default = "default_graphics_backend")]
-    pub(crate) backend: String,
-    #[serde(default = "default_auto")]
-    pub(crate) device_preference: String,
-    #[serde(default = "default_software_adapter")]
-    pub(crate) software_adapter: String,
-    #[serde(default)]
+    pub(crate) device_preference: acacia_loader::GraphicsPreference,
+    pub(crate) software_adapter: acacia_loader::SoftwareAdapterPolicy,
     pub(crate) adapter_index: Option<u32>,
 }
 
 impl Default for RuntimeGraphicsConfig {
     fn default() -> Self {
         Self {
-            backend: default_graphics_backend(),
-            device_preference: default_auto(),
-            software_adapter: default_software_adapter(),
+            device_preference: acacia_loader::GraphicsPreference::Auto,
+            software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
             adapter_index: None,
         }
     }
@@ -31,86 +24,74 @@ impl Default for RuntimeGraphicsConfig {
 
 #[cfg(all(feature = "acacia-render", not(feature = "server")))]
 impl RuntimeGraphicsConfig {
-    pub(crate) fn to_gpu_config(&self) -> Result<acacia_gpu::GraphicsConfig, String> {
-        let startup = match self.backend.as_str() {
-            "wgpu" | "metal" => acacia_gpu::StartupBackend::Named(self.backend.clone()),
-            value => return Err(format!("unknown graphics backend '{value}'")),
+    pub(crate) fn to_gpu_config(&self) -> acacia_gpu::GraphicsConfig {
+        let preference = match self.device_preference {
+            acacia_loader::GraphicsPreference::Auto => acacia_gpu::DevicePreference::Auto,
+            acacia_loader::GraphicsPreference::Performance => {
+                acacia_gpu::DevicePreference::Performance
+            }
+            acacia_loader::GraphicsPreference::Efficiency => {
+                acacia_gpu::DevicePreference::Efficiency
+            }
         };
-        let preference = match self.device_preference.as_str() {
-            "auto" => acacia_gpu::DevicePreference::Auto,
-            "performance" => acacia_gpu::DevicePreference::Performance,
-            "efficiency" => acacia_gpu::DevicePreference::Efficiency,
-            value => return Err(format!("unknown graphics device preference '{value}'")),
+        let software = match self.software_adapter {
+            acacia_loader::SoftwareAdapterPolicy::Forbid => {
+                acacia_gpu::SoftwareAdapterPolicy::Forbid
+            }
+            acacia_loader::SoftwareAdapterPolicy::AllowFallback => {
+                acacia_gpu::SoftwareAdapterPolicy::AllowFallback
+            }
+            acacia_loader::SoftwareAdapterPolicy::Require => {
+                acacia_gpu::SoftwareAdapterPolicy::Require
+            }
         };
-        let software = match self.software_adapter.as_str() {
-            "forbid" => acacia_gpu::SoftwareAdapterPolicy::Forbid,
-            "allow_fallback" => acacia_gpu::SoftwareAdapterPolicy::AllowFallback,
-            "require" => acacia_gpu::SoftwareAdapterPolicy::Require,
-            value => return Err(format!("unknown software adapter policy '{value}'")),
-        };
-        Ok(acacia_gpu::GraphicsConfig {
-            selection: acacia_gpu::GraphicsSelection {
-                startup,
-                adapter: acacia_gpu::AdapterSelection {
-                    preference,
-                    software,
-                    forced_adapter_index: self.adapter_index,
-                },
+        acacia_gpu::GraphicsConfig {
+            adapter: acacia_gpu::AdapterSelection {
+                preference,
+                software,
+                forced_adapter_index: self.adapter_index,
             },
             ..acacia_gpu::GraphicsConfig::default()
-        })
+        }
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub(crate) struct RuntimeConfig {
-    #[serde(default)]
     pub(crate) project_name: String,
-    #[serde(default)]
     #[cfg_attr(
         any(not(feature = "acacia-render"), feature = "server"),
         allow(dead_code)
     )]
     pub(crate) graphics: RuntimeGraphicsConfig,
-    #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) startup_world: Option<String>,
-    #[serde(default)]
     pub(crate) startup_node_bin: Option<String>,
     /// Engine package IDs enabled for this build. Populated by the CLI from
     /// `acacia.toml`'s `[engine.packages].enabled` after dependency closure.
-    #[serde(default)]
     pub(crate) engine_packages: Vec<String>,
     /// Data-dir-relative ProjectSettings files to fetch on browser builds,
     /// populated by the CLI. Native builds continue scanning settings/project/.
-    #[serde(default)]
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) project_settings: Vec<String>,
     /// Project-configured iso projection angle in degrees, sourced from
     /// `settings/project/rendering_2d.acaciadata`'s `isometric_angle`. The runtime installs
     /// `IsometricProjection::from_angle_degrees(angle)` before `SpritePlugin`
     /// runs when the `acacia-render2d` package is enabled.
-    #[serde(default)]
     #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     pub(crate) isometric_angle: Option<f32>,
     /// Project-configured YSort/IsometricSort depth scale, sourced from
     /// `settings/project/rendering_2d.acaciadata`'s `y_sort_scale`. The runtime installs
     /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
     /// package is enabled.
-    #[serde(default)]
     #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     pub(crate) y_sort_scale: Option<f32>,
-    #[serde(default = "default_max_save_slots")]
     #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) max_save_slots: u32,
-    #[serde(default = "default_persistence_encryption")]
     #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) persistence_encryption: String,
-    #[serde(default = "default_persistence_integrity")]
     #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) persistence_integrity: String,
-    #[serde(default)]
     #[cfg_attr(
         any(target_arch = "wasm32", not(feature = "acacia-storage")),
         allow(dead_code)
@@ -122,14 +103,12 @@ pub(crate) struct RuntimeConfig {
     /// they are registered with the C# DllImport resolver under the `@main`
     /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
     /// on release builds; empty for dev builds.
-    #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) static_native_plugins: Vec<String>,
     /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
     /// Each value is a data-dir-relative path to the compiled dylib. Populated
     /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
     /// for hot-reload) by `load_native_plugins`.
-    #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
 }
@@ -137,19 +116,8 @@ pub(crate) struct RuntimeConfig {
 impl RuntimeGraphicsConfig {
     fn from_manifest(graphics: acacia_loader::GraphicsManifest) -> Self {
         Self {
-            backend: graphics.backend,
-            device_preference: (match graphics.device_preference {
-                acacia_loader::GraphicsPreference::Auto => "auto",
-                acacia_loader::GraphicsPreference::Performance => "performance",
-                acacia_loader::GraphicsPreference::Efficiency => "efficiency",
-            })
-            .to_string(),
-            software_adapter: (match graphics.software_adapter {
-                acacia_loader::SoftwareAdapterPolicy::Forbid => "forbid",
-                acacia_loader::SoftwareAdapterPolicy::AllowFallback => "allow_fallback",
-                acacia_loader::SoftwareAdapterPolicy::Require => "require",
-            })
-            .to_string(),
+            device_preference: graphics.device_preference,
+            software_adapter: graphics.software_adapter,
             adapter_index: graphics.adapter_index,
         }
     }
@@ -174,18 +142,6 @@ impl Default for RuntimeConfig {
             native_plugins: std::collections::HashMap::new(),
         }
     }
-}
-
-fn default_graphics_backend() -> String {
-    "wgpu".to_string()
-}
-
-fn default_auto() -> String {
-    "auto".to_string()
-}
-
-fn default_software_adapter() -> String {
-    "forbid".to_string()
 }
 
 impl RuntimeConfig {

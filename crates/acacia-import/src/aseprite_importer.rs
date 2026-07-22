@@ -46,7 +46,7 @@ use crate::sprite_emit::{
 use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
 use crate::sprite_slicing::SpriteEmission;
 
-pub const ASEPRITE_IMPORTER_V1: &str = "v1";
+pub const ASEPRITE_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 pub struct AsepriteImporter;
 
@@ -56,7 +56,7 @@ impl Importer for AsepriteImporter {
     }
 
     fn version(&self) -> &'static str {
-        ASEPRITE_IMPORTER_V1
+        ASEPRITE_IMPORTER_FINGERPRINT
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

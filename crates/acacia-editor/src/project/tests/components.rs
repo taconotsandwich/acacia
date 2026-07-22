@@ -47,9 +47,9 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 
     // The defaults are valid TOML and the type header round-trips back to the
     // same schema, so the new file is inspectable as an editable data asset.
-    let table: toml::Table = toml::from_str(&body).unwrap();
+    let table: acacia_binary::Table = toml::from_str(&body).unwrap();
     assert_eq!(
-        table.get("type").and_then(toml::Value::as_str),
+        table.get("type").and_then(acacia_binary::Value::as_str),
         Some("LootData")
     );
     let rows = inspector_rows_for(&state, &asset_id.to_string());
@@ -548,18 +548,16 @@ fn set_project_setting_creates_typed_settings_file() {
     )
     .unwrap();
 
-    let document = std::fs::read_to_string(&path)
-        .unwrap()
-        .parse::<toml::Table>()
-        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let document = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     assert_eq!(
-        document.get("type").and_then(toml::Value::as_str),
+        document.get("type").and_then(acacia_binary::Value::as_str),
         Some("AcaciaRenderPipelineAsset")
     );
     assert_eq!(
         document
             .get("default_camera3d_renderer")
-            .and_then(toml::Value::as_str),
+            .and_then(acacia_binary::Value::as_str),
         Some(renderer_id)
     );
 }
@@ -578,4 +576,3 @@ fn set_project_setting_preserves_unrelated_keys() {
     // The untouched key survives.
     assert!(text.contains("vsync = true"));
 }
-

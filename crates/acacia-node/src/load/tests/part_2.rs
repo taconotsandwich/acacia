@@ -449,22 +449,22 @@ fn surviving_reference_entry(
 }
 
 #[cfg(feature = "scripting")]
-fn reference_script_table() -> toml::Table {
+fn reference_script_table() -> acacia_binary::Table {
     let aggregate = |target| {
-        let mut value = toml::Table::new();
-        value.insert("Target".to_string(), toml::Value::Integer(target));
-        value.insert("Marker".to_string(), toml::Value::Integer(7));
-        toml::Value::Table(value)
+        let mut value = acacia_binary::Table::new();
+        value.insert("Target".to_string(), acacia_binary::Value::Integer(target));
+        value.insert("Marker".to_string(), acacia_binary::Value::Integer(7));
+        acacia_binary::Value::Table(value)
     };
-    let mut table = toml::Table::new();
-    table.insert("Root".to_string(), toml::Value::Integer(2));
+    let mut table = acacia_binary::Table::new();
+    table.insert("Root".to_string(), acacia_binary::Value::Integer(2));
     table.insert(
         "Targets".to_string(),
-        toml::Value::Array(vec![toml::Value::Integer(2), toml::Value::Integer(4)]),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(2), acacia_binary::Value::Integer(4)]),
     );
     table.insert(
         "AggregateSet".to_string(),
-        toml::Value::Array(vec![aggregate(2), aggregate(3)]),
+        acacia_binary::Value::Array(vec![aggregate(2), aggregate(3)]),
     );
     table
 }
@@ -509,10 +509,10 @@ fn missing_type_node_file() -> crate::file::NodeFile {
         surviving_reference_entry(SURVIVING_REFERENCE_TYPE, 1, &[], &[], &[], &[]),
     )
     .unwrap();
-    let mut scripts = toml::Table::new();
+    let mut scripts = acacia_binary::Table::new();
     scripts.insert(
         REFERENCE_SCRIPT_NAME.to_string(),
-        toml::Value::Table(reference_script_table()),
+        acacia_binary::Value::Table(reference_script_table()),
     );
     crate::file::NodeFile {
         header: crate::file::NodeHeader {
@@ -529,7 +529,7 @@ fn missing_type_node_file() -> crate::file::NodeFile {
             dimension: Some("general".to_string()),
             transform_3d: None,
             transform_2d: None,
-            components: toml::Table::new(),
+            components: acacia_binary::Table::new(),
             scripts,
             refs,
             instance: None,

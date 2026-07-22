@@ -13,22 +13,25 @@ const KNOB_MATERIAL_ID: &str = "072fdefe-2f29-535f-bc10-405bf04ed9d9";
 /// keyed by stable field ids.
 fn canonical_component_entry(
     component_key: &str,
-    fields: &[(&str, toml::Value)],
-) -> (String, toml::Value) {
+    fields: &[(&str, acacia_binary::Value)],
+) -> (String, acacia_binary::Value) {
     let key = DescriptorKey::new(component_key).expect("valid component key");
-    let mut encoded = toml::Table::new();
+    let mut encoded = acacia_binary::Table::new();
     for (field_path, value) in fields {
         encoded.insert(
             FieldId::from_component_field(&key, field_path).to_string(),
             value.clone(),
         );
     }
-    let mut payload = toml::Table::new();
+    let mut payload = acacia_binary::Table::new();
     payload.insert(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
-        toml::Value::Table(encoded),
+        acacia_binary::Value::Table(encoded),
     );
-    (key.descriptor_id().to_string(), toml::Value::Table(payload))
+    (
+        key.descriptor_id().to_string(),
+        acacia_binary::Value::Table(payload),
+    )
 }
 
 /// The MeshFilter3D/MeshRenderer3D descriptors exactly as the render package
@@ -87,21 +90,24 @@ fn render3d_component_manifest() -> DescriptorManifest {
     manifest
 }
 
-fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> toml::Table {
-    let mut components = toml::Table::new();
+fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary::Table {
+    let mut components = acacia_binary::Table::new();
     let (filter_key, filter_payload) = canonical_component_entry(
         "acacia.render3d.MeshFilter3D",
-        &[("Mesh", toml::Value::String(mesh_id.to_string()))],
+        &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     );
     components.insert(filter_key, filter_payload);
     let (renderer_key, renderer_payload) = canonical_component_entry(
         "acacia.render3d.MeshRenderer3D",
         &[
-            ("Material", toml::Value::String(material_id.to_string())),
-            ("Enabled", toml::Value::Boolean(true)),
-            ("SortLayer", toml::Value::Integer(0)),
-            ("SortOrder", toml::Value::Integer(0)),
-            ("CastsShadows", toml::Value::Boolean(true)),
+            (
+                "Material",
+                acacia_binary::Value::String(material_id.to_string()),
+            ),
+            ("Enabled", acacia_binary::Value::Boolean(true)),
+            ("SortLayer", acacia_binary::Value::Integer(0)),
+            ("SortOrder", acacia_binary::Value::Integer(0)),
+            ("CastsShadows", acacia_binary::Value::Boolean(true)),
         ],
     );
     components.insert(renderer_key, renderer_payload);
@@ -112,20 +118,21 @@ fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> toml::Table {
 /// root node plus mesh-bearing descendants whose components are stored in
 /// canonical form. Mirrors crate.glb (Crate cube with a Knob sphere child).
 fn imported_fragment_node_file() -> NodeFile {
-    let node_3d = |id: u128, name: &str, parent: Option<u128>, components: toml::Table| NodeData {
-        id: Uuid::from_u128(id),
-        name: name.to_string(),
-        order: 0,
-        parent: parent.map(Uuid::from_u128),
-        dimension: Some("3d".to_string()),
-        transform_3d: Some(Transform3DData::default()),
-        transform_2d: None,
-        components,
-        scripts: toml::Table::new(),
-        refs: Default::default(),
-        instance: None,
-        overrides: None,
-    };
+    let node_3d =
+        |id: u128, name: &str, parent: Option<u128>, components: acacia_binary::Table| NodeData {
+            id: Uuid::from_u128(id),
+            name: name.to_string(),
+            order: 0,
+            parent: parent.map(Uuid::from_u128),
+            dimension: Some("3d".to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components,
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        };
     let mut knob = node_3d(
         0x802,
         "Knob",
@@ -144,7 +151,7 @@ fn imported_fragment_node_file() -> NodeFile {
             settings: NodeSettings::default(),
         },
         nodes: vec![
-            node_3d(0x810, "crate", None, toml::Table::new()),
+            node_3d(0x810, "crate", None, acacia_binary::Table::new()),
             node_3d(
                 0x801,
                 "Crate",
@@ -265,20 +272,20 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
         .expect("override delta recorded");
     let delta_fields = overrides
         .get("nodes")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|nodes| nodes.get(&Uuid::from_u128(0x802).to_string()))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|node| node.get("components"))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|components| components.get(&renderer_key.descriptor_id().to_string()))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|component| component.get(acacia_node::file::COMPONENT_FIELDS_FIELD))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("delta stored as components.<descriptor-id>.fields");
     assert_eq!(
         delta_fields
             .get(&material_field_id)
-            .and_then(toml::Value::as_str),
+            .and_then(acacia_binary::Value::as_str),
         Some(new_material),
         "delta keyed by the stable field id"
     );
@@ -316,7 +323,9 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     let decoded = acacia_node::file::decode_component_fields(&renderer_descriptor, &payload.fields)
         .expect("merged field ids stay manifest-mappable");
     assert_eq!(
-        decoded.get("Material").and_then(toml::Value::as_str),
+        decoded
+            .get("Material")
+            .and_then(acacia_binary::Value::as_str),
         Some(new_material),
         "engine expansion carries the overridden material"
     );
@@ -409,9 +418,9 @@ fn set_transform_on_node_asset_child_records_transform_override() {
     assert_eq!(
         transform["position"].as_array().expect("position"),
         &vec![
-            toml::Value::Float(2.0),
-            toml::Value::Float(3.0),
-            toml::Value::Float(4.0),
+            acacia_binary::Value::Float(2.0),
+            acacia_binary::Value::Float(3.0),
+            acacia_binary::Value::Float(4.0),
         ]
     );
 }

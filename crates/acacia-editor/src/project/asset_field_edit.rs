@@ -19,10 +19,10 @@ use super::{
 /// route a data file to the data path without parsing the whole document twice.
 pub(super) fn read_data_type_header(source_file: &Path) -> Option<String> {
     let text = std::fs::read_to_string(source_file).ok()?;
-    let table: toml::Table = toml::from_str(&text).ok()?;
+    let table: acacia_binary::Table = toml::from_str(&text).ok()?;
     table
         .get("type")
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .map(ToString::to_string)
 }
 

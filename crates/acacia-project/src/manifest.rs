@@ -12,8 +12,7 @@ pub use build_config::{
     StripMode, TracingLevel,
 };
 pub use graphics_config::{
-    GraphicsBackend, GraphicsBackendTargets, GraphicsDevicePreference, GraphicsSection,
-    GraphicsSoftwareAdapterPolicy,
+    GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,
 };
 
 #[derive(Debug, thiserror::Error)]

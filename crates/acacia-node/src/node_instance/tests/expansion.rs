@@ -19,53 +19,56 @@ fn remap_is_deterministic_and_collision_free() {
 }
 
 #[test]
-fn override_delta_requires_integer_v1_schema() {
-    let missing = toml::Table::new();
+fn override_delta_requires_integer_schema() {
+    let missing = acacia_binary::Table::new();
     assert!(matches!(
         OverrideDelta::new(Some(&missing)),
         Err(NodeError::MissingOverrideSchema)
     ));
 
-    let wrong_type = table(&[("schema", toml::Value::String("1".into()))]);
+    let wrong_type = table(&[("schema", acacia_binary::Value::String("1".into()))]);
     assert!(matches!(
         OverrideDelta::new(Some(&wrong_type)),
         Err(NodeError::InvalidOverrideSchemaType)
     ));
 
-    let unsupported = table(&[("schema", toml::Value::Integer(i64::MAX))]);
+    let unsupported = table(&[("schema", acacia_binary::Value::Integer(i64::MAX))]);
     assert!(matches!(
         OverrideDelta::new(Some(&unsupported)),
         Err(NodeError::UnknownOverrideSchema(i64::MAX))
     ));
 
-    let v1 = override_delta_v1(toml::Table::new());
-    assert!(OverrideDelta::new(Some(&v1)).is_ok());
+    let delta = override_delta(acacia_binary::Table::new());
+    assert!(OverrideDelta::new(Some(&delta)).is_ok());
 }
 
 #[test]
-fn override_delta_rejects_malformed_v1_section_shapes() {
+fn override_delta_rejects_malformed_section_shapes() {
     let malformed = [
-        override_delta_v1(table(&[("components", 1.into())])),
-        override_delta_v1(table(&[(
+        override_delta(table(&[("components", 1.into())])),
+        override_delta(table(&[(
             "components",
-            toml::Value::Table(table(&[("Health", 1.into())])),
+            acacia_binary::Value::Table(table(&[("Health", 1.into())])),
         )])),
-        override_delta_v1(table(&[(
+        override_delta(table(&[(
             "components",
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "00000000-0000-0000-0000-000000000001",
-                toml::Value::Table(table(&[("fields", 1.into())])),
+                acacia_binary::Value::Table(table(&[("fields", 1.into())])),
             )])),
         )])),
-        override_delta_v1(table(&[(
+        override_delta(table(&[(
             "nodes",
-            toml::Value::Table(table(&[("not-a-uuid", toml::Value::Table(table(&[])))])),
+            acacia_binary::Value::Table(table(&[(
+                "not-a-uuid",
+                acacia_binary::Value::Table(table(&[])),
+            )])),
         )])),
-        override_delta_v1(table(&[(
+        override_delta(table(&[(
             "structural",
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "removed_components",
-                toml::Value::Table(table(&[("self", "Health".into())])),
+                acacia_binary::Value::Table(table(&[("self", "Health".into())])),
             )])),
         )])),
     ];
@@ -89,16 +92,16 @@ fn expand_root_component_override() {
         )],
     };
     let inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "components".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "Health",
-            toml::Value::Table(table(&[("max_hp", 50.into())])),
+            acacia_binary::Value::Table(table(&[("max_hp", 50.into())])),
         )])),
     );
     let mut inst = inst;
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
 
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert_eq!(result.nodes.len(), 1);
@@ -194,9 +197,9 @@ scale = [1.0, 1.0]
         expanded.nodes[0]
             .components
             .get("Health")
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get("max_hp"))
-            .and_then(toml::Value::as_integer),
+            .and_then(acacia_binary::Value::as_integer),
         Some(25)
     );
     assert_eq!(metas.len(), 1);
@@ -248,22 +251,22 @@ fn expand_nested_descendant_override() {
         ],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     let child_key = Uuid::from_u128(0x11).to_string();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "components",
-                toml::Value::Table(table(&[(
+                acacia_binary::Value::Table(table(&[(
                     "Health",
-                    toml::Value::Table(table(&[("max_hp", 25.into())])),
+                    acacia_binary::Value::Table(table(&[("max_hp", 25.into())])),
                 )])),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
 
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert_eq!(result.nodes.len(), 2);
@@ -310,18 +313,18 @@ fn expand_structural_remove_component() {
         )],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "removed_components",
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 SELF_KEY,
-                toml::Value::Array(vec!["Speed".into()]),
+                acacia_binary::Value::Array(vec!["Speed".into()]),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert!(!result.nodes[0].components.contains_key("Speed"));
 }
@@ -331,25 +334,25 @@ fn expand_structural_remove_script() {
     let mut root = node(0x10, "Root", None);
     root.scripts.insert(
         "Game.OwnerScript".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let source = NodeFile {
         header: header(),
         nodes: vec![root],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "removed_scripts",
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 SELF_KEY,
-                toml::Value::Array(vec!["Game.OwnerScript".into()]),
+                acacia_binary::Value::Array(vec!["Game.OwnerScript".into()]),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert!(!result.nodes[0].scripts.contains_key("Game.OwnerScript"));
 }
@@ -365,15 +368,15 @@ fn expand_structural_removed_node_drops_descendants() {
         ],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "removed_nodes",
-            toml::Value::Array(vec![Uuid::from_u128(0x11).to_string().into()]),
+            acacia_binary::Value::Array(vec![Uuid::from_u128(0x11).to_string().into()]),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert_eq!(result.nodes.len(), 1);
     assert_eq!(result.nodes[0].name, inst.name);
@@ -450,15 +453,15 @@ fn expand_warns_on_orphan_node_override() {
         nodes: vec![node(0x10, "Root", None)],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             Uuid::from_u128(0xDEAD).to_string().as_str(),
-            toml::Value::Table(toml::Table::new()),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     assert_eq!(result.warnings.len(), 1);
     assert!(result.warnings[0].contains("not in the source"));
@@ -472,16 +475,16 @@ fn expand_added_node_appended_under_root() {
     };
     let mut inst = instance_of("p", 0xF0);
     let added = node(0x30, "Extra", None);
-    let added_value = toml::Value::try_from(&added).unwrap();
-    let mut overrides = toml::Table::new();
+    let added_value = acacia_binary::to_value(&added).unwrap();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "added_nodes",
-            toml::Value::Array(vec![added_value]),
+            acacia_binary::Value::Array(vec![added_value]),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     let extra = result.nodes.iter().find(|n| n.name == "Extra").unwrap();
     assert_eq!(extra.parent, Some(inst.id));

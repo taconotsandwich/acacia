@@ -22,10 +22,10 @@ pub(in crate::project) fn animation_clip_inspector_fields(
     }
 }
 
-fn animation_clip2d_inspector_fields(table: &toml::Table) -> Vec<InspectorField> {
+fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
     let frames = table
         .get("frames")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
     let frame_duration = timeline_number_f64(table.get("frame_duration"));
@@ -66,7 +66,7 @@ fn animation_clip2d_inspector_fields(table: &toml::Table) -> Vec<InspectorField>
         };
         let sprite = frame
             .get("sprite")
-            .and_then(toml::Value::as_str)
+            .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default();
         let custom_duration = frame
             .get("duration")
@@ -80,14 +80,14 @@ fn animation_clip2d_inspector_fields(table: &toml::Table) -> Vec<InspectorField>
     rows
 }
 
-fn animation_clip3d_inspector_fields(table: &toml::Table) -> Vec<InspectorField> {
+fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
     let bone_tracks = table
         .get("tracks")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
     let morph_tracks = table
         .get("morph_tracks")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
     vec![
         InspectorField::new("Animation Clip", "Status", "Editable animation clip"),
@@ -129,13 +129,13 @@ fn animation_clip3d_inspector_fields(table: &toml::Table) -> Vec<InspectorField>
     ]
 }
 
-fn animation_clip2d_duration(frames: &[toml::Value], frame_duration: f64) -> f64 {
+fn animation_clip2d_duration(frames: &[acacia_binary::Value], frame_duration: f64) -> f64 {
     if frames.is_empty() {
         return 0.0;
     }
     frames
         .iter()
-        .filter_map(toml::Value::as_table)
+        .filter_map(acacia_binary::Value::as_table)
         .map(|frame| {
             frame
                 .get("duration")
@@ -145,20 +145,20 @@ fn animation_clip2d_duration(frames: &[toml::Value], frame_duration: f64) -> f64
         .sum()
 }
 
-fn toml_string_or_empty(table: &toml::Table, key: &str) -> String {
+fn toml_string_or_empty(table: &acacia_binary::Table, key: &str) -> String {
     table
         .get(key)
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .unwrap_or_default()
         .to_string()
 }
 
-fn toml_scalar_string(value: Option<&toml::Value>) -> String {
+fn toml_scalar_string(value: Option<&acacia_binary::Value>) -> String {
     match value {
-        Some(toml::Value::String(value)) => value.clone(),
-        Some(toml::Value::Integer(value)) => value.to_string(),
-        Some(toml::Value::Float(value)) => trim_float(*value),
-        Some(toml::Value::Boolean(value)) => value.to_string(),
+        Some(acacia_binary::Value::String(value)) => value.clone(),
+        Some(acacia_binary::Value::Integer(value)) => value.to_string(),
+        Some(acacia_binary::Value::Float(value)) => trim_float(*value),
+        Some(acacia_binary::Value::Boolean(value)) => value.to_string(),
         _ => String::new(),
     }
 }
@@ -182,52 +182,59 @@ fn trim_float(value: f64) -> String {
     }
 }
 
-fn timeline_number_f64(value: Option<&toml::Value>) -> f64 {
+fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
     value
-        .and_then(toml::Value::as_float)
-        .or_else(|| value.and_then(toml::Value::as_integer).map(|v| v as f64))
+        .and_then(acacia_binary::Value::as_float)
+        .or_else(|| {
+            value
+                .and_then(acacia_binary::Value::as_integer)
+                .map(|v| v as f64)
+        })
         .unwrap_or(0.0)
 }
 
 /// `f32` view of [`timeline_number_f64`], for the panel's lane layout (Slint
 /// `float` is 32-bit). The inspector formats from the `f64` so the displayed
 /// duration always matches the value authored on disk.
-fn timeline_number(value: Option<&toml::Value>) -> f32 {
+fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
     timeline_number_f64(value) as f32
 }
 
-fn animation_curve_key_value(value: Option<&toml::Value>) -> String {
+fn animation_curve_key_value(value: Option<&acacia_binary::Value>) -> String {
     match value {
-        Some(toml::Value::Array(items)) => {
+        Some(acacia_binary::Value::Array(items)) => {
             let values = items
                 .iter()
                 .map(|item| match item {
-                    toml::Value::Float(value) => trim_float(*value),
-                    toml::Value::Integer(value) => value.to_string(),
-                    toml::Value::String(value) => value.clone(),
-                    toml::Value::Boolean(value) => value.to_string(),
+                    acacia_binary::Value::Float(value) => trim_float(*value),
+                    acacia_binary::Value::Integer(value) => value.to_string(),
+                    acacia_binary::Value::String(value) => value.clone(),
+                    acacia_binary::Value::Boolean(value) => value.to_string(),
                     _ => String::new(),
                 })
                 .collect::<Vec<_>>();
             format!("[{}]", values.join(", "))
         }
-        Some(toml::Value::Float(value)) => trim_float(*value),
-        Some(toml::Value::Integer(value)) => value.to_string(),
-        Some(toml::Value::String(value)) => value.clone(),
-        Some(toml::Value::Boolean(value)) => value.to_string(),
+        Some(acacia_binary::Value::Float(value)) => trim_float(*value),
+        Some(acacia_binary::Value::Integer(value)) => value.to_string(),
+        Some(acacia_binary::Value::String(value)) => value.clone(),
+        Some(acacia_binary::Value::Boolean(value)) => value.to_string(),
         _ => String::new(),
     }
 }
 
 fn animation_clip3d_curve_keys(
-    curve: Option<&toml::Table>,
+    curve: Option<&acacia_binary::Table>,
     lane_index: usize,
     source_prefix: &str,
 ) -> Vec<AnimationKeyView> {
     let Some(curve) = curve else {
         return Vec::new();
     };
-    let Some(keyframes) = curve.get("keyframes").and_then(toml::Value::as_array) else {
+    let Some(keyframes) = curve
+        .get("keyframes")
+        .and_then(acacia_binary::Value::as_array)
+    else {
         return Vec::new();
     };
     let mut parsed = keyframes
@@ -271,7 +278,7 @@ fn animation_clip3d_push_curve_lane(
     group: String,
     name: String,
     value_kind: String,
-    curve: Option<&toml::Table>,
+    curve: Option<&acacia_binary::Table>,
     source_prefix: String,
 ) {
     let lane_index = lanes.len();
@@ -287,17 +294,17 @@ fn animation_clip3d_push_curve_lane(
     });
 }
 
-fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
+fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView> {
     let mut lanes = Vec::new();
 
-    if let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) {
+    if let Some(tracks) = table.get("tracks").and_then(acacia_binary::Value::as_array) {
         for (track_index, track) in tracks.iter().enumerate() {
             let Some(track) = track.as_table() else {
                 continue;
             };
             let bone_index = track
                 .get("bone_index")
-                .and_then(toml::Value::as_integer)
+                .and_then(acacia_binary::Value::as_integer)
                 .unwrap_or(track_index as i64);
             let group = format!("Bone {bone_index}");
             for (field, label, kind) in [
@@ -311,21 +318,24 @@ fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
                     group.clone(),
                     label.to_string(),
                     kind.to_string(),
-                    track.get(field).and_then(toml::Value::as_table),
+                    track.get(field).and_then(acacia_binary::Value::as_table),
                     format!("tracks[{track_index}].{field}"),
                 );
             }
         }
     }
 
-    if let Some(morph_tracks) = table.get("morph_tracks").and_then(toml::Value::as_array) {
+    if let Some(morph_tracks) = table
+        .get("morph_tracks")
+        .and_then(acacia_binary::Value::as_array)
+    {
         for (track_index, track) in morph_tracks.iter().enumerate() {
             let Some(track) = track.as_table() else {
                 continue;
             };
             let target_name = track
                 .get("target_name")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .unwrap_or("Morph");
             animation_clip3d_push_curve_lane(
                 &mut lanes,
@@ -333,13 +343,18 @@ fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
                 "Morph Targets".to_string(),
                 target_name.to_string(),
                 "FloatCurve".to_string(),
-                track.get("weights").and_then(toml::Value::as_table),
+                track
+                    .get("weights")
+                    .and_then(acacia_binary::Value::as_table),
                 format!("morph_tracks[{track_index}].weights"),
             );
         }
     }
 
-    if let Some(root_motion) = table.get("root_motion").and_then(toml::Value::as_table) {
+    if let Some(root_motion) = table
+        .get("root_motion")
+        .and_then(acacia_binary::Value::as_table)
+    {
         for (field, label, kind) in [
             ("translations", "Translation", "Vec3Curve"),
             ("rotations", "Rotation", "QuatCurve"),
@@ -350,7 +365,9 @@ fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
                 "Root Motion".to_string(),
                 label.to_string(),
                 kind.to_string(),
-                root_motion.get(field).and_then(toml::Value::as_table),
+                root_motion
+                    .get(field)
+                    .and_then(acacia_binary::Value::as_table),
                 format!("root_motion.{field}"),
             );
         }
@@ -369,11 +386,11 @@ fn selected_animation_clip3d_view(
     }
     let bone_tracks = table
         .get("tracks")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
     let morph_tracks = table
         .get("morph_tracks")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
     let sample_rate = timeline_number(table.get("sample_rate"));
     let duration = timeline_number(table.get("duration"));
@@ -429,7 +446,7 @@ fn selected_animation_clip2d_view(
     }
     let frames = table
         .get("frames")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
     let frame_duration = timeline_number_f64(table.get("frame_duration"));
@@ -446,7 +463,7 @@ fn selected_animation_clip2d_view(
                 .unwrap_or(frame_duration.max(0.0)) as f32;
             let source = frame
                 .get("sprite")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .unwrap_or_default()
                 .to_string();
             let key = AnimationKeyView {
@@ -520,9 +537,9 @@ fn node_label(node: &Node) -> String {
 fn animator2d_clip_id(node: &Node) -> Option<&str> {
     node.components
         .get("Animator2D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|component| component.get("Clip"))
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .map(str::trim)
         .filter(|clip| !clip.is_empty())
 }

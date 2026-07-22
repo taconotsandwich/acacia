@@ -13,12 +13,13 @@ mesh = ["dep:acacia-mesh"]
 animation = ["dep:acacia-animation", "acacia-animation/runtime"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 bincode = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -30,7 +31,7 @@ uuid = { workspace = true }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 bincode = { workspace = true }
 glam = { workspace = true }
 tempfile = { workspace = true }

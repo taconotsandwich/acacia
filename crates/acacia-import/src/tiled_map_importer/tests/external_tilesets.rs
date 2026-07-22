@@ -132,7 +132,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     assert_eq!(tileset.tiles[0].collision, Some(TileCollision::Full));
     assert_eq!(
         tileset.tiles[0].properties.get("walkable"),
-        Some(&toml::Value::Boolean(false))
+        Some(&acacia_binary::Value::Boolean(false))
     );
 
     let node_file = emitted_node(&result);
@@ -154,10 +154,12 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         .components
         .get(&tilemap_key)
         .and_then(|component| component.get("fields"))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("tilemap fields");
     assert_eq!(
-        fields.get(&tileset_field).and_then(toml::Value::as_str),
+        fields
+            .get(&tileset_field)
+            .and_then(acacia_binary::Value::as_str),
         Some(tileset_output.asset_id.to_string().as_str())
     );
 

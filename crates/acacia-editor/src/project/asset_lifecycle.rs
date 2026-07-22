@@ -132,7 +132,7 @@ fn canonical_source_asset_type(
         .extension()
         .and_then(|value| value.to_str())
     {
-        Some("acaciadata") => acacia_asset::read_acaciadata_type_header_v1(absolute_path)
+        Some("acaciadata") => acacia_asset::read_acaciadata_type_header(absolute_path)
             .map_err(|_| EditorProjectError::InvalidDataAssetTypeHeader(registry_path.to_owned())),
         Some("acacia") => Ok("Node".to_string()),
         Some("css") => Ok("CSS".to_string()),

@@ -12,21 +12,21 @@ use serde::Serialize;
 
 use crate::error::NodeError;
 
-/// Callable that serializes a component from an entity to a TOML value.
+/// Callable that serializes a component from an entity to a value.
 /// Returns `None` if the entity does not have the component.
-pub type SerializeFn = Arc<dyn Fn(&World, Entity) -> Option<toml::Value> + Send + Sync>;
+pub type SerializeFn = Arc<dyn Fn(&World, Entity) -> Option<acacia_binary::Value> + Send + Sync>;
 
-/// Callable that deserializes a TOML value and inserts it as a component on an entity.
+/// Callable that deserializes a value and inserts it as a component on an entity.
 pub type DeserializeFn =
-    Arc<dyn Fn(&mut World, Entity, &toml::Value) -> Result<(), NodeError> + Send + Sync>;
+    Arc<dyn Fn(&mut World, Entity, &acacia_binary::Value) -> Result<(), NodeError> + Send + Sync>;
 
-/// Callable that produces the default TOML value for a component.
-pub type DefaultFn = Arc<dyn Fn() -> toml::Value + Send + Sync>;
+/// Callable that produces the default value value for a component.
+pub type DefaultFn = Arc<dyn Fn() -> acacia_binary::Value + Send + Sync>;
 
 /// Callable that extracts asset dependencies from a serialized component
 /// payload. Receives the decoded component field value stored in the node file.
 pub type AssetDependencyFn =
-    Arc<dyn Fn(&toml::Value) -> Result<Vec<AssetId>, NodeError> + Send + Sync>;
+    Arc<dyn Fn(&acacia_binary::Value) -> Result<Vec<AssetId>, NodeError> + Send + Sync>;
 
 /// Describes how to serialize/deserialize a single component type.
 pub struct NodeComponentDescriptor {
@@ -36,7 +36,7 @@ pub struct NodeComponentDescriptor {
     pub type_id: ComponentTypeId,
     pub serialize_fn: SerializeFn,
     pub deserialize_fn: DeserializeFn,
-    /// Optional factory that returns the default TOML representation of the
+    /// Optional factory that returns the default value representation of the
     /// component. `None` if the component type does not implement `Default`.
     pub default_fn: Option<DefaultFn>,
     /// Names of components that must be present when this component is present.
@@ -169,11 +169,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -209,11 +209,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -257,11 +257,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -307,11 +307,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -344,11 +344,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -359,8 +359,8 @@ impl NodeComponentRegistry {
         });
 
         let default_fn: Option<DefaultFn> = Some(Arc::new(|| {
-            toml::Value::try_from(T::default())
-                .unwrap_or_else(|_| toml::Value::Table(Default::default()))
+            acacia_binary::to_value(T::default())
+                .unwrap_or_else(|_| acacia_binary::Value::Table(Default::default()))
         }));
 
         let descriptor = NodeComponentDescriptor::new(
@@ -386,11 +386,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -401,8 +401,8 @@ impl NodeComponentRegistry {
         });
 
         let default_fn: Option<DefaultFn> = Some(Arc::new(|| {
-            toml::Value::try_from(T::default())
-                .unwrap_or_else(|_| toml::Value::Table(Default::default()))
+            acacia_binary::to_value(T::default())
+                .unwrap_or_else(|_| acacia_binary::Value::Table(Default::default()))
         }));
 
         let mut component_descriptor = ComponentDescriptor::new(
@@ -442,11 +442,11 @@ impl NodeComponentRegistry {
 
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             let component = world.get_component::<T>(entity)?;
-            toml::Value::try_from(component).ok()
+            acacia_binary::to_value(component).ok()
         });
 
         let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+            let component: T = acacia_binary::from_value(value.clone()).map_err(|e| {
                 NodeError::ComponentDeserialize {
                     component: std::any::type_name::<T>().to_string(),
                     message: e.to_string(),
@@ -457,8 +457,8 @@ impl NodeComponentRegistry {
         });
 
         let default_fn: Option<DefaultFn> = Some(Arc::new(|| {
-            toml::Value::try_from(T::default())
-                .unwrap_or_else(|_| toml::Value::Table(Default::default()))
+            acacia_binary::to_value(T::default())
+                .unwrap_or_else(|_| acacia_binary::Value::Table(Default::default()))
         }));
 
         let descriptor = NodeComponentDescriptor::with_component_descriptor(

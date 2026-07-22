@@ -22,7 +22,11 @@ fn attach_preserves_disabled_pending_attachment_state() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored_with_enabled("TestScript".to_string(), Vec::new(), false);
+    pending.insert_authored_fields_with_enabled(
+        "TestScript".to_string(),
+        empty_authored_fields(),
+        false,
+    );
     PendingScriptFields::register(&mut world);
     world.add_component(acacia_core::Entity::from(entity), pending);
 
@@ -40,7 +44,7 @@ fn attach_preserves_disabled_pending_attachment_state() {
 }
 
 #[test]
-fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
+fn attach_seeds_fixed_defaults_before_partial_authored_overlay() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
@@ -78,9 +82,7 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"health = 7\n".to_vec());
+    pending.insert_authored_fields("TestScript".to_string(), authored_fields("health = 7\n"));
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(
@@ -98,7 +100,7 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
 }
 
 #[test]
-fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
+fn attach_decodes_authored_fields_without_treating_them_as_a_materialized_blob() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
@@ -123,11 +125,10 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
-    let authored = b"speed = 3.5\n".to_vec();
-    assert_eq!(authored.len(), 12);
+    let authored = authored_fields("speed = 3.5\n");
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored("TestScript".to_string(), authored);
+    pending.insert_authored_fields("TestScript".to_string(), authored);
     PendingScriptFields::register(&mut world);
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(
@@ -273,16 +274,16 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
 
     let invalid_payloads = [
         vec![0xff],
-        b"count = [".to_vec(),
-        b"count = 2147483648\n".to_vec(),
-        b"count = \"oops\"\n".to_vec(),
+        vec![0x41, 0x46, 0x54],
+        authored_fields("count = 2147483648\n"),
+        authored_fields("count = \"oops\"\n"),
     ];
     let mut retry_entity = None;
     for payload in invalid_payloads {
         let entity = acacia_entity_create();
         let entity_id = acacia_core::Entity::from(entity);
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored("TestScript".to_string(), payload);
+        pending.insert_authored_fields("TestScript".to_string(), payload);
         world.add_component(entity_id, pending);
 
         assert_eq!(
@@ -299,7 +300,7 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
     world
         .get_component_mut::<PendingScriptFields>(entity_id)
         .expect("pending fields retained after failed attach")
-        .insert_authored("TestScript".to_string(), b"count = 7\n".to_vec());
+        .insert_authored_fields("TestScript".to_string(), authored_fields("count = 7\n"));
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok

@@ -2,8 +2,10 @@
 pub enum AssetRegistryError {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+    #[cfg(any(feature = "authoring", test))]
     #[error("TOML parse error: {0}")]
     Toml(#[from] toml::de::Error),
+    #[cfg(any(feature = "authoring", test))]
     #[error("TOML serialize error: {0}")]
     TomlSer(#[from] toml::ser::Error),
     #[error("asset not found: {0}")]

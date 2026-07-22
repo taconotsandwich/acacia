@@ -100,15 +100,15 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         ecs_offset: 0,
         name: "Ability".into(),
     };
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "Ability".into(),
-        toml::Value::Integer(MAX_REFERENCE_RID as i64),
+        acacia_binary::Value::Integer(MAX_REFERENCE_RID as i64),
     );
-    let blob = toml_to_blob(&table, std::slice::from_ref(&field), 8);
+    let blob = value_table_to_blob(&table, std::slice::from_ref(&field), 8);
     assert_eq!(blob, MAX_REFERENCE_RID.to_le_bytes());
     assert_eq!(
-        blob_to_toml(&blob, &[field])["Ability"].as_integer(),
+        blob_to_value_table(&blob, &[field])["Ability"].as_integer(),
         Some(i64::MAX)
     );
 
@@ -123,14 +123,14 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         key_layout: vec![],
         value_layout: vec![],
     };
-    let value = toml::Value::Array(vec![
-        toml::Value::Integer(0),
-        toml::Value::Integer(i64::MAX),
+    let value = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Integer(0),
+        acacia_binary::Value::Integer(i64::MAX),
     ]);
-    let bytes = dynamic_toml_to_binary(&value, &dynamic).unwrap();
+    let bytes = dynamic_value_to_binary(&value, &dynamic).unwrap();
     assert!(validate_dynamic_field_payload(&bytes, &dynamic));
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &dynamic),
+        dynamic_binary_to_value(&bytes, &dynamic),
         Some(value.clone())
     );
 
@@ -150,8 +150,8 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         &(MAX_REFERENCE_RID + 1).to_le_bytes(),
     )
     .is_none());
-    assert!(dynamic_toml_to_binary(
-        &toml::Value::Array(vec![toml::Value::Integer(-1)]),
+    assert!(dynamic_value_to_binary(
+        &acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(-1)]),
         &dynamic
     )
     .is_none());
@@ -162,10 +162,10 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         name: "UniqueAbilities".into(),
         ..dynamic.clone()
     };
-    let set_bytes = dynamic_toml_to_binary(&value, &set).unwrap();
+    let set_bytes = dynamic_value_to_binary(&value, &set).unwrap();
     assert!(validate_dynamic_field_payload(&set_bytes, &set));
     assert_eq!(
-        dynamic_binary_to_toml(&set_bytes, &set),
+        dynamic_binary_to_value(&set_bytes, &set),
         Some(value.clone())
     );
 
@@ -180,17 +180,17 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         key_layout: vec![],
         value_layout: vec![],
     };
-    let rows = toml::Value::Array(vec![dictionary_row(
-        toml::Value::Integer(7),
-        toml::Value::Integer(i64::MAX),
+    let rows = acacia_binary::Value::Array(vec![dictionary_row(
+        acacia_binary::Value::Integer(7),
+        acacia_binary::Value::Integer(i64::MAX),
     )]);
-    let dictionary_bytes = dynamic_toml_to_binary(&rows, &dictionary).unwrap();
+    let dictionary_bytes = dynamic_value_to_binary(&rows, &dictionary).unwrap();
     assert!(validate_dynamic_field_payload(
         &dictionary_bytes,
         &dictionary
     ));
     assert_eq!(
-        dynamic_binary_to_toml(&dictionary_bytes, &dictionary),
+        dynamic_binary_to_value(&dictionary_bytes, &dictionary),
         Some(rows)
     );
 }

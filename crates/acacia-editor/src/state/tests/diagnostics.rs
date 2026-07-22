@@ -54,11 +54,13 @@ fn raw_component_sections_keep_component_identity() {
     attach_world_document(&mut state);
     let id = Uuid::from_u128(0x1).to_string();
     let mut node = Node::new(id.clone(), "Sprite");
-    let mut sprite = toml::Table::new();
-    sprite.insert("Visible".to_string(), toml::Value::Boolean(true));
-    sprite.insert("SortLayer".to_string(), toml::Value::Integer(1));
-    node.components
-        .insert("SpriteRenderer2D".to_string(), toml::Value::Table(sprite));
+    let mut sprite = acacia_binary::Table::new();
+    sprite.insert("Visible".to_string(), acacia_binary::Value::Boolean(true));
+    sprite.insert("SortLayer".to_string(), acacia_binary::Value::Integer(1));
+    node.components.insert(
+        "SpriteRenderer2D".to_string(),
+        acacia_binary::Value::Table(sprite),
+    );
     state.set_nodes(vec![node]);
     state.select_node(&id);
 
@@ -85,7 +87,7 @@ fn diagnostics_skip_components_until_manifest_is_loaded() {
     let mut node = Node::new(id.clone(), "Sprite");
     node.components.insert(
         "SpriteRenderer2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
 
@@ -120,12 +122,12 @@ fn diagnostics_match_component_descriptor_aliases_and_ignore_disabled_marker() {
     ] {
         node.components.insert(
             component.to_string(),
-            toml::Value::Table(toml::Table::new()),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
     }
     node.components.insert(
         DISABLED_COMPONENT_KEY.to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_component_manifest(manifest);
     state.set_nodes(vec![node]);
@@ -139,12 +141,12 @@ fn diagnostics_match_scripts_by_full_name_only() {
     let mut valid = Node::new("valid", "Valid");
     valid.scripts.insert(
         "Game.PlayerController".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut simple = Node::new("simple", "Simple");
     simple.scripts.insert(
         "PlayerController".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![valid, simple]);
     state.set_script_behavior_manifest(vec![script_behavior("Game.PlayerController")], None);
@@ -163,11 +165,15 @@ fn diagnostics_match_scripts_by_full_name_only() {
 fn diagnostics_report_script_manifest_unavailable_once() {
     let mut state = EditorState::default();
     let mut a = Node::new("a", "A");
-    a.scripts
-        .insert("Game.A".to_string(), toml::Value::Table(toml::Table::new()));
+    a.scripts.insert(
+        "Game.A".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
     let mut b = Node::new("b", "B");
-    b.scripts
-        .insert("Game.B".to_string(), toml::Value::Table(toml::Table::new()));
+    b.scripts.insert(
+        "Game.B".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
     state.set_nodes(vec![a, b]);
     state.set_script_behavior_manifest(Vec::new(), Some("missing manifest".to_string()));
 
@@ -189,17 +195,21 @@ fn diagnostics_are_deterministic_and_do_not_mutate_console_history() {
     let mut state = EditorState::default();
     state.set_component_manifest(DescriptorManifest::new());
     let mut node = Node::new("node", "Node");
-    node.components
-        .insert("Zed".to_string(), toml::Value::Table(toml::Table::new()));
-    node.components
-        .insert("Alpha".to_string(), toml::Value::Table(toml::Table::new()));
+    node.components.insert(
+        "Zed".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    node.components.insert(
+        "Alpha".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
     node.scripts.insert(
         "Game.Zed".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     node.scripts.insert(
         "Game.Alpha".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
 

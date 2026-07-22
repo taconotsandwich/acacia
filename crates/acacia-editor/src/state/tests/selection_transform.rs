@@ -386,20 +386,20 @@ fn inactive_node_serializes_as_disabled_component() {
 
 #[test]
 fn node_active_state_reads_canonical_disabled_marker_only() {
-    let mut canonical_components = toml::Table::new();
+    let mut canonical_components = acacia_binary::Table::new();
     canonical_components.insert(
         DISABLED_COMPONENT_KEY.to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     assert!(!node_components_active(&canonical_components));
 
-    let mut noncanonical_components = toml::Table::new();
-    let mut editor = toml::Table::new();
-    editor.insert("active".to_string(), toml::Value::Boolean(false));
-    noncanonical_components.insert("__editor".to_string(), toml::Value::Table(editor));
+    let mut noncanonical_components = acacia_binary::Table::new();
+    let mut editor = acacia_binary::Table::new();
+    editor.insert("active".to_string(), acacia_binary::Value::Boolean(false));
+    noncanonical_components.insert("__editor".to_string(), acacia_binary::Value::Table(editor));
     noncanonical_components.insert(
         "Disabled".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     assert!(node_components_active(&noncanonical_components));
 }

@@ -156,7 +156,7 @@ public static class AcaciaRenderFeatureIds
 }
 
 /// <summary>A native renderer feature setting key/value pair.</summary>
-internal readonly record struct AcaciaRenderFeatureSetting(string Key, string TomlValue);
+internal readonly record struct AcaciaRenderFeatureSetting(string Key, object Value);
 
 /// <summary>Resolved renderer feature data ready to serialize into the native pipeline config.</summary>
 internal sealed record AcaciaRenderFeatureDescriptor(

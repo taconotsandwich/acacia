@@ -114,15 +114,15 @@ fn merge_pending_fields(current: &mut PendingScriptFields, saved: &PendingScript
                 bytes.clone(),
                 saved
                     .origin(name)
-                    .unwrap_or(PendingScriptFieldOrigin::AuthoredToml),
+                    .unwrap_or(PendingScriptFieldOrigin::AuthoredFields),
                 saved.is_enabled(name).unwrap_or(true),
             )
         })
         .collect::<Vec<_>>();
     for (name, bytes, origin, enabled) in records {
         match origin {
-            PendingScriptFieldOrigin::AuthoredToml => {
-                current.insert_authored_with_enabled(name, bytes, enabled);
+            PendingScriptFieldOrigin::AuthoredFields => {
+                current.insert_authored_fields_with_enabled(name, bytes, enabled);
             }
             PendingScriptFieldOrigin::MaterializedBlob => {
                 current.insert_materialized_with_enabled(name, bytes, enabled);
@@ -143,6 +143,13 @@ mod tests {
     use acacia_scripting_core::{ManagedScriptEntry, PendingScriptFieldOrigin};
 
     use super::*;
+
+    fn integer_fields(name: &str, value: i64) -> Vec<u8> {
+        acacia_scripting_core::field_tlv::encode_fields(&[(
+            name.to_owned(),
+            acacia_scripting_core::field_tlv::AuthoredValue::Integer(value),
+        )])
+    }
 
     #[test]
     fn restore_preserves_retry_data_and_neutralizes_handles() {
@@ -170,9 +177,9 @@ mod tests {
 
         PendingScriptFields::register(&mut world);
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_with_enabled(
+        pending.insert_authored_fields_with_enabled(
             "Game.Authored".to_string(),
-            b"Speed = 3\n".to_vec(),
+            integer_fields("Speed", 3),
             true,
         );
         pending.insert_materialized_with_enabled(
@@ -188,7 +195,7 @@ mod tests {
         world.insert_resource(ManagedScriptStore::new());
         world.remove_component::<PendingScriptFields>(entity);
         let mut later = PendingScriptFields::default();
-        later.insert_authored("Game.Later".to_string(), b"Value = 6\n".to_vec());
+        later.insert_authored_fields("Game.Later".to_string(), integer_fields("Value", 6));
         world.add_component(entity, later);
 
         snapshot.restore(&mut world);
@@ -215,9 +222,9 @@ mod tests {
         let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
         assert_eq!(
             pending.origin("Game.Authored"),
-            Some(PendingScriptFieldOrigin::AuthoredToml)
+            Some(PendingScriptFieldOrigin::AuthoredFields)
         );
-        assert_eq!(pending.scripts["Game.Authored"], b"Speed = 3\n");
+        assert_eq!(pending.scripts["Game.Authored"], integer_fields("Speed", 3));
         assert_eq!(
             pending.origin("Game.Materialized"),
             Some(PendingScriptFieldOrigin::MaterializedBlob)
@@ -266,7 +273,10 @@ mod tests {
         world.insert_resource(store);
         PendingScriptFields::register(&mut world);
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored("Game.Dead".to_string(), Vec::new());
+        pending.insert_authored_fields(
+            "Game.Dead".to_string(),
+            acacia_scripting_core::field_tlv::encode_fields(&[]),
+        );
         world.add_component(entity, pending);
         let snapshot = ManagedScriptRetrySnapshot::capture(&world);
 

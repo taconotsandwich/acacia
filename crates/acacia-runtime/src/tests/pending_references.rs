@@ -87,12 +87,12 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
             dimension: Some("general".to_owned()),
             transform_3d: None,
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::from_iter([(
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::from_iter([(
                 SCRIPT_NAME.to_owned(),
-                toml::Value::Table(toml::Table::from_iter([(
+                acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                     "Root".to_owned(),
-                    toml::Value::Integer(1),
+                    acacia_binary::Value::Integer(1),
                 )])),
             )]),
             refs,

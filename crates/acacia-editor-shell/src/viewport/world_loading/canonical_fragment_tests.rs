@@ -39,39 +39,45 @@ fn unlit_acaciadata(base_color: [f32; 4]) -> String {
 /// importer's emitter writes (`node_build.rs::stable_component_payload`).
 fn canonical_component_entry(
     component_key: &str,
-    fields: &[(&str, toml::Value)],
-) -> (String, toml::Value) {
+    fields: &[(&str, acacia_binary::Value)],
+) -> (String, acacia_binary::Value) {
     let key = DescriptorKey::new(component_key).expect("valid component key");
-    let mut encoded = toml::Table::new();
+    let mut encoded = acacia_binary::Table::new();
     for (field_path, value) in fields {
         encoded.insert(
             FieldId::from_component_field(&key, field_path).to_string(),
             value.clone(),
         );
     }
-    let mut payload = toml::Table::new();
+    let mut payload = acacia_binary::Table::new();
     payload.insert(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
-        toml::Value::Table(encoded),
+        acacia_binary::Value::Table(encoded),
     );
-    (key.descriptor_id().to_string(), toml::Value::Table(payload))
+    (
+        key.descriptor_id().to_string(),
+        acacia_binary::Value::Table(payload),
+    )
 }
 
-fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> toml::Table {
-    let mut components = toml::Table::new();
+fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acacia_binary::Table {
+    let mut components = acacia_binary::Table::new();
     let (filter_key, filter_payload) = canonical_component_entry(
         "acacia.render3d.MeshFilter3D",
-        &[("Mesh", toml::Value::String(mesh_id.to_string()))],
+        &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     );
     components.insert(filter_key, filter_payload);
     let (renderer_key, renderer_payload) = canonical_component_entry(
         "acacia.render3d.MeshRenderer3D",
         &[
-            ("Material", toml::Value::String(material_id.to_string())),
-            ("Enabled", toml::Value::Boolean(true)),
-            ("SortLayer", toml::Value::Integer(0)),
-            ("SortOrder", toml::Value::Integer(0)),
-            ("CastsShadows", toml::Value::Boolean(true)),
+            (
+                "Material",
+                acacia_binary::Value::String(material_id.to_string()),
+            ),
+            ("Enabled", acacia_binary::Value::Boolean(true)),
+            ("SortLayer", acacia_binary::Value::Integer(0)),
+            ("SortOrder", acacia_binary::Value::Integer(0)),
+            ("CastsShadows", acacia_binary::Value::Boolean(true)),
         ],
     );
     components.insert(renderer_key, renderer_payload);
@@ -83,29 +89,38 @@ fn canonical_animation_controller_components(
     skeleton_id: AssetId,
     graph_id: AssetId,
     bone_count: u16,
-) -> toml::Table {
-    let mut components = toml::Table::new();
+) -> acacia_binary::Table {
+    let mut components = acacia_binary::Table::new();
     for (key, payload) in [
         canonical_component_entry(
             "acacia.animation.SkeletonRef",
-            &[("Skeleton", toml::Value::String(skeleton_id.to_string()))],
+            &[(
+                "Skeleton",
+                acacia_binary::Value::String(skeleton_id.to_string()),
+            )],
         ),
         canonical_component_entry(
             "acacia.animation.Animator3D",
             &[
-                ("Graph", toml::Value::String(graph_id.to_string())),
-                ("Speed", toml::Value::Float(1.0)),
-                ("Enabled", toml::Value::Boolean(true)),
-                ("LodLevel", toml::Value::Integer(0)),
+                ("Graph", acacia_binary::Value::String(graph_id.to_string())),
+                ("Speed", acacia_binary::Value::Float(1.0)),
+                ("Enabled", acacia_binary::Value::Boolean(true)),
+                ("LodLevel", acacia_binary::Value::Integer(0)),
             ],
         ),
         canonical_component_entry(
             "acacia.animation.PoseOutput",
-            &[("BoneCount", toml::Value::Integer(bone_count as i64))],
+            &[(
+                "BoneCount",
+                acacia_binary::Value::Integer(bone_count as i64),
+            )],
         ),
         canonical_component_entry(
             "acacia.animation.SkinningData",
-            &[("BoneCount", toml::Value::Integer(bone_count as i64))],
+            &[(
+                "BoneCount",
+                acacia_binary::Value::Integer(bone_count as i64),
+            )],
         ),
         canonical_component_entry("acacia.animation.MorphWeights", &[]),
     ] {
@@ -119,20 +134,23 @@ fn canonical_animation_mesh_components(
     skin_id: AssetId,
     morph_id: AssetId,
     bone_count: u16,
-) -> toml::Table {
-    let mut components = toml::Table::new();
+) -> acacia_binary::Table {
+    let mut components = acacia_binary::Table::new();
     for (key, payload) in [
         canonical_component_entry(
             "acacia.animation.SkinRef",
-            &[("Skin", toml::Value::String(skin_id.to_string()))],
+            &[("Skin", acacia_binary::Value::String(skin_id.to_string()))],
         ),
         canonical_component_entry(
             "acacia.animation.MorphTargetRef",
-            &[("Morphs", toml::Value::String(morph_id.to_string()))],
+            &[("Morphs", acacia_binary::Value::String(morph_id.to_string()))],
         ),
         canonical_component_entry(
             "acacia.animation.SkinningData",
-            &[("BoneCount", toml::Value::Integer(bone_count as i64))],
+            &[(
+                "BoneCount",
+                acacia_binary::Value::Integer(bone_count as i64),
+            )],
         ),
     ] {
         components.insert(key, payload);
@@ -140,7 +158,12 @@ fn canonical_animation_mesh_components(
     components
 }
 
-fn node_3d(id: u128, name: &str, parent: Option<u128>, components: toml::Table) -> NodeData {
+fn node_3d(
+    id: u128,
+    name: &str,
+    parent: Option<u128>,
+    components: acacia_binary::Table,
+) -> NodeData {
     NodeData {
         id: Uuid::from_u128(id),
         name: name.to_string(),
@@ -150,7 +173,7 @@ fn node_3d(id: u128, name: &str, parent: Option<u128>, components: toml::Table) 
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -183,7 +206,7 @@ fn canonical_crate_fragment(
             settings: NodeSettings::default(),
         },
         nodes: vec![
-            node_3d(0x810, "crate", None, toml::Table::new()),
+            node_3d(0x810, "crate", None, acacia_binary::Table::new()),
             node_3d(
                 CRATE_SOURCE_ID,
                 "Crate",
@@ -273,7 +296,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     // The world document the reflect path serializes: a root plus the
     // authored instance node, exactly what drag-to-instantiate saves.
     let instance_root = Uuid::from_u128(0xF00);
-    let mut instance = node_3d(0xF00, "crate", Some(0x1), toml::Table::new());
+    let mut instance = node_3d(0xF00, "crate", Some(0x1), acacia_binary::Table::new());
     instance.instance = Some(fragment.to_string());
     let world = NodeFile {
         header: NodeHeader {
@@ -282,7 +305,10 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             format_version: 1,
             settings: NodeSettings::default(),
         },
-        nodes: vec![node_3d(0x1, "Root", None, toml::Table::new()), instance],
+        nodes: vec![
+            node_3d(0x1, "Root", None, acacia_binary::Table::new()),
+            instance,
+        ],
     };
     renderer
         .reload_world(&world)
@@ -406,7 +432,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
                 FRAGMENT_ROOT_SOURCE_ID,
                 "animated",
                 None,
-                toml::Table::new(),
+                acacia_binary::Table::new(),
             ),
             node_3d(
                 CONTROLLER_SOURCE_ID,
@@ -438,7 +464,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     .unwrap();
 
     let instance_root = Uuid::from_u128(0xF10);
-    let mut instance = node_3d(0xF10, "animated", Some(0x1), toml::Table::new());
+    let mut instance = node_3d(0xF10, "animated", Some(0x1), acacia_binary::Table::new());
     instance.instance = Some(fragment_path.to_string());
     let world = NodeFile {
         header: NodeHeader {
@@ -447,7 +473,10 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             format_version: 1,
             settings: NodeSettings::default(),
         },
-        nodes: vec![node_3d(0x1, "Root", None, toml::Table::new()), instance],
+        nodes: vec![
+            node_3d(0x1, "Root", None, acacia_binary::Table::new()),
+            instance,
+        ],
     };
 
     let mut renderer = ViewportRenderer::new(64, 64);

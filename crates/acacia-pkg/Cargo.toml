@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-paths = { path = "../acacia-paths" }
 glob.workspace = true

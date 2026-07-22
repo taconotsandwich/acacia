@@ -140,13 +140,13 @@ pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let component = world.get_component::<MorphWeights>(entity)?;
-        let mut weights = toml::map::Map::new();
+        let mut weights = acacia_binary::Table::new();
         for (name, weight) in &component.weights {
-            weights.insert(name.clone(), toml::Value::Float(*weight as f64));
+            weights.insert(name.clone(), acacia_binary::Value::Float(*weight as f64));
         }
-        let mut table = toml::map::Map::new();
-        table.insert("Weights".to_string(), toml::Value::Table(weights));
-        Some(toml::Value::Table(table))
+        let mut table = acacia_binary::Table::new();
+        table.insert("Weights".to_string(), acacia_binary::Value::Table(weights));
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -185,12 +185,12 @@ pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
         serialize_fn,
         deserialize_fn,
         Some(Arc::new(|| {
-            let mut table = toml::map::Map::new();
+            let mut table = acacia_binary::Table::new();
             table.insert(
                 "Weights".to_string(),
-                toml::Value::Table(toml::map::Map::new()),
+                acacia_binary::Value::Table(acacia_binary::Table::new()),
             );
-            toml::Value::Table(table)
+            acacia_binary::Value::Table(table)
         })),
         Vec::new(),
     ));
@@ -202,24 +202,24 @@ pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let animator = world.get_component::<Animator3D>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Graph".to_string(),
-            toml::Value::String(animator.graph_instance.graph_id().to_string()),
+            acacia_binary::Value::String(animator.graph_instance.graph_id().to_string()),
         );
         table.insert(
             "Speed".to_string(),
-            toml::Value::Float(animator.speed as f64),
+            acacia_binary::Value::Float(animator.speed as f64),
         );
         table.insert(
             "Enabled".to_string(),
-            toml::Value::Boolean(animator.enabled),
+            acacia_binary::Value::Boolean(animator.enabled),
         );
         table.insert(
             "LodLevel".to_string(),
-            toml::Value::Integer(animator.lod_level as i64),
+            acacia_binary::Value::Integer(animator.lod_level as i64),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -334,16 +334,16 @@ pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComp
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let component = world.get_component::<TransformAnimationTarget3D>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "BoneIndex".to_string(),
-            toml::Value::Integer(component.bone_index as i64),
+            acacia_binary::Value::Integer(component.bone_index as i64),
         );
         table.insert(
             "ImportScale".to_string(),
-            toml::Value::Float(component.import_scale as f64),
+            acacia_binary::Value::Float(component.import_scale as f64),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -375,10 +375,10 @@ pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComp
         serialize_fn,
         deserialize_fn,
         Some(Arc::new(|| {
-            let mut table = toml::map::Map::new();
-            table.insert("BoneIndex".to_string(), toml::Value::Integer(0));
-            table.insert("ImportScale".to_string(), toml::Value::Float(1.0));
-            toml::Value::Table(table)
+            let mut table = acacia_binary::Table::new();
+            table.insert("BoneIndex".to_string(), acacia_binary::Value::Integer(0));
+            table.insert("ImportScale".to_string(), acacia_binary::Value::Float(1.0));
+            acacia_binary::Value::Table(table)
         })),
         Vec::new(),
     ));
@@ -421,19 +421,19 @@ fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::Fiel
 
 fn table_value<'a>(
     component: &'static str,
-    value: &'a toml::Value,
-) -> Result<&'a toml::map::Map<String, toml::Value>, NodeError> {
+    value: &'a acacia_binary::Value,
+) -> Result<&'a acacia_binary::Table, NodeError> {
     value
         .as_table()
         .ok_or_else(|| NodeError::ComponentDeserialize {
             component: component.to_string(),
-            message: "expected TOML table".to_string(),
+            message: "expected value table".to_string(),
         })
 }
 
 fn parse_asset_id_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: AssetId,
 ) -> Result<AssetId, NodeError> {
@@ -455,12 +455,12 @@ fn parse_asset_id_field(
 
 fn bool_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
     match table.get(name) {
-        Some(toml::Value::Boolean(value)) => Ok(*value),
+        Some(acacia_binary::Value::Boolean(value)) => Ok(*value),
         Some(_) => Err(NodeError::ComponentDeserialize {
             component: component.to_string(),
             message: format!("field '{name}' must be a boolean"),
@@ -471,7 +471,7 @@ fn bool_field(
 
 fn f32_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: f32,
 ) -> Result<f32, NodeError> {
@@ -498,7 +498,7 @@ fn f32_field(
 
 fn integer_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     max: i64,
@@ -521,31 +521,34 @@ fn integer_field(
     Ok(value)
 }
 
-fn asset_table(field: &'static str, asset: AssetId) -> toml::Value {
-    let mut table = toml::map::Map::new();
-    table.insert(field.to_string(), toml::Value::String(asset.to_string()));
-    toml::Value::Table(table)
+fn asset_table(field: &'static str, asset: AssetId) -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
+    table.insert(
+        field.to_string(),
+        acacia_binary::Value::String(asset.to_string()),
+    );
+    acacia_binary::Value::Table(table)
 }
 
-fn bone_count_table(bone_count: usize) -> toml::Value {
-    let mut table = toml::map::Map::new();
+fn bone_count_table(bone_count: usize) -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "BoneCount".to_string(),
-        toml::Value::Integer(bone_count as i64),
+        acacia_binary::Value::Integer(bone_count as i64),
     );
-    toml::Value::Table(table)
+    acacia_binary::Value::Table(table)
 }
 
-fn default_animator_table() -> toml::Value {
-    let mut table = toml::map::Map::new();
+fn default_animator_table() -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "Graph".to_string(),
-        toml::Value::String(AssetId::NIL.to_string()),
+        acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
-    table.insert("Speed".to_string(), toml::Value::Float(1.0));
-    table.insert("Enabled".to_string(), toml::Value::Boolean(true));
-    table.insert("LodLevel".to_string(), toml::Value::Integer(0));
-    toml::Value::Table(table)
+    table.insert("Speed".to_string(), acacia_binary::Value::Float(1.0));
+    table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
+    table.insert("LodLevel".to_string(), acacia_binary::Value::Integer(0));
+    acacia_binary::Value::Table(table)
 }
 
 #[cfg(test)]

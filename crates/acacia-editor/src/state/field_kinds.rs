@@ -54,14 +54,14 @@ pub(crate) fn reference_type_option_values(ty: &FieldType) -> Vec<String> {
 pub(crate) fn reference_picker_display(
     ty: &FieldType,
     refs: &SerializedReferenceTable,
-    stored: Option<&toml::Value>,
+    stored: Option<&acacia_binary::Value>,
     default: Option<&DescriptorValue>,
 ) -> Option<String> {
     let FieldType::Reference { contract } = ty else {
         return None;
     };
     let rid = stored
-        .and_then(toml::Value::as_integer)
+        .and_then(acacia_binary::Value::as_integer)
         .and_then(|value| u64::try_from(value).ok())
         .or_else(|| default.and_then(|value| value.0.as_u64()))
         .unwrap_or(0);

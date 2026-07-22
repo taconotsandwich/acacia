@@ -55,7 +55,7 @@ pub(in crate::full) fn canonicalize_file(
         }
     }
     for node in &mut out.nodes {
-        let mut canonical = toml::Table::new();
+        let mut canonical = acacia_binary::Table::new();
         for (name, value) in node.components.iter() {
             if name.parse::<DescriptorId>().is_ok() {
                 canonical.insert(name.clone(), value.clone());
@@ -102,7 +102,7 @@ pub(in crate::full) fn canonicalize_file(
                 ),
                 "play",
             ));
-            node.scripts = toml::Table::new();
+            node.scripts = acacia_binary::Table::new();
         }
     }
     Ok((out, logs))

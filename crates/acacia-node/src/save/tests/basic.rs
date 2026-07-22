@@ -245,7 +245,13 @@ fn save_scripts_from_active_managed_script_store() {
         .set_enabled(entity, script_type_id, false)
         .unwrap();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored("EnemyAI".to_string(), b"Unknown = \"preserved\"\n".to_vec());
+    pending.insert_authored_fields(
+        "EnemyAI".to_string(),
+        acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+            "Unknown".to_string(),
+            acacia_binary::Value::String("preserved".to_string()),
+        )])),
+    );
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);
 
@@ -254,18 +260,20 @@ fn save_scripts_from_active_managed_script_store() {
     let script = tree.nodes[0]
         .scripts
         .get("EnemyAI")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("active script blob should save as a script table");
     assert_eq!(
-        script.get("New.Speed").and_then(toml::Value::as_float),
+        script
+            .get("New.Speed")
+            .and_then(acacia_binary::Value::as_float),
         Some(2.5)
     );
     assert_eq!(
-        script.get("Unknown").and_then(toml::Value::as_str),
+        script.get("Unknown").and_then(acacia_binary::Value::as_str),
         Some("preserved")
     );
     assert_eq!(
-        script.get("label").and_then(toml::Value::as_str),
+        script.get("label").and_then(acacia_binary::Value::as_str),
         Some("brute")
     );
     assert!(!crate::file::script_table_enabled(script));

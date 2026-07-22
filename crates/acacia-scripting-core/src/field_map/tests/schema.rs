@@ -1,11 +1,11 @@
 use std::path::Path;
 
 use super::container::MAGIC;
-use super::dynamic_field::{dictionary_row, is_null_toml_value, null_toml_value};
+use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
-    blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map,
+    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, load_field_map,
     load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
-    toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
+    value_table_to_blob, try_apply_value_table_to_blob, validate_dynamic_field_payload,
     validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
     DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
     FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
@@ -225,7 +225,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         }
 
         let mut defaults = serde_json::Map::new();
-        for (name, value) in blob_to_toml(&entry.default_blob, &entry.fields) {
+        for (name, value) in blob_to_value_table(&entry.default_blob, &entry.fields) {
             defaults.insert(name, serde_json::to_value(value).unwrap());
         }
         for field in &entry.dynamic_fields {
@@ -234,8 +234,8 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
                 .iter()
                 .find(|default| default.name == field.name)
             {
-                let value = dynamic_binary_to_toml(&default.bytes, field).unwrap();
-                if is_null_toml_value(&value) {
+                let value = dynamic_binary_to_value(&default.bytes, field).unwrap();
+                if is_null_value(&value) {
                     serde_json::Value::Null
                 } else {
                     serde_json::to_value(value).unwrap()

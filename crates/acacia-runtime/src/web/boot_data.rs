@@ -11,7 +11,7 @@ pub(super) async fn load_web_boot_data(
         RuntimeConfig,
         acacia_loader::BinaryCatalog,
         acacia_loader::PackedMemoryProvider,
-        Vec<(acacia_app::SettingsScope, String, toml::Table)>,
+        Vec<(acacia_app::SettingsScope, String, acacia_binary::Table)>,
         Option<(Vec<u8>, Vec<u8>)>,
         Option<(String, Vec<u8>)>,
     ),

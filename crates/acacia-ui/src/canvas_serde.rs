@@ -16,28 +16,28 @@ fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     }
 }
 
-fn required_str<'a>(table: &'a toml::Table, field: &str) -> Result<&'a str, NodeError> {
+fn required_str<'a>(table: &'a acacia_binary::Table, field: &str) -> Result<&'a str, NodeError> {
     table
         .get(field)
         .and_then(|v| v.as_str())
         .ok_or_else(|| ui_canvas_deserialize_error(format!("missing {field}")))
 }
 
-fn required_i64(table: &toml::Table, field: &str) -> Result<i64, NodeError> {
+fn required_i64(table: &acacia_binary::Table, field: &str) -> Result<i64, NodeError> {
     table
         .get(field)
         .and_then(|v| v.as_integer())
         .ok_or_else(|| ui_canvas_deserialize_error(format!("missing {field}")))
 }
 
-fn required_f32(table: &toml::Table, field: &str) -> Result<f32, NodeError> {
+fn required_f32(table: &acacia_binary::Table, field: &str) -> Result<f32, NodeError> {
     table
         .get(field)
         .and_then(toml_number_as_f32)
         .ok_or_else(|| ui_canvas_deserialize_error(format!("missing {field}")))
 }
 
-fn toml_number_as_f32(value: &toml::Value) -> Option<f32> {
+fn toml_number_as_f32(value: &acacia_binary::Value) -> Option<f32> {
     if let Some(value) = value.as_float() {
         Some(value as f32)
     } else {
@@ -45,7 +45,7 @@ fn toml_number_as_f32(value: &toml::Value) -> Option<f32> {
     }
 }
 
-fn required_bool(table: &toml::Table, field: &str) -> Result<bool, NodeError> {
+fn required_bool(table: &acacia_binary::Table, field: &str) -> Result<bool, NodeError> {
     table
         .get(field)
         .and_then(|v| v.as_bool())
@@ -54,7 +54,7 @@ fn required_bool(table: &toml::Table, field: &str) -> Result<bool, NodeError> {
 
 fn optional_entity_ref(
     world: &acacia_ecs::World,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     field: &str,
 ) -> Result<Option<acacia_core::Entity>, NodeError> {
     let Some(value) = table.get(field) else {
@@ -104,7 +104,7 @@ fn validate_world_placement_component(
     ))
 }
 
-fn required_vec2(table: &toml::Table, field: &str) -> Result<[f32; 2], NodeError> {
+fn required_vec2(table: &acacia_binary::Table, field: &str) -> Result<[f32; 2], NodeError> {
     let values = table
         .get(field)
         .and_then(|v| v.as_array())
@@ -158,36 +158,39 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let canvas = world.get_component::<UICanvas>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Document".into(),
-            toml::Value::String(canvas.document.id().uuid().to_string()),
+            acacia_binary::Value::String(canvas.document.id().uuid().to_string()),
         );
         let mode_str = match canvas.mode {
             RenderMode::ScreenSpaceOverlay => "ScreenSpaceOverlay",
             RenderMode::ScreenSpaceCamera => "ScreenSpaceCamera",
             RenderMode::WorldSpace => "WorldSpace",
         };
-        table.insert("RenderMode".into(), toml::Value::String(mode_str.into()));
+        table.insert(
+            "RenderMode".into(),
+            acacia_binary::Value::String(mode_str.into()),
+        );
         let scale_mode_str = match canvas.scale_mode {
             CanvasScaleMode::ConstantPixelSize => "ConstantPixelSize",
             CanvasScaleMode::ScaleWithScreenSize => "ScaleWithScreenSize",
         };
         table.insert(
             "ScaleMode".into(),
-            toml::Value::String(scale_mode_str.into()),
+            acacia_binary::Value::String(scale_mode_str.into()),
         );
         table.insert(
             "TargetWindow".into(),
-            toml::Value::Integer(canvas.target_window.0 as i64),
+            acacia_binary::Value::Integer(canvas.target_window.0 as i64),
         );
         table.insert(
             "SortOrder".into(),
-            toml::Value::Integer(canvas.sort_order as i64),
+            acacia_binary::Value::Integer(canvas.sort_order as i64),
         );
         table.insert(
             "TargetCamera".into(),
-            toml::Value::String(
+            acacia_binary::Value::String(
                 canvas
                     .target_camera
                     .and_then(|entity| world.get_entity_id(entity))
@@ -197,7 +200,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert(
             "WorldPlacement".into(),
-            toml::Value::String(
+            acacia_binary::Value::String(
                 canvas
                     .world_placement
                     .and_then(|entity| world.get_entity_id(entity))
@@ -207,9 +210,9 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert(
             "ReferenceResolution".into(),
-            toml::Value::Array(vec![
-                toml::Value::Float(canvas.reference_resolution[0] as f64),
-                toml::Value::Float(canvas.reference_resolution[1] as f64),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(canvas.reference_resolution[0] as f64),
+                acacia_binary::Value::Float(canvas.reference_resolution[1] as f64),
             ]),
         );
         let screen_match_mode_str = match canvas.screen_match_mode {
@@ -219,29 +222,32 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         };
         table.insert(
             "ScreenMatchMode".into(),
-            toml::Value::String(screen_match_mode_str.into()),
+            acacia_binary::Value::String(screen_match_mode_str.into()),
         );
         table.insert(
             "MatchWidthOrHeight".into(),
-            toml::Value::Float(canvas.match_width_or_height as f64),
+            acacia_binary::Value::Float(canvas.match_width_or_height as f64),
         );
         table.insert(
             "PixelsPerUnit".into(),
-            toml::Value::Float(canvas.pixels_per_unit as f64),
+            acacia_binary::Value::Float(canvas.pixels_per_unit as f64),
         );
         table.insert(
             "WorldSize".into(),
-            toml::Value::Array(vec![
-                toml::Value::Float(canvas.world_size[0] as f64),
-                toml::Value::Float(canvas.world_size[1] as f64),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(canvas.world_size[0] as f64),
+                acacia_binary::Value::Float(canvas.world_size[1] as f64),
             ]),
         );
-        table.insert("DepthTest".into(), toml::Value::Boolean(canvas.depth_test));
+        table.insert(
+            "DepthTest".into(),
+            acacia_binary::Value::Boolean(canvas.depth_test),
+        );
         table.insert(
             "FaceCamera".into(),
-            toml::Value::Boolean(canvas.face_camera),
+            acacia_binary::Value::Boolean(canvas.face_camera),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -249,7 +255,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: "UICanvas".to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let doc_uuid_str = required_str(table, "Document")?;
@@ -375,40 +381,55 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Document".into(),
-            toml::Value::String("00000000-0000-0000-0000-000000000000".into()),
+            acacia_binary::Value::String("00000000-0000-0000-0000-000000000000".into()),
         );
         table.insert(
             "RenderMode".into(),
-            toml::Value::String("ScreenSpaceOverlay".into()),
+            acacia_binary::Value::String("ScreenSpaceOverlay".into()),
         );
         table.insert(
             "ScaleMode".into(),
-            toml::Value::String("ConstantPixelSize".into()),
+            acacia_binary::Value::String("ConstantPixelSize".into()),
         );
-        table.insert("TargetWindow".into(), toml::Value::Integer(0));
-        table.insert("SortOrder".into(), toml::Value::Integer(0));
-        table.insert("TargetCamera".into(), toml::Value::String(String::new()));
-        table.insert("WorldPlacement".into(), toml::Value::String(String::new()));
+        table.insert("TargetWindow".into(), acacia_binary::Value::Integer(0));
+        table.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
+        table.insert(
+            "TargetCamera".into(),
+            acacia_binary::Value::String(String::new()),
+        );
+        table.insert(
+            "WorldPlacement".into(),
+            acacia_binary::Value::String(String::new()),
+        );
         table.insert(
             "ReferenceResolution".into(),
-            toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(960.0),
+                acacia_binary::Value::Float(540.0),
+            ]),
         );
         table.insert(
             "ScreenMatchMode".into(),
-            toml::Value::String("MatchWidthOrHeight".into()),
+            acacia_binary::Value::String("MatchWidthOrHeight".into()),
         );
-        table.insert("MatchWidthOrHeight".into(), toml::Value::Float(0.5));
-        table.insert("PixelsPerUnit".into(), toml::Value::Float(100.0));
+        table.insert(
+            "MatchWidthOrHeight".into(),
+            acacia_binary::Value::Float(0.5),
+        );
+        table.insert("PixelsPerUnit".into(), acacia_binary::Value::Float(100.0));
         table.insert(
             "WorldSize".into(),
-            toml::Value::Array(vec![toml::Value::Float(1.0), toml::Value::Float(1.0)]),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(1.0),
+                acacia_binary::Value::Float(1.0),
+            ]),
         );
-        table.insert("DepthTest".into(), toml::Value::Boolean(true));
-        table.insert("FaceCamera".into(), toml::Value::Boolean(false));
-        toml::Value::Table(table)
+        table.insert("DepthTest".into(), acacia_binary::Value::Boolean(true));
+        table.insert("FaceCamera".into(), acacia_binary::Value::Boolean(false));
+        acacia_binary::Value::Table(table)
     }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(

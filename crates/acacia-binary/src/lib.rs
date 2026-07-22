@@ -1,7 +1,6 @@
-//! Cycle-free leaf crate holding the hand-rolled binary codec shared by the
-//! Acacia loader formats: the little-endian, length-prefixed, bounds-checked
-//! primitives in [`binary_io`] and the `AVAL` [`toml::Value`] codec in
-//! [`binary_value`].
+//! Cycle-free leaf crate holding Acacia's runtime value tree and the hand-rolled
+//! binary codecs shared by loader formats. Runtime crates use [`Value`] and
+//! [`Table`] without carrying a text-format DOM or parser.
 //!
 //! It is extracted from `acacia-loader` so crates that only need to read binary
 //! data can depend on the codec without pulling in `acacia-loader` (and the
@@ -9,6 +8,9 @@
 
 pub mod binary_io;
 pub mod binary_value;
+pub mod value;
+
+pub use value::{from_value, to_value, Table, Value, ValueError};
 
 /// Errors produced while decoding a binary payload.
 #[derive(Debug, thiserror::Error)]

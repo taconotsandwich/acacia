@@ -221,13 +221,13 @@ fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
     }
 
     let text = std::fs::read_to_string(&path)?;
-    let table = text.parse::<toml::Table>().map_err(|err| {
+    let table = toml::from_str::<acacia_binary::Table>(&text).map_err(|err| {
         CliError::Other(format!(
             "failed to parse player settings {}: {err}",
             path.display()
         ))
     })?;
-    PlayerConfig::from_toml_table(&table).map_err(|err| {
+    PlayerConfig::from_value_table(&table).map_err(|err| {
         CliError::Other(format!(
             "failed to load player settings {}: {err}",
             path.display()

@@ -53,6 +53,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",
@@ -135,6 +136,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
@@ -150,7 +152,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "uuid",
  "wasm-bindgen",
  "web-sys",
@@ -179,6 +180,8 @@ dependencies = [
 name = "acacia-binary"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "thiserror 2.0.18",
  "toml 0.8.23",
 ]
@@ -200,6 +203,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-bindgen",
  "acacia-core",
  "acacia-engine-packages",
@@ -360,6 +364,7 @@ name = "acacia-ecs"
 version = "0.1.0"
 dependencies = [
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-derive",
  "acacia-profiler",
@@ -387,6 +392,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-editor-manifest",
  "acacia-editor-play",
@@ -447,6 +453,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-audio",
+ "acacia-binary",
  "acacia-cloth",
  "acacia-engine-packages",
  "acacia-light2d",
@@ -464,7 +471,6 @@ dependencies = [
  "acacia-vfx",
  "acacia-video",
  "serde_json",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -504,6 +510,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-dylib",
@@ -556,6 +563,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -739,6 +747,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-graph-view",
@@ -746,7 +755,6 @@ dependencies = [
  "acacia-node",
  "acacia-ui",
  "acacia-window",
- "toml 0.8.23",
  "uuid",
 ]
 
@@ -789,6 +797,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-fbx",
@@ -856,6 +865,7 @@ name = "acacia-input"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-ecs",
  "gilrs",
  "hashbrown 0.17.1",
@@ -907,6 +917,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -917,7 +928,6 @@ dependencies = [
  "bytemuck",
  "glam 0.30.10",
  "serde",
- "toml 0.8.23",
  "tracing",
 ]
 
@@ -970,6 +980,7 @@ name = "acacia-material"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1012,6 +1023,7 @@ dependencies = [
  "acacia-animation",
  "acacia-api-desc",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-mesh",
  "acacia-node",
@@ -1031,6 +1043,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
@@ -1047,7 +1060,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
- "toml 0.8.23",
  "tracing",
  "uuid",
 ]
@@ -1100,6 +1112,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -1148,6 +1161,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",
@@ -1189,6 +1203,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
@@ -1199,7 +1214,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "toml 0.8.23",
  "tracing",
  "uuid",
 ]
@@ -1229,6 +1243,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-paths",
  "criterion",
  "glob",
@@ -1303,6 +1318,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1331,6 +1347,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1409,6 +1426,7 @@ dependencies = [
  "acacia-app",
  "acacia-audio",
  "acacia-behavior",
+ "acacia-binary",
  "acacia-cloth",
  "acacia-core",
  "acacia-dylib",
@@ -1451,7 +1469,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -1524,6 +1541,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "criterion",
@@ -1549,6 +1567,7 @@ dependencies = [
  "acacia-audio",
  "acacia-behavior",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-cloth",
  "acacia-collections",
  "acacia-console",
@@ -1671,7 +1690,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "uuid",
  "web-sys",
 ]
@@ -1683,6 +1701,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1727,6 +1746,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1785,6 +1805,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1803,7 +1824,6 @@ dependencies = [
  "glam 0.30.10",
  "taffy 0.7.7",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "tracing",
  "uuid",
 ]
@@ -1885,6 +1905,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",

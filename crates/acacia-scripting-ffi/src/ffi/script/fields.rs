@@ -267,7 +267,7 @@ pub(super) struct ResolvedScriptFields {
 enum PendingLayer {
     None,
     Materialized(Vec<u8>),
-    Authored(toml::Table),
+    Authored(acacia_binary::Table),
     ExistingNative,
 }
 
@@ -300,15 +300,14 @@ pub(super) fn resolve_pending_script_fields(
             PendingLayer::Materialized(bytes)
         }
         Some((_, PendingScriptFieldOrigin::ExistingNativeStorage)) => PendingLayer::ExistingNative,
-        Some((toml_bytes, PendingScriptFieldOrigin::AuthoredToml)) => {
-            let toml_str = String::from_utf8(toml_bytes).map_err(|_| {
-                set_last_error("authored script fields are not valid UTF-8 TOML");
-                StatusCode::InvalidArgument
-            })?;
-            let table = toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
-                set_last_error("authored script fields contain invalid TOML");
-                StatusCode::InvalidArgument
-            })?;
+        Some((field_payload, PendingScriptFieldOrigin::AuthoredFields)) => {
+            let table = acacia_scripting_core::field_tlv::decode_value_table(&field_payload)
+                .map_err(|error| {
+                    set_last_error(&format!(
+                        "authored script fields contain an invalid binary payload: {error}"
+                    ));
+                    StatusCode::InvalidArgument
+                })?;
             let table = canonicalize_authored_script_table(&table, entry).map_err(|error| {
                 set_last_error(&error);
                 StatusCode::InvalidArgument
@@ -336,7 +335,7 @@ pub(super) fn resolve_pending_script_fields(
             }
             PendingLayer::Authored(table) => {
                 let mut resolved = entry.default_blob.clone();
-                acacia_scripting_core::field_map::try_apply_toml_to_blob(
+                acacia_scripting_core::field_map::try_apply_value_table_to_blob(
                     table,
                     &entry.fields,
                     &mut resolved,
@@ -364,7 +363,7 @@ pub(super) fn resolve_pending_script_fields(
                     continue;
                 };
                 let bytes =
-                    acacia_scripting_core::field_map::dynamic_toml_to_binary(value, dynamic_entry)
+                    acacia_scripting_core::field_map::dynamic_value_to_binary(value, dynamic_entry)
                         .ok_or_else(|| {
                             set_last_error("authored dynamic script field has an invalid value");
                             StatusCode::InvalidArgument

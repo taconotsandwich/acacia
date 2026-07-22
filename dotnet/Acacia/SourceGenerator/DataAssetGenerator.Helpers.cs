@@ -221,7 +221,7 @@ namespace Acacia.SourceGenerator
                     break;
 
                 case FieldKind.Table:
-                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {PopulateName(f.NestedCode!)}(TomlReader.ToTable({valueVar}, \"{f.Name}\"));");
+                    sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar})) {targetVar}.{f.Name} = {PopulateName(f.NestedCode!)}(DataValueReader.ToTable({valueVar}, \"{f.Name}\"));");
                     break;
 
                 case FieldKind.TableArray:
@@ -232,7 +232,7 @@ namespace Acacia.SourceGenerator
                         : $"new {f.NestedCode}[{listVar}.Count]";
                     sb.AppendLine($"{indent}if (fields.TryGetValue(\"{f.Name}\", out var {valueVar}))");
                     sb.AppendLine($"{indent}{{");
-                    sb.AppendLine($"{indent}    var {listVar} = TomlReader.ToTableArray({valueVar}, \"{f.Name}\");");
+                    sb.AppendLine($"{indent}    var {listVar} = DataValueReader.ToTableArray({valueVar}, \"{f.Name}\");");
                     sb.AppendLine($"{indent}    var {f.Name}__dst = {assign};");
                     sb.AppendLine($"{indent}    for (int {idxVar} = 0; {idxVar} < {listVar}.Count; {idxVar}++)");
                     if (f.IsList)
@@ -256,7 +256,7 @@ namespace Acacia.SourceGenerator
             StringBuilder known = new StringBuilder();
             foreach (DataFieldInfo f in n.Fields)
                 known.Append($", \"{f.Name}\"");
-            sb.AppendLine($"            TomlReader.RequireKnownTableKeys(fields, \"{EscapeString(n.CodeQualifiedName)}\"{known});");
+            sb.AppendLine($"            DataValueReader.RequireKnownTableKeys(fields, \"{EscapeString(n.CodeQualifiedName)}\"{known});");
 
             foreach (DataFieldInfo f in n.Fields)
             {

@@ -1,6 +1,6 @@
 //! `NodeComponentDescriptor` registration for [`Terrain`].
 //!
-//! TOML representation (mirrors the spec's the design notes §10 node-file
+//! value representation (mirrors the spec's the design notes §10 node-file
 //! example):
 //!
 //! ```toml
@@ -70,68 +70,68 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let t = world.get_component::<Terrain>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "TerrainData".into(),
-            toml::Value::String(t.terrain_data.id().to_string()),
+            acacia_binary::Value::String(t.terrain_data.id().to_string()),
         );
         table.insert(
             "GridSizeX".into(),
-            toml::Value::Integer(t.grid_size.x as i64),
+            acacia_binary::Value::Integer(t.grid_size.x as i64),
         );
         table.insert(
             "GridSizeY".into(),
-            toml::Value::Integer(t.grid_size.y as i64),
+            acacia_binary::Value::Integer(t.grid_size.y as i64),
         );
         table.insert(
             "TileWorldSize".into(),
-            toml::Value::Float(t.tile_world_size as f64),
+            acacia_binary::Value::Float(t.tile_world_size as f64),
         );
         table.insert(
             "WorldOriginX".into(),
-            toml::Value::Float(t.world_origin_xz.x as f64),
+            acacia_binary::Value::Float(t.world_origin_xz.x as f64),
         );
         table.insert(
             "WorldOriginZ".into(),
-            toml::Value::Float(t.world_origin_xz.y as f64),
+            acacia_binary::Value::Float(t.world_origin_xz.y as f64),
         );
         table.insert(
             "ClipmapLevels".into(),
-            toml::Value::Integer(t.clipmap_levels as i64),
+            acacia_binary::Value::Integer(t.clipmap_levels as i64),
         );
         table.insert(
             "ClipmapBaseResolution".into(),
-            toml::Value::Integer(t.clipmap_base_resolution as i64),
+            acacia_binary::Value::Integer(t.clipmap_base_resolution as i64),
         );
         table.insert(
             "CollisionResolution".into(),
-            toml::Value::Integer(t.collision_resolution as i64),
+            acacia_binary::Value::Integer(t.collision_resolution as i64),
         );
 
-        let mut streaming = toml::map::Map::new();
+        let mut streaming = acacia_binary::Table::new();
         streaming.insert(
             "LoadDistance".into(),
-            toml::Value::Float(t.streaming_config.load_distance as f64),
+            acacia_binary::Value::Float(t.streaming_config.load_distance as f64),
         );
         streaming.insert(
             "HysteresisMargin".into(),
-            toml::Value::Float(t.streaming_config.hysteresis_margin as f64),
+            acacia_binary::Value::Float(t.streaming_config.hysteresis_margin as f64),
         );
         streaming.insert(
             "MemoryBudgetMb".into(),
-            toml::Value::Integer(t.streaming_config.memory_budget_mb as i64),
+            acacia_binary::Value::Integer(t.streaming_config.memory_budget_mb as i64),
         );
         streaming.insert(
             "MaxConcurrentLoads".into(),
-            toml::Value::Integer(t.streaming_config.max_concurrent_loads as i64),
+            acacia_binary::Value::Integer(t.streaming_config.max_concurrent_loads as i64),
         );
         streaming.insert(
             "MipStreaming".into(),
-            toml::Value::Boolean(t.streaming_config.mip_streaming),
+            acacia_binary::Value::Boolean(t.streaming_config.mip_streaming),
         );
-        table.insert("Streaming".into(), toml::Value::Table(streaming));
+        table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
 
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -139,7 +139,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let terrain_data_id = parse_asset_id_field(table, "TerrainData", AssetId::NIL)?;
@@ -187,45 +187,51 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "TerrainData".into(),
-            toml::Value::String(AssetId::NIL.to_string()),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        table.insert("GridSizeX".into(), toml::Value::Integer(0));
-        table.insert("GridSizeY".into(), toml::Value::Integer(0));
-        table.insert("TileWorldSize".into(), toml::Value::Float(0.0));
-        table.insert("WorldOriginX".into(), toml::Value::Float(0.0));
-        table.insert("WorldOriginZ".into(), toml::Value::Float(0.0));
-        table.insert("ClipmapLevels".into(), toml::Value::Integer(6));
-        table.insert("ClipmapBaseResolution".into(), toml::Value::Integer(64));
-        table.insert("CollisionResolution".into(), toml::Value::Integer(0));
+        table.insert("GridSizeX".into(), acacia_binary::Value::Integer(0));
+        table.insert("GridSizeY".into(), acacia_binary::Value::Integer(0));
+        table.insert("TileWorldSize".into(), acacia_binary::Value::Float(0.0));
+        table.insert("WorldOriginX".into(), acacia_binary::Value::Float(0.0));
+        table.insert("WorldOriginZ".into(), acacia_binary::Value::Float(0.0));
+        table.insert("ClipmapLevels".into(), acacia_binary::Value::Integer(6));
+        table.insert(
+            "ClipmapBaseResolution".into(),
+            acacia_binary::Value::Integer(64),
+        );
+        table.insert(
+            "CollisionResolution".into(),
+            acacia_binary::Value::Integer(0),
+        );
 
         let defaults = StreamingConfig::default();
-        let mut streaming = toml::map::Map::new();
+        let mut streaming = acacia_binary::Table::new();
         streaming.insert(
             "LoadDistance".into(),
-            toml::Value::Float(defaults.load_distance as f64),
+            acacia_binary::Value::Float(defaults.load_distance as f64),
         );
         streaming.insert(
             "HysteresisMargin".into(),
-            toml::Value::Float(defaults.hysteresis_margin as f64),
+            acacia_binary::Value::Float(defaults.hysteresis_margin as f64),
         );
         streaming.insert(
             "MemoryBudgetMb".into(),
-            toml::Value::Integer(defaults.memory_budget_mb as i64),
+            acacia_binary::Value::Integer(defaults.memory_budget_mb as i64),
         );
         streaming.insert(
             "MaxConcurrentLoads".into(),
-            toml::Value::Integer(defaults.max_concurrent_loads as i64),
+            acacia_binary::Value::Integer(defaults.max_concurrent_loads as i64),
         );
         streaming.insert(
             "MipStreaming".into(),
-            toml::Value::Boolean(defaults.mip_streaming),
+            acacia_binary::Value::Boolean(defaults.mip_streaming),
         );
-        table.insert("Streaming".into(), toml::Value::Table(streaming));
+        table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
 
-        toml::Value::Table(table)
+        acacia_binary::Value::Table(table)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(
@@ -325,9 +331,12 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let source = world.get_component::<TerrainStreamingSource>(entity)?;
-        let mut table = toml::map::Map::new();
-        table.insert("Enabled".into(), toml::Value::Boolean(source.enabled));
-        Some(toml::Value::Table(table))
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "Enabled".into(),
+            acacia_binary::Value::Boolean(source.enabled),
+        );
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -335,7 +344,7 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SOURCE_SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let enabled = match table.get("Enabled") {
             Some(value) => value
@@ -351,9 +360,9 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = toml::map::Map::new();
-        table.insert("Enabled".into(), toml::Value::Boolean(true));
-        toml::Value::Table(table)
+        let mut table = acacia_binary::Table::new();
+        table.insert("Enabled".into(), acacia_binary::Value::Boolean(true));
+        acacia_binary::Value::Table(table)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(
@@ -396,11 +405,7 @@ fn field_error(name: &str, message: impl Into<String>) -> NodeError {
     }
 }
 
-fn float_field(
-    table: &toml::map::Map<String, toml::Value>,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
+fn float_field(table: &acacia_binary::Table, name: &str, default: f32) -> Result<f32, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -412,7 +417,7 @@ fn float_field(
 }
 
 fn int_field(
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     min: i64,
@@ -433,11 +438,7 @@ fn int_field(
     Ok(value)
 }
 
-fn bool_field(
-    table: &toml::map::Map<String, toml::Value>,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
+fn bool_field(table: &acacia_binary::Table, name: &str, default: bool) -> Result<bool, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -447,7 +448,7 @@ fn bool_field(
 }
 
 fn parse_asset_id_field(
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: AssetId,
 ) -> Result<AssetId, NodeError> {
@@ -461,16 +462,14 @@ fn parse_asset_id_field(
         .map_err(|err| field_error(name, format!("must be a valid asset id: {err}")))
 }
 
-fn parse_streaming_table(
-    table: &toml::map::Map<String, toml::Value>,
-) -> Result<StreamingConfig, NodeError> {
+fn parse_streaming_table(table: &acacia_binary::Table) -> Result<StreamingConfig, NodeError> {
     let defaults = StreamingConfig::default();
     let Some(value) = table.get("Streaming") else {
         return Ok(defaults);
     };
     let streaming = value
         .as_table()
-        .ok_or_else(|| field_error("Streaming", "must be a TOML table"))?;
+        .ok_or_else(|| field_error("Streaming", "must be a value table"))?;
     Ok(StreamingConfig {
         load_distance: float_field(streaming, "LoadDistance", defaults.load_distance)?,
         hysteresis_margin: float_field(streaming, "HysteresisMargin", defaults.hysteresis_margin)?,

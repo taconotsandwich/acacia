@@ -145,7 +145,7 @@ mod tests {
             Collider2D::rect(Vec2::new(1.0, 2.0)),
         ];
         for c in cases {
-            let v = toml::Value::try_from(&c).expect("serialize");
+            let v = acacia_binary::to_value(&c).expect("serialize");
             let back: Collider2D = v.try_into().expect("deserialize");
             assert_eq!(c, back);
         }
@@ -165,7 +165,7 @@ mod tests {
             Collider2D::edge(Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)),
         ];
         for c in cases {
-            let v = toml::Value::try_from(&c).expect("serialize");
+            let v = acacia_binary::to_value(&c).expect("serialize");
             let back: Collider2D = v.try_into().expect("deserialize");
             assert_eq!(c, back);
         }
@@ -185,7 +185,7 @@ mod tests {
             density: 2.5,
             contact_skin: 0.01,
         };
-        let v = toml::Value::try_from(p).expect("serialize");
+        let v = acacia_binary::to_value(p).expect("serialize");
         let back: ColliderProps2D = v.try_into().expect("deserialize");
         assert_eq!(p, back);
     }

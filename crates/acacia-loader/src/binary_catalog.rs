@@ -4,11 +4,11 @@ use acacia_asset::AssetKey;
 use acacia_core::AssetId;
 use uuid::Uuid;
 
-use crate::binary_io::{
-    read_str, read_u16, read_u32, read_u64, write_str, write_u16, write_u32, write_u64,
-};
 use crate::catalog::{build_by_key, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
+use acacia_binary::binary_io::{
+    read_str, read_u16, read_u32, read_u64, write_str, write_u16, write_u32, write_u64,
+};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -18,7 +18,7 @@ const MAGIC: [u8; 4] = *b"ACAT";
 const BINARY_CATALOG_V1: u32 = 1;
 
 // ---------------------------------------------------------------------------
-// Catalog-specific readers (generic primitives live in `crate::binary_io`)
+// Catalog-specific readers (generic primitives live in `acacia_binary::binary_io`)
 // ---------------------------------------------------------------------------
 
 fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {

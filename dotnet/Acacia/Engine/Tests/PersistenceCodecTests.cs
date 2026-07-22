@@ -235,12 +235,12 @@ public class PersistenceCodecTests
     }
 
     [Fact]
-    public void SaveSystem_Accepts_Only_V1_Schema()
+    public void SaveSystem_Accepts_Only_Current_Schema()
     {
-        Assert.Equal(1, SaveSystem.SaveSchemaV1);
-        SaveSystem.RequireSaveSchemaV1(SaveSystem.SaveSchemaV1);
+        Assert.Equal(1, SaveSystem.SaveSchema);
+        SaveSystem.RequireSaveSchema(SaveSystem.SaveSchema);
         Assert.Throws<InvalidOperationException>(() =>
-            SaveSystem.RequireSaveSchemaV1(long.MaxValue));
+            SaveSystem.RequireSaveSchema(long.MaxValue));
     }
 
     internal sealed class TestSaveData

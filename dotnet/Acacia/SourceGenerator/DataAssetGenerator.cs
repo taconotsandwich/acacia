@@ -254,25 +254,25 @@ namespace Acacia.SourceGenerator
             switch (typeName)
             {
                 case "Vector2":
-                    return "TomlReader.ToVector2({0})";
+                    return "DataValueReader.ToVector2({0})";
                 case "Vector3":
-                    return "TomlReader.ToVector3({0})";
+                    return "DataValueReader.ToVector3({0})";
                 case "Vector4":
-                    return "TomlReader.ToVector4({0})";
+                    return "DataValueReader.ToVector4({0})";
                 case "Quaternion":
-                    return "TomlReader.ToQuaternion({0})";
+                    return "DataValueReader.ToQuaternion({0})";
             }
 
             if (type is IArrayTypeSymbol arrayType)
             {
                 if (arrayType.ElementType.SpecialType == SpecialType.System_Int64)
-                    return "TomlReader.ToLongArray({0})";
+                    return "DataValueReader.ToLongArray({0})";
                 if (arrayType.ElementType.SpecialType == SpecialType.System_Int32)
-                    return "TomlReader.ToIntArray({0})";
+                    return "DataValueReader.ToIntArray({0})";
                 if (arrayType.ElementType.SpecialType == SpecialType.System_Single)
-                    return "TomlReader.ToFloatArray({0})";
+                    return "DataValueReader.ToFloatArray({0})";
                 if (arrayType.ElementType.SpecialType == SpecialType.System_String)
-                    return "TomlReader.ToStringArray({0})";
+                    return "DataValueReader.ToStringArray({0})";
             }
 
             // AssetRef<T>: load the authored UUID from the TOML string into a typed
@@ -302,7 +302,7 @@ namespace Acacia.SourceGenerator
         /// <see cref="GetConversionExpression"/> supports reach here (nested-table and
         /// array-of-tables fields are tagged separately by <see cref="CollectFields"/>),
         /// so this never needs a fallback for an unsupported scalar; the array branch
-        /// covers the four element types the runtime <c>TomlReader</c> loads. Returns
+        /// covers the four element types the runtime binary value reader loads. Returns
         /// <c>null</c> only for a shape that slipped past the conversion check, which the
         /// caller drops.
         /// </summary>

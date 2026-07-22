@@ -160,7 +160,7 @@ fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
     let mut node = node("root", "Root", None, 0);
     node.components.insert(
         "SpriteRenderer2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
     let snapshot = state.snapshot();
@@ -342,8 +342,10 @@ fn node_kind_icon_token_maps_known_components_to_hierarchy_glyphs() {
     // classifier's own precedence should stay deterministic).
     let with_component = |name: &str| {
         let mut n = node("n", "N", None, 0);
-        n.components
-            .insert(name.to_string(), toml::Value::Table(toml::Table::new()));
+        n.components.insert(
+            name.to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
         n
     };
     assert_eq!(node_kind_icon_token(&with_component("Camera3D")), "photo");
@@ -388,7 +390,7 @@ fn flatten_hierarchy_rows_carry_the_node_kind_icon_token() {
     let mut camera = node("cam", "Cam", None, 0);
     camera.components.insert(
         "Camera3D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let plain = node("plain", "Plain", None, 1);
 

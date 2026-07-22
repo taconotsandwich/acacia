@@ -8,6 +8,7 @@ default = []
 profiler = ["dep:acacia-profiler"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-derive = { path = "../acacia-derive" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
@@ -17,7 +18,6 @@ smallvec.workspace = true
 glam.workspace = true
 rayon.workspace = true
 tracing.workspace = true
-toml.workspace = true
 parking_lot.workspace = true
 dashmap.workspace = true
 

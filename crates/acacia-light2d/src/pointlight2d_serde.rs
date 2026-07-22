@@ -22,15 +22,33 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let c = world.get_component::<PointLight2D>(entity)?;
-        let mut t = toml::map::Map::new();
-        t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
-        t.insert("ColorR".into(), toml::Value::Float(c.color.x as f64));
-        t.insert("ColorG".into(), toml::Value::Float(c.color.y as f64));
-        t.insert("ColorB".into(), toml::Value::Float(c.color.z as f64));
-        t.insert("Intensity".into(), toml::Value::Float(c.intensity as f64));
-        t.insert("Radius".into(), toml::Value::Float(c.radius as f64));
-        t.insert("Falloff".into(), toml::Value::Float(c.falloff as f64));
-        Some(toml::Value::Table(t))
+        let mut t = acacia_binary::Table::new();
+        t.insert("Enabled".into(), acacia_binary::Value::Boolean(c.enabled));
+        t.insert(
+            "ColorR".into(),
+            acacia_binary::Value::Float(c.color.x as f64),
+        );
+        t.insert(
+            "ColorG".into(),
+            acacia_binary::Value::Float(c.color.y as f64),
+        );
+        t.insert(
+            "ColorB".into(),
+            acacia_binary::Value::Float(c.color.z as f64),
+        );
+        t.insert(
+            "Intensity".into(),
+            acacia_binary::Value::Float(c.intensity as f64),
+        );
+        t.insert(
+            "Radius".into(),
+            acacia_binary::Value::Float(c.radius as f64),
+        );
+        t.insert(
+            "Falloff".into(),
+            acacia_binary::Value::Float(c.falloff as f64),
+        );
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -38,7 +56,7 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let color = Vec3::new(
             float_field(SCHEMA_NAME, t, "ColorR", 1.0)?,
@@ -63,15 +81,15 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
-        t.insert("Enabled".into(), toml::Value::Boolean(true));
-        t.insert("ColorR".into(), toml::Value::Float(1.0));
-        t.insert("ColorG".into(), toml::Value::Float(1.0));
-        t.insert("ColorB".into(), toml::Value::Float(1.0));
-        t.insert("Intensity".into(), toml::Value::Float(1.0));
-        t.insert("Radius".into(), toml::Value::Float(5.0));
-        t.insert("Falloff".into(), toml::Value::Float(1.0));
-        toml::Value::Table(t)
+        let mut t = acacia_binary::Table::new();
+        t.insert("Enabled".into(), acacia_binary::Value::Boolean(true));
+        t.insert("ColorR".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ColorG".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ColorB".into(), acacia_binary::Value::Float(1.0));
+        t.insert("Intensity".into(), acacia_binary::Value::Float(1.0));
+        t.insert("Radius".into(), acacia_binary::Value::Float(5.0));
+        t.insert("Falloff".into(), acacia_binary::Value::Float(1.0));
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(

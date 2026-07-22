@@ -288,14 +288,14 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     )
     .with_data_type_name("AnimationClip2D")]);
 
-    let mut animator = toml::Table::new();
+    let mut animator = acacia_binary::Table::new();
     animator.insert(
         "Clip".to_string(),
-        toml::Value::String("idle-clip".to_string()),
+        acacia_binary::Value::String("idle-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
     node.components
-        .insert("Animator2D".to_string(), toml::Value::Table(animator));
+        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
@@ -322,14 +322,14 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
     let mut state = EditorState::default();
     create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let mut animator = toml::Table::new();
+    let mut animator = acacia_binary::Table::new();
     animator.insert(
         "Clip".to_string(),
-        toml::Value::String("missing-clip".to_string()),
+        acacia_binary::Value::String("missing-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
     node.components
-        .insert("Animator2D".to_string(), toml::Value::Table(animator));
+        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
@@ -349,12 +349,11 @@ fn parse_timeline_tracks_clip_count_matches_surfaced_clips() {
     // A hand-edited document may put non-table junk into a `clips` array. The
     // per-track badge must count only the clips actually surfaced, so the
     // gutter count never disagrees with the clip list or inspector total.
-    let table = "duration = 1.0\n\
+    let table = toml::from_str::<acacia_binary::Table>("duration = 1.0\n\
          [[tracks]]\n\
          id = \"t0\"\n\
-         clips = [ { id = \"c0\", start = 0.0, duration = 0.5 }, 7, \"junk\" ]\n"
-        .parse::<toml::Table>()
-        .unwrap();
+         clips = [ { id = \"c0\", start = 0.0, duration = 0.5 }, 7, \"junk\" ]\n")
+    .unwrap();
 
     let (tracks, clips) = parse_timeline_tracks(&table);
 
@@ -424,7 +423,7 @@ fn project_with_empty_timeline() -> (tempfile::TempDir, EditorState, String, Pat
 #[cfg(feature = "editor-package-acacia-timeline")]
 fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
     let text = std::fs::read_to_string(source_file).unwrap();
-    let table = text.parse::<toml::Table>().unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     parse_timeline_tracks(&table)
 }
 
@@ -450,7 +449,7 @@ duration = 4.0
 interpolation = "Linear"
 keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0, 2.0, 0.0] }]
 "#;
-    let table = document.parse::<toml::Table>().unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
 
     // Midpoint of the clip: half-way up the linear +Y ramp.
     let middle = sample_timeline_table(&table, 2.0);
@@ -515,7 +514,7 @@ start = 0.0
 duration = 2.0
 keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0, 2.0, 2.0] }]
 "#;
-    let table = document.parse::<toml::Table>().unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
     assert!(
         sample_timeline_table(&table, 1.0).is_empty(),
         "a muted track and a binding-less track produce no preview edits"
@@ -543,7 +542,7 @@ duration = 2.0
 interpolation = "Linear"
 keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.0, value = [0.0, 0.0, 0.0, 1.0] }]
 "#;
-    let table = document.parse::<toml::Table>().unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
     match sample_timeline_table(&table, 1.0).as_slice() {
         [edit] => match &edit.value {
             // Identity-to-identity slerp stays a unit quaternion at w = 1.

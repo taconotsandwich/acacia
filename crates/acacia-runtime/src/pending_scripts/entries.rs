@@ -5,7 +5,7 @@ use super::ManagedScriptAttachReport;
 pub(super) struct PendingManagedScriptEntry {
     pub(super) entity_bits: u64,
     pub(super) script_name: String,
-    pub(super) field_toml: Vec<u8>,
+    pub(super) field_payload: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -18,27 +18,18 @@ pub(super) fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
 ) -> (
     Vec<PendingManagedScriptEntry>,
-    Vec<PendingScriptRecordKey>,
     Vec<PendingScriptOrderingFailure>,
 ) {
     let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let mut entries = Vec::new();
-    let mut skipped = Vec::new();
     for (entity, ptr) in world.iter_component_by_id(type_id) {
         let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-        for (script_name, field_toml) in &pending.scripts {
-            let Some(field_toml) = normalized_pending_script_toml(script_name, field_toml) else {
-                skipped.push(PendingScriptRecordKey {
-                    entity_bits,
-                    script_name: script_name.clone(),
-                });
-                continue;
-            };
+        for (script_name, field_payload) in &pending.scripts {
             entries.push(PendingManagedScriptEntry {
                 entity_bits,
                 script_name: script_name.clone(),
-                field_toml,
+                field_payload: field_payload.clone(),
             });
         }
     }
@@ -80,12 +71,7 @@ pub(super) fn collect_pending_managed_script_entries(
             failure.blocked_names.join(", ")
         );
     }
-    skipped.sort_unstable_by(|left, right| {
-        left.entity_bits
-            .cmp(&right.entity_bits)
-            .then_with(|| left.script_name.cmp(&right.script_name))
-    });
-    (ordering.entries, skipped, ordering.failures)
+    (ordering.entries, ordering.failures)
 }
 
 pub(super) fn consume_pending_script_records(
@@ -156,7 +142,7 @@ pub(super) fn encode_pending_managed_script_entries(
             );
             continue;
         }
-        if entry.field_toml.len() > u32::MAX as usize {
+        if entry.field_payload.len() > u32::MAX as usize {
             tracing::warn!(
                 "skipping managed script {} because field data is too large",
                 entry.script_name
@@ -167,25 +153,8 @@ pub(super) fn encode_pending_managed_script_entries(
         buffer.extend_from_slice(&entry.entity_bits.to_le_bytes());
         buffer.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
         buffer.extend_from_slice(name_bytes);
-        buffer.extend_from_slice(&(entry.field_toml.len() as u32).to_le_bytes());
-        buffer.extend_from_slice(&entry.field_toml);
+        buffer.extend_from_slice(&(entry.field_payload.len() as u32).to_le_bytes());
+        buffer.extend_from_slice(&entry.field_payload);
     }
     buffer
-}
-
-fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Option<Vec<u8>> {
-    let Ok(toml_text) = std::str::from_utf8(field_toml) else {
-        return Some(field_toml.to_vec());
-    };
-    let Ok(mut fields) = toml_text.parse::<toml::Table>() else {
-        return Some(field_toml.to_vec());
-    };
-    fields.remove(acacia_node::SCRIPT_METADATA_TABLE);
-    match toml::to_string(&fields) {
-        Ok(text) => Some(text.into_bytes()),
-        Err(err) => {
-            tracing::warn!("failed to normalize script fields for {script_name}: {err}");
-            Some(field_toml.to_vec())
-        }
-    }
 }

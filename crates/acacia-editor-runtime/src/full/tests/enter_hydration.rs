@@ -142,7 +142,7 @@ path = "Mouse/LeftButton"
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    load_all_settings(&mut app.world, project.path());
+    acacia_app::load_all_authored_settings(&mut app.world, project.path());
 
     let input = app.world.resource::<InputResource>();
     assert_eq!(

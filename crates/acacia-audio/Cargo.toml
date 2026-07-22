@@ -11,6 +11,7 @@ server = []
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-loader = { path = "../acacia-loader" }
@@ -23,7 +24,6 @@ lewton.workspace            = true
 hound.workspace             = true
 rtrb.workspace              = true
 crossbeam-channel.workspace = true
-toml.workspace              = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true

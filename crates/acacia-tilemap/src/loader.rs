@@ -49,21 +49,11 @@ impl AssetLoader for TilesetLoader {
     }
 }
 
-/// Decode a `.tileset` cache payload that may be either a binary `AVAL` value
-/// (emitted by the importer) or TOML text (legacy dev caches and loader tests).
-/// The leading four bytes disambiguate the two encodings.
+/// Decode an importer-emitted binary `AVAL` tileset cache payload.
 fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset, AssetError> {
-    if bytes.starts_with(b"AVAL") {
-        let value = acacia_loader::binary_value::decode(bytes)
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        value
-            .try_into()
-            .map_err(|e: toml::de::Error| AssetError::Deserialize(e.to_string()))
-    } else {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))
-    }
+    let value = acacia_binary::binary_value::decode(bytes)
+        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 
 fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
@@ -85,7 +75,8 @@ mod tests {
     use crate::tileset::StoredTileDef;
 
     fn serialise(stored: &StoredTileset) -> Vec<u8> {
-        toml::to_string(stored).expect("serialize").into_bytes()
+        let value = acacia_binary::to_value(stored).expect("serialize");
+        acacia_binary::binary_value::encode(&value)
     }
 
     #[test]
@@ -159,7 +150,7 @@ mod tests {
                 collision: None,
                 properties: {
                     let mut m = HashMap::new();
-                    m.insert("walkable".into(), toml::Value::Boolean(true));
+                    m.insert("walkable".into(), acacia_binary::Value::Boolean(true));
                     m
                 },
             }],
@@ -170,7 +161,7 @@ mod tests {
         let ts = TilesetLoader.load(&bytes, &mut ctx).expect("load tileset");
         assert_eq!(
             ts.tiles[0].properties.get("walkable"),
-            Some(&toml::Value::Boolean(true))
+            Some(&acacia_binary::Value::Boolean(true))
         );
     }
 

@@ -74,7 +74,7 @@ pub struct NodeAsset(pub NodeFile);
 impl acacia_core::Resource for NodeAsset {}
 impl acacia_core::Asset for NodeAsset {}
 
-/// Loader for node files (TOML format).
+/// Loader for importer-emitted packed node assets.
 pub struct NodeAssetLoader;
 
 impl acacia_loader::AssetLoader for NodeAssetLoader {
@@ -85,10 +85,8 @@ impl acacia_loader::AssetLoader for NodeAssetLoader {
         bytes: &[u8],
         _ctx: &mut acacia_loader::LoadContext,
     ) -> Result<NodeAsset, acacia_loader::AssetError> {
-        let content = String::from_utf8(bytes.to_vec())
-            .map_err(|e| acacia_loader::AssetError::Deserialize(e.to_string()))?;
-        let tree = crate::load::parse_node_file(&content)
-            .map_err(|e| acacia_loader::AssetError::Deserialize(e.to_string()))?;
+        let tree = crate::binary::read_binary(bytes)
+            .map_err(|error| acacia_loader::AssetError::Deserialize(error.to_string()))?;
         Ok(NodeAsset(tree))
     }
 

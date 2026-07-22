@@ -27,13 +27,20 @@ fn animation_descriptors_write_runtime_components() {
     (skin_descriptor.deserialize_fn)(&mut world, entity, &asset_table("Skin", skin)).unwrap();
 
     let animator_descriptor = registry.get_by_name("Animator3D").unwrap();
-    let mut animator_table = toml::map::Map::new();
-    animator_table.insert("Graph".to_string(), toml::Value::String(graph.to_string()));
-    animator_table.insert("Speed".to_string(), toml::Value::Float(0.5));
-    animator_table.insert("Enabled".to_string(), toml::Value::Boolean(false));
-    animator_table.insert("LodLevel".to_string(), toml::Value::Integer(2));
-    (animator_descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(animator_table))
-        .unwrap();
+    let mut animator_table = acacia_binary::Table::new();
+    animator_table.insert(
+        "Graph".to_string(),
+        acacia_binary::Value::String(graph.to_string()),
+    );
+    animator_table.insert("Speed".to_string(), acacia_binary::Value::Float(0.5));
+    animator_table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(false));
+    animator_table.insert("LodLevel".to_string(), acacia_binary::Value::Integer(2));
+    (animator_descriptor.deserialize_fn)(
+        &mut world,
+        entity,
+        &acacia_binary::Value::Table(animator_table),
+    )
+    .unwrap();
 
     let pose_descriptor = registry.get_by_name("PoseOutput").unwrap();
     (pose_descriptor.deserialize_fn)(&mut world, entity, &bone_count_table(3)).unwrap();
@@ -42,11 +49,15 @@ fn animation_descriptors_write_runtime_components() {
     (skinning_descriptor.deserialize_fn)(&mut world, entity, &bone_count_table(3)).unwrap();
 
     let target_descriptor = registry.get_by_name("TransformAnimationTarget3D").unwrap();
-    let mut target_table = toml::map::Map::new();
-    target_table.insert("BoneIndex".to_string(), toml::Value::Integer(2));
-    target_table.insert("ImportScale".to_string(), toml::Value::Float(3.0));
-    (target_descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(target_table))
-        .unwrap();
+    let mut target_table = acacia_binary::Table::new();
+    target_table.insert("BoneIndex".to_string(), acacia_binary::Value::Integer(2));
+    target_table.insert("ImportScale".to_string(), acacia_binary::Value::Float(3.0));
+    (target_descriptor.deserialize_fn)(
+        &mut world,
+        entity,
+        &acacia_binary::Value::Table(target_table),
+    )
+    .unwrap();
 
     assert_eq!(
         world

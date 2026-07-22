@@ -232,10 +232,10 @@ fn spawn_node_clone_safety_fixture(world: &mut World, suffix: &str) -> NodeClone
         },
     );
     let mut dynamic = acacia_ecs::DynamicComponents::default();
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "label".to_owned(),
-        toml::Value::String(format!("dynamic-label-{suffix}")),
+        acacia_binary::Value::String(format!("dynamic-label-{suffix}")),
     );
     dynamic.set("Runtime.Dynamic".to_owned(), table);
     world.add_component(root, dynamic);
@@ -400,7 +400,7 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
         .unwrap()
         .get_mut("Runtime.Dynamic")
         .unwrap()
-        .insert("clone_only".to_owned(), toml::Value::Boolean(true));
+        .insert("clone_only".to_owned(), acacia_binary::Value::Boolean(true));
     assert_eq!(
         world
             .get_component::<GameTag>(fixture.root)

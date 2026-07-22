@@ -4,14 +4,8 @@ pub enum GpuError {
     #[error("no linked graphics backend exposed a suitable adapter: {0}")]
     NoAdapter(crate::selection::SelectionFailure),
 
-    #[error("graphics backend '{0}' is not linked into this build")]
-    BackendNotLinked(String),
-
-    #[error("no graphics backend is linked into this build")]
-    NoBackendLinked,
-
-    #[error("graphics backend registration is invalid: {0}")]
-    InvalidBackendRegistration(String),
+    #[error("graphics backend is invalid: {0}")]
+    InvalidBackend(String),
 
     #[error("graphics operation failed: {0}")]
     Rhi(#[from] acacia_rhi::RhiError),

@@ -24,10 +24,12 @@ use crate::sprite_slicing::SpriteEmission;
 /// Encode a `Stored*` cache record as a binary `AVAL` value payload — the
 /// on-disk form the render2d loaders sniff and decode. Shared by every sprite
 /// and atlas emit site so cache files are byte-identical across importers.
-pub(crate) fn encode_stored<T: serde::Serialize>(stored: &T) -> Result<Vec<u8>, toml::ser::Error> {
-    Ok(acacia_loader::binary_value::encode(&toml::Value::try_from(
-        stored,
-    )?))
+pub(crate) fn encode_stored<T: serde::Serialize>(
+    stored: &T,
+) -> Result<Vec<u8>, acacia_binary::ValueError> {
+    Ok(acacia_binary::binary_value::encode(
+        &acacia_binary::to_value(stored)?,
+    ))
 }
 
 /// Map sidecar filter -> runtime/stored enum.

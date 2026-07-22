@@ -47,7 +47,7 @@ impl EditorState {
             if effective.refs == meta.source_baseline_refs {
                 remove_override_refs(&mut overrides, &meta.source_node_key);
             } else {
-                let refs = toml::Value::try_from(effective.refs).map_err(|error| {
+                let refs = acacia_binary::to_value(effective.refs).map_err(|error| {
                     EditorStateError::InvalidReferenceGraph {
                         node_id: meta.instance_root_id.clone(),
                         message: format!("serialized-reference override: {error}"),
@@ -181,7 +181,7 @@ impl EditorState {
         &mut self,
         node_id: &str,
         component: &str,
-        replacement: toml::Table,
+        replacement: acacia_binary::Table,
     ) -> Result<bool, EditorStateError> {
         self.try_change_instance_owner_with_reference_graph(
             node_id,
@@ -210,7 +210,7 @@ impl EditorState {
         &mut self,
         node_id: &str,
         owner: ReferenceFieldOwner<'_>,
-        replacement: Option<toml::Table>,
+        replacement: Option<acacia_binary::Table>,
         structural_field: &str,
         verb: &str,
     ) -> Result<bool, EditorStateError> {
@@ -239,7 +239,10 @@ impl EditorState {
         }
         match &replacement {
             Some(table) => {
-                owners.insert(owner.name().to_string(), toml::Value::Table(table.clone()));
+                owners.insert(
+                    owner.name().to_string(),
+                    acacia_binary::Value::Table(table.clone()),
+                );
             }
             None => {
                 owners.remove(owner.name());
@@ -278,7 +281,7 @@ impl EditorState {
                     ReferenceFieldOwner::Script(_) => &meta.source_baseline_scripts,
                 }
                 .get(owner.name())
-                .and_then(toml::Value::as_table);
+                .and_then(acacia_binary::Value::as_table);
                 if baseline == Some(&table) {
                     remove_override_owner(
                         &mut overrides,
@@ -300,7 +303,7 @@ impl EditorState {
         if effective.refs == meta.source_baseline_refs {
             remove_override_refs(&mut overrides, &meta.source_node_key);
         } else {
-            let refs = toml::Value::try_from(effective.refs).map_err(|error| {
+            let refs = acacia_binary::to_value(effective.refs).map_err(|error| {
                 owner.invalid("", "", format!("serialized-reference override: {error}"))
             })?;
             set_override_refs(&mut overrides, &meta.source_node_key, refs);
@@ -381,12 +384,12 @@ impl EditorState {
         {
             let table = owner_table_mut(&mut next, owner)?;
             if segments.len() == 1 && !table.contains_key(root) {
-                table.insert(root.to_string(), toml::Value::Array(Vec::new()));
+                table.insert(root.to_string(), acacia_binary::Value::Array(Vec::new()));
             }
             let array = array_at_path(table, &segments)
                 .map_err(|message| owner.invalid(path, "", message))?;
             match op {
-                ComponentArrayOp::Insert => array.push(default_toml_for_type(element_type)),
+                ComponentArrayOp::Insert => array.push(default_value_for_type(element_type)),
                 ComponentArrayOp::Remove(index) => {
                     if index >= array.len() {
                         return Err(owner.invalid(path, "", "collection index is out of bounds"));
@@ -403,14 +406,14 @@ impl EditorState {
             }
             let authored = table_value(table, &dynamic_layout.name)
                 .ok_or_else(|| owner.invalid(path, "", "collection root is absent"))?;
-            let bytes = dynamic_toml_to_binary(authored, &dynamic_layout).ok_or_else(|| {
+            let bytes = dynamic_value_to_binary(authored, &dynamic_layout).ok_or_else(|| {
                 owner.invalid(
                     path,
                     "",
                     "collection edit violates its authoritative dynamic layout",
                 )
             })?;
-            let canonical = dynamic_binary_to_toml(&bytes, &dynamic_layout).ok_or_else(|| {
+            let canonical = dynamic_binary_to_value(&bytes, &dynamic_layout).ok_or_else(|| {
                 owner.invalid(
                     path,
                     "",

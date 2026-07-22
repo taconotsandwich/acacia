@@ -8,7 +8,7 @@ use acacia_import::sprite_settings::SpriteImportSettings;
 use crate::import_fields::{
     import_kind_for_extension, ImportFieldDescriptor, ImportKind, ImportSection,
 };
-use crate::state::{editor_kind_for_field, format_component_toml, InspectorField};
+use crate::state::{editor_kind_for_field, format_component_value, InspectorField};
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 
@@ -53,7 +53,7 @@ pub(super) fn import_inspector_fields(
 }
 
 /// Resolve the effective import settings for a source and serialize them back
-/// into one `toml::Table` per [`ImportSection`], so each descriptor's effective
+/// into one `acacia_binary::Table` per [`ImportSection`], so each descriptor's effective
 /// value can be read by key. Returns `None` if the source file cannot be located
 /// or its sidecar cannot be parsed.
 fn effective_import_tables(
@@ -72,30 +72,30 @@ fn effective_import_tables(
                 .ok()?
                 .unwrap_or_default();
             let resolved = settings.resolve_for_profile(&PlatformProfile::default().name);
-            let texture = toml::Value::try_from(&resolved.texture)
+            let texture = acacia_binary::to_value(&resolved.texture)
                 .ok()
                 .and_then(|value| value.as_table().cloned())
                 .unwrap_or_default();
-            let sprite = toml::Value::try_from(&resolved.sprite)
+            let sprite = acacia_binary::to_value(&resolved.sprite)
                 .ok()
                 .and_then(|value| value.as_table().cloned())
                 .unwrap_or_default();
             Some(EffectiveImportTables {
                 texture,
                 sprite,
-                audio_root: toml::Table::new(),
+                audio_root: acacia_binary::Table::new(),
             })
         }
         #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => {
             let settings = load_audio_import_settings(&source_file)?;
-            let audio_root = toml::Value::try_from(&settings)
+            let audio_root = acacia_binary::to_value(&settings)
                 .ok()
                 .and_then(|value| value.as_table().cloned())
                 .unwrap_or_default();
             Some(EffectiveImportTables {
-                texture: toml::Table::new(),
-                sprite: toml::Table::new(),
+                texture: acacia_binary::Table::new(),
+                sprite: acacia_binary::Table::new(),
                 audio_root,
             })
         }
@@ -107,13 +107,13 @@ fn effective_import_tables(
 /// Effective import settings serialized into one table per section, so each
 /// descriptor's value can be looked up by key.
 struct EffectiveImportTables {
-    texture: toml::Table,
-    sprite: toml::Table,
-    audio_root: toml::Table,
+    texture: acacia_binary::Table,
+    sprite: acacia_binary::Table,
+    audio_root: acacia_binary::Table,
 }
 
 impl EffectiveImportTables {
-    fn table(&self, section: ImportSection) -> &toml::Table {
+    fn table(&self, section: ImportSection) -> &acacia_binary::Table {
         match section {
             ImportSection::Texture => &self.texture,
             ImportSection::Sprite => &self.sprite,
@@ -146,7 +146,7 @@ fn import_inspector_field(
     let value = tables
         .table(descriptor.section)
         .get(descriptor.key)
-        .map(|stored| format_component_toml(&descriptor.ty, stored))
+        .map(|stored| format_component_value(&descriptor.ty, stored))
         .unwrap_or_default();
     InspectorField {
         group: "Import".to_string(),

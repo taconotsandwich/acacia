@@ -46,16 +46,16 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let p = world.get_component::<ParallaxLayer>(entity)?;
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "ScrollX".into(),
-            toml::Value::Float(p.scroll_factor.x as f64),
+            acacia_binary::Value::Float(p.scroll_factor.x as f64),
         );
         t.insert(
             "ScrollY".into(),
-            toml::Value::Float(p.scroll_factor.y as f64),
+            acacia_binary::Value::Float(p.scroll_factor.y as f64),
         );
-        Some(toml::Value::Table(t))
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -63,7 +63,7 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: schema_name.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let scroll_x = float_field(schema_name, t, "ScrollX", 1.0)?;
         let scroll_y = float_field(schema_name, t, "ScrollY", 1.0)?;
@@ -77,10 +77,10 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
-        t.insert("ScrollX".into(), toml::Value::Float(1.0));
-        t.insert("ScrollY".into(), toml::Value::Float(1.0));
-        toml::Value::Table(t)
+        let mut t = acacia_binary::Table::new();
+        t.insert("ScrollX".into(), acacia_binary::Value::Float(1.0));
+        t.insert("ScrollY".into(), acacia_binary::Value::Float(1.0));
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(
@@ -136,14 +136,15 @@ fn register_marker(
             "IsometricSort" => world.get_component::<IsometricSort>(entity).map(|_| ()),
             _ => None,
         }?;
-        Some(toml::Value::Table(toml::map::Map::new()))
+        Some(acacia_binary::Value::Table(acacia_binary::Table::new()))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn =
         Arc::new(move |world, entity, _value| add_component(world, entity));
 
-    let default_fn: Option<acacia_node::DefaultFn> =
-        Some(Arc::new(|| toml::Value::Table(toml::map::Map::new())));
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
+        acacia_binary::Value::Table(acacia_binary::Table::new())
+    }));
 
     let cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(descriptor_key).unwrap(),

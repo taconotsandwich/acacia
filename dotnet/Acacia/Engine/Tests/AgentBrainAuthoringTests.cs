@@ -202,7 +202,9 @@ public class BehaviorGraphAssetTests
         var id = AssetId.New();
         var original = EnemyBrain.BuildGraph();
 
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, original.ToAcaciaDataToml()));
+        Assert.Equal(
+            0,
+            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
 
         var restored = Assert.IsType<BehaviorGraphAsset>(DataBridge.GetCached(id));
         AssertGraphEqual(original, restored);
@@ -229,10 +231,16 @@ public class BehaviorGraphAssetTests
         var original = EnemyBrain.BuildGraph();
         var replacement = PatrolBrain.BuildGraph();
 
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, original.ToAcaciaDataToml()));
+        Assert.Equal(
+            0,
+            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
         var cached = Assert.IsType<BehaviorGraphAsset>(DataBridge.GetCached(id));
 
-        Assert.Equal(0, DataBridge.ReloadCachedDataAsset(id, replacement.ToAcaciaDataToml()));
+        Assert.Equal(
+            0,
+            DataBridge.ReloadCachedDataAsset(
+                id,
+                TestDataPayload.Encode(replacement.ToAcaciaDataToml())));
 
         Assert.Same(cached, DataBridge.GetCached(id));
         AssertGraphEqual(replacement, cached);

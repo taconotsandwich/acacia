@@ -1,6 +1,6 @@
 //! `NodeComponentDescriptor` registration for [`Tilemap`].
 //!
-//! TOML representation (mirrors the spec's node-file example):
+//! value representation (mirrors the spec's node-file example):
 //!
 //! ```toml
 //! [node.components.Tilemap]
@@ -42,30 +42,36 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let m = world.get_component::<Tilemap>(entity)?;
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(m.tileset().id().to_string()),
+            acacia_binary::Value::String(m.tileset().id().to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(m.tile_data().id().to_string()),
+            acacia_binary::Value::String(m.tile_data().id().to_string()),
         );
-        t.insert("SizeX".into(), toml::Value::Integer(m.size().x as i64));
-        t.insert("SizeY".into(), toml::Value::Integer(m.size().y as i64));
+        t.insert(
+            "SizeX".into(),
+            acacia_binary::Value::Integer(m.size().x as i64),
+        );
+        t.insert(
+            "SizeY".into(),
+            acacia_binary::Value::Integer(m.size().y as i64),
+        );
         t.insert(
             "SortLayer".into(),
-            toml::Value::Integer(m.sort_layer as i64),
+            acacia_binary::Value::Integer(m.sort_layer as i64),
         );
         t.insert(
             "SortOrder".into(),
-            toml::Value::Integer(m.sort_order as i64),
+            acacia_binary::Value::Integer(m.sort_order as i64),
         );
         t.insert(
             "Projection".into(),
-            toml::Value::String(projection_to_str(m.projection()).into()),
+            acacia_binary::Value::String(projection_to_str(m.projection()).into()),
         );
-        Some(toml::Value::Table(t))
+        Some(acacia_binary::Value::Table(t))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -73,7 +79,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let tileset_id = parse_asset_id_field(SCHEMA_NAME, t, "Tileset", AssetId::NIL)?;
@@ -131,24 +137,24 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(AssetId::NIL.to_string()),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(AssetId::NIL.to_string()),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        t.insert("SizeX".into(), toml::Value::Integer(0));
-        t.insert("SizeY".into(), toml::Value::Integer(0));
-        t.insert("SortLayer".into(), toml::Value::Integer(0));
-        t.insert("SortOrder".into(), toml::Value::Integer(0));
+        t.insert("SizeX".into(), acacia_binary::Value::Integer(0));
+        t.insert("SizeY".into(), acacia_binary::Value::Integer(0));
+        t.insert("SortLayer".into(), acacia_binary::Value::Integer(0));
+        t.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
         t.insert(
             "Projection".into(),
-            toml::Value::String(projection_to_str(Projection::Orthogonal).into()),
+            acacia_binary::Value::String(projection_to_str(Projection::Orthogonal).into()),
         );
-        toml::Value::Table(t)
+        acacia_binary::Value::Table(t)
     }));
 
     let mut cd = desc::ComponentDescriptor::new(
@@ -217,9 +223,7 @@ fn projection_to_str(p: Projection) -> &'static str {
 }
 
 /// Read the required v1 `Projection` field.
-fn parse_projection_field(
-    t: &toml::map::Map<String, toml::Value>,
-) -> Result<Projection, NodeError> {
+fn parse_projection_field(t: &acacia_binary::Table) -> Result<Projection, NodeError> {
     let v = t
         .get("Projection")
         .ok_or_else(|| NodeError::ComponentDeserialize {
@@ -338,18 +342,18 @@ mod tests {
         register_tilemap_descriptor(&mut registry);
 
         // The sole schema requires an explicit projection.
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
-        t.insert("SizeX".into(), toml::Value::Integer(2));
-        t.insert("SizeY".into(), toml::Value::Integer(2));
-        let v = toml::Value::Table(t);
+        t.insert("SizeX".into(), acacia_binary::Value::Integer(2));
+        t.insert("SizeY".into(), acacia_binary::Value::Integer(2));
+        let v = acacia_binary::Value::Table(t);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let e = world.spawn();
@@ -364,19 +368,22 @@ mod tests {
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
-        t.insert("SizeX".into(), toml::Value::Integer(2));
-        t.insert("SizeY".into(), toml::Value::Integer(2));
-        t.insert("Projection".into(), toml::Value::String("Hexagonal".into()));
-        let v = toml::Value::Table(t);
+        t.insert("SizeX".into(), acacia_binary::Value::Integer(2));
+        t.insert("SizeY".into(), acacia_binary::Value::Integer(2));
+        t.insert(
+            "Projection".into(),
+            acacia_binary::Value::String("Hexagonal".into()),
+        );
+        let v = acacia_binary::Value::Table(t);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let e = world.spawn();
@@ -391,21 +398,21 @@ mod tests {
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
-        let mut t = toml::map::Map::new();
+        let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(AssetId::new().to_string()),
+            acacia_binary::Value::String(AssetId::new().to_string()),
         );
         t.insert(
             "Projection".into(),
-            toml::Value::String("Orthogonal".into()),
+            acacia_binary::Value::String("Orthogonal".into()),
         );
         // SizeX/SizeY/SortLayer/SortOrder omitted — should default to 0.
-        let v = toml::Value::Table(t);
+        let v = acacia_binary::Value::Table(t);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let e = world.spawn();
@@ -427,7 +434,7 @@ mod tests {
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let e = world.spawn();
-        let err = (d.deserialize_fn)(&mut world, e, &toml::Value::Integer(7)).unwrap_err();
+        let err = (d.deserialize_fn)(&mut world, e, &acacia_binary::Value::Integer(7)).unwrap_err();
         assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
     }
 
@@ -435,7 +442,7 @@ mod tests {
     fn deserialize_from_canonical_toml_text() {
         // Parses the exact TOML schema documented in this module's header
         // comment from a literal string, then runs the descriptor's
-        // `deserialize_fn` against the resulting `toml::Value`. Catches
+        // `deserialize_fn` against the resulting `acacia_binary::Value`. Catches
         // regressions where the documented on-disk format and the
         // descriptor's field names drift apart.
         let mut world = World::new();
@@ -456,7 +463,7 @@ SortOrder = -2
 Projection = "Isometric"
 "#
         );
-        let value: toml::Value = toml::from_str(&toml_text).expect("parse canonical TOML");
+        let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse canonical TOML");
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let entity = world.spawn();

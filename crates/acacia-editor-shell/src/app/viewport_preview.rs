@@ -371,41 +371,47 @@ fn thumbnail_node_id(suffix: &str) -> AssetId {
 /// The framed `Camera3D` node for a model thumbnail, parented to `parent`.
 pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> NodeData {
     let framing = frame_thumbnail_camera(min, max);
-    let mut camera = toml::Table::new();
+    let mut camera = acacia_binary::Table::new();
     camera.insert(
         "ProjectionType".to_string(),
-        toml::Value::String("Perspective".to_string()),
+        acacia_binary::Value::String("Perspective".to_string()),
     );
     camera.insert(
         "Fov".to_string(),
-        toml::Value::Float(THUMBNAIL_CAMERA_FOV_DEG as f64),
+        acacia_binary::Value::Float(THUMBNAIL_CAMERA_FOV_DEG as f64),
     );
-    camera.insert("Near".to_string(), toml::Value::Float(framing.near as f64));
-    camera.insert("Far".to_string(), toml::Value::Float(framing.far as f64));
-    camera.insert("Priority".to_string(), toml::Value::Integer(100));
-    camera.insert("Enabled".to_string(), toml::Value::Boolean(true));
+    camera.insert(
+        "Near".to_string(),
+        acacia_binary::Value::Float(framing.near as f64),
+    );
+    camera.insert(
+        "Far".to_string(),
+        acacia_binary::Value::Float(framing.far as f64),
+    );
+    camera.insert("Priority".to_string(), acacia_binary::Value::Integer(100));
+    camera.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
     camera.insert(
         "ClearMode".to_string(),
-        toml::Value::String("SolidColor".to_string()),
+        acacia_binary::Value::String("SolidColor".to_string()),
     );
     camera.insert(
         "ClearColorR".to_string(),
-        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[0] as f64),
+        acacia_binary::Value::Float(THUMBNAIL_CLEAR_COLOR[0] as f64),
     );
     camera.insert(
         "ClearColorG".to_string(),
-        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[1] as f64),
+        acacia_binary::Value::Float(THUMBNAIL_CLEAR_COLOR[1] as f64),
     );
     camera.insert(
         "ClearColorB".to_string(),
-        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[2] as f64),
+        acacia_binary::Value::Float(THUMBNAIL_CLEAR_COLOR[2] as f64),
     );
     camera.insert(
         "ClearColorA".to_string(),
-        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[3] as f64),
+        acacia_binary::Value::Float(THUMBNAIL_CLEAR_COLOR[3] as f64),
     );
-    let mut components = toml::Table::new();
-    components.insert("Camera3D".to_string(), toml::Value::Table(camera));
+    let mut components = acacia_binary::Table::new();
+    components.insert("Camera3D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
         id: thumbnail_node_id("camera").uuid(),
         name: "ModelThumbnailCamera".to_string(),
@@ -415,7 +421,7 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
         transform_3d: Some(framing.transform),
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -427,19 +433,22 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
 /// front-lit key keeps the thumbnail from going black). Extra pitch tilts the
 /// key above the view axis for a little form. Ignored by unlit materials.
 pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
-    let mut light = toml::Table::new();
+    let mut light = acacia_binary::Table::new();
     light.insert(
         "color".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(1.0),
-            toml::Value::Float(1.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(1.0),
         ]),
     );
-    light.insert("intensity".to_string(), toml::Value::Float(1.4));
-    light.insert("enabled".to_string(), toml::Value::Boolean(true));
-    let mut components = toml::Table::new();
-    components.insert("DirectionalLight3D".to_string(), toml::Value::Table(light));
+    light.insert("intensity".to_string(), acacia_binary::Value::Float(1.4));
+    light.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
+    let mut components = acacia_binary::Table::new();
+    components.insert(
+        "DirectionalLight3D".to_string(),
+        acacia_binary::Value::Table(light),
+    );
     let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW)
         * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
     NodeData {
@@ -455,7 +464,7 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
         }),
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -481,8 +490,8 @@ pub(super) fn thumbnail_preview_world(
             dimension: Some("3d".to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -495,8 +504,8 @@ pub(super) fn thumbnail_preview_world(
             dimension: Some("3d".to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: Some(instance_path.to_string()),
             overrides: None,
@@ -510,7 +519,7 @@ pub(super) fn thumbnail_preview_world(
         header: NodeHeader {
             id: thumbnail_node_id("header").uuid(),
             name: "Model Thumbnail".to_string(),
-            format_version: acacia_node::NODE_FILE_FORMAT_V1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes,
@@ -524,7 +533,7 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             header: NodeHeader {
                 id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview").uuid(),
                 name: "Empty Viewport Preview".to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -535,8 +544,8 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
                 dimension: Some("general".to_string()),
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: Default::default(),
                 instance: None,
                 overrides: None,

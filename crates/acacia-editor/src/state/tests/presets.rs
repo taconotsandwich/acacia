@@ -54,10 +54,13 @@ fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
     let renderer = node
         .components
         .get("MeshRenderer3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("renderer component table");
     // The default_fn-harvested `Enabled = true` flows into the preset node.
-    assert_eq!(renderer.get("Enabled"), Some(&toml::Value::Boolean(true)));
+    assert_eq!(
+        renderer.get("Enabled"),
+        Some(&acacia_binary::Value::Boolean(true))
+    );
     // The new node is selected, exactly like bare creation.
     assert_eq!(state.snapshot().selected_node_id, node_id);
 }
@@ -146,11 +149,11 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
     let filter = node
         .components
         .get("MeshFilter3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
-        Some(&toml::Value::String("asset-cube-id".to_string()))
+        Some(&acacia_binary::Value::String("asset-cube-id".to_string()))
     );
     assert!(node.components.contains_key("MeshRenderer3D"));
     assert_eq!(state.snapshot().selected_node_id, node_id);
@@ -181,11 +184,13 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
     let filter = node
         .components
         .get("MeshFilter3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
-        Some(&toml::Value::String("imported-hero-mesh".to_string()))
+        Some(&acacia_binary::Value::String(
+            "imported-hero-mesh".to_string()
+        ))
     );
     assert!(node.components.contains_key("MeshRenderer3D"));
     assert_eq!(state.snapshot().selected_node_id, node_id);
@@ -215,11 +220,13 @@ fn create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
     let filter = node
         .components
         .get("MeshFilter3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
-        Some(&toml::Value::String("imported-hero-mesh".to_string()))
+        Some(&acacia_binary::Value::String(
+            "imported-hero-mesh".to_string()
+        ))
     );
 
     state.undo();
@@ -247,8 +254,8 @@ pub(super) fn assert_world_loads_into_node_world(state: &EditorState) {
 
     let mut node_file = state.to_node_file().expect("world serializes");
     for node in &mut node_file.nodes {
-        node.components = toml::Table::new();
-        node.scripts = toml::Table::new();
+        node.components = acacia_binary::Table::new();
+        node.scripts = acacia_binary::Table::new();
     }
 
     let mut app = App::new();

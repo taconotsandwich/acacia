@@ -36,17 +36,20 @@ fn node_dim(id: u128, name: &str, parent: Option<u128>, dim: &str) -> NodeData {
     n
 }
 
-fn structural_added(added: &[NodeData]) -> toml::Table {
-    let values: Vec<toml::Value> = added
+fn structural_added(added: &[NodeData]) -> acacia_binary::Table {
+    let values: Vec<acacia_binary::Value> = added
         .iter()
-        .map(|n| toml::Value::try_from(n).unwrap())
+        .map(|n| acacia_binary::to_value(n).unwrap())
         .collect();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        toml::Value::Table(table(&[("added_nodes", toml::Value::Array(values))])),
+        acacia_binary::Value::Table(table(&[(
+            "added_nodes",
+            acacia_binary::Value::Array(values),
+        )])),
     );
-    override_delta_v1(overrides)
+    override_delta(overrides)
 }
 
 /// A `dimension` key in the root override delta is rejected: a node's kind is
@@ -58,9 +61,9 @@ fn override_dimension_key_rejected_root() {
         nodes: vec![node_dim(0x10, "Root", None, "3d")],
     };
     let mut inst = instance_of("p", 0xF0);
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert("dimension".into(), "general".into());
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
     assert!(
         matches!(err, NodeError::DimensionNotOverridable { node } if node == inst.id),
@@ -81,15 +84,15 @@ fn override_dimension_key_rejected_descendant() {
     };
     let mut inst = instance_of("p", 0xF0);
     let child_key = Uuid::from_u128(0x11).to_string();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[("dimension", "2d".into())])),
+            acacia_binary::Value::Table(table(&[("dimension", "2d".into())])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
     assert!(
         matches!(err, NodeError::DimensionNotOverridable { node } if node == Uuid::from_u128(0x11)),
@@ -109,21 +112,21 @@ fn override_transform_on_general_node_rejected() {
     };
     let mut inst = instance_of("p", 0xF0);
     let child_key = Uuid::from_u128(0x11).to_string();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "transform_3d",
-                toml::Value::Table(table(&[(
+                acacia_binary::Value::Table(table(&[(
                     "position",
-                    toml::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
+                    acacia_binary::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
                 )])),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
     assert!(
         matches!(
@@ -148,21 +151,21 @@ fn override_cross_dimension_transform_rejected() {
     };
     let mut inst = instance_of("p", 0xF0);
     let child_key = Uuid::from_u128(0x11).to_string();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "transform_3d",
-                toml::Value::Table(table(&[(
+                acacia_binary::Value::Table(table(&[(
                     "position",
-                    toml::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
+                    acacia_binary::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
                 )])),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
     assert!(
         matches!(
@@ -189,21 +192,21 @@ fn override_transform_2d_on_2d_node_applies() {
     inst.transform_3d = None;
     inst.transform_2d = Some(Transform2DData::default());
     let child_key = Uuid::from_u128(0x11).to_string();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "transform_2d",
-                toml::Value::Table(table(&[(
+                acacia_binary::Value::Table(table(&[(
                     "position",
-                    toml::Value::Array(vec![4.0.into(), 5.0.into()]),
+                    acacia_binary::Value::Array(vec![4.0.into(), 5.0.into()]),
                 )])),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
     assert_eq!(child.transform_2d.as_ref().unwrap().position, [4.0, 5.0]);
@@ -221,21 +224,21 @@ fn override_transform_3d_on_3d_node_applies() {
     };
     let mut inst = instance_of("p", 0xF0);
     let child_key = Uuid::from_u128(0x11).to_string();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "nodes".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             child_key.as_str(),
-            toml::Value::Table(table(&[(
+            acacia_binary::Value::Table(table(&[(
                 "transform_3d",
-                toml::Value::Table(table(&[(
+                acacia_binary::Value::Table(table(&[(
                     "position",
-                    toml::Value::Array(vec![7.0.into(), 8.0.into(), 9.0.into()]),
+                    acacia_binary::Value::Array(vec![7.0.into(), 8.0.into(), 9.0.into()]),
                 )])),
             )])),
         )])),
     );
-    inst.overrides = Some(override_delta_v1(overrides));
+    inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
     assert_eq!(

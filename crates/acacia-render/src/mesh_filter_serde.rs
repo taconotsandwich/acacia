@@ -14,12 +14,12 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let filter = world.get_component::<MeshFilter>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Mesh".to_string(),
-            toml::Value::String(filter.mesh.id().to_string()),
+            acacia_binary::Value::String(filter.mesh.id().to_string()),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -27,7 +27,7 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: schema_name.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let mesh = parse_asset_id_field(schema_name, table, "Mesh", AssetId::NIL)?;
@@ -41,13 +41,14 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    let mut default_table = toml::map::Map::new();
+    let mut default_table = acacia_binary::Table::new();
     default_table.insert(
         "Mesh".to_string(),
-        toml::Value::String(AssetId::NIL.to_string()),
+        acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
-    let default_fn: Option<acacia_node::DefaultFn> =
-        Some(Arc::new(move || toml::Value::Table(default_table.clone())));
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
+        acacia_binary::Value::Table(default_table.clone())
+    }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new("acacia.render3d.MeshFilter3D").unwrap(),
@@ -76,7 +77,7 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
 
 fn parse_asset_id_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: AssetId,
 ) -> Result<AssetId, NodeError> {
@@ -111,10 +112,14 @@ mod tests {
         let mesh = AssetId::new();
         let entity = world.spawn();
         let descriptor = registry.get_by_name("MeshFilter3D").unwrap();
-        let mut table = toml::map::Map::new();
-        table.insert("Mesh".into(), toml::Value::String(mesh.to_string()));
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "Mesh".into(),
+            acacia_binary::Value::String(mesh.to_string()),
+        );
 
-        (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table)).unwrap();
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+            .unwrap();
 
         let filter = world.get_component::<MeshFilter>(entity).unwrap();
         assert_eq!(filter.mesh.id(), mesh);

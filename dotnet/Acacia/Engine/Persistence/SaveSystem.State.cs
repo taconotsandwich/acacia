@@ -6,7 +6,7 @@ namespace Acacia.Engine.Persistence;
 
 public static partial class SaveSystem
 {
-    internal const int SaveSchemaV1 = 1;
+    internal const int SaveSchema = 1;
 
     private interface IAutoSaveRunner
     {
@@ -127,7 +127,7 @@ public static partial class SaveSystem
 
         public SaveSlotInfo ToPublic()
         {
-            RequireSaveSchemaV1(SchemaVersion);
+            RequireSaveSchema(SchemaVersion);
             if (PlaytimeSeconds.HasValue &&
                 (!double.IsFinite(PlaytimeSeconds.Value) ||
                  PlaytimeSeconds.Value < 0.0 ||

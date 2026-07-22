@@ -103,25 +103,29 @@ pub fn validate_cross_boundary_refs(
     violations
 }
 
-/// Extract all string values from a TOML table that look like asset references.
+/// Extract all string values from an Acacia value table that look like asset references.
 /// Returns `(node_name, reference)` pairs.
 pub fn extract_asset_refs_from_node(
     node_name: &str,
-    components: &toml::Table,
+    components: &acacia_binary::Table,
 ) -> Vec<(String, String)> {
     let mut refs = Vec::new();
     collect_string_refs(
         node_name,
-        &toml::Value::Table(components.clone()),
+        &acacia_binary::Value::Table(components.clone()),
         &mut refs,
     );
     refs
 }
 
-fn collect_string_refs(node_name: &str, value: &toml::Value, out: &mut Vec<(String, String)>) {
+fn collect_string_refs(
+    node_name: &str,
+    value: &acacia_binary::Value,
+    out: &mut Vec<(String, String)>,
+) {
     match value {
         // Heuristic: references contain a path or a canonical URI scheme.
-        toml::Value::String(s)
+        acacia_binary::Value::String(s)
             if s.contains('/')
                 || s.starts_with("project://")
                 || s.starts_with("pkg://")
@@ -129,13 +133,13 @@ fn collect_string_refs(node_name: &str, value: &toml::Value, out: &mut Vec<(Stri
         {
             out.push((node_name.to_string(), s.clone()));
         }
-        toml::Value::String(_) => {}
-        toml::Value::Table(table) => {
+        acacia_binary::Value::String(_) => {}
+        acacia_binary::Value::Table(table) => {
             for v in table.values() {
                 collect_string_refs(node_name, v, out);
             }
         }
-        toml::Value::Array(arr) => {
+        acacia_binary::Value::Array(arr) => {
             for v in arr {
                 collect_string_refs(node_name, v, out);
             }

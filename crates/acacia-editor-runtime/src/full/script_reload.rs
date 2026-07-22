@@ -107,31 +107,14 @@ fn stage_reload_pending_script_fields(
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
                     let fields = script_fields_without_metadata(script_table);
-                    let bytes = if acacia_node::is_native_script_name(script_name) {
-                        // Native (Rust) fields reload as compact TLV, matching the
-                        // packer and loader; attach never parses TOML for them.
-                        acacia_scripting_core::field_tlv::encode_toml_table(&fields)
-                    } else {
-                        toml::to_string(&fields)
-                            .map_err(|err| {
-                                PlayError::backend(format!(
-                                    "failed to serialize reload fields for script '{script_name}': {err}"
-                                ))
-                            })?
-                            .into_bytes()
-                    };
+                    let bytes = acacia_scripting_core::field_tlv::encode_value_table(&fields);
                     (bytes, script_table_enabled(script_table))
                 }
-                None => (
-                    toml::to_string(value)
-                        .map_err(|err| {
-                            PlayError::backend(format!(
-                                "failed to serialize reload value for script '{script_name}': {err}"
-                            ))
-                        })?
-                        .into_bytes(),
-                    true,
-                ),
+                None => {
+                    return Err(PlayError::backend(format!(
+                        "reload fields for script '{script_name}' are not a table"
+                    )));
+                }
             };
             scripts.push((script_name.clone(), bytes, enabled));
             staged += 1;
@@ -143,12 +126,12 @@ fn stage_reload_pending_script_fields(
         PendingScriptFields::register(world);
         if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
             for (script_name, bytes, enabled) in scripts {
-                existing.insert_authored_with_enabled(script_name, bytes, enabled);
+                existing.insert_authored_fields_with_enabled(script_name, bytes, enabled);
             }
         } else {
             let mut pending = PendingScriptFields::default();
             for (script_name, bytes, enabled) in scripts {
-                pending.insert_authored_with_enabled(script_name, bytes, enabled);
+                pending.insert_authored_fields_with_enabled(script_name, bytes, enabled);
             }
             world.add_component(entity, pending);
         }
@@ -171,16 +154,24 @@ mod tests {
         let node_id = world.assign_id(entity);
         PendingScriptFields::register(&mut world);
         let mut existing = PendingScriptFields::default();
-        existing.insert_authored("Game.Existing".to_string(), b"Value = 1\n".to_vec());
+        existing.insert_authored_fields(
+            "Game.Existing".to_string(),
+            acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter(
+                [("Value".to_string(), acacia_binary::Value::Integer(1))],
+            )),
+        );
         world.add_component(entity, existing);
 
-        let mut fields = toml::Table::from_iter([("Value".to_string(), toml::Value::Integer(7))]);
+        let mut fields = acacia_binary::Table::from_iter([(
+            "Value".to_string(),
+            acacia_binary::Value::Integer(7),
+        )]);
         set_script_table_enabled(&mut fields, false);
         let snapshot = NodeFile {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "Reload".to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -191,10 +182,10 @@ mod tests {
                 dimension: None,
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::from_iter([(
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::from_iter([(
                     "Game.Disabled".to_string(),
-                    toml::Value::Table(fields),
+                    acacia_binary::Value::Table(fields),
                 )]),
                 refs: SerializedReferenceTable::new(),
                 instance: None,
@@ -209,12 +200,13 @@ mod tests {
         let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
         assert_eq!(pending.is_enabled("Game.Disabled"), Some(false));
         assert!(pending.scripts.contains_key("Game.Existing"));
-        let staged_fields = std::str::from_utf8(&pending.scripts["Game.Disabled"])
-            .unwrap()
-            .parse::<toml::Table>()
-            .unwrap();
+        let staged_fields =
+            acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["Game.Disabled"])
+                .unwrap();
         assert_eq!(
-            staged_fields.get("Value").and_then(toml::Value::as_integer),
+            staged_fields
+                .get("Value")
+                .and_then(acacia_binary::Value::as_integer),
             Some(7)
         );
         assert!(!staged_fields.contains_key(acacia_node::SCRIPT_METADATA_TABLE));

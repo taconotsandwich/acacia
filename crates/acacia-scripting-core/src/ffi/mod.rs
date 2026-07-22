@@ -1,5 +1,6 @@
 pub mod access;
 pub mod active;
+#[cfg(any(feature = "authoring", test))]
 pub mod asset_database;
 pub mod async_ops;
 pub mod camera_2d;

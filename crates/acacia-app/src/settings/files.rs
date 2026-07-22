@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use acacia_binary::{Table, Value};
+
 pub(super) struct SettingsScan {
     pub files: Vec<SettingsFile>,
     pub errors: Vec<String>,
@@ -39,23 +41,23 @@ pub struct SettingsFile {
     pub scope: SettingsScope,
     pub key: String,
     pub path: PathBuf,
-    pub data: toml::Table,
+    pub data: Table,
 }
 
-/// Decode a staged settings file: binary `AVAL` payloads (shipped builds) decode
-/// through the binary value codec; any other bytes are treated as authored TOML
-/// text (editor/dev source). The settings root is always a table.
-pub fn decode_settings_table(bytes: &[u8]) -> Result<toml::Table, String> {
-    if bytes.starts_with(b"AVAL") {
-        match acacia_binary::binary_value::decode(bytes) {
-            Ok(toml::Value::Table(table)) => Ok(table),
-            Ok(_) => Err("settings root is not a table".to_string()),
-            Err(e) => Err(e.to_string()),
-        }
-    } else {
-        let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-        text.parse::<toml::Table>().map_err(|e| e.to_string())
+/// Decode a staged settings file from the binary runtime representation.
+pub fn decode_settings_table(bytes: &[u8]) -> Result<Table, String> {
+    match acacia_binary::binary_value::decode(bytes) {
+        Ok(Value::Table(table)) => Ok(table),
+        Ok(_) => Err("settings root is not a table".to_string()),
+        Err(error) => Err(error.to_string()),
     }
+}
+
+/// Decode a project source settings file for editor authoring.
+#[cfg(any(feature = "authoring", test))]
+pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    toml::from_str(text).map_err(|error| error.to_string())
 }
 
 /// Scan runtime-authoritative project and player settings directories.
@@ -69,6 +71,28 @@ pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
 }
 
 pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
+    scan_settings_dir_with(project_path, decode_settings_table)
+}
+
+/// Scan authored project settings for editor play and inspection.
+#[cfg(any(feature = "authoring", test))]
+pub fn scan_authored_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
+    let scan = scan_authored_settings_dir_report(project_path);
+    for error in scan.errors {
+        tracing::warn!("{error}");
+    }
+    scan.files
+}
+
+#[cfg(any(feature = "authoring", test))]
+pub(super) fn scan_authored_settings_dir_report(project_path: &Path) -> SettingsScan {
+    scan_settings_dir_with(project_path, decode_authored_settings_table)
+}
+
+fn scan_settings_dir_with(
+    project_path: &Path,
+    decode: fn(&[u8]) -> Result<Table, String>,
+) -> SettingsScan {
     let mut entries = Vec::new();
     let mut errors = Vec::new();
     for scope in SettingsScope::RUNTIME {
@@ -108,7 +132,7 @@ pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
             }
 
             match std::fs::read(&path) {
-                Ok(bytes) => match decode_settings_table(&bytes) {
+                Ok(bytes) => match decode(&bytes) {
                     Ok(data) => entries.push(SettingsFile {
                         scope,
                         key: key.to_string(),

@@ -56,11 +56,8 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
     let status = match &error {
         PersistenceError::InvalidKey(_)
         | PersistenceError::InvalidSlot { .. }
-        | PersistenceError::InvalidData(_)
-        | PersistenceError::Utf8(_) => StatusCode::InvalidArgument,
-        PersistenceError::Io(_) | PersistenceError::Toml(_) | PersistenceError::TomlSer(_) => {
-            StatusCode::InternalError
-        }
+        | PersistenceError::InvalidData(_) => StatusCode::InvalidArgument,
+        PersistenceError::Io(_) => StatusCode::InternalError,
     };
     set_last_error(&error.to_string());
     status

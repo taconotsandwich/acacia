@@ -34,8 +34,8 @@ use super::{
     release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
         build_features_cargo_features, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, runtime_graphics_cargo_features,
-        snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        runtime_cargo_features_for_build, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -89,7 +89,6 @@ pub(super) fn compile_inline_host_runtime(
     let host_dir = ctx.build_dir.join("runtime-host");
     // The inline route is client-only, so resolve the client feature set.
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, false, ctx.target);
-    features.extend(runtime_graphics_cargo_features(ctx));
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,

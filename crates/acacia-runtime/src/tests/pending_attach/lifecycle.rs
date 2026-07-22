@@ -156,7 +156,10 @@ fn run_pending_destroy_attach_case(mode: u8) {
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending.insert_authored(PENDING_DESTROY_SCRIPT_NAME.to_owned(), Vec::new());
+    pending.insert_authored_fields(
+        PENDING_DESTROY_SCRIPT_NAME.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+    );
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);

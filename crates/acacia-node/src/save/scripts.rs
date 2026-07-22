@@ -6,8 +6,8 @@ pub(super) fn collect_script_tables(
     world: &World,
     entity: Entity,
     node_id: Uuid,
-) -> Result<toml::Table, NodeError> {
-    let mut scripts = toml::Table::new();
+) -> Result<acacia_binary::Table, NodeError> {
+    let mut scripts = acacia_binary::Table::new();
     let strict_reference_graph = world
         .get_component::<ScriptReferenceTable>(entity)
         .is_some_and(|table| !table.is_empty());
@@ -73,7 +73,7 @@ pub(super) fn collect_script_tables(
                 });
             }
 
-            let mut fields = blob_to_toml(script.fixed_fields(), &entry.fields);
+            let mut fields = blob_to_value_table(script.fixed_fields(), &entry.fields);
             let omitted_fixed = entry
                 .fields
                 .iter()
@@ -116,7 +116,7 @@ pub(super) fn collect_script_tables(
                 let Some(value) = dynamic.get(script_type_id.0, &field.name) else {
                     continue;
                 };
-                let toml_value = dynamic_binary_to_toml(&value.bytes, field).ok_or_else(|| {
+                let toml_value = dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
                     NodeError::ScriptStorage {
                         node: node_id,
                         script: script_name.to_string(),
@@ -130,7 +130,7 @@ pub(super) fn collect_script_tables(
             }
             set_script_table_enabled(&mut fields, script.slot().is_enabled());
             if scripts
-                .insert(script_name.to_string(), toml::Value::Table(fields))
+                .insert(script_name.to_string(), acacia_binary::Value::Table(fields))
                 .is_some()
             {
                 return Err(NodeError::ScriptStorage {
@@ -185,7 +185,7 @@ pub(super) fn collect_script_tables(
                         ),
                     ));
                 }
-                let mut fields = blob_to_toml(blob, &entry.fields);
+                let mut fields = blob_to_value_table(blob, &entry.fields);
                 if let Some(field) = entry
                     .fields
                     .iter()
@@ -232,7 +232,7 @@ pub(super) fn collect_script_tables(
                         let Some(value) = dynamic.get(entry.type_id, &field.name) else {
                             continue;
                         };
-                        let value = dynamic_binary_to_toml(&value.bytes, field).ok_or_else(|| {
+                        let value = dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
                             pending_script_storage_error(
                                 node_id,
                                 script_name,
@@ -247,43 +247,21 @@ pub(super) fn collect_script_tables(
                     }
                 }
                 set_script_table_enabled(&mut fields, pending_enabled);
-                scripts.insert(script_name.to_owned(), toml::Value::Table(fields));
+                scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
                 continue;
             }
-            let mut value = if crate::node_instance::is_native_script_name(script_name) {
-                // Native (Rust) fields are staged as compact TLV; decode them
-                // back to a table rather than parsing TOML text.
-                let table = acacia_scripting_core::field_tlv::decode_to_toml_table(blob).map_err(
-                    |error| {
-                        pending_script_storage_error(
-                            node_id,
-                            script_name,
-                            strict_reference_graph,
-                            format!(
-                                "pending native script owner {script_name:?} has an undecodable field payload: {error}"
-                            ),
-                        )
-                    },
-                )?;
-                toml::Value::Table(table)
-            } else {
-                let toml_str = std::str::from_utf8(blob).map_err(|error| {
+            let mut value = acacia_binary::Value::Table(
+                acacia_scripting_core::field_tlv::decode_value_table(blob).map_err(|error| {
                     pending_script_storage_error(
                         node_id,
                         script_name,
                         strict_reference_graph,
-                        format!("pending script owner {script_name:?} is not valid UTF-8: {error}"),
+                        format!(
+                            "pending script owner {script_name:?} has an undecodable field payload: {error}"
+                        ),
                     )
-                })?;
-                toml::from_str::<toml::Value>(toml_str).map_err(|error| {
-                    pending_script_storage_error(
-                        node_id,
-                        script_name,
-                        strict_reference_graph,
-                        format!("pending script owner {script_name:?} has invalid TOML: {error}"),
-                    )
-                })?
-            };
+                })?,
+            );
             let enabled = pending_enabled
                 && value
                     .as_table()
@@ -298,7 +276,7 @@ pub(super) fn collect_script_tables(
                             message,
                         }
                     })?;
-                value = toml::Value::Table(normalized);
+                value = acacia_binary::Value::Table(normalized);
             }
             if let Some(active) = scripts.get_mut(script_name) {
                 if let (Some(active), Some(authored)) = (active.as_table_mut(), value.as_table()) {
@@ -321,8 +299,8 @@ pub(super) fn collect_script_tables(
 
 #[cfg(feature = "scripting")]
 fn merge_active_authored_script_table(
-    live: &mut toml::Table,
-    authored: &toml::Table,
+    live: &mut acacia_binary::Table,
+    authored: &acacia_binary::Table,
     entry: &FieldBlobEntry,
 ) {
     for field in &entry.dynamic_fields {
@@ -350,7 +328,7 @@ fn merge_active_authored_script_table(
 }
 
 #[cfg(feature = "scripting")]
-fn merge_unknown_table_entries(live: &mut toml::Table, authored: &toml::Table) {
+fn merge_unknown_table_entries(live: &mut acacia_binary::Table, authored: &acacia_binary::Table) {
     for (name, value) in authored {
         if name == SCRIPT_METADATA_TABLE {
             continue;
@@ -361,8 +339,8 @@ fn merge_unknown_table_entries(live: &mut toml::Table, authored: &toml::Table) {
 
 #[cfg(feature = "scripting")]
 fn merge_dynamic_authored_value(
-    live: &mut toml::Value,
-    authored: &toml::Value,
+    live: &mut acacia_binary::Value,
+    authored: &acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) {
     match field.kind {
@@ -391,8 +369,8 @@ fn merge_dynamic_authored_value(
 
 #[cfg(feature = "scripting")]
 fn merge_set_authored_value(
-    live: &mut toml::Value,
-    authored: &toml::Value,
+    live: &mut acacia_binary::Value,
+    authored: &acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) {
     let (Some(live_items), Some(authored_items)) = (live.as_array_mut(), authored.as_array())
@@ -432,8 +410,8 @@ fn merge_set_authored_value(
 
 #[cfg(feature = "scripting")]
 fn merge_dictionary_authored_value(
-    live: &mut toml::Value,
-    authored: &toml::Value,
+    live: &mut acacia_binary::Value,
+    authored: &acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) {
     let (Some(live_rows), Some(authored_rows)) = (live.as_array_mut(), authored.as_array()) else {
@@ -473,15 +451,17 @@ fn merge_dictionary_authored_value(
 }
 
 #[cfg(feature = "scripting")]
-fn dictionary_row_parts(row: &toml::Value) -> Option<(&toml::Value, &toml::Value)> {
+fn dictionary_row_parts(
+    row: &acacia_binary::Value,
+) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
     let row = row.as_table()?;
     Some((row.get("Key")?, row.get("Value")?))
 }
 
 #[cfg(feature = "scripting")]
 fn merge_dictionary_row_unknowns(
-    live: &mut toml::Value,
-    authored: &toml::Value,
+    live: &mut acacia_binary::Value,
+    authored: &acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) {
     let Some(live_row) = live.as_table_mut() else {
@@ -516,8 +496,8 @@ fn merge_dictionary_row_unknowns(
 
 #[cfg(feature = "scripting")]
 fn merge_dynamic_role_unknowns(
-    live: &mut toml::Value,
-    authored: &toml::Value,
+    live: &mut acacia_binary::Value,
+    authored: &acacia_binary::Value,
     tag: u8,
     layout: &[AggregateLeaf],
 ) {
@@ -536,7 +516,7 @@ fn merge_dynamic_role_unknowns(
 
 #[cfg(feature = "scripting")]
 fn dynamic_role_identity(
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     tag: u8,
     layout: &[AggregateLeaf],
 ) -> Option<Vec<u8>> {
@@ -547,7 +527,7 @@ fn dynamic_role_identity(
     } else {
         value
     };
-    dynamic_toml_to_binary(
+    dynamic_value_to_binary(
         value,
         &DynamicFieldEntry {
             replication: Default::default(),
@@ -564,20 +544,26 @@ fn dynamic_role_identity(
 }
 
 #[cfg(feature = "scripting")]
-fn project_dynamic_aggregate(value: &toml::Value, layout: &[AggregateLeaf]) -> Option<toml::Value> {
+fn project_dynamic_aggregate(
+    value: &acacia_binary::Value,
+    layout: &[AggregateLeaf],
+) -> Option<acacia_binary::Value> {
     let table = value.as_table()?;
-    let mut projected = toml::Table::new();
+    let mut projected = acacia_binary::Table::new();
     for leaf in layout {
         projected.insert(
             leaf.path.clone(),
             aggregate_leaf_value(table, &leaf.path)?.clone(),
         );
     }
-    Some(toml::Value::Table(projected))
+    Some(acacia_binary::Value::Table(projected))
 }
 
 #[cfg(feature = "scripting")]
-fn aggregate_leaf_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn aggregate_leaf_value<'a>(
+    table: &'a acacia_binary::Table,
+    path: &str,
+) -> Option<&'a acacia_binary::Value> {
     if let Some(value) = table.get(path) {
         return Some(value);
     }

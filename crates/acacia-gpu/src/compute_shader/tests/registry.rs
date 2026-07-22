@@ -16,7 +16,7 @@ fn empty_package(name: &str, workgroup_size: [u32; 3]) -> ComputeShaderPackage {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn load_package_creates_gpu_shader_module() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -52,7 +52,7 @@ fn load_package_rejects_corrupted_backend_artifact() {
 }
 
 #[test]
-#[cfg(feature = "wgpu")]
+#[cfg(not(target_os = "macos"))]
 fn destroy_with_modules_removes_gpu_shader_module() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;

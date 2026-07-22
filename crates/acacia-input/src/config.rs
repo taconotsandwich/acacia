@@ -131,8 +131,11 @@ pub struct TomlValueActuationField {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InputConfigError {
+    #[cfg(any(feature = "authoring", test))]
     #[error("TOML parse error: {0}")]
-    ParseError(#[from] toml::de::Error),
+    TomlParse(#[from] toml::de::Error),
+    #[error("value conversion error: {0}")]
+    Value(#[from] acacia_binary::ValueError),
     #[error("missing [input] section")]
     MissingInputSection,
     #[error("unknown action type: {0}")]
@@ -463,18 +466,17 @@ fn parse_value_schema(
 // ---------------------------------------------------------------------------
 
 impl InputConfig {
+    #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(s: &str) -> Result<InputConfig, InputConfigError> {
-        let root: TomlRoot = toml::from_str(s).map_err(InputConfigError::ParseError)?;
+        let root: TomlRoot = toml::from_str(s).map_err(InputConfigError::TomlParse)?;
         let mut input = root.input.ok_or(InputConfigError::MissingInputSection)?;
         input.value_types.extend(root.value_types);
         Ok(input)
     }
 
-    /// Build an `InputConfig` directly from an already-parsed settings value,
-    /// avoiding a TOML text round-trip. Mirrors [`from_toml`] but takes the
-    /// `[input]`-wrapped table as a `toml::Value`.
-    pub fn from_toml_value(value: toml::Value) -> Result<InputConfig, InputConfigError> {
-        let root: TomlRoot = value.try_into().map_err(InputConfigError::ParseError)?;
+    /// Build an `InputConfig` directly from a baked settings value.
+    pub fn from_value(value: acacia_binary::Value) -> Result<InputConfig, InputConfigError> {
+        let root: TomlRoot = acacia_binary::from_value(value)?;
         let mut input = root.input.ok_or(InputConfigError::MissingInputSection)?;
         input.value_types.extend(root.value_types);
         Ok(input)
@@ -482,8 +484,9 @@ impl InputConfig {
 
     /// Parse an `InputConfig` directly from TOML without requiring the `[input]`
     /// wrapper. Used by `InputActionMapAsset` where the file IS the input config.
+    #[cfg(any(feature = "authoring", test))]
     pub fn from_asset_toml(s: &str) -> Result<InputConfig, InputConfigError> {
-        toml::from_str(s).map_err(InputConfigError::ParseError)
+        toml::from_str(s).map_err(InputConfigError::TomlParse)
     }
 
     pub fn build(

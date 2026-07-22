@@ -49,8 +49,8 @@ mod validation;
 use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
-/// V1 importer logic fingerprint for Tiled maps.
-pub const TILED_MAP_IMPORTER_V1: &str = "v1";
+/// Importer fingerprint for binary Tiled sidecar payloads.
+pub const TILED_MAP_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -64,7 +64,7 @@ impl Importer for TiledMapImporter {
     }
 
     fn version(&self) -> &'static str {
-        TILED_MAP_IMPORTER_V1
+        TILED_MAP_IMPORTER_FINGERPRINT
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -141,8 +141,8 @@ impl Importer for TiledMapImporter {
             dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
             transform_3d: None,
             transform_2d: Some(Transform2DData::default()),
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -157,18 +157,30 @@ impl Importer for TiledMapImporter {
             let (tilemap_key, tilemap_payload) = stable_component_payload(
                 "acacia.render2d.Tilemap",
                 &[
-                    ("Tileset", toml::Value::String(info.tileset_id.to_string())),
+                    (
+                        "Tileset",
+                        acacia_binary::Value::String(info.tileset_id.to_string()),
+                    ),
                     (
                         "TileData",
-                        toml::Value::String(info.tile_data_id.to_string()),
+                        acacia_binary::Value::String(info.tile_data_id.to_string()),
                     ),
-                    ("SizeX", toml::Value::Integer(info.layer_width as i64)),
-                    ("SizeY", toml::Value::Integer(info.layer_height as i64)),
-                    ("SortLayer", toml::Value::Integer(0)),
-                    ("SortOrder", toml::Value::Integer(info.sort_order as i64)),
+                    (
+                        "SizeX",
+                        acacia_binary::Value::Integer(info.layer_width as i64),
+                    ),
+                    (
+                        "SizeY",
+                        acacia_binary::Value::Integer(info.layer_height as i64),
+                    ),
+                    ("SortLayer", acacia_binary::Value::Integer(0)),
+                    (
+                        "SortOrder",
+                        acacia_binary::Value::Integer(info.sort_order as i64),
+                    ),
                     (
                         "Projection",
-                        toml::Value::String(
+                        acacia_binary::Value::String(
                             match info.projection {
                                 Projection::Orthogonal => "Orthogonal",
                                 Projection::Isometric => "Isometric",
@@ -179,7 +191,7 @@ impl Importer for TiledMapImporter {
                 ],
             )?;
 
-            let mut components = toml::Table::new();
+            let mut components = acacia_binary::Table::new();
             components.insert(tilemap_key, tilemap_payload);
 
             nodes.push(NodeData {
@@ -195,7 +207,7 @@ impl Importer for TiledMapImporter {
                     scale: [1.0, 1.0],
                 }),
                 components,
-                scripts: toml::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: Default::default(),
                 instance: None,
                 overrides: None,
@@ -212,17 +224,17 @@ impl Importer for TiledMapImporter {
             for obj in &obj_layer.objects {
                 let node_uuid = stable_node_uuid(ctx.asset_id, &format!("object/{}", obj.id));
 
-                let mut components = toml::Table::new();
+                let mut components = acacia_binary::Table::new();
 
                 // Build Collider2D component based on shape.
-                let collider_fields: Option<Vec<(&str, toml::Value)>> = match &obj.shape {
+                let collider_fields: Option<Vec<(&str, acacia_binary::Value)>> = match &obj.shape {
                     ObjectShape::Rectangle if obj.width > 0.0 && obj.height > 0.0 => Some(vec![
-                        ("shape", toml::Value::String("box".to_string())),
+                        ("shape", acacia_binary::Value::String("box".to_string())),
                         (
                             "half_extents",
-                            toml::Value::Array(vec![
-                                toml::Value::Float(obj.width / 2.0),
-                                toml::Value::Float(obj.height / 2.0),
+                            acacia_binary::Value::Array(vec![
+                                acacia_binary::Value::Float(obj.width / 2.0),
+                                acacia_binary::Value::Float(obj.height / 2.0),
                             ]),
                         ),
                     ]),
@@ -230,24 +242,24 @@ impl Importer for TiledMapImporter {
                         if (obj.width - obj.height).abs() < ELLIPSE_CIRCULARITY_TOLERANCE =>
                     {
                         Some(vec![
-                            ("shape", toml::Value::String("circle".to_string())),
-                            ("radius", toml::Value::Float(obj.width / 2.0)),
+                            ("shape", acacia_binary::Value::String("circle".to_string())),
+                            ("radius", acacia_binary::Value::Float(obj.width / 2.0)),
                         ])
                     }
                     ObjectShape::Polygon { points } => {
-                        let verts = toml::Value::Array(
+                        let verts = acacia_binary::Value::Array(
                             points
                                 .iter()
                                 .map(|[px, py]| {
-                                    toml::Value::Array(vec![
-                                        toml::Value::Float(*px),
-                                        toml::Value::Float(*py),
+                                    acacia_binary::Value::Array(vec![
+                                        acacia_binary::Value::Float(*px),
+                                        acacia_binary::Value::Float(*py),
                                     ])
                                 })
                                 .collect(),
                         );
                         Some(vec![
-                            ("shape", toml::Value::String("polygon".to_string())),
+                            ("shape", acacia_binary::Value::String("polygon".to_string())),
                             ("vertices", verts),
                         ])
                     }
@@ -256,19 +268,19 @@ impl Importer for TiledMapImporter {
                             let a = &points[0];
                             let b = &points[1];
                             Some(vec![
-                                ("shape", toml::Value::String("edge".to_string())),
+                                ("shape", acacia_binary::Value::String("edge".to_string())),
                                 (
                                     "a",
-                                    toml::Value::Array(vec![
-                                        toml::Value::Float(a[0]),
-                                        toml::Value::Float(a[1]),
+                                    acacia_binary::Value::Array(vec![
+                                        acacia_binary::Value::Float(a[0]),
+                                        acacia_binary::Value::Float(a[1]),
                                     ]),
                                 ),
                                 (
                                     "b",
-                                    toml::Value::Array(vec![
-                                        toml::Value::Float(b[0]),
-                                        toml::Value::Float(b[1]),
+                                    acacia_binary::Value::Array(vec![
+                                        acacia_binary::Value::Float(b[0]),
+                                        acacia_binary::Value::Float(b[1]),
                                     ]),
                                 ),
                             ])
@@ -281,19 +293,19 @@ impl Importer for TiledMapImporter {
                                 obj_layer.name,
                                 points.len()
                             );
-                            let verts = toml::Value::Array(
+                            let verts = acacia_binary::Value::Array(
                                 points
                                     .iter()
                                     .map(|[px, py]| {
-                                        toml::Value::Array(vec![
-                                            toml::Value::Float(*px),
-                                            toml::Value::Float(*py),
+                                        acacia_binary::Value::Array(vec![
+                                            acacia_binary::Value::Float(*px),
+                                            acacia_binary::Value::Float(*py),
                                         ])
                                     })
                                     .collect(),
                             );
                             Some(vec![
-                                ("shape", toml::Value::String("polygon".to_string())),
+                                ("shape", acacia_binary::Value::String("polygon".to_string())),
                                 ("vertices", verts),
                             ])
                         }
@@ -363,7 +375,7 @@ impl Importer for TiledMapImporter {
                         scale: [1.0, 1.0],
                     }),
                     components,
-                    scripts: toml::Table::new(),
+                    scripts: acacia_binary::Table::new(),
                     refs: Default::default(),
                     instance: None,
                     overrides: None,
@@ -377,7 +389,7 @@ impl Importer for TiledMapImporter {
             header: NodeHeader {
                 id: stable_node_uuid(ctx.asset_id, "file"),
                 name: source_stem.to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes,
@@ -432,23 +444,26 @@ fn stable_node_uuid(asset_id: AssetId, fragment: &str) -> Uuid {
 /// from `component_key + "." + field_path`).
 fn stable_component_payload(
     component_key: &str,
-    fields: &[(&str, toml::Value)],
-) -> Result<(String, toml::Value), AssetRegistryError> {
+    fields: &[(&str, acacia_binary::Value)],
+) -> Result<(String, acacia_binary::Value), AssetRegistryError> {
     let key = DescriptorKey::new(component_key)
         .map_err(|err| AssetRegistryError::Import(format!("invalid component key: {err}")))?;
-    let mut encoded_fields = toml::Table::new();
+    let mut encoded_fields = acacia_binary::Table::new();
     for (field_path, value) in fields {
         encoded_fields.insert(
             FieldId::from_component_field(&key, field_path).to_string(),
             value.clone(),
         );
     }
-    let mut payload = toml::Table::new();
+    let mut payload = acacia_binary::Table::new();
     payload.insert(
         COMPONENT_FIELDS_FIELD.to_string(),
-        toml::Value::Table(encoded_fields),
+        acacia_binary::Value::Table(encoded_fields),
     );
-    Ok((key.descriptor_id().to_string(), toml::Value::Table(payload)))
+    Ok((
+        key.descriptor_id().to_string(),
+        acacia_binary::Value::Table(payload),
+    ))
 }
 
 // ---------------------------------------------------------------------------

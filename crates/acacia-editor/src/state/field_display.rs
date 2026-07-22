@@ -4,11 +4,11 @@ use super::value_format::format_f32;
 
 pub fn format_component_field(
     ty: &FieldType,
-    stored: Option<&toml::Value>,
+    stored: Option<&acacia_binary::Value>,
     default: Option<&DescriptorValue>,
 ) -> String {
     if let Some(value) = stored {
-        format_component_toml(ty, value)
+        format_component_value(ty, value)
     } else if let Some(default) = default {
         format_component_json(ty, &default.0)
     } else {
@@ -34,36 +34,36 @@ fn is_f32_valued(ty: &FieldType) -> bool {
     )
 }
 
-pub fn format_component_toml(ty: &FieldType, value: &toml::Value) -> String {
+pub fn format_component_value(ty: &FieldType, value: &acacia_binary::Value) -> String {
     if is_f32_valued(ty) {
         return match value.as_array() {
             Some(items) => items
                 .iter()
-                .map(f32_toml_string)
+                .map(f32_value_string)
                 .collect::<Vec<_>>()
                 .join(", "),
-            None => f32_toml_string(value),
+            None => f32_value_string(value),
         };
     }
-    scalar_toml_string(value)
+    scalar_value_string(value)
 }
 
-pub(super) fn scalar_toml_string(value: &toml::Value) -> String {
+pub(super) fn scalar_value_string(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::String(text) => text.clone(),
-        toml::Value::Integer(number) => number.to_string(),
-        toml::Value::Float(number) => number.to_string(),
-        toml::Value::Boolean(flag) => flag.to_string(),
+        acacia_binary::Value::String(text) => text.clone(),
+        acacia_binary::Value::Integer(number) => number.to_string(),
+        acacia_binary::Value::Float(number) => number.to_string(),
+        acacia_binary::Value::Boolean(flag) => flag.to_string(),
         other => other.to_string(),
     }
 }
 
-/// Like [`scalar_toml_string`] but formats a `Float` with the fixed `{:.3}`
+/// Like [`scalar_value_string`] but formats a `Float` with the fixed `{:.3}`
 /// Transform-field precision instead of the raw `f64` decimal expansion.
-fn f32_toml_string(value: &toml::Value) -> String {
+fn f32_value_string(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::Float(number) => format_f32(*number as f32),
-        other => scalar_toml_string(other),
+        acacia_binary::Value::Float(number) => format_f32(*number as f32),
+        other => scalar_value_string(other),
     }
 }
 

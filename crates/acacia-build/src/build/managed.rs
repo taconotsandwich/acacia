@@ -90,6 +90,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                 ctx,
                 Some(&csproj),
                 &package_script_projects,
+                None,
             )?;
             let metadata_assembly_list = ctx.cache_dir.join("script-metadata/web-assemblies.txt");
             build_web_csharp_project(
@@ -127,10 +128,19 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     };
 
     reset_empty_script_output(&output_dir)?;
-    let engine_paths =
-        refresh_project_directory_build_props(ctx, Some(&csproj), &package_script_projects)?;
-    let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
     let package_defines = managed_engine_package_defines(ctx);
+    let configuration = match ctx.profile {
+        BuildProfile::Dev => "Debug",
+        BuildProfile::Release => "Release",
+    };
+    let player_engine_dll = build_player_engine_dll(ctx, configuration, &package_defines)?;
+    let engine_paths = refresh_project_directory_build_props(
+        ctx,
+        Some(&csproj),
+        &package_script_projects,
+        Some(player_engine_dll),
+    )?;
+    let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
 
     // The managed runtime hosting mode is resolved from the TARGET, the PROFILE,
     // and the requested runtime. The request itself is CLI `--managed-mode` (if
@@ -272,12 +282,13 @@ fn refresh_project_directory_build_props(
     ctx: &BuildContext,
     entry_csproj: Option<&std::path::Path>,
     managed_project_references: &[PathBuf],
+    exact_engine_dll: Option<PathBuf>,
 ) -> Result<acacia_project::scaffold::EnginePaths, CliError> {
-    let paths = match resolve_engine_paths() {
+    let paths = match resolve_engine_paths(exact_engine_dll.clone()) {
         Some(paths) => paths,
         None => {
             ensure_engine_dll_for_scripts()?;
-            resolve_engine_paths().ok_or_else(|| {
+            resolve_engine_paths(exact_engine_dll).ok_or_else(|| {
                 CliError::Other(
                     "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR"
                         .to_string(),
@@ -302,6 +313,59 @@ fn refresh_project_directory_build_props(
     )
     .map_err(|err| CliError::Other(err.to_string()))?;
     Ok(paths)
+}
+
+fn build_player_engine_dll(
+    ctx: &BuildContext,
+    configuration: &str,
+    package_defines: &str,
+) -> Result<PathBuf, CliError> {
+    let project = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let output_dir = ctx.build_dir.join("engine-managed");
+    if output_dir.exists() {
+        std::fs::remove_dir_all(&output_dir)?;
+    }
+    std::fs::create_dir_all(&output_dir)?;
+
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(&project)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-o")
+        .arg(&output_dir)
+        .arg("--no-incremental")
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .arg("-p:AcaciaEditor=false")
+        .arg(super::managed_msbuild::msbuild_property_arg(
+            "AcaciaEnginePackageDefines",
+            package_defines,
+        ))
+        .output()
+        .map_err(|error| {
+            CliError::Other(format!(
+                "failed to invoke player Acacia.Engine build: {error}"
+            ))
+        })?;
+    if !output.status.success() {
+        return Err(CliError::Other(format!(
+            "player Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
+
+    let dll = output_dir.join("Acacia.Engine.dll");
+    if !dll.is_file() {
+        return Err(CliError::Other(format!(
+            "player Acacia.Engine build did not produce {}",
+            dll.display()
+        )));
+    }
+    Ok(dll)
 }
 
 fn require_weaver_dll(

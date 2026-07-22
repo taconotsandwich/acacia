@@ -13,18 +13,14 @@ pub mod plugin;
 pub mod provider;
 pub mod server;
 
-// The AVAL binary codec lives in the cycle-free `acacia-binary` leaf crate.
-// Re-export it so existing `acacia_loader::binary_value::*` call sites and the
-// internal `crate::binary_io::*` primitive paths keep resolving unchanged.
-pub(crate) use acacia_binary::binary_io;
-pub use acacia_binary::binary_value;
-
 pub use binary_catalog::{generate_catalog, BinaryCatalog};
 pub use binary_manifest::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
 };
+#[cfg(any(feature = "authoring", test))]
+pub use catalog::TomlCatalog;
 pub use catalog::{
-    Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId, TomlCatalog,
+    Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId,
 };
 pub use compress::{compress, compress_with_level, decompress, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
 pub use development::{DevelopmentCatalog, DevelopmentProvider};

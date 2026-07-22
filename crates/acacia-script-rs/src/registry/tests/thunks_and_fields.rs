@@ -156,18 +156,27 @@ fn field_metadata_and_defaults_round_trip_through_the_registry() {
             kind: FieldKind::NodeRef as u32,
         },
     ];
-    const DEFAULTS: &str = "speed = 2.5\ntarget = \"\"\n";
+    let defaults = acacia_scripting_core::field_tlv::encode_fields(&[
+        (
+            "speed".to_owned(),
+            acacia_scripting_core::field_tlv::AuthoredValue::Float(2.5),
+        ),
+        (
+            "target".to_owned(),
+            acacia_scripting_core::field_tlv::AuthoredValue::Str(String::new()),
+        ),
+    ]);
 
     let record = ScriptRecord {
         fields: FIELDS.as_ptr(),
         field_count: FIELDS.len(),
-        default_fields_ptr: DEFAULTS.as_ptr(),
-        default_fields_len: DEFAULTS.len(),
+        default_fields_ptr: defaults.as_ptr(),
+        default_fields_len: defaults.len(),
         ..bare_record("test_game::Mover")
     };
     let m = manifest(std::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call; FIELDS/DEFAULTS are 'static.
+    // SAFETY: valid manifest for the call; fields and defaults outlive it.
     unsafe { registry.register_manifest(&m, None) }.unwrap();
 
     let entry = registry
@@ -179,7 +188,7 @@ fn field_metadata_and_defaults_round_trip_through_the_registry() {
     assert_eq!(fields[0].kind, FieldKind::F32);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
-    assert_eq!(entry.default_fields_toml(), DEFAULTS);
+    assert_eq!(entry.default_fields(), defaults);
 }
 
 #[test]
@@ -193,7 +202,7 @@ fn field_metadata_is_absent_when_a_script_has_no_fields() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     assert!(entry.fields().is_empty());
-    assert_eq!(entry.default_fields_toml(), "");
+    assert!(entry.default_fields().is_empty());
 }
 
 #[test]

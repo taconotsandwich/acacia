@@ -150,10 +150,12 @@ impl BindingOverrides {
         }
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn load(toml_str: &str) -> Result<BindingOverrides, toml::de::Error> {
         toml::from_str(toml_str)
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn save(&self) -> Result<String, toml::ser::Error> {
         toml::to_string(self)
     }

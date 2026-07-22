@@ -2,6 +2,7 @@ use acacia_app::{
     SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
     SettingsSection,
 };
+use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::{Deserialize, Serialize};
 
@@ -31,34 +32,34 @@ impl SettingsProvider for RenderPipelineSettings {
     const KEY: &'static str = "render_pipeline";
     const DISPLAY_NAME: &'static str = "Graphics";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
             default_camera3d_renderer: table
                 .get("default_camera3d_renderer")
-                .and_then(toml::Value::as_str)
+                .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
             default_camera2d_renderer: table
                 .get("default_camera2d_renderer")
-                .and_then(toml::Value::as_str)
+                .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
         table.insert(
             "type".to_string(),
-            toml::Value::String(Self::ASSET_TYPE.to_string()),
+            Value::String(Self::ASSET_TYPE.to_string()),
         );
         table.insert(
             "default_camera3d_renderer".to_string(),
-            toml::Value::String(self.default_camera3d_renderer.clone()),
+            Value::String(self.default_camera3d_renderer.clone()),
         );
         table.insert(
             "default_camera2d_renderer".to_string(),
-            toml::Value::String(self.default_camera2d_renderer.clone()),
+            Value::String(self.default_camera2d_renderer.clone()),
         );
         Ok(table)
     }
@@ -106,10 +107,9 @@ mod tests {
 
     #[test]
     fn render_pipeline_settings_round_trip() {
-        let table: toml::Table = "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\""
-            .parse()
+        let table: Table = toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\"")
             .unwrap();
-        let settings = RenderPipelineSettings::from_toml_table(&table).unwrap();
+        let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
         assert_eq!(settings.default_camera3d_renderer, "renderer-3d");
         assert_eq!(settings.default_camera2d_renderer, "renderer-2d");
         assert_eq!(
@@ -121,21 +121,21 @@ mod tests {
             "renderer-2d"
         );
 
-        let serialized = settings.to_toml_table().unwrap();
+        let serialized = settings.to_value_table().unwrap();
         assert_eq!(
-            serialized.get("type").and_then(toml::Value::as_str),
+            serialized.get("type").and_then(Value::as_str),
             Some(RenderPipelineSettings::ASSET_TYPE)
         );
         assert_eq!(
             serialized
                 .get("default_camera3d_renderer")
-                .and_then(toml::Value::as_str),
+                .and_then(Value::as_str),
             Some("renderer-3d")
         );
         assert_eq!(
             serialized
                 .get("default_camera2d_renderer")
-                .and_then(toml::Value::as_str),
+                .and_then(Value::as_str),
             Some("renderer-2d")
         );
     }

@@ -5,7 +5,7 @@ use crate::file::{
 };
 use crate::operation::NodeLoadOpState;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
-use crate::save::{to_toml_string, write_node_file};
+use crate::save::to_toml_string;
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_app::App;
 #[cfg(feature = "console")]
@@ -125,10 +125,12 @@ dimension = "3d"
 "#
     );
 
+    let node_file = crate::parse_node_file(&toml).unwrap();
+    let payload = crate::binary::write_binary(&node_file).unwrap();
     let handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<crate::NodeAsset>(id, toml.as_bytes());
+        .load_from_bytes::<crate::NodeAsset>(id, &payload);
 
     assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
     assert_eq!(handle.get().unwrap().0.header.name, "Plugin Asset");
@@ -218,8 +220,8 @@ fn minimal_node_file(name: &str) -> NodeFile {
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
             transform_3d: Some(Default::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: crate::file::SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -301,8 +303,8 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
         transform_3d: Some(Default::default()),
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: crate::file::SerializedReferenceTable::new(),
         instance: None,
         overrides: None,
@@ -362,10 +364,10 @@ fn node_asset_refs_are_collected_from_stable_component_fields() {
 
     let descriptor = registry.get_by_name("CustomAssetComponent").unwrap();
     let asset = AssetId::new();
-    let mut fields = toml::Table::new();
-    fields.insert("asset".to_string(), toml::Value::String(asset.to_string()));
+    let mut fields = acacia_binary::Table::new();
+    fields.insert("asset".to_string(), acacia_binary::Value::String(asset.to_string()));
     let payload =
-        encode_component_payload(&descriptor.component_descriptor, toml::Value::Table(fields))
+        encode_component_payload(&descriptor.component_descriptor, acacia_binary::Value::Table(fields))
             .unwrap();
 
     let mut source = minimal_node_file("Asset Refs");
@@ -400,7 +402,7 @@ fn node_asset_refs_can_use_component_owned_collector() {
     descriptor.display_name = "CustomCollectorComponent".to_string();
 
     let serialize_fn: crate::registry::SerializeFn =
-        Arc::new(|_world, _entity| Some(toml::Value::Table(toml::Table::new())));
+        Arc::new(|_world, _entity| Some(acacia_binary::Value::Table(acacia_binary::Table::new())));
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|_world, _entity, _value| Ok(()));
     let collected_asset = asset;
     registry.register_custom(
@@ -419,7 +421,7 @@ fn node_asset_refs_can_use_component_owned_collector() {
     let descriptor = registry.get_by_name("CustomCollectorComponent").unwrap();
     let payload = encode_component_payload(
         &descriptor.component_descriptor,
-        toml::Value::Table(Default::default()),
+        acacia_binary::Value::Table(Default::default()),
     )
     .unwrap();
 
@@ -458,7 +460,7 @@ fn load_node_async_missing_node_file_fails_operation() {
 fn node_load_console_command_loads_node_immediately() {
     let path = temp_node_path("console_load");
     let tree = minimal_node_file("Console Load");
-    write_node_file(&path, &tree).unwrap();
+    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
 
     let mut registry = CommandRegistry::new();
     register_node_console_commands(&mut registry);

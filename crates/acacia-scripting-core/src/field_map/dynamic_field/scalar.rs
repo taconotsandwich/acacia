@@ -1,4 +1,4 @@
-fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Option<()> {
+fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &acacia_binary::Value) -> Option<()> {
     match tag {
         DYNAMIC_TAG_F32 => {
             let mut v = value
@@ -41,7 +41,7 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_U64 => {
-            let v = toml_to_u64(value)?;
+            let v = value_to_u64(value)?;
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_VECTOR2 => write_dynamic_float_vector(out, value, 2)?,
@@ -52,7 +52,7 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             out.push(v);
         }
         DYNAMIC_TAG_STRING => {
-            if is_null_toml_value(value) {
+            if is_null_value(value) {
                 write_i32(out, -1);
             } else {
                 write_dynamic_string(out, value.as_str()?);
@@ -88,7 +88,7 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             write_dynamic_ref(out, value)?;
         }
         FIELD_TAG_REFERENCE_RID => {
-            let rid = if is_null_toml_value(value) {
+            let rid = if is_null_value(value) {
                 0
             } else {
                 u64::try_from(value.as_integer()?).ok()?
@@ -103,31 +103,31 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
     Some(())
 }
 
-fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Value> {
+fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<acacia_binary::Value> {
     match tag {
-        DYNAMIC_TAG_F32 => Some(toml::Value::Float(read_f32(cursor)? as f64)),
-        DYNAMIC_TAG_I32 => Some(toml::Value::Integer(read_i32(cursor)? as i64)),
-        DYNAMIC_TAG_BOOL => Some(toml::Value::Boolean(read_u8(cursor)? != 0)),
-        DYNAMIC_TAG_F64 => Some(toml::Value::Float(read_f64(cursor)?)),
-        DYNAMIC_TAG_I64 => Some(toml::Value::Integer(read_i64(cursor)?)),
-        DYNAMIC_TAG_I16 => Some(toml::Value::Integer(read_i16(cursor)? as i64)),
-        DYNAMIC_TAG_U32 => Some(toml::Value::Integer(read_u32(cursor)? as i64)),
+        DYNAMIC_TAG_F32 => Some(acacia_binary::Value::Float(read_f32(cursor)? as f64)),
+        DYNAMIC_TAG_I32 => Some(acacia_binary::Value::Integer(read_i32(cursor)? as i64)),
+        DYNAMIC_TAG_BOOL => Some(acacia_binary::Value::Boolean(read_u8(cursor)? != 0)),
+        DYNAMIC_TAG_F64 => Some(acacia_binary::Value::Float(read_f64(cursor)?)),
+        DYNAMIC_TAG_I64 => Some(acacia_binary::Value::Integer(read_i64(cursor)?)),
+        DYNAMIC_TAG_I16 => Some(acacia_binary::Value::Integer(read_i16(cursor)? as i64)),
+        DYNAMIC_TAG_U32 => Some(acacia_binary::Value::Integer(read_u32(cursor)? as i64)),
         DYNAMIC_TAG_U64 => {
             let v = read_u64(cursor)?;
-            Some(u64_to_toml(v))
+            Some(u64_to_value(v))
         }
         DYNAMIC_TAG_VECTOR2 => read_dynamic_float_vector(cursor, 2),
         DYNAMIC_TAG_VECTOR3 => read_dynamic_float_vector(cursor, 3),
         DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => read_dynamic_float_vector(cursor, 4),
-        DYNAMIC_TAG_U8 => Some(toml::Value::Integer(read_u8(cursor)? as i64)),
+        DYNAMIC_TAG_U8 => Some(acacia_binary::Value::Integer(read_u8(cursor)? as i64)),
         DYNAMIC_TAG_STRING => read_dynamic_string_value(cursor),
-        DYNAMIC_TAG_I8 => Some(toml::Value::Integer(read_i8(cursor)? as i64)),
-        DYNAMIC_TAG_U16 => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
-        DYNAMIC_TAG_CHAR => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
+        DYNAMIC_TAG_I8 => Some(acacia_binary::Value::Integer(read_i8(cursor)? as i64)),
+        DYNAMIC_TAG_U16 => Some(acacia_binary::Value::Integer(read_u16(cursor)? as i64)),
+        DYNAMIC_TAG_CHAR => Some(acacia_binary::Value::Integer(read_u16(cursor)? as i64)),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_dynamic_ref(cursor),
         FIELD_TAG_REFERENCE_RID => {
             let rid = read_u64(cursor)?;
-            (rid <= MAX_REFERENCE_RID).then_some(toml::Value::Integer(rid as i64))
+            (rid <= MAX_REFERENCE_RID).then_some(acacia_binary::Value::Integer(rid as i64))
         }
         _ => None,
     }
@@ -135,7 +135,7 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
 
 fn write_dynamic_float_vector(
     out: &mut Vec<u8>,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     component_count: usize,
 ) -> Option<()> {
     let components = value
@@ -159,20 +159,20 @@ fn write_dynamic_float_vector(
 fn read_dynamic_float_vector(
     cursor: &mut Cursor<&[u8]>,
     component_count: usize,
-) -> Option<toml::Value> {
+) -> Option<acacia_binary::Value> {
     let mut components = Vec::with_capacity(component_count);
     for _ in 0..component_count {
-        components.push(toml::Value::Float(read_f32(cursor)? as f64));
+        components.push(acacia_binary::Value::Float(read_f32(cursor)? as f64));
     }
-    Some(toml::Value::Array(components))
+    Some(acacia_binary::Value::Array(components))
 }
 
 /// Write one 16-byte world/asset reference element: the raw UUID bytes, or all
-/// zero for an empty string or explicit null marker. Other TOML values and
+/// zero for an empty string or explicit null marker. Other values and
 /// malformed UUID strings are rejected, matching strict fixed-blob hydration.
-fn write_dynamic_ref(out: &mut Vec<u8>, value: &toml::Value) -> Option<()> {
+fn write_dynamic_ref(out: &mut Vec<u8>, value: &acacia_binary::Value) -> Option<()> {
     let mut bytes = [0u8; 16];
-    if !is_null_toml_value(value) {
+    if !is_null_value(value) {
         let text = value.as_str()?;
         if !text.is_empty() {
             let uuid = uuid::Uuid::parse_str(text).ok()?;
@@ -185,12 +185,12 @@ fn write_dynamic_ref(out: &mut Vec<u8>, value: &toml::Value) -> Option<()> {
 
 /// Read one 16-byte world/asset reference element back into a UUID string, or an
 /// empty string when the slot is all zero (the null reference).
-fn read_dynamic_ref(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> {
+fn read_dynamic_ref(cursor: &mut Cursor<&[u8]>) -> Option<acacia_binary::Value> {
     let bytes = read_exact::<16>(cursor)?;
     if bytes.iter().all(|byte| *byte == 0) {
-        Some(toml::Value::String(String::new()))
+        Some(acacia_binary::Value::String(String::new()))
     } else {
-        Some(toml::Value::String(
+        Some(acacia_binary::Value::String(
             uuid::Uuid::from_bytes(bytes).to_string(),
         ))
     }
@@ -202,10 +202,10 @@ fn write_dynamic_string(out: &mut Vec<u8>, value: &str) {
     out.extend_from_slice(bytes);
 }
 
-fn read_dynamic_string_value(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> {
+fn read_dynamic_string_value(cursor: &mut Cursor<&[u8]>) -> Option<acacia_binary::Value> {
     let len = read_i32(cursor)?;
     if len == -1 {
-        return Some(null_toml_value());
+        return Some(null_value());
     }
     if len < -1 {
         return None;
@@ -218,5 +218,5 @@ fn read_dynamic_string_value(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> 
     }
     let bytes = data[pos..pos + len].to_vec();
     cursor.set_position((pos + len) as u64);
-    String::from_utf8(bytes).ok().map(toml::Value::String)
+    String::from_utf8(bytes).ok().map(acacia_binary::Value::String)
 }

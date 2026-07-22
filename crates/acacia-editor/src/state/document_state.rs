@@ -5,7 +5,7 @@ use uuid::Uuid;
 use super::node_instances::canonicalized_authored_nodes;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
-    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT_V1,
+    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT,
 };
 
 impl EditorState {
@@ -90,7 +90,7 @@ impl EditorState {
         let header = NodeHeader {
             id: Uuid::new_v4(),
             name: world_name_from_path(&relative_path),
-            format_version: NODE_FILE_FORMAT_V1,
+            format_version: NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         };
         let root = NodeData {
@@ -107,8 +107,8 @@ impl EditorState {
                 NodeDimension::D2 => Some(Transform2DData::default()),
                 NodeDimension::D3 | NodeDimension::General => None,
             },
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -278,7 +278,7 @@ impl EditorState {
                 // The extracted node_asset's nodes carry authoritative `dimension`
                 // keys, so the node_asset file is `format_version = 1` like every
                 // other saved node file.
-                format_version: NODE_FILE_FORMAT_V1,
+                format_version: NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes,
@@ -297,7 +297,7 @@ impl EditorState {
                 name: document.name.clone(),
                 // Every node carries an authoritative `dimension` key, so the
                 // saved file must declare the strict v1 format.
-                format_version: NODE_FILE_FORMAT_V1,
+                format_version: NODE_FILE_FORMAT,
                 settings: document.settings.clone(),
             },
             nodes: self

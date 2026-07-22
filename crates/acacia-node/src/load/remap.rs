@@ -16,7 +16,7 @@
 fn remap_node_ref_fields(
     world: &World,
     script_name: &str,
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     authoring_to_new: &HashMap<Uuid, Uuid>,
 ) {
     use acacia_scripting_core::field_map::{
@@ -59,9 +59,9 @@ fn remap_node_ref_fields(
 
 #[cfg(feature = "scripting")]
 fn script_field_value_mut<'a>(
-    table: &'a mut toml::map::Map<String, toml::Value>,
+    table: &'a mut acacia_binary::Table,
     path: &str,
-) -> Option<&'a mut toml::Value> {
+) -> Option<&'a mut acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get_mut(path);
     }
@@ -70,8 +70,8 @@ fn script_field_value_mut<'a>(
 }
 
 #[cfg(feature = "scripting")]
-fn remap_toml_node_ref(value: &mut toml::Value, authoring_to_new: &HashMap<Uuid, Uuid>) {
-    let toml::Value::String(stored) = value else {
+fn remap_toml_node_ref(value: &mut acacia_binary::Value, authoring_to_new: &HashMap<Uuid, Uuid>) {
+    let acacia_binary::Value::String(stored) = value else {
         return;
     };
     if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
@@ -91,6 +91,7 @@ fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) ->
 }
 
 /// Read a node file from disk.
+#[cfg(any(feature = "authoring", test))]
 pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
     let content = fs::read_to_string(path)?;
     Ok(content)

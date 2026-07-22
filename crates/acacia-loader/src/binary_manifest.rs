@@ -2,14 +2,14 @@
 //!
 //! Mirrors [`crate::binary_catalog`]: a `MAGIC` tag, a `u32` version, then every
 //! field written in declared order with the little-endian, length-prefixed,
-//! bounds-checked primitives from [`crate::binary_io`]. Parsing rejects a bad
+//! bounds-checked primitives from [`acacia_binary::binary_io`]. Parsing rejects a bad
 //! magic, an unknown version, unknown enum tags, and any trailing bytes.
 
-use crate::binary_io::{
+use crate::error::AssetError;
+use acacia_binary::binary_io::{
     read_opt_f32, read_opt_str, read_opt_u32, read_str, read_str_vec, read_u16, read_u32,
     write_opt_f32, write_opt_str, write_opt_u32, write_str, write_str_vec, write_u16, write_u32,
 };
-use crate::error::AssetError;
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -87,7 +87,6 @@ impl SoftwareAdapterPolicy {
 /// Graphics section of the runtime manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphicsManifest {
-    pub backend: String,
     pub device_preference: GraphicsPreference,
     pub software_adapter: SoftwareAdapterPolicy,
     pub adapter_index: Option<u32>,
@@ -153,7 +152,6 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
 }
 
 fn encode_graphics(buf: &mut Vec<u8>, graphics: &GraphicsManifest) {
-    write_str(buf, &graphics.backend);
     buf.push(graphics.device_preference.as_u8());
     buf.push(graphics.software_adapter.as_u8());
     write_opt_u32(buf, graphics.adapter_index);
@@ -235,13 +233,11 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
 }
 
 fn decode_graphics(bytes: &[u8], pos: &mut usize) -> Result<GraphicsManifest, AssetError> {
-    let backend = read_str(bytes, pos)?.to_owned();
     let device_preference = GraphicsPreference::from_u8(read_tag(bytes, pos)?)?;
     let software_adapter = SoftwareAdapterPolicy::from_u8(read_tag(bytes, pos)?)?;
     let adapter_index = read_opt_u32(bytes, pos)?;
 
     Ok(GraphicsManifest {
-        backend,
         device_preference,
         software_adapter,
         adapter_index,
@@ -277,7 +273,6 @@ mod tests {
             engine_packages: vec!["acacia-core".to_string(), "acacia-render".to_string()],
             project_settings: vec!["settings/project/rendering_2d.acaciadata".to_string()],
             graphics: GraphicsManifest {
-                backend: "metal".to_string(),
                 device_preference: GraphicsPreference::Performance,
                 software_adapter: SoftwareAdapterPolicy::AllowFallback,
                 adapter_index: Some(1),
@@ -304,7 +299,6 @@ mod tests {
             engine_packages: Vec::new(),
             project_settings: Vec::new(),
             graphics: GraphicsManifest {
-                backend: "disabled".to_string(),
                 device_preference: GraphicsPreference::Auto,
                 software_adapter: SoftwareAdapterPolicy::Forbid,
                 adapter_index: None,

@@ -102,23 +102,26 @@ fn ui_document_canvas_preview_settings(
         .filter_map(|node| {
             node.components
                 .get("UICanvas")
-                .and_then(toml::Value::as_table)
+                .and_then(acacia_binary::Value::as_table)
         })
         .find_map(|canvas| {
-            (canvas.get("Document").and_then(toml::Value::as_str) == Some(asset_id))
-                .then(|| ui_document_canvas_preview_settings_from_table(canvas))
+            (canvas
+                .get("Document")
+                .and_then(acacia_binary::Value::as_str)
+                == Some(asset_id))
+            .then(|| ui_document_canvas_preview_settings_from_table(canvas))
         })
         .unwrap_or_default()
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_canvas_preview_settings_from_table(
-    canvas: &toml::Table,
+    canvas: &acacia_binary::Table,
 ) -> UiDocumentCanvasPreviewSettings {
     let mut settings = UiDocumentCanvasPreviewSettings::default();
     if let Some(resolution) = canvas
         .get("ReferenceResolution")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
     {
         if let (Some(width), Some(height)) = (
             resolution.first().and_then(toml_value_as_f32),
@@ -133,7 +136,10 @@ fn ui_document_canvas_preview_settings_from_table(
     if let Some(value) = canvas.get("PixelsPerUnit").and_then(toml_value_as_f32) {
         settings.pixels_per_unit = value.max(0.0001);
     }
-    if let Some(world_size) = canvas.get("WorldSize").and_then(toml::Value::as_array) {
+    if let Some(world_size) = canvas
+        .get("WorldSize")
+        .and_then(acacia_binary::Value::as_array)
+    {
         if let (Some(width), Some(height)) = (
             world_size.first().and_then(toml_value_as_f32),
             world_size.get(1).and_then(toml_value_as_f32),
@@ -141,20 +147,26 @@ fn ui_document_canvas_preview_settings_from_table(
             settings.world_size = [width.max(0.0001), height.max(0.0001)];
         }
     }
-    if let Some(value) = canvas.get("DepthTest").and_then(toml::Value::as_bool) {
+    if let Some(value) = canvas
+        .get("DepthTest")
+        .and_then(acacia_binary::Value::as_bool)
+    {
         settings.depth_test = value;
     }
-    if let Some(value) = canvas.get("FaceCamera").and_then(toml::Value::as_bool) {
+    if let Some(value) = canvas
+        .get("FaceCamera")
+        .and_then(acacia_binary::Value::as_bool)
+    {
         settings.face_camera = value;
     }
     settings
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
-fn toml_value_as_f32(value: &toml::Value) -> Option<f32> {
+fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
     match value {
-        toml::Value::Float(value) => Some(*value as f32),
-        toml::Value::Integer(value) => Some(*value as f32),
+        acacia_binary::Value::Float(value) => Some(*value as f32),
+        acacia_binary::Value::Integer(value) => Some(*value as f32),
         _ => None,
     }
 }
@@ -192,62 +204,65 @@ fn ui_document_preview_world_with_settings(
         (preview_mode == UiDocumentPreviewMode::World2D).then(ui_preview_world_placement_node);
     let camera_id = camera_node.as_ref().map(|node| node.id);
     let placement_id = placement_node.as_ref().map(|node| node.id);
-    let mut canvas = toml::Table::new();
+    let mut canvas = acacia_binary::Table::new();
     canvas.insert(
         "Document".to_string(),
-        toml::Value::String(document_id.to_string()),
+        acacia_binary::Value::String(document_id.to_string()),
     );
     canvas.insert(
         "RenderMode".to_string(),
-        toml::Value::String(preview_mode.render_mode().to_string()),
+        acacia_binary::Value::String(preview_mode.render_mode().to_string()),
     );
     canvas.insert(
         "ScaleMode".to_string(),
-        toml::Value::String("ScaleWithScreenSize".to_string()),
+        acacia_binary::Value::String("ScaleWithScreenSize".to_string()),
     );
-    canvas.insert("TargetWindow".to_string(), toml::Value::Integer(0));
-    canvas.insert("SortOrder".to_string(), toml::Value::Integer(0));
+    canvas.insert("TargetWindow".to_string(), acacia_binary::Value::Integer(0));
+    canvas.insert("SortOrder".to_string(), acacia_binary::Value::Integer(0));
     canvas.insert(
         "ReferenceResolution".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(settings.reference_resolution[0] as f64),
-            toml::Value::Float(settings.reference_resolution[1] as f64),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(settings.reference_resolution[0] as f64),
+            acacia_binary::Value::Float(settings.reference_resolution[1] as f64),
         ]),
     );
     canvas.insert(
         "ScreenMatchMode".to_string(),
-        toml::Value::String("MatchWidthOrHeight".to_string()),
+        acacia_binary::Value::String("MatchWidthOrHeight".to_string()),
     );
     canvas.insert(
         "MatchWidthOrHeight".to_string(),
-        toml::Value::Float(settings.match_width_or_height as f64),
+        acacia_binary::Value::Float(settings.match_width_or_height as f64),
     );
     canvas.insert(
         "PixelsPerUnit".to_string(),
-        toml::Value::Float(settings.pixels_per_unit as f64),
+        acacia_binary::Value::Float(settings.pixels_per_unit as f64),
     );
     canvas.insert(
         "WorldSize".to_string(),
-        toml::Value::Array(if preview_mode == UiDocumentPreviewMode::World2D {
-            vec![toml::Value::Float(8.0), toml::Value::Float(4.5)]
+        acacia_binary::Value::Array(if preview_mode == UiDocumentPreviewMode::World2D {
+            vec![
+                acacia_binary::Value::Float(8.0),
+                acacia_binary::Value::Float(4.5),
+            ]
         } else {
             vec![
-                toml::Value::Float(settings.world_size[0] as f64),
-                toml::Value::Float(settings.world_size[1] as f64),
+                acacia_binary::Value::Float(settings.world_size[0] as f64),
+                acacia_binary::Value::Float(settings.world_size[1] as f64),
             ]
         }),
     );
     canvas.insert(
         "DepthTest".to_string(),
-        toml::Value::Boolean(settings.depth_test),
+        acacia_binary::Value::Boolean(settings.depth_test),
     );
     canvas.insert(
         "FaceCamera".to_string(),
-        toml::Value::Boolean(settings.face_camera),
+        acacia_binary::Value::Boolean(settings.face_camera),
     );
     canvas.insert(
         "TargetCamera".to_string(),
-        toml::Value::String(if preview_mode == UiDocumentPreviewMode::Camera2D {
+        acacia_binary::Value::String(if preview_mode == UiDocumentPreviewMode::Camera2D {
             camera_id.map(|id| id.to_string()).unwrap_or_default()
         } else {
             String::new()
@@ -255,15 +270,15 @@ fn ui_document_preview_world_with_settings(
     );
     canvas.insert(
         "WorldPlacement".to_string(),
-        toml::Value::String(if preview_mode == UiDocumentPreviewMode::World2D {
+        acacia_binary::Value::String(if preview_mode == UiDocumentPreviewMode::World2D {
             placement_id.map(|id| id.to_string()).unwrap_or_default()
         } else {
             String::new()
         }),
     );
 
-    let mut components = toml::Table::new();
-    components.insert("UICanvas".to_string(), toml::Value::Table(canvas));
+    let mut components = acacia_binary::Table::new();
+    components.insert("UICanvas".to_string(), acacia_binary::Value::Table(canvas));
 
     let mut nodes = Vec::new();
     if let Some(camera_node) = camera_node {
@@ -281,7 +296,7 @@ fn ui_document_preview_world_with_settings(
         transform_3d: None,
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -291,7 +306,7 @@ fn ui_document_preview_world_with_settings(
         header: NodeHeader {
             id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/header").uuid(),
             name: format!("{} UI Preview", asset.name),
-            format_version: acacia_node::NODE_FILE_FORMAT_V1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes,
@@ -300,15 +315,15 @@ fn ui_document_preview_world_with_settings(
 
 #[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_camera_node() -> NodeData {
-    let mut camera = toml::Table::new();
-    camera.insert("BackgroundA".to_string(), toml::Value::Float(1.0));
-    camera.insert("BackgroundB".to_string(), toml::Value::Float(0.02));
-    camera.insert("BackgroundG".to_string(), toml::Value::Float(0.02));
-    camera.insert("BackgroundR".to_string(), toml::Value::Float(0.02));
-    camera.insert("Priority".to_string(), toml::Value::Integer(0));
-    camera.insert("Zoom".to_string(), toml::Value::Float(1.0));
-    let mut components = toml::Table::new();
-    components.insert("Camera2D".to_string(), toml::Value::Table(camera));
+    let mut camera = acacia_binary::Table::new();
+    camera.insert("BackgroundA".to_string(), acacia_binary::Value::Float(1.0));
+    camera.insert("BackgroundB".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("BackgroundG".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("BackgroundR".to_string(), acacia_binary::Value::Float(0.02));
+    camera.insert("Priority".to_string(), acacia_binary::Value::Integer(0));
+    camera.insert("Zoom".to_string(), acacia_binary::Value::Float(1.0));
+    let mut components = acacia_binary::Table::new();
+    components.insert("Camera2D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
         id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/camera2d").uuid(),
         name: "UIPreviewCamera2D".to_string(),
@@ -318,7 +333,7 @@ fn ui_preview_camera_node() -> NodeData {
         transform_3d: None,
         transform_2d: Some(Transform2DData::default()),
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -336,8 +351,8 @@ fn ui_preview_world_placement_node() -> NodeData {
         dimension: Some("2d".to_string()),
         transform_3d: None,
         transform_2d: Some(Transform2DData::default()),
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,

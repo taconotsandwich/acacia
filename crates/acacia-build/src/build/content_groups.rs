@@ -12,7 +12,7 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
 
-const CATALOG_STAGING_SCHEMA_V1: u32 = 1;
+const CATALOG_STAGING_SCHEMA: u32 = 1;
 
 pub(super) fn parse_compression(
     group_name: &str,
@@ -238,7 +238,7 @@ pub(super) fn step_pack_content_groups(
     std::fs::create_dir_all(&catalog_staging)?;
 
     let entries_toml = toml::to_string(&CatalogStaging {
-        schema: CATALOG_STAGING_SCHEMA_V1,
+        schema: CATALOG_STAGING_SCHEMA,
         entries: all_entries,
         groups: all_groups,
     })
@@ -270,22 +270,15 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
     let staging_content = std::fs::read_to_string(&staging_path)?;
     let staging: CatalogStaging = toml::from_str(&staging_content)
         .map_err(|e| CliError::Other(format!("failed to parse catalog staging: {e}")))?;
-    if staging.schema != CATALOG_STAGING_SCHEMA_V1 {
+    if staging.schema != CATALOG_STAGING_SCHEMA {
         return Err(CliError::Other(format!(
-            "unsupported catalog staging schema version: {}; expected v1",
+            "unsupported catalog staging schema version: {}; expected 1",
             staging.schema
         )));
     }
 
     let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups);
     std::fs::write(data_dir.join("catalog.bin"), &catalog_bytes)?;
-
-    if ctx.profile == BuildProfile::Dev {
-        let toml_content = toml::to_string_pretty(&staging)
-            .map_err(|e| CliError::Other(format!("failed to serialize catalog TOML: {e}")))?;
-        std::fs::write(data_dir.join("catalog.toml"), toml_content)?;
-        eprintln!("  wrote catalog.toml (debug)");
-    }
 
     let _ = std::fs::remove_dir_all(data_dir.join(".catalog_staging"));
 

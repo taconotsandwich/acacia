@@ -64,16 +64,16 @@ namespace Acacia.Engine
         public static void BrowserPlayFree(int ptr) => PlayModeRuntime.InvokeFree((nint)ptr);
 
         [JSExport]
-        public static int BrowserDataLoad(int assetIdPtr, int assetIdLen, [JSMarshalAs<JSType.BigInt>] long typeId, int tomlPtr, int tomlLen) =>
-            DataBridge.InvokeLoadDataAsset((nint)assetIdPtr, assetIdLen, U64(typeId), (nint)tomlPtr, tomlLen);
+        public static int BrowserDataLoad(int assetIdPtr, int assetIdLen, [JSMarshalAs<JSType.BigInt>] long typeId, int payloadPtr, int payloadLen) =>
+            DataBridge.InvokeLoadDataAsset((nint)assetIdPtr, assetIdLen, U64(typeId), (nint)payloadPtr, payloadLen);
 
         [JSExport]
         public static int BrowserDataEvict(int assetIdPtr, int assetIdLen) =>
             DataBridge.InvokeEvictDataAsset((nint)assetIdPtr, assetIdLen);
 
         [JSExport]
-        public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int tomlPtr, int tomlLen) =>
-            DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)tomlPtr, tomlLen);
+        public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int payloadPtr, int payloadLen) =>
+            DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)payloadPtr, payloadLen);
 
         private static ulong U64(long value) => unchecked((ulong)value);
 

@@ -14,7 +14,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 acacia-import-cli = { path = "../acacia-import-cli", optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-run = { path = "../acacia-run", optional = true }
 clap = { version = "=4.6.1", features = ["derive"] }

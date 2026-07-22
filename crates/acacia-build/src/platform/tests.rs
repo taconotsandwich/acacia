@@ -148,6 +148,27 @@ fn rust_target_mappings() {
 }
 
 #[test]
+fn player_backend_is_fixed_by_target_platform() {
+    assert_eq!(
+        TargetPlatform::MacOS.graphics_backend(),
+        GraphicsBackend::Metal
+    );
+    for target in [
+        TargetPlatform::Windows,
+        TargetPlatform::Linux,
+        TargetPlatform::SteamOS,
+        TargetPlatform::Fedora,
+        TargetPlatform::Ubuntu,
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+    ] {
+        assert_eq!(target.graphics_backend(), GraphicsBackend::Wgpu);
+    }
+}
+
+#[test]
 fn windows_target_uses_one_gnu_abi_for_native_and_cross_builds() {
     assert_eq!(
         TargetPlatform::Windows.rust_target(),

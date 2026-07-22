@@ -115,7 +115,7 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored_with_enabled(
+    pending.insert_authored_fields_with_enabled(
         TICKER.to_owned(),
         acacia_scripting_core::field_tlv::encode_fields(&[]),
         true,

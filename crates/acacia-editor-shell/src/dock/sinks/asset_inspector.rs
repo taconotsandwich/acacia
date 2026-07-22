@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_api_desc::ComponentDescriptor;
 use acacia_editor::state::{
     asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
-    format_component_field, format_component_toml, resolve_layer_names, AssetEntry,
+    format_component_field, format_component_value, resolve_layer_names, AssetEntry,
     EditorPanelSnapshot, InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use slint::SharedString;
@@ -122,7 +122,7 @@ fn node_asset_component_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec
             Some(descriptor) => {
                 descriptor_component_fields(snapshot, component_name, descriptor, component_value)
             }
-            None => raw_toml_fields(title, component_name, component_value, false),
+            None => raw_value_fields(title, component_name, component_value, false),
         };
         rows.extend(read_only_section_rows(
             title,
@@ -147,7 +147,7 @@ fn node_asset_script_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec<In
                 vec![InspectorField::new(
                     script_name,
                     "Value",
-                    toml_display(script_value),
+                    value_display(script_value),
                 )],
                 &options,
             ));
@@ -156,7 +156,7 @@ fn node_asset_script_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec<In
 
         let fields = match find_script_behavior(snapshot, script_name) {
             Some(behavior) => descriptor_script_fields(snapshot, script_name, behavior, table),
-            None => raw_toml_table_fields(script_name, script_name, table, true),
+            None => raw_value_table_fields(script_name, script_name, table, true),
         };
         rows.extend(read_only_section_rows(
             script_name,
@@ -192,7 +192,7 @@ fn descriptor_component_fields(
     snapshot: &EditorPanelSnapshot,
     component_name: &str,
     descriptor: &ComponentDescriptor,
-    component_value: &toml::Value,
+    component_value: &acacia_binary::Value,
 ) -> Vec<InspectorField> {
     let group = component_display_name(descriptor).to_string();
     let stored_table = component_value.as_table();
@@ -218,7 +218,7 @@ fn descriptor_script_fields(
     snapshot: &EditorPanelSnapshot,
     script_name: &str,
     behavior: &ScriptBehaviorEntry,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
     behavior
         .editor_visible_fields()
@@ -240,7 +240,7 @@ fn descriptor_field_row(
     group: &str,
     component: &str,
     field: &acacia_api_desc::FieldDescriptor,
-    stored: Option<&toml::Value>,
+    stored: Option<&acacia_binary::Value>,
     script: bool,
 ) -> InspectorField {
     let value = format_component_field(&field.ty, stored, field.default_value.as_ref());
@@ -267,22 +267,22 @@ fn descriptor_field_row(
     row
 }
 
-fn raw_toml_fields(
+fn raw_value_fields(
     group: &str,
     component: &str,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     script: bool,
 ) -> Vec<InspectorField> {
     match value.as_table() {
-        Some(table) => raw_toml_table_fields(group, component, table, script),
-        None => vec![raw_toml_field(group, component, "Value", value, script)],
+        Some(table) => raw_value_table_fields(group, component, table, script),
+        None => vec![raw_value_field(group, component, "Value", value, script)],
     }
 }
 
-fn raw_toml_table_fields(
+fn raw_value_table_fields(
     group: &str,
     component: &str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     script: bool,
 ) -> Vec<InspectorField> {
     if table.is_empty() {
@@ -294,33 +294,33 @@ fn raw_toml_table_fields(
     }
     table
         .iter()
-        .map(|(name, value)| raw_toml_field(group, component, name, value, script))
+        .map(|(name, value)| raw_value_field(group, component, name, value, script))
         .collect()
 }
 
-fn raw_toml_field(
+fn raw_value_field(
     group: &str,
     component: &str,
     name: &str,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     script: bool,
 ) -> InspectorField {
-    let mut row = InspectorField::new(group, name, toml_display(value));
+    let mut row = InspectorField::new(group, name, value_display(value));
     row.field_key = name.to_string();
     row.component = component.to_string();
     row.is_script = script;
     row
 }
 
-fn toml_display(value: &toml::Value) -> String {
+fn value_display(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::Array(items) => items
+        acacia_binary::Value::Array(items) => items
             .iter()
-            .map(|item| format_component_toml(&acacia_api_desc::FieldType::String, item))
+            .map(|item| format_component_value(&acacia_api_desc::FieldType::String, item))
             .collect::<Vec<_>>()
             .join(", "),
-        toml::Value::Table(_) => value.to_string(),
-        other => format_component_toml(&acacia_api_desc::FieldType::String, other),
+        acacia_binary::Value::Table(_) => value.to_string(),
+        other => format_component_value(&acacia_api_desc::FieldType::String, other),
     }
 }
 

@@ -4,7 +4,7 @@ use super::*;
 fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     use std::sync::Mutex;
 
-    // Records (entity_bits, field toml) requested from managed instantiation.
+    // Records (entity_bits, binary fields) requested from managed instantiation.
     static ENTER_REQUESTS: Mutex<Vec<(u64, Vec<u8>)>> = Mutex::new(Vec::new());
 
     unsafe extern "C" fn recording_enter(
@@ -14,7 +14,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         _out_buf_len: *mut i32,
     ) -> i32 {
         // Decode the request buffer: repeated
-        // entity_bits(8) | name_len(2) | name | toml_len(4) | toml.
+        // entity_bits(8) | name_len(2) | name | fields_len(4) | fields.
         let buf = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
         let mut off = 0usize;
         let mut out = ENTER_REQUESTS.lock().unwrap();
@@ -23,11 +23,11 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
             off += 8;
             let name_len = u16::from_le_bytes(buf[off..off + 2].try_into().unwrap()) as usize;
             off += 2 + name_len;
-            let toml_len = u32::from_le_bytes(buf[off..off + 4].try_into().unwrap()) as usize;
+            let fields_len = u32::from_le_bytes(buf[off..off + 4].try_into().unwrap()) as usize;
             off += 4;
-            let toml = buf[off..off + toml_len].to_vec();
-            off += toml_len;
-            out.push((entity_bits, toml));
+            let fields = buf[off..off + fields_len].to_vec();
+            off += fields_len;
+            out.push((entity_bits, fields));
         }
         // Return no shells: this test asserts on the instantiation request, not
         // on managed shell creation (which requires the real managed runtime).
@@ -52,10 +52,11 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let source = world.spawn();
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending.scripts.insert(
-        "Game.Scripts.Spawned".to_string(),
-        b"speed = 7.5\n".to_vec(),
-    );
+    let field_payload = test_authored_fields(&[(
+        "speed",
+        acacia_scripting_core::field_tlv::AuthoredValue::Float(7.5),
+    )]);
+    pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), field_payload.clone());
     world.add_component(source, pending);
 
     // Clone during the pending window -- before the attach pass runs.
@@ -77,7 +78,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         src_reqs[0].1, clone_reqs[0].1,
         "clone's deep-copied fields round-trip to the attach pass identical to the source"
     );
-    assert_eq!(src_reqs[0].1, b"speed = 7.5\n".to_vec());
+    assert_eq!(src_reqs[0].1, field_payload);
 
     let source_pending = world
         .get_component::<acacia_scripting_core::PendingScriptFields>(source)
@@ -182,9 +183,12 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending.scripts.insert(
+    pending.insert_authored_fields(
         SCRIPT_NAME.to_string(),
-        format!("MusicLoop = \"{ASSET_ID}\"\n").into_bytes(),
+        test_authored_fields(&[(
+            "MusicLoop",
+            acacia_scripting_core::field_tlv::AuthoredValue::Str(ASSET_ID.to_owned()),
+        )]),
     );
     world.add_component(entity, pending);
 
@@ -244,9 +248,10 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.Spawned".to_string(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);
@@ -272,9 +277,10 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.ServerState".to_string(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.ServerState".to_string(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);
@@ -377,9 +383,10 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     world.insert_resource(store);
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.Spawned".to_string(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);

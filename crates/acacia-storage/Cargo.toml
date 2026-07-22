@@ -10,7 +10,6 @@ hmac.workspace = true
 sha2.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-toml.workspace = true
 uuid.workspace = true
 dirs.workspace = true
 

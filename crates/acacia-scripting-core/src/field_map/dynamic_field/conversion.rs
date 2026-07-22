@@ -1,12 +1,12 @@
 /// Convert a TOML field value into the generated binary dynamic-field format.
-pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) -> Option<Vec<u8>> {
+pub fn dynamic_value_to_binary(value: &acacia_binary::Value, field: &DynamicFieldEntry) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     match field.kind {
         DynamicFieldKind::Scalar => {
             write_dynamic_role(&mut bytes, field.value_tag, &field.value_layout, value)?;
         }
         DynamicFieldKind::Array | DynamicFieldKind::List => {
-            if is_null_toml_value(value) {
+            if is_null_value(value) {
                 write_i32(&mut bytes, -1);
                 return Some(bytes);
             }
@@ -17,7 +17,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             }
         }
         DynamicFieldKind::Dictionary => {
-            if is_null_toml_value(value) {
+            if is_null_value(value) {
                 write_i32(&mut bytes, -1);
                 return Some(bytes);
             }
@@ -37,7 +37,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             );
         }
         DynamicFieldKind::Set => {
-            if is_null_toml_value(value) {
+            if is_null_value(value) {
                 write_i32(&mut bytes, -1);
                 return Some(bytes);
             }
@@ -58,7 +58,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
 }
 
 /// Convert generated binary dynamic-field data into a TOML field value.
-pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option<toml::Value> {
+pub fn dynamic_binary_to_value(bytes: &[u8], field: &DynamicFieldEntry) -> Option<acacia_binary::Value> {
     let mut cursor = Cursor::new(bytes);
     match field.kind {
         DynamicFieldKind::Scalar => {
@@ -68,7 +68,7 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
         DynamicFieldKind::Array | DynamicFieldKind::List => {
             let count = read_i32(&mut cursor)?;
             if count == -1 {
-                return cursor_at_end(&cursor).then(null_toml_value);
+                return cursor_at_end(&cursor).then(null_value);
             }
             if count < -1 {
                 return None;
@@ -81,11 +81,11 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
                     &field.element_layout,
                 )?);
             }
-            cursor_at_end(&cursor).then_some(toml::Value::Array(values))
+            cursor_at_end(&cursor).then_some(acacia_binary::Value::Array(values))
         }
         DynamicFieldKind::Dictionary => {
             if null_collection_payload(bytes)? {
-                return Some(null_toml_value());
+                return Some(null_value());
             }
             let index = build_hash_collection_index(
                 bytes,
@@ -106,11 +106,11 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
                 )?;
                 rows.push(dictionary_row(key, value));
             }
-            Some(toml::Value::Array(rows))
+            Some(acacia_binary::Value::Array(rows))
         }
         DynamicFieldKind::Set => {
             if null_collection_payload(bytes)? {
-                return Some(null_toml_value());
+                return Some(null_value());
             }
             let index = build_hash_collection_index(
                 bytes,
@@ -130,7 +130,7 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
                     )
                 })
                 .collect::<Option<Vec<_>>>()?;
-            Some(toml::Value::Array(values))
+            Some(acacia_binary::Value::Array(values))
         }
     }
 }

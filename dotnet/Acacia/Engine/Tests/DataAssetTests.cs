@@ -35,7 +35,7 @@ public class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml = "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\"\nlog_capacity = 44";
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<InputSettings>.From(id));
 
@@ -76,8 +76,8 @@ public class DataAssetTests
         Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\" extra"));
         Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalues = [1,,2]"));
         Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"A\"\nvalue = NaN"));
-        Assert.Throws<FormatException>(() => TomlReader.ToVector3(new List<object> { 1L, 2L }));
-        Assert.Throws<FormatException>(() => TomlReader.ToStringArray(new List<object> { 1L }));
+        Assert.Throws<FormatException>(() => DataValueReader.ToVector3(new List<object> { 1L, 2L }));
+        Assert.Throws<FormatException>(() => DataValueReader.ToStringArray(new List<object> { 1L }));
     }
 
     // ---- Nested [table] binding (finding #36) ----
@@ -94,7 +94,7 @@ public class DataAssetTests
             "columns = 4\n" +
             "rows = 8\n" +
             "uv_inset = 0.0078\n";
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
         var asset = handle.Asset;
@@ -120,7 +120,7 @@ public class DataAssetTests
             "[[blocks]]\n" +
             "id = 2\n" +
             "label = \"Dirt\"\n";
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
         var asset = handle.Asset;
@@ -149,7 +149,7 @@ public class DataAssetTests
             "[[blocks]]\n" +
             "id = 7\n" +
             "label = \"Log\"\n";
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
         var asset = handle.Asset;
@@ -175,7 +175,7 @@ public class DataAssetTests
             "[[ores]]\n" +
             "block = 9\n" +
             "veins = 1\n";
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedArrayDataAsset>.From(id));
         var asset = handle.Asset;
@@ -198,7 +198,8 @@ public class DataAssetTests
             "[atlas]\n" +
             "columns = 4\n" +
             "bogus = 3\n";
-        Assert.Throws<FormatException>(() => DataBridge.CacheDataAsset(id, toml));
+        Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
     }
 
     [Fact]
@@ -210,7 +211,8 @@ public class DataAssetTests
         var toml =
             "type = \"NestedDataAsset\"\n" +
             "atlas = 5\n";
-        Assert.Throws<FormatException>(() => DataBridge.CacheDataAsset(id, toml));
+        Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
     }
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
@@ -246,7 +248,7 @@ public class DataAssetTests
             "path = \"Keyboard/Space\"\n";
 
         // 0 == managed parse + create + populate succeeded; the native loader proceeds to intern.
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
         Assert.IsType<InputActionMapAsset>(DataBridge.GetCached(id));
     }
 }

@@ -29,7 +29,7 @@ pub struct ComponentSchema {
 pub struct FieldSchema {
     pub name: String,
     pub field_type: FieldType,
-    pub default_value: Option<toml::Value>,
+    pub default_value: Option<acacia_binary::Value>,
     #[serde(default)]
     pub native_default: bool,
     pub attributes: Vec<FieldAttribute>,
@@ -89,14 +89,14 @@ impl ComponentSchema {
         }
     }
 
-    /// Build a TOML table with default values for all fields in this schema.
-    pub fn default_toml_table(&self) -> toml::map::Map<std::string::String, toml::Value> {
-        let mut table = toml::map::Map::new();
+    /// Build a value table with default values for all fields in this schema.
+    pub fn default_value_table(&self) -> acacia_binary::Table {
+        let mut table = acacia_binary::Table::new();
         for field in &self.fields {
             if let Some(ref default) = field.default_value {
                 table.insert(field.name.clone(), default.clone());
             } else if !field.native_default {
-                table.insert(field.name.clone(), field.field_type.default_toml_value());
+                table.insert(field.name.clone(), field.field_type.default_value());
             }
         }
         table
@@ -141,32 +141,42 @@ impl ComponentSchema {
 }
 
 impl FieldType {
-    /// Return the default TOML value for this field type.
-    pub fn default_toml_value(&self) -> toml::Value {
+    /// Return the default value value for this field type.
+    pub fn default_value(&self) -> acacia_binary::Value {
         match self {
-            FieldType::Float => toml::Value::Float(0.0),
-            FieldType::Int => toml::Value::Integer(0),
-            FieldType::Bool => toml::Value::Boolean(false),
-            FieldType::String => toml::Value::String(std::string::String::new()),
-            FieldType::U8 => toml::Value::Integer(0),
-            FieldType::Vec2 => toml::Value::Array(vec![toml::Value::Float(0.0); 2]),
-            FieldType::Vec3 => toml::Value::Array(vec![toml::Value::Float(0.0); 3]),
-            FieldType::Vec4 => toml::Value::Array(vec![toml::Value::Float(0.0); 4]),
-            FieldType::Quat => toml::Value::Array(vec![
-                toml::Value::Float(0.0),
-                toml::Value::Float(0.0),
-                toml::Value::Float(0.0),
-                toml::Value::Float(1.0),
+            FieldType::Float => acacia_binary::Value::Float(0.0),
+            FieldType::Int => acacia_binary::Value::Integer(0),
+            FieldType::Bool => acacia_binary::Value::Boolean(false),
+            FieldType::String => acacia_binary::Value::String(std::string::String::new()),
+            FieldType::U8 => acacia_binary::Value::Integer(0),
+            FieldType::Vec2 => {
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2])
+            }
+            FieldType::Vec3 => {
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 3])
+            }
+            FieldType::Vec4 => {
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 4])
+            }
+            FieldType::Quat => acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(0.0),
+                acacia_binary::Value::Float(0.0),
+                acacia_binary::Value::Float(0.0),
+                acacia_binary::Value::Float(1.0),
             ]),
-            FieldType::Color => toml::Value::Array(vec![toml::Value::Float(1.0); 4]),
+            FieldType::Color => {
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(1.0); 4])
+            }
             FieldType::Enum(variants) => {
-                toml::Value::String(variants.first().cloned().unwrap_or_default())
+                acacia_binary::Value::String(variants.first().cloned().unwrap_or_default())
             }
             FieldType::AssetRef(_) | FieldType::EntityRef | FieldType::ComponentRef(_) => {
-                toml::Value::String(std::string::String::new())
+                acacia_binary::Value::String(std::string::String::new())
             }
-            FieldType::BVec3 => toml::Value::Array(vec![toml::Value::Boolean(false); 3]),
-            FieldType::U64 => toml::Value::Integer(0),
+            FieldType::BVec3 => {
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Boolean(false); 3])
+            }
+            FieldType::U64 => acacia_binary::Value::Integer(0),
         }
     }
 
@@ -319,7 +329,7 @@ pub fn register_schema_components(
 
         let schema_name: &'static str = Box::leak(registered_name.into_boxed_str());
         let type_id = component_type_id_from_name(schema_name);
-        let default_table = schema.default_toml_table();
+        let default_table = schema.default_value_table();
         let requires: Vec<&'static str> = schema
             .requires
             .iter()
@@ -329,7 +339,7 @@ pub fn register_schema_components(
         let serialize_fn: SerializeFn = Arc::new(move |world, entity| {
             let dc = world.get_component::<DynamicComponents>(entity)?;
             let table = dc.get(schema_name)?;
-            Some(toml::Value::Table(table.clone()))
+            Some(acacia_binary::Value::Table(table.clone()))
         });
 
         let default_for_deser = default_table.clone();
@@ -338,7 +348,7 @@ pub fn register_schema_components(
                 .as_table()
                 .ok_or_else(|| NodeError::ComponentDeserialize {
                     component: schema_name.to_string(),
-                    message: "expected TOML table".to_string(),
+                    message: "expected value table".to_string(),
                 })?;
 
             if world.get_component::<DynamicComponents>(entity).is_none() {
@@ -359,7 +369,7 @@ pub fn register_schema_components(
 
         let default_table_for_default_fn = default_table;
         let default_fn: Option<DefaultFn> = Some(Arc::new(move || {
-            toml::Value::Table(default_table_for_default_fn.clone())
+            acacia_binary::Value::Table(default_table_for_default_fn.clone())
         }));
 
         registry.register_custom(NodeComponentDescriptor::with_component_descriptor(

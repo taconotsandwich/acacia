@@ -232,13 +232,13 @@ public class TomlReaderTests
     [Fact]
     public void ToTable_RejectsNonTable()
     {
-        Assert.Throws<FormatException>(() => TomlReader.ToTable(5L, "atlas"));
+        Assert.Throws<FormatException>(() => DataValueReader.ToTable(5L, "atlas"));
     }
 
     [Fact]
     public void ToTableArray_RejectsNonArray()
     {
-        Assert.Throws<FormatException>(() => TomlReader.ToTableArray(5L, "blocks"));
+        Assert.Throws<FormatException>(() => DataValueReader.ToTableArray(5L, "blocks"));
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class TomlReaderTests
     public void ToVector3_FromArray()
     {
         var list = new List<object> { 1.0, 2.0, 3.0 };
-        var v = TomlReader.ToVector3(list);
+        var v = DataValueReader.ToVector3(list);
         Assert.Equal(1.0f, v.X);
         Assert.Equal(2.0f, v.Y);
         Assert.Equal(3.0f, v.Z);
@@ -267,7 +267,7 @@ public class TomlReaderTests
     public void ToQuaternion_FromArray()
     {
         var list = new List<object> { 0.0, 0.0, 0.0, 1.0 };
-        var q = TomlReader.ToQuaternion(list);
+        var q = DataValueReader.ToQuaternion(list);
         Assert.Equal(0.0f, q.X);
         Assert.Equal(0.0f, q.Y);
         Assert.Equal(0.0f, q.Z);

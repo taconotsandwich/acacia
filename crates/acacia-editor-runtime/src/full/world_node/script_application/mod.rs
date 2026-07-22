@@ -19,7 +19,7 @@ struct PreparedLiveScript {
     type_id: ScriptTypeId,
     fixed_fields: Vec<u8>,
     dynamic_fields: Vec<(String, Vec<u8>)>,
-    authored_toml: Vec<u8>,
+    field_payload: Vec<u8>,
     enabled: bool,
 }
 
@@ -242,9 +242,9 @@ pub(super) fn apply_script_application(
                 ));
             }
         } else {
-            pending.insert_authored_with_enabled(
+            pending.insert_authored_fields_with_enabled(
                 desired.canonical_name.clone(),
-                desired.authored_toml.clone(),
+                desired.field_payload.clone(),
                 desired.enabled,
             );
         }

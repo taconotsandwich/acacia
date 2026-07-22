@@ -29,14 +29,14 @@ pub(super) enum BuiltinFeatureContext {
 #[cfg(test)]
 pub(super) fn builtin_feature(
     id: &str,
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
 ) -> Result<Box<dyn RenderFeature>, String> {
     builtin_feature_with_context(id, settings, BuiltinFeatureContext::Standard)
 }
 
 pub(super) fn builtin_feature_with_context(
     id: &str,
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     _context: BuiltinFeatureContext,
 ) -> Result<Box<dyn RenderFeature>, String> {
     match id {

@@ -54,13 +54,13 @@ fn camera_orthographic_framing_round_trips() {
     let value = (descriptor.serialize_fn)(&world, entity).unwrap();
     let table = value.as_table().unwrap();
     assert_eq!(
-        table.get("Aspect").and_then(toml::Value::as_float),
+        table.get("Aspect").and_then(acacia_binary::Value::as_float),
         Some(3.0)
     );
     assert_eq!(
         table
             .get("OrthographicSize")
-            .and_then(toml::Value::as_float),
+            .and_then(acacia_binary::Value::as_float),
         Some(4.0)
     );
     assert!(!table.contains_key("Fov"));
@@ -92,10 +92,11 @@ fn camera_enabled_rejects_integer() {
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let mut table = toml::map::Map::new();
-    table.insert("Enabled".into(), toml::Value::Integer(0));
+    let mut table = acacia_binary::Table::new();
+    table.insert("Enabled".into(), acacia_binary::Value::Integer(0));
 
-    let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
+    let result =
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
@@ -134,13 +135,14 @@ fn camera_clear_mode_rejects_unknown_value() {
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let mut table = toml::map::Map::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "ClearMode".into(),
-        toml::Value::String("LegacyClear".into()),
+        acacia_binary::Value::String("LegacyClear".into()),
     );
 
-    let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
+    let result =
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
@@ -155,13 +157,14 @@ fn camera_projection_type_rejects_unknown_value() {
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let mut table = toml::map::Map::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "ProjectionType".into(),
-        toml::Value::String("LegacyProjection".into()),
+        acacia_binary::Value::String("LegacyProjection".into()),
     );
 
-    let result = (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table));
+    let result =
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());

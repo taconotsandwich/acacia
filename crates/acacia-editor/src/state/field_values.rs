@@ -34,11 +34,11 @@ pub(crate) fn parse_component_field_value(
     value: &str,
     component: &str,
     field: &str,
-) -> Result<toml::Value, EditorStateError> {
+) -> Result<acacia_binary::Value, EditorStateError> {
     match ty {
         FieldType::Bool => match value.trim() {
-            "true" => Ok(toml::Value::Boolean(true)),
-            "false" => Ok(toml::Value::Boolean(false)),
+            "true" => Ok(acacia_binary::Value::Boolean(true)),
+            "false" => Ok(acacia_binary::Value::Boolean(false)),
             _ => Err(invalid_component_input(
                 component,
                 field,
@@ -49,7 +49,7 @@ pub(crate) fn parse_component_field_value(
         FieldType::I32 | FieldType::I64 => value
             .trim()
             .parse::<i64>()
-            .map(toml::Value::Integer)
+            .map(acacia_binary::Value::Integer)
             .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
         FieldType::U32 | FieldType::U64 => {
             let parsed = value
@@ -64,22 +64,22 @@ pub(crate) fn parse_component_field_value(
                     "value exceeds supported integer range",
                 )
             })?;
-            Ok(toml::Value::Integer(signed))
+            Ok(acacia_binary::Value::Integer(signed))
         }
         FieldType::F32 | FieldType::F64 => value
             .trim()
             .parse::<f64>()
-            .map(toml::Value::Float)
+            .map(acacia_binary::Value::Float)
             .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
-        FieldType::String => Ok(toml::Value::String(value.to_string())),
+        FieldType::String => Ok(acacia_binary::Value::String(value.to_string())),
         FieldType::Vec2 => parse_float_array(value, 2)
-            .map(toml::Value::Array)
+            .map(acacia_binary::Value::Array)
             .map_err(|message| invalid_component_input(component, field, value, message)),
         FieldType::Vec3 => parse_float_array(value, 3)
-            .map(toml::Value::Array)
+            .map(acacia_binary::Value::Array)
             .map_err(|message| invalid_component_input(component, field, value, message)),
         FieldType::Vec4 | FieldType::Quat => parse_float_array(value, 4)
-            .map(toml::Value::Array)
+            .map(acacia_binary::Value::Array)
             .map_err(|message| invalid_component_input(component, field, value, message)),
         FieldType::Color => {
             let parts = value
@@ -104,14 +104,14 @@ pub(crate) fn parse_component_field_value(
                         "expected 3 or 4 numeric color components",
                     )
                 })?;
-                items.push(toml::Value::Float(parsed));
+                items.push(acacia_binary::Value::Float(parsed));
             }
-            Ok(toml::Value::Array(items))
+            Ok(acacia_binary::Value::Array(items))
         }
         FieldType::Enum { variants } => {
             let trimmed = value.trim();
             if variants.iter().any(|variant| variant == trimmed) {
-                Ok(toml::Value::String(trimmed.to_string()))
+                Ok(acacia_binary::Value::String(trimmed.to_string()))
             } else {
                 Err(invalid_component_input(
                     component,
@@ -122,7 +122,7 @@ pub(crate) fn parse_component_field_value(
             }
         }
         FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
-            Ok(toml::Value::String(value.trim().to_string()))
+            Ok(acacia_binary::Value::String(value.trim().to_string()))
         }
         FieldType::Reference { .. } => Err(invalid_component_input(
             component,
@@ -142,7 +142,7 @@ pub(crate) fn parse_component_field_value(
     }
 }
 
-fn parse_float_array(value: &str, n: usize) -> Result<Vec<toml::Value>, String> {
+fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>, String> {
     let parts = value
         .split([',', ' '])
         .filter(|part| !part.trim().is_empty())
@@ -154,7 +154,7 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<toml::Value>, String> 
     let mut items = Vec::with_capacity(n);
     for part in parts {
         let parsed = part.trim().parse::<f64>().map_err(|err| err.to_string())?;
-        items.push(toml::Value::Float(parsed));
+        items.push(acacia_binary::Value::Float(parsed));
     }
     Ok(items)
 }
@@ -180,15 +180,15 @@ fn invalid_script_field_value(
 /// raw text untrimmed. Read-only kinds (string/mixed arrays, tables, datetimes)
 /// reject the edit because the inspector renders them non-editable.
 pub(super) fn parse_script_field_value(
-    existing: &toml::Value,
+    existing: &acacia_binary::Value,
     value: &str,
     script: &str,
     field: &str,
-) -> Result<toml::Value, EditorStateError> {
+) -> Result<acacia_binary::Value, EditorStateError> {
     match existing {
-        toml::Value::Boolean(_) => match value.trim().to_ascii_lowercase().as_str() {
-            "true" => Ok(toml::Value::Boolean(true)),
-            "false" => Ok(toml::Value::Boolean(false)),
+        acacia_binary::Value::Boolean(_) => match value.trim().to_ascii_lowercase().as_str() {
+            "true" => Ok(acacia_binary::Value::Boolean(true)),
+            "false" => Ok(acacia_binary::Value::Boolean(false)),
             _ => Err(invalid_script_field_value(
                 script,
                 field,
@@ -196,35 +196,35 @@ pub(super) fn parse_script_field_value(
                 "expected 'true' or 'false'",
             )),
         },
-        toml::Value::Integer(_) => value
+        acacia_binary::Value::Integer(_) => value
             .trim()
             .parse::<i64>()
-            .map(toml::Value::Integer)
+            .map(acacia_binary::Value::Integer)
             .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
-        toml::Value::Float(_) => value
+        acacia_binary::Value::Float(_) => value
             .trim()
             .parse::<f64>()
-            .map(toml::Value::Float)
+            .map(acacia_binary::Value::Float)
             .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
-        toml::Value::String(_) => Ok(toml::Value::String(value.to_string())),
+        acacia_binary::Value::String(_) => Ok(acacia_binary::Value::String(value.to_string())),
         // Editability must match the renderer: only a homogeneous, non-empty
         // numeric array is editable, and `is_numeric_array` is the single source
         // of truth for that. Within it, integer arrays stay integer.
-        toml::Value::Array(items) if is_numeric_array(items) => {
-            if items.iter().all(toml::Value::is_integer) {
+        acacia_binary::Value::Array(items) if is_numeric_array(items) => {
+            if items.iter().all(acacia_binary::Value::is_integer) {
                 parse_script_int_array(value, script, field)
             } else {
                 parse_script_float_array(value, script, field)
             }
         }
-        toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => {
-            Err(invalid_script_field_value(
-                script,
-                field,
-                value,
-                "this script field type cannot be edited inline",
-            ))
-        }
+        acacia_binary::Value::Array(_)
+        | acacia_binary::Value::Table(_)
+        | acacia_binary::Value::Datetime(_) => Err(invalid_script_field_value(
+            script,
+            field,
+            value,
+            "this script field type cannot be edited inline",
+        )),
     }
 }
 
@@ -232,7 +232,7 @@ fn parse_script_int_array(
     value: &str,
     script: &str,
     field: &str,
-) -> Result<toml::Value, EditorStateError> {
+) -> Result<acacia_binary::Value, EditorStateError> {
     let mut items = Vec::new();
     for part in value
         .split([',', ' '])
@@ -242,16 +242,16 @@ fn parse_script_int_array(
             .trim()
             .parse::<i64>()
             .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
-        items.push(toml::Value::Integer(parsed));
+        items.push(acacia_binary::Value::Integer(parsed));
     }
-    Ok(toml::Value::Array(items))
+    Ok(acacia_binary::Value::Array(items))
 }
 
 fn parse_script_float_array(
     value: &str,
     script: &str,
     field: &str,
-) -> Result<toml::Value, EditorStateError> {
+) -> Result<acacia_binary::Value, EditorStateError> {
     let mut items = Vec::new();
     for part in value
         .split([',', ' '])
@@ -261,15 +261,15 @@ fn parse_script_float_array(
             .trim()
             .parse::<f64>()
             .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
-        items.push(toml::Value::Float(parsed));
+        items.push(acacia_binary::Value::Float(parsed));
     }
-    Ok(toml::Value::Array(items))
+    Ok(acacia_binary::Value::Array(items))
 }
 
 /// Whether every element of a TOML array is numeric and the array shares a
 /// single numeric type: all integers or all floats. Empty and mixed arrays
 /// return false, which keeps them read-only.
-pub(super) fn is_numeric_array(items: &[toml::Value]) -> bool {
+pub(super) fn is_numeric_array(items: &[acacia_binary::Value]) -> bool {
     if items.is_empty() {
         return false;
     }

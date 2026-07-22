@@ -17,23 +17,13 @@ use glam::Vec2;
 
 use crate::sprite_asset::{AtlasSpriteEntry, StoredTextureAtlas, TextureAtlas};
 
-/// Decode a `Stored*` cache payload that may be either a binary `AVAL` value
-/// (emitted by the importer) or TOML text (legacy dev caches and loader tests).
-/// The leading four bytes disambiguate the two encodings. Shared by the atlas,
+/// Decode an importer-emitted binary `AVAL` cache payload. Shared by the atlas,
 /// sprite, and animation loaders (this module is compiled headless, so the
 /// helper lives here rather than in the render-only `loader` module).
 pub(crate) fn decode_stored<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
-    if bytes.starts_with(b"AVAL") {
-        let value = acacia_loader::binary_value::decode(bytes)
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        value
-            .try_into()
-            .map_err(|e: toml::de::Error| AssetError::Deserialize(e.to_string()))
-    } else {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))
-    }
+    let value = acacia_binary::binary_value::decode(bytes)
+        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 
 /// Loads importer-emitted `.atlas` metadata without requiring a renderer.
@@ -147,7 +137,7 @@ mod tests {
             filter_mode: crate::sprite_asset::FilterMode::default(),
             alpha_mode: crate::sprite_asset::AlphaMode::default(),
         };
-        let bytes = toml::to_string(&stored).unwrap().into_bytes();
+        let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap());
         let mut ctx = LoadContext::new(AssetId::new());
 
         let atlas = TextureAtlasLoader.load(&bytes, &mut ctx).unwrap();

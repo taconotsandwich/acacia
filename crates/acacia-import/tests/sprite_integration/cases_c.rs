@@ -56,10 +56,10 @@ mode = "single"
         })
         .expect("sprite cache file");
     let sprite_bytes = fs::read(&sprite_cache).expect("read sprite cache");
-    let stored: StoredSprite = acacia_loader::binary_value::decode(&sprite_bytes)
-        .expect("decode sprite AVAL")
-        .try_into()
-        .expect("parse sprite value");
+    let stored: StoredSprite = acacia_binary::from_value(
+        acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
+    )
+    .expect("parse sprite value");
     assert_eq!(
         stored.normal_map,
         Some(normal_id),

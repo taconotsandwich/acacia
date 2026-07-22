@@ -262,11 +262,11 @@ public static partial class SaveSystem
         return operation;
     }
 
-    internal static void RequireSaveSchemaV1(long storedSchemaVersion)
+    internal static void RequireSaveSchema(long storedSchemaVersion)
     {
-        if (storedSchemaVersion != SaveSchemaV1)
+        if (storedSchemaVersion != SaveSchema)
             throw new InvalidOperationException(
-                $"Save schema version {storedSchemaVersion} is unsupported; expected v1.");
+                $"Save schema version {storedSchemaVersion} is unsupported; expected {SaveSchema}.");
     }
 
     private static NativeSaveSlotInfo[] DecodeNativeSlotInfos(byte[] bytes)

@@ -92,8 +92,11 @@ fn timeline_clip_blend_weight(
 
 /// Parse a clip's `interpolation` key into a curve interpolation mode, defaulting
 /// to `Linear` (the C# loader's default).
-fn timeline_interpolation_mode(clip: &toml::Table) -> InterpolationMode {
-    match clip.get("interpolation").and_then(toml::Value::as_str) {
+fn timeline_interpolation_mode(clip: &acacia_binary::Table) -> InterpolationMode {
+    match clip
+        .get("interpolation")
+        .and_then(acacia_binary::Value::as_str)
+    {
         Some("Step") => InterpolationMode::Step,
         Some("CubicSpline") => InterpolationMode::CubicSpline,
         _ => InterpolationMode::Linear,
@@ -101,7 +104,10 @@ fn timeline_interpolation_mode(clip: &toml::Table) -> InterpolationMode {
 }
 
 /// Read a fixed-length float vector from a keyframe `value` array.
-fn timeline_value_components(value: Option<&toml::Value>, expected: usize) -> Option<Vec<f32>> {
+fn timeline_value_components(
+    value: Option<&acacia_binary::Value>,
+    expected: usize,
+) -> Option<Vec<f32>> {
     let array = value?.as_array()?;
     if array.len() != expected {
         return None;
@@ -115,12 +121,12 @@ fn timeline_value_components(value: Option<&toml::Value>, expected: usize) -> Op
 }
 
 /// Shared placement fields for a sample clip (everything but the typed curve).
-fn timeline_sample_clip_timing(clip: &toml::Table) -> (f32, f32, f32, f32, f32) {
+fn timeline_sample_clip_timing(clip: &acacia_binary::Table) -> (f32, f32, f32, f32, f32) {
     let start = timeline_number(clip.get("start"));
     let duration = timeline_number(clip.get("duration"));
     let speed = clip
         .get("speed")
-        .and_then(toml::Value::as_float)
+        .and_then(acacia_binary::Value::as_float)
         .map_or(1.0, |speed| speed as f32);
     let blend_in = timeline_number(clip.get("blend_in"));
     let blend_out = timeline_number(clip.get("blend_out"));
@@ -128,7 +134,7 @@ fn timeline_sample_clip_timing(clip: &toml::Table) -> (f32, f32, f32, f32, f32) 
 }
 
 /// Parse a `TransformPosition`/`TransformScale` clip into a Vec3 sample clip.
-fn timeline_parse_vec3_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Vec3>> {
+fn timeline_parse_vec3_clip(clip: &acacia_binary::Table) -> Option<TimelineSampleClip<Vec3>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
     for keyframe in keyframes_array {
@@ -155,7 +161,7 @@ fn timeline_parse_vec3_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Vec
 }
 
 /// Parse a `TransformRotation` clip into a quaternion sample clip.
-fn timeline_parse_quat_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Quat>> {
+fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampleClip<Quat>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
     for keyframe in keyframes_array {
@@ -184,9 +190,9 @@ fn timeline_parse_quat_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Qua
 /// Collect the (<=2) clips active on a track at `time`, in lane order, paired
 /// with each clip's blend weight. The spec caps simultaneous overlap at two clips.
 fn timeline_active_clips<V>(
-    clips: &[toml::Value],
+    clips: &[acacia_binary::Value],
     time: f32,
-    parse: impl Fn(&toml::Table) -> Option<TimelineSampleClip<V>>,
+    parse: impl Fn(&acacia_binary::Table) -> Option<TimelineSampleClip<V>>,
 ) -> Vec<(TimelineSampleClip<V>, f32)>
 where
     V: serde::Serialize,
@@ -228,7 +234,7 @@ where
 /// track posts at `time`: one per active clip (<=2), mirroring how the C# runtime
 /// posts each clip to the per-`(entity, property)` blend pool. Empty when no clip
 /// is active, so the node keeps its authored value.
-fn timeline_vec3_contributions(clips: &[toml::Value], time: f32) -> Vec<(Vec3, f32)> {
+fn timeline_vec3_contributions(clips: &[acacia_binary::Value], time: f32) -> Vec<(Vec3, f32)> {
     timeline_active_clips(clips, time, timeline_parse_vec3_clip)
         .into_iter()
         .map(|(clip, weight)| {
@@ -240,7 +246,7 @@ fn timeline_vec3_contributions(clips: &[toml::Value], time: f32) -> Vec<(Vec3, f
 
 /// The `(sampled value, blend weight)` contributions a quaternion (rotation)
 /// track posts at `time`. See [`timeline_vec3_contributions`].
-fn timeline_quat_contributions(clips: &[toml::Value], time: f32) -> Vec<(Quat, f32)> {
+fn timeline_quat_contributions(clips: &[acacia_binary::Value], time: f32) -> Vec<(Quat, f32)> {
     timeline_active_clips(clips, time, timeline_parse_quat_clip)
         .into_iter()
         .map(|(clip, weight)| {
@@ -319,11 +325,11 @@ fn timeline_pool_for<'pools, P: Default>(
 /// they do at runtime instead of last-write-wins. Yields at most one edit per
 /// `(node, component)`. Muted tracks and tracks without a binding are skipped.
 pub(in crate::project) fn sample_timeline_table(
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     time: f32,
 ) -> Vec<TimelineSampleEdit> {
     let mut edits = Vec::new();
-    let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) else {
+    let Some(tracks) = table.get("tracks").and_then(acacia_binary::Value::as_array) else {
         return edits;
     };
     let mut positions: Vec<(String, TimelineVec3Pool)> = Vec::new();
@@ -335,20 +341,20 @@ pub(in crate::project) fn sample_timeline_table(
         };
         if track
             .get("muted")
-            .and_then(toml::Value::as_bool)
+            .and_then(acacia_binary::Value::as_bool)
             .unwrap_or(false)
         {
             continue;
         }
-        let Some(node) = track.get("binding").and_then(toml::Value::as_str) else {
+        let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
             continue;
         };
-        let Some(clips) = track.get("clips").and_then(toml::Value::as_array) else {
+        let Some(clips) = track.get("clips").and_then(acacia_binary::Value::as_array) else {
             continue;
         };
         match track
             .get("type")
-            .and_then(toml::Value::as_str)
+            .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default()
         {
             "TransformPosition" => {

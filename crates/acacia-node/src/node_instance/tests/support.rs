@@ -23,29 +23,36 @@ pub(super) fn node(id: u128, name: &str, parent: Option<u128>) -> NodeData {
         dimension: Some("3d".to_string()),
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: crate::file::SerializedReferenceTable::new(),
         instance: None,
         overrides: None,
     }
 }
 
-pub(super) fn with_component(mut n: NodeData, comp: &str, fields: toml::Table) -> NodeData {
+pub(super) fn with_component(
+    mut n: NodeData,
+    comp: &str,
+    fields: acacia_binary::Table,
+) -> NodeData {
     n.components
-        .insert(comp.to_string(), toml::Value::Table(fields));
+        .insert(comp.to_string(), acacia_binary::Value::Table(fields));
     n
 }
 
-pub(super) fn table(pairs: &[(&str, toml::Value)]) -> toml::Table {
+pub(super) fn table(pairs: &[(&str, acacia_binary::Value)]) -> acacia_binary::Table {
     pairs
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect()
 }
 
-pub(super) fn override_delta_v1(mut delta: toml::Table) -> toml::Table {
-    delta.insert("schema".into(), toml::Value::Integer(OVERRIDE_SCHEMA_V1));
+pub(super) fn override_delta(mut delta: acacia_binary::Table) -> acacia_binary::Table {
+    delta.insert(
+        "schema".into(),
+        acacia_binary::Value::Integer(OVERRIDE_SCHEMA),
+    );
     delta
 }
 
@@ -95,12 +102,12 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
 }
 
 #[cfg(feature = "scripting")]
-pub(super) fn nested_script(value: i64) -> toml::Value {
-    toml::Value::Table(toml::Table::from_iter([(
+pub(super) fn nested_script(value: i64) -> acacia_binary::Value {
+    acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         "Settings".into(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "Value".into(),
-            toml::Value::Integer(value),
+            acacia_binary::Value::Integer(value),
         )])),
     )]))
 }

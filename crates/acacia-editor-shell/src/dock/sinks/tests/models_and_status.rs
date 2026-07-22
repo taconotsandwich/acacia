@@ -147,7 +147,7 @@ fn log_rows_include_derived_validation_diagnostics() {
     let mut node = node("player", "Player", None, 0);
     node.components.insert(
         "SpriteRenderer2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
     let snapshot = state.snapshot();

@@ -1,4 +1,4 @@
-//! Loaders that bridge on-disk `Stored*` TOML representations and the runtime
+//! Loaders that bridge on-disk `Stored*` value representations and the runtime
 //! `Sprite`, `TextureAtlas`, `AnimationClip2D` types.
 //!
 //! The pattern mirrors `acacia-material`: deserialize the stored form,
@@ -171,9 +171,8 @@ mod tests {
     use acacia_loader::server::AssetServer;
 
     fn load_stored<T: serde::Serialize>(stored: &T) -> Vec<u8> {
-        toml::to_string(stored)
-            .expect("serialize stored")
-            .into_bytes()
+        let value = acacia_binary::to_value(stored).expect("serialize stored");
+        acacia_binary::binary_value::encode(&value)
     }
 
     #[test]
@@ -316,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn animation_clip2d_loader_rejects_schema_less_toml() {
+    fn animation_clip2d_loader_rejects_text_payload() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let schema_less_toml = format!(
@@ -329,18 +328,22 @@ mod tests {
         let mut ctx = LoadContext::new(AssetId::new());
         AnimationClip2DLoader
             .load(schema_less_toml.as_bytes(), &mut ctx)
-            .expect_err("schema-less TOML must be rejected");
+            .expect_err("text payload must be rejected");
     }
 
     #[test]
     fn animation_clip2d_loader_rejects_unsupported_schema() {
-        let source = format!(
-            "schema = {}\nframes = []\nframe_durations = []\nloop_mode = \"Loop\"\ndirection = \"forward\"\n",
-            u32::MAX
-        );
+        let stored = crate::sprite_asset::StoredAnimationClip2D {
+            schema: u32::MAX,
+            frames: Vec::new(),
+            frame_durations: Vec::new(),
+            loop_mode: crate::LoopMode::Loop,
+            direction: crate::sprite_asset::PlaybackDirection::Forward,
+        };
+        let payload = load_stored(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
         let err = AnimationClip2DLoader
-            .load(source.as_bytes(), &mut ctx)
+            .load(&payload, &mut ctx)
             .expect_err("unsupported schemas must be rejected");
         assert!(err
             .to_string()

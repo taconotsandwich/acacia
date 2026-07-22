@@ -90,6 +90,7 @@ acacia-terrain = [
     "dep:acacia-terrain",
     "acacia-terrain/runtime-render",
 ]
+terrain-authoring = ["acacia-terrain", "acacia-terrain/authoring"]
 internal-particles = ["dep:acacia-vfx", "acacia-render"]
 acacia-particles2d = [
     "acacia-render2d",
@@ -136,11 +137,12 @@ acacia-window = [
     "internal-window",
 ]
 acacia-http = ["acacia-core"]
-scripting = ["acacia-core"]
+scripting = ["acacia-core", "acacia-node/scripting"]
 scripting-rs = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-core = { path = "../acacia-core" }
@@ -165,7 +167,7 @@ acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }
@@ -186,7 +188,6 @@ uuid.workspace = true
 rayon.workspace = true
 tracing.workspace = true
 thiserror.workspace = true
-toml.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 xxhash-rust.workspace = true
@@ -199,11 +200,15 @@ tokio = { workspace = true, default-features = false, features = ["rt", "sync", 
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
 
 [[bench]]
 name = "dispatch_index"

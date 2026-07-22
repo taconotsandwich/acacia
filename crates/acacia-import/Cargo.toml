@@ -78,7 +78,7 @@ acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain-import",
     "dep:acacia-terrain",
-    "acacia-terrain/runtime",
+    "acacia-terrain/source",
 ]
 acacia-ui = ["acacia-window"]
 acacia-graph = [
@@ -145,9 +145,10 @@ scripting-rs = ["acacia-core"]
 codec-ffmpeg = ["acacia-video/codec-ffmpeg"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
@@ -162,7 +163,7 @@ acacia-image = { path = "../acacia-image", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
@@ -195,7 +196,7 @@ notify.workspace = true
 hound = { workspace = true, optional = true }
 lewton = { workspace = true, optional = true }
 serde.workspace = true
-toml.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
 
 [dev-dependencies]
 acacia-graph-view = { path = "../acacia-graph-view" }

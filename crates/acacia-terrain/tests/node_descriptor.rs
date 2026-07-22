@@ -20,8 +20,8 @@ use glam::{UVec2, Vec2};
 /// descriptor's `deserialize_fn`; the test inlines that step so the
 /// assertion is on the descriptor's behaviour rather than on the
 /// surrounding loader plumbing.
-fn parse_terrain_component_table(toml_text: &str) -> toml::Value {
-    let parsed: toml::Value = toml::from_str(toml_text).expect("valid TOML");
+fn parse_terrain_component_table(toml_text: &str) -> acacia_binary::Value {
+    let parsed: acacia_binary::Value = toml::from_str(toml_text).expect("valid TOML");
     parsed
         .get("node")
         .and_then(|n| n.get("components"))

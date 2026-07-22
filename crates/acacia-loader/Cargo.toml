@@ -5,6 +5,7 @@ edition = "2021"
 
 [features]
 default = []
+authoring = ["dep:toml"]
 http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
 zstd = ["dep:zstd"]
 
@@ -20,7 +21,7 @@ flume.workspace = true
 lz4_flex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-toml.workspace = true
+toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -35,3 +36,9 @@ wiremock.workspace = true
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-image = { path = "../acacia-image" }
 image.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["authoring"]

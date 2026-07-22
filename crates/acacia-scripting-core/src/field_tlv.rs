@@ -1,6 +1,6 @@
-//! Self-describing binary encoding (TLV) for native Rust script field payloads.
+//! Self-describing binary encoding (TLV) for authored script field payloads.
 //!
-//! A native script's authored field table rides the pipeline - packed node
+//! A script's authored field table rides the pipeline - packed node
 //! binary, then [`PendingScriptFields`](crate::pending_script_fields) staging -
 //! as a compact tag-length-value blob rather than TOML text. The runtime attach
 //! path decodes it with [`decode_fields`] alone, which never parses TOML: TOML
@@ -27,14 +27,13 @@
 //! | 5    | `Table`    | `u32 count` + `count` (`u32 key_len`+key+value)     |
 //! | 6    | `Datetime` | `u32 len` + UTF-8 bytes (RFC 3339 text)             |
 //!
-//! The tag set mirrors the `toml::Value` variants exactly, so a native field
-//! table round-trips through the [toml bridge](encode_toml_table) losslessly and
-//! the reader's coercion policy is byte-for-byte the TOML one.
+//! The tag set mirrors the `acacia_binary::Value` variants exactly, so an authored field
+//! table round-trips through [`encode_value_table`] losslessly.
 
 use std::fmt;
 
 /// The wire-format version stamped as the first byte of every payload.
-pub const FIELD_TLV_V1: u8 = 1;
+pub const FIELD_TLV_FORMAT: u8 = 1;
 
 const TAG_BOOL: u8 = 0;
 const TAG_INT: u8 = 1;
@@ -44,9 +43,8 @@ const TAG_ARRAY: u8 = 4;
 const TAG_TABLE: u8 = 5;
 const TAG_DATETIME: u8 = 6;
 
-/// One decoded authored value. The variants mirror `toml::Value` so the strict
-/// readers in [`crate::authored_fields`] apply the same coercion policy they did
-/// against TOML, and the [toml bridge](encode_toml_table) is lossless.
+/// One decoded authored value. The variants mirror `acacia_binary::Value` so the strict
+/// readers in [`crate::authored_fields`] share one lossless value representation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AuthoredValue {
     Bool(bool),
@@ -85,7 +83,7 @@ impl fmt::Display for TlvError {
             Self::UnsupportedVersion(v) => {
                 write!(
                     f,
-                    "unsupported binary field payload version {v}; expected v1"
+                    "unsupported binary field payload version {v}; expected format 1"
                 )
             }
             Self::UnknownTag(t) => write!(f, "unknown binary field value tag {t}"),
@@ -100,11 +98,11 @@ impl std::error::Error for TlvError {}
 
 // ---- Encoder ---------------------------------------------------------------
 
-/// Encode a top-level field table to a V1 TLV payload. Empty tables retain the
+/// Encode a top-level field table to a TLV payload. Empty tables retain the
 /// version header and carry an entry count of zero.
 pub fn encode_fields(entries: &[(String, AuthoredValue)]) -> Vec<u8> {
     let mut out = Vec::with_capacity(1 + 4 + entries.len() * 8);
-    out.push(FIELD_TLV_V1);
+    out.push(FIELD_TLV_FORMAT);
     write_len(&mut out, entries.len());
     for (key, value) in entries {
         write_str(&mut out, key);
@@ -172,7 +170,7 @@ fn write_len(out: &mut Vec<u8>, len: usize) {
 pub fn decode_fields(bytes: &[u8]) -> Result<Vec<(String, AuthoredValue)>, TlvError> {
     let mut cursor = Cursor::new(bytes);
     let version = cursor.take_u8()?;
-    if version != FIELD_TLV_V1 {
+    if version != FIELD_TLV_FORMAT {
         return Err(TlvError::UnsupportedVersion(version));
     }
     let count = cursor.take_len()?;
@@ -262,72 +260,66 @@ impl<'a> Cursor<'a> {
     }
 }
 
-// ---- TOML bridge (authoring / pack / staging time only) --------------------
+// ---- Acacia value bridge ---------------------------------------------------
 //
-// These helpers translate between `toml::Value` and the TLV wire format. They
+// These helpers translate between `acacia_binary::Value` and the TLV wire format. They
 // run at pack, staging, and editor time - never on the runtime attach path,
 // which uses `decode_fields` above. Kept here so `acacia-node` (pack/staging)
 // and the field tests share one lossless definition of the mapping.
 
-/// Encode a TOML field table to a TLV payload.
-pub fn encode_toml_table(table: &toml::Table) -> Vec<u8> {
+/// Encode an Acacia field-value table to a TLV payload.
+pub fn encode_value_table(table: &acacia_binary::Table) -> Vec<u8> {
     let entries: Vec<(String, AuthoredValue)> = table
         .iter()
-        .map(|(key, value)| (key.clone(), toml_value_to_authored(value)))
+        .map(|(key, value)| (key.clone(), value_to_authored(value)))
         .collect();
     encode_fields(&entries)
 }
 
-/// Decode a TLV payload back into a TOML field table.
-pub fn decode_to_toml_table(bytes: &[u8]) -> Result<toml::Table, TlvError> {
+/// Decode a TLV payload back into an Acacia field-value table.
+pub fn decode_value_table(bytes: &[u8]) -> Result<acacia_binary::Table, TlvError> {
     let entries = decode_fields(bytes)?;
     Ok(entries
         .into_iter()
-        .map(|(key, value)| (key, authored_value_to_toml(value)))
+        .map(|(key, value)| (key, authored_to_value(value)))
         .collect())
 }
 
-fn toml_value_to_authored(value: &toml::Value) -> AuthoredValue {
+fn value_to_authored(value: &acacia_binary::Value) -> AuthoredValue {
     match value {
-        toml::Value::Boolean(b) => AuthoredValue::Bool(*b),
-        toml::Value::Integer(i) => AuthoredValue::Integer(*i),
-        toml::Value::Float(f) => AuthoredValue::Float(*f),
-        toml::Value::String(s) => AuthoredValue::Str(s.clone()),
-        toml::Value::Datetime(dt) => AuthoredValue::Datetime(dt.to_string()),
-        toml::Value::Array(items) => {
-            AuthoredValue::Array(items.iter().map(toml_value_to_authored).collect())
+        acacia_binary::Value::Boolean(b) => AuthoredValue::Bool(*b),
+        acacia_binary::Value::Integer(i) => AuthoredValue::Integer(*i),
+        acacia_binary::Value::Float(f) => AuthoredValue::Float(*f),
+        acacia_binary::Value::String(s) => AuthoredValue::Str(s.clone()),
+        acacia_binary::Value::Datetime(dt) => AuthoredValue::Datetime(dt.to_string()),
+        acacia_binary::Value::Array(items) => {
+            AuthoredValue::Array(items.iter().map(value_to_authored).collect())
         }
-        toml::Value::Table(table) => AuthoredValue::Table(
+        acacia_binary::Value::Table(table) => AuthoredValue::Table(
             table
                 .iter()
-                .map(|(key, value)| (key.clone(), toml_value_to_authored(value)))
+                .map(|(key, value)| (key.clone(), value_to_authored(value)))
                 .collect(),
         ),
     }
 }
 
-fn authored_value_to_toml(value: AuthoredValue) -> toml::Value {
+fn authored_to_value(value: AuthoredValue) -> acacia_binary::Value {
     match value {
-        AuthoredValue::Bool(b) => toml::Value::Boolean(b),
-        AuthoredValue::Integer(i) => toml::Value::Integer(i),
-        AuthoredValue::Float(f) => toml::Value::Float(f),
-        AuthoredValue::Str(s) => toml::Value::String(s),
+        AuthoredValue::Bool(b) => acacia_binary::Value::Boolean(b),
+        AuthoredValue::Integer(i) => acacia_binary::Value::Integer(i),
+        AuthoredValue::Float(f) => acacia_binary::Value::Float(f),
+        AuthoredValue::Str(s) => acacia_binary::Value::String(s),
         AuthoredValue::Array(items) => {
-            toml::Value::Array(items.into_iter().map(authored_value_to_toml).collect())
+            acacia_binary::Value::Array(items.into_iter().map(authored_to_value).collect())
         }
-        AuthoredValue::Table(entries) => toml::Value::Table(
+        AuthoredValue::Table(entries) => acacia_binary::Value::Table(
             entries
                 .into_iter()
-                .map(|(key, value)| (key, authored_value_to_toml(value)))
+                .map(|(key, value)| (key, authored_to_value(value)))
                 .collect(),
         ),
-        // A datetime is preserved as its authored text; parse it back to a real
-        // TOML datetime, falling back to a string only if the text is unparsable
-        // (which cannot happen for text this codec itself produced).
-        AuthoredValue::Datetime(s) => s
-            .parse::<toml::value::Datetime>()
-            .map(toml::Value::Datetime)
-            .unwrap_or(toml::Value::String(s)),
+        AuthoredValue::Datetime(value) => acacia_binary::Value::Datetime(value),
     }
 }
 

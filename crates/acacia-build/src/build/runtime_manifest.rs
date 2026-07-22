@@ -50,7 +50,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         engine_packages: runtime_manifest_engine_packages(ctx),
         project_settings: collect_project_settings_manifest_paths(ctx)?,
         graphics: GraphicsManifest {
-            backend: ctx.graphics_backend.as_str().to_string(),
             device_preference: graphics_preference_from_name(
                 ctx.manifest.graphics.device_preference.as_str(),
             )?,
@@ -139,10 +138,11 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
             }
             if let Some(file_name) = path.file_name() {
                 let text = std::fs::read_to_string(&path)?;
-                let table: toml::Table = text.parse().map_err(|e| {
+                let table: acacia_binary::Table = toml::from_str(&text).map_err(|e| {
                     CliError::Other(format!("failed to parse settings {}: {e}", path.display()))
                 })?;
-                let bytes = acacia_loader::binary_value::encode(&toml::Value::Table(table));
+                let bytes =
+                    acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table));
                 std::fs::write(dst_dir.join(file_name), bytes)?;
                 count += 1;
             }

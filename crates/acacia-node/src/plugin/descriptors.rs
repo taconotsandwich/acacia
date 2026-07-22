@@ -16,9 +16,12 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
         let layers = world.get_component::<Layers>(entity)?;
-        let mut table = toml::Table::new();
-        table.insert("mask".to_string(), toml::Value::Integer(layers.0 as i64));
-        Some(toml::Value::Table(table))
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "mask".to_string(),
+            acacia_binary::Value::Integer(layers.0 as i64),
+        );
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
@@ -26,11 +29,11 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: "Layers".to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
         let mask = table
             .get("mask")
-            .and_then(toml::Value::as_integer)
+            .and_then(acacia_binary::Value::as_integer)
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: "Layers".to_string(),
                 message: "field 'mask' must be an integer".to_string(),
@@ -79,18 +82,20 @@ pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegi
     let serialize_fn = Arc::new(|world: &World, entity: Entity| {
         world
             .get_component::<Disabled>(entity)
-            .map(|_| toml::Value::Table(toml::Table::new()))
+            .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new()))
     });
-    let deserialize_fn = Arc::new(|world: &mut World, entity: Entity, value: &toml::Value| {
-        if !value.is_table() {
-            return Err(NodeError::ComponentDeserialize {
-                component: "acacia.core.Disabled".to_string(),
-                message: "Disabled marker must be an empty table".to_string(),
-            });
-        }
-        world.add_component(entity, Disabled);
-        Ok(())
-    });
+    let deserialize_fn = Arc::new(
+        |world: &mut World, entity: Entity, value: &acacia_binary::Value| {
+            if !value.is_table() {
+                return Err(NodeError::ComponentDeserialize {
+                    component: "acacia.core.Disabled".to_string(),
+                    message: "Disabled marker must be an empty table".to_string(),
+                });
+            }
+            world.add_component(entity, Disabled);
+            Ok(())
+        },
+    );
     let component_descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new("acacia.core.Disabled".to_string())
             .expect("disabled descriptor key is valid"),

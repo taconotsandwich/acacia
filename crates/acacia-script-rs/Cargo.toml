@@ -17,7 +17,7 @@ edition = "2021"
 # which linkme's duplicate-slice guard turns into a panic (and, across the
 # `extern "C-unwind"` manifest getter, a process abort) on first manifest read.
 default = ["authoring"]
-authoring = ["dep:acacia-script-rs-derive", "dep:linkme", "dep:toml"]
+authoring = ["dep:acacia-script-rs-derive", "dep:linkme"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -25,7 +25,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
-toml = { workspace = true, optional = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
@@ -36,3 +35,4 @@ rayon = { workspace = true }
 # the TLV wire bytes the runtime actually feeds the thunk, encoded with the same
 # codec the pack/staging path uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+toml = { workspace = true, features = ["parse", "display"] }

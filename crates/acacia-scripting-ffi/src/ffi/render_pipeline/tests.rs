@@ -57,6 +57,32 @@ fn feature_id(index: i32) -> String {
         .to_string()
 }
 
+/// Bake readable authoring fixtures before exercising the binary-only FFI.
+unsafe fn acacia_render_pipeline_apply_config(
+    source_ptr: *const u8,
+    source_len: i32,
+) -> StatusCode {
+    let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
+    let source = std::str::from_utf8(source).expect("test config must be UTF-8");
+    let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
+    let payload = acacia_binary::binary_value::encode(&value);
+    unsafe { super::acacia_render_pipeline_apply_config(payload.as_ptr(), payload.len() as i32) }
+}
+
+/// Bake readable authoring fixtures before exercising the binary-only additive FFI.
+unsafe fn acacia_render_pipeline_apply_config_additive(
+    source_ptr: *const u8,
+    source_len: i32,
+) -> StatusCode {
+    let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
+    let source = std::str::from_utf8(source).expect("test config must be UTF-8");
+    let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
+    let payload = acacia_binary::binary_value::encode(&value);
+    unsafe {
+        super::acacia_render_pipeline_apply_config_additive(payload.as_ptr(), payload.len() as i32)
+    }
+}
+
 include!("tests/basic.rs");
 include!("tests/configuration.rs");
 include!("tests/additive.rs");

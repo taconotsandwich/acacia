@@ -20,7 +20,7 @@ use crate::api::{
 };
 use crate::error::GpuError;
 use crate::selection::{
-    BackendRegistry, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
+    BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
 };
 use crate::surface::Surface;
 
@@ -31,7 +31,6 @@ pub struct GpuDevice {
     raw: Arc<dyn RhiDevice>,
     adapter: Arc<AdapterInfo>,
     backend: LinkedBackend,
-    linked_backends: Arc<[LinkedBackend]>,
     diagnostics: Arc<SelectionDiagnostics>,
     latest_submission: Arc<Mutex<Option<SubmissionId>>>,
     device_lost: Arc<AtomicBool>,
@@ -58,24 +57,23 @@ impl GpuDevice {
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
     ) -> Result<Self, GpuError> {
-        let registry = BackendRegistry::with_linked_backends()?;
-        Self::new_async_with_registry(compatible_surface, config, &registry).await
+        let backend = BackendProvider::linked()?;
+        Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 
-    pub async fn new_async_with_registry(
+    pub(crate) async fn new_async_with_backend(
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
-        registry: &BackendRegistry,
+        backend: &BackendProvider,
     ) -> Result<Self, GpuError> {
-        let linked_backends = registry.linked_backends();
-        let selected = registry
+        let selected = backend
             .select_and_open(
                 compatible_surface,
                 config.requirements.clone(),
-                &config.selection,
+                config.adapter,
             )
             .await?;
-        Ok(Self::from_selected(selected, linked_backends))
+        Ok(Self::from_selected(selected))
     }
 
     pub async fn new_async_with_surface<T>(
@@ -110,12 +108,11 @@ impl GpuDevice {
         Ok((gpu, surface))
     }
 
-    fn from_selected(selected: SelectedDevice, linked_backends: Vec<LinkedBackend>) -> Self {
+    fn from_selected(selected: SelectedDevice) -> Self {
         Self {
             raw: selected.opened.device,
             adapter: Arc::new(selected.opened.adapter),
             backend: selected.backend,
-            linked_backends: linked_backends.into(),
             diagnostics: Arc::new(selected.diagnostics),
             latest_submission: Arc::new(Mutex::new(None)),
             device_lost: Arc::new(AtomicBool::new(false)),
@@ -125,11 +122,6 @@ impl GpuDevice {
     #[must_use]
     pub fn backend(&self) -> &LinkedBackend {
         &self.backend
-    }
-
-    #[must_use]
-    pub fn linked_backends(&self) -> &[LinkedBackend] {
-        &self.linked_backends
     }
 
     #[must_use]

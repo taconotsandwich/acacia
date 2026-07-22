@@ -4,7 +4,7 @@ use super::*;
 fn load_basic_material() {
     let toml = br#"base_color = [1.0, 0.0, 0.0, 1.0]"#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.base_color, [1.0, 0.0, 0.0, 1.0]);
     assert!(mat.albedo_texture.is_none());
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
@@ -18,7 +18,7 @@ base_color = [1.0, 1.0, 1.0, 1.0]
 albedo_texture = "550e8400-e29b-41d4-a716-446655440000"
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(ctx.dependencies.len(), 1);
     let expected_id: AssetId = "550e8400-e29b-41d4-a716-446655440000".parse().unwrap();
     assert_eq!(ctx.dependencies[0], expected_id);
@@ -32,17 +32,17 @@ albedo_texture = "550e8400-e29b-41d4-a716-446655440000"
 fn load_material_alpha_modes() {
     let opaque_toml = br#"alpha_mode = "opaque""#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(opaque_toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(opaque_toml), &mut ctx).unwrap();
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
 
     let blend_toml = br#"alpha_mode = "blend""#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(blend_toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(blend_toml), &mut ctx).unwrap();
     assert_eq!(mat.alpha_mode, AlphaMode::Blend);
 
     let cutoff_toml = br#"alpha_mode = "cutoff:0.5""#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(cutoff_toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(cutoff_toml), &mut ctx).unwrap();
     assert_eq!(mat.alpha_mode, AlphaMode::Cutoff(0.5));
 }
 
@@ -50,7 +50,7 @@ fn load_material_alpha_modes() {
 fn load_material_defaults() {
     let toml = b"";
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
     assert!(mat.albedo_texture.is_none());
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
@@ -64,7 +64,7 @@ tiling = [2.0, 3.0]
 offset = [0.5, 0.25]
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.tiling, [2.0, 3.0]);
     assert_eq!(mat.offset, [0.5, 0.25]);
 }
@@ -83,7 +83,7 @@ emissive_color = [0.1, 0.2, 0.3]
 emissive_strength = 2.0
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.base_color, [0.8, 0.7, 0.6, 1.0]);
     assert_eq!(mat.metallic, 0.25);
     assert_eq!(mat.roughness, 0.4);
@@ -100,22 +100,22 @@ emissive_strength = 2.0
 fn double_sided_defaults_false_and_round_trips() {
     // V1 defines an omitted `double_sided` field as false.
     let mut ctx = LoadContext::new(AssetId::new());
-    let unlit_default = MaterialLoader.load(b"", &mut ctx).unwrap();
+    let unlit_default = MaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert!(!unlit_default.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
     let unlit_on = MaterialLoader
-        .load(b"double_sided = true", &mut ctx)
+        .load(&bake(b"double_sided = true"), &mut ctx)
         .unwrap();
     assert!(unlit_on.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+    let pbr_default = PbrMaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert!(!pbr_default.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
     let pbr_on = PbrMaterialLoader
-        .load(b"double_sided = true", &mut ctx)
+        .load(&bake(b"double_sided = true"), &mut ctx)
         .unwrap();
     assert!(pbr_on.double_sided);
 }
@@ -124,22 +124,22 @@ fn double_sided_defaults_false_and_round_trips() {
 fn uv_rotation_defaults_zero_and_round_trips() {
     // V1 defines an omitted `uv_rotation` field as 0.0 (identity).
     let mut ctx = LoadContext::new(AssetId::new());
-    let unlit_default = MaterialLoader.load(b"", &mut ctx).unwrap();
+    let unlit_default = MaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert_eq!(unlit_default.uv_rotation, 0.0);
 
     let mut ctx = LoadContext::new(AssetId::new());
     let unlit_rot = MaterialLoader
-        .load(b"uv_rotation = 1.5707964", &mut ctx)
+        .load(&bake(b"uv_rotation = 1.5707964"), &mut ctx)
         .unwrap();
     assert_eq!(unlit_rot.uv_rotation, std::f32::consts::FRAC_PI_2);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+    let pbr_default = PbrMaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert_eq!(pbr_default.uv_rotation, 0.0);
 
     let mut ctx = LoadContext::new(AssetId::new());
     let pbr_rot = PbrMaterialLoader
-        .load(b"uv_rotation = 1.5707964", &mut ctx)
+        .load(&bake(b"uv_rotation = 1.5707964"), &mut ctx)
         .unwrap();
     assert_eq!(pbr_rot.uv_rotation, std::f32::consts::FRAC_PI_2);
 }
@@ -167,7 +167,7 @@ outline_width = 0.1
 double_sided = false
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
-    let mat = StylizedMaterialLoader.load(toml, &mut ctx).unwrap();
+    let mat = StylizedMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     assert_eq!(mat.base_color, [0.9, 0.8, 0.7, 1.0]);
     assert_eq!(mat.shade_color, [0.5, 0.4, 0.7, 1.0]);
     assert_eq!(mat.rim_color, [0.8, 0.7, 1.0, 0.5]);
@@ -193,7 +193,7 @@ double_sided = false
 fn load_invalid_toml_fails() {
     let toml = b"this is not valid toml {{{{";
     let mut ctx = LoadContext::new(AssetId::new());
-    let result = MaterialLoader.load(toml, &mut ctx);
+    let result = MaterialLoader.load(&bake(toml), &mut ctx);
     assert!(result.is_err());
     match result.unwrap_err() {
         AssetError::Deserialize(_) => {}

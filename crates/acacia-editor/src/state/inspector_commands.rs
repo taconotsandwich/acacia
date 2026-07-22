@@ -1,7 +1,7 @@
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
-use super::field_path::default_toml_for_type;
+use super::field_path::default_value_for_type;
 use super::field_values::invalid_component_input;
 use super::{
     component_attaches_to, component_dimension_label, dimension_label, EditorState,
@@ -60,7 +60,7 @@ impl EditorState {
         let mut next_node = self.nodes[index].clone();
         next_node.components.insert(
             descriptor.name.clone(),
-            toml::Value::Table(component_default_table(&descriptor)),
+            acacia_binary::Value::Table(component_default_table(&descriptor)),
         );
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
@@ -138,7 +138,7 @@ impl EditorState {
         for field in &descriptor.fields {
             instance_reset
                 .entry(field.name.clone())
-                .or_insert_with(|| default_toml_for_type(&field.ty));
+                .or_insert_with(|| default_value_for_type(&field.ty));
         }
         if self.try_reset_instance_component_with_reference_graph(
             node_id,
@@ -163,7 +163,7 @@ impl EditorState {
         let mut next_node = self.nodes[index].clone();
         next_node.components.insert(
             descriptor.name.clone(),
-            toml::Value::Table(component_default_table(&descriptor)),
+            acacia_binary::Value::Table(component_default_table(&descriptor)),
         );
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;

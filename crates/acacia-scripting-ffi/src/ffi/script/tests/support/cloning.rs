@@ -27,9 +27,9 @@ pub(crate) fn speed_field_map() -> FieldMapResource {
 pub(crate) fn attach_scripted_entity(world: &mut World, gc: FfiGCHandle, speed: &str) -> FfiEntity {
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending.scripts.insert(
+    pending.insert_authored_fields(
         "TestScript".to_string(),
-        format!("speed = {speed}\n").into_bytes(),
+        authored_fields(&format!("speed = {speed}\n")),
     );
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);

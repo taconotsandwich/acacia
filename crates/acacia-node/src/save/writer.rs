@@ -10,8 +10,8 @@ pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;
 #[cfg(feature = "scripting")]
 pub(super) use acacia_scripting_core::field_map::{
-    blob_to_toml, canonicalize_authored_script_table, dynamic_binary_to_toml,
-    dynamic_toml_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    blob_to_value_table, canonicalize_authored_script_table, dynamic_binary_to_value,
+    dynamic_value_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
     FieldMapResource, DYNAMIC_TAG_AGGREGATE,
 };
 #[cfg(feature = "scripting")]
@@ -38,9 +38,8 @@ use super::output::*;
 #[cfg(feature = "scripting")]
 use super::scripts::collect_script_tables;
 
-/// The node-file `format_version` the serializer emits. v1 is the strict
-/// authored format: every node carries an explicit `dimension` key and at most
-/// one transform table.
+/// The serializer emits the strict node format: every node carries an explicit
+/// `dimension` key and at most one transform table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RootCountPolicy {
     ExactlyOne,
@@ -76,7 +75,7 @@ pub(crate) fn save_node_with_root_policy(
     let header = NodeHeader {
         id: node_id,
         name: node_name.to_string(),
-        format_version: crate::NODE_FILE_FORMAT_V1,
+        format_version: crate::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
 
@@ -187,7 +186,7 @@ pub(crate) fn save_node_with_root_policy(
 
         let order = derive_sibling_order(world, entity);
 
-        let mut components = toml::Table::new();
+        let mut components = acacia_binary::Table::new();
         for descriptor in registry.descriptors() {
             // LocalTransform3D / LocalTransform2D are stored in the dedicated
             // `transform_3d` / `transform_2d` fields. Global transforms are
@@ -214,7 +213,7 @@ pub(crate) fn save_node_with_root_policy(
         // the world (the staging component types are not even linked), so the
         // serialized `scripts` table is exactly empty.
         #[cfg(not(feature = "scripting"))]
-        let scripts = toml::Table::new();
+        let scripts = acacia_binary::Table::new();
 
         #[cfg(feature = "scripting")]
         let refs = collect_reference_table(world, registry, entity, uuid, &components, &scripts)?;
@@ -232,7 +231,7 @@ pub(crate) fn save_node_with_root_policy(
             order,
             parent: parent_uuid,
             // Authoritative dimension key, taken from the marker. Emitted on
-            // every node in strict v1 files.
+            // every node in the strict format.
             dimension: Some(dimension.as_serialized_key().to_string()),
             transform_3d: transform_3d_data,
             transform_2d: transform_2d_data,
@@ -258,8 +257,8 @@ fn collect_reference_table(
     registry: &NodeComponentRegistry,
     entity: Entity,
     node_id: Uuid,
-    components: &toml::Table,
-    scripts: &toml::Table,
+    components: &acacia_binary::Table,
+    scripts: &acacia_binary::Table,
 ) -> Result<SerializedReferenceTable, NodeError> {
     let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
         return Ok(SerializedReferenceTable::new());

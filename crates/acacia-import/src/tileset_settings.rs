@@ -345,7 +345,7 @@ pub struct TileOverride {
     pub collision: Option<TileCollisionSettings>,
     /// Free-form per-tile properties, forwarded verbatim to `StoredTileDef`.
     #[serde(default)]
-    pub properties: BTreeMap<String, toml::Value>,
+    pub properties: BTreeMap<String, acacia_binary::Value>,
 }
 
 /// Per-platform override layer. Mirrors `PlatformOverride` in `sprite_settings`.
@@ -548,7 +548,7 @@ rect = [1798, 2682, 192, 96]
         assert_eq!(settings.tiles[0].rect, Some([1061, 2698, 192, 96]));
         assert_eq!(
             settings.tiles[0].properties.get("offset_x"),
-            Some(&toml::Value::Integer(96))
+            Some(&acacia_binary::Value::Integer(96))
         );
         assert_eq!(settings.tiles[1].rect, Some([1798, 2682, 192, 96]));
     }

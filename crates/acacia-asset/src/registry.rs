@@ -21,6 +21,7 @@ pub struct RegistryEntry {
     pub file_id: Option<u64>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
@@ -48,6 +49,7 @@ impl AssetRegistry {
         }
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
         let file: RegistryFile = toml::from_str(s)?;
         if file.schema != REGISTRY_SCHEMA_V1 {
@@ -85,6 +87,7 @@ impl AssetRegistry {
         Ok(registry)
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
         for entry in &self.entries {
             if entry.key.is_none() {
@@ -267,6 +270,7 @@ fn validate_registration_type(type_name: String) -> Result<String, AssetRegistry
     Ok(type_name)
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn validate_type_name(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
     let type_name = entry.type_name.as_deref().ok_or_else(|| {
         AssetRegistryError::Import(format!(
@@ -306,6 +310,7 @@ fn validate_path_for_key(path: &str, key: &AssetKey) -> Result<(), AssetRegistry
     Ok(())
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn validate_entry_path(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
     let key = entry.key.as_ref().ok_or_else(|| {
         AssetRegistryError::InvalidAssetKey(format!(

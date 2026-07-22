@@ -72,11 +72,11 @@ fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
     let filter = node
         .components
         .get("MeshFilter3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     let mesh_asset_id = filter
         .get("Mesh")
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .expect("Mesh field must be seeded with the created asset id")
         .to_string();
 
@@ -129,10 +129,10 @@ fn session_create_mesh_node_for_existing_asset_references_the_asset_without_auth
     let filter = node
         .components
         .get("MeshFilter3D")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
-        filter.get("Mesh").and_then(toml::Value::as_str),
+        filter.get("Mesh").and_then(acacia_binary::Value::as_str),
         Some("already-imported-mesh"),
     );
 }

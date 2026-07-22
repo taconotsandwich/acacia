@@ -81,28 +81,6 @@ fn engine_shader_corpus_step_passes() {
     step_validate_engine_shaders().expect("engine shader corpus must validate");
 }
 
-#[test]
-fn direct_metal_shader_library_rejects_non_macos_target() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("acacia.toml"),
-        r#"
-[project]
-name = "invalid-metal-target"
-[engine.packages]
-enabled = ["acacia-render"]
-
-[graphics.backend]
-linux = "metal"
-"#,
-    )
-    .unwrap();
-    let error = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
-        .err()
-        .expect("non-macOS Metal target must fail while resolving the build");
-    assert!(error.to_string().contains("only be built for macOS"));
-}
-
 /// A project shader is replaced by immutable metadata that points into the
 /// combined library; the content group never receives the imported WGSL.
 #[test]

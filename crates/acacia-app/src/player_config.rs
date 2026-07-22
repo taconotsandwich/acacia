@@ -1,3 +1,4 @@
+use acacia_binary::{from_value, to_value, Table, Value};
 use serde::{Deserialize, Serialize};
 
 use acacia_ecs::Resource;
@@ -92,12 +93,12 @@ impl SettingsProvider for PlayerConfig {
     const SCOPE: crate::SettingsScope = crate::SettingsScope::Player;
     const DISPLAY_NAME: &'static str = "Player";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         // Start from default, serialize it to a table, then overlay the input.
-        let default_value = toml::Value::try_from(Self::default())?;
+        let default_value = to_value(Self::default())?;
         let mut base = match default_value {
-            toml::Value::Table(t) => t,
-            _ => unreachable!("PlayerConfig serializes to a TOML table"),
+            Value::Table(table) => table,
+            _ => unreachable!("PlayerConfig serializes to a value table"),
         };
 
         // Merge input values over the defaults.
@@ -105,15 +106,15 @@ impl SettingsProvider for PlayerConfig {
             base.insert(k.clone(), v.clone());
         }
 
-        let config: Self = base.try_into()?;
+        let config: Self = from_value(Value::Table(base))?;
         config.validate_web_scaling()
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let value = toml::Value::try_from(self)?;
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let value = to_value(self)?;
         match value {
-            toml::Value::Table(t) => Ok(t),
-            _ => unreachable!("PlayerConfig serializes to a TOML table"),
+            Value::Table(table) => Ok(table),
+            _ => unreachable!("PlayerConfig serializes to a value table"),
         }
     }
 
@@ -357,9 +358,9 @@ mod tests {
     }
 
     #[test]
-    fn settings_provider_to_toml_table() {
+    fn settings_provider_to_value_table() {
         let config = PlayerConfig::default();
-        let table = config.to_toml_table().unwrap();
+        let table = config.to_value_table().unwrap();
         assert_eq!(table.get("default_width").unwrap().as_integer(), Some(1920));
         assert_eq!(
             table.get("default_height").unwrap().as_integer(),
@@ -381,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_provider_from_toml_table_full() {
+    fn settings_provider_from_value_table_full() {
         let config = PlayerConfig {
             default_width: 2560,
             default_height: 1440,
@@ -398,18 +399,18 @@ mod tests {
             web_fixed_render_scale: 1.5,
             web_max_render_scale: 1.75,
         };
-        let table = config.to_toml_table().unwrap();
-        let restored = PlayerConfig::from_toml_table(&table).unwrap();
+        let table = config.to_value_table().unwrap();
+        let restored = PlayerConfig::from_value_table(&table).unwrap();
         assert_eq!(config, restored);
     }
 
     #[test]
-    fn settings_provider_from_toml_table_partial() {
-        let mut table = toml::Table::new();
-        table.insert("default_width".to_string(), toml::Value::Integer(800));
-        table.insert("vsync".to_string(), toml::Value::Boolean(false));
+    fn settings_provider_from_value_table_partial() {
+        let mut table = Table::new();
+        table.insert("default_width".to_string(), Value::Integer(800));
+        table.insert("vsync".to_string(), Value::Boolean(false));
 
-        let config = PlayerConfig::from_toml_table(&table).unwrap();
+        let config = PlayerConfig::from_value_table(&table).unwrap();
         // Overridden values
         assert_eq!(config.default_width, 800);
         assert!(!config.vsync);
@@ -425,9 +426,9 @@ mod tests {
     }
 
     #[test]
-    fn settings_provider_from_toml_table_empty() {
-        let table = toml::Table::new();
-        let config = PlayerConfig::from_toml_table(&table).unwrap();
+    fn settings_provider_from_value_table_empty() {
+        let table = Table::new();
+        let config = PlayerConfig::from_value_table(&table).unwrap();
         assert_eq!(config, PlayerConfig::default());
     }
 
@@ -449,8 +450,8 @@ mod tests {
             web_fixed_render_scale: 2.0,
             web_max_render_scale: 3.0,
         };
-        let table = config.to_toml_table().unwrap();
-        let restored = PlayerConfig::from_toml_table(&table).unwrap();
+        let table = config.to_value_table().unwrap();
+        let restored = PlayerConfig::from_value_table(&table).unwrap();
         assert_eq!(config, restored);
     }
 

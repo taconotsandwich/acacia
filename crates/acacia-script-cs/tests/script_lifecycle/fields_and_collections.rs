@@ -85,7 +85,13 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     PendingScriptFields::register(&mut world);
     let entity = world.spawn();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored(type_name.to_string(), b"Speed = 7.25\n".to_vec());
+    pending.insert_authored_fields(
+        type_name.to_string(),
+        acacia_scripting_core::field_tlv::encode_fields(&[(
+            "Speed".to_string(),
+            acacia_scripting_core::field_tlv::AuthoredValue::Float(7.25),
+        )]),
+    );
     world.add_component(entity, pending);
 
     let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)

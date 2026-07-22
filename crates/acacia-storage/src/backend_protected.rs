@@ -348,11 +348,11 @@ mod tests {
         .unwrap();
         let backend = ProtectedBackend::new(MemoryBackend::default(), protection);
 
-        backend.write("options.toml", b"plain").unwrap();
-        let stored = backend.inner().data.lock().unwrap()["options.toml"].clone();
+        backend.write("options.bin", b"plain").unwrap();
+        let stored = backend.inner().data.lock().unwrap()["options.bin"].clone();
         assert_ne!(stored, b"plain");
         assert_eq!(
-            backend.read("options.toml").unwrap(),
+            backend.read("options.bin").unwrap(),
             Some(b"plain".to_vec())
         );
     }
@@ -367,21 +367,21 @@ mod tests {
         .unwrap();
         let backend = ProtectedBackend::new(MemoryBackend::default(), protection);
 
-        backend.write("options.toml", b"plain").unwrap();
+        backend.write("options.bin", b"plain").unwrap();
         backend
             .inner()
             .data
             .lock()
             .unwrap()
-            .get_mut("options.toml")
+            .get_mut("options.bin")
             .unwrap()[10] ^= 0xFF;
 
-        let err = backend.read("options.toml").unwrap_err();
+        let err = backend.read("options.bin").unwrap_err();
         assert!(matches!(err, PersistenceError::InvalidData(_)));
     }
 
     #[test]
-    fn protection_config_accepts_only_v1_tokens() {
+    fn protection_config_accepts_only_current_tokens() {
         assert_eq!(
             "aes-256-gcm".parse::<PersistenceEncryption>().unwrap(),
             PersistenceEncryption::Aes256Gcm

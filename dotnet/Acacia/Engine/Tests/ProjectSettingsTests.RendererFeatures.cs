@@ -251,7 +251,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesDisabledNativePostFeatures()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesDisabledNativePostFeatures()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -267,15 +267,13 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() },
         };
 
-        var toml = s.ToPipelineConfigToml();
-
-        Assert.Contains("id = \"acacia::opaque_unlit\"", toml, StringComparison.Ordinal);
-        Assert.Contains("id = \"acacia::bloom\"", toml, StringComparison.Ordinal);
-        Assert.Contains("enabled = false", toml, StringComparison.Ordinal);
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque_unlit")["enabled"]);
+        Assert.Equal(false, TestDataPayload.Feature(config, "acacia::bloom")["enabled"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlRejectsEnabledUnsupportedFeature()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadRejectsEnabledUnsupportedFeature()
     {
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
@@ -288,7 +286,7 @@ public partial class ProjectSettingsTests
         };
 
         var diagnostics = s.Validate();
-        var ex = Assert.Throws<InvalidOperationException>(() => s.ToPipelineConfigToml());
+        var ex = Assert.Throws<InvalidOperationException>(() => s.ToPipelineConfigPayload());
 
         Assert.Contains(diagnostics, d => d.Code == "ACRP112" && d.Message.Contains("unsupported feature", StringComparison.Ordinal));
         Assert.Contains("unsupported", ex.Message, StringComparison.Ordinal);
@@ -323,9 +321,9 @@ public partial class ProjectSettingsTests
         var diagnostics = s.Validate();
 
         Assert.Empty(diagnostics);
-        var toml = s.ToPipelineConfigToml();
-        Assert.Contains("id = \"acacia::gbuffer\"", toml, StringComparison.Ordinal);
-        Assert.Contains("id = \"acacia::deferred_lighting\"", toml, StringComparison.Ordinal);
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        _ = TestDataPayload.Feature(config, "acacia::gbuffer");
+        _ = TestDataPayload.Feature(config, "acacia::deferred_lighting");
     }
 
     [Fact]
@@ -593,6 +591,6 @@ public partial class ProjectSettingsTests
         var assetId = id.StartsWith("settings://", StringComparison.Ordinal)
             ? AssetId.FromStableName(id)
             : AssetId.Parse(id);
-        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, toml));
+        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(toml)));
     }
 }

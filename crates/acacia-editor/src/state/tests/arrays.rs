@@ -7,28 +7,28 @@ fn typed_array_node(id: &str) -> Node {
     let table = node
         .components
         .get_mut("TypedSample")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .unwrap();
     table.insert(
         "samples".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(0.5),
-            toml::Value::Float(1.5),
-            toml::Value::Float(2.5),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.5),
+            acacia_binary::Value::Float(1.5),
+            acacia_binary::Value::Float(2.5),
         ]),
     );
     table.insert(
         "waypoints".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Array(vec![
-                toml::Value::Float(1.0),
-                toml::Value::Float(2.0),
-                toml::Value::Float(3.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(1.0),
+                acacia_binary::Value::Float(2.0),
+                acacia_binary::Value::Float(3.0),
             ]),
-            toml::Value::Array(vec![
-                toml::Value::Float(4.0),
-                toml::Value::Float(5.0),
-                toml::Value::Float(6.0),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(4.0),
+                acacia_binary::Value::Float(5.0),
+                acacia_binary::Value::Float(6.0),
             ]),
         ]),
     );
@@ -295,8 +295,8 @@ fn reference_collection_mutations_are_canonical_and_atomically_undoable() {
             .find(|field| field.name == field_name)
             .unwrap();
         let authored = owner.get(field_name).unwrap();
-        let bytes = dynamic_toml_to_binary(authored, field).unwrap();
-        assert_eq!(dynamic_binary_to_toml(&bytes, field).unwrap(), *authored);
+        let bytes = dynamic_value_to_binary(authored, field).unwrap();
+        assert_eq!(dynamic_binary_to_value(&bytes, field).unwrap(), *authored);
     }
     assert_eq!(owner["aggregate_targets"].as_array().unwrap().len(), 2);
     state.undo();

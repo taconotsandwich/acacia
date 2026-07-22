@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::ComponentTypeId;
 use acacia_ecs::world::World;
 
-/// Pending script field data from node file load.
+/// Pending binary script-field data from node loading.
 ///
-/// Maps script type name -> serialized byte blob of that script's field values.
+/// Maps script type name to the engine's binary field payload for that script.
 /// Attached to entities during node load when the `.acacia` file contains
 /// `[node.scripts.ScriptName]` tables. Consumed by the scripting system when
 /// scripts are actually attached to entities, then removed.
@@ -26,17 +26,22 @@ pub const PENDING_SCRIPT_FIELDS_COMPONENT_NAME: &str = "PendingScriptFields";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingScriptFieldOrigin {
-    AuthoredToml,
+    AuthoredFields,
     MaterializedBlob,
     ExistingNativeStorage,
 }
 
 impl PendingScriptFields {
-    pub fn insert_authored(&mut self, name: String, bytes: Vec<u8>) {
-        self.insert_authored_with_enabled(name, bytes, true);
+    pub fn insert_authored_fields(&mut self, name: String, bytes: Vec<u8>) {
+        self.insert_authored_fields_with_enabled(name, bytes, true);
     }
 
-    pub fn insert_authored_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
+    pub fn insert_authored_fields_with_enabled(
+        &mut self,
+        name: String,
+        bytes: Vec<u8>,
+        enabled: bool,
+    ) {
         self.materialized_scripts.remove(&name);
         self.existing_native_scripts.remove(&name);
         self.set_enabled_state(&name, enabled);
@@ -95,7 +100,7 @@ impl PendingScriptFields {
         } else if self.materialized_scripts.contains(name) {
             PendingScriptFieldOrigin::MaterializedBlob
         } else {
-            PendingScriptFieldOrigin::AuthoredToml
+            PendingScriptFieldOrigin::AuthoredFields
         })
     }
 
@@ -149,7 +154,7 @@ mod tests {
         assert_eq!(p.scripts.get("EnemyAI").unwrap(), &blob);
         assert_eq!(
             p.origin("EnemyAI"),
-            Some(PendingScriptFieldOrigin::AuthoredToml)
+            Some(PendingScriptFieldOrigin::AuthoredFields)
         );
         p.insert_materialized("Clone".to_string(), blob.clone());
         assert_eq!(
@@ -174,7 +179,7 @@ mod tests {
     #[test]
     fn enabled_state_tracks_insert_replace_and_remove() {
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_with_enabled("Disabled".to_string(), Vec::new(), false);
+        pending.insert_authored_fields_with_enabled("Disabled".to_string(), Vec::new(), false);
         assert_eq!(pending.is_enabled("Disabled"), Some(false));
 
         pending.insert_materialized("Disabled".to_string(), vec![1]);

@@ -9,7 +9,6 @@ use serde::Serialize;
 #[derive(Serialize)]
 struct GraphicsSnapshot<'a> {
     active_backend: BackendSnapshot<'a>,
-    linked_backends: Vec<BackendSnapshot<'a>>,
     adapter: AdapterSnapshot<'a>,
     selection_attempts: Vec<SelectionAttemptSnapshot<'a>>,
 }
@@ -104,13 +103,11 @@ struct SelectionOutcomeSnapshot<'a> {
 impl<'a> GraphicsSnapshot<'a> {
     fn new(
         active_backend: &'a LinkedBackend,
-        linked_backends: &'a [LinkedBackend],
         adapter: &'a AdapterInfo,
         diagnostics: &'a SelectionDiagnostics,
     ) -> Self {
         Self {
             active_backend: backend_snapshot(active_backend),
-            linked_backends: linked_backends.iter().map(backend_snapshot).collect(),
             adapter: adapter_snapshot(adapter),
             selection_attempts: diagnostics
                 .attempts
@@ -250,7 +247,6 @@ fn outcome_snapshot(outcome: &SelectionOutcome) -> SelectionOutcomeSnapshot<'_> 
 fn encode_snapshot(gpu: &GpuDevice) -> Result<Vec<u8>, serde_json::Error> {
     serde_json::to_vec(&GraphicsSnapshot::new(
         gpu.backend(),
-        gpu.linked_backends(),
         gpu.adapter_info(),
         gpu.selection_diagnostics(),
     ))

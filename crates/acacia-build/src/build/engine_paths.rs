@@ -8,7 +8,9 @@ pub(super) fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-pub(super) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EnginePaths> {
+pub(super) fn resolve_engine_paths(
+    exact_engine_dll: Option<PathBuf>,
+) -> Option<acacia_project::scaffold::EnginePaths> {
     use acacia_project::scaffold::EnginePaths;
 
     let mut candidates: Vec<PathBuf> = Vec::new();
@@ -33,12 +35,14 @@ pub(super) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
         }
     }
 
-    let mut engine_dll: Option<PathBuf> = None;
-    for candidate in &candidates {
-        let path = candidate.join("Acacia.Engine.dll");
-        if path.exists() {
-            engine_dll = Some(path);
-            break;
+    let mut engine_dll = exact_engine_dll;
+    if engine_dll.is_none() {
+        for candidate in &candidates {
+            let path = candidate.join("Acacia.Engine.dll");
+            if path.exists() {
+                engine_dll = Some(path);
+                break;
+            }
         }
     }
 

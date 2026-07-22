@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
+authoring = ["dep:toml"]
 console = ["dep:acacia-console"]
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
@@ -15,7 +16,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 serde.workspace = true
-toml.workspace = true
+toml = { workspace = true, optional = true, features = ["parse", "display"] }
 thiserror.workspace = true
 tracing.workspace = true
 
@@ -30,3 +31,4 @@ web-sys = { workspace = true, features = ["Performance", "Window"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }

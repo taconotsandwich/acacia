@@ -4,7 +4,6 @@ namespace Acacia.Engine;
 
 public sealed record GraphicsRuntimeInfo(
     GraphicsBackendInfo ActiveBackend,
-    IReadOnlyList<GraphicsBackendInfo> LinkedBackends,
     GraphicsAdapterInfo Adapter,
     IReadOnlyList<GraphicsSelectionAttempt> SelectionAttempts);
 

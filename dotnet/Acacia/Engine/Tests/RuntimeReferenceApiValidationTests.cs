@@ -42,13 +42,15 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<FormatException>(() =>
             DataBridge.CacheDataAsset(
                 "legacy/settings-name",
-                "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\""));
+                TestDataPayload.Encode(
+                    "type = \"InputSettings\"\ndefault_scheme = \"Gamepad\"")));
 
         Assert.Equal(
             -1,
             DataBridge.CacheDataAsset(
                 AssetId.New(),
-                "type = \"Acacia.Engine.Behavior.BehaviorGraphAsset\""));
+                TestDataPayload.Encode(
+                    "type = \"Acacia.Engine.Behavior.BehaviorGraphAsset\"")));
     }
 
     [Fact]

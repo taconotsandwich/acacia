@@ -24,7 +24,7 @@ fn node_with_scripts(
     for script in scripts {
         node.scripts.insert(
             (*script).to_string(),
-            toml::Value::Table(toml::Table::new()),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
     }
     node

@@ -103,16 +103,16 @@ pub(crate) fn native_behavior_manifest(registry: &NativeScriptRegistry) -> Nativ
                 .unwrap_or(full_name.as_str())
                 .to_owned();
 
-            // The default-field payload is the TOML of a `Default` instance; each
-            // field's value under its key becomes that field descriptor's default.
-            let defaults: toml::Table = entry.default_fields_toml().parse().unwrap_or_default();
+            let defaults = acacia_scripting_core::field_tlv::decode_fields(entry.default_fields())
+                .unwrap_or_default();
             let fields = entry
                 .fields()
                 .iter()
                 .map(|field| {
                     let default_value = defaults
-                        .get(&field.name)
-                        .map(|value| DescriptorValue(toml_value_to_json(value)));
+                        .iter()
+                        .find(|(name, _)| name == &field.name)
+                        .map(|(_, value)| DescriptorValue(authored_value_to_json(value)));
                     FieldDescriptor {
                         name: field.name.clone(),
                         display_name: field.name.clone(),
@@ -195,28 +195,30 @@ fn field_type_for(kind: FieldKind) -> FieldType {
     }
 }
 
-/// Convert a TOML default value into the JSON a [`DescriptorValue`] wraps. The
-/// two models line up field-for-field (bool/int/float/string/array/table); a
-/// non-finite float or a TOML datetime - neither of which a `#[field]` default
-/// ever produces - degrade to JSON null and a string respectively.
-fn toml_value_to_json(value: &toml::Value) -> serde_json::Value {
+/// Convert a binary authored default into the JSON a [`DescriptorValue`] wraps.
+fn authored_value_to_json(
+    value: &acacia_scripting_core::field_tlv::AuthoredValue,
+) -> serde_json::Value {
+    use acacia_scripting_core::field_tlv::AuthoredValue;
+
     match value {
-        toml::Value::String(text) => serde_json::Value::String(text.clone()),
-        toml::Value::Integer(int) => serde_json::Value::Number((*int).into()),
-        toml::Value::Float(float) => serde_json::Number::from_f64(*float)
+        AuthoredValue::Str(text) | AuthoredValue::Datetime(text) => {
+            serde_json::Value::String(text.clone())
+        }
+        AuthoredValue::Integer(int) => serde_json::Value::Number((*int).into()),
+        AuthoredValue::Float(float) => serde_json::Number::from_f64(*float)
             .map(serde_json::Value::Number)
             .unwrap_or(serde_json::Value::Null),
-        toml::Value::Boolean(boolean) => serde_json::Value::Bool(*boolean),
-        toml::Value::Array(items) => {
-            serde_json::Value::Array(items.iter().map(toml_value_to_json).collect())
+        AuthoredValue::Bool(boolean) => serde_json::Value::Bool(*boolean),
+        AuthoredValue::Array(items) => {
+            serde_json::Value::Array(items.iter().map(authored_value_to_json).collect())
         }
-        toml::Value::Table(table) => serde_json::Value::Object(
-            table
+        AuthoredValue::Table(entries) => serde_json::Value::Object(
+            entries
                 .iter()
-                .map(|(key, value)| (key.clone(), toml_value_to_json(value)))
+                .map(|(key, value)| (key.clone(), authored_value_to_json(value)))
                 .collect(),
         ),
-        toml::Value::Datetime(datetime) => serde_json::Value::String(datetime.to_string()),
     }
 }
 

@@ -58,8 +58,8 @@ pub(crate) fn build_node_file(
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -103,8 +103,8 @@ pub(crate) fn build_node_file(
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
             transform_3d: Some(transform_data(model.transform)),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -141,7 +141,7 @@ pub(crate) fn build_node_file(
         header: NodeHeader {
             id: stable_node_uuid(asset_id, "file"),
             name: source_name.to_string(),
-            format_version: acacia_node::NODE_FILE_FORMAT_V1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes,
@@ -165,33 +165,33 @@ pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegis
     Ok(dependencies)
 }
 
-fn collect_asset_ids_from_table(table: &toml::Table, dependencies: &mut Vec<AssetId>) {
+fn collect_asset_ids_from_table(table: &acacia_binary::Table, dependencies: &mut Vec<AssetId>) {
     for value in table.values() {
         collect_asset_ids_from_value(value, dependencies);
     }
 }
 
-fn collect_asset_ids_from_value(value: &toml::Value, dependencies: &mut Vec<AssetId>) {
+fn collect_asset_ids_from_value(value: &acacia_binary::Value, dependencies: &mut Vec<AssetId>) {
     match value {
-        toml::Value::String(value) => {
+        acacia_binary::Value::String(value) => {
             if let Ok(asset_id) = value.parse::<AssetId>() {
                 if asset_id != AssetId::NIL {
                     dependencies.push(asset_id);
                 }
             }
         }
-        toml::Value::Array(values) => {
+        acacia_binary::Value::Array(values) => {
             for value in values {
                 collect_asset_ids_from_value(value, dependencies);
             }
         }
-        toml::Value::Table(table) => collect_asset_ids_from_table(table, dependencies),
+        acacia_binary::Value::Table(table) => collect_asset_ids_from_table(table, dependencies),
         _ => {}
     }
 }
 
 fn add_render_components(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     mesh_id: AssetId,
     material_id: Option<AssetId>,
     skin_id: Option<AssetId>,
@@ -200,7 +200,7 @@ fn add_render_components(
 ) -> Result<(), AssetRegistryError> {
     let (mesh_component, mesh_payload) = stable_component_payload(
         "acacia.render3d.MeshFilter3D",
-        &[("Mesh", toml::Value::String(mesh_id.to_string()))],
+        &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     )?;
     components.insert(mesh_component, mesh_payload);
 
@@ -208,11 +208,14 @@ fn add_render_components(
     let (renderer_component, renderer_payload) = stable_component_payload(
         "acacia.render3d.MeshRenderer3D",
         &[
-            ("Material", toml::Value::String(material_id.to_string())),
-            ("Enabled", toml::Value::Boolean(true)),
-            ("SortLayer", toml::Value::Integer(0)),
-            ("SortOrder", toml::Value::Integer(0)),
-            ("CastsShadows", toml::Value::Boolean(true)),
+            (
+                "Material",
+                acacia_binary::Value::String(material_id.to_string()),
+            ),
+            ("Enabled", acacia_binary::Value::Boolean(true)),
+            ("SortLayer", acacia_binary::Value::Integer(0)),
+            ("SortOrder", acacia_binary::Value::Integer(0)),
+            ("CastsShadows", acacia_binary::Value::Boolean(true)),
         ],
     )?;
     components.insert(renderer_component, renderer_payload);
@@ -223,7 +226,7 @@ fn add_render_components(
     if let Some(morph_id) = morph_id {
         let (morph_component, morph_payload) = stable_component_payload(
             "acacia.animation.MorphTargetRef",
-            &[("Morphs", toml::Value::String(morph_id.to_string()))],
+            &[("Morphs", acacia_binary::Value::String(morph_id.to_string()))],
         )?;
         components.insert(morph_component, morph_payload);
         let (weights_component, weights_payload) =
@@ -234,44 +237,53 @@ fn add_render_components(
 }
 
 fn add_camera_component(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     camera: &ModelCamera,
 ) -> Result<(), AssetRegistryError> {
     let mut fields = vec![
         (
             "ProjectionType",
-            toml::Value::String(camera.projection.as_str().to_string()),
+            acacia_binary::Value::String(camera.projection.as_str().to_string()),
         ),
-        ("Aspect", toml::Value::Float(camera.aspect as f64)),
+        ("Aspect", acacia_binary::Value::Float(camera.aspect as f64)),
     ];
     match camera.projection {
         crate::document::CameraProjection::Perspective => {
-            fields.push(("Fov", toml::Value::Float(camera.fov as f64)));
+            fields.push(("Fov", acacia_binary::Value::Float(camera.fov as f64)));
         }
         crate::document::CameraProjection::Orthographic => {
             fields.push((
                 "OrthographicSize",
-                toml::Value::Float(camera.orthographic_size as f64),
+                acacia_binary::Value::Float(camera.orthographic_size as f64),
             ));
         }
     }
     fields.extend([
-        ("Near", toml::Value::Float(camera.near as f64)),
-        ("Far", toml::Value::Float(camera.far as f64)),
-        ("Enabled", toml::Value::Boolean(true)),
-        ("Priority", toml::Value::Integer(0)),
-        ("ClearMode", toml::Value::String("Skybox".to_string())),
-        ("RenderType", toml::Value::String("Base".to_string())),
-        ("ClearColorR", toml::Value::Float(0.0)),
-        ("ClearColorG", toml::Value::Float(0.0)),
-        ("ClearColorB", toml::Value::Float(0.0)),
-        ("ClearColorA", toml::Value::Float(1.0)),
-        ("ViewportX", toml::Value::Float(0.0)),
-        ("ViewportY", toml::Value::Float(0.0)),
-        ("ViewportWidth", toml::Value::Float(1.0)),
-        ("ViewportHeight", toml::Value::Float(1.0)),
-        ("CullingMask", toml::Value::Integer(u32::MAX as i64)),
-        ("TargetTexture", toml::Value::Integer(0)),
+        ("Near", acacia_binary::Value::Float(camera.near as f64)),
+        ("Far", acacia_binary::Value::Float(camera.far as f64)),
+        ("Enabled", acacia_binary::Value::Boolean(true)),
+        ("Priority", acacia_binary::Value::Integer(0)),
+        (
+            "ClearMode",
+            acacia_binary::Value::String("Skybox".to_string()),
+        ),
+        (
+            "RenderType",
+            acacia_binary::Value::String("Base".to_string()),
+        ),
+        ("ClearColorR", acacia_binary::Value::Float(0.0)),
+        ("ClearColorG", acacia_binary::Value::Float(0.0)),
+        ("ClearColorB", acacia_binary::Value::Float(0.0)),
+        ("ClearColorA", acacia_binary::Value::Float(1.0)),
+        ("ViewportX", acacia_binary::Value::Float(0.0)),
+        ("ViewportY", acacia_binary::Value::Float(0.0)),
+        ("ViewportWidth", acacia_binary::Value::Float(1.0)),
+        ("ViewportHeight", acacia_binary::Value::Float(1.0)),
+        (
+            "CullingMask",
+            acacia_binary::Value::Integer(u32::MAX as i64),
+        ),
+        ("TargetTexture", acacia_binary::Value::Integer(0)),
     ]);
     let (camera_component, camera_payload) =
         stable_component_payload("acacia.render3d.Camera3D", &fields)?;
@@ -280,7 +292,7 @@ fn add_camera_component(
 }
 
 fn add_light_component(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     light: &ModelLight,
 ) -> Result<(), AssetRegistryError> {
     match light {
@@ -289,8 +301,8 @@ fn add_light_component(
                 "acacia.render3d.DirectionalLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    ("intensity", toml::Value::Float(*intensity as f64)),
-                    ("enabled", toml::Value::Boolean(true)),
+                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -304,9 +316,9 @@ fn add_light_component(
                 "acacia.render3d.PointLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    ("intensity", toml::Value::Float(*intensity as f64)),
-                    ("range", toml::Value::Float(*range as f64)),
-                    ("enabled", toml::Value::Boolean(true)),
+                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    ("range", acacia_binary::Value::Float(*range as f64)),
+                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -322,11 +334,17 @@ fn add_light_component(
                 "acacia.render3d.SpotLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    ("intensity", toml::Value::Float(*intensity as f64)),
-                    ("range", toml::Value::Float(*range as f64)),
-                    ("inner_angle", toml::Value::Float(*inner_angle as f64)),
-                    ("outer_angle", toml::Value::Float(*outer_angle as f64)),
-                    ("enabled", toml::Value::Boolean(true)),
+                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    ("range", acacia_binary::Value::Float(*range as f64)),
+                    (
+                        "inner_angle",
+                        acacia_binary::Value::Float(*inner_angle as f64),
+                    ),
+                    (
+                        "outer_angle",
+                        acacia_binary::Value::Float(*outer_angle as f64),
+                    ),
+                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -335,23 +353,23 @@ fn add_light_component(
     Ok(())
 }
 
-fn vec3_value(value: [f32; 3]) -> toml::Value {
-    toml::Value::Array(vec![
-        toml::Value::Float(value[0] as f64),
-        toml::Value::Float(value[1] as f64),
-        toml::Value::Float(value[2] as f64),
+fn vec3_value(value: [f32; 3]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Float(value[0] as f64),
+        acacia_binary::Value::Float(value[1] as f64),
+        acacia_binary::Value::Float(value[2] as f64),
     ])
 }
 
 fn add_animation_controller_components(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     animation: AnimationNodeBinding,
 ) -> Result<(), AssetRegistryError> {
     let (skeleton_component, skeleton_payload) = stable_component_payload(
         "acacia.animation.SkeletonRef",
         &[(
             "Skeleton",
-            toml::Value::String(animation.skeleton_id.to_string()),
+            acacia_binary::Value::String(animation.skeleton_id.to_string()),
         )],
     )?;
     components.insert(skeleton_component, skeleton_payload);
@@ -360,15 +378,15 @@ fn add_animation_controller_components(
     let (animator_component, animator_payload) = stable_component_payload(
         "acacia.animation.Animator3D",
         &[
-            ("Graph", toml::Value::String(graph_id.to_string())),
-            ("Speed", toml::Value::Float(1.0)),
-            ("Enabled", toml::Value::Boolean(true)),
-            ("LodLevel", toml::Value::Integer(0)),
+            ("Graph", acacia_binary::Value::String(graph_id.to_string())),
+            ("Speed", acacia_binary::Value::Float(1.0)),
+            ("Enabled", acacia_binary::Value::Boolean(true)),
+            ("LodLevel", acacia_binary::Value::Integer(0)),
         ],
     )?;
     components.insert(animator_component, animator_payload);
 
-    let bone_count = toml::Value::Integer(animation.bone_count as i64);
+    let bone_count = acacia_binary::Value::Integer(animation.bone_count as i64);
     let (pose_component, pose_payload) = stable_component_payload(
         "acacia.animation.PoseOutput",
         &[("BoneCount", bone_count.clone())],
@@ -389,11 +407,11 @@ fn add_animation_controller_components(
 }
 
 fn add_skin_animation_components(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     skin_id: AssetId,
     animation: AnimationNodeBinding,
 ) -> Result<(), AssetRegistryError> {
-    let bone_count = toml::Value::Integer(animation.bone_count as i64);
+    let bone_count = acacia_binary::Value::Integer(animation.bone_count as i64);
     let (skinning_component, skinning_payload) = stable_component_payload(
         "acacia.animation.SkinningData",
         &[("BoneCount", bone_count)],
@@ -402,7 +420,7 @@ fn add_skin_animation_components(
 
     let (skin_ref_component, skin_ref_payload) = stable_component_payload(
         "acacia.animation.SkinRef",
-        &[("Skin", toml::Value::String(skin_id.to_string()))],
+        &[("Skin", acacia_binary::Value::String(skin_id.to_string()))],
     )?;
     components.insert(skin_ref_component, skin_ref_payload);
 
@@ -413,15 +431,21 @@ fn add_skin_animation_components(
 }
 
 fn add_transform_animation_target(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     bone_index: u16,
     import_scale: f32,
 ) -> Result<(), AssetRegistryError> {
     let (component, payload) = stable_component_payload(
         "acacia.animation.TransformAnimationTarget3D",
         &[
-            ("BoneIndex", toml::Value::Integer(bone_index as i64)),
-            ("ImportScale", toml::Value::Float(import_scale as f64)),
+            (
+                "BoneIndex",
+                acacia_binary::Value::Integer(bone_index as i64),
+            ),
+            (
+                "ImportScale",
+                acacia_binary::Value::Float(import_scale as f64),
+            ),
         ],
     )?;
     components.insert(component, payload);
@@ -430,23 +454,26 @@ fn add_transform_animation_target(
 
 fn stable_component_payload(
     component_key: &str,
-    fields: &[(&str, toml::Value)],
-) -> Result<(String, toml::Value), AssetRegistryError> {
+    fields: &[(&str, acacia_binary::Value)],
+) -> Result<(String, acacia_binary::Value), AssetRegistryError> {
     let key = DescriptorKey::new(component_key)
         .map_err(|err| AssetRegistryError::Import(format!("invalid component key: {err}")))?;
-    let mut encoded_fields = toml::Table::new();
+    let mut encoded_fields = acacia_binary::Table::new();
     for (field_path, value) in fields {
         encoded_fields.insert(
             FieldId::from_component_field(&key, field_path).to_string(),
             value.clone(),
         );
     }
-    let mut payload = toml::Table::new();
+    let mut payload = acacia_binary::Table::new();
     payload.insert(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
-        toml::Value::Table(encoded_fields),
+        acacia_binary::Value::Table(encoded_fields),
     );
-    Ok((key.descriptor_id().to_string(), toml::Value::Table(payload)))
+    Ok((
+        key.descriptor_id().to_string(),
+        acacia_binary::Value::Table(payload),
+    ))
 }
 
 fn transform_data(transform: ModelTransform) -> Transform3DData {

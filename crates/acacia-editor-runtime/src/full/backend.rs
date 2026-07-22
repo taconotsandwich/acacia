@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use acacia_app::load_all_settings;
 use acacia_editor_play::{
     NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
     PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
@@ -106,14 +105,14 @@ impl PlayModeBackend for RuntimePlayBackend {
             Self::apply_project_engine_packages(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as
-            // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
+            // a real `acacia run` does in `boot_project`: the authored-settings loader runs each
             // registered provider's `apply_to_world`, so pressing Play after editing
             // `settings/project/*.acaciadata` picks the edits up at play start. This
             // publishes layer names and the per-dimension collision matrices (via
             // `LayerSettings`), input action maps (via `InputSettings` in scripted
             // PlayMode), plus `Physics3DConfig`; the physics plugins consume the
             // matrices on the next fixed tick.
-            load_all_settings(&mut app.world, project_root);
+            acacia_app::load_all_authored_settings(&mut app.world, project_root);
             #[cfg(feature = "editor-package-acacia-audio")]
             {
                 if app

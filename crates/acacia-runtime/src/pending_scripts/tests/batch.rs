@@ -205,11 +205,17 @@ fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, scrip
     if let Some(pending) =
         world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
     {
-        pending.insert_authored(script_name.to_owned(), Vec::new());
+        pending.insert_authored_fields(
+            script_name.to_owned(),
+            acacia_scripting_core::field_tlv::encode_fields(&[]),
+        );
         return;
     }
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending.insert_authored(script_name.to_owned(), Vec::new());
+    pending.insert_authored_fields(
+        script_name.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+    );
     world.add_component(entity, pending);
 }
 

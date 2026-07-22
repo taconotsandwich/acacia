@@ -372,19 +372,24 @@ fn the_derive_emits_field_metadata_and_honest_defaults() {
         ]
     );
 
-    // The default-field payload is the TOML of a `Default` instance's fields, so
+    // The default-field payload is the binary form of a `Default` instance's fields, so
     // the editor seeds each field's honest default: `label = 0`, `name = ""`,
     // and the unset reference as the empty string.
-    let defaults = holder.default_fields_toml();
-    let table: toml::Table = defaults.parse().expect("default payload is valid TOML");
-    assert_eq!(table["label"].as_integer(), Some(0));
-    assert_eq!(table["name"].as_str(), Some(""));
-    assert_eq!(table["target"].as_str(), Some(""));
+    let defaults = acacia_scripting_core::field_tlv::decode_fields(holder.default_fields())
+        .expect("default payload is valid binary fields");
+    assert_eq!(
+        defaults,
+        vec![
+            ("label".to_owned(), AuthoredValue::Integer(0)),
+            ("name".to_owned(), AuthoredValue::Str(String::new())),
+            ("target".to_owned(), AuthoredValue::Str(String::new())),
+        ]
+    );
 
     // A field-less script emits no field metadata and an empty default payload.
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     assert!(mover.fields().is_empty());
-    assert_eq!(mover.default_fields_toml(), "");
+    assert!(mover.default_fields().is_empty());
 }
 
 #[test]

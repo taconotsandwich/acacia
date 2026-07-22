@@ -11,10 +11,6 @@ public sealed class GraphicsRuntimeInfoTests
         const string json = """
         {
           "active_backend":{"id":2,"name":"metal"},
-          "linked_backends":[
-            {"id":2,"name":"metal"},
-            {"id":1,"name":"wgpu"}
-          ],
           "adapter":{
             "backend_id":2,
             "backend_adapter_index":3,
@@ -94,7 +90,6 @@ public sealed class GraphicsRuntimeInfoTests
         GraphicsRuntimeInfo info = GraphicsRuntimeInfoJson.Parse(Encoding.UTF8.GetBytes(json));
 
         Assert.Equal("metal", info.ActiveBackend.Name);
-        Assert.Equal(2, info.LinkedBackends.Count);
         Assert.Equal(GraphicsDeviceClass.External, info.Adapter.DeviceClass);
         Assert.Equal(GraphicsAddressSpace.Unified, info.Adapter.AddressSpace.Value);
         Assert.Equal(GraphicsFactQuality.Exact, info.Adapter.AddressSpace.Quality);

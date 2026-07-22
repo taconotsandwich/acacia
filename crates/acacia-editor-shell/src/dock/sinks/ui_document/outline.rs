@@ -26,9 +26,9 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
             let document_id = node
                 .components
                 .get("UICanvas")
-                .and_then(toml::Value::as_table)
+                .and_then(acacia_binary::Value::as_table)
                 .and_then(|table| table.get("Document"))
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .filter(|value| !value.trim().is_empty())?;
             snapshot
                 .assets

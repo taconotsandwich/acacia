@@ -69,6 +69,7 @@ acacia-terrain = [
     "acacia-render3d",
     "acacia-scripting-ffi/acacia-terrain",
 ]
+terrain-authoring = ["acacia-terrain", "acacia-scripting-ffi/terrain-authoring"]
 internal-particles = ["acacia-scripting-ffi/internal-particles"]
 acacia-particles2d = [
     "acacia-render2d",

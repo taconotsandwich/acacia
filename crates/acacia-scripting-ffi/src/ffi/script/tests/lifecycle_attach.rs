@@ -167,9 +167,7 @@ fn attach_installs_authored_ecs_blob_before_awake() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"speed = 3.5\n".to_vec());
+    pending.insert_authored_fields("TestScript".to_string(), authored_fields("speed = 3.5\n"));
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
 
@@ -255,8 +253,8 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         .expect("dynamic declaration defaults must be installed before Awake");
     assert_eq!(encoding, DynamicFieldEncoding::Binary as u8);
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &label_field),
-        Some(toml::Value::String("Ready".to_string()))
+        dynamic_binary_to_value(&bytes, &label_field),
+        Some(acacia_binary::Value::String("Ready".to_string()))
     );
 
     clear_world_ptr();
@@ -302,9 +300,10 @@ fn attach_hydrates_pending_dynamic_fields() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"label = \"Spawned\"\n".to_vec());
+    pending.insert_authored_fields(
+        "TestScript".to_string(),
+        authored_fields("label = \"Spawned\"\n"),
+    );
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
 
@@ -314,11 +313,11 @@ fn attach_hydrates_pending_dynamic_fields() {
     let dynamic = script_dynamic_fields(&world, acacia_core::Entity::from(entity));
     let value = dynamic
         .get(TYPE_ID.0, "label")
-        .expect("pending TOML should hydrate the dynamic field");
+        .expect("pending authored fields should hydrate the dynamic field");
     assert_eq!(value.encoding, DynamicFieldEncoding::Binary);
     assert_eq!(
-        dynamic_binary_to_toml(&value.bytes, &label_field),
-        Some(toml::Value::String("Spawned".to_string()))
+        dynamic_binary_to_value(&value.bytes, &label_field),
+        Some(acacia_binary::Value::String("Spawned".to_string()))
     );
 
     clear_world_ptr();

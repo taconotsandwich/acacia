@@ -12,26 +12,26 @@ pub(super) fn read_settings_table(
     project_dir: &Path,
     scope: SettingsScope,
     key: &str,
-) -> Option<toml::Table> {
+) -> Option<acacia_binary::Table> {
     if project_dir.as_os_str().is_empty() {
         return None;
     }
     let path = scope.file(project_dir, key);
     let text = std::fs::read_to_string(path).ok()?;
-    text.parse::<toml::Table>().ok()
+    toml::from_str::<acacia_binary::Table>(&text).ok()
 }
 
 /// Split the comma-separated value of `key` (a fixed-size CSV array field) into
 /// exactly `len` slot strings, padding absent slots with the empty string. A
 /// missing key or non-string value yields all-empty slots.
 pub(super) fn settings_csv_slots(
-    table: Option<&toml::Table>,
+    table: Option<&acacia_binary::Table>,
     key: &str,
     len: usize,
 ) -> Vec<String> {
     let csv = table
         .and_then(|table| table.get(key))
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .unwrap_or_default();
     let mut slots: Vec<String> = if csv.is_empty() {
         Vec::new()
@@ -46,13 +46,13 @@ pub(super) fn settings_csv_slots(
 /// Format a settings TOML value for display in an inspector row. Scalars render
 /// as their bare value; arrays render as comma-separated components (matching the
 /// vec2/vec3 widget input format).
-pub(super) fn format_settings_value(value: &toml::Value) -> String {
+pub(super) fn format_settings_value(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::String(text) => text.clone(),
-        toml::Value::Integer(number) => number.to_string(),
-        toml::Value::Float(number) => format_f32_lossless(*number as f32),
-        toml::Value::Boolean(flag) => flag.to_string(),
-        toml::Value::Array(items) => items
+        acacia_binary::Value::String(text) => text.clone(),
+        acacia_binary::Value::Integer(number) => number.to_string(),
+        acacia_binary::Value::Float(number) => format_f32_lossless(*number as f32),
+        acacia_binary::Value::Boolean(flag) => flag.to_string(),
+        acacia_binary::Value::Array(items) => items
             .iter()
             .map(format_settings_value)
             .collect::<Vec<_>>()

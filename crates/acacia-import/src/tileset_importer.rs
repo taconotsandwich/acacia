@@ -43,7 +43,7 @@ use crate::tileset_settings::{
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::profile::TextureFormatOverride;
 
-pub const TILESET_IMPORTER_V1: &str = "v1";
+pub const TILESET_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
@@ -56,7 +56,7 @@ impl Importer for TilesetImporter {
     }
 
     fn version(&self) -> &'static str {
-        TILESET_IMPORTER_V1
+        TILESET_IMPORTER_FINGERPRINT
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {

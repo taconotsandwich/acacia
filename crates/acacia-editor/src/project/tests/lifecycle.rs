@@ -25,13 +25,11 @@ fn set_project_setting_layer_names_indexed_write() {
     set_project_setting_journaled(&mut state, "layers/layer_names[0]", "Default").unwrap();
     set_project_setting_journaled(&mut state, "layers/layer_names[3]", "UI").unwrap();
 
-    let document = std::fs::read_to_string(&path)
-        .unwrap()
-        .parse::<toml::Table>()
-        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let document = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     let csv = document
         .get("layer_names")
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .unwrap();
     let slots: Vec<&str> = csv.split(',').collect();
     assert_eq!(slots.len(), 32);
@@ -583,4 +581,3 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         EditorProjectError::InvalidUiStylesheetHref { .. }
     ));
 }
-

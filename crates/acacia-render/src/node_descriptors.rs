@@ -15,21 +15,21 @@ pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentReg
     let serialize_fn: acacia_node::SerializeFn = std::sync::Arc::new(|world, entity| {
         world
             .get_component::<SkinnedMeshRenderer>(entity)
-            .map(|_| toml::Value::Table(toml::Table::new()))
+            .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new()))
     });
     let deserialize_fn: acacia_node::DeserializeFn =
         std::sync::Arc::new(move |world, entity, value| {
             if !value.is_table() {
                 return Err(NodeError::ComponentDeserialize {
                     component: schema_name.to_string(),
-                    message: "expected TOML table".to_string(),
+                    message: "expected value table".to_string(),
                 });
             }
             world.add_component(entity, SkinnedMeshRenderer::default());
             Ok(())
         });
     let default_fn: Option<acacia_node::DefaultFn> = Some(std::sync::Arc::new(|| {
-        toml::Value::Table(toml::Table::new())
+        acacia_binary::Value::Table(acacia_binary::Table::new())
     }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
@@ -66,25 +66,28 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let decal = world.get_component::<Decal>(entity)?;
-        let mut table = toml::map::Map::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "material".to_string(),
-            toml::Value::String(decal.material.to_string()),
+            acacia_binary::Value::String(decal.material.to_string()),
         );
-        table.insert("enabled".to_string(), toml::Value::Boolean(decal.enabled));
+        table.insert(
+            "enabled".to_string(),
+            acacia_binary::Value::Boolean(decal.enabled),
+        );
         table.insert(
             "priority".to_string(),
-            toml::Value::Integer(decal.priority as i64),
+            acacia_binary::Value::Integer(decal.priority as i64),
         );
         table.insert(
             "layer_mask".to_string(),
-            toml::Value::Integer(decal.layer_mask as i64),
+            acacia_binary::Value::Integer(decal.layer_mask as i64),
         );
         table.insert(
             "channels".to_string(),
-            toml::Value::Integer(decal.channels.bits() as i64),
+            acacia_binary::Value::Integer(decal.channels.bits() as i64),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -92,7 +95,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             .as_table()
             .ok_or_else(|| NodeError::ComponentDeserialize {
                 component: schema_name.to_string(),
-                message: "expected TOML table".to_string(),
+                message: "expected value table".to_string(),
             })?;
 
         let material = parse_asset_id_field(schema_name, table, "material", AssetId::NIL)?;
@@ -128,23 +131,24 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    let mut default_table = toml::map::Map::new();
+    let mut default_table = acacia_binary::Table::new();
     default_table.insert(
         "material".to_string(),
-        toml::Value::String(AssetId::NIL.to_string()),
+        acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
-    default_table.insert("enabled".to_string(), toml::Value::Boolean(true));
-    default_table.insert("priority".to_string(), toml::Value::Integer(0));
+    default_table.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
+    default_table.insert("priority".to_string(), acacia_binary::Value::Integer(0));
     default_table.insert(
         "layer_mask".to_string(),
-        toml::Value::Integer(u32::MAX as i64),
+        acacia_binary::Value::Integer(u32::MAX as i64),
     );
     default_table.insert(
         "channels".to_string(),
-        toml::Value::Integer(DecalChannels::ALL.bits() as i64),
+        acacia_binary::Value::Integer(DecalChannels::ALL.bits() as i64),
     );
-    let default_fn: Option<acacia_node::DefaultFn> =
-        Some(Arc::new(move || toml::Value::Table(default_table.clone())));
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
+        acacia_binary::Value::Table(default_table.clone())
+    }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         schema_name,
@@ -265,7 +269,7 @@ fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::Fiel
 
 fn parse_asset_id_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: AssetId,
 ) -> Result<AssetId, NodeError> {
@@ -287,7 +291,7 @@ fn parse_asset_id_field(
 
 fn bool_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
@@ -304,7 +308,7 @@ fn bool_field(
 
 fn integer_field(
     component: &'static str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     min: i64,
@@ -343,13 +347,17 @@ mod tests {
         let material = AssetId::new();
         let entity = world.spawn();
         let descriptor = registry.get_by_name("Decal3D").unwrap();
-        let mut table = toml::map::Map::new();
-        table.insert("material".into(), toml::Value::String(material.to_string()));
-        table.insert("priority".into(), toml::Value::Integer(3));
-        table.insert("layer_mask".into(), toml::Value::Integer(0b101));
-        table.insert("channels".into(), toml::Value::Integer(0b011));
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "material".into(),
+            acacia_binary::Value::String(material.to_string()),
+        );
+        table.insert("priority".into(), acacia_binary::Value::Integer(3));
+        table.insert("layer_mask".into(), acacia_binary::Value::Integer(0b101));
+        table.insert("channels".into(), acacia_binary::Value::Integer(0b011));
 
-        (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table)).unwrap();
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+            .unwrap();
 
         let decal = world.get_component::<Decal>(entity).unwrap();
         assert_eq!(decal.material, material);
@@ -364,11 +372,15 @@ mod tests {
         let serialized = serialized.as_table().unwrap();
         let material_text = material.to_string();
         assert_eq!(
-            serialized.get("material").and_then(toml::Value::as_str),
+            serialized
+                .get("material")
+                .and_then(acacia_binary::Value::as_str),
             Some(material_text.as_str())
         );
         assert_eq!(
-            serialized.get("channels").and_then(toml::Value::as_integer),
+            serialized
+                .get("channels")
+                .and_then(acacia_binary::Value::as_integer),
             Some(0b011)
         );
     }

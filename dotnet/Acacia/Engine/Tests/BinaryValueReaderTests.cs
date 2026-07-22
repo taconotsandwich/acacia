@@ -258,7 +258,7 @@ public class BinaryValueReaderTests
 
     /// <summary>
     /// Minimal writer for the binary <c>AVAL</c> value encoding, mirroring
-    /// <c>acacia_loader::binary_value::encode</c> so tests can bake payloads the reader consumes.
+    /// <c>acacia_binary::binary_value::encode</c> so tests can bake payloads the reader consumes.
     /// </summary>
     private sealed class Aval
     {

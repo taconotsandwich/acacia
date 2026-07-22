@@ -149,12 +149,12 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
             // native component's real defaults (e.g. MeshRenderer3D's
             // `Enabled = true`). The cloned `ComponentDescriptor` only carries
             // field *types*, so without this its bool fields would seed as
-            // `false`. Harvest the default TOML table and copy each field's
+            // `false`. Harvest the default value table and copy each field's
             // value into `FieldDescriptor.default_value` so downstream editor
             // consumers (add-component seeding, inspector display,
             // reset-to-default) read the correct value.
             if let Some(default_fn) = descriptor.default_fn.as_ref() {
-                if let toml::Value::Table(table) = default_fn() {
+                if let acacia_binary::Value::Table(table) = default_fn() {
                     seed_field_defaults(&mut component, &table);
                 }
             }
@@ -290,16 +290,13 @@ fn type_2d_asset_ref_fields(components: &mut [ComponentDescriptor]) {
     }
 }
 
-/// Copy default values from a harvested TOML table into the matching fields of
+/// Copy default values from a harvested value table into the matching fields of
 /// `component`, recursing into nested `Table` fields.
-fn seed_field_defaults(
-    component: &mut ComponentDescriptor,
-    table: &toml::map::Map<String, toml::Value>,
-) {
+fn seed_field_defaults(component: &mut ComponentDescriptor, table: &acacia_binary::Table) {
     seed_fields(&mut component.fields, table);
 }
 
-fn seed_fields(fields: &mut [FieldDescriptor], table: &toml::map::Map<String, toml::Value>) {
+fn seed_fields(fields: &mut [FieldDescriptor], table: &acacia_binary::Table) {
     for field in fields {
         let Some(value) = table.get(&field.name) else {
             continue;
@@ -308,35 +305,36 @@ fn seed_fields(fields: &mut [FieldDescriptor], table: &toml::map::Map<String, to
             fields: nested_fields,
         } = &mut field.ty
         {
-            if let toml::Value::Table(nested) = value {
+            if let acacia_binary::Value::Table(nested) = value {
                 seed_fields(nested_fields, nested);
             }
         }
-        field.default_value = Some(DescriptorValue(toml_to_json(value)));
+        field.default_value = Some(DescriptorValue(value_to_json(value)));
     }
 }
 
-/// Convert a harvested TOML value into the `serde_json::Value` representation
+/// Convert a harvested value into the `serde_json::Value` representation
 /// stored in `FieldDescriptor.default_value`. The editor's
 /// `descriptor_value_to_toml` reverses this exactly: floats stay floats (so
 /// `as_i64()` returns `None` and the value round-trips to `Float`), integers
 /// stay integers, and tables/arrays recurse.
-fn toml_to_json(value: &toml::Value) -> serde_json::Value {
+fn value_to_json(value: &acacia_binary::Value) -> serde_json::Value {
     match value {
-        toml::Value::Boolean(value) => serde_json::Value::Bool(*value),
-        toml::Value::Integer(value) => serde_json::Value::Number((*value).into()),
-        toml::Value::Float(value) => serde_json::Number::from_f64(*value)
+        acacia_binary::Value::Boolean(value) => serde_json::Value::Bool(*value),
+        acacia_binary::Value::Integer(value) => serde_json::Value::Number((*value).into()),
+        acacia_binary::Value::Float(value) => serde_json::Number::from_f64(*value)
             .map(serde_json::Value::Number)
             .unwrap_or(serde_json::Value::Null),
-        toml::Value::String(value) => serde_json::Value::String(value.clone()),
-        toml::Value::Datetime(value) => serde_json::Value::String(value.to_string()),
-        toml::Value::Array(values) => {
-            serde_json::Value::Array(values.iter().map(toml_to_json).collect())
+        acacia_binary::Value::String(value) | acacia_binary::Value::Datetime(value) => {
+            serde_json::Value::String(value.clone())
         }
-        toml::Value::Table(values) => serde_json::Value::Object(
+        acacia_binary::Value::Array(values) => {
+            serde_json::Value::Array(values.iter().map(value_to_json).collect())
+        }
+        acacia_binary::Value::Table(values) => serde_json::Value::Object(
             values
                 .iter()
-                .map(|(key, value)| (key.clone(), toml_to_json(value)))
+                .map(|(key, value)| (key.clone(), value_to_json(value)))
                 .collect(),
         ),
     }

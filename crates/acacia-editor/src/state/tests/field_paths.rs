@@ -1,5 +1,5 @@
 use super::{
-    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value,
     FieldPathSeg::{Index, Key},
 };
@@ -29,25 +29,25 @@ fn parse_field_path_handles_keys_indices_and_nesting() {
 #[test]
 fn set_field_path_value_traverses_existing_tables_and_arrays() {
     let speed = |v: f64| {
-        let mut t = toml::Table::new();
-        t.insert("speed".into(), toml::Value::Float(v));
-        toml::Value::Table(t)
+        let mut t = acacia_binary::Table::new();
+        t.insert("speed".into(), acacia_binary::Value::Float(v));
+        acacia_binary::Value::Table(t)
     };
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "waypoints".into(),
-        toml::Value::Array(vec![speed(1.0), speed(2.0)]),
+        acacia_binary::Value::Array(vec![speed(1.0), speed(2.0)]),
     );
 
     let segs = parse_field_path("waypoints[1].speed").unwrap();
-    set_field_path_value(&mut table, &segs, toml::Value::Float(9.0)).unwrap();
+    set_field_path_value(&mut table, &segs, acacia_binary::Value::Float(9.0)).unwrap();
     let array = table["waypoints"].as_array().unwrap();
     assert_eq!(array[1]["speed"].as_float(), Some(9.0));
     assert_eq!(array[0]["speed"].as_float(), Some(1.0));
 
     // Out-of-bounds indices error instead of growing the array.
     let oob = parse_field_path("waypoints[5].speed").unwrap();
-    assert!(set_field_path_value(&mut table, &oob, toml::Value::Float(0.0)).is_err());
+    assert!(set_field_path_value(&mut table, &oob, acacia_binary::Value::Float(0.0)).is_err());
 }
 
 #[test]
@@ -69,13 +69,13 @@ fn resolve_leaf_type_walks_an_array_of_structs() {
 
 #[test]
 fn array_at_path_supports_insert_remove_reorder() {
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         "items".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::Integer(2),
-            toml::Value::Integer(3),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(2),
+            acacia_binary::Value::Integer(3),
         ]),
     );
     let segs = parse_field_path("items").unwrap();
@@ -93,7 +93,7 @@ fn array_at_path_supports_insert_remove_reorder() {
     // Append a default-typed element, then reorder it to the front.
     array_at_path(&mut table, &segs)
         .unwrap()
-        .push(default_toml_for_type(&FieldType::I32));
+        .push(default_value_for_type(&FieldType::I32));
     {
         let array = array_at_path(&mut table, &segs).unwrap();
         let value = array.remove(array.len() - 1);
@@ -111,6 +111,6 @@ fn array_at_path_supports_insert_remove_reorder() {
     let table_ty = FieldType::Table {
         fields: vec![FieldDescriptor::new("x", "X", FieldType::F32)],
     };
-    let default = default_toml_for_type(&table_ty);
+    let default = default_value_for_type(&table_ty);
     assert_eq!(default.as_table().unwrap()["x"].as_float(), Some(0.0));
 }

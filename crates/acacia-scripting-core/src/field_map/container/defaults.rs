@@ -183,16 +183,16 @@ pub(super) fn invalid_default(field: &FieldEntry, reason: &str) -> io::Error {
     )
 }
 
-pub(super) fn dynamic_default_to_toml(
+pub(super) fn dynamic_default_to_value(
     value: &JsonValue,
     field: &DynamicFieldEntry,
-) -> io::Result<toml::Value> {
+) -> io::Result<acacia_binary::Value> {
     if value.is_null() {
-        return Ok(null_toml_value());
+        return Ok(null_value());
     }
 
     match field.kind {
-        DynamicFieldKind::Scalar => json_role_to_toml(value, field.value_tag, &field.value_layout),
+        DynamicFieldKind::Scalar => json_role_to_value(value, field.value_tag, &field.value_layout),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
             let values = value.as_array().ok_or_else(|| {
                 io::Error::new(
@@ -205,9 +205,9 @@ pub(super) fn dynamic_default_to_toml(
             })?;
             values
                 .iter()
-                .map(|value| json_role_to_toml(value, field.element_tag, &field.element_layout))
+                .map(|value| json_role_to_value(value, field.element_tag, &field.element_layout))
                 .collect::<io::Result<Vec<_>>>()
-                .map(toml::Value::Array)
+                .map(acacia_binary::Value::Array)
         }
         DynamicFieldKind::Dictionary => {
             let pairs = value.as_array().ok_or_else(|| {
@@ -235,31 +235,31 @@ pub(super) fn dynamic_default_to_toml(
                             )
                         })?;
                     Ok(dictionary_row(
-                        json_role_to_toml(&pair[0], field.key_tag, &field.key_layout)?,
-                        json_role_to_toml(&pair[1], field.value_tag, &field.value_layout)?,
+                        json_role_to_value(&pair[0], field.key_tag, &field.key_layout)?,
+                        json_role_to_value(&pair[1], field.value_tag, &field.value_layout)?,
                     ))
                 })
                 .collect::<io::Result<Vec<_>>>()
-                .map(toml::Value::Array)
+                .map(acacia_binary::Value::Array)
         }
     }
 }
 
-pub(super) fn json_role_to_toml(
+pub(super) fn json_role_to_value(
     value: &JsonValue,
     tag: u8,
     layout: &[AggregateLeaf],
-) -> io::Result<toml::Value> {
+) -> io::Result<acacia_binary::Value> {
     if tag != DYNAMIC_TAG_AGGREGATE {
-        return json_scalar_to_toml(value, tag);
+        return json_scalar_to_value(value, tag);
     }
-    json_aggregate_to_toml(value, layout)
+    json_aggregate_to_value(value, layout)
 }
 
-pub(super) fn json_aggregate_to_toml(
+pub(super) fn json_aggregate_to_value(
     value: &JsonValue,
     layout: &[AggregateLeaf],
-) -> io::Result<toml::Value> {
+) -> io::Result<acacia_binary::Value> {
     let object = value
         .as_object()
         .ok_or_else(|| invalid_dynamic_scalar(DYNAMIC_TAG_AGGREGATE, "must be an object"))?;
@@ -272,7 +272,7 @@ pub(super) fn json_aggregate_to_toml(
         ));
     }
 
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     for leaf in layout {
         let leaf_value = flattened.get(leaf.path.as_str()).ok_or_else(|| {
             invalid_dynamic_scalar(
@@ -282,10 +282,10 @@ pub(super) fn json_aggregate_to_toml(
         })?;
         table.insert(
             leaf.path.clone(),
-            json_scalar_to_toml(leaf_value, leaf.tag)?,
+            json_scalar_to_value(leaf_value, leaf.tag)?,
         );
     }
-    Ok(toml::Value::Table(table))
+    Ok(acacia_binary::Value::Table(table))
 }
 
 pub(super) fn flatten_json_object<'a>(
@@ -317,13 +317,13 @@ pub(super) fn flatten_json_object<'a>(
     Ok(())
 }
 
-pub(super) fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
+pub(super) fn json_scalar_to_value(value: &JsonValue, tag: u8) -> io::Result<acacia_binary::Value> {
     if value.is_null() {
         return if matches!(
             tag,
             DYNAMIC_TAG_STRING | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF | FIELD_TAG_REFERENCE_RID
         ) {
-            Ok(null_toml_value())
+            Ok(null_value())
         } else {
             Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -336,36 +336,36 @@ pub(super) fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml
         DYNAMIC_TAG_F32 => {
             let value = value.as_f64().filter(|value| (*value as f32).is_finite());
             value
-                .map(toml::Value::Float)
+                .map(acacia_binary::Value::Float)
                 .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a finite f32"))
         }
         DYNAMIC_TAG_I32 => integer_in_range::<i32>(value, tag),
         DYNAMIC_TAG_BOOL => value
             .as_bool()
-            .map(toml::Value::Boolean)
+            .map(acacia_binary::Value::Boolean)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a boolean")),
         DYNAMIC_TAG_F64 => value
             .as_f64()
             .filter(|value| value.is_finite())
-            .map(toml::Value::Float)
+            .map(acacia_binary::Value::Float)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a finite f64")),
         DYNAMIC_TAG_I64 => value
             .as_i64()
-            .map(toml::Value::Integer)
+            .map(acacia_binary::Value::Integer)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be an i64")),
         DYNAMIC_TAG_I16 => integer_in_range::<i16>(value, tag),
         DYNAMIC_TAG_U32 => unsigned_in_range::<u32>(value, tag),
         DYNAMIC_TAG_U64 => value
             .as_u64()
-            .map(super::super::types::u64_to_toml)
+            .map(super::super::types::u64_to_value)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a u64")),
-        DYNAMIC_TAG_VECTOR2 => json_float_vector_to_toml(value, tag, 2),
-        DYNAMIC_TAG_VECTOR3 => json_float_vector_to_toml(value, tag, 3),
-        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => json_float_vector_to_toml(value, tag, 4),
+        DYNAMIC_TAG_VECTOR2 => json_float_vector_to_value(value, tag, 2),
+        DYNAMIC_TAG_VECTOR3 => json_float_vector_to_value(value, tag, 3),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => json_float_vector_to_value(value, tag, 4),
         DYNAMIC_TAG_U8 => unsigned_in_range::<u8>(value, tag),
         DYNAMIC_TAG_STRING => value
             .as_str()
-            .map(|value| toml::Value::String(value.to_owned()))
+            .map(|value| acacia_binary::Value::String(value.to_owned()))
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a string")),
         DYNAMIC_TAG_I8 => integer_in_range::<i8>(value, tag),
         DYNAMIC_TAG_U16 => unsigned_in_range::<u16>(value, tag),
@@ -378,24 +378,24 @@ pub(super) fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml
                 uuid::Uuid::parse_str(text)
                     .map_err(|_| invalid_dynamic_scalar(tag, "contains an invalid UUID"))?;
             }
-            Ok(toml::Value::String(text.to_owned()))
+            Ok(acacia_binary::Value::String(text.to_owned()))
         }
         FIELD_TAG_REFERENCE_RID => {
             let rid = value
                 .as_u64()
                 .filter(|rid| *rid <= MAX_REFERENCE_RID)
                 .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a reference RID"))?;
-            Ok(toml::Value::Integer(rid as i64))
+            Ok(acacia_binary::Value::Integer(rid as i64))
         }
         _ => Err(invalid_dynamic_scalar(tag, "uses an unsupported tag")),
     }
 }
 
-pub(super) fn json_float_vector_to_toml(
+pub(super) fn json_float_vector_to_value(
     value: &JsonValue,
     tag: u8,
     component_count: usize,
-) -> io::Result<toml::Value> {
+) -> io::Result<acacia_binary::Value> {
     let components = value
         .as_array()
         .filter(|components| components.len() == component_count)
@@ -414,23 +414,23 @@ pub(super) fn json_float_vector_to_toml(
             .ok_or_else(|| {
                 invalid_dynamic_scalar(tag, "contains a component outside the finite f32 range")
             })?;
-        values.push(toml::Value::Float(component as f64));
+        values.push(acacia_binary::Value::Float(component as f64));
     }
-    Ok(toml::Value::Array(values))
+    Ok(acacia_binary::Value::Array(values))
 }
 
-pub(super) fn integer_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<toml::Value>
+pub(super) fn integer_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<acacia_binary::Value>
 where
     T: TryFrom<i64>,
 {
     value
         .as_i64()
         .filter(|value| T::try_from(*value).is_ok())
-        .map(toml::Value::Integer)
+        .map(acacia_binary::Value::Integer)
         .ok_or_else(|| invalid_dynamic_scalar(tag, "is outside the signed integer range"))
 }
 
-pub(super) fn unsigned_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<toml::Value>
+pub(super) fn unsigned_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<acacia_binary::Value>
 where
     T: TryFrom<u64>,
 {
@@ -438,7 +438,7 @@ where
         .as_u64()
         .filter(|value| T::try_from(*value).is_ok())
         .and_then(|value| i64::try_from(value).ok())
-        .map(toml::Value::Integer)
+        .map(acacia_binary::Value::Integer)
         .ok_or_else(|| invalid_dynamic_scalar(tag, "is outside the unsigned integer range"))
 }
 

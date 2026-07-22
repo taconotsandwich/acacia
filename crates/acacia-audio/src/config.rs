@@ -2,6 +2,7 @@ use acacia_app::{
     SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
     SettingsSection,
 };
+use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::{Deserialize, Serialize};
 
@@ -66,7 +67,7 @@ impl SettingsProvider for AudioConfig {
     const KEY: &'static str = "audio_mixer";
     const DISPLAY_NAME: &'static str = "Audio Mixer";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let defaults = Self::default();
         Ok(Self {
             sample_rate: table
@@ -93,27 +94,27 @@ impl SettingsProvider for AudioConfig {
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
         table.insert(
             "sample_rate".to_string(),
-            toml::Value::Integer(self.sample_rate as i64),
+            Value::Integer(self.sample_rate as i64),
         );
         table.insert(
             "buffer_size".to_string(),
-            toml::Value::Integer(self.buffer_size as i64),
+            Value::Integer(self.buffer_size as i64),
         );
         table.insert(
             "physical_voices".to_string(),
-            toml::Value::Integer(self.physical_voices as i64),
+            Value::Integer(self.physical_voices as i64),
         );
         table.insert(
             "virtual_voices".to_string(),
-            toml::Value::Integer(self.virtual_voices as i64),
+            Value::Integer(self.virtual_voices as i64),
         );
         table.insert(
             "speed_of_sound".to_string(),
-            toml::Value::Float(self.speed_of_sound as f64),
+            Value::Float(self.speed_of_sound as f64),
         );
         Ok(table)
     }

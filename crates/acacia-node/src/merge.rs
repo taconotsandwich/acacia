@@ -19,15 +19,15 @@ pub enum MergeResult {
 #[derive(Debug)]
 struct PropertyConflict {
     key: String,
-    ours: toml::Value,
-    theirs: toml::Value,
+    ours: acacia_binary::Value,
+    theirs: acacia_binary::Value,
 }
 
 /// A conflict record for an entire node (deleted vs modified).
 #[derive(Debug)]
 struct NodeConflict {
     /// The node table from the side that kept it.
-    kept: toml::Table,
+    kept: acacia_binary::Table,
     /// Description of the conflict.
     description: String,
 }
@@ -66,9 +66,9 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
 
     // Each entry is either a cleanly merged node table, or a conflict needing markers.
     enum MergedNode {
-        Clean(toml::Table),
+        Clean(acacia_binary::Table),
         PropertyConflicts {
-            merged_clean: toml::Table,
+            merged_clean: acacia_binary::Table,
             conflicts: Vec<PropertyConflict>,
         },
         NodeConflict(NodeConflict),
@@ -112,7 +112,7 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
 
             // Added in both (same UUID, both added).
             (None, Some(ours_node), Some(theirs_node)) => {
-                let base_empty = toml::Table::new();
+                let base_empty = acacia_binary::Table::new();
                 let (merged, conflicts) = merge_node(&base_empty, ours_node, theirs_node);
                 if conflicts.is_empty() {
                     merged_nodes.push(MergedNode::Clean(merged));
@@ -161,17 +161,20 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
 
     if !has_conflict {
         // Build clean TOML output.
-        let mut result_table = toml::Table::new();
-        result_table.insert("node_file".to_string(), toml::Value::Table(merged_header));
+        let mut result_table = acacia_binary::Table::new();
+        result_table.insert(
+            "node_file".to_string(),
+            acacia_binary::Value::Table(merged_header),
+        );
 
-        let nodes_array: Vec<toml::Value> = merged_nodes
+        let nodes_array: Vec<acacia_binary::Value> = merged_nodes
             .into_iter()
             .map(|n| match n {
-                MergedNode::Clean(t) => toml::Value::Table(t),
+                MergedNode::Clean(t) => acacia_binary::Value::Table(t),
                 _ => unreachable!(),
             })
             .collect();
-        result_table.insert("node".to_string(), toml::Value::Array(nodes_array));
+        result_table.insert("node".to_string(), acacia_binary::Value::Array(nodes_array));
 
         let result_str = toml::to_string_pretty(&result_table).unwrap_or_else(|_| ours.to_string());
         return MergeResult::Clean(result_str);
@@ -181,8 +184,11 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
     let mut output = String::new();
 
     // Write header as clean TOML.
-    let mut header_table = toml::Table::new();
-    header_table.insert("node_file".to_string(), toml::Value::Table(merged_header));
+    let mut header_table = acacia_binary::Table::new();
+    header_table.insert(
+        "node_file".to_string(),
+        acacia_binary::Value::Table(merged_header),
+    );
     if let Ok(header_str) = toml::to_string_pretty(&header_table) {
         output.push_str(&header_str);
     }
@@ -192,10 +198,10 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
         output.push('\n');
         match node {
             MergedNode::Clean(table) => {
-                let mut wrapper = toml::Table::new();
+                let mut wrapper = acacia_binary::Table::new();
                 wrapper.insert(
                     "node".to_string(),
-                    toml::Value::Array(vec![toml::Value::Table(table)]),
+                    acacia_binary::Value::Array(vec![acacia_binary::Value::Table(table)]),
                 );
                 if let Ok(s) = toml::to_string_pretty(&wrapper) {
                     output.push_str(&s);
@@ -206,10 +212,10 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                 conflicts,
             } => {
                 // Write the non-conflicting parts of this node.
-                let mut wrapper = toml::Table::new();
+                let mut wrapper = acacia_binary::Table::new();
                 wrapper.insert(
                     "node".to_string(),
-                    toml::Value::Array(vec![toml::Value::Table(merged_clean)]),
+                    acacia_binary::Value::Array(vec![acacia_binary::Value::Table(merged_clean)]),
                 );
                 if let Ok(s) = toml::to_string_pretty(&wrapper) {
                     output.push_str(&s);
@@ -235,10 +241,12 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                 output.push_str("<<<<<<< ours\n");
                 if conflict.description.contains("modified in ours") {
                     // Ours has the node, theirs deleted it.
-                    let mut wrapper = toml::Table::new();
+                    let mut wrapper = acacia_binary::Table::new();
                     wrapper.insert(
                         "node".to_string(),
-                        toml::Value::Array(vec![toml::Value::Table(conflict.kept.clone())]),
+                        acacia_binary::Value::Array(vec![acacia_binary::Value::Table(
+                            conflict.kept.clone(),
+                        )]),
                     );
                     if let Ok(s) = toml::to_string_pretty(&wrapper) {
                         output.push_str(&s);
@@ -248,10 +256,12 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                 output.push_str("=======\n");
                 if conflict.description.contains("modified in theirs") {
                     // Theirs has the node, ours deleted it.
-                    let mut wrapper = toml::Table::new();
+                    let mut wrapper = acacia_binary::Table::new();
                     wrapper.insert(
                         "node".to_string(),
-                        toml::Value::Array(vec![toml::Value::Table(conflict.kept)]),
+                        acacia_binary::Value::Array(vec![acacia_binary::Value::Table(
+                            conflict.kept,
+                        )]),
                     );
                     if let Ok(s) = toml::to_string_pretty(&wrapper) {
                         output.push_str(&s);
@@ -266,10 +276,10 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
     MergeResult::Conflict(output)
 }
 
-/// Format a TOML value for inline display in conflict markers.
-fn format_toml_value(value: &toml::Value) -> String {
+/// Format a value for inline display in conflict markers.
+fn format_toml_value(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::String(s) => {
+        acacia_binary::Value::String(s) => {
             let escaped = s
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")
@@ -278,8 +288,8 @@ fn format_toml_value(value: &toml::Value) -> String {
                 .replace('\t', "\\t");
             format!("\"{}\"", escaped)
         }
-        toml::Value::Integer(i) => i.to_string(),
-        toml::Value::Float(f) => {
+        acacia_binary::Value::Integer(i) => i.to_string(),
+        acacia_binary::Value::Float(f) => {
             let s = f.to_string();
             if s.contains('.') {
                 s
@@ -287,20 +297,20 @@ fn format_toml_value(value: &toml::Value) -> String {
                 format!("{s}.0")
             }
         }
-        toml::Value::Boolean(b) => b.to_string(),
+        acacia_binary::Value::Boolean(b) => b.to_string(),
         other => toml::to_string(other).unwrap_or_else(|_| format!("{:?}", other)),
     }
 }
 
-/// Convert a NodeFile's nodes into a UUID -> raw TOML table map.
+/// Convert a NodeFile's nodes into a UUID -> raw value table map.
 ///
 /// NOTE: The lookup key `"node"` must match the serde rename on
 /// `NodeFile::nodes` (`#[serde(rename = "node")]` in `file.rs`).
 /// If that attribute ever changes, this key must be updated to match.
-fn nodes_by_uuid(tree: &NodeFile) -> BTreeMap<Uuid, toml::Table> {
+fn nodes_by_uuid(tree: &NodeFile) -> BTreeMap<Uuid, acacia_binary::Table> {
     let toml_str = toml::to_string_pretty(tree).unwrap_or_default();
-    let raw: toml::Value =
-        toml::from_str(&toml_str).unwrap_or(toml::Value::Table(toml::Table::new()));
+    let raw: acacia_binary::Value = toml::from_str(&toml_str)
+        .unwrap_or(acacia_binary::Value::Table(acacia_binary::Table::new()));
 
     let mut map = BTreeMap::new();
 
@@ -325,7 +335,7 @@ fn merge_header(
     base: &crate::file::NodeHeader,
     ours: &crate::file::NodeHeader,
     theirs: &crate::file::NodeHeader,
-) -> toml::Table {
+) -> acacia_binary::Table {
     let base_table = header_to_table(base);
     let ours_table = header_to_table(ours);
     let theirs_table = header_to_table(theirs);
@@ -355,11 +365,12 @@ fn merge_header(
     merged
 }
 
-fn header_to_table(header: &crate::file::NodeHeader) -> toml::Table {
-    let value = toml::Value::try_from(header).unwrap_or(toml::Value::Table(toml::Table::new()));
+fn header_to_table(header: &crate::file::NodeHeader) -> acacia_binary::Table {
+    let value = acacia_binary::to_value(header)
+        .unwrap_or(acacia_binary::Value::Table(acacia_binary::Table::new()));
     match value {
-        toml::Value::Table(t) => t,
-        _ => toml::Table::new(),
+        acacia_binary::Value::Table(t) => t,
+        _ => acacia_binary::Table::new(),
     }
 }
 
@@ -369,10 +380,10 @@ fn header_to_table(header: &crate::file::NodeHeader) -> toml::Table {
 /// retain the ours value in the table (for context) and the conflict details
 /// are returned separately for git-marker rendering.
 fn merge_node(
-    base: &toml::Table,
-    ours: &toml::Table,
-    theirs: &toml::Table,
-) -> (toml::Table, Vec<PropertyConflict>) {
+    base: &acacia_binary::Table,
+    ours: &acacia_binary::Table,
+    theirs: &acacia_binary::Table,
+) -> (acacia_binary::Table, Vec<PropertyConflict>) {
     let mut merged = ours.clone();
     let mut conflicts = Vec::new();
 
@@ -425,7 +436,7 @@ fn merge_node(
                 // Theirs modified, ours removed -> conflict.
                 conflicts.push(PropertyConflict {
                     key: key.to_string(),
-                    ours: toml::Value::String("<deleted>".to_string()),
+                    ours: acacia_binary::Value::String("<deleted>".to_string()),
                     theirs: tv.clone(),
                 });
                 merged.insert(key.to_string(), tv.clone());

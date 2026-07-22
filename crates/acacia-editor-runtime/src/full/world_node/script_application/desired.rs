@@ -4,10 +4,10 @@ use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{script_fields_without_metadata, script_table_enabled, NodeData};
 use acacia_script_cs::field_map::{
-    dynamic_toml_to_binary, validate_dynamic_field_payload, FieldMapResource,
+    dynamic_value_to_binary, validate_dynamic_field_payload, FieldMapResource,
 };
 use acacia_scripting_core::field_map::{
-    canonicalize_authored_script_table, try_apply_toml_to_blob,
+    canonicalize_authored_script_table, try_apply_value_table_to_blob,
 };
 use acacia_scripting_core::{ScriptTypeId, ScriptTypeMap};
 
@@ -29,7 +29,7 @@ pub(super) fn prepare_desired_scripts(
     for (authored_name, value) in &node.scripts {
         let script_table = value.as_table().ok_or_else(|| {
             PlayError::backend(format!(
-                "script '{authored_name}' must be represented by a TOML table"
+                "script '{authored_name}' must be represented by a value table"
             ))
         })?;
         let canonical_name = authored_name.to_owned();
@@ -76,11 +76,13 @@ pub(super) fn prepare_desired_scripts(
         let enabled = script_table_enabled(&canonical);
         let fields = script_fields_without_metadata(&canonical);
         let mut fixed_fields = entry.default_blob.clone();
-        try_apply_toml_to_blob(&fields, &entry.fields, &mut fixed_fields).map_err(|error| {
-            PlayError::backend(format!(
-                "failed to encode fixed script fields for '{canonical_name}': {error}"
-            ))
-        })?;
+        try_apply_value_table_to_blob(&fields, &entry.fields, &mut fixed_fields).map_err(
+            |error| {
+                PlayError::backend(format!(
+                    "failed to encode fixed script fields for '{canonical_name}': {error}"
+                ))
+            },
+        )?;
 
         let mut defaults = HashMap::new();
         for default in &entry.dynamic_defaults {
@@ -113,7 +115,7 @@ pub(super) fn prepare_desired_scripts(
         let mut dynamic_fields = Vec::new();
         for dynamic in &entry.dynamic_fields {
             let bytes = match fields.get(&dynamic.name) {
-                Some(value) => dynamic_toml_to_binary(value, dynamic).ok_or_else(|| {
+                Some(value) => dynamic_value_to_binary(value, dynamic).ok_or_else(|| {
                     PlayError::backend(format!(
                         "failed to encode dynamic script field '{}.{}'",
                         canonical_name, dynamic.name
@@ -126,19 +128,13 @@ pub(super) fn prepare_desired_scripts(
             };
             dynamic_fields.push((dynamic.name.clone(), bytes));
         }
-        let authored_toml = toml::to_string(&fields)
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "failed to serialize script fields for '{canonical_name}': {error}"
-                ))
-            })?
-            .into_bytes();
+        let field_payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
         desired.push(PreparedLiveScript {
             canonical_name,
             type_id,
             fixed_fields,
             dynamic_fields,
-            authored_toml,
+            field_payload,
             enabled,
         });
     }

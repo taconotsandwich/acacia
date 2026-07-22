@@ -1,4 +1,4 @@
-fn read_role_slice(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> Option<toml::Value> {
+fn read_role_slice(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> Option<acacia_binary::Value> {
     let mut cursor = Cursor::new(bytes);
     let value = read_dynamic_role(&mut cursor, tag, layout)?;
     cursor_at_end(&cursor).then_some(value)
@@ -8,7 +8,7 @@ fn write_dynamic_role(
     out: &mut Vec<u8>,
     tag: u8,
     layout: &[AggregateLeaf],
-    value: &toml::Value,
+    value: &acacia_binary::Value,
 ) -> Option<()> {
     if tag == DYNAMIC_TAG_AGGREGATE {
         return write_dynamic_aggregate(out, value, layout);
@@ -21,7 +21,7 @@ fn read_dynamic_role(
     cursor: &mut Cursor<&[u8]>,
     tag: u8,
     layout: &[AggregateLeaf],
-) -> Option<toml::Value> {
+) -> Option<acacia_binary::Value> {
     if tag == DYNAMIC_TAG_AGGREGATE {
         return read_dynamic_aggregate(cursor, layout);
     }
@@ -31,7 +31,7 @@ fn read_dynamic_role(
 
 fn write_dynamic_aggregate(
     out: &mut Vec<u8>,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     layout: &[AggregateLeaf],
 ) -> Option<()> {
     if layout.is_empty() {
@@ -54,10 +54,10 @@ fn write_dynamic_aggregate(
 }
 
 fn flatten_aggregate_table<'a>(
-    table: &'a toml::Table,
+    table: &'a acacia_binary::Table,
     prefix: &str,
     layout: &[AggregateLeaf],
-    leaves: &mut std::collections::BTreeMap<String, &'a toml::Value>,
+    leaves: &mut std::collections::BTreeMap<String, &'a acacia_binary::Value>,
 ) -> Option<()> {
     for (name, value) in table {
         if name.is_empty() {
@@ -88,7 +88,7 @@ fn flatten_aggregate_table<'a>(
 fn read_dynamic_aggregate(
     cursor: &mut Cursor<&[u8]>,
     layout: &[AggregateLeaf],
-) -> Option<toml::Value> {
+) -> Option<acacia_binary::Value> {
     if layout.is_empty() {
         return None;
     }
@@ -110,14 +110,14 @@ fn read_dynamic_aggregate(
     cursor.set_position(end as u64);
 
     let mut body_cursor = Cursor::new(body);
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     for leaf in layout {
         table.insert(
             leaf.path.clone(),
             read_dynamic_scalar(&mut body_cursor, leaf.tag)?,
         );
     }
-    cursor_at_end(&body_cursor).then_some(toml::Value::Table(table))
+    cursor_at_end(&body_cursor).then_some(acacia_binary::Value::Table(table))
 }
 
 /// Remap node-reference strings in one authored dynamic field value, including
@@ -125,7 +125,7 @@ fn read_dynamic_aggregate(
 /// replacement string only for references that belong to the instantiated
 /// asset; absent replacements leave the authored value unchanged.
 pub fn remap_dynamic_node_refs(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     field: &DynamicFieldEntry,
     mut remap: impl FnMut(&str) -> Option<String>,
 ) {
@@ -141,7 +141,7 @@ pub fn remap_dynamic_node_refs(
             }
         }
         DynamicFieldKind::Dictionary => match value {
-            toml::Value::Table(entries) => {
+            acacia_binary::Value::Table(entries) => {
                 for (_, entry_value) in entries.iter_mut() {
                     remap_role_value(
                         entry_value,
@@ -151,7 +151,7 @@ pub fn remap_dynamic_node_refs(
                     );
                 }
             }
-            toml::Value::Array(rows) => {
+            acacia_binary::Value::Array(rows) => {
                 for row in rows {
                     if let Some(row) = row.as_table_mut() {
                         if let Some(key) = row.get_mut(DICTIONARY_KEY_FIELD) {
@@ -189,13 +189,13 @@ pub fn remap_dynamic_node_refs(
 }
 
 fn remap_role_value(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     tag: u8,
     layout: &[AggregateLeaf],
     remap: &mut impl FnMut(&str) -> Option<String>,
 ) {
     if tag == FIELD_TAG_NODE_REF {
-        if let toml::Value::String(stored) = value {
+        if let acacia_binary::Value::String(stored) = value {
             if let Some(replacement) = remap(stored) {
                 *stored = replacement;
             }
@@ -212,7 +212,7 @@ fn remap_role_value(
         let Some(leaf_value) = dotted_value_mut(value, &leaf.path) else {
             continue;
         };
-        if let toml::Value::String(stored) = leaf_value {
+        if let acacia_binary::Value::String(stored) = leaf_value {
             if let Some(replacement) = remap(stored) {
                 *stored = replacement;
             }
@@ -220,7 +220,7 @@ fn remap_role_value(
     }
 }
 
-fn dotted_value_mut<'a>(value: &'a mut toml::Value, path: &str) -> Option<&'a mut toml::Value> {
+fn dotted_value_mut<'a>(value: &'a mut acacia_binary::Value, path: &str) -> Option<&'a mut acacia_binary::Value> {
     let table = value.as_table_mut()?;
     if table.contains_key(path) {
         return table.get_mut(path);

@@ -91,7 +91,7 @@ fn headless_snapshot_reports_validation_diagnostics() {
     let mut node = Node::new("player", "Player");
     node.components.insert(
         "SpriteRenderer2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
@@ -120,7 +120,7 @@ fn console_route_filters_validation_diagnostics() {
     let mut node = Node::new("player", "Player");
     node.components.insert(
         "SpriteRenderer2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));

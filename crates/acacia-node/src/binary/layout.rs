@@ -1,4 +1,4 @@
-use acacia_loader::binary_value;
+use acacia_binary::binary_value;
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -13,20 +13,17 @@ use crate::file::{
 
 /// Magic bytes identifying an Acacia node binary file.
 const MAGIC: [u8; 4] = *b"ACND";
-/// The sole supported packed-node format. V2 keeps the V1 layout (explicit
-/// dimensions, reference tables, the binary scripts container) but encodes
-/// every per-field payload with the `binary_value` codec where V1 embedded
-/// TOML text.
-const BINARY_FORMAT_V2: u32 = 2;
+/// The sole supported packed-node format. Packed files are build artifacts,
+/// so changing their layout replaces this format in place instead of adding a
+/// second reader or a migration generation.
+const BINARY_FORMAT: u32 = 1;
 
-/// Version byte stamped at the head of each per-node scripts container.
-const SCRIPTS_CONTAINER_V1: u8 = 1;
 const TRANSFORM_KIND_3D: u8 = 3;
 const TRANSFORM_KIND_2D: u8 = 2;
 /// A general node carries no transform table of any kind.
 const TRANSFORM_KIND_NONE: u8 = 0;
 
-/// Fixed-size v1 file header (40 bytes).
+/// Fixed-size packed-file header (40 bytes).
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 struct BinaryHeader {
@@ -65,8 +62,7 @@ struct BinaryNodeRecord {
     transform_offset: u32,
     /// Length of the transform payload in bytes.
     transform_len: u32,
-    /// Offset into string table for the scripts payload (0 if none). Its
-    /// encoding is the self-describing binary scripts container.
+    /// Offset into the string table for the binary-value scripts table (0 if none).
     scripts_offset: u32,
     /// Length of the scripts payload in bytes.
     scripts_len: u32,
@@ -80,8 +76,8 @@ struct BinaryNodeRecord {
     overrides_len: u32,
     /// Offset into string table for the authored `dimension` key (0 if absent).
     dimension_offset: u32,
-    /// Length of the authored V1 `dimension` key string. Zero is structurally
-    /// representable but rejected by V1 validation. The marker is stored
+    /// Length of the authored `dimension` key string. Zero is structurally
+    /// representable but rejected by node validation. The marker is stored
     /// explicitly rather than derived from `transform_kind` so a transformless
     /// dimensional node survives round-trip.
     dimension_len: u32,

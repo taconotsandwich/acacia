@@ -36,7 +36,7 @@ duration = 4.0
 interpolation = "Linear"
 keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0, 8.0, 0.0] }]
 "#;
-    let table = document.parse::<toml::Table>().unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
     match sample_timeline_table(&table, 2.0).as_slice() {
         [edit] => {
             assert_eq!(edit.node, "Cube");
@@ -70,8 +70,8 @@ fn scene_node(name: &str, transform_3d: Option<acacia_node::Transform3DData>) ->
         ),
         transform_3d,
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -194,13 +194,11 @@ fn timeline_add_track_and_clip_round_trip() {
     // The sibling inline collections written after `tracks` must stay at the
     // document root: converting `tracks = []` to a `[[tracks]]` section in
     // place would otherwise capture `markers`/`groups` into the last track.
-    let table = std::fs::read_to_string(&source_file)
-        .unwrap()
-        .parse::<toml::Table>()
-        .unwrap();
+    let text = std::fs::read_to_string(&source_file).unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     for key in ["bindings", "markers", "groups"] {
         assert!(
-            table.get(key).and_then(toml::Value::as_array).is_some(),
+            table.get(key).and_then(acacia_binary::Value::as_array).is_some(),
             "root collection '{key}' must survive a track edit"
         );
     }
@@ -278,32 +276,28 @@ fn timeline_add_and_remove_marker() {
     let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
     let (_op, marker_id) = timeline_add_marker(&mut state, &asset_id, "Beat", 3.0).unwrap();
 
-    let table = std::fs::read_to_string(&source_file)
-        .unwrap()
-        .parse::<toml::Table>()
-        .unwrap();
+    let text = std::fs::read_to_string(&source_file).unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     let markers = table
         .get("markers")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .unwrap();
     assert_eq!(markers.len(), 1);
     assert_eq!(
-        markers[0].get("id").and_then(toml::Value::as_str),
+        markers[0].get("id").and_then(acacia_binary::Value::as_str),
         Some(marker_id.as_str())
     );
     assert_eq!(
-        markers[0].get("name").and_then(toml::Value::as_str),
+        markers[0].get("name").and_then(acacia_binary::Value::as_str),
         Some("Beat")
     );
 
     timeline_remove_marker(&mut state, &asset_id, &marker_id).unwrap();
-    let table = std::fs::read_to_string(&source_file)
-        .unwrap()
-        .parse::<toml::Table>()
-        .unwrap();
+    let text = std::fs::read_to_string(&source_file).unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     // Removing the last marker empties the array-of-tables, which serializes
     // to nothing; an absent key is equivalent to an empty marker list.
-    let markers = table.get("markers").and_then(toml::Value::as_array);
+    let markers = table.get("markers").and_then(acacia_binary::Value::as_array);
     assert!(markers.is_none_or(|markers| markers.is_empty()), "no markers remain");
 }
 

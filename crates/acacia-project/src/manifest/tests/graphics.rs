@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn graphics_section_resolves_one_backend_for_each_target() {
+fn graphics_section_configures_adapter_selection() {
     let manifest = parse_test_manifest(
         r#"
 [engine]
@@ -12,18 +12,7 @@ device_preference = "efficiency"
 software_adapter = "allow_fallback"
 adapter_index = 2
 
-[graphics.backend]
-default = "wgpu"
-macos = "metal"
 "#,
-    );
-    assert_eq!(
-        manifest.graphics.backend.for_target("macos"),
-        GraphicsBackend::Metal
-    );
-    assert_eq!(
-        manifest.graphics.backend.for_target("windows"),
-        GraphicsBackend::Wgpu
     );
     assert_eq!(
         manifest.graphics.device_preference,
@@ -46,6 +35,14 @@ backends = ["wgpu", "metal"]
         r#"
 [graphics]
 startup_backend = "metal"
+"#,
+        r#"
+[graphics]
+backend = "metal"
+"#,
+        r#"
+[graphics.backend]
+macos = "metal"
 "#,
     ] {
         let manifest = with_engine_packages(removed);

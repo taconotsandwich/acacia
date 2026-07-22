@@ -37,13 +37,13 @@ pub(super) fn direct_reference_component_state() -> (EditorState, String, u64, u
     let mut node = Node::new(&node_id, "Owner");
     node.components.insert(
         "Owner".to_string(),
-        toml::Value::Table(toml::Table::from_iter([
-            ("target".to_string(), toml::Value::Integer(0)),
-            ("shared_a".to_string(), toml::Value::Integer(1)),
-            ("shared_b".to_string(), toml::Value::Integer(1)),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("target".to_string(), acacia_binary::Value::Integer(0)),
+            ("shared_a".to_string(), acacia_binary::Value::Integer(1)),
+            ("shared_b".to_string(), acacia_binary::Value::Integer(1)),
             (
                 "targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             ),
         ])),
     );
@@ -143,58 +143,61 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 
-    let row = |key: &str, value: toml::Value| {
-        toml::Value::Table(toml::Table::from_iter([
-            ("Key".to_string(), toml::Value::String(key.to_string())),
+    let row = |key: &str, value: acacia_binary::Value| {
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            (
+                "Key".to_string(),
+                acacia_binary::Value::String(key.to_string()),
+            ),
             ("Value".to_string(), value),
         ]))
     };
     let aggregate_value = |target: i64, weight: i64| {
-        toml::Value::Table(toml::Table::from_iter([
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
             (
                 "Holder".to_string(),
-                toml::Value::Table(toml::Table::from_iter([(
+                acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                     "Target".to_string(),
-                    toml::Value::Integer(target),
+                    acacia_binary::Value::Integer(target),
                 )])),
             ),
-            ("Weight".to_string(), toml::Value::Integer(weight)),
+            ("Weight".to_string(), acacia_binary::Value::Integer(weight)),
         ]))
     };
     let node_id = Uuid::new_v4().to_string();
     let mut node = Node::new(&node_id, "Graph Owner");
     node.components.insert(
         "Owner".to_string(),
-        toml::Value::Table(toml::Table::from_iter([
-            ("target".to_string(), toml::Value::Integer(3)),
-            ("shared_a".to_string(), toml::Value::Integer(1)),
-            ("shared_b".to_string(), toml::Value::Integer(1)),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("target".to_string(), acacia_binary::Value::Integer(3)),
+            ("shared_a".to_string(), acacia_binary::Value::Integer(1)),
+            ("shared_b".to_string(), acacia_binary::Value::Integer(1)),
             (
                 "holder".to_string(),
-                toml::Value::Table(toml::Table::from_iter([(
+                acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                     "target".to_string(),
-                    toml::Value::Integer(0),
+                    acacia_binary::Value::Integer(0),
                 )])),
             ),
             (
                 "targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             ),
             (
                 "list_targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             ),
             (
                 "dictionary_targets".to_string(),
-                toml::Value::Array(vec![row("alpha", toml::Value::Integer(0))]),
+                acacia_binary::Value::Array(vec![row("alpha", acacia_binary::Value::Integer(0))]),
             ),
             (
                 "set_targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             ),
             (
                 "aggregate_targets".to_string(),
-                toml::Value::Array(vec![aggregate_value(0, 7)]),
+                acacia_binary::Value::Array(vec![aggregate_value(0, 7)]),
             ),
         ])),
     );

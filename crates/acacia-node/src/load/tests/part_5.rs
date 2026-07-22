@@ -11,12 +11,12 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
 
     // Prototype carries a native (Rust) `<crate>::<Type>` script; no field map
     // exists (C#-free project).
-    let mut source_scripts = toml::Table::new();
+    let mut source_scripts = acacia_binary::Table::new();
     source_scripts.insert(
         "game::Enemy".into(),
-        toml::Value::Table(toml::Table::from_iter([
-            ("speed".into(), toml::Value::Integer(5)),
-            ("health".into(), toml::Value::Integer(100)),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("speed".into(), acacia_binary::Value::Integer(5)),
+            ("health".into(), acacia_binary::Value::Integer(100)),
         ])),
     );
     let source = NodeFile {
@@ -34,7 +34,7 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
             dimension: Some("3d".into()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
+            components: acacia_binary::Table::new(),
             scripts: source_scripts,
             refs: crate::file::SerializedReferenceTable::new(),
             instance: None,
@@ -93,15 +93,15 @@ speed = 9
         acacia_scripting_core::field_tlv::decode_fields(blob).is_ok(),
         "native fields must be a valid TLV payload, not TOML text"
     );
-    let fields = acacia_scripting_core::field_tlv::decode_to_toml_table(blob)
+    let fields = acacia_scripting_core::field_tlv::decode_value_table(blob)
         .expect("native fields decode from TLV");
     assert_eq!(
-        fields.get("speed").and_then(toml::Value::as_integer),
+        fields.get("speed").and_then(acacia_binary::Value::as_integer),
         Some(9),
         "override applied: {fields:?}"
     );
     assert_eq!(
-        fields.get("health").and_then(toml::Value::as_integer),
+        fields.get("health").and_then(acacia_binary::Value::as_integer),
         Some(100),
         "prototype field kept: {fields:?}"
     );

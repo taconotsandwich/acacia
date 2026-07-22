@@ -20,6 +20,7 @@ physics-3d = ["dep:acacia-physics3d"]
 shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
@@ -35,7 +36,6 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 serde = { workspace = true }
-toml = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
 
@@ -43,6 +43,7 @@ tracing = { workspace = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }

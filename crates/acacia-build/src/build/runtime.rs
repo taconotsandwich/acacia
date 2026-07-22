@@ -8,7 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
-use acacia_project::manifest::{BuildFeaturesSection, GraphicsBackend, TracingLevel};
+use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -110,7 +110,6 @@ pub(super) fn step_compile_runtime(
     append_explicit_jobs(&mut command);
     let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
-    features.extend(runtime_graphics_cargo_features(ctx));
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
@@ -168,16 +167,6 @@ pub(super) fn step_compile_runtime(
 
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
-}
-
-pub(super) fn runtime_graphics_cargo_features(ctx: &BuildContext) -> Vec<String> {
-    if ctx.is_server() || !ctx.engine_packages.contains("acacia-render") {
-        return Vec::new();
-    }
-    vec![match ctx.graphics_backend {
-        GraphicsBackend::Wgpu => "rhi-wgpu".to_string(),
-        GraphicsBackend::Metal => "rhi-metal".to_string(),
-    }]
 }
 
 pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {

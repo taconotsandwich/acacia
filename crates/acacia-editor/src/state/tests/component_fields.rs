@@ -62,9 +62,9 @@ fn component_field_edit_is_undoable_and_round_trips_to_node_file() {
     let stored = node_file.nodes[0]
         .components
         .get("AudioListener")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|table| table.get("volume"))
-        .and_then(toml::Value::as_float)
+        .and_then(acacia_binary::Value::as_float)
         .unwrap();
     assert_eq!(stored, 0.5);
 

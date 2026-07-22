@@ -1,7 +1,10 @@
 use std::path::Path;
 
+#[cfg(any(feature = "authoring", test))]
+use super::files::scan_authored_settings_dir_report;
 use super::files::{scan_settings_dir_report, SettingsScope};
 use super::SettingsRegistry;
+use acacia_binary::Table;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SettingsLoadReport {
@@ -36,6 +39,23 @@ impl SettingsLoadReport {
 /// using the registered settings providers.
 pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
     let scan = scan_settings_dir_report(project_path);
+    load_scanned_settings(world, scan)
+}
+
+/// Load authored project settings for editor play and inspection.
+#[cfg(any(feature = "authoring", test))]
+pub fn load_all_authored_settings(
+    world: &mut acacia_ecs::World,
+    project_path: &Path,
+) -> SettingsLoadReport {
+    let scan = scan_authored_settings_dir_report(project_path);
+    load_scanned_settings(world, scan)
+}
+
+fn load_scanned_settings(
+    world: &mut acacia_ecs::World,
+    scan: super::files::SettingsScan,
+) -> SettingsLoadReport {
     let mut report = SettingsLoadReport {
         errors: scan.errors,
     };
@@ -53,7 +73,7 @@ pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> 
 /// registered settings providers.
 pub fn load_settings_tables(
     world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (String, toml::Table)>,
+    files: impl IntoIterator<Item = (String, Table)>,
 ) -> SettingsLoadReport {
     let report = load_matching_settings_tables(
         world,
@@ -67,7 +87,7 @@ pub fn load_settings_tables(
 /// registered provider.
 pub fn load_scoped_settings_tables(
     world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (SettingsScope, String, toml::Table)>,
+    files: impl IntoIterator<Item = (SettingsScope, String, Table)>,
 ) -> SettingsLoadReport {
     let report = load_matching_settings_tables(
         world,
@@ -81,7 +101,7 @@ pub fn load_scoped_settings_tables(
 
 fn load_matching_settings_tables(
     world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (Option<SettingsScope>, String, toml::Table)>,
+    files: impl IntoIterator<Item = (Option<SettingsScope>, String, Table)>,
 ) -> SettingsLoadReport {
     let Some(registry) = world.get_resource::<SettingsRegistry>() else {
         return SettingsLoadReport::default();

@@ -105,7 +105,7 @@ impl EditorState {
         let mut next_node = self.nodes[index].clone();
         next_node
             .scripts
-            .insert(script_name.clone(), toml::Value::Table(seed));
+            .insert(script_name.clone(), acacia_binary::Value::Table(seed));
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_script_field(&script_name, "", "", message))?;
         next_node.refresh_inspector_fields();
@@ -193,7 +193,7 @@ impl EditorState {
         let Some(current_table) = self.nodes[index]
             .scripts
             .get(&attached_key)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
         else {
             return Err(EditorStateError::InvalidScriptTable {
                 script: attached_key,
@@ -207,7 +207,7 @@ impl EditorState {
         let Some(next_table) = next_node
             .scripts
             .get_mut(&attached_key)
-            .and_then(toml::Value::as_table_mut)
+            .and_then(acacia_binary::Value::as_table_mut)
         else {
             return Err(EditorStateError::InvalidScriptTable {
                 script: attached_key,

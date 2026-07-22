@@ -1,12 +1,19 @@
 use std::io;
 
+use acacia_binary::Table;
+#[cfg(test)]
+use acacia_binary::Value;
 use acacia_ecs::Resource;
 use serde::Serialize;
 
 mod files;
 mod load;
 
+#[cfg(any(feature = "authoring", test))]
+pub use files::{decode_authored_settings_table, scan_authored_settings_dir};
 pub use files::{decode_settings_table, scan_settings_dir, SettingsFile, SettingsScope};
+#[cfg(any(feature = "authoring", test))]
+pub use load::load_all_authored_settings;
 pub use load::{
     load_all_settings, load_scoped_settings_tables, load_settings_tables, SettingsLoadReport,
 };
@@ -70,10 +77,8 @@ pub struct CategorySchemaDto {
 /// Errors that can occur when loading or saving settings.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
-    #[error("TOML parse error: {0}")]
-    TomlParse(#[from] toml::de::Error),
-    #[error("TOML serialize error: {0}")]
-    TomlSerialize(#[from] toml::ser::Error),
+    #[error("value conversion error: {0}")]
+    Value(#[from] acacia_binary::ValueError),
     #[error("missing field: {0}")]
     MissingField(String),
     #[error("invalid value for '{field}': {message}")]
@@ -96,11 +101,11 @@ pub trait SettingsProvider: Resource + Default + Clone + Sized {
     /// Human-readable name shown in the editor settings panel.
     const DISPLAY_NAME: &'static str;
 
-    /// Deserialize from a TOML table (the parsed `.acaciadata` content).
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError>;
+    /// Deserialize from the baked value table stored in `.acaciadata`.
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError>;
 
-    /// Serialize to a TOML table for writing back to disk.
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError>;
+    /// Convert to a format-neutral value table.
+    fn to_value_table(&self) -> Result<Table, SettingsError>;
 
     /// Return a validated copy with all fields clamped to safe ranges.
     /// Default implementation is a no-op clone.
@@ -132,10 +137,8 @@ pub struct SettingsDescriptor {
     pub key: &'static str,
     pub display_name: &'static str,
     pub has_companion: bool,
-    /// Load from a TOML table and insert as a validated resource into the world.
-    pub load_fn: fn(&mut acacia_ecs::World, &toml::Table) -> Result<(), SettingsError>,
-    /// Read the current resource from the world and serialize to a TOML table.
-    pub save_fn: fn(&acacia_ecs::World) -> Result<toml::Table, SettingsError>,
+    /// Load from a baked value table and insert as a validated resource into the world.
+    pub load_fn: fn(&mut acacia_ecs::World, &Table) -> Result<(), SettingsError>,
     /// Return the UI schema for this settings type.
     pub schema_fn: fn() -> SettingsSchema,
 }
@@ -176,12 +179,11 @@ impl SettingsRegistry {
             display_name: T::DISPLAY_NAME,
             has_companion: T::has_companion(),
             load_fn: |world, table| {
-                let config = T::from_toml_table(table)?.validated();
+                let config = T::from_value_table(table)?.validated();
                 config.apply_to_world(world);
                 world.insert_resource(config);
                 Ok(())
             },
-            save_fn: |world| world.resource::<T>().to_toml_table(),
             schema_fn: T::schema,
         });
         Ok(())
@@ -210,6 +212,12 @@ impl SettingsRegistry {
 /// Derive the stable asset ID for a project setting key.
 pub fn settings_asset_id(key: &str) -> String {
     format!("settings://{key}")
+}
+
+#[cfg(test)]
+pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
+    let table = toml::from_str::<Table>(source).expect("settings fixture must parse");
+    acacia_binary::binary_value::encode(&Value::Table(table))
 }
 
 #[cfg(test)]

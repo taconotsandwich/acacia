@@ -36,6 +36,7 @@ use acacia_app::{
     SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
     SettingsSection,
 };
+use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::{Deserialize, Serialize};
 
@@ -49,7 +50,7 @@ pub struct InputSettings {
     /// world's [`plugin::InputResource`] at boot. `None` when the project's
     /// input file has no `[input]` block (settings-only files).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action_map: Option<toml::Table>,
+    pub action_map: Option<Table>,
 }
 
 impl Default for InputSettings {
@@ -68,7 +69,7 @@ impl SettingsProvider for InputSettings {
     const KEY: &'static str = "input";
     const DISPLAY_NAME: &'static str = "Input";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let defaults = Self::default();
 
         let default_scheme = if let Some(v) = table.get("default_scheme") {
@@ -94,15 +95,12 @@ impl SettingsProvider for InputSettings {
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
 
         match &self.default_scheme {
             Some(scheme) => {
-                table.insert(
-                    "default_scheme".to_string(),
-                    toml::Value::String(scheme.clone()),
-                );
+                table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
             }
             None => {
                 // Omit the key when None so the file stays clean.
@@ -111,11 +109,11 @@ impl SettingsProvider for InputSettings {
 
         table.insert(
             "log_capacity".to_string(),
-            toml::Value::Integer(self.log_capacity as i64),
+            Value::Integer(self.log_capacity as i64),
         );
 
         if let Some(map) = &self.action_map {
-            table.insert("input".to_string(), toml::Value::Table(map.clone()));
+            table.insert("input".to_string(), Value::Table(map.clone()));
         }
 
         Ok(table)
@@ -127,30 +125,26 @@ impl SettingsProvider for InputSettings {
         };
 
         // Wrap the captured sub-table back into the `[input]` shape expected by
-        // `InputConfig::from_toml_value`. ProjectSettings keeps provider fields such as
+        // `InputConfig::from_value`. ProjectSettings keeps provider fields such as
         // `default_scheme` and `log_capacity` at the top level, so fold them into
         // the runtime input config when the action-map table does not override
         // them.
         let mut input_table = map_table.clone();
         if !input_table.contains_key("default_scheme") {
             if let Some(scheme) = &self.default_scheme {
-                input_table.insert(
-                    "default_scheme".to_string(),
-                    toml::Value::String(scheme.clone()),
-                );
+                input_table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
             }
         }
         if !input_table.contains_key("log_capacity") {
             input_table.insert(
                 "log_capacity".to_string(),
-                toml::Value::Integer(self.log_capacity as i64),
+                Value::Integer(self.log_capacity as i64),
             );
         }
-        let mut wrapped = toml::Table::new();
-        wrapped.insert("input".to_string(), toml::Value::Table(input_table));
+        let mut wrapped = Table::new();
+        wrapped.insert("input".to_string(), Value::Table(input_table));
 
-        let config = match crate::config::InputConfig::from_toml_value(toml::Value::Table(wrapped))
-        {
+        let config = match crate::config::InputConfig::from_value(Value::Table(wrapped)) {
             Ok(c) => c,
             Err(e) => {
                 tracing::warn!("failed to parse input.acaciadata action map: {e}");
@@ -216,7 +210,7 @@ mod tests {
     use acacia_ecs::World;
 
     #[test]
-    fn from_toml_table_captures_action_map_sub_table() {
+    fn from_value_table_captures_action_map_sub_table() {
         let toml_text = r#"
 type = "InputSettings"
 default_scheme = "KeyboardMouse"
@@ -233,8 +227,8 @@ type = "Button"
 scheme = "KeyboardMouse"
 path = "Keyboard/W"
 "#;
-        let table: toml::Table = toml::from_str(toml_text).unwrap();
-        let settings = InputSettings::from_toml_table(&table).unwrap();
+        let table: Table = toml::from_str(toml_text).unwrap();
+        let settings = InputSettings::from_value_table(&table).unwrap();
         assert_eq!(settings.default_scheme.as_deref(), Some("KeyboardMouse"));
         assert_eq!(settings.log_capacity, 64);
         let map = settings.action_map.as_ref().expect("action_map captured");
@@ -258,8 +252,8 @@ type = "Button"
 scheme = "KeyboardMouse"
 path = "Mouse/LeftButton"
 "#;
-        let table: toml::Table = toml::from_str(toml_text).unwrap();
-        let settings = InputSettings::from_toml_table(&table).unwrap();
+        let table: Table = toml::from_str(toml_text).unwrap();
+        let settings = InputSettings::from_value_table(&table).unwrap();
 
         let mut world = World::new();
         world.insert_resource(plugin::InputResource::new());
@@ -309,8 +303,8 @@ path = "Keyboard/ArrowUp"
 
     #[test]
     fn apply_to_world_merges_action_map_into_input_resource() {
-        let table: toml::Table = toml::from_str(FLARE_INPUT_TOML).unwrap();
-        let settings = InputSettings::from_toml_table(&table).unwrap();
+        let table: Table = toml::from_str(FLARE_INPUT_TOML).unwrap();
+        let settings = InputSettings::from_value_table(&table).unwrap();
 
         let mut world = World::new();
         world.insert_resource(plugin::InputResource::new());
@@ -351,11 +345,11 @@ path = "Keyboard/ArrowUp"
         );
     }
 
-    /// `from_toml_value` must yield the same `InputConfig` as the text
+    /// `from_value` must yield the same `InputConfig` as the text
     /// `from_toml` path for an `[input]`-wrapped document, so `apply_to_world`
     /// can skip the TOML serialize/parse round-trip.
     #[test]
-    fn from_toml_value_matches_from_toml_text() {
+    fn from_value_matches_from_toml_text() {
         let text = r#"
 [input]
 default_scheme = "KeyboardMouse"
@@ -372,8 +366,8 @@ scheme = "KeyboardMouse"
 path = "Keyboard/W"
 "#;
         let via_text = crate::config::InputConfig::from_toml(text).unwrap();
-        let value: toml::Value = toml::from_str(text).unwrap();
-        let via_value = crate::config::InputConfig::from_toml_value(value).unwrap();
+        let table: Table = toml::from_str(text).unwrap();
+        let via_value = crate::config::InputConfig::from_value(Value::Table(table)).unwrap();
 
         assert_eq!(via_text.log_capacity, via_value.log_capacity);
         assert_eq!(via_text.default_scheme, via_value.default_scheme);

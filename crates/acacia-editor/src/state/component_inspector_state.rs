@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
-use super::field_display::{format_component_field, format_component_toml};
+use super::field_display::{format_component_field, format_component_value};
 use super::inspector::InspectorField;
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
@@ -96,7 +96,9 @@ impl EditorState {
                         collection_counts.entry(path.clone()).or_insert(0);
                     }
                     if let FieldType::Array { .. } = &field.ty {
-                        let count = stored.and_then(toml::Value::as_array).map_or(0, Vec::len);
+                        let count = stored
+                            .and_then(acacia_binary::Value::as_array)
+                            .map_or(0, Vec::len);
                         fields.push(InspectorField {
                             group: group.to_string(),
                             name: name.to_string(),
@@ -193,7 +195,7 @@ impl EditorState {
                         && !element.contains_reference()
                         && !self.expansion.contains_key(&node.id)
                     {
-                        let elements = stored.and_then(toml::Value::as_array);
+                        let elements = stored.and_then(acacia_binary::Value::as_array);
                         let count = elements.map(Vec::len).unwrap_or(0);
                         fields.push(InspectorField {
                             group: group.to_string(),
@@ -217,7 +219,7 @@ impl EditorState {
                                 fields.push(InspectorField {
                                     group: group.to_string(),
                                     name: format!("[{index}]"),
-                                    value: format_component_toml(element, item),
+                                    value: format_component_value(element, item),
                                     editable: elem_editable,
                                     field_key: format!("{}[{index}]", field.name),
                                     component: component_name.clone(),
@@ -248,7 +250,7 @@ impl EditorState {
                         let baseline_stored = meta
                             .source_baseline_components
                             .get(component_name)
-                            .and_then(toml::Value::as_table)
+                            .and_then(acacia_binary::Value::as_table)
                             .and_then(|table| table.get(&field.name));
                         let baseline = reference_picker_display(
                             &field.ty,

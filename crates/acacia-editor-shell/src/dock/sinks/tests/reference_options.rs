@@ -137,12 +137,12 @@ fn reference_options_filter_nodes_by_native_or_script_component_type() {
     let mut camera = node("node-1", "Camera", None, 0);
     camera.components.insert(
         "Camera3D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut scripted = node("node-2", "Scripted", None, 1);
     scripted.scripts.insert(
         "Game.Target".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![camera, scripted, node("node-3", "Empty", None, 2)]);

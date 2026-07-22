@@ -15,8 +15,8 @@ fn attach_script_seeds_descriptor_defaults_and_omits_defaultless_fields() {
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
     let table = attached_script_table(&state, &node_id, "Game.Mover");
-    assert_eq!(table.get("speed"), Some(&toml::Value::Float(3.5)));
-    assert_eq!(table.get("loops"), Some(&toml::Value::Integer(2)));
+    assert_eq!(table.get("speed"), Some(&acacia_binary::Value::Float(3.5)));
+    assert_eq!(table.get("loops"), Some(&acacia_binary::Value::Integer(2)));
     assert!(!table.contains_key("target"), "default-less key is omitted");
 }
 
@@ -122,7 +122,7 @@ fn set_script_field_writes_defaultless_field_and_is_undoable() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("target"),
-        Some(&toml::Value::String("Enemy".to_string()))
+        Some(&acacia_binary::Value::String("Enemy".to_string()))
     );
 
     state.undo();
@@ -148,7 +148,7 @@ fn set_script_field_parses_typed_enum_through_descriptor() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("mode"),
-        Some(&toml::Value::String("Run".to_string()))
+        Some(&acacia_binary::Value::String("Run".to_string()))
     );
 }
 
@@ -255,20 +255,20 @@ fn set_script_array_element_writes_through_path_and_is_undoable() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::Integer(42),
-            toml::Value::Integer(3),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(42),
+            acacia_binary::Value::Integer(3),
         ]))
     );
 
     state.undo();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::Integer(2),
-            toml::Value::Integer(3),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(2),
+            acacia_binary::Value::Integer(3),
         ]))
     );
 }
@@ -299,7 +299,9 @@ fn script_array_insert_appends_element_default_and_materializes_absent_field() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![toml::Value::Integer(0)])),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(0)
+        ])),
         "insert materializes the array and appends the I32 default"
     );
 
@@ -336,9 +338,9 @@ fn script_array_remove_deletes_index_and_rejects_out_of_range() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(10),
-            toml::Value::Integer(30),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(10),
+            acacia_binary::Value::Integer(30),
         ]))
     );
 
@@ -356,9 +358,9 @@ fn script_array_remove_deletes_index_and_rejects_out_of_range() {
     );
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(10),
-            toml::Value::Integer(30),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(10),
+            acacia_binary::Value::Integer(30),
         ])),
         "the rejected remove left the array unchanged"
     );
@@ -386,9 +388,9 @@ fn mutate_selected_node_script_array_targets_the_selection() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&toml::Value::Array(vec![
-            toml::Value::Integer(7),
-            toml::Value::Integer(0),
+        Some(&acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(7),
+            acacia_binary::Value::Integer(0),
         ]))
     );
 }
@@ -420,16 +422,16 @@ fn script_array_edit_round_trips_to_node_file() {
     let stored = node_file.nodes[0]
         .scripts
         .get("Game.Mover")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|table| table.get("scores"))
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .unwrap();
     assert_eq!(
         stored,
         &vec![
-            toml::Value::Integer(9),
-            toml::Value::Integer(2),
-            toml::Value::Integer(0),
+            acacia_binary::Value::Integer(9),
+            acacia_binary::Value::Integer(2),
+            acacia_binary::Value::Integer(0),
         ]
     );
 }
@@ -536,7 +538,7 @@ fn script_without_manifest_entry_shows_non_blocking_notice() {
 /// bool field carrying `default_value = true` (harvested from the
 /// registry's `default_fn`) writes `Boolean(true)` into the node's
 /// component table; a bool field WITHOUT a `default_value` still falls back
-/// to `field_type_default_toml` (`Boolean(false)`).
+/// to `field_type_default_value` (`Boolean(false)`).
 #[test]
 fn attach_component_seeds_bool_defaults_from_descriptor() {
     let mut descriptor = ComponentDescriptor::new(
@@ -550,7 +552,7 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
     enabled.default_value = Some(DescriptorValue::new(true));
     descriptor.fields.push(enabled);
-    // No default_value: must fall back to field_type_default_toml -> false.
+    // No default_value: must fall back to field_type_default_value -> false.
     descriptor
         .fields
         .push(FieldDescriptor::new("Hidden", "Hidden", FieldType::Bool));
@@ -571,8 +573,14 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     let table = node_file.nodes[0]
         .components
         .get("DefaultedSample")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("component table");
-    assert_eq!(table.get("Enabled"), Some(&toml::Value::Boolean(true)));
-    assert_eq!(table.get("Hidden"), Some(&toml::Value::Boolean(false)));
+    assert_eq!(
+        table.get("Enabled"),
+        Some(&acacia_binary::Value::Boolean(true))
+    );
+    assert_eq!(
+        table.get("Hidden"),
+        Some(&acacia_binary::Value::Boolean(false))
+    );
 }

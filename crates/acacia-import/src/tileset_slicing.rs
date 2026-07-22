@@ -36,7 +36,7 @@ pub struct SlicedTile {
     /// Resolved collision — `None` means no collision.
     pub collision: Option<StoredTileCollision>,
     /// Free-form properties forwarded verbatim.
-    pub properties: BTreeMap<String, toml::Value>,
+    pub properties: BTreeMap<String, acacia_binary::Value>,
 }
 
 // ---------------------------------------------------------------------------
@@ -351,7 +351,7 @@ mod tests {
             collision: Some(TileCollisionSettings::Simple(SimpleCollision::Full)),
             properties: {
                 let mut m = BTreeMap::new();
-                m.insert("solid".into(), toml::Value::Boolean(true));
+                m.insert("solid".into(), acacia_binary::Value::Boolean(true));
                 m
             },
         }];
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(tiles[0].collision, Some(StoredTileCollision::Full));
         assert_eq!(
             tiles[0].properties.get("solid"),
-            Some(&toml::Value::Boolean(true))
+            Some(&acacia_binary::Value::Boolean(true))
         );
         // Tile 1 has no override.
         assert!(tiles[1].collision.is_none());

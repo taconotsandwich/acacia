@@ -6285,21 +6285,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Load a .acaciadata file by passing its TOML contents to the managed runtime.</summary>
+    /// <summary>Load a baked binary .acaciadata payload into the managed runtime.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_data_load_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+    private static partial StatusCode acacia_data_load_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr payload_ptr, int payload_len);
 
-    internal static StatusCode acacia_data_load(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len)
+    internal static StatusCode acacia_data_load(IntPtr asset_id_ptr, int asset_id_len, IntPtr payload_ptr, int payload_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_data_load_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+            return acacia_data_load_native(asset_id_ptr, asset_id_len, payload_ptr, payload_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_data_load_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+            return acacia_data_load_native(asset_id_ptr, asset_id_len, payload_ptr, payload_len);
         }
         finally
         {
@@ -6351,21 +6351,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Hot-reload a data asset by re-parsing TOML into the existing managed instance.</summary>
+    /// <summary>Hot-reload an existing managed data asset from a newly baked binary payload.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_reload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_data_reload_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+    private static partial StatusCode acacia_data_reload_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr payload_ptr, int payload_len);
 
-    internal static StatusCode acacia_data_reload(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len)
+    internal static StatusCode acacia_data_reload(IntPtr asset_id_ptr, int asset_id_len, IntPtr payload_ptr, int payload_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_data_reload_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+            return acacia_data_reload_native(asset_id_ptr, asset_id_len, payload_ptr, payload_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_data_reload_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+            return acacia_data_reload_native(asset_id_ptr, asset_id_len, payload_ptr, payload_len);
         }
         finally
         {
@@ -15167,7 +15167,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
-    /// <summary>Replace the native render pipeline from a TOML PipelineConfig.</summary>
+    /// <summary>Replace the native render pipeline from a baked binary PipelineConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_pipeline_apply_config_native(IntPtr config_ptr, int config_len);

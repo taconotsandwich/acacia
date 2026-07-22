@@ -1,21 +1,16 @@
 //! `.acacia` node/prefab importer.
 //!
-//! Source format: a UTF-8 ACND TOML document (`acacia_node::NodeFile`)
-//! consumed at runtime by the node loader. The startup scene under
-//! `assets/scenes/` is packed separately by the CLI's `step_pack_nodes`;
-//! this importer additionally makes every `.acacia` file catalog-loadable so
-//! `World.Spawn(AssetRef<NodeAsset>)` can resolve project prefabs by path.
-//!
-//! Like the UI document importer, this keeps the import dumb: copy the source
-//! bytes through to the cache and tag the catalog entry with the `Node`
-//! `type_name` so the runtime catalog routes the file to the node loader.
+//! Source format is an authored UTF-8 ACND TOML document. Import converts it to
+//! the sole packed-node runtime representation and tags the catalog entry with
+//! the `Node` type so `World.Spawn(AssetRef<NodeAsset>)` can resolve prefabs by
+//! path without carrying source parsing into the player.
 
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportResult, Importer};
 
-pub const NODE_IMPORTER_V1: &str = "v1";
+pub const NODE_IMPORTER_FINGERPRINT: &str = "binary-node";
 
 pub struct NodeImporter;
 
@@ -25,7 +20,7 @@ impl Importer for NodeImporter {
     }
 
     fn version(&self) -> &'static str {
-        NODE_IMPORTER_V1
+        NODE_IMPORTER_FINGERPRINT
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -36,9 +31,16 @@ impl Importer for NodeImporter {
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::copy(source, &output_path)?;
+        let source_text = fs::read_to_string(source)?;
+        let node = acacia_node::parse_node_file(&source_text).map_err(|error| {
+            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
+        })?;
+        let bytes = acacia_node::binary::write_binary(&node).map_err(|error| {
+            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path))
+        })?;
+        fs::write(&output_path, &bytes)?;
 
-        let output_hash = hash_file(&output_path)?;
+        let output_hash = hash_bytes(&bytes);
 
         Ok(ImportResult::single(
             ctx.asset_id,
@@ -81,11 +83,11 @@ mod tests {
     }
 
     #[test]
-    fn passes_through_acacia_bytes_and_tags_node() {
+    fn packs_acacia_source_and_tags_node() {
         let asset_dir = temp();
         let cache_dir = temp();
         let source = asset_dir.join("player.acacia");
-        let toml = b"[header]\nid = \"00000000-0000-0000-0000-000000000000\"\n";
+        let toml = b"[node_file]\nid = \"00000000-0000-0000-0000-000000000000\"\nname = \"fixture\"\nformat_version = 1\n\n[[node]]\nid = \"00000000-0000-0000-0000-000000000001\"\nname = \"Root\"\ndimension = \"2d\"\n";
         fs::write(&source, toml).expect("write source");
 
         let mut ctx = make_ctx(&cache_dir, &source);
@@ -97,7 +99,8 @@ mod tests {
 
         assert_eq!(output.type_name, "Node");
         let cached = fs::read(&output.output_path).expect("read cache");
-        assert_eq!(cached.as_slice(), toml);
+        let packed = acacia_node::binary::read_binary(&cached).expect("read packed node");
+        assert_eq!(packed.header.id, uuid::Uuid::nil());
 
         let _ = fs::remove_dir_all(&asset_dir);
         let _ = fs::remove_dir_all(&cache_dir);

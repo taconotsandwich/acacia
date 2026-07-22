@@ -299,8 +299,12 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
     assert!(cache_file.exists(), "material cache file should exist");
 
-    let cached = fs::read_to_string(&cache_file).expect("read cache");
-    assert!(cached.contains("base_color"));
+    let cached = fs::read(&cache_file).expect("read cache");
+    let value = acacia_binary::binary_value::decode(&cached).expect("decode binary material");
+    assert!(value
+        .get("properties")
+        .and_then(acacia_binary::Value::as_table)
+        .is_some_and(|properties| properties.contains_key("base_color")));
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

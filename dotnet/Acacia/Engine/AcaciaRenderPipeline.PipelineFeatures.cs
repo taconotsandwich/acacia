@@ -322,7 +322,7 @@ public static class AcaciaRenderPipeline
             throw new InvalidOperationException($"Renderer asset is invalid:{Environment.NewLine}{message}");
         }
 
-        ApplyConfigToml(renderer.ToPipelineConfigToml());
+        ApplyConfigPayload(renderer.ToPipelineConfigPayload());
     }
 
     /// <summary>
@@ -344,7 +344,7 @@ public static class AcaciaRenderPipeline
             throw new InvalidOperationException($"Renderer asset is invalid:{Environment.NewLine}{message}");
         }
 
-        ApplyConfigTomlAdditive(renderer.ToPipelineConfigToml());
+        ApplyConfigPayloadAdditive(renderer.ToPipelineConfigPayload());
     }
 
     /// <summary>
@@ -362,16 +362,16 @@ public static class AcaciaRenderPipeline
     }
 
     public static void ApplyDefaultForward(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRenderer3DAsset.CreateForwardDefaultConfigToml(includeUi));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload(includeUi));
 
     public static void ApplyDefaultForwardPlus(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigToml(includeUi));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload(includeUi));
 
     public static void ApplyDefaultDeferred(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigToml(includeUi));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload(includeUi));
 
     public static void ApplyDefault2D(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRenderer2DAsset.CreateDefaultConfigToml(includeUi));
+        ApplyConfigPayload(AcaciaRenderer2DAsset.CreateDefaultConfigPayload(includeUi));
 
     public static AcaciaRendererAsset LoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)
     {
@@ -421,18 +421,19 @@ public static class AcaciaRenderPipeline
         return handle.Asset;
     }
 
-    internal static void ApplyConfigToml(string configToml)
+    internal static void ApplyConfigPayload(byte[] configPayload)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(configToml);
+        ArgumentNullException.ThrowIfNull(configPayload);
+        if (configPayload.Length == 0)
+            throw new ArgumentException("Render pipeline config payload cannot be empty.", nameof(configPayload));
 
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(configToml);
         unsafe
         {
-            fixed (byte* ptr = bytes)
+            fixed (byte* ptr = configPayload)
             {
                 var status = NativeMethods.acacia_render_pipeline_apply_config(
                     (IntPtr)ptr,
-                    bytes.Length);
+                    configPayload.Length);
                 if (status != StatusCode.Ok)
                 {
                     throw new InvalidOperationException(
@@ -442,18 +443,19 @@ public static class AcaciaRenderPipeline
         }
     }
 
-    internal static void ApplyConfigTomlAdditive(string configToml)
+    internal static void ApplyConfigPayloadAdditive(byte[] configPayload)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(configToml);
+        ArgumentNullException.ThrowIfNull(configPayload);
+        if (configPayload.Length == 0)
+            throw new ArgumentException("Render pipeline config payload cannot be empty.", nameof(configPayload));
 
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(configToml);
         unsafe
         {
-            fixed (byte* ptr = bytes)
+            fixed (byte* ptr = configPayload)
             {
                 var status = NativeMethods.acacia_render_pipeline_apply_config_additive(
                     (IntPtr)ptr,
-                    bytes.Length);
+                    configPayload.Length);
                 if (status != StatusCode.Ok)
                 {
                     throw new InvalidOperationException(

@@ -164,7 +164,7 @@ fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
     let mut camera_node = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     camera_node.components.insert(
         "Camera2D".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let world = test_world(vec![camera_node]);
 

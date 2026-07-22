@@ -28,7 +28,7 @@ use crate::sprite_settings::{SidecarColorSpace, SidecarCompression, SidecarFilte
 use crate::sprite_slicing::SpriteEmission;
 use acacia_asset::profile::TextureFormatOverride;
 
-pub const ATLAS_IMPORTER_V1: &str = "v1";
+pub const SPRITE_ATLAS_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SpriteAtlasFile {
@@ -83,7 +83,7 @@ impl Importer for SpriteAtlasImporter {
     }
 
     fn version(&self) -> &'static str {
-        ATLAS_IMPORTER_V1
+        SPRITE_ATLAS_IMPORTER_FINGERPRINT
     }
 
     fn input_files_for(&self, source: &Path, asset_dir: &Path) -> Vec<PathBuf> {
@@ -548,11 +548,10 @@ path = "ui/*.png"
             .find(|o| o.subasset.as_deref() == Some("atlas"))
             .expect("atlas output");
         let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
-        let stored: acacia_render2d::sprite_asset::StoredTextureAtlas =
-            acacia_loader::binary_value::decode(&atlas_bytes)
-                .expect("decode atlas AVAL")
-                .try_into()
-                .expect("convert atlas value");
+        let stored: acacia_render2d::sprite_asset::StoredTextureAtlas = acacia_binary::from_value(
+            acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
+        )
+        .expect("convert atlas value");
         assert_eq!(stored.sprites.len(), 4);
         // No two sprites overlap.
         for (i, a) in stored.sprites.iter().enumerate() {

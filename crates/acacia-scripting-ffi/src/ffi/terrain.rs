@@ -48,7 +48,9 @@ pub use queries::{
     acacia_terrain_sample_splat, acacia_terrain_try_sample_height,
 };
 
+#[cfg(feature = "terrain-authoring")]
 mod editor;
+#[cfg(feature = "terrain-authoring")]
 pub use editor::{
     acacia_terrain_editor_add_height, acacia_terrain_editor_flatten, acacia_terrain_editor_paint,
     acacia_terrain_editor_set_height, acacia_terrain_editor_set_hole, acacia_terrain_editor_smooth,

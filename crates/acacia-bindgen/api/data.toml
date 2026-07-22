@@ -14,10 +14,10 @@ returns = "StatusCode"
 params = [
     { name = "asset_id_ptr", type = "*const u8" },
     { name = "asset_id_len", type = "i32" },
-    { name = "toml_ptr", type = "*const u8" },
-    { name = "toml_len", type = "i32" },
+    { name = "payload_ptr", type = "*const u8" },
+    { name = "payload_len", type = "i32" },
 ]
-doc = "Load a .acaciadata file by passing its TOML contents to the managed runtime."
+doc = "Load a baked binary .acaciadata payload into the managed runtime."
 
 [[functions]]
 name = "acacia_data_load_ref"
@@ -42,7 +42,7 @@ returns = "StatusCode"
 params = [
     { name = "asset_id_ptr", type = "*const u8" },
     { name = "asset_id_len", type = "i32" },
-    { name = "toml_ptr", type = "*const u8" },
-    { name = "toml_len", type = "i32" },
+    { name = "payload_ptr", type = "*const u8" },
+    { name = "payload_len", type = "i32" },
 ]
-doc = "Hot-reload a data asset by re-parsing TOML into the existing managed instance."
+doc = "Hot-reload an existing managed data asset from a newly baked binary payload."

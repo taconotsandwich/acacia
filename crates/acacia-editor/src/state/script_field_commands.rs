@@ -3,7 +3,7 @@ use acacia_api_desc::FieldType;
 use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
 use super::field_path::{
-    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
 };
 use super::field_values::{
@@ -66,7 +66,7 @@ impl EditorState {
         let table = self.nodes[index]
             .scripts
             .get(script)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .ok_or_else(|| EditorStateError::UnknownScript {
                 script: script.to_string(),
             })?;
@@ -116,7 +116,7 @@ impl EditorState {
             let table = next_node
                 .scripts
                 .get_mut(script)
-                .and_then(toml::Value::as_table_mut)
+                .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when the field was read above");
             set_field_path_value(table, &segments, parsed)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
@@ -233,7 +233,7 @@ impl EditorState {
         if self.nodes[index]
             .scripts
             .get(script)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .is_none()
         {
             return Err(EditorStateError::UnknownScript {
@@ -246,15 +246,15 @@ impl EditorState {
             let table = next_node
                 .scripts
                 .get_mut(script)
-                .and_then(toml::Value::as_table_mut)
+                .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when checked above");
             if segments.len() == 1 && !table.contains_key(&root_field) {
-                table.insert(root_field.clone(), toml::Value::Array(Vec::new()));
+                table.insert(root_field.clone(), acacia_binary::Value::Array(Vec::new()));
             }
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             match op {
-                ComponentArrayOp::Insert => array.push(default_toml_for_type(&element_ty)),
+                ComponentArrayOp::Insert => array.push(default_value_for_type(&element_ty)),
                 ComponentArrayOp::Remove(i) => {
                     if i >= array.len() {
                         return Err(invalid_script_field(

@@ -164,7 +164,7 @@ walkable = false
     );
     assert_eq!(
         runtime_tileset.tiles[0].properties.get("walkable"),
-        Some(&toml::Value::Boolean(false)),
+        Some(&acacia_binary::Value::Boolean(false)),
         "tile 0 should carry the 'walkable' property"
     );
 

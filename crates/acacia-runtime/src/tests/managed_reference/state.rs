@@ -15,11 +15,11 @@ fn managed_reference_node_file(
     let layout = &reference.field_blob;
     let make_reference = |value: i64, next: i64, shared: i64| {
         let mut fixed = layout.default_blob.clone();
-        let mut authored = toml::Table::new();
-        authored.insert("Value".to_string(), toml::Value::Integer(value));
-        authored.insert("Next".to_string(), toml::Value::Integer(next));
-        authored.insert("Shared".to_string(), toml::Value::Integer(shared));
-        acacia_scripting_core::field_map::try_apply_toml_to_blob(
+        let mut authored = acacia_binary::Table::new();
+        authored.insert("Value".to_string(), acacia_binary::Value::Integer(value));
+        authored.insert("Next".to_string(), acacia_binary::Value::Integer(next));
+        authored.insert("Shared".to_string(), acacia_binary::Value::Integer(shared));
+        acacia_scripting_core::field_map::try_apply_value_table_to_blob(
             &authored,
             &layout.fields,
             &mut fixed,
@@ -40,10 +40,13 @@ fn managed_reference_node_file(
     refs.insert(2, make_reference(22, 1, 1))
         .expect("insert shared lifecycle reference");
 
-    let mut script_fields = toml::Table::new();
-    script_fields.insert("Root".to_string(), toml::Value::Integer(1));
-    let mut scripts = toml::Table::new();
-    scripts.insert(SCRIPT_NAME.to_string(), toml::Value::Table(script_fields));
+    let mut script_fields = acacia_binary::Table::new();
+    script_fields.insert("Root".to_string(), acacia_binary::Value::Integer(1));
+    let mut scripts = acacia_binary::Table::new();
+    scripts.insert(
+        SCRIPT_NAME.to_string(),
+        acacia_binary::Value::Table(script_fields),
+    );
 
     acacia_node::file::NodeFile {
         header: acacia_node::file::NodeHeader {
@@ -60,7 +63,7 @@ fn managed_reference_node_file(
             dimension: Some("general".to_string()),
             transform_3d: None,
             transform_2d: None,
-            components: toml::Table::new(),
+            components: acacia_binary::Table::new(),
             scripts,
             refs,
             instance: None,

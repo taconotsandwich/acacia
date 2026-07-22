@@ -45,10 +45,8 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
     let native_entity = acacia_core::Entity::from(entity);
     PendingScriptFields::register(&mut world);
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored(
-        FIELD_MAP_SCRIPT_NAME.to_owned(),
-        b"Count = 29\nLabel = \"must-not-materialize\"\n".to_vec(),
-    );
+    let field_payload = authored_fields("Count = 29\nLabel = \"must-not-materialize\"\n");
+    pending.insert_authored_fields(FIELD_MAP_SCRIPT_NAME.to_owned(), field_payload.clone());
     world.add_component(native_entity, pending);
 
     let dispatch_revision = world.resource::<ScriptTypeMap>().dispatch_revision();
@@ -72,7 +70,7 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
             .get_component::<PendingScriptFields>(native_entity)
             .and_then(|pending| pending.scripts.get(FIELD_MAP_SCRIPT_NAME))
             .map(Vec::as_slice),
-        Some(&b"Count = 29\nLabel = \"must-not-materialize\"\n"[..])
+        Some(field_payload.as_slice())
     );
     clear_world_ptr();
 }

@@ -1,6 +1,6 @@
-pub use crate::file::NODE_FILE_FORMAT_V1;
+pub use crate::file::NODE_FILE_FORMAT;
 
-include!("load/format_v1.rs");
+include!("load/format.rs");
 include!("load/validation.rs");
 include!("load/node_name.rs");
 include!("load/components.rs");

@@ -307,6 +307,14 @@ fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<
     })
 }
 
+fn decode_material_definition<T: serde::de::DeserializeOwned>(
+    bytes: &[u8],
+) -> Result<T, AssetError> {
+    let value = acacia_binary::binary_value::decode(bytes)
+        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+}
+
 fn distinct_specular_texture_ids(
     factor: Option<AssetId>,
     color: Option<AssetId>,
@@ -322,13 +330,9 @@ impl AssetLoader for MaterialLoader {
     type Asset = UnlitMaterial;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<UnlitMaterial, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-
-        // The `type = "..."` envelope key is allowed via the
-        // implicit-ignore behavior of serde (no `deny_unknown_fields`).
-        let def: MaterialDef =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        // The `type = "..."` envelope key is allowed via serde's
+        // implicit-ignore behavior (no `deny_unknown_fields`).
+        let def: MaterialDef = decode_material_definition(bytes)?;
 
         let alpha_mode = parse_alpha_mode(&def.alpha_mode)?;
 
@@ -360,11 +364,7 @@ impl AssetLoader for PbrMaterialLoader {
     type Asset = PbrMaterial;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<PbrMaterial, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-
-        let def: PbrMaterialDef =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let def: PbrMaterialDef = decode_material_definition(bytes)?;
 
         let clearcoat = def.clearcoat.clamp(0.0, 1.0);
         let clearcoat_texture = parse_texture_handle(def.clearcoat_texture.as_deref(), ctx)?;
@@ -582,11 +582,7 @@ impl AssetLoader for StylizedMaterialLoader {
     type Asset = StylizedMaterial;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<StylizedMaterial, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-
-        let def: StylizedMaterialDef =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let def: StylizedMaterialDef = decode_material_definition(bytes)?;
 
         Ok(StylizedMaterial {
             base_color: def.base_color,

@@ -37,10 +37,10 @@ pub fn remap_descendant_id(instance_root: Uuid, source_node: Uuid) -> Uuid {
 
 /// Typed view over an instance node's `overrides` delta table.
 pub struct OverrideDelta<'a> {
-    pub(super) table: Option<&'a toml::Table>,
+    pub(super) table: Option<&'a acacia_binary::Table>,
 }
 
-pub const OVERRIDE_SCHEMA_V1: i64 = 1;
+pub const OVERRIDE_SCHEMA: i64 = 1;
 
 fn invalid_override_shape(path: impl Into<String>, expected: &'static str) -> NodeError {
     NodeError::InvalidOverrideShape {
@@ -50,18 +50,18 @@ fn invalid_override_shape(path: impl Into<String>, expected: &'static str) -> No
 }
 
 fn table_section<'a>(
-    table: &'a toml::Table,
+    table: &'a acacia_binary::Table,
     key: &str,
     path: &str,
-) -> Result<Option<&'a toml::Table>, NodeError> {
+) -> Result<Option<&'a acacia_binary::Table>, NodeError> {
     match table.get(key) {
         None => Ok(None),
-        Some(toml::Value::Table(section)) => Ok(Some(section)),
+        Some(acacia_binary::Value::Table(section)) => Ok(Some(section)),
         Some(_) => Err(invalid_override_shape(path, "a table")),
     }
 }
 
-fn validate_owner_sections(table: &toml::Table, path: &str) -> Result<(), NodeError> {
+fn validate_owner_sections(table: &acacia_binary::Table, path: &str) -> Result<(), NodeError> {
     for section_name in ["components", "scripts"] {
         let section_path = format!("{path}{section_name}");
         let Some(owners) = table_section(table, section_name, &section_path)? else {
@@ -101,7 +101,7 @@ fn validate_owner_sections(table: &toml::Table, path: &str) -> Result<(), NodeEr
     Ok(())
 }
 
-fn validate_string_array(value: &toml::Value, path: &str) -> Result<(), NodeError> {
+fn validate_string_array(value: &acacia_binary::Value, path: &str) -> Result<(), NodeError> {
     let values = value
         .as_array()
         .ok_or_else(|| invalid_override_shape(path, "an array of strings"))?;
@@ -111,7 +111,7 @@ fn validate_string_array(value: &toml::Value, path: &str) -> Result<(), NodeErro
     Ok(())
 }
 
-fn validate_v1_shape(table: &toml::Table) -> Result<(), NodeError> {
+fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError> {
     validate_owner_sections(table, "")?;
     if let Some(nodes) = table_section(table, "nodes", "nodes")? {
         for (node_key, value) in nodes {
@@ -169,26 +169,26 @@ fn validate_v1_shape(table: &toml::Table) -> Result<(), NodeError> {
 }
 
 impl<'a> OverrideDelta<'a> {
-    pub fn new(table: Option<&'a toml::Table>) -> Result<Self, NodeError> {
+    pub fn new(table: Option<&'a acacia_binary::Table>) -> Result<Self, NodeError> {
         if let Some(table) = table {
             let schema = table
                 .get("schema")
                 .ok_or(NodeError::MissingOverrideSchema)?
                 .as_integer()
                 .ok_or(NodeError::InvalidOverrideSchemaType)?;
-            if schema != OVERRIDE_SCHEMA_V1 {
+            if schema != OVERRIDE_SCHEMA {
                 return Err(NodeError::UnknownOverrideSchema(schema));
             }
-            validate_v1_shape(table)?;
+            validate_override_shape(table)?;
         }
         Ok(Self { table })
     }
 
-    fn root_section(&self, section: &str) -> Option<&'a toml::Table> {
+    fn root_section(&self, section: &str) -> Option<&'a acacia_binary::Table> {
         self.table?.get(section)?.as_table()
     }
 
-    fn node_table(&self, node_id: Uuid) -> Option<&'a toml::Table> {
+    fn node_table(&self, node_id: Uuid) -> Option<&'a acacia_binary::Table> {
         self.table?
             .get("nodes")?
             .as_table()?
@@ -196,7 +196,7 @@ impl<'a> OverrideDelta<'a> {
             .as_table()
     }
 
-    fn node_section(&self, node_id: Uuid, section: &str) -> Option<&'a toml::Table> {
+    fn node_section(&self, node_id: Uuid, section: &str) -> Option<&'a acacia_binary::Table> {
         self.node_table(node_id)?.get(section)?.as_table()
     }
 
@@ -207,7 +207,7 @@ impl<'a> OverrideDelta<'a> {
         is_root: bool,
         node_id: Uuid,
         section: &str,
-    ) -> Option<&'a toml::Table> {
+    ) -> Option<&'a acacia_binary::Table> {
         if is_root {
             self.root_section(section)
         } else {
@@ -215,7 +215,12 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
-    pub fn value_for(&self, is_root: bool, node_id: Uuid, name: &str) -> Option<&'a toml::Value> {
+    pub fn value_for(
+        &self,
+        is_root: bool,
+        node_id: Uuid,
+        name: &str,
+    ) -> Option<&'a acacia_binary::Value> {
         if is_root {
             self.table?.get(name)
         } else {
@@ -224,7 +229,11 @@ impl<'a> OverrideDelta<'a> {
     }
 
     /// Descendant transform_3d override (root placement is the node's own transform).
-    pub fn transform_3d_for(&self, is_root: bool, node_id: Uuid) -> Option<&'a toml::Table> {
+    pub fn transform_3d_for(
+        &self,
+        is_root: bool,
+        node_id: Uuid,
+    ) -> Option<&'a acacia_binary::Table> {
         if is_root {
             None
         } else {
@@ -232,7 +241,11 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
-    pub fn transform_2d_for(&self, is_root: bool, node_id: Uuid) -> Option<&'a toml::Table> {
+    pub fn transform_2d_for(
+        &self,
+        is_root: bool,
+        node_id: Uuid,
+    ) -> Option<&'a acacia_binary::Table> {
         if is_root {
             None
         } else {
@@ -240,7 +253,7 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
-    fn structural(&self) -> Option<&'a toml::Table> {
+    fn structural(&self) -> Option<&'a acacia_binary::Table> {
         self.root_section("structural")
     }
 
@@ -249,9 +262,9 @@ impl<'a> OverrideDelta<'a> {
     pub fn removed_components(&self, node_key: &str) -> Vec<String> {
         self.structural()
             .and_then(|s| s.get("removed_components"))
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|m| m.get(node_key))
-            .and_then(toml::Value::as_array)
+            .and_then(acacia_binary::Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .filter_map(|v| v.as_str().map(str::to_string))
@@ -263,9 +276,9 @@ impl<'a> OverrideDelta<'a> {
     pub fn removed_scripts(&self, node_key: &str) -> Vec<String> {
         self.structural()
             .and_then(|s| s.get("removed_scripts"))
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|m| m.get(node_key))
-            .and_then(toml::Value::as_array)
+            .and_then(acacia_binary::Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .filter_map(|v| v.as_str().map(str::to_string))
@@ -278,7 +291,7 @@ impl<'a> OverrideDelta<'a> {
     pub fn removed_nodes(&self) -> Vec<Uuid> {
         self.structural()
             .and_then(|s| s.get("removed_nodes"))
-            .and_then(toml::Value::as_array)
+            .and_then(acacia_binary::Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .filter_map(|v| v.as_str())
@@ -289,10 +302,10 @@ impl<'a> OverrideDelta<'a> {
     }
 
     /// Extra child nodes authored directly on the instance (full `NodeData` tables).
-    pub fn added_nodes(&self) -> Vec<&'a toml::Value> {
+    pub fn added_nodes(&self) -> Vec<&'a acacia_binary::Value> {
         self.structural()
             .and_then(|s| s.get("added_nodes"))
-            .and_then(toml::Value::as_array)
+            .and_then(acacia_binary::Value::as_array)
             .map(|arr| arr.iter().collect())
             .unwrap_or_default()
     }
@@ -310,7 +323,7 @@ impl<'a> OverrideDelta<'a> {
         if table.contains_key("dimension") {
             return Err(NodeError::DimensionNotOverridable { node: root_id });
         }
-        if let Some(nodes) = table.get("nodes").and_then(toml::Value::as_table) {
+        if let Some(nodes) = table.get("nodes").and_then(acacia_binary::Value::as_table) {
             for (key, value) in nodes {
                 let is_dim_override = value
                     .as_table()

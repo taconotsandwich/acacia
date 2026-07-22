@@ -124,7 +124,7 @@ pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentR
 pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let component = world.get_component::<Collider2D>(entity)?;
-        toml::Value::try_from(component).ok()
+        acacia_binary::to_value(component).ok()
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -132,7 +132,7 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
         match shape {
             "circle" | "box" | "capsule" | "polygon" | "edge" => {
                 let component: Collider2D =
-                    value.clone().try_into().map_err(|e: toml::de::Error| {
+                    acacia_binary::from_value(value.clone()).map_err(|e| {
                         NodeError::ComponentDeserialize {
                             component: "Collider2D".to_string(),
                             message: e.to_string(),
@@ -299,7 +299,8 @@ restitution = 0.4
 friction_combine = "Maximum"
 restitution_combine = "Multiply"
 "#;
-        let value: toml::Value = toml::from_str(toml_src).expect("parse ColliderProps2D TOML");
+        let value: acacia_binary::Value =
+            toml::from_str(toml_src).expect("parse ColliderProps2D TOML");
 
         let descriptor = registry
             .get_by_name("ColliderProps2D")

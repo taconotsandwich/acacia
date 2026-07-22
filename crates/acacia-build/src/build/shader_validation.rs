@@ -12,13 +12,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use acacia_asset::AssetRegistry;
-use acacia_core::AssetId;
-use acacia_project::manifest::GraphicsBackend;
-
 use super::content_group_assets::{editor_only_graph_view_asset_ids, CacheFileIndex};
 use super::BuildContext;
 use crate::error::BuildError as CliError;
+use crate::platform::GraphicsBackend;
+use acacia_asset::AssetRegistry;
+use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 const SHADER_TYPE_NAME: &str = "Shader";
@@ -83,7 +82,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         });
     }
 
-    let backend = match ctx.graphics_backend {
+    let backend = match ctx.target.graphics_backend() {
         GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
         GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
     };

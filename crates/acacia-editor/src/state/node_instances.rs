@@ -12,7 +12,7 @@ use acacia_node::{
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
-use super::{AssetEntry, EditorStateError, Node, NODE_FILE_FORMAT_V1};
+use super::{AssetEntry, EditorStateError, Node, NODE_FILE_FORMAT};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -29,8 +29,8 @@ pub(super) struct ExpansionMeta {
     /// The node_asset's authored component table for this node (pre-merge
     /// baseline), with canonical entries decoded to the editor's name-keyed
     /// form (see [`decode_canonical_components`]).
-    pub(super) source_baseline_components: toml::Table,
-    pub(super) source_baseline_scripts: toml::Table,
+    pub(super) source_baseline_components: acacia_binary::Table,
+    pub(super) source_baseline_scripts: acacia_binary::Table,
     pub(super) source_baseline_refs: acacia_node::SerializedReferenceTable,
     /// Component names whose stored form in the source node file is CANONICAL
     /// (descriptor-id key, stable-field-id `fields` payload — the model
@@ -186,7 +186,7 @@ pub(super) fn canonicalized_authored_nodes(
             let mut data = node.to_node_data().map_err(|error| error.to_string())?;
             normalize_node_data_script_fields(&mut data, &field_map)
                 .map_err(|error| error.to_string())?;
-            Ok(Node::from_node_data(data, NODE_FILE_FORMAT_V1))
+            Ok(Node::from_node_data(data, NODE_FILE_FORMAT))
         })
         .collect()
 }
@@ -222,7 +222,7 @@ fn is_override_contract_error(error: &NodeError) -> bool {
 /// half-decoded state. Returns the decoded component names mapped to the
 /// canonical storage key they came from (override-write provenance).
 fn decode_canonical_components(
-    components: &mut toml::Table,
+    components: &mut acacia_binary::Table,
     manifest: Option<&DescriptorManifest>,
 ) -> HashMap<String, String> {
     let Some(manifest) = manifest else {
@@ -251,7 +251,7 @@ fn decode_canonical_components(
     let mut provenance = HashMap::new();
     for (storage_key, name, fields) in decoded_entries {
         components.remove(&storage_key);
-        components.insert(name.clone(), toml::Value::Table(fields));
+        components.insert(name.clone(), acacia_binary::Value::Table(fields));
         provenance.insert(name, storage_key);
     }
     provenance
@@ -442,7 +442,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: root_name.to_string(),
-                format_version: NODE_FILE_FORMAT_V1,
+                format_version: NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -453,8 +453,8 @@ mod tests {
                 dimension: Some("3d".to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: Default::default(),
                 instance: None,
                 overrides: None,

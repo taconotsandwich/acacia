@@ -1,5 +1,5 @@
 #[test]
-fn blob_to_toml_basic_types() {
+fn blob_to_value_table_basic_types() {
     let fields = vec![
         FieldEntry {
             replication: Default::default(),
@@ -18,13 +18,13 @@ fn blob_to_toml_basic_types() {
     blob[0..4].copy_from_slice(&5.0f32.to_le_bytes());
     blob[4..8].copy_from_slice(&100i32.to_le_bytes());
 
-    let table = blob_to_toml(&blob, &fields);
+    let table = blob_to_value_table(&blob, &fields);
     assert_eq!(table.get("Speed").unwrap().as_float().unwrap(), 5.0);
     assert_eq!(table.get("Health").unwrap().as_integer().unwrap(), 100);
 }
 
 #[test]
-fn blob_to_toml_bool_field() {
+fn blob_to_value_table_bool_field() {
     let fields = vec![FieldEntry {
         replication: Default::default(),
         type_tag: 2,
@@ -32,12 +32,12 @@ fn blob_to_toml_bool_field() {
         name: "Active".to_owned(),
     }];
     let blob = vec![1u8];
-    let table = blob_to_toml(&blob, &fields);
+    let table = blob_to_value_table(&blob, &fields);
     assert!(table.get("Active").unwrap().as_bool().unwrap());
 }
 
 #[test]
-fn blob_to_toml_vec3_field() {
+fn blob_to_value_table_vec3_field() {
     let fields = vec![FieldEntry {
         replication: Default::default(),
         type_tag: 9,
@@ -49,7 +49,7 @@ fn blob_to_toml_vec3_field() {
     blob[4..8].copy_from_slice(&2.0f32.to_le_bytes());
     blob[8..12].copy_from_slice(&3.0f32.to_le_bytes());
 
-    let table = blob_to_toml(&blob, &fields);
+    let table = blob_to_value_table(&blob, &fields);
     let arr = table.get("Position").unwrap().as_array().unwrap();
     assert_eq!(arr.len(), 3);
     assert_eq!(arr[0].as_float().unwrap(), 1.0);
@@ -58,7 +58,7 @@ fn blob_to_toml_vec3_field() {
 }
 
 #[test]
-fn toml_to_blob_basic_types() {
+fn value_table_to_blob_basic_types() {
     let fields = vec![
         FieldEntry {
             replication: Default::default(),
@@ -73,11 +73,11 @@ fn toml_to_blob_basic_types() {
             name: "Health".to_owned(),
         },
     ];
-    let mut table = toml::Table::new();
-    table.insert("Speed".to_owned(), toml::Value::Float(5.0));
-    table.insert("Health".to_owned(), toml::Value::Integer(100));
+    let mut table = acacia_binary::Table::new();
+    table.insert("Speed".to_owned(), acacia_binary::Value::Float(5.0));
+    table.insert("Health".to_owned(), acacia_binary::Value::Integer(100));
 
-    let blob = toml_to_blob(&table, &fields, 8);
+    let blob = value_table_to_blob(&table, &fields, 8);
     let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
     let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
     assert_eq!(speed, 5.0);
@@ -85,7 +85,7 @@ fn toml_to_blob_basic_types() {
 }
 
 #[test]
-fn toml_to_blob_missing_key_stays_zero() {
+fn value_table_to_blob_missing_key_stays_zero() {
     let fields = vec![
         FieldEntry {
             replication: Default::default(),
@@ -100,10 +100,10 @@ fn toml_to_blob_missing_key_stays_zero() {
             name: "Health".to_owned(),
         },
     ];
-    let mut table = toml::Table::new();
-    table.insert("Speed".to_owned(), toml::Value::Float(3.0));
+    let mut table = acacia_binary::Table::new();
+    table.insert("Speed".to_owned(), acacia_binary::Value::Float(3.0));
 
-    let blob = toml_to_blob(&table, &fields, 8);
+    let blob = value_table_to_blob(&table, &fields, 8);
     let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
     let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
     assert_eq!(speed, 3.0);
@@ -122,13 +122,13 @@ fn asset_ref_blob_toml_round_trip() {
     let mut original = vec![0u8; 16];
     original.copy_from_slice(asset_id.as_bytes());
 
-    let table = blob_to_toml(&original, &fields);
+    let table = blob_to_value_table(&original, &fields);
     assert_eq!(
-        table.get("Prefab").and_then(toml::Value::as_str),
+        table.get("Prefab").and_then(acacia_binary::Value::as_str),
         Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
     );
 
-    let restored = toml_to_blob(&table, &fields, 16);
+    let restored = value_table_to_blob(&table, &fields, 16);
     assert_eq!(restored, original);
 }
 
@@ -141,10 +141,10 @@ fn empty_asset_ref_blob_serializes_as_empty_string() {
         name: "Prefab".to_owned(),
     }];
 
-    let table = blob_to_toml(&[0u8; 16], &fields);
-    assert_eq!(table.get("Prefab").and_then(toml::Value::as_str), Some(""));
+    let table = blob_to_value_table(&[0u8; 16], &fields);
+    assert_eq!(table.get("Prefab").and_then(acacia_binary::Value::as_str), Some(""));
 
-    let restored = toml_to_blob(&table, &fields, 16);
+    let restored = value_table_to_blob(&table, &fields, 16);
     assert_eq!(restored, vec![0u8; 16]);
 }
 
@@ -160,13 +160,13 @@ fn node_ref_blob_toml_round_trip() {
     let mut original = vec![0u8; 16];
     original.copy_from_slice(node_id.as_bytes());
 
-    let table = blob_to_toml(&original, &fields);
+    let table = blob_to_value_table(&original, &fields);
     assert_eq!(
-        table.get("TargetNode").and_then(toml::Value::as_str),
+        table.get("TargetNode").and_then(acacia_binary::Value::as_str),
         Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
     );
 
-    let restored = toml_to_blob(&table, &fields, 16);
+    let restored = value_table_to_blob(&table, &fields, 16);
     assert_eq!(restored, original);
 }
 
@@ -179,13 +179,13 @@ fn empty_node_ref_blob_serializes_as_empty_string() {
         name: "TargetNode".to_owned(),
     }];
 
-    let table = blob_to_toml(&[0u8; 16], &fields);
+    let table = blob_to_value_table(&[0u8; 16], &fields);
     assert_eq!(
-        table.get("TargetNode").and_then(toml::Value::as_str),
+        table.get("TargetNode").and_then(acacia_binary::Value::as_str),
         Some("")
     );
 
-    let restored = toml_to_blob(&table, &fields, 16);
+    let restored = value_table_to_blob(&table, &fields, 16);
     assert_eq!(restored, vec![0u8; 16]);
 }
 
@@ -216,8 +216,8 @@ fn blob_toml_round_trip() {
     original[4..8].copy_from_slice(&42i32.to_le_bytes());
     original[8] = 1;
 
-    let table = blob_to_toml(&original, &fields);
-    let restored = toml_to_blob(&table, &fields, 12);
+    let table = blob_to_value_table(&original, &fields);
+    let restored = value_table_to_blob(&table, &fields, 12);
 
     assert_eq!(original[0..9], restored[0..9]);
 }
@@ -264,21 +264,21 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry.clone()]);
 
-    let table = blob_to_toml(&entry.default_blob, &entry.fields);
+    let table = blob_to_value_table(&entry.default_blob, &entry.fields);
     assert_eq!(table["Bias"].as_integer(), Some(-7));
     assert_eq!(table["Capacity"].as_integer(), Some(65000));
     assert_eq!(table["Marker"].as_integer(), Some(937));
     assert_eq!(
-        toml_to_blob(&table, &entry.fields, entry.blob_size as usize),
+        value_table_to_blob(&table, &entry.fields, entry.blob_size as usize),
         entry.default_blob
     );
     let mut strict_blob = vec![0u8; entry.blob_size as usize];
-    try_apply_toml_to_blob(&table, &entry.fields, &mut strict_blob).unwrap();
+    try_apply_value_table_to_blob(&table, &entry.fields, &mut strict_blob).unwrap();
     assert_eq!(strict_blob, entry.default_blob);
 
     let mut invalid = table;
-    invalid.insert("Bias".to_owned(), toml::Value::Integer(128));
-    assert!(try_apply_toml_to_blob(
+    invalid.insert("Bias".to_owned(), acacia_binary::Value::Integer(128));
+    assert!(try_apply_value_table_to_blob(
         &invalid,
         &entry.fields,
         &mut vec![0u8; entry.blob_size as usize]
@@ -299,14 +299,14 @@ fn u64_values_above_i64_max_round_trip_as_toml_strings() {
     let mut original = vec![0u8; 8];
     original.copy_from_slice(&original_value.to_le_bytes());
 
-    let table = blob_to_toml(&original, &fields);
+    let table = blob_to_value_table(&original, &fields);
     let expected = original_value.to_string();
     assert_eq!(
-        table.get("Mask").and_then(toml::Value::as_str),
+        table.get("Mask").and_then(acacia_binary::Value::as_str),
         Some(expected.as_str())
     );
 
-    let restored = toml_to_blob(&table, &fields, 8);
+    let restored = value_table_to_blob(&table, &fields, 8);
     assert_eq!(
         u64::from_le_bytes(restored[0..8].try_into().unwrap()),
         original_value
@@ -326,26 +326,26 @@ fn dynamic_binary_toml_round_trip() {
         value_tag: 0,
         name: "Tags".to_owned(),
     };
-    let value = toml::Value::Array(vec![
-        toml::Value::String("alpha".to_owned()),
-        toml::Value::String("beta".to_owned()),
+    let value = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::String("alpha".to_owned()),
+        acacia_binary::Value::String("beta".to_owned()),
     ]);
 
-    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
 
     assert_eq!(restored, value);
 }
 
 #[test]
 fn dynamic_math_collections_round_trip_exact_nested_vectors() {
-    fn vector(components: &[f32]) -> toml::Value {
-        toml::Value::Array(
+    fn vector(components: &[f32]) -> acacia_binary::Value {
+        acacia_binary::Value::Array(
             components
                 .iter()
                 .copied()
                 .map(f64::from)
-                .map(toml::Value::Float)
+                .map(acacia_binary::Value::Float)
                 .collect(),
         )
     }
@@ -367,10 +367,10 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
             value_tag: 0,
             name: "Values".to_owned(),
         };
-        let authored = toml::Value::Array(vec![value]);
-        let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
+        let authored = acacia_binary::Value::Array(vec![value]);
+        let bytes = dynamic_value_to_binary(&authored, &field).unwrap();
         assert_eq!(bytes.len(), 4 + width);
-        assert_eq!(dynamic_binary_to_toml(&bytes, &field), Some(authored));
+        assert_eq!(dynamic_binary_to_value(&bytes, &field), Some(authored));
     }
 }
 
@@ -387,21 +387,21 @@ fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
         value_tag: 0,
         name: "Positions".to_owned(),
     };
-    let too_short = toml::Value::Array(vec![toml::Value::Array(vec![
-        toml::Value::Float(1.0),
-        toml::Value::Float(2.0),
+    let too_short = acacia_binary::Value::Array(vec![acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Float(1.0),
+        acacia_binary::Value::Float(2.0),
     ])]);
-    assert_eq!(dynamic_toml_to_binary(&too_short, &field), None);
+    assert_eq!(dynamic_value_to_binary(&too_short, &field), None);
 
     let mut truncated = 1i32.to_le_bytes().to_vec();
     truncated.extend_from_slice(&[0; 8]);
-    assert_eq!(dynamic_binary_to_toml(&truncated, &field), None);
+    assert_eq!(dynamic_binary_to_value(&truncated, &field), None);
 }
 
 #[test]
 fn vector_dictionary_and_set_normalization_match_managed_equality() {
     let vector =
-        |x: f64, y: f64| toml::Value::Array(vec![toml::Value::Float(x), toml::Value::Float(y)]);
+        |x: f64, y: f64| acacia_binary::Value::Array(vec![acacia_binary::Value::Float(x), acacia_binary::Value::Float(y)]);
     let dictionary = DynamicFieldEntry {
         replication: Default::default(),
         element_layout: Vec::new(),
@@ -413,20 +413,20 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
     };
-    let rows = toml::Value::Array(vec![
-        dictionary_row(vector(0.0, 2.0), toml::Value::Integer(10)),
-        dictionary_row(vector(-0.0, 2.0), toml::Value::Integer(20)),
+    let rows = acacia_binary::Value::Array(vec![
+        dictionary_row(vector(0.0, 2.0), acacia_binary::Value::Integer(10)),
+        dictionary_row(vector(-0.0, 2.0), acacia_binary::Value::Integer(20)),
     ]);
-    let bytes = dynamic_toml_to_binary(&rows, &dictionary).unwrap();
+    let bytes = dynamic_value_to_binary(&rows, &dictionary).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 1);
-    let decoded = dynamic_binary_to_toml(&bytes, &dictionary).unwrap();
+    let decoded = dynamic_binary_to_value(&bytes, &dictionary).unwrap();
     let decoded = decoded.as_array().unwrap();
     assert_eq!(decoded.len(), 1);
     assert_eq!(
         decoded[0]
             .as_table()
             .and_then(|row| row.get("Value"))
-            .and_then(toml::Value::as_integer),
+            .and_then(acacia_binary::Value::as_integer),
         Some(20)
     );
 
@@ -441,20 +441,20 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
         value_tag: 0,
         name: "Rotations".to_owned(),
     };
-    let rotations = toml::Value::Array(vec![
-        toml::Value::Array(
+    let rotations = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Array(
             [0.1, 0.2, 0.3, 0.9]
                 .into_iter()
-                .map(toml::Value::Float)
+                .map(acacia_binary::Value::Float)
                 .collect(),
         ),
-        toml::Value::Array(
+        acacia_binary::Value::Array(
             [-0.1, -0.2, -0.3, -0.9]
                 .into_iter()
-                .map(toml::Value::Float)
+                .map(acacia_binary::Value::Float)
                 .collect(),
         ),
     ]);
-    let bytes = dynamic_toml_to_binary(&rotations, &set).unwrap();
+    let bytes = dynamic_value_to_binary(&rotations, &set).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
 }

@@ -1,3 +1,4 @@
+#if ACACIA_EDITOR
 using System.Collections.Concurrent;
 
 namespace Acacia.Engine.Timeline;
@@ -72,3 +73,4 @@ internal static class TimelineClipBuilderRegistry
     /// <summary>Test helper: drop every registered builder. Production code should not call this.</summary>
     internal static void ResetForTests() => ResetForPlayExit();
 }
+#endif

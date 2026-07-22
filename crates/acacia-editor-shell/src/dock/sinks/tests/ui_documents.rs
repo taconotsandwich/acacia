@@ -11,14 +11,14 @@ fn ui_canvas_node_appends_ui_document_rows() {
         )
         .unwrap();
 
-    let mut canvas = toml::Table::new();
+    let mut canvas = acacia_binary::Table::new();
     canvas.insert(
         "Document".to_string(),
-        toml::Value::String("ui-asset".to_string()),
+        acacia_binary::Value::String("ui-asset".to_string()),
     );
     let mut host = node("node-1", "Canvas", None, 0);
     host.components
-        .insert("UICanvas".to_string(), toml::Value::Table(canvas));
+        .insert("UICanvas".to_string(), acacia_binary::Value::Table(canvas));
 
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");

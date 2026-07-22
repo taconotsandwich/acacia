@@ -167,7 +167,7 @@ fn collect_asset_refs_from_fields(
     component_key: &desc::DescriptorKey,
     fields: &[desc::FieldDescriptor],
     prefix: Vec<String>,
-    stable_fields: &toml::Table,
+    stable_fields: &acacia_binary::Table,
     refs: &mut Vec<AssetId>,
     seen: &mut HashSet<AssetId>,
 ) -> Result<(), NodeError> {
@@ -199,7 +199,7 @@ fn collect_asset_refs_from_fields(
 
 fn collect_asset_refs_from_value(
     field_type: &desc::FieldType,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     refs: &mut Vec<AssetId>,
     seen: &mut HashSet<AssetId>,
 ) -> Result<(), String> {

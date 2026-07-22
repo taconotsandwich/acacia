@@ -72,9 +72,9 @@ public static partial class SaveSystem
             if (!read.Exists)
                 return SaveReadResult<T>.Missing;
 
-            RequireSaveSchemaV1(read.SchemaVersion);
+            RequireSaveSchema(read.SchemaVersion);
             var data = descriptor.Codec.Decode(read.Bytes);
-            return new SaveReadResult<T>(true, data, SaveSchemaV1);
+            return new SaveReadResult<T>(true, data, SaveSchema);
         }
         finally
         {
@@ -204,9 +204,9 @@ public static partial class SaveSystem
             if (!read.Exists)
                 return SaveReadResult<T>.Missing;
 
-            RequireSaveSchemaV1(read.SchemaVersion);
+            RequireSaveSchema(read.SchemaVersion);
             var data = descriptor.Codec.Decode(read.Bytes);
-            return new SaveReadResult<T>(true, data, SaveSchemaV1);
+            return new SaveReadResult<T>(true, data, SaveSchema);
         }
         finally
         {

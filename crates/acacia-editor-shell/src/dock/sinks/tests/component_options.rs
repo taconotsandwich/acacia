@@ -64,9 +64,10 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
 #[test]
 fn component_options_use_locked_inspector_target_not_active_selection() {
     let mut active = node("active", "Active", None, 1);
-    active
-        .components
-        .insert("Health".to_string(), toml::Value::Table(toml::Table::new()));
+    active.components.insert(
+        "Health".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![node("locked", "Locked", None, 0), active]);
     state.select_node("locked");

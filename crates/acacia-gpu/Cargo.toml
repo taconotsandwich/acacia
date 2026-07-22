@@ -4,9 +4,6 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["wgpu"]
-wgpu = ["dep:acacia-rhi-wgpu"]
-metal = ["dep:acacia-rhi-metal"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 server = []
@@ -15,12 +12,16 @@ server = []
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-rhi = { path = "../acacia-rhi" }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
-acacia-rhi-metal = { path = "../acacia-rhi-metal", optional = true }
 tracing.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+acacia-rhi-metal = { path = "../acacia-rhi-metal" }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }

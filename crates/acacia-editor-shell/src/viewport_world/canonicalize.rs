@@ -18,7 +18,7 @@ pub fn canonicalize_node_file(
     let mut warnings = Vec::new();
     let mut out = node_file.clone();
     for node in &mut out.nodes {
-        let mut canonical = toml::Table::new();
+        let mut canonical = acacia_binary::Table::new();
         for (name, value) in node.components.iter() {
             if name.parse::<DescriptorId>().is_ok() {
                 canonical.insert(name.clone(), value.clone());
@@ -56,7 +56,7 @@ pub fn canonicalize_node_file(
                 "Scripts on '{}' are not executed in the Viewport.",
                 node.name
             ));
-            node.scripts = toml::Table::new();
+            node.scripts = acacia_binary::Table::new();
         }
     }
     (out, warnings)
@@ -166,12 +166,12 @@ mod tests {
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
     use uuid::Uuid;
 
-    fn node_file(components: toml::Table, scripts: toml::Table) -> NodeFile {
+    fn node_file(components: acacia_binary::Table, scripts: acacia_binary::Table) -> NodeFile {
         NodeFile {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "Scene".to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -193,15 +193,18 @@ mod tests {
 
     #[test]
     fn canonicalize_drops_unknown_components_with_warning() {
-        let mut components = toml::Table::new();
+        let mut components = acacia_binary::Table::new();
         components.insert(
             "MissingComponent".to_string(),
-            toml::Value::Table(toml::Table::new()),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
         let registry = NodeComponentRegistry::new();
 
-        let (out, warnings) =
-            canonicalize_node_file(&node_file(components, toml::Table::new()), &registry, false);
+        let (out, warnings) = canonicalize_node_file(
+            &node_file(components, acacia_binary::Table::new()),
+            &registry,
+            false,
+        );
 
         assert!(
             out.nodes[0].components.is_empty(),
@@ -219,13 +222,13 @@ mod tests {
 
     #[test]
     fn canonicalize_drops_scripts_unless_requested() {
-        let mut scripts = toml::Table::new();
+        let mut scripts = acacia_binary::Table::new();
         scripts.insert(
             "Game.Behavior".to_string(),
-            toml::Value::Table(toml::Table::new()),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
         let registry = NodeComponentRegistry::new();
-        let scene = node_file(toml::Table::new(), scripts);
+        let scene = node_file(acacia_binary::Table::new(), scripts);
 
         let (out, warnings) = canonicalize_node_file(&scene, &registry, false);
         assert!(out.nodes[0].scripts.is_empty());
@@ -243,7 +246,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: name.to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -254,8 +257,8 @@ mod tests {
                 dimension: Some("3d".to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: Default::default(),
                 instance: None,
                 overrides: None,

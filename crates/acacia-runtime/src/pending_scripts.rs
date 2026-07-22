@@ -32,8 +32,8 @@ pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
 pub(crate) fn attach_pending_managed_scripts_report(
     world: &mut acacia_ecs::World,
 ) -> ManagedScriptAttachReport {
-    let (entries, skipped, ordering_failures) = collect_pending_managed_script_entries(world);
-    if entries.is_empty() && skipped.is_empty() && ordering_failures.is_empty() {
+    let (entries, ordering_failures) = collect_pending_managed_script_entries(world);
+    if entries.is_empty() && ordering_failures.is_empty() {
         return ManagedScriptAttachReport::default();
     }
     let mut attempted_names = entries
@@ -68,7 +68,7 @@ pub(crate) fn attach_pending_managed_scripts_report(
         failed_details,
     };
 
-    if entries.is_empty() && skipped.is_empty() {
+    if entries.is_empty() {
         return report;
     }
 
@@ -114,7 +114,6 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 play,
                 &buffer,
                 &entries,
-                &skipped,
                 &mut report,
             ));
         });

@@ -138,17 +138,18 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 quick-xml = "=0.39.4"

@@ -1,7 +1,11 @@
 use acacia_post::{AntiAliasingMode, ColorGradingMode};
 use acacia_render::IndirectDrawConfig;
 
-pub(super) fn setting_u32(settings: &toml::Table, key: &str, default: u32) -> Result<u32, String> {
+pub(super) fn setting_u32(
+    settings: &acacia_binary::Table,
+    key: &str,
+    default: u32,
+) -> Result<u32, String> {
     let Some(value) = settings.get(key) else {
         return Ok(default);
     };
@@ -15,7 +19,11 @@ pub(super) fn setting_u32(settings: &toml::Table, key: &str, default: u32) -> Re
     Ok(value as u32)
 }
 
-pub(super) fn setting_f32(settings: &toml::Table, key: &str, default: f32) -> Result<f32, String> {
+pub(super) fn setting_f32(
+    settings: &acacia_binary::Table,
+    key: &str,
+    default: f32,
+) -> Result<f32, String> {
     let Some(value) = settings.get(key) else {
         return Ok(default);
     };
@@ -30,7 +38,7 @@ pub(super) fn setting_f32(settings: &toml::Table, key: &str, default: f32) -> Re
 }
 
 pub(super) fn setting_bool(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: bool,
 ) -> Result<bool, String> {
@@ -43,7 +51,10 @@ pub(super) fn setting_bool(
         .ok_or_else(|| format!("setting \"{key}\" must be a boolean"))
 }
 
-pub(super) fn setting_string(settings: &toml::Table, key: &str) -> Result<Option<String>, String> {
+pub(super) fn setting_string(
+    settings: &acacia_binary::Table,
+    key: &str,
+) -> Result<Option<String>, String> {
     let Some(value) = settings.get(key) else {
         return Ok(None);
     };
@@ -58,7 +69,7 @@ pub(super) fn setting_string(settings: &toml::Table, key: &str) -> Result<Option
 }
 
 pub(super) fn color_grading_mode_from_settings(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
 ) -> Result<ColorGradingMode, String> {
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(ColorGradingMode::Off),
@@ -71,7 +82,7 @@ pub(super) fn color_grading_mode_from_settings(
 }
 
 pub(super) fn anti_aliasing_mode_from_settings(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
 ) -> Result<AntiAliasingMode, String> {
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(AntiAliasingMode::None),
@@ -85,7 +96,7 @@ pub(super) fn anti_aliasing_mode_from_settings(
 }
 
 pub(super) fn indirect_draw_config_from_settings(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
 ) -> Result<IndirectDrawConfig, String> {
     Ok(IndirectDrawConfig {
         max_draws: setting_u32_at_least(
@@ -103,7 +114,7 @@ pub(super) fn indirect_draw_config_from_settings(
 }
 
 pub(super) fn setting_u32_at_least(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: u32,
     min: u32,
@@ -116,7 +127,7 @@ pub(super) fn setting_u32_at_least(
 }
 
 pub(super) fn setting_u32_in_range(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: u32,
     min: u32,
@@ -130,7 +141,7 @@ pub(super) fn setting_u32_in_range(
 }
 
 pub(super) fn setting_positive_f32(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: f32,
 ) -> Result<f32, String> {
@@ -142,7 +153,7 @@ pub(super) fn setting_positive_f32(
 }
 
 pub(super) fn setting_non_negative_f32(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: f32,
 ) -> Result<f32, String> {
@@ -154,7 +165,7 @@ pub(super) fn setting_non_negative_f32(
 }
 
 pub(super) fn setting_f32_in_range(
-    settings: &toml::Table,
+    settings: &acacia_binary::Table,
     key: &str,
     default: f32,
     min: f32,

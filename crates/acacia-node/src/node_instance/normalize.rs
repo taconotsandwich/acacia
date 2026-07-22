@@ -10,7 +10,7 @@
 //!
 //! ```toml
 //! [node.overrides]
-//! schema = 1                       # required v1 schema
+//! schema = 1                       # required schema
 //!
 //! [node.overrides.components.Health]      # root component field deltas
 //! max_hp = 50
@@ -35,6 +35,7 @@
 //! descendant transform overrides use `nodes.<uuid>.transform_3d`.
 
 pub(super) use std::collections::{HashMap, HashSet, VecDeque};
+#[cfg(any(feature = "authoring", test))]
 pub(super) use std::path::{Component, Path, PathBuf};
 
 pub(super) use uuid::Uuid;
@@ -46,9 +47,10 @@ pub(super) use acacia_scripting_core::field_map::{
 
 pub(super) use crate::error::NodeError;
 pub(super) use crate::file::{NodeData, NodeFile, Transform2DData, Transform3DData};
-pub(super) use crate::load::{resolve_added_node_dimension_v1, topological_sort};
+pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
 pub(super) use crate::plugin::NodeDimension;
 
+#[cfg(any(feature = "authoring", feature = "scripting", test))]
 use super::expand::{expand_all_instances, InstanceRootMeta};
 
 /// Node-key alias for the instance root inside the `structural` maps.
@@ -87,6 +89,7 @@ pub trait NodeInstanceResolver {
 ///
 /// Instance paths are project-relative paths. They must stay inside
 /// `project_root`; the resolver does not search alternate folders.
+#[cfg(any(feature = "authoring", test))]
 pub fn expand_project_node_instances(
     node_file: NodeFile,
     project_root: &Path,
@@ -104,6 +107,7 @@ pub fn expand_project_node_instances(
 /// override, and every structurally-added node are normalized independently
 /// before any deep merge.
 #[cfg(feature = "scripting")]
+#[cfg(any(feature = "authoring", test))]
 pub fn expand_project_node_instances_with_field_map(
     node_file: NodeFile,
     project_root: &Path,
@@ -163,10 +167,10 @@ pub fn expand_all_instances_with_field_map(
 
 #[cfg(feature = "scripting")]
 fn normalize_script_collection(
-    scripts: &mut toml::Table,
+    scripts: &mut acacia_binary::Table,
     field_map: &FieldMapResource,
 ) -> Result<(), NodeError> {
-    let mut normalized_scripts = toml::Table::new();
+    let mut normalized_scripts = acacia_binary::Table::new();
     for (authored_name, value) in scripts.iter() {
         let mut value = value.clone();
         if let (Some(entry), Some(table)) = (field_map.get_by_name(authored_name), value.as_table())
@@ -178,7 +182,7 @@ fn normalize_script_collection(
                         message,
                     }
                 })?;
-            value = toml::Value::Table(normalized);
+            value = acacia_binary::Value::Table(normalized);
         }
         normalized_scripts.insert(authored_name.to_owned(), value);
     }
@@ -188,19 +192,19 @@ fn normalize_script_collection(
 
 #[cfg(feature = "scripting")]
 fn normalize_override_layers(
-    overrides: &mut toml::Table,
+    overrides: &mut acacia_binary::Table,
     field_map: &FieldMapResource,
 ) -> Result<(), NodeError> {
     super::types::OverrideDelta::new(Some(overrides))?;
     if let Some(scripts) = overrides
         .get_mut("scripts")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
     {
         normalize_script_collection(scripts, field_map)?;
     }
     if let Some(nodes) = overrides
         .get_mut("nodes")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
     {
         for node_override in nodes
             .iter_mut()
@@ -208,7 +212,7 @@ fn normalize_override_layers(
         {
             if let Some(scripts) = node_override
                 .get_mut("scripts")
-                .and_then(toml::Value::as_table_mut)
+                .and_then(acacia_binary::Value::as_table_mut)
             {
                 normalize_script_collection(scripts, field_map)?;
             }
@@ -216,17 +220,23 @@ fn normalize_override_layers(
     }
     if let Some(added_nodes) = overrides
         .get_mut("structural")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .and_then(|structural| structural.get_mut("added_nodes"))
-        .and_then(toml::Value::as_array_mut)
+        .and_then(acacia_binary::Value::as_array_mut)
     {
-        for added in added_nodes.iter_mut().filter_map(toml::Value::as_table_mut) {
-            if let Some(scripts) = added.get_mut("scripts").and_then(toml::Value::as_table_mut) {
+        for added in added_nodes
+            .iter_mut()
+            .filter_map(acacia_binary::Value::as_table_mut)
+        {
+            if let Some(scripts) = added
+                .get_mut("scripts")
+                .and_then(acacia_binary::Value::as_table_mut)
+            {
                 normalize_script_collection(scripts, field_map)?;
             }
             if let Some(overrides) = added
                 .get_mut("overrides")
-                .and_then(toml::Value::as_table_mut)
+                .and_then(acacia_binary::Value::as_table_mut)
             {
                 normalize_override_layers(overrides, field_map)?;
             }
@@ -259,11 +269,13 @@ impl NodeInstanceResolver for NormalizingResolver<'_, &mut dyn NodeInstanceResol
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 struct ProjectNodeInstanceResolver {
     project_root: PathBuf,
     cache: HashMap<String, NodeFile>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl ProjectNodeInstanceResolver {
     fn new(project_root: &Path) -> Self {
         Self {
@@ -288,6 +300,7 @@ impl ProjectNodeInstanceResolver {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl NodeInstanceResolver for ProjectNodeInstanceResolver {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         if let Some(existing) = self.cache.get(source_path) {

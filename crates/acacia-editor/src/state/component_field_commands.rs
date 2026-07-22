@@ -4,7 +4,7 @@ use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
 use super::field_path::{
-    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
@@ -217,7 +217,7 @@ impl EditorState {
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_component_input(component, path, "", message))?;
             match op {
-                ComponentArrayOp::Insert => array.push(default_toml_for_type(&element_ty)),
+                ComponentArrayOp::Insert => array.push(default_value_for_type(&element_ty)),
                 ComponentArrayOp::Remove(i) => {
                     if i >= array.len() {
                         return Err(invalid_component_input(

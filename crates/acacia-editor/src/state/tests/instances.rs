@@ -117,8 +117,10 @@ fn instance_override_edit_revert_and_undo() {
         .as_ref()
         .expect("override delta recorded");
     assert_eq!(
-        overrides.get("schema").and_then(toml::Value::as_integer),
-        Some(acacia_node::node_instance::OVERRIDE_SCHEMA_V1),
+        overrides
+            .get("schema")
+            .and_then(acacia_binary::Value::as_integer),
+        Some(acacia_node::node_instance::OVERRIDE_SCHEMA),
         "new override deltas use the sole V1 schema"
     );
     let overridden = state.snapshot();
@@ -231,9 +233,9 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         .iter_mut()
         .find(|node| node.id == id)
         .unwrap()
-        .overrides = Some(toml::Table::from_iter([(
+        .overrides = Some(acacia_binary::Table::from_iter([(
         "components".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     )]));
 
     let nodes_before = state.nodes.clone();

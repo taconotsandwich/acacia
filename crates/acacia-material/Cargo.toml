@@ -12,6 +12,7 @@ shader-authoring = ["acacia-shader/authoring"]
 profiler-gpu = ["acacia-render/profiler-gpu"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
@@ -29,12 +30,12 @@ tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
-toml.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+toml = { workspace = true, features = ["parse", "display"] }
 half.workspace = true
 insta.workspace = true
 serde_json.workspace = true

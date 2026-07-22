@@ -75,12 +75,12 @@ fn import_orientation(orientation: &str) -> (String, Vec<Option<u16>>) {
         .expect("tilemap component");
     let fields = component
         .get(COMPONENT_FIELDS_FIELD)
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("component fields");
     let projection_key = FieldId::from_component_field(&tilemap_key, "Projection").to_string();
     let projection = fields
         .get(&projection_key)
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .expect("projection field")
         .to_string();
 

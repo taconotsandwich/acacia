@@ -393,7 +393,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                     .map(|tile| {
                         tile.properties
                             .iter()
-                            .map(|(name, value)| (name.clone(), property_value_to_toml(value)))
+                            .map(|(name, value)| (name.clone(), property_value_to_value(value)))
                             .collect()
                     })
                     .unwrap_or_default(),
@@ -450,14 +450,14 @@ fn stored_collision(
     }
 }
 
-fn property_value_to_toml(value: &PropertyValue) -> toml::Value {
+fn property_value_to_value(value: &PropertyValue) -> acacia_binary::Value {
     match value {
         PropertyValue::String(value) | PropertyValue::File(value) | PropertyValue::Color(value) => {
-            toml::Value::String(value.clone())
+            acacia_binary::Value::String(value.clone())
         }
-        PropertyValue::Int(value) => toml::Value::Integer(*value),
-        PropertyValue::Float(value) => toml::Value::Float(*value),
-        PropertyValue::Bool(value) => toml::Value::Boolean(*value),
-        PropertyValue::Object(value) => toml::Value::Integer(*value as i64),
+        PropertyValue::Int(value) => acacia_binary::Value::Integer(*value),
+        PropertyValue::Float(value) => acacia_binary::Value::Float(*value),
+        PropertyValue::Bool(value) => acacia_binary::Value::Boolean(*value),
+        PropertyValue::Object(value) => acacia_binary::Value::Integer(*value as i64),
     }
 }

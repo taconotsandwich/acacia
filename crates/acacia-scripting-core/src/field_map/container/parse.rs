@@ -415,8 +415,8 @@ fn read_field_blob_entry(
         if !has_native_declaration_default(field) {
             continue;
         }
-        let toml_value = dynamic_default_to_toml(value, field)?;
-        let bytes = dynamic_toml_to_binary(&toml_value, field).ok_or_else(|| {
+        let toml_value = dynamic_default_to_value(value, field)?;
+        let bytes = dynamic_value_to_binary(&toml_value, field).ok_or_else(|| {
             invalid_data(format!(
                 "invalid declaration default for dynamic field {}",
                 field.name

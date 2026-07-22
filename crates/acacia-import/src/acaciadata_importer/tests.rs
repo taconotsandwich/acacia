@@ -18,7 +18,7 @@ fn importer_rejects_untyped_acaciadata() {
 
     assert!(error
         .to_string()
-        .contains("V1 .acaciadata envelope requires a nonempty top-level string `type`"));
+        .contains(".acaciadata envelope requires a nonempty top-level string `type`"));
 }
 
 #[test]
@@ -63,7 +63,13 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
 
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "MaterialAsset");
-    assert_eq!(fs::read_to_string(&result.output_path).unwrap(), contents);
+    let bytes = fs::read(&result.output_path).unwrap();
+    assert_eq!(&bytes[..4], b"AVAL");
+    let expected: acacia_binary::Value = toml::from_str(contents).unwrap();
+    assert_eq!(
+        acacia_binary::binary_value::decode(&bytes).unwrap(),
+        expected
+    );
 }
 
 #[test]

@@ -193,40 +193,20 @@ fn load_parsed(
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
                 let Some(script_table) = value.as_table() else {
-                    match toml::to_string(value) {
-                        Ok(s) => {
-                            pending.insert_authored(script_name.clone(), s.into_bytes());
-                        }
-                        Err(e) => {
-                            warnings.push(format!(
-                                "Failed to serialize script fields for {} on node {}: {}",
-                                script_name, node.id, e
-                            ));
-                        }
-                    }
+                    warnings.push(format!(
+                        "Script fields for {} on node {} are not a table and were ignored",
+                        script_name, node.id
+                    ));
                     continue;
                 };
                 let enabled = script_table_enabled(script_table);
                 let fields = script_fields_without_metadata(script_table);
-                let bytes = if crate::node_instance::is_native_script_name(script_name) {
-                    // Native (Rust) fields are staged as the same compact TLV the
-                    // packer produces, so attach never parses TOML for them.
-                    Some(acacia_scripting_core::field_tlv::encode_toml_table(&fields))
-                } else {
-                    match toml::to_string(&fields) {
-                        Ok(s) => Some(s.into_bytes()),
-                        Err(e) => {
-                            warnings.push(format!(
-                                "Failed to serialize script fields for {} on node {}: {}",
-                                script_name, node.id, e
-                            ));
-                            None
-                        }
-                    }
-                };
-                if let Some(bytes) = bytes {
-                    pending.insert_authored_with_enabled(script_name.clone(), bytes, enabled);
-                }
+                let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
+                pending.insert_authored_fields_with_enabled(
+                    script_name.clone(),
+                    payload,
+                    enabled,
+                );
             }
             if !pending.scripts.is_empty() {
                 PendingScriptFields::register(world);

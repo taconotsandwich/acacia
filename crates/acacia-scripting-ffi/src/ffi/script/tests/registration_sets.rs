@@ -264,7 +264,8 @@ fn registration_set_commit_purges_removed_neutralized_storage() {
     let retained_name = "Game.RetainedPendingScript";
     let mut pending = PendingScriptFields::default();
     pending.insert_existing_native(name.to_owned());
-    pending.insert_authored(retained_name.to_owned(), b"value = 7".to_vec());
+    let retained_payload = authored_fields("value = 7");
+    pending.insert_authored_fields(retained_name.to_owned(), retained_payload.clone());
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);
     assert!(world
@@ -286,7 +287,7 @@ fn registration_set_commit_purges_removed_neutralized_storage() {
     assert!(pending.origin(name).is_none());
     assert_eq!(
         pending.scripts.get(retained_name).map(Vec::as_slice),
-        Some(b"value = 7".as_slice())
+        Some(retained_payload.as_slice())
     );
 
     clear_world_ptr();

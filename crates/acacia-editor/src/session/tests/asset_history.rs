@@ -116,20 +116,18 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
     // exercise the journaled filesystem undo without depending on the asset
     // selection (re-selecting would push its own undo command).
     let counts = |src: &std::path::Path| -> (usize, usize) {
-        let table = std::fs::read_to_string(src)
-            .unwrap()
-            .parse::<toml::Table>()
-            .unwrap();
-        let tracks = table.get("tracks").and_then(toml::Value::as_array);
+        let text = std::fs::read_to_string(src).unwrap();
+        let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
+        let tracks = table.get("tracks").and_then(acacia_binary::Value::as_array);
         let track_count = tracks.map_or(0, Vec::len);
         let clip_count = tracks.map_or(0, |tracks| {
             tracks
                 .iter()
-                .filter_map(toml::Value::as_table)
+                .filter_map(acacia_binary::Value::as_table)
                 .map(|track| {
                     track
                         .get("clips")
-                        .and_then(toml::Value::as_array)
+                        .and_then(acacia_binary::Value::as_array)
                         .map_or(0, Vec::len)
                 })
                 .sum()
@@ -144,10 +142,8 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
         .contains(&EditorRefreshHint::History));
     assert_eq!(counts(&source), (1, 0));
     let track_id = {
-        let table = std::fs::read_to_string(&source)
-            .unwrap()
-            .parse::<toml::Table>()
-            .unwrap();
+        let text = std::fs::read_to_string(&source).unwrap();
+        let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
         table["tracks"].as_array().unwrap()[0].as_table().unwrap()["id"]
             .as_str()
             .unwrap()

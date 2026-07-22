@@ -91,9 +91,9 @@ pub(super) fn resolve_leaf_type<'a>(
 /// (intermediate containers must already exist). Returns a human-readable error
 /// on a type/shape mismatch.
 pub(super) fn set_field_path_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     segs: &[FieldPathSeg],
-    leaf: toml::Value,
+    leaf: acacia_binary::Value,
 ) -> Result<(), String> {
     let FieldPathSeg::Key(top) = &segs[0] else {
         return Err("path must start with a field name".to_string());
@@ -109,9 +109,9 @@ pub(super) fn set_field_path_value(
 }
 
 fn set_value_path(
-    value: &mut toml::Value,
+    value: &mut acacia_binary::Value,
     segs: &[FieldPathSeg],
-    leaf: toml::Value,
+    leaf: acacia_binary::Value,
 ) -> Result<(), String> {
     match segs.split_first() {
         None => {
@@ -152,43 +152,43 @@ pub enum ComponentArrayOp {
 
 /// Build a default TOML value for a field type, used when appending a new array
 /// element in the inspector.
-pub(super) fn default_toml_for_type(ty: &FieldType) -> toml::Value {
+pub(super) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
     match ty {
-        FieldType::Bool => toml::Value::Boolean(false),
+        FieldType::Bool => acacia_binary::Value::Boolean(false),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            toml::Value::Integer(0)
+            acacia_binary::Value::Integer(0)
         }
-        FieldType::F32 | FieldType::F64 => toml::Value::Float(0.0),
+        FieldType::F32 | FieldType::F64 => acacia_binary::Value::Float(0.0),
         FieldType::String
         | FieldType::AssetRef { .. }
         | FieldType::EntityRef
-        | FieldType::ComponentRef { .. } => toml::Value::String(String::new()),
-        FieldType::Reference { .. } => toml::Value::Integer(0),
+        | FieldType::ComponentRef { .. } => acacia_binary::Value::String(String::new()),
+        FieldType::Reference { .. } => acacia_binary::Value::Integer(0),
         FieldType::Enum { variants } => {
-            toml::Value::String(variants.first().cloned().unwrap_or_default())
+            acacia_binary::Value::String(variants.first().cloned().unwrap_or_default())
         }
-        FieldType::Vec2 => toml::Value::Array(vec![toml::Value::Float(0.0); 2]),
-        FieldType::Vec3 => toml::Value::Array(vec![toml::Value::Float(0.0); 3]),
+        FieldType::Vec2 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2]),
+        FieldType::Vec3 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 3]),
         FieldType::Vec4 | FieldType::Quat | FieldType::Color => {
-            toml::Value::Array(vec![toml::Value::Float(0.0); 4])
+            acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 4])
         }
         FieldType::Table { fields } => {
-            let mut table = toml::Table::new();
+            let mut table = acacia_binary::Table::new();
             for field in fields {
-                table.insert(field.name.clone(), default_toml_for_type(&field.ty));
+                table.insert(field.name.clone(), default_value_for_type(&field.ty));
             }
-            toml::Value::Table(table)
+            acacia_binary::Value::Table(table)
         }
-        FieldType::Array { .. } => toml::Value::Array(Vec::new()),
-        FieldType::Bytes | FieldType::Custom { .. } => toml::Value::String(String::new()),
+        FieldType::Array { .. } => acacia_binary::Value::Array(Vec::new()),
+        FieldType::Bytes | FieldType::Custom { .. } => acacia_binary::Value::String(String::new()),
     }
 }
 
 /// Resolve a mutable reference to the TOML value at `segs` (relative to a value).
 fn value_at_path_mut<'a>(
-    value: &'a mut toml::Value,
+    value: &'a mut acacia_binary::Value,
     segs: &[FieldPathSeg],
-) -> Result<&'a mut toml::Value, String> {
+) -> Result<&'a mut acacia_binary::Value, String> {
     match segs.split_first() {
         None => Ok(value),
         Some((FieldPathSeg::Key(key), rest)) => {
@@ -213,9 +213,9 @@ fn value_at_path_mut<'a>(
 /// Resolve a mutable reference to the TOML array a component field path points
 /// to (`segs[0]` keys into the component table).
 pub(super) fn array_at_path<'a>(
-    table: &'a mut toml::Table,
+    table: &'a mut acacia_binary::Table,
     segs: &[FieldPathSeg],
-) -> Result<&'a mut Vec<toml::Value>, String> {
+) -> Result<&'a mut Vec<acacia_binary::Value>, String> {
     let FieldPathSeg::Key(top) = &segs[0] else {
         return Err("path must start with a field name".to_string());
     };

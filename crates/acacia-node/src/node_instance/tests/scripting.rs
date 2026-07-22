@@ -10,28 +10,34 @@ fn normalizes_node_override_and_added_node_layers_independently() {
     let mut root = node(1, "root", None);
     root.scripts.insert("Game.Script".into(), nested_script(1));
 
-    let mut root_scripts = toml::Table::new();
+    let mut root_scripts = acacia_binary::Table::new();
     root_scripts.insert("Game.Script".into(), nested_script(2));
-    let mut descendant_scripts = toml::Table::new();
+    let mut descendant_scripts = acacia_binary::Table::new();
     descendant_scripts.insert("Game.Script".into(), nested_script(3));
-    let mut descendant_override = toml::Table::new();
-    descendant_override.insert("scripts".into(), toml::Value::Table(descendant_scripts));
-    let mut node_overrides = toml::Table::new();
+    let mut descendant_override = acacia_binary::Table::new();
+    descendant_override.insert(
+        "scripts".into(),
+        acacia_binary::Value::Table(descendant_scripts),
+    );
+    let mut node_overrides = acacia_binary::Table::new();
     node_overrides.insert(
         Uuid::from_u128(2).to_string(),
-        toml::Value::Table(descendant_override),
+        acacia_binary::Value::Table(descendant_override),
     );
 
     let mut added = node(3, "added", None);
     added.scripts.insert("Game.Script".into(), nested_script(4));
-    let added = toml::Value::try_from(added).unwrap();
-    let mut structural = toml::Table::new();
-    structural.insert("added_nodes".into(), toml::Value::Array(vec![added]));
+    let added = acacia_binary::to_value(added).unwrap();
+    let mut structural = acacia_binary::Table::new();
+    structural.insert(
+        "added_nodes".into(),
+        acacia_binary::Value::Array(vec![added]),
+    );
 
-    root.overrides = Some(override_delta_v1(toml::Table::from_iter([
-        ("scripts".into(), toml::Value::Table(root_scripts)),
-        ("nodes".into(), toml::Value::Table(node_overrides)),
-        ("structural".into(), toml::Value::Table(structural)),
+    root.overrides = Some(override_delta(acacia_binary::Table::from_iter([
+        ("scripts".into(), acacia_binary::Value::Table(root_scripts)),
+        ("nodes".into(), acacia_binary::Value::Table(node_overrides)),
+        ("structural".into(), acacia_binary::Value::Table(structural)),
     ])));
     normalize_node_data_script_fields(&mut root, &field_map).unwrap();
     let root = &root;
@@ -45,7 +51,7 @@ fn normalizes_node_override_and_added_node_layers_independently() {
         Some(2)
     );
     assert_eq!(
-        overrides["nodes"][&Uuid::from_u128(2).to_string()]["scripts"]["Game.Script"]
+        overrides["nodes"][Uuid::from_u128(2).to_string().as_str()]["scripts"]["Game.Script"]
             ["Settings.Value"]
             .as_integer(),
         Some(3)
@@ -66,7 +72,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     let mut script = nested_script(7).as_table().unwrap().clone();
     crate::file::set_script_table_enabled(&mut script, false);
     root.scripts
-        .insert("Game.Script".into(), toml::Value::Table(script));
+        .insert("Game.Script".into(), acacia_binary::Value::Table(script));
     let mut file = NodeFile {
         header: header(),
         nodes: vec![root],
@@ -94,7 +100,10 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
         .insert("Game.Script".into(), nested_script(1));
     source_root.scripts.insert(
         "Unknown.Script".into(),
-        toml::Value::Table(toml::toml! { Keep = "verbatim" }),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "Keep".into(),
+            acacia_binary::Value::String("verbatim".into()),
+        )])),
     );
     let source = NodeFile {
         header: header(),
@@ -102,13 +111,16 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     };
 
     let mut instance = instance_of("source.acacia", 20);
-    let mut override_fields = toml::Table::new();
-    override_fields.insert("Settings.Value".into(), toml::Value::Integer(9));
-    let mut script_overrides = toml::Table::new();
-    script_overrides.insert("Game.Script".into(), toml::Value::Table(override_fields));
-    instance.overrides = Some(override_delta_v1(toml::Table::from_iter([(
+    let mut override_fields = acacia_binary::Table::new();
+    override_fields.insert("Settings.Value".into(), acacia_binary::Value::Integer(9));
+    let mut script_overrides = acacia_binary::Table::new();
+    script_overrides.insert(
+        "Game.Script".into(),
+        acacia_binary::Value::Table(override_fields),
+    );
+    instance.overrides = Some(override_delta(acacia_binary::Table::from_iter([(
         "scripts".into(),
-        toml::Value::Table(script_overrides),
+        acacia_binary::Value::Table(script_overrides),
     )])));
     let world = NodeFile {
         header: header(),
@@ -129,12 +141,12 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
 
 /// Build an instance override whose root `scripts` section carries one
 /// entry `name` with the given field table.
-fn script_override(name: &str, fields: toml::Table) -> toml::Table {
-    override_delta_v1(toml::Table::from_iter([(
+fn script_override(name: &str, fields: acacia_binary::Table) -> acacia_binary::Table {
+    override_delta(acacia_binary::Table::from_iter([(
         "scripts".into(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             name.into(),
-            toml::Value::Table(fields),
+            acacia_binary::Value::Table(fields),
         )])),
     )]))
 }
@@ -156,12 +168,12 @@ fn native_script_override_replaces_top_level_keys_shallowly() {
     let mut source_root = node(0x10, "Root", None);
     source_root.scripts.insert(
         "game::Enemy".into(),
-        toml::Value::Table(table(&[
+        acacia_binary::Value::Table(table(&[
             ("speed", 5.into()),
             ("health", 100.into()),
             (
                 "config",
-                toml::Value::Table(table(&[("x", 0.into()), ("y", 0.into())])),
+                acacia_binary::Value::Table(table(&[("x", 0.into()), ("y", 0.into())])),
             ),
         ])),
     );
@@ -176,7 +188,10 @@ fn native_script_override_replaces_top_level_keys_shallowly() {
         "game::Enemy",
         table(&[
             ("speed", 9.into()),
-            ("config", toml::Value::Table(table(&[("x", 1.into())]))),
+            (
+                "config",
+                acacia_binary::Value::Table(table(&[("x", 1.into())])),
+            ),
         ]),
     ));
 
@@ -200,7 +215,7 @@ fn native_script_instance_without_override_preserves_prototype() {
     let mut source_root = node(0x10, "Root", None);
     source_root.scripts.insert(
         "game::Enemy".into(),
-        toml::Value::Table(table(&[("speed", 5.into())])),
+        acacia_binary::Value::Table(table(&[("speed", 5.into())])),
     );
     let source = NodeFile {
         header: header(),
@@ -220,16 +235,16 @@ fn mixed_language_node_routes_each_entry_by_language() {
     let mut source_root = node(0x10, "Root", None);
     source_root.scripts.insert(
         "Game.Managed".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "cfg",
-            toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+            acacia_binary::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
         )])),
     );
     source_root.scripts.insert(
         "game::Native".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "cfg",
-            toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+            acacia_binary::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
         )])),
     );
     let source = NodeFile {
@@ -238,25 +253,25 @@ fn mixed_language_node_routes_each_entry_by_language() {
     };
 
     // Override the nested `cfg.a` on both, via the raw (no-field-map) path.
-    let mut scripts = toml::Table::new();
+    let mut scripts = acacia_binary::Table::new();
     scripts.insert(
         "Game.Managed".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "cfg",
-            toml::Value::Table(table(&[("a", 9.into())])),
+            acacia_binary::Value::Table(table(&[("a", 9.into())])),
         )])),
     );
     scripts.insert(
         "game::Native".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "cfg",
-            toml::Value::Table(table(&[("a", 9.into())])),
+            acacia_binary::Value::Table(table(&[("a", 9.into())])),
         )])),
     );
     let mut inst = instance_of("p", 0xF0);
-    inst.overrides = Some(override_delta_v1(toml::Table::from_iter([(
+    inst.overrides = Some(override_delta(acacia_binary::Table::from_iter([(
         "scripts".into(),
-        toml::Value::Table(scripts),
+        acacia_binary::Value::Table(scripts),
     )])));
 
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
@@ -276,7 +291,7 @@ fn expand_all_instances_merges_native_scripts_without_field_map() {
     let mut source_root = node(0x10, "Root", None);
     source_root.scripts.insert(
         "game::Enemy".into(),
-        toml::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
+        acacia_binary::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
     );
     let source = NodeFile {
         header: header(),
@@ -312,11 +327,11 @@ fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
         .insert("Game.Script".into(), nested_script(1));
     source_root.scripts.insert(
         "game::Native".into(),
-        toml::Value::Table(table(&[
+        acacia_binary::Value::Table(table(&[
             ("speed", 5.into()),
             (
                 "cfg",
-                toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+                acacia_binary::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
             ),
         ])),
     );
@@ -326,22 +341,22 @@ fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
     };
 
     let mut instance = instance_of("source.acacia", 0xF0);
-    let mut scripts = toml::Table::new();
+    let mut scripts = acacia_binary::Table::new();
     scripts.insert(
         "Game.Script".into(),
-        toml::Value::Table(table(&[("Settings.Value", 9.into())])),
+        acacia_binary::Value::Table(table(&[("Settings.Value", 9.into())])),
     );
     // Native override touches only `cfg.a`.
     scripts.insert(
         "game::Native".into(),
-        toml::Value::Table(table(&[(
+        acacia_binary::Value::Table(table(&[(
             "cfg",
-            toml::Value::Table(table(&[("a", 9.into())])),
+            acacia_binary::Value::Table(table(&[("a", 9.into())])),
         )])),
     );
-    instance.overrides = Some(override_delta_v1(toml::Table::from_iter([(
+    instance.overrides = Some(override_delta(acacia_binary::Table::from_iter([(
         "scripts".into(),
-        toml::Value::Table(scripts),
+        acacia_binary::Value::Table(scripts),
     )])));
     let world = NodeFile {
         header: header(),
@@ -369,7 +384,7 @@ fn merged_native_script_round_trips_through_binary() {
     let mut source_root = node(0x10, "Root", None);
     source_root.scripts.insert(
         "game::Enemy".into(),
-        toml::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
+        acacia_binary::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
     );
     let source = NodeFile {
         header: header(),

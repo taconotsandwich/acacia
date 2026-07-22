@@ -5,19 +5,18 @@ fn pending_script_blob_matches_full_or_simple_type_name() {
     let mut world = setup_world();
     let entity = world.spawn();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"speed = 3.5\n".to_vec());
+    let payload = authored_fields("speed = 3.5\n");
+    pending.insert_authored_fields("TestScript".to_string(), payload.clone());
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(entity, pending);
 
     assert_eq!(
         pending_script_blob(&world, entity, "Game.Scripts.TestScript"),
-        Some(b"speed = 3.5\n".to_vec())
+        Some(payload.clone())
     );
     assert_eq!(
         pending_script_blob(&world, entity, "TestScript"),
-        Some(b"speed = 3.5\n".to_vec())
+        Some(payload)
     );
 }
 

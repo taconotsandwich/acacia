@@ -11,16 +11,16 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
     };
-    let rows = toml::Value::Array(vec![dictionary_row(
-        toml::Value::String("one".to_owned()),
-        toml::Value::Integer(10),
+    let rows = acacia_binary::Value::Array(vec![dictionary_row(
+        acacia_binary::Value::String("one".to_owned()),
+        acacia_binary::Value::Integer(10),
     )]);
-    let bytes = dynamic_toml_to_binary(&rows, &string_field).unwrap();
+    let bytes = dynamic_value_to_binary(&rows, &string_field).unwrap();
     assert_eq!(
         bytes,
         vec![1, 0, 0, 0, 3, 0, 0, 0, b'o', b'n', b'e', 10, 0, 0, 0]
     );
-    assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(rows));
+    assert_eq!(dynamic_binary_to_value(&bytes, &string_field), Some(rows));
 
     let integer_field = DynamicFieldEntry {
         replication: Default::default(),
@@ -33,27 +33,27 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
     };
-    let rows = toml::Value::Array(vec![
-        dictionary_row(toml::Value::Integer(1), toml::Value::Integer(10)),
-        dictionary_row(toml::Value::Integer(2), toml::Value::Integer(20)),
+    let rows = acacia_binary::Value::Array(vec![
+        dictionary_row(acacia_binary::Value::Integer(1), acacia_binary::Value::Integer(10)),
+        dictionary_row(acacia_binary::Value::Integer(2), acacia_binary::Value::Integer(20)),
     ]);
-    let bytes = dynamic_toml_to_binary(&rows, &integer_field).unwrap();
+    let bytes = dynamic_value_to_binary(&rows, &integer_field).unwrap();
     assert_eq!(
         bytes,
         vec![2, 0, 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, 0, 20, 0, 0, 0,]
     );
-    assert_eq!(dynamic_binary_to_toml(&bytes, &integer_field), Some(rows));
+    assert_eq!(dynamic_binary_to_value(&bytes, &integer_field), Some(rows));
 
-    let legacy_table = toml::Value::Table(toml::Table::from_iter([(
+    let legacy_table = acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         "one".to_owned(),
-        toml::Value::Integer(10),
+        acacia_binary::Value::Integer(10),
     )]));
-    assert_eq!(dynamic_toml_to_binary(&legacy_table, &string_field), None);
-    let legacy_pairs = toml::Value::Array(vec![toml::Value::Array(vec![
-        toml::Value::Integer(1),
-        toml::Value::Integer(10),
+    assert_eq!(dynamic_value_to_binary(&legacy_table, &string_field), None);
+    let legacy_pairs = acacia_binary::Value::Array(vec![acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Integer(1),
+        acacia_binary::Value::Integer(10),
     ])]);
-    assert_eq!(dynamic_toml_to_binary(&legacy_pairs, &integer_field), None);
+    assert_eq!(dynamic_value_to_binary(&legacy_pairs, &integer_field), None);
 }
 
 #[test]
@@ -69,26 +69,26 @@ fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
         value_tag: DYNAMIC_TAG_BOOL,
         name: "Lookup".to_owned(),
     };
-    let marker_entry = toml::Value::Array(vec![dictionary_row(
-        toml::Value::String("__acacia_null".to_owned()),
-        toml::Value::Boolean(true),
+    let marker_entry = acacia_binary::Value::Array(vec![dictionary_row(
+        acacia_binary::Value::String("__acacia_null".to_owned()),
+        acacia_binary::Value::Boolean(true),
     )]);
 
-    let bytes = dynamic_toml_to_binary(&marker_entry, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&marker_entry, &field).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 1);
-    assert_eq!(dynamic_binary_to_toml(&bytes, &field), Some(marker_entry));
+    assert_eq!(dynamic_binary_to_value(&bytes, &field), Some(marker_entry));
 
-    let rows = toml::Value::Array(vec![
+    let rows = acacia_binary::Value::Array(vec![
         dictionary_row(
-            toml::Value::String("__acacia_null".to_owned()),
-            toml::Value::Boolean(true),
+            acacia_binary::Value::String("__acacia_null".to_owned()),
+            acacia_binary::Value::Boolean(true),
         ),
         dictionary_row(
-            toml::Value::String("other".to_owned()),
-            toml::Value::Boolean(false),
+            acacia_binary::Value::String("other".to_owned()),
+            acacia_binary::Value::Boolean(false),
         ),
     ]);
-    let bytes = dynamic_toml_to_binary(&rows, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&rows, &field).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
 }
 
@@ -105,24 +105,24 @@ fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
     };
-    let rows = toml::Value::Array(vec![
-        dictionary_row(toml::Value::Float(0.0), toml::Value::Integer(10)),
-        dictionary_row(toml::Value::Float(-0.0), toml::Value::Integer(20)),
-        dictionary_row(toml::Value::Float(1.0), toml::Value::Integer(30)),
+    let rows = acacia_binary::Value::Array(vec![
+        dictionary_row(acacia_binary::Value::Float(0.0), acacia_binary::Value::Integer(10)),
+        dictionary_row(acacia_binary::Value::Float(-0.0), acacia_binary::Value::Integer(20)),
+        dictionary_row(acacia_binary::Value::Float(1.0), acacia_binary::Value::Integer(30)),
     ]);
-    let bytes = dynamic_toml_to_binary(&rows, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&rows, &field).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
     assert_eq!(f32::from_le_bytes(bytes[4..8].try_into().unwrap()), 0.0);
     assert_eq!(i32::from_le_bytes(bytes[8..12].try_into().unwrap()), 20);
 
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
     let restored = restored.as_array().unwrap();
     assert_eq!(restored.len(), 2);
     assert_eq!(
         restored[0]
             .as_table()
             .and_then(|row| row.get("Value"))
-            .and_then(toml::Value::as_integer),
+            .and_then(acacia_binary::Value::as_integer),
         Some(20)
     );
 }
@@ -140,15 +140,15 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         value_tag: 0,
         name: "Values".to_owned(),
     };
-    let empty = toml::Value::Array(Vec::new());
+    let empty = acacia_binary::Value::Array(Vec::new());
     assert_eq!(
-        dynamic_toml_to_binary(&empty, &integer_field),
+        dynamic_value_to_binary(&empty, &integer_field),
         Some(0i32.to_le_bytes().to_vec())
     );
-    let null = dynamic_toml_to_binary(&null_toml_value(), &integer_field).unwrap();
+    let null = dynamic_value_to_binary(&null_value(), &integer_field).unwrap();
     assert_eq!(null, (-1i32).to_le_bytes());
-    assert!(is_null_toml_value(
-        &dynamic_binary_to_toml(&null, &integer_field).unwrap()
+    assert!(is_null_value(
+        &dynamic_binary_to_value(&null, &integer_field).unwrap()
     ));
 
     let string_field = DynamicFieldEntry {
@@ -162,13 +162,13 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         value_tag: 0,
         name: "Tags".to_owned(),
     };
-    let strings = toml::Value::Array(vec![
-        null_toml_value(),
-        toml::Value::String(String::new()),
-        toml::Value::String("alpha".to_owned()),
+    let strings = acacia_binary::Value::Array(vec![
+        null_value(),
+        acacia_binary::Value::String(String::new()),
+        acacia_binary::Value::String("alpha".to_owned()),
     ]);
-    let bytes = dynamic_toml_to_binary(&strings, &string_field).unwrap();
-    assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(strings));
+    let bytes = dynamic_value_to_binary(&strings, &string_field).unwrap();
+    assert_eq!(dynamic_binary_to_value(&bytes, &string_field), Some(strings));
 
     let reference_field = DynamicFieldEntry {
         replication: Default::default(),
@@ -182,19 +182,19 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         name: "Nodes".to_owned(),
     };
     let id = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
-    let references = toml::Value::Array(vec![
-        toml::Value::String(id.to_string()),
-        toml::Value::String(String::new()),
+    let references = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::String(id.to_string()),
+        acacia_binary::Value::String(String::new()),
     ]);
-    let bytes = dynamic_toml_to_binary(&references, &reference_field).unwrap();
+    let bytes = dynamic_value_to_binary(&references, &reference_field).unwrap();
     assert_eq!(bytes.len(), 4 + 2 * 16);
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &reference_field),
+        dynamic_binary_to_value(&bytes, &reference_field),
         Some(references)
     );
 
-    let null_reference = toml::Value::Array(vec![null_toml_value()]);
-    let bytes = dynamic_toml_to_binary(&null_reference, &reference_field).unwrap();
+    let null_reference = acacia_binary::Value::Array(vec![null_value()]);
+    let bytes = dynamic_value_to_binary(&null_reference, &reference_field).unwrap();
     assert_eq!(bytes, [1i32.to_le_bytes().as_slice(), &[0; 16]].concat());
 }
 
@@ -212,8 +212,8 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         name: "Nodes".to_owned(),
     };
     assert_eq!(
-        dynamic_toml_to_binary(
-            &toml::Value::Array(vec![toml::Value::String("not-a-uuid".to_owned())]),
+        dynamic_value_to_binary(
+            &acacia_binary::Value::Array(vec![acacia_binary::Value::String("not-a-uuid".to_owned())]),
             &reference_set,
         ),
         None
@@ -230,12 +230,12 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         value_tag: FIELD_TAG_NODE_REF,
         name: "NodesByName".to_owned(),
     };
-    let invalid_dictionary = toml::Value::Array(vec![dictionary_row(
-        toml::Value::String("target".to_owned()),
-        toml::Value::String("not-a-uuid".to_owned()),
+    let invalid_dictionary = acacia_binary::Value::Array(vec![dictionary_row(
+        acacia_binary::Value::String("target".to_owned()),
+        acacia_binary::Value::String("not-a-uuid".to_owned()),
     )]);
     assert_eq!(
-        dynamic_toml_to_binary(&invalid_dictionary, &reference_dictionary),
+        dynamic_value_to_binary(&invalid_dictionary, &reference_dictionary),
         None
     );
 
@@ -251,8 +251,8 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         name: "Letters".to_owned(),
     };
     assert_eq!(
-        dynamic_toml_to_binary(
-            &toml::Value::Array(vec![toml::Value::String("ab".to_owned())]),
+        dynamic_value_to_binary(
+            &acacia_binary::Value::Array(vec![acacia_binary::Value::String("ab".to_owned())]),
             &char_set,
         ),
         None
@@ -272,16 +272,16 @@ fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
         value_tag: 0,
         name: "Values".to_owned(),
     };
-    let values = toml::Value::Array(vec![
-        toml::Value::Float(0.0),
-        toml::Value::Float(-0.0),
-        toml::Value::Float(f64::NAN),
-        toml::Value::Float(-f64::NAN),
+    let values = acacia_binary::Value::Array(vec![
+        acacia_binary::Value::Float(0.0),
+        acacia_binary::Value::Float(-0.0),
+        acacia_binary::Value::Float(f64::NAN),
+        acacia_binary::Value::Float(-f64::NAN),
     ]);
-    let bytes = dynamic_toml_to_binary(&values, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&values, &field).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &field)
+        dynamic_binary_to_value(&bytes, &field)
             .unwrap()
             .as_array()
             .unwrap()
@@ -315,19 +315,19 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         name: "Tags".to_owned(),
     };
     assert_eq!(
-        dynamic_binary_to_toml(&(-2i32).to_le_bytes(), &dictionary),
+        dynamic_binary_to_value(&(-2i32).to_le_bytes(), &dictionary),
         None
     );
-    assert_eq!(dynamic_binary_to_toml(&[0, 0, 0, 0, 1], &dictionary), None);
+    assert_eq!(dynamic_binary_to_value(&[0, 0, 0, 0, 1], &dictionary), None);
     assert_eq!(
-        dynamic_binary_to_toml(&[1, 0, 0, 0, 1, 0, 0], &dictionary),
+        dynamic_binary_to_value(&[1, 0, 0, 0, 1, 0, 0], &dictionary),
         None
     );
     let mut null_with_trailing = (-1i32).to_le_bytes().to_vec();
     null_with_trailing.push(0);
-    assert_eq!(dynamic_binary_to_toml(&null_with_trailing, &set), None);
+    assert_eq!(dynamic_binary_to_value(&null_with_trailing, &set), None);
     assert_eq!(
-        dynamic_binary_to_toml(&[1, 0, 0, 0, 2, 0, 0, 0, b'a'], &set),
+        dynamic_binary_to_value(&[1, 0, 0, 0, 2, 0, 0, 0, b'a'], &set),
         None
     );
 }
@@ -345,12 +345,12 @@ fn dynamic_null_round_trip_uses_explicit_marker() {
         value_tag: 0,
         name: "Tags".to_owned(),
     };
-    let value = null_toml_value();
+    let value = null_value();
 
-    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
 
-    assert!(is_null_toml_value(&restored));
+    assert!(is_null_value(&restored));
 }
 
 #[test]
@@ -374,30 +374,30 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
         name: "Label".to_owned(),
     };
 
-    let value = toml::Value::String("hello".to_owned());
-    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let value = acacia_binary::Value::String("hello".to_owned());
+    let bytes = dynamic_value_to_binary(&value, &field).unwrap();
     assert_eq!(
         bytes,
         vec![5, 0, 0, 0, b'h', b'e', b'l', b'l', b'o'],
         "scalar string is a LE i32 length prefix followed by UTF-8 bytes"
     );
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
     assert_eq!(restored.as_str(), Some("hello"));
 
     // An authored empty string stays a present, zero-length value (prefix 0),
     // distinct from the null marker below.
-    let empty = dynamic_toml_to_binary(&toml::Value::String(String::new()), &field).unwrap();
+    let empty = dynamic_value_to_binary(&acacia_binary::Value::String(String::new()), &field).unwrap();
     assert_eq!(empty, vec![0, 0, 0, 0]);
     assert_eq!(
-        dynamic_binary_to_toml(&empty, &field).unwrap().as_str(),
+        dynamic_binary_to_value(&empty, &field).unwrap().as_str(),
         Some("")
     );
 
     // Null is the -1 (0xFFFFFFFF LE) prefix, matching the managed encoder.
-    let null_bytes = dynamic_toml_to_binary(&null_toml_value(), &field).unwrap();
+    let null_bytes = dynamic_value_to_binary(&null_value(), &field).unwrap();
     assert_eq!(null_bytes, vec![0xFF, 0xFF, 0xFF, 0xFF]);
-    assert!(is_null_toml_value(
-        &dynamic_binary_to_toml(&null_bytes, &field).unwrap()
+    assert!(is_null_value(
+        &dynamic_binary_to_value(&null_bytes, &field).unwrap()
     ));
 }
 
@@ -418,15 +418,15 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
         value_tag: 0,
         name: "Scores".to_owned(),
     };
-    let value = toml::Value::Array(vec![toml::Value::Integer(7), toml::Value::Integer(8)]);
+    let value = acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(7), acacia_binary::Value::Integer(8)]);
 
-    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&value, &field).unwrap();
     assert_eq!(
         bytes,
         vec![2, 0, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0],
         "int[] is a LE i32 count followed by LE i32 elements, unchanged by the ref-tag addition"
     );
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
     assert_eq!(restored, value);
 }
 
@@ -450,21 +450,21 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
         };
         let a = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
         let b = uuid::Uuid::from_u128(0xfeed_face_dead_beef_0000_1111_2222_3333);
-        let value = toml::Value::Array(vec![
-            toml::Value::String(a.to_string()),
+        let value = acacia_binary::Value::Array(vec![
+            acacia_binary::Value::String(a.to_string()),
             // An empty string is the null reference; it round-trips as all-zero.
-            toml::Value::String(String::new()),
-            toml::Value::String(b.to_string()),
+            acacia_binary::Value::String(String::new()),
+            acacia_binary::Value::String(b.to_string()),
         ]);
 
-        let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+        let bytes = dynamic_value_to_binary(&value, &field).unwrap();
         // Leading count then three fixed 16-byte slots.
         assert_eq!(bytes.len(), 4 + 3 * 16);
         assert_eq!(bytes[4..20], *a.as_bytes());
         assert_eq!(bytes[20..36], [0u8; 16]);
         assert_eq!(bytes[36..52], *b.as_bytes());
 
-        let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+        let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
         assert_eq!(restored, value);
     }
 }
@@ -483,10 +483,10 @@ fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
         name: "Mask".to_owned(),
     };
     let original_value = i64::MAX as u64 + 42;
-    let value = toml::Value::String(original_value.to_string());
+    let value = acacia_binary::Value::String(original_value.to_string());
 
-    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
-    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_value(&bytes, &field).unwrap();
     let expected = original_value.to_string();
 
     assert_eq!(restored.as_str(), Some(expected.as_str()));

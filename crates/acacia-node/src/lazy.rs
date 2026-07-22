@@ -116,19 +116,17 @@ impl LazyNodeFile {
 
     fn open_inner(source: String, path: Option<PathBuf>) -> Result<Self, NodeError> {
         // Parse the header by extracting just the [node_file] section.
-        // We parse the full document as a toml::Value to get the header,
+        // We parse the full document as a acacia_binary::Value to get the header,
         // then scan for [[node]] entries by byte offset.
-        let doc: toml::Value = toml::from_str(&source)?;
+        let doc: acacia_binary::Value = toml::from_str(&source)?;
 
         let node_file_table = doc
             .get("node_file")
             .ok_or_else(|| NodeError::TomlParse(toml::from_str::<NodeHeader>("").unwrap_err()))?;
 
-        let header: NodeHeader = node_file_table
-            .clone()
-            .try_into()
-            .map_err(|e: toml::de::Error| NodeError::TomlParse(e))?;
-        crate::load::require_node_format_v1(header.format_version)?;
+        let header: NodeHeader = acacia_binary::from_value(node_file_table.clone())
+            .map_err(|error| NodeError::ValueDeserialize(error.to_string()))?;
+        crate::load::require_node_format(header.format_version)?;
 
         // Build byte-offset index and skeleton data by scanning for [[node]] markers.
         let (skeletons, byte_index) = build_skeleton_index(&source)?;
@@ -249,22 +247,22 @@ fn parse_skeleton(block: &str) -> Result<NodeSkeleton, NodeError> {
     // We wrap the block in a table so TOML can parse it.
     // The block starts with [[node]], which TOML interprets as an array of tables.
     // We parse the block as a document with a single [[node]] entry.
-    let doc: toml::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
+    let doc: acacia_binary::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
 
     let nodes = doc.get("node").and_then(|v| v.as_array()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     let node = nodes.first().ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     let id_str = node.get("id").and_then(|v| v.as_str()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     let id: Uuid = id_str.parse().map_err(|_| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     let name = node
@@ -291,21 +289,19 @@ fn parse_skeleton(block: &str) -> Result<NodeSkeleton, NodeError> {
 /// Parse a full NodeData from a single [[node]] block string.
 fn parse_single_node(block: &str) -> Result<NodeData, NodeError> {
     // Parse the block as a document containing a single [[node]] array entry.
-    let doc: toml::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
+    let doc: acacia_binary::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
 
     let nodes = doc.get("node").and_then(|v| v.as_array()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     let node_value = nodes.first().ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<toml::Value>("[[missing]]").unwrap_err())
+        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
     })?;
 
     // Deserialize the node table into NodeData.
-    let node: NodeData = node_value
-        .clone()
-        .try_into()
-        .map_err(|e: toml::de::Error| NodeError::TomlParse(e))?;
+    let node: NodeData = acacia_binary::from_value(node_value.clone())
+        .map_err(|error| NodeError::ValueDeserialize(error.to_string()))?;
 
     Ok(node)
 }

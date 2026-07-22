@@ -25,13 +25,13 @@ fn instance_reference_revert_keeps_an_added_entry_still_reachable_from_another_r
     let overrides = authored.overrides.as_mut().unwrap();
     let components = overrides
         .get_mut("components")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .unwrap();
     let owner = components
         .get_mut("Owner")
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .unwrap();
-    owner.insert("target".to_string(), toml::Value::Integer(2));
+    owner.insert("target".to_string(), acacia_binary::Value::Integer(2));
     state.rebuild_expanded();
 
     state
@@ -396,9 +396,9 @@ fn direct_reference_script_picker_writes_the_script_table_and_rejects_non_role_p
     let mut node = Node::new(&node_id, "Script Owner");
     node.scripts.insert(
         "Game.OwnerScript".to_string(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "target".to_string(),
-            toml::Value::Integer(0),
+            acacia_binary::Value::Integer(0),
         )])),
     );
     let mut state = EditorState::default();

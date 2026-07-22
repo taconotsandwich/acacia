@@ -11,7 +11,7 @@ fn field_map_module_is_split() {
     assert!(parent.contains("mod cursor;"));
     assert!(parent.contains("mod resource;"));
     assert!(!parent.contains("pub fn parse_field_map"));
-    assert!(!parent.contains("pub fn blob_to_toml"));
+    assert!(!parent.contains("pub fn blob_to_value_table"));
     assert!(!parent.contains("struct FieldMapResource"));
 }
 
@@ -36,15 +36,15 @@ fn aggregate_layout() -> Vec<AggregateLeaf> {
     ]
 }
 
-fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> toml::Value {
-    toml::Value::Table(toml::Table::from_iter([
-        ("Number".to_owned(), toml::Value::Integer(number)),
-        ("Nested.Weight".to_owned(), toml::Value::Float(weight)),
+fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> acacia_binary::Value {
+    acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+        ("Number".to_owned(), acacia_binary::Value::Integer(number)),
+        ("Nested.Weight".to_owned(), acacia_binary::Value::Float(weight)),
         (
             "Nested.Target".to_owned(),
-            toml::Value::String(target.to_owned()),
+            acacia_binary::Value::String(target.to_owned()),
         ),
-        ("Label".to_owned(), toml::Value::String(label.to_owned())),
+        ("Label".to_owned(), acacia_binary::Value::String(label.to_owned())),
     ]))
 }
 
@@ -78,7 +78,7 @@ fn field_map_v1_round_trips_aggregate_role_layouts_and_defaults() {
     let parsed = parse_field_map(&build_single_dynamic_field_map(&field, defaults)).unwrap();
     assert_eq!(parsed.script_types[0].dynamic_fields, vec![field.clone()]);
     let encoded = &parsed.script_types[0].dynamic_defaults[0].bytes;
-    let restored = dynamic_binary_to_toml(encoded, &field).unwrap();
+    let restored = dynamic_binary_to_value(encoded, &field).unwrap();
     let value = restored.as_array().unwrap()[0]
         .as_table()
         .unwrap()
@@ -87,11 +87,11 @@ fn field_map_v1_round_trips_aggregate_role_layouts_and_defaults() {
         .as_table()
         .unwrap();
     assert_eq!(
-        value.get("Number").and_then(toml::Value::as_integer),
+        value.get("Number").and_then(acacia_binary::Value::as_integer),
         Some(9)
     );
     assert_eq!(
-        value.get("Nested.Target").and_then(toml::Value::as_str),
+        value.get("Nested.Target").and_then(acacia_binary::Value::as_str),
         Some(target)
     );
 
@@ -199,34 +199,34 @@ fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
         name: "Values".to_owned(),
     };
     let target = "12345678-1234-5678-9abc-def012345678";
-    let nested = toml::Value::Table(toml::Table::from_iter([
-        ("Number".to_owned(), toml::Value::Integer(5)),
+    let nested = acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+        ("Number".to_owned(), acacia_binary::Value::Integer(5)),
         (
             "Nested".to_owned(),
-            toml::Value::Table(toml::Table::from_iter([
-                ("Weight".to_owned(), toml::Value::Float(2.5)),
-                ("Target".to_owned(), toml::Value::String(target.to_owned())),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+                ("Weight".to_owned(), acacia_binary::Value::Float(2.5)),
+                ("Target".to_owned(), acacia_binary::Value::String(target.to_owned())),
             ])),
         ),
-        ("Label".to_owned(), toml::Value::String("ok".to_owned())),
+        ("Label".to_owned(), acacia_binary::Value::String("ok".to_owned())),
     ]));
-    let authored = toml::Value::Array(vec![nested]);
-    let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
+    let authored = acacia_binary::Value::Array(vec![nested]);
+    let bytes = dynamic_value_to_binary(&authored, &field).unwrap();
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &field),
-        Some(toml::Value::Array(vec![aggregate_value(
+        dynamic_binary_to_value(&bytes, &field),
+        Some(acacia_binary::Value::Array(vec![aggregate_value(
             5, 2.5, target, "ok"
         )]))
     );
 
-    let missing = toml::Value::Array(vec![toml::Value::Table(toml::Table::new())]);
-    assert_eq!(dynamic_toml_to_binary(&missing, &field), None);
+    let missing = acacia_binary::Value::Array(vec![acacia_binary::Value::Table(acacia_binary::Table::new())]);
+    assert_eq!(dynamic_value_to_binary(&missing, &field), None);
     let mut trailing = bytes.clone();
     trailing.push(0);
-    assert_eq!(dynamic_binary_to_toml(&trailing, &field), None);
+    assert_eq!(dynamic_binary_to_value(&trailing, &field), None);
     let mut wrong_body_len = bytes;
     wrong_body_len[4..8].copy_from_slice(&1i32.to_le_bytes());
-    assert_eq!(dynamic_binary_to_toml(&wrong_body_len, &field), None);
+    assert_eq!(dynamic_binary_to_value(&wrong_body_len, &field), None);
 }
 
 #[test]
@@ -246,21 +246,21 @@ fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
         name: "Values".to_owned(),
     };
     let aggregate = |value| {
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "Value".to_owned(),
-            toml::Value::Float(value),
+            acacia_binary::Value::Float(value),
         )]))
     };
-    let values = toml::Value::Array(vec![
+    let values = acacia_binary::Value::Array(vec![
         aggregate(0.0),
         aggregate(-0.0),
         aggregate(f64::from(f32::from_bits(0x7fc0_0001))),
         aggregate(f64::from(f32::from_bits(0x7fc0_1234))),
     ]);
-    let bytes = dynamic_toml_to_binary(&values, &field).unwrap();
+    let bytes = dynamic_value_to_binary(&values, &field).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
     assert_eq!(
-        dynamic_binary_to_toml(&bytes, &field)
+        dynamic_binary_to_value(&bytes, &field)
             .unwrap()
             .as_array()
             .unwrap()
@@ -347,7 +347,7 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
     array.extend_from_slice(&canonical);
     assert!(validate_dynamic_field_payload(&array, &field));
     assert_eq!(
-        dynamic_binary_to_toml(&array, &field)
+        dynamic_binary_to_value(&array, &field)
             .unwrap()
             .as_array()
             .unwrap()[0]
@@ -371,18 +371,18 @@ fn fixed_aggregate_leaves_accept_authored_nested_tables() {
         ecs_offset: 0,
         name: "Stats.Nested.Count".to_owned(),
     }];
-    let authored: toml::Table = toml::from_str(
+    let authored: acacia_binary::Table = toml::from_str(
         r#"
 [Stats.Nested]
 Count = 42
 "#,
     )
     .unwrap();
-    let blob = toml_to_blob(&authored, &fields, 4);
+    let blob = value_table_to_blob(&authored, &fields, 4);
     assert_eq!(i32::from_le_bytes(blob.try_into().unwrap()), 42);
 
     let mut strict_blob = vec![0; 4];
-    try_apply_toml_to_blob(&authored, &fields, &mut strict_blob).unwrap();
+    try_apply_value_table_to_blob(&authored, &fields, &mut strict_blob).unwrap();
     assert_eq!(i32::from_le_bytes(strict_blob.try_into().unwrap()), 42);
 }
 
@@ -406,12 +406,12 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         name: "Lookup".to_owned(),
     };
     let role = || {
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "Nested.Target".to_owned(),
-            toml::Value::String(old.to_owned()),
+            acacia_binary::Value::String(old.to_owned()),
         )]))
     };
-    let mut value = toml::Value::Array(vec![dictionary_row(role(), role())]);
+    let mut value = acacia_binary::Value::Array(vec![dictionary_row(role(), role())]);
     remap_dynamic_node_refs(&mut value, &field, |stored| {
         (stored == old).then(|| new.to_owned())
     });
@@ -423,12 +423,12 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
                 .as_table()
                 .unwrap()
                 .get("Nested.Target")
-                .and_then(toml::Value::as_str),
+                .and_then(acacia_binary::Value::as_str),
             Some(new)
         );
     }
 
-    let mut positional = toml::Value::Array(vec![toml::Value::Array(vec![role(), role()])]);
+    let mut positional = acacia_binary::Value::Array(vec![acacia_binary::Value::Array(vec![role(), role()])]);
     remap_dynamic_node_refs(&mut positional, &field, |stored| {
         (stored == old).then(|| new.to_owned())
     });
@@ -437,7 +437,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
             role.as_table()
                 .unwrap()
                 .get("Nested.Target")
-                .and_then(toml::Value::as_str),
+                .and_then(acacia_binary::Value::as_str),
             Some(new)
         );
     }
@@ -453,9 +453,9 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         value_tag: FIELD_TAG_NODE_REF,
         name: "Direct".to_owned(),
     };
-    let mut string_keyed = toml::Value::Table(toml::Table::from_iter([(
+    let mut string_keyed = acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
         "target".to_owned(),
-        toml::Value::String(old.to_owned()),
+        acacia_binary::Value::String(old.to_owned()),
     )]));
     remap_dynamic_node_refs(&mut string_keyed, &direct_field, |stored| {
         (stored == old).then(|| new.to_owned())
@@ -465,7 +465,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
             .as_table()
             .unwrap()
             .get("target")
-            .and_then(toml::Value::as_str),
+            .and_then(acacia_binary::Value::as_str),
         Some(new)
     );
 }

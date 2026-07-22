@@ -14,7 +14,7 @@ pub mod readback;
 pub mod render_texture;
 pub mod runtime_texture;
 pub mod sampler_cache;
-pub mod selection;
+mod selection;
 pub mod shader_module_store;
 pub(crate) mod slot_map;
 pub mod surface;
@@ -76,9 +76,8 @@ pub use runtime_texture::{
 };
 pub use sampler_cache::SamplerCache;
 pub use selection::{
-    BackendRegistration, BackendRegistry, BackendRequirements, GraphicsConfig, GraphicsSelection,
-    LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome,
-    StartupBackend,
+    linked_backend, BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt,
+    SelectionDiagnostics, SelectionFailure, SelectionOutcome,
 };
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceFrame};

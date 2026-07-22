@@ -46,7 +46,7 @@ use crate::sprite_emit::{
 use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
 use crate::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_V1: &str = "v1";
+pub const SPRITE_SHEET_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
@@ -81,7 +81,7 @@ impl Importer for SpriteSheetImporter {
     }
 
     fn version(&self) -> &'static str {
-        SPRITE_SHEET_IMPORTER_V1
+        SPRITE_SHEET_IMPORTER_FINGERPRINT
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {

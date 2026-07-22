@@ -1,7 +1,7 @@
 fn encode_component_fields(
     descriptor: &ComponentDescriptor,
-    fields: &toml::Value,
-) -> Result<toml::Table, String> {
+    fields: &acacia_binary::Value,
+) -> Result<acacia_binary::Table, String> {
     let Some(table) = fields.as_table() else {
         return Err(format!(
             "component '{}' serialized value must be a table",
@@ -9,7 +9,7 @@ fn encode_component_fields(
         ));
     };
 
-    let mut encoded = toml::Table::new();
+    let mut encoded = acacia_binary::Table::new();
     encode_field_table(
         descriptor,
         &descriptor.fields,
@@ -24,8 +24,8 @@ fn encode_field_table(
     descriptor: &ComponentDescriptor,
     field_descriptors: &[FieldDescriptor],
     prefix: Vec<String>,
-    table: &toml::Table,
-    encoded: &mut toml::Table,
+    table: &acacia_binary::Table,
+    encoded: &mut acacia_binary::Table,
 ) -> Result<(), String> {
     let mut declared = HashSet::new();
     for field in field_descriptors {
@@ -105,9 +105,9 @@ fn field_path_by_id_inner(
 }
 
 fn set_nested_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     path: &[String],
-    value: toml::Value,
+    value: acacia_binary::Value,
 ) -> Result<(), String> {
     let (last, parents) = path
         .split_last()
@@ -116,7 +116,7 @@ fn set_nested_value(
     for segment in parents {
         let entry = current
             .entry(segment.clone())
-            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+            .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
         current = entry
             .as_table_mut()
             .ok_or_else(|| format!("field path segment '{}' is not a table", segment))?;

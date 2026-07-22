@@ -121,7 +121,7 @@ public partial class ProjectSettingsTests
     public void TomlReader_ToLongArray()
     {
         var list = new System.Collections.Generic.List<object> { 1L, 2L, 3L };
-        var result = TomlReader.ToLongArray(list);
+        var result = DataValueReader.ToLongArray(list);
         Assert.Equal(new long[] { 1, 2, 3 }, result);
     }
 
@@ -129,7 +129,7 @@ public partial class ProjectSettingsTests
     public void TomlReader_ToIntArray()
     {
         var list = new System.Collections.Generic.List<object> { 10L, 20L, 30L };
-        var result = TomlReader.ToIntArray(list);
+        var result = DataValueReader.ToIntArray(list);
         Assert.Equal(new int[] { 10, 20, 30 }, result);
     }
 
@@ -137,7 +137,7 @@ public partial class ProjectSettingsTests
     public void TomlReader_ToFloatArray()
     {
         var list = new System.Collections.Generic.List<object> { 1.5, 2.5, 3.5 };
-        var result = TomlReader.ToFloatArray(list);
+        var result = DataValueReader.ToFloatArray(list);
         Assert.Equal(3, result.Length);
         Assert.Equal(1.5f, result[0], 5);
         Assert.Equal(2.5f, result[1], 5);
@@ -235,7 +235,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesRenderTargetSettings()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesRenderTargetSettings()
     {
         var s = new AcaciaRenderer3DAsset
         {
@@ -245,27 +245,32 @@ public partial class ProjectSettingsTests
             depth_format = AcaciaDepthRenderTargetFormat.Depth24Plus,
         };
 
-        Assert.Equal(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 0.75\nhdr_format = \"rg11b10_ufloat\"\nldr_format = \"bgra8_unorm\"\ndepth_format = \"depth24_plus\"\nsample_count = 1\n",
-            s.ToPipelineConfigToml());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var target = TestDataPayload.Table(config, "render_target");
+        Assert.Equal("AcaciaRenderer3DAsset", config["type"]);
+        Assert.Equal(0L, config["rendering_path"]);
+        Assert.Equal(0.75, Assert.IsType<double>(target["render_scale"]), 5);
+        Assert.Equal("rg11b10_ufloat", target["hdr_format"]);
+        Assert.Equal("bgra8_unorm", target["ldr_format"]);
+        Assert.Equal("depth24_plus", target["depth_format"]);
+        Assert.Equal(1L, target["sample_count"]);
     }
 
     [Theory]
     [InlineData(AcaciaRenderer3DPath.Forward, 0)]
     [InlineData(AcaciaRenderer3DPath.ForwardPlus, 1)]
     [InlineData(AcaciaRenderer3DPath.Deferred, 2)]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlEmitsRenderingPath(
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadEmitsRenderingPath(
         AcaciaRenderer3DPath path, int expected)
     {
         var s = new AcaciaRenderer3DAsset { RenderingPath = path };
 
-        Assert.Contains(
-            $"rendering_path = {expected}\n",
-            s.ToPipelineConfigToml());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        Assert.Equal((long)expected, config["rendering_path"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlPreservesOrderAndEnabledState()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadPreservesOrderAndEnabledState()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -281,13 +286,18 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { compositeId.ToString(), opaqueId.ToString() },
         };
 
-        Assert.Equal(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::opaque_unlit\"\nenabled = true\n\n[[features]]\nid = \"acacia::composite\"\nenabled = false\n",
-            s.ToPipelineConfigToml());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var features = TestDataPayload.Array(config, "features")
+            .Select(Assert.IsType<Dictionary<string, object>>)
+            .ToArray();
+        Assert.Equal("acacia::opaque_unlit", features[0]["id"]);
+        Assert.Equal(true, features[0]["enabled"]);
+        Assert.Equal("acacia::composite", features[1]["id"]);
+        Assert.Equal(false, features[1]["enabled"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlUsesFeatureAssetsAndSettings()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadUsesFeatureAssetsAndSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
@@ -303,13 +313,23 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { tonemapId.ToString(), shadowId.ToString() },
         };
 
-        Assert.Equal(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 2048, cascade_count = 2, max_distance = 100, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = false\nsettings = { exposure = 1.25, contrast = 0.9 }\n",
-            s.ToPipelineConfigToml());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var shadow = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::shadow_csm"),
+            "settings");
+        var tonemap = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::tonemap"),
+            "settings");
+        Assert.Equal(2048L, shadow["atlas_size"]);
+        Assert.Equal(2L, shadow["cascade_count"]);
+        Assert.Equal(100.0, Assert.IsType<double>(shadow["max_distance"]), 5);
+        Assert.Equal(1.25, Assert.IsType<double>(tonemap["exposure"]), 5);
+        Assert.Equal(0.9, Assert.IsType<double>(tonemap["contrast"]), 5);
+        Assert.Equal(false, TestDataPayload.Feature(config, "acacia::tonemap")["enabled"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesShadowAndTonemapSettings()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesShadowAndTonemapSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
@@ -325,13 +345,23 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() },
         };
 
-        Assert.Equal(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 4096, cascade_count = 3, max_distance = 250, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = true\nsettings = { exposure = 1.5, contrast = 1.2 }\n",
-            s.ToPipelineConfigToml());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var shadow = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::shadow_csm"),
+            "settings");
+        var tonemap = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::tonemap"),
+            "settings");
+        Assert.Equal(4096L, shadow["atlas_size"]);
+        Assert.Equal(3L, shadow["cascade_count"]);
+        Assert.Equal(250.0, Assert.IsType<double>(shadow["max_distance"]), 5);
+        Assert.Equal(0.01, Assert.IsType<double>(shadow["depth_bias"]), 5);
+        Assert.Equal(1.5, Assert.IsType<double>(tonemap["exposure"]), 5);
+        Assert.Equal(1.2, Assert.IsType<double>(tonemap["contrast"]), 5);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesNativePostFeature()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesNativePostFeature()
     {
         DataBridge.ClearCache();
         var bloomId = AssetId.New();
@@ -343,14 +373,18 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { bloomId.ToString() },
         };
 
-        var toml = s.ToPipelineConfigToml();
-
-        Assert.Contains("id = \"acacia::bloom\"", toml, StringComparison.Ordinal);
-        Assert.Contains("settings = { threshold = 1.25, intensity = 0.9, scatter = 0.35, max_iterations = 5 }", toml, StringComparison.Ordinal);
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::bloom"),
+            "settings");
+        Assert.Equal(1.25, Assert.IsType<double>(settings["threshold"]), 5);
+        Assert.Equal(0.9, Assert.IsType<double>(settings["intensity"]), 5);
+        Assert.Equal(0.35, Assert.IsType<double>(settings["scatter"]), 5);
+        Assert.Equal(5L, settings["max_iterations"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesSkyboxCubemapSettings()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesSkyboxCubemapSettings()
     {
         DataBridge.ClearCache();
         var skyboxId = AssetId.New();
@@ -362,17 +396,17 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { skyboxId.ToString() },
         };
 
-        var toml = s.ToPipelineConfigToml();
-
-        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
-        Assert.Contains(
-            "settings = { intensity = 1.5, face_px = \"project://assets/sky/px.png\", face_nx = \"project://assets/sky/nx.png\", face_py = \"project://assets/sky/py.png\", face_ny = \"project://assets/sky/ny.png\", face_pz = \"project://assets/sky/pz.png\", face_nz = \"project://assets/sky/nz.png\" }",
-            toml,
-            StringComparison.Ordinal);
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::skybox"),
+            "settings");
+        Assert.Equal(1.5, Assert.IsType<double>(settings["intensity"]), 5);
+        Assert.Equal("project://assets/sky/px.png", settings["face_px"]);
+        Assert.Equal("project://assets/sky/nz.png", settings["face_nz"]);
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlOmitsUnsetSkyboxFaces()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadOmitsUnsetSkyboxFaces()
     {
         DataBridge.ClearCache();
         var skyboxId = AssetId.New();
@@ -384,11 +418,12 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { skyboxId.ToString() },
         };
 
-        var toml = s.ToPipelineConfigToml();
-
-        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
-        Assert.Contains("settings = { intensity = 1 }", toml, StringComparison.Ordinal);
-        Assert.DoesNotContain("face_px", toml, StringComparison.Ordinal);
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::skybox"),
+            "settings");
+        Assert.Equal(1.0, Assert.IsType<double>(settings["intensity"]), 5);
+        Assert.DoesNotContain("face_px", settings.Keys);
     }
 
     [Fact]
@@ -413,7 +448,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesIndirectDrawFeature()
+    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesIndirectDrawFeature()
     {
         DataBridge.ClearCache();
         var indirectId = AssetId.New();
@@ -444,11 +479,14 @@ public partial class ProjectSettingsTests
         };
 
         var diagnostics = s.Validate();
-        var toml = s.ToPipelineConfigToml();
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
 
         Assert.Empty(diagnostics);
-        Assert.Contains("id = \"acacia::indirect_draw\"", toml, StringComparison.Ordinal);
-        Assert.Contains("settings = { max_draws = 512, compact_draws = true }", toml, StringComparison.Ordinal);
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::indirect_draw"),
+            "settings");
+        Assert.Equal(512L, settings["max_draws"]);
+        Assert.Equal(true, settings["compact_draws"]);
     }
 
     [Fact]

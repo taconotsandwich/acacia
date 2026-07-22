@@ -2,7 +2,9 @@ use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::StatusCode;
-use acacia_storage::{decode_fields, encode_fields, PersistenceManager};
+use acacia_storage::{
+    decode_fields, encode_fields, PersistenceFields, PersistenceManager, PersistenceValue,
+};
 use std::ffi::CString;
 
 fn with_temp_manager<T>(f: impl FnOnce(&mut World) -> T) -> T {
@@ -16,8 +18,8 @@ fn with_temp_manager<T>(f: impl FnOnce(&mut World) -> T) -> T {
 #[test]
 fn save_exists_reports_written_slot() {
     with_temp_manager(|_| {
-        let mut table = toml::value::Table::new();
-        table.insert("score".to_string(), toml::Value::Integer(5));
+        let mut table = PersistenceFields::new();
+        table.insert("score".to_string(), PersistenceValue::Integer(5));
         let encoded = encode_fields(&table).unwrap();
 
         let status = unsafe {
@@ -43,8 +45,8 @@ fn save_exists_reports_written_slot() {
 fn save_ffi_requires_explicit_persistence_manager() {
     let mut world = World::new();
     let _guard = enter_world_ptr(&mut world as *mut World).unwrap();
-    let mut table = toml::value::Table::new();
-    table.insert("score".to_string(), toml::Value::Integer(5));
+    let mut table = PersistenceFields::new();
+    table.insert("score".to_string(), PersistenceValue::Integer(5));
     let encoded = encode_fields(&table).unwrap();
 
     let status = unsafe {
@@ -65,8 +67,8 @@ fn save_ffi_requires_explicit_persistence_manager() {
 #[test]
 fn options_ffi_round_trips_and_resets_type_data() {
     with_temp_manager(|_| {
-        let mut table = toml::value::Table::new();
-        table.insert("master_volume".to_string(), toml::Value::Float(0.75));
+        let mut table = PersistenceFields::new();
+        table.insert("master_volume".to_string(), PersistenceValue::Float(0.75));
         let encoded = encode_fields(&table).unwrap();
 
         let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
@@ -84,7 +86,7 @@ fn options_ffi_round_trips_and_resets_type_data() {
         let decoded = decode_fields(&out).unwrap();
         assert_eq!(
             decoded.get("master_volume"),
-            Some(&toml::Value::Float(0.75))
+            Some(&PersistenceValue::Float(0.75))
         );
 
         let status = unsafe { acacia_options_reset(44) };
@@ -97,8 +99,8 @@ fn options_ffi_round_trips_and_resets_type_data() {
 #[test]
 fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
     with_temp_manager(|_| {
-        let mut table = toml::value::Table::new();
-        table.insert("score".to_string(), toml::Value::Integer(42));
+        let mut table = PersistenceFields::new();
+        table.insert("score".to_string(), PersistenceValue::Integer(42));
         let encoded = encode_fields(&table).unwrap();
 
         let key = CString::new("character").unwrap();
@@ -145,7 +147,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         };
         assert_eq!(status, StatusCode::Ok);
         let decoded = decode_fields(&out).unwrap();
-        assert_eq!(decoded.get("score"), Some(&toml::Value::Integer(42)));
+        assert_eq!(decoded.get("score"), Some(&PersistenceValue::Integer(42)));
 
         let status = unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, &mut required) };
         assert_eq!(status, StatusCode::Ok);
@@ -170,8 +172,8 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 #[test]
 fn save_async_write_and_read_complete_through_handles() {
     with_temp_manager(|_| {
-        let mut table = toml::value::Table::new();
-        table.insert("score".to_string(), toml::Value::Integer(99));
+        let mut table = PersistenceFields::new();
+        table.insert("score".to_string(), PersistenceValue::Integer(99));
         let encoded = encode_fields(&table).unwrap();
 
         let write_handle = unsafe {
@@ -234,7 +236,7 @@ fn save_async_write_and_read_complete_through_handles() {
         };
         assert_eq!(status, StatusCode::Ok);
         let decoded = decode_fields(&out).unwrap();
-        assert_eq!(decoded.get("score"), Some(&toml::Value::Integer(99)));
+        assert_eq!(decoded.get("score"), Some(&PersistenceValue::Integer(99)));
     });
 }
 

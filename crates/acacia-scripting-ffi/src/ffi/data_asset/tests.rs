@@ -4,28 +4,33 @@ use acacia_scripting_core::StatusCode;
 
 use super::*;
 
-#[test]
-fn extract_type_name_basic() {
-    let toml = "type = \"WeaponStats\"\nDamage = 25.0";
-    assert_eq!(extract_type_name(toml), Some("WeaponStats".to_owned()));
+fn bake(source: &str) -> Vec<u8> {
+    let value = toml::from_str(source).expect("test source parses");
+    acacia_binary::binary_value::encode(&value)
+}
+
+fn decode_table(payload: &[u8]) -> acacia_binary::Table {
+    match acacia_binary::binary_value::decode(payload).expect("test payload decodes") {
+        acacia_binary::Value::Table(table) => table,
+        _ => panic!("test payload root is not a table"),
+    }
 }
 
 #[test]
-fn extract_type_name_with_spaces() {
-    let toml = "  type  =  \"MyType\"  \n";
-    assert_eq!(extract_type_name(toml), Some("MyType".to_owned()));
+fn extract_type_name_reads_baked_payload() {
+    let payload = bake("type = \"WeaponStats\"\nDamage = 25.0");
+    assert_eq!(extract_type_name(&payload), Ok("WeaponStats".to_owned()));
 }
 
 #[test]
-fn extract_type_name_missing() {
-    let toml = "Damage = 25.0\nRange = 50.0";
-    assert_eq!(extract_type_name(toml), None);
+fn extract_type_name_rejects_source_text() {
+    assert!(extract_type_name(b"type = \"WeaponStats\"\n").is_err());
 }
 
 #[test]
-fn extract_type_name_with_comment() {
-    let toml = "# comment\ntype = \"Stats\"\n";
-    assert_eq!(extract_type_name(toml), Some("Stats".to_owned()));
+fn extract_type_name_requires_type_field() {
+    let payload = bake("Damage = 25.0");
+    assert!(extract_type_name(&payload).is_err());
 }
 
 #[test]
@@ -69,13 +74,13 @@ fn reload_null_ptr() {
 fn load_no_world_returns_internal_error() {
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     let id = "test-id";
-    let toml = "type = \"X\"\n";
+    let payload = bake("type = \"X\"\n");
     let status = unsafe {
         acacia_data_load(
             id.as_ptr(),
             id.len() as i32,
-            toml.as_ptr(),
-            toml.len() as i32,
+            payload.as_ptr(),
+            payload.len() as i32,
         )
     };
     assert_eq!(status, StatusCode::InternalError);
@@ -89,49 +94,6 @@ fn evict_no_world_returns_internal_error() {
     assert_eq!(status, StatusCode::InternalError);
 }
 
-#[test]
-fn strip_type_line_removes_type() {
-    let toml = "type = \"InputActionMapAsset\"\ndefault_scheme = \"KBM\"\n";
-    let stripped = strip_type_line(toml);
-    assert!(!stripped.contains("type"));
-    assert!(stripped.contains("default_scheme"));
-}
-
-#[test]
-fn strip_type_line_preserves_other_lines() {
-    let toml = "# comment\ntype = \"X\"\nfoo = 1\nbar = 2\n";
-    let stripped = strip_type_line(toml);
-    assert!(stripped.contains("# comment"));
-    assert!(stripped.contains("foo = 1"));
-    assert!(stripped.contains("bar = 2"));
-    assert!(!stripped.contains("type"));
-}
-
-#[test]
-fn strip_type_line_no_type() {
-    let toml = "foo = 1\nbar = 2\n";
-    let stripped = strip_type_line(toml);
-    assert!(stripped.contains("foo = 1"));
-    assert!(stripped.contains("bar = 2"));
-}
-
-#[test]
-fn strip_type_line_preserves_nested_type_fields() {
-    // The root `type` envelope is removed, but per-table `type = "..."` fields (e.g. an
-    // input action's value type) live inside tables and must survive -- otherwise the
-    // downstream InputConfig parse fails on a missing required `type` field.
-    let toml = "type = \"InputActionMapAsset\"\n\
-                    [maps.Gameplay.actions.Move]\n\
-                    type = \"Vector2\"\n\
-                    [[maps.Gameplay.actions.Move.bindings]]\n\
-                    composite = \"Wasd\"\n";
-    let stripped = strip_type_line(toml);
-    assert!(!stripped.contains("InputActionMapAsset"));
-    assert!(stripped.contains("type = \"Vector2\""));
-    assert!(stripped.contains("[maps.Gameplay.actions.Move]"));
-    assert!(stripped.contains("composite = \"Wasd\""));
-}
-
 // ---------------------------------------------------------------
 // pre_cache_acaciadata
 // ---------------------------------------------------------------
@@ -143,33 +105,9 @@ use std::sync::Mutex;
 // parallel. Acquiring this mutex on entry serializes them.
 static PRE_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-static LOAD_CALLS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
-
-// Raw-bytes sink for the binary-payload load test: unlike `test_load_fn`, it does
-// not assume the payload is UTF-8 (a binary `AVAL` value is not).
-static LOAD_CALLS_BINARY: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
+static LOAD_CALLS: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
 
 unsafe extern "C" fn test_load_fn(
-    asset_id_ptr: *const u8,
-    asset_id_len: i32,
-    _type_id: u64,
-    toml_ptr: *const u8,
-    toml_len: i32,
-) -> i32 {
-    let id = std::str::from_utf8(std::slice::from_raw_parts(
-        asset_id_ptr,
-        asset_id_len as usize,
-    ))
-    .unwrap()
-    .to_owned();
-    let toml = std::str::from_utf8(std::slice::from_raw_parts(toml_ptr, toml_len as usize))
-        .unwrap()
-        .to_owned();
-    LOAD_CALLS.lock().unwrap().push((id, toml));
-    0
-}
-
-unsafe extern "C" fn test_load_fn_raw(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
     _type_id: u64,
@@ -183,7 +121,7 @@ unsafe extern "C" fn test_load_fn_raw(
     .unwrap()
     .to_owned();
     let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec();
-    LOAD_CALLS_BINARY.lock().unwrap().push((id, payload));
+    LOAD_CALLS.lock().unwrap().push((id, payload));
     0
 }
 
@@ -259,7 +197,6 @@ fn build_toml_catalog_string(
 fn reset_for_test() {
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     LOAD_CALLS.lock().unwrap().clear();
-    LOAD_CALLS_BINARY.lock().unwrap().clear();
 }
 
 #[test]
@@ -276,7 +213,7 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
         (
             id_data,
             "project://assets/mobs/rat.acaciadata",
-            b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+            bake("type = \"MobStatsData\"\nhp = 25\n"),
             vec!["startup"],
         ),
         (
@@ -303,8 +240,9 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, id_data.to_string());
-    assert!(calls[0].1.contains("MobStatsData"));
-    assert!(calls[0].1.contains("hp = 25"));
+    let table = decode_table(&calls[0].1);
+    assert_eq!(table["type"].as_str(), Some("MobStatsData"));
+    assert_eq!(table["hp"].as_integer(), Some(25));
 }
 
 #[test]
@@ -321,13 +259,13 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
         (
             id_a,
             "project://assets/mobs/rat.acaciadata",
-            b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+            bake("type = \"MobStatsData\"\nhp = 25\n"),
             vec!["startup"],
         ),
         (
             id_b,
             "project://assets/mobs/wolf.acaciadata",
-            b"type = \"MobStatsData\"\nhp = 40\n".to_vec(),
+            bake("type = \"MobStatsData\"\nhp = 40\n"),
             vec!["level_2"],
         ),
     ]);
@@ -372,7 +310,7 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
     let server = build_server_with(&[(
         id,
         "project://assets/mobs/rat.acaciadata",
-        b"type = \"MobStatsData\"\nhp = 25\n".to_vec(),
+        bake("type = \"MobStatsData\"\nhp = 25\n"),
         vec![],
     )]);
 
@@ -422,10 +360,12 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     let settings_dir = dir.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
-            settings_dir.join("render_pipeline.acaciadata"),
+        settings_dir.join("render_pipeline.acaciadata"),
+        bake(
             "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"c21532d2-6a12-49a7-9ce7-aa4cbe8c071c\"\n",
-        )
-        .unwrap();
+        ),
+    )
+    .unwrap();
     // A non-.acaciadata sibling must be ignored.
     std::fs::write(settings_dir.join("notes.txt"), "ignore me").unwrap();
 
@@ -447,8 +387,9 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
         calls[0].0,
         acacia_core::AssetId::from_stable_name("settings://render_pipeline").to_string()
     );
-    assert!(calls[0].1.contains("AcaciaRenderPipelineAsset"));
-    assert!(calls[0].1.contains("default_camera3d_renderer"));
+    let table = decode_table(&calls[0].1);
+    assert_eq!(table["type"].as_str(), Some("AcaciaRenderPipelineAsset"));
+    assert!(table.contains_key("default_camera3d_renderer"));
 }
 
 #[test]
@@ -465,12 +406,12 @@ fn pre_cache_project_settings_uses_the_registered_native_scope() {
     std::fs::create_dir_all(&player_dir).unwrap();
     std::fs::write(
         project_dir.join("player.acaciadata"),
-        "type = \"PlayerSettings\"\ndefault_width = 111\n",
+        bake("type = \"PlayerSettings\"\ndefault_width = 111\n"),
     )
     .unwrap();
     std::fs::write(
         player_dir.join("player.acaciadata"),
-        "type = \"PlayerSettings\"\ndefault_width = 222\n",
+        bake("type = \"PlayerSettings\"\ndefault_width = 222\n"),
     )
     .unwrap();
 
@@ -487,7 +428,10 @@ fn pre_cache_project_settings_uses_the_registered_native_scope() {
     assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 1);
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
-    assert!(calls[0].1.contains("default_width = 222"));
+    assert_eq!(
+        decode_table(&calls[0].1)["default_width"].as_integer(),
+        Some(222)
+    );
 }
 
 #[test]
@@ -503,7 +447,7 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
         std::fs::create_dir_all(&settings_dir).unwrap();
         std::fs::write(
             settings_dir.join("custom.acaciadata"),
-            "type = \"CustomSettings\"\nvalue = 1\n",
+            bake("type = \"CustomSettings\"\nvalue = 1\n"),
         )
         .unwrap();
     }
@@ -519,58 +463,18 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
-// ---------------------------------------------------------------
-// Binary AVAL payload read path (additive; text stays the default)
-// ---------------------------------------------------------------
-
 #[test]
-fn extract_type_name_any_agrees_across_text_and_binary() {
-    let mut table = toml::map::Map::new();
-    table.insert(
-        "type".to_string(),
-        toml::Value::String("MobStatsData".to_string()),
-    );
-    table.insert("hp".to_string(), toml::Value::Integer(25));
-    let binary = acacia_loader::binary_value::encode(&toml::Value::Table(table));
-
-    // The format-aware extractor reads the same type name from either encoding.
-    assert_eq!(
-        extract_type_name_any(b"type = \"MobStatsData\"\nhp = 25\n"),
-        Some("MobStatsData".to_owned())
-    );
-    assert_eq!(
-        extract_type_name_any(&binary),
-        Some("MobStatsData".to_owned())
-    );
-    // A binary payload missing the `type` envelope yields None, like the text scan.
-    let untyped = acacia_loader::binary_value::encode(&toml::Value::Table(toml::map::Map::new()));
-    assert_eq!(extract_type_name_any(&untyped), None);
-}
-
-#[test]
-fn load_reads_binary_aval_payload_like_text() {
+fn load_forwards_the_baked_payload_unchanged() {
     let _guard = PRE_CACHE_TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
-    // The same logical asset, built as a binary AVAL value via the shared encoder.
-    let mut table = toml::map::Map::new();
-    table.insert(
-        "type".to_string(),
-        toml::Value::String("MobStatsData".to_string()),
-    );
-    table.insert("hp".to_string(), toml::Value::Integer(25));
-    table.insert("speed".to_string(), toml::Value::Float(1.5));
-    let binary = acacia_loader::binary_value::encode(&toml::Value::Table(table));
-
-    // The binary payload is not valid UTF-8, so the old text-only gate would have
-    // rejected it -- the sniff must skip the gate and forward the raw bytes.
-    assert!(std::str::from_utf8(&binary).is_err());
+    let payload = bake("type = \"MobStatsData\"\nhp = 25\nspeed = 1.5\n");
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn_raw),
+        load: Some(test_load_fn),
         evict: None,
         reload: None,
     });
@@ -580,31 +484,31 @@ fn load_reads_binary_aval_payload_like_text() {
         world_raw
     ));
 
-    let asset_id = "binary-asset";
+    let asset_id = "baked-asset";
     let status = unsafe {
         acacia_data_load(
             asset_id.as_ptr(),
             asset_id.len() as i32,
-            binary.as_ptr(),
-            binary.len() as i32,
+            payload.as_ptr(),
+            payload.len() as i32,
         )
     };
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
 
-    // load_fn was reached exactly once with the raw AVAL bytes, unchanged.
     {
-        let calls = LOAD_CALLS_BINARY.lock().unwrap();
-        assert_eq!(calls.len(), 1, "binary load must reach load_fn once");
+        let calls = LOAD_CALLS.lock().unwrap();
+        assert_eq!(calls.len(), 1, "load must reach the managed bridge once");
         assert_eq!(calls[0].0, asset_id);
-        assert_eq!(calls[0].1, binary, "load_fn received the raw AVAL bytes");
+        assert_eq!(calls[0].1, payload, "load received the exact baked bytes");
     }
 
     // The type name stored for the asset came from the binary envelope.
     let store = world
         .get_resource::<DataAssetStore>()
         .expect("DataAssetStore created");
-    let entry = store.get(asset_id).expect("binary asset entry inserted");
+    let entry = store.get(asset_id).expect("baked asset entry inserted");
     assert_eq!(entry.type_name, "MobStatsData");
+    assert_eq!(entry.payload, payload);
 }

@@ -150,7 +150,7 @@ pub struct ScriptTypeEntry {
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
-    default_fields_toml: String,
+    default_fields: Vec<u8>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -233,12 +233,10 @@ impl ScriptTypeEntry {
         &self.fields
     }
 
-    /// The default-field payload: the TOML text of a freshly
-    /// `Default`-constructed instance's `#[field]`s (empty when the script has no
-    /// fields, or none encoded to a default). The editor parses this to seed and
-    /// display each field's *honest* default.
-    pub fn default_fields_toml(&self) -> &str {
-        &self.default_fields_toml
+    /// The default-field payload of a freshly `Default`-constructed instance's
+    /// `#[field]`s. Empty means the script has no fields.
+    pub fn default_fields(&self) -> &[u8] {
+        &self.default_fields
     }
 
     /// Whether the script declares no access on any axis (an *exclusive*
@@ -500,14 +498,21 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
     // pointers describe valid bytes for their stated lengths; the helpers check
     // their own count/len invariants and validate each kind.
     let fields = unsafe { read_field_metas(record, name.as_str()) }?;
-    let default_fields_toml =
-        unsafe { read_manifest_str(record.default_fields_ptr, record.default_fields_len) }
+    let default_fields =
+        unsafe { read_manifest_bytes(record.default_fields_ptr, record.default_fields_len) }
             .ok_or_else(|| RegistryError::MalformedManifest {
+                reason: format!("script `{}` default-field payload is null", name.as_str()),
+            })?;
+    if !default_fields.is_empty() {
+        acacia_scripting_core::field_tlv::decode_fields(&default_fields).map_err(|error| {
+            RegistryError::MalformedManifest {
                 reason: format!(
-                    "script `{}` default-field payload is null or not valid UTF-8",
+                    "script `{}` default-field payload is invalid: {error}",
                     name.as_str()
                 ),
-            })?;
+            }
+        })?;
+    }
 
     let type_id = name.type_id();
     Ok(ScriptTypeEntry {
@@ -526,7 +531,7 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
         resource_reads,
         resource_writes,
         fields,
-        default_fields_toml,
+        default_fields,
         component_type_id: None,
         resolved_access: None,
     })
@@ -591,6 +596,22 @@ unsafe fn read_manifest_str(ptr: *const u8, len: usize) -> Option<String> {
     // SAFETY: caller guarantees `ptr` is valid for `len` bytes.
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
     std::str::from_utf8(bytes).ok().map(|s| s.to_owned())
+}
+
+/// Copy a `(ptr, len)` byte span into owned storage. `len == 0` yields an empty
+/// vector. Returns `None` only for a null pointer paired with a non-zero length.
+///
+/// # Safety
+///
+/// When `len > 0`, `ptr` must point to `len` readable bytes.
+unsafe fn read_manifest_bytes(ptr: *const u8, len: usize) -> Option<Vec<u8>> {
+    if len == 0 {
+        return Some(Vec::new());
+    }
+    if ptr.is_null() {
+        return None;
+    }
+    Some(unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec())
 }
 
 /// Read a declared-access list into an owned `Vec<String>`.

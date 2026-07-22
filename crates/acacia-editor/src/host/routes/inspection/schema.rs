@@ -96,7 +96,7 @@ fn inspector_component_state_value(
                     let table = node
                         .components
                         .get(&descriptor.name)
-                        .and_then(toml::Value::as_table)?;
+                        .and_then(acacia_binary::Value::as_table)?;
                     Some(property_value_for_field(
                         &field.ty,
                         table.get(&field.name),
@@ -121,7 +121,7 @@ fn inspector_component_state_value(
                 let Some(table) = node
                     .components
                     .get(&descriptor.name)
-                    .and_then(toml::Value::as_table)
+                    .and_then(acacia_binary::Value::as_table)
                 else {
                     return false;
                 };
@@ -135,7 +135,7 @@ fn inspector_component_state_value(
                     &field.ty,
                     baseline_components
                         .get(&descriptor.name)
-                        .and_then(toml::Value::as_table)
+                        .and_then(acacia_binary::Value::as_table)
                         .and_then(|baseline| baseline.get(&field.name)),
                     field.default_value.as_ref(),
                     Some(&node.refs),

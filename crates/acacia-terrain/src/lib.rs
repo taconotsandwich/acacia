@@ -52,7 +52,7 @@ pub fn is_power_of_two_plus_one_resolution(resolution: u32) -> bool {
     resolution >= 2 && (resolution - 1).is_power_of_two()
 }
 
-#[cfg(feature = "runtime")]
+#[cfg(feature = "authoring")]
 pub mod authoring;
 #[cfg(feature = "runtime")]
 pub mod blend;
@@ -69,12 +69,14 @@ pub mod gpu_storage;
 #[cfg(feature = "runtime-render")]
 pub mod grid_mesh;
 #[cfg(feature = "runtime")]
+pub mod heightmap;
+#[cfg(feature = "runtime")]
 pub mod hole_mask;
 #[cfg(feature = "runtime")]
 pub mod layer;
 #[cfg(feature = "runtime-render")]
 pub mod layer_upload;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "source")]
 pub mod loader;
 #[cfg(feature = "runtime")]
 pub mod node_descriptor;
@@ -92,7 +94,7 @@ pub mod render;
 pub mod render_plugin;
 #[cfg(feature = "runtime-render")]
 pub mod render_resources;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "source")]
 pub mod stored;
 #[cfg(feature = "runtime")]
 pub mod streaming;
@@ -105,7 +107,7 @@ pub mod upload_system;
 #[cfg(feature = "runtime-render")]
 pub mod view_buffer;
 
-#[cfg(feature = "runtime")]
+#[cfg(feature = "authoring")]
 pub use authoring::{persist_path, persist_tile_edits_system};
 #[cfg(feature = "runtime")]
 pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
@@ -129,12 +131,14 @@ pub use gpu_storage::{
 #[cfg(feature = "runtime-render")]
 pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 #[cfg(feature = "runtime")]
+pub use heightmap::write_heights_region;
+#[cfg(feature = "runtime")]
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 #[cfg(feature = "runtime")]
 pub use layer::TerrainLayer;
 #[cfg(feature = "runtime-render")]
 pub use layer_upload::upload_terrain_layer_textures_system;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "source")]
 pub use loader::{
     TerrainDirectoryLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
     ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
@@ -166,7 +170,7 @@ pub use render_plugin::TerrainRenderPlugin;
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
-#[cfg(feature = "runtime")]
+#[cfg(feature = "source")]
 pub use stored::{
     StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };

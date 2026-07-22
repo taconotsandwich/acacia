@@ -15,10 +15,16 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
     .unwrap();
 
     // Author one node with a MeshFilter3D pointing at that asset.
-    let mut mesh_fields = toml::Table::new();
-    mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
-    let mut components = toml::Table::new();
-    components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+    let mut mesh_fields = acacia_binary::Table::new();
+    mesh_fields.insert(
+        "Mesh".to_string(),
+        acacia_binary::Value::String(mesh_id.to_string()),
+    );
+    let mut components = acacia_binary::Table::new();
+    components.insert(
+        "MeshFilter3D".to_string(),
+        acacia_binary::Value::Table(mesh_fields),
+    );
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -35,7 +41,7 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
             transform_3d: Some(Default::default()),
             transform_2d: None,
             components,
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -71,10 +77,16 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
     )
     .unwrap();
 
-    let mut mesh_fields = toml::Table::new();
-    mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
-    let mut components = toml::Table::new();
-    components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+    let mut mesh_fields = acacia_binary::Table::new();
+    mesh_fields.insert(
+        "Mesh".to_string(),
+        acacia_binary::Value::String(mesh_id.to_string()),
+    );
+    let mut components = acacia_binary::Table::new();
+    components.insert(
+        "MeshFilter3D".to_string(),
+        acacia_binary::Value::Table(mesh_fields),
+    );
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".to_string(),
@@ -84,7 +96,7 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
         transform_3d: Some(Default::default()),
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -145,10 +157,16 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     let mesh_path = dir.path().join(format!("{mesh_id}.bin"));
     std::fs::write(&mesh_path, encode_mesh(&first)).unwrap();
 
-    let mut mesh_fields = toml::Table::new();
-    mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
-    let mut components = toml::Table::new();
-    components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+    let mut mesh_fields = acacia_binary::Table::new();
+    mesh_fields.insert(
+        "Mesh".to_string(),
+        acacia_binary::Value::String(mesh_id.to_string()),
+    );
+    let mut components = acacia_binary::Table::new();
+    components.insert(
+        "MeshFilter3D".to_string(),
+        acacia_binary::Value::Table(mesh_fields),
+    );
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".to_string(),
@@ -158,7 +176,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
         transform_3d: Some(Default::default()),
         transform_2d: None,
         components,
-        scripts: toml::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -211,15 +229,15 @@ fn png_1x1(pixel: [u8; 4]) -> Vec<u8> {
 
 /// Author a one-node world whose `MeshRenderer3D` references `material_id`.
 fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
-    let mut renderer_fields = toml::Table::new();
+    let mut renderer_fields = acacia_binary::Table::new();
     renderer_fields.insert(
         "Material".to_string(),
-        toml::Value::String(material_id.to_string()),
+        acacia_binary::Value::String(material_id.to_string()),
     );
-    let mut components = toml::Table::new();
+    let mut components = acacia_binary::Table::new();
     components.insert(
         "MeshRenderer3D".to_string(),
-        toml::Value::Table(renderer_fields),
+        acacia_binary::Value::Table(renderer_fields),
     );
     NodeFile {
         header: NodeHeader {
@@ -237,7 +255,7 @@ fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
             transform_3d: Some(Default::default()),
             transform_2d: None,
             components,
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,

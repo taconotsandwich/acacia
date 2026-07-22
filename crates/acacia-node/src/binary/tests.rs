@@ -10,10 +10,10 @@ mod tests {
         let root_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000001").unwrap();
         let child_id = Uuid::parse_str("cccccccc-0000-0000-0000-000000000002").unwrap();
 
-        let mut components = toml::Table::new();
-        let mut speed = toml::Table::new();
-        speed.insert("value".to_string(), toml::Value::Float(5.0));
-        components.insert("Speed".to_string(), toml::Value::Table(speed));
+        let mut components = acacia_binary::Table::new();
+        let mut speed = acacia_binary::Table::new();
+        speed.insert("value".to_string(), acacia_binary::Value::Float(5.0));
+        components.insert("Speed".to_string(), acacia_binary::Value::Table(speed));
 
         NodeFile {
             header: NodeHeader {
@@ -36,7 +36,7 @@ mod tests {
                     }),
                     transform_2d: None,
                     components: components.clone(),
-                    scripts: toml::Table::new(),
+                    scripts: acacia_binary::Table::new(),
                     refs: SerializedReferenceTable::new(),
                     instance: None,
                     overrides: None,
@@ -49,8 +49,8 @@ mod tests {
                     dimension: Some("3d".to_string()),
                     transform_3d: Some(Transform3DData::default()),
                     transform_2d: None,
-                    components: toml::Table::new(),
-                    scripts: toml::Table::new(),
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
                     refs: SerializedReferenceTable::new(),
                     instance: None,
                     overrides: None,
@@ -118,7 +118,7 @@ mod tests {
         let second = write_binary(&tree).unwrap();
         assert_eq!(first, second);
         assert_eq!(read_binary(&first).unwrap(), tree);
-        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 2);
+        assert_eq!(u32::from_le_bytes(first[4..8].try_into().unwrap()), 1);
     }
 
     #[test]
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn v1_rejects_trailing_file_bytes() {
+    fn rejects_trailing_file_bytes() {
         let mut data = write_binary(&make_test_tree()).unwrap();
         data.push(0);
         assert!(read_binary(&data).is_err());
@@ -171,7 +171,7 @@ mod tests {
         let data = write_binary(&tree).unwrap();
         assert_eq!(&data[0..4], b"ACND");
         let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-        assert_eq!(version, 2);
+        assert_eq!(version, 1);
     }
 
     #[test]
@@ -189,71 +189,25 @@ mod tests {
         haystack.windows(needle.len()).position(|w| w == needle)
     }
 
-    /// A native (Rust) script's authored fields must pack as compact TLV, never
-    /// as TOML text: the packed bytes carry the exact TLV the codec produces and
-    /// none of the field TOML, yet still round-trip back to the same table.
-    #[cfg(feature = "scripting")]
+    /// All script kinds use the same binary-value scripts table. Neither field
+    /// table appears as authored text, and mixed Rust/C# scripts round-trip.
     #[test]
-    fn native_script_fields_pack_as_tlv_not_toml() {
+    fn scripts_use_one_binary_representation_and_round_trip() {
         let mut tree = make_test_tree();
-        let mut fields = toml::Table::new();
-        fields.insert("speed".to_string(), toml::Value::Integer(7));
-        fields.insert(
-            "label".to_string(),
-            toml::Value::String("direct".to_string()),
-        );
-        let mut scripts = toml::Table::new();
-        scripts.insert(
-            "game::Enemy".to_string(),
-            toml::Value::Table(fields.clone()),
-        );
-        tree.nodes[0].scripts = scripts;
-
-        let data = write_binary(&tree).unwrap();
-
-        // The TOML rendering of these fields must not appear anywhere in the file.
-        let toml_text = toml::to_string(&fields).unwrap();
-        assert!(
-            find_subslice(&data, toml_text.as_bytes()).is_none(),
-            "packed native fields must not carry TOML text"
-        );
-        assert!(find_subslice(&data, b"speed = 7").is_none());
-
-        // The exact TLV payload the codec emits IS embedded verbatim.
-        let tlv = acacia_scripting_core::field_tlv::encode_toml_table(&fields);
-        assert!(
-            find_subslice(&data, &tlv).is_some(),
-            "packed file must embed the native TLV payload"
-        );
-
-        // And it decodes back to the same in-memory scripts table.
-        let restored = read_binary(&data).unwrap();
-        assert_eq!(restored.nodes[0].scripts, tree.nodes[0].scripts);
-    }
-
-    /// Managed (C#) script fields now ride as a binary_value payload inside the
-    /// v1 container (native fields ride as TLV), so neither the managed nor the
-    /// native field TOML appears as text in the packed file; mixed managed+native
-    /// scripts still round-trip.
-    #[cfg(feature = "scripting")]
-    #[test]
-    fn mixed_scripts_pack_as_binary_and_round_trip() {
-        let mut tree = make_test_tree();
-        let mut native_fields = toml::Table::new();
-        native_fields.insert("hp".to_string(), toml::Value::Integer(3));
-        let mut managed_fields = toml::Table::new();
-        managed_fields.insert("color".to_string(), toml::Value::String("red".to_string()));
-        let mut scripts = toml::Table::new();
-        scripts.insert("game::Enemy".to_string(), toml::Value::Table(native_fields));
+        let mut native_fields = acacia_binary::Table::new();
+        native_fields.insert("hp".to_string(), acacia_binary::Value::Integer(3));
+        let mut managed_fields = acacia_binary::Table::new();
+        managed_fields.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
+        let mut scripts = acacia_binary::Table::new();
+        scripts.insert("game::Enemy".to_string(), acacia_binary::Value::Table(native_fields));
         scripts.insert(
             "MyGame.Boss".to_string(),
-            toml::Value::Table(managed_fields.clone()),
+            acacia_binary::Value::Table(managed_fields.clone()),
         );
         tree.nodes[0].scripts = scripts;
 
         let data = write_binary(&tree).unwrap();
-        // Neither the managed nor the native field TOML appears as text: the
-        // managed slot is binary_value and the native slot is TLV.
+        // Neither script kind carries authored TOML text.
         let managed_toml = toml::to_string(&managed_fields).unwrap();
         assert!(
             find_subslice(&data, managed_toml.as_bytes()).is_none(),
@@ -285,12 +239,12 @@ mod tests {
     #[test]
     fn node_with_instance_and_overrides_round_trip() {
         let root_id = Uuid::parse_str("dddddddd-0000-0000-0000-000000000001").unwrap();
-        let mut overrides = toml::Table::new();
+        let mut overrides = acacia_binary::Table::new();
         overrides.insert(
             "schema".to_string(),
-            toml::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA_V1),
+            acacia_binary::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA),
         );
-        overrides.insert("color".to_string(), toml::Value::String("red".to_string()));
+        overrides.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
 
         let tree = NodeFile {
             header: NodeHeader {
@@ -307,8 +261,8 @@ mod tests {
                 dimension: Some("3d".to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
                 instance: Some("node_assets/enemy.acacia".to_string()),
                 overrides: Some(overrides),
@@ -323,11 +277,11 @@ mod tests {
     #[test]
     fn node_with_scripts_round_trip() {
         let root_id = Uuid::parse_str("eeeeeeee-0000-0000-0000-000000000001").unwrap();
-        let mut scripts = toml::Table::new();
-        let mut enemy_ai = toml::Table::new();
-        enemy_ai.insert("speed".to_string(), toml::Value::Float(3.0));
-        enemy_ai.insert("aggro_range".to_string(), toml::Value::Float(10.0));
-        scripts.insert("EnemyAI".to_string(), toml::Value::Table(enemy_ai));
+        let mut scripts = acacia_binary::Table::new();
+        let mut enemy_ai = acacia_binary::Table::new();
+        enemy_ai.insert("speed".to_string(), acacia_binary::Value::Float(3.0));
+        enemy_ai.insert("aggro_range".to_string(), acacia_binary::Value::Float(10.0));
+        scripts.insert("EnemyAI".to_string(), acacia_binary::Value::Table(enemy_ai));
 
         let tree = NodeFile {
             header: NodeHeader {
@@ -344,7 +298,7 @@ mod tests {
                 dimension: Some("3d".to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
-                components: toml::Table::new(),
+                components: acacia_binary::Table::new(),
                 scripts,
                 refs: SerializedReferenceTable::new(),
                 instance: None,
@@ -379,8 +333,8 @@ mod tests {
                     rotation: 0.5,
                     scale: [2.0, 3.0],
                 }),
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
                 instance: None,
                 overrides: None,
@@ -414,8 +368,8 @@ mod tests {
                     scale: [1.0, 1.0, 1.0],
                 }),
                 transform_2d: Some(Transform2DData::default()),
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
                 instance: None,
                 overrides: None,
@@ -450,8 +404,8 @@ mod tests {
                 dimension: Some("3d".to_string()),
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
                 instance: None,
                 overrides: None,
@@ -491,8 +445,8 @@ mod tests {
                 dimension: Some(dimension.to_string()),
                 transform_3d,
                 transform_2d,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
                 instance: None,
                 overrides: None,
@@ -550,8 +504,8 @@ mod tests {
             dimension: Some("3d".to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -572,8 +526,8 @@ mod tests {
                     dimension: Some("3d".to_string()),
                     transform_3d: None,
                     transform_2d: None,
-                    components: toml::Table::new(),
-                    scripts: toml::Table::new(),
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
                     refs: SerializedReferenceTable::new(),
                     instance: None,
                     overrides: None,

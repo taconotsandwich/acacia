@@ -1,3 +1,4 @@
+#[cfg(any(feature = "authoring", test))]
 fn encode_reference_table(table: &SerializedReferenceTable) -> Result<Vec<u8>, NodeError> {
     let entry_count = u32::try_from(table.len()).map_err(|_| {
         NodeError::BinarySer("serialized reference table has too many entries".to_string())
@@ -143,10 +144,6 @@ impl<'a> ReferenceCursor<'a> {
 
     fn at_end(&self) -> bool {
         self.position == self.data.len()
-    }
-
-    fn read_u8(&mut self) -> Result<u8, NodeError> {
-        Ok(self.read_bytes(1)?[0])
     }
 
     fn read_u32(&mut self) -> Result<u32, NodeError> {

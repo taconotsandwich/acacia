@@ -11,7 +11,7 @@ use serde_json::Value as JsonValue;
 use crate::reference_table::{reference_layout_fingerprint, script_packet_layout_fingerprint};
 
 use super::dynamic_field::{
-    dictionary_row, dynamic_toml_to_binary, null_toml_value, validate_dynamic_field_payload,
+    dictionary_row, dynamic_value_to_binary, null_value, validate_dynamic_field_payload,
 };
 use super::types::{
     AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,

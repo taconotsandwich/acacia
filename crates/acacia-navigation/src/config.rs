@@ -2,6 +2,7 @@
 //! (`[navigation]` table). Mirrors the layout documented in spec section 9.
 
 use acacia_app::{SettingsError, SettingsProvider};
+use acacia_binary::{from_value, to_value, Table, Value};
 use acacia_ecs::Resource;
 use serde::{Deserialize, Serialize};
 
@@ -102,20 +103,17 @@ impl SettingsProvider for NavigationConfig {
     const KEY: &'static str = "navigation";
     const DISPLAY_NAME: &'static str = "Navigation";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
-        let value = toml::Value::Table(table.clone());
-        value
-            .try_into::<NavigationConfig>()
-            .map_err(SettingsError::TomlParse)
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
+        from_value(Value::Table(table.clone())).map_err(SettingsError::from)
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let value = toml::Value::try_from(self).map_err(SettingsError::TomlSerialize)?;
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let value = to_value(self)?;
         match value {
-            toml::Value::Table(t) => Ok(t),
+            Value::Table(table) => Ok(table),
             _ => Err(SettingsError::InvalidValue {
                 field: "<root>".to_string(),
-                message: "NavigationConfig must serialize to a TOML table".to_string(),
+                message: "NavigationConfig must serialize to a value table".to_string(),
             }),
         }
     }
@@ -128,8 +126,8 @@ mod tests {
     #[test]
     fn default_navigation_config_serializes_round_trip() {
         let config = NavigationConfig::default();
-        let table = config.to_toml_table().expect("serialize");
-        let restored = NavigationConfig::from_toml_table(&table).expect("deserialize");
+        let table = config.to_value_table().expect("serialize");
+        let restored = NavigationConfig::from_value_table(&table).expect("deserialize");
         assert_eq!(config, restored);
     }
 }

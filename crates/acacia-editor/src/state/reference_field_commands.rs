@@ -6,18 +6,18 @@ use acacia_node::{
     SerializedReferenceEntry, SerializedReferenceTable, MAX_SERIALIZED_REFERENCE_ID,
 };
 use acacia_scripting_core::field_map::{
-    blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, FieldBlobEntry, FieldMapResource,
-    SerializedTypeOwnerKind,
+    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, FieldBlobEntry,
+    FieldMapResource, SerializedTypeOwnerKind,
 };
 use acacia_scripting_core::{
-    encode_owner_payload_from_toml as encode_owner_payload, ReferenceEdgeSlot,
+    encode_owner_payload_from_value as encode_owner_payload, ReferenceEdgeSlot,
     ReferenceEdgeStorage, ReferenceId, ReferencePayload, ReferencePayloadRole,
     ReferenceRoleContract, ReferenceRoleReplacement, ReferenceSchema,
 };
 
 use super::command_state::EditorCommand;
 use super::field_path::{
-    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
 };
 use super::field_values::{invalid_component_input, invalid_script_field};
@@ -205,17 +205,17 @@ fn enqueue_editor_reference_root(
 fn owner_table<'a>(
     node: &'a super::Node,
     owner: ReferenceFieldOwner<'_>,
-) -> Result<&'a toml::Table, EditorStateError> {
+) -> Result<&'a acacia_binary::Table, EditorStateError> {
     match owner {
         ReferenceFieldOwner::Component(component) => node
             .components
             .get(component)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .ok_or_else(|| EditorStateError::ComponentNotAttached(component.to_string())),
         ReferenceFieldOwner::Script(script) => node
             .scripts
             .get(script)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .ok_or_else(|| EditorStateError::UnknownScript {
                 script: script.to_string(),
             }),
@@ -225,17 +225,17 @@ fn owner_table<'a>(
 fn owner_table_mut<'a>(
     node: &'a mut super::Node,
     owner: ReferenceFieldOwner<'_>,
-) -> Result<&'a mut toml::Table, EditorStateError> {
+) -> Result<&'a mut acacia_binary::Table, EditorStateError> {
     match owner {
         ReferenceFieldOwner::Component(component) => node
             .components
             .get_mut(component)
-            .and_then(toml::Value::as_table_mut)
+            .and_then(acacia_binary::Value::as_table_mut)
             .ok_or_else(|| EditorStateError::ComponentNotAttached(component.to_string())),
         ReferenceFieldOwner::Script(script) => node
             .scripts
             .get_mut(script)
-            .and_then(toml::Value::as_table_mut)
+            .and_then(acacia_binary::Value::as_table_mut)
             .ok_or_else(|| EditorStateError::UnknownScript {
                 script: script.to_string(),
             }),
@@ -246,14 +246,14 @@ fn apply_replaced_role_to_table(
     layout: &FieldBlobEntry,
     slot: &ReferenceEdgeSlot,
     payload: &ReferencePayload,
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     segments: &[FieldPathSeg],
     root_type: &FieldType,
 ) -> Result<(), String> {
     ensure_root_value(table, root_type, segments)?;
     match slot {
         ReferenceEdgeSlot::Fixed { field, .. } => {
-            let decoded = blob_to_toml(payload.fixed(), &layout.fields);
+            let decoded = blob_to_value_table(payload.fixed(), &layout.fields);
             let value = decoded
                 .get(field)
                 .cloned()
@@ -270,37 +270,39 @@ fn apply_replaced_role_to_table(
                 .dynamic()
                 .get(field)
                 .ok_or_else(|| format!("dynamic reference field {field:?} has no payload"))?;
-            let value = dynamic_binary_to_toml(bytes, field_layout)
+            let value = dynamic_binary_to_value(bytes, field_layout)
                 .ok_or_else(|| format!("dynamic reference field {field:?} could not be decoded"))?;
             set_table_path_value(table, field, expand_flattened_aggregate_paths(value)?)
         }
     }
 }
 
-fn expand_flattened_aggregate_paths(value: toml::Value) -> Result<toml::Value, String> {
+fn expand_flattened_aggregate_paths(
+    value: acacia_binary::Value,
+) -> Result<acacia_binary::Value, String> {
     match value {
-        toml::Value::Array(values) => values
+        acacia_binary::Value::Array(values) => values
             .into_iter()
             .map(expand_flattened_aggregate_paths)
             .collect::<Result<Vec<_>, _>>()
-            .map(toml::Value::Array),
-        toml::Value::Table(table) => {
-            let mut expanded = toml::Table::new();
+            .map(acacia_binary::Value::Array),
+        acacia_binary::Value::Table(table) => {
+            let mut expanded = acacia_binary::Table::new();
             for (path, value) in table {
                 let value = expand_flattened_aggregate_paths(value)?;
                 let segments = path.split('.').collect::<Vec<_>>();
                 insert_expanded_aggregate_value(&mut expanded, &segments, value)?;
             }
-            Ok(toml::Value::Table(expanded))
+            Ok(acacia_binary::Value::Table(expanded))
         }
         value => Ok(value),
     }
 }
 
 fn insert_expanded_aggregate_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     segments: &[&str],
-    value: toml::Value,
+    value: acacia_binary::Value,
 ) -> Result<(), String> {
     let Some((head, tail)) = segments.split_first() else {
         return Err("aggregate field path is empty".to_string());
@@ -313,7 +315,7 @@ fn insert_expanded_aggregate_value(
     }
     let entry = table
         .entry((*head).to_string())
-        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
     let child = entry
         .as_table_mut()
         .ok_or_else(|| format!("aggregate field path {head:?} conflicts with a scalar leaf"))?;
@@ -321,21 +323,21 @@ fn insert_expanded_aggregate_value(
 }
 
 fn ensure_root_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     root_type: &FieldType,
     segments: &[FieldPathSeg],
 ) -> Result<(), String> {
     let root = root_field_name(segments)?;
     if !table.contains_key(root) {
-        table.insert(root.to_string(), default_toml_for_type(root_type));
+        table.insert(root.to_string(), default_value_for_type(root_type));
     }
     Ok(())
 }
 
 fn set_table_path_value(
-    table: &mut toml::Table,
+    table: &mut acacia_binary::Table,
     path: &str,
-    value: toml::Value,
+    value: acacia_binary::Value,
 ) -> Result<(), String> {
     let segments =
         parse_field_path(path).ok_or_else(|| format!("malformed field path {path:?}"))?;
@@ -346,7 +348,10 @@ fn set_table_path_value(
     set_field_path_value(table, &segments, value)
 }
 
-fn table_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn table_value<'a>(
+    table: &'a acacia_binary::Table,
+    path: &str,
+) -> Option<&'a acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get(path);
     }

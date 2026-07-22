@@ -2,11 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
 use acacia_scripting_core::field_map::{
-    blob_to_toml, dynamic_binary_to_toml, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry,
-    FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID,
+    blob_to_value_table, dynamic_binary_to_value, DynamicFieldKind, DynamicReferenceRole,
+    FieldBlobEntry, FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
+    FIELD_TAG_REFERENCE_RID,
 };
 use acacia_scripting_core::{
-    encode_owner_payload_from_toml, ReferenceId, ReferenceMark, ReferenceRoleContract,
+    encode_owner_payload_from_value, ReferenceId, ReferenceMark, ReferenceRoleContract,
     ReferenceRoot, ScriptReferenceTable,
 };
 
@@ -38,8 +39,8 @@ pub(crate) fn repair_and_sweep_node_references(
 }
 
 pub(crate) fn mark_reachable_node_references(
-    components: &toml::Table,
-    scripts: &toml::Table,
+    components: &acacia_binary::Table,
+    scripts: &acacia_binary::Table,
     field_map: &FieldMapResource,
     registry: &NodeComponentRegistry,
     table: &ScriptReferenceTable,
@@ -51,7 +52,7 @@ pub(crate) fn mark_reachable_node_references(
 }
 
 fn collect_script_roots(
-    scripts: &toml::Table,
+    scripts: &acacia_binary::Table,
     field_map: &FieldMapResource,
     table: &ScriptReferenceTable,
     roots: &mut Vec<ReferenceRoot>,
@@ -68,7 +69,7 @@ fn collect_script_roots(
         let owner = value
             .as_table()
             .ok_or_else(|| format!("script owner {script_name:?} payload is not a table"))?;
-        let payload = encode_owner_payload_from_toml(layout, owner)
+        let payload = encode_owner_payload_from_value(layout, owner)
             .map_err(|message| format!("script owner {script_name:?}: {message}"))?;
         roots.extend(
             table
@@ -80,7 +81,7 @@ fn collect_script_roots(
 }
 
 fn collect_component_roots(
-    components: &toml::Table,
+    components: &acacia_binary::Table,
     field_map: &FieldMapResource,
     registry: &NodeComponentRegistry,
     table: &ScriptReferenceTable,
@@ -103,7 +104,7 @@ fn collect_component_roots(
         let owner = decode_component_owner(component_key, value, descriptor)?;
         let layout = component_owner_layout(descriptor, field_map)?;
         validate_component_layout(descriptor, layout, table)?;
-        let payload = encode_owner_payload_from_toml(layout, &owner)
+        let payload = encode_owner_payload_from_value(layout, &owner)
             .map_err(|message| format!("component owner {:?}: {message}", descriptor.name))?;
         roots.extend(
             table
@@ -180,10 +181,13 @@ fn repair_component_owners(
             &format!("component owner {:?}", descriptor.name),
         )?;
         let repaired = if component_key.parse::<DescriptorId>().is_ok() {
-            encode_component_payload(&descriptor.component_descriptor, toml::Value::Table(owner))
-                .map_err(|message| format!("component owner {:?}: {message}", descriptor.name))?
+            encode_component_payload(
+                &descriptor.component_descriptor,
+                acacia_binary::Value::Table(owner),
+            )
+            .map_err(|message| format!("component owner {:?}: {message}", descriptor.name))?
         } else {
-            toml::Value::Table(owner)
+            acacia_binary::Value::Table(owner)
         };
         node.components.insert(component_key, repaired);
     }
@@ -191,13 +195,13 @@ fn repair_component_owners(
 }
 
 fn repair_owner_table(
-    owner: &mut toml::Table,
+    owner: &mut acacia_binary::Table,
     layout: &FieldBlobEntry,
     table: &ScriptReferenceTable,
     dropped: &BTreeSet<ReferenceId>,
     label: &str,
 ) -> Result<(), String> {
-    let payload = encode_owner_payload_from_toml(layout, owner)
+    let payload = encode_owner_payload_from_value(layout, owner)
         .map_err(|message| format!("{label}: {message}"))?;
     let remapped = table
         .schema()
@@ -219,7 +223,7 @@ fn repair_owner_table(
         .map_err(|error| format!("{label}: {error}"))?;
 
     if remapped.fixed() != payload.fixed() {
-        let decoded = blob_to_toml(remapped.fixed(), &layout.fields);
+        let decoded = blob_to_value_table(remapped.fixed(), &layout.fields);
         for field in &layout.fields {
             if field.type_tag != FIELD_TAG_REFERENCE_RID
                 || owner_table_value(owner, &field.name).is_none()
@@ -254,7 +258,7 @@ fn repair_owner_table(
         if remapped_bytes == original {
             continue;
         }
-        let replacement = dynamic_binary_to_toml(remapped_bytes, field).ok_or_else(|| {
+        let replacement = dynamic_binary_to_value(remapped_bytes, field).ok_or_else(|| {
             format!(
                 "{label}: dynamic field {:?} could not be decoded",
                 field.name
@@ -288,9 +292,9 @@ fn resolve_component_descriptor<'a>(
 
 fn decode_component_owner(
     component_key: &str,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     descriptor: &NodeComponentDescriptor,
-) -> Result<toml::Table, String> {
+) -> Result<acacia_binary::Table, String> {
     if component_key.parse::<DescriptorId>().is_ok() {
         let payload = try_decode_component_payload(component_key, value)
             .map_err(|message| format!("component owner {:?}: {message}", descriptor.name))?;
@@ -494,7 +498,10 @@ fn validate_contract(
     Ok(())
 }
 
-fn owner_table_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+fn owner_table_value<'a>(
+    table: &'a acacia_binary::Table,
+    path: &str,
+) -> Option<&'a acacia_binary::Value> {
     if let Some(value) = table.get(path) {
         return Some(value);
     }
@@ -503,9 +510,9 @@ fn owner_table_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml:
 }
 
 fn owner_table_value_mut<'a>(
-    table: &'a mut toml::Table,
+    table: &'a mut acacia_binary::Table,
     path: &str,
-) -> Option<&'a mut toml::Value> {
+) -> Option<&'a mut acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get_mut(path);
     }

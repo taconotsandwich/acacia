@@ -25,7 +25,8 @@ use glam::{UVec2, Vec2, Vec3};
 
 use crate::authoring::brush::TerrainBrush;
 use crate::components::TexelRect;
-use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::data::{TerrainData, TerrainTileData};
+use crate::heightmap::write_height;
 use crate::query::sample_height_nearest;
 
 /// Common trait for all sculpt/paint/hole tools. Spec §8
@@ -456,84 +457,6 @@ fn for_each_texel_in_region(
                 continue;
             }
             f(x, y, intensity);
-        }
-    }
-}
-
-/// Encode a sub-rectangle of caller-supplied world-space heights into a
-/// heightmap blob, reusing the same per-texel [`write_height`] path the
-/// sculpt brushes use (clamp to `height_range`, then R16Unorm range-map
-/// or R32Float passthrough). `heights` is `region.width * region.height`
-/// values in row-major order (row 0 first). Out-of-range texels are
-/// skipped by `write_height`, so a `region` outside the grid is a no-op
-/// rather than a panic — callers validate the region up front.
-///
-/// This is the shared encoder behind the terrain tile content FFI
-/// (`acacia_terrain_create_tile` / `_update_tile` / `_write_heights`):
-/// keeping it here guarantees script-authored and brush-authored
-/// heightmaps are byte-identical for the same inputs and the same
-/// format.
-pub fn write_heights_region(
-    heightmap: &mut [u8],
-    format: HeightmapFormat,
-    resolution: u32,
-    height_range: (f32, f32),
-    region: TexelRect,
-    heights: &[f32],
-) {
-    let region_width = region.width as usize;
-    for row in 0..region.height {
-        for col in 0..region.width {
-            let idx = (row as usize) * region_width + (col as usize);
-            let Some(&height) = heights.get(idx) else {
-                return;
-            };
-            write_height(
-                heightmap,
-                format,
-                resolution,
-                height_range,
-                region.x + col,
-                region.y + row,
-                height,
-            );
-        }
-    }
-}
-
-/// Write `height` into the heightmap at `(x, y)`, clamping to
-/// `height_range`. No-op when the index is out of bounds.
-fn write_height(
-    heightmap: &mut [u8],
-    format: HeightmapFormat,
-    resolution: u32,
-    height_range: (f32, f32),
-    x: u32,
-    y: u32,
-    height: f32,
-) {
-    if resolution == 0 || x >= resolution || y >= resolution {
-        return;
-    }
-    let clamped = height.clamp(height_range.0, height_range.1);
-    let idx = (y as usize) * (resolution as usize) + (x as usize);
-    match format {
-        HeightmapFormat::R16Unorm => {
-            let byte_idx = idx * 2;
-            if byte_idx + 2 > heightmap.len() {
-                return;
-            }
-            let span = (height_range.1 - height_range.0).max(f32::EPSILON);
-            let normalised = ((clamped - height_range.0) / span).clamp(0.0, 1.0);
-            let raw = (normalised * u16::MAX as f32).round() as u16;
-            heightmap[byte_idx..byte_idx + 2].copy_from_slice(&raw.to_le_bytes());
-        }
-        HeightmapFormat::R32Float => {
-            let byte_idx = idx * 4;
-            if byte_idx + 4 > heightmap.len() {
-                return;
-            }
-            heightmap[byte_idx..byte_idx + 4].copy_from_slice(&clamped.to_le_bytes());
         }
     }
 }

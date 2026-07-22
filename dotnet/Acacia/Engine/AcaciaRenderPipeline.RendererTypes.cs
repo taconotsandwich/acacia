@@ -1,7 +1,4 @@
 #nullable enable
-using System.Globalization;
-using System.Text;
-
 namespace Acacia.Engine;
 
 public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
@@ -50,14 +47,14 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
             _ => Array.Empty<AcaciaRenderFeatureId>(),
         };
 
-    internal static string CreateForwardDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderer3DPath.Forward, includeUi);
+    internal static byte[] CreateForwardDefaultConfigPayload(bool includeUi = true) =>
+        CreateDefaultConfigPayload(AcaciaRenderer3DPath.Forward, includeUi);
 
-    internal static string CreateForwardPlusDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderer3DPath.ForwardPlus, includeUi);
+    internal static byte[] CreateForwardPlusDefaultConfigPayload(bool includeUi = true) =>
+        CreateDefaultConfigPayload(AcaciaRenderer3DPath.ForwardPlus, includeUi);
 
-    internal static string CreateDeferredDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderer3DPath.Deferred, includeUi);
+    internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUi = true) =>
+        CreateDefaultConfigPayload(AcaciaRenderer3DPath.Deferred, includeUi);
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
@@ -86,44 +83,72 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         }
     }
 
-    protected override void AppendRendererSpecificConfig(StringBuilder sb)
+    protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        sb.Append("rendering_path = ");
-        sb.AppendLine(((int)rendering_path).ToString(CultureInfo.InvariantCulture));
+        config["rendering_path"] = (int)rendering_path;
     }
 
-    private static string CreateDefaultConfigToml(AcaciaRenderer3DPath renderingPath, bool includeUi)
+    private static byte[] CreateDefaultConfigPayload(
+        AcaciaRenderer3DPath renderingPath,
+        bool includeUi)
     {
         var renderer = new AcaciaRenderer3DAsset { rendering_path = renderingPath };
-        var sb = new StringBuilder();
-        sb.AppendLine("type = \"AcaciaRenderer3DAsset\"");
-        renderer.AppendRendererSpecificConfig(sb);
-        renderer.AppendRenderTargetSettings(sb);
+        var config = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type"] = nameof(AcaciaRenderer3DAsset),
+            ["rendering_path"] = (int)renderingPath,
+            ["render_target"] = renderer.RenderTargetSettings(),
+        };
+        var features = new List<object>();
 
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ShadowCsm, "atlas_size = 2048, cascade_count = 4, max_distance = 100.0, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1");
+        AddDefaultFeature(
+            features,
+            AcaciaRenderFeatureIdValues.ShadowCsm,
+            FeatureSettings(
+                ("atlas_size", 2048),
+                ("cascade_count", 4),
+                ("max_distance", 100.0f),
+                ("depth_bias", 0.005f),
+                ("slope_bias", 1.5f),
+                ("normal_bias", 0.02f),
+                ("filter_radius", 1),
+                ("cascade_split_lambda", 0.5f),
+                ("quality", 1)));
         if (renderingPath == AcaciaRenderer3DPath.ForwardPlus)
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ForwardPlusLighting, "tile_size = 16, cluster_count_z = 24, max_lights_per_cluster = 64");
+        {
+            AddDefaultFeature(
+                features,
+                AcaciaRenderFeatureIdValues.ForwardPlusLighting,
+                FeatureSettings(
+                    ("tile_size", 16),
+                    ("cluster_count_z", 24),
+                    ("max_lights_per_cluster", 64)));
+        }
         if (renderingPath == AcaciaRenderer3DPath.Deferred)
         {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.GBuffer);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.DeferredLighting);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.GBuffer);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.DeferredLighting);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.OpaqueUnlit);
         }
         else
         {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.OpaqueUnlit);
         }
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Skybox);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Transparent);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Tonemap, "exposure = 1.0, contrast = 1.0");
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Skybox);
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Transparent);
+        AddDefaultFeature(
+            features,
+            AcaciaRenderFeatureIdValues.Tonemap,
+            FeatureSettings(("exposure", 1.0f), ("contrast", 1.0f)));
         if (includeUi)
         {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiWorldSpace);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiScreenCamera);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiScreenCamera);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiOverlay);
         }
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
-        return sb.ToString();
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
+        config["features"] = features;
+        return BinaryValueWriter.EncodeTable(config);
     }
 }
 
@@ -138,17 +163,21 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         AcaciaRenderFeatureIds.Composite,
     };
 
-    internal static string CreateDefaultConfigToml(bool includeUi = true)
+    internal static byte[] CreateDefaultConfigPayload(bool includeUi = true)
     {
         var renderer = new AcaciaRenderer2DAsset();
-        var sb = new StringBuilder();
-        sb.AppendLine("type = \"AcaciaRenderer2DAsset\"");
-        renderer.AppendRenderTargetSettings(sb);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Render2D);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
+        var config = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type"] = nameof(AcaciaRenderer2DAsset),
+            ["render_target"] = renderer.RenderTargetSettings(),
+        };
+        var features = new List<object>();
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Render2D);
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
         if (includeUi)
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
-        return sb.ToString();
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiOverlay);
+        config["features"] = features;
+        return BinaryValueWriter.EncodeTable(config);
     }
 
     protected override void ValidateFeatureDomain(
@@ -209,20 +238,16 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaData
     }
 
     internal static AcaciaRenderFeatureSetting Setting(string key, bool value) =>
-        new(key, value ? "true" : "false");
+        new(key, value);
 
     internal static AcaciaRenderFeatureSetting Setting(string key, int value) =>
-        new(key, value.ToString(CultureInfo.InvariantCulture));
+        new(key, value);
 
     internal static AcaciaRenderFeatureSetting Setting(string key, float value) =>
-        new(key, value.ToString("G7", CultureInfo.InvariantCulture));
+        new(key, value);
 
     internal static AcaciaRenderFeatureSetting Setting(string key, string value) =>
-        new(key, $"\"{EscapeTomlString(value)}\"");
-
-    protected static string EscapeTomlString(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("\"", "\\\"", StringComparison.Ordinal);
+        new(key, value);
 
     protected static void AddInvalidSetting(
         string assetId,

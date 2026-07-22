@@ -89,9 +89,8 @@ fn clone_merges_slot_reshell_into_existing_pending_fields() {
     // Model the raw-attach window: a live slot PLUS lingering authored fields for
     // a second, unrelated script type.
     let mut lingering = PendingScriptFields::default();
-    lingering
-        .scripts
-        .insert("OtherScript".to_string(), b"hp = 10\n".to_vec());
+    let other_payload = authored_fields("hp = 10\n");
+    lingering.insert_authored_fields("OtherScript".to_string(), other_payload.clone());
     world.add_component(source_entity, lingering);
 
     let clone = world
@@ -117,7 +116,7 @@ fn clone_merges_slot_reshell_into_existing_pending_fields() {
     );
     assert_eq!(
         clone_pending.scripts.get("OtherScript").map(Vec::as_slice),
-        Some(b"hp = 10\n".as_slice()),
+        Some(other_payload.as_slice()),
         "authored pending entry is deep-copied onto the clone"
     );
 
@@ -129,7 +128,7 @@ fn clone_merges_slot_reshell_into_existing_pending_fields() {
     assert_eq!(source_pending.scripts.len(), 1);
     assert_eq!(
         source_pending.scripts.get("OtherScript").map(Vec::as_slice),
-        Some(b"hp = 10\n".as_slice())
+        Some(other_payload.as_slice())
     );
     assert!(
         !source_pending.scripts.contains_key("TestScript"),
@@ -160,8 +159,8 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
 
     // Lingering authored entry for the SAME type, with different bytes.
     let mut lingering = PendingScriptFields::default();
-    lingering.insert_authored(canonical_name.to_string(), b"speed = 0.5\n".to_vec());
-    lingering.insert_authored("TestScript".to_string(), b"speed = 1.0\n".to_vec());
+    lingering.insert_authored_fields(canonical_name.to_string(), authored_fields("speed = 0.5\n"));
+    lingering.insert_authored_fields("TestScript".to_string(), authored_fields("speed = 1.0\n"));
     world.add_component(source_entity, lingering);
 
     let clone = world
@@ -182,8 +181,8 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
         .expect("reshell entry present");
     assert!(!clone_pending.scripts.contains_key("TestScript"));
     // Slot-derived reshell wins: 4 raw fixed-field blob bytes (3.5), NOT the
-    // authored TOML text.
-    assert_eq!(blob.len(), 4, "slot reshell blob wins over authored TOML");
+    // authored field payload.
+    assert_eq!(blob.len(), 4, "slot reshell blob wins over authored fields");
     assert_eq!(f32::from_le_bytes(blob[..].try_into().unwrap()), 3.5);
 
     clear_world_ptr();
@@ -229,9 +228,10 @@ fn clone_deep_copies_dynamic_script_fields() {
 
     let entity = acacia_entity_create();
     let mut pending = PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("TestScript".to_string(), b"label = \"Spawned\"\n".to_vec());
+    pending.insert_authored_fields(
+        "TestScript".to_string(),
+        authored_fields("label = \"Spawned\"\n"),
+    );
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(
@@ -254,8 +254,8 @@ fn clone_deep_copies_dynamic_script_fields() {
         .bytes
         .clone();
     assert_eq!(
-        dynamic_binary_to_toml(&clone_value, &label_field),
-        Some(toml::Value::String("Spawned".to_string()))
+        dynamic_binary_to_value(&clone_value, &label_field),
+        Some(acacia_binary::Value::String("Spawned".to_string()))
     );
 
     assert_eq!(

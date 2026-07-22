@@ -35,14 +35,11 @@ internal static class GraphicsRuntimeInfoJson
         using JsonDocument document = JsonDocument.Parse(utf8Json);
         JsonElement root = document.RootElement;
         GraphicsBackendInfo active = ReadBackend(root.GetProperty("active_backend"));
-        GraphicsBackendInfo[] linked = ReadArray(
-            root.GetProperty("linked_backends"),
-            ReadBackend);
         GraphicsAdapterInfo adapter = ReadAdapter(root.GetProperty("adapter"));
         GraphicsSelectionAttempt[] attempts = ReadArray(
             root.GetProperty("selection_attempts"),
             ReadSelectionAttempt);
-        return new GraphicsRuntimeInfo(active, linked, adapter, attempts);
+        return new GraphicsRuntimeInfo(active, adapter, attempts);
     }
 
     private static GraphicsBackendInfo ReadBackend(JsonElement element) => new(

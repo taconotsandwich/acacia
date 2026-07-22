@@ -59,7 +59,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "policy".to_string(),
-                format_version: crate::NODE_FILE_FORMAT_V1,
+                format_version: crate::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -70,12 +70,21 @@ mod tests {
                 dimension: Some("general".to_string()),
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::toml! {
-                    Presentation = {}
-                    Simulation = { value = 1 }
-                },
+                components: acacia_binary::Table::from_iter([
+                    (
+                        "Presentation".into(),
+                        acacia_binary::Value::Table(acacia_binary::Table::new()),
+                    ),
+                    (
+                        "Simulation".into(),
+                        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                            "value".into(),
+                            acacia_binary::Value::Integer(1),
+                        )])),
+                    ),
+                ]),
                 refs: Default::default(),
-                scripts: toml::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 instance: None,
                 overrides: None,
             }],

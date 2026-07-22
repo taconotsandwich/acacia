@@ -11,7 +11,7 @@ impl EditorState {
         &self,
         meta: &ExpansionMeta,
         node: &Node,
-    ) -> Result<(String, Option<toml::Table>), EditorStateError> {
+    ) -> Result<(String, Option<acacia_binary::Table>), EditorStateError> {
         match node.dimension {
             NodeDimension::General => Err(EditorStateError::GeneralNodeTransform),
             NodeDimension::D3 => {

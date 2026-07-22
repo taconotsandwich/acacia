@@ -167,12 +167,15 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
 
     let entity = world.spawn();
     let asset_id = AssetId::new();
-    let value = toml::Value::Table(toml::Table::from_iter([
+    let value = acacia_binary::Value::Table(acacia_binary::Table::from_iter([
         (
             "Asset".to_owned(),
-            toml::Value::String(asset_id.to_string()),
+            acacia_binary::Value::String(asset_id.to_string()),
         ),
-        ("Interactive".to_owned(), toml::Value::Boolean(false)),
+        (
+            "Interactive".to_owned(),
+            acacia_binary::Value::Boolean(false),
+        ),
     ]));
     (descriptor.deserialize_fn)(&mut world, entity, &value).unwrap();
 

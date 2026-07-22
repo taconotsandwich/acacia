@@ -46,7 +46,10 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     let entity = world.spawn();
     acacia_scripting_core::PendingScriptFields::register(&mut world);
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending.insert_authored(SCRIPT_NAME.to_owned(), Vec::new());
+    pending.insert_authored_fields(
+        SCRIPT_NAME.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+    );
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);
@@ -159,9 +162,10 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.Malformed".to_owned(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.Malformed".to_owned(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -229,9 +233,10 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.ZeroHandle".to_owned(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.ZeroHandle".to_owned(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

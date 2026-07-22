@@ -14,7 +14,7 @@ fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
-        toml::Value::String("ScreenSpaceCamera".to_string()),
+        acacia_binary::Value::String("ScreenSpaceCamera".to_string()),
     );
 
     let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
@@ -51,11 +51,11 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
-        toml::Value::String("ScreenSpaceCamera".to_string()),
+        acacia_binary::Value::String("ScreenSpaceCamera".to_string()),
     );
     table.insert(
         "TargetCamera".to_string(),
-        toml::Value::String(camera_id.to_string()),
+        acacia_binary::Value::String(camera_id.to_string()),
     );
 
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
@@ -80,7 +80,7 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
-        toml::Value::String("WorldSpace".to_string()),
+        acacia_binary::Value::String("WorldSpace".to_string()),
     );
 
     let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
@@ -114,11 +114,11 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
-        toml::Value::String("WorldSpace".to_string()),
+        acacia_binary::Value::String("WorldSpace".to_string()),
     );
     table.insert(
         "WorldPlacement".to_string(),
-        toml::Value::String(placement_id.to_string()),
+        acacia_binary::Value::String(placement_id.to_string()),
     );
 
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();

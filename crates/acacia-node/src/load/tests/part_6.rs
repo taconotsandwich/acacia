@@ -340,10 +340,11 @@ Target = [10.0, 0.0, 0.0]
         .expect("entity must have PendingScriptFields");
 
     assert!(pending.scripts.contains_key("EnemyAI"));
-    let enemy_blob = &pending.scripts["EnemyAI"];
-    let enemy_toml = std::str::from_utf8(enemy_blob).unwrap();
-    let parsed: toml::Table = toml::from_str(enemy_toml).unwrap();
-    assert_eq!(parsed["Speed"], toml::Value::Float(5.0));
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["EnemyAI"],
+    )
+    .unwrap();
+    assert_eq!(parsed["Speed"], acacia_binary::Value::Float(5.0));
 }
 
 #[cfg(feature = "scripting")]
@@ -390,12 +391,16 @@ enabled = false
     assert!(pending.scripts.contains_key("DisabledAI"));
     assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
     assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
-    let enabled_toml = std::str::from_utf8(&pending.scripts["EnabledAI"]).unwrap();
-    let parsed: toml::Table = toml::from_str(enabled_toml).unwrap();
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["EnabledAI"],
+    )
+    .unwrap();
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
-    let disabled_toml = std::str::from_utf8(&pending.scripts["DisabledAI"]).unwrap();
-    let parsed: toml::Table = toml::from_str(disabled_toml).unwrap();
-    assert_eq!(parsed["Speed"], toml::Value::Float(7.0));
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["DisabledAI"],
+    )
+    .unwrap();
+    assert_eq!(parsed["Speed"], acacia_binary::Value::Float(7.0));
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
 }
 
@@ -478,8 +483,8 @@ Speed = 5.0
     assert!(tree.nodes[0].scripts.contains_key("EnemyAI"));
 
     let enemy = &tree.nodes[0].scripts["EnemyAI"];
-    if let toml::Value::Table(t) = enemy {
-        assert_eq!(t["Speed"], toml::Value::Float(5.0));
+    if let acacia_binary::Value::Table(t) = enemy {
+        assert_eq!(t["Speed"], acacia_binary::Value::Float(5.0));
     } else {
         panic!("scripts.EnemyAI must be a table");
     }

@@ -34,8 +34,8 @@ extern "C" {
         asset_id_ptr: u32,
         asset_id_len: i32,
         type_id: u64,
-        toml_ptr: u32,
-        toml_len: i32,
+        payload_ptr: u32,
+        payload_len: i32,
     ) -> i32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedDataEvict)]
@@ -45,8 +45,8 @@ extern "C" {
     fn js_managed_data_reload(
         asset_id_ptr: u32,
         asset_id_len: i32,
-        toml_ptr: u32,
-        toml_len: i32,
+        payload_ptr: u32,
+        payload_len: i32,
     ) -> i32;
 }
 
@@ -187,15 +187,15 @@ unsafe extern "C" fn web_managed_data_load(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
     type_id: u64,
-    toml_ptr: *const u8,
-    toml_len: i32,
+    payload_ptr: *const u8,
+    payload_len: i32,
 ) -> i32 {
     js_managed_data_load(
         asset_id_ptr as u32,
         asset_id_len,
         type_id,
-        toml_ptr as u32,
-        toml_len,
+        payload_ptr as u32,
+        payload_len,
     )
 }
 
@@ -206,8 +206,13 @@ unsafe extern "C" fn web_managed_data_evict(asset_id_ptr: *const u8, asset_id_le
 unsafe extern "C" fn web_managed_data_reload(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
-    toml_ptr: *const u8,
-    toml_len: i32,
+    payload_ptr: *const u8,
+    payload_len: i32,
 ) -> i32 {
-    js_managed_data_reload(asset_id_ptr as u32, asset_id_len, toml_ptr as u32, toml_len)
+    js_managed_data_reload(
+        asset_id_ptr as u32,
+        asset_id_len,
+        payload_ptr as u32,
+        payload_len,
+    )
 }

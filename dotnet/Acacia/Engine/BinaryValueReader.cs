@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Reader for the binary <c>AVAL</c> value encoding of a .acaciadata payload, the byte-for-byte
-/// counterpart of the Rust <c>acacia_loader::binary_value</c> codec.
+/// counterpart of the Rust <c>acacia_binary::binary_value</c> codec.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,21 +14,20 @@ namespace Acacia.Engine;
 /// only <c>u16</c> is the version. Integers are <c>i64</c> and floats <c>f64</c>, both little-endian.
 /// </para>
 /// <para>
-/// <see cref="Parse"/> produces the same <c>(typeName, fields)</c> shape as
-/// <see cref="TomlReader.Parse"/>: strings, <see cref="long"/>, <see cref="double"/>,
+/// <see cref="Parse"/> produces a <c>(typeName, fields)</c> pair containing strings,
+/// <see cref="long"/>, <see cref="double"/>,
 /// <see cref="bool"/>, <see cref="List{T}"/>, and ordinal <see cref="Dictionary{TKey,TValue}"/>,
-/// with the root <c>type</c> envelope extracted and validated, so a baked binary asset and its TOML
-/// source flow through the managed data loader identically.
+/// with the root <c>type</c> envelope extracted and validated.
 /// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class BinaryValueReader
 {
     private static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    private const ushort FormatV1 = 1;
+    private const ushort Format = 1;
 
     // Value tag bytes. Every encoded value is a single tag followed by its payload; the tags mirror
-    // acacia_loader::binary_value one-for-one.
+    // acacia_binary::binary_value one-for-one.
     private const byte TagString = 0;
     private const byte TagInteger = 1;
     private const byte TagFloat = 2;
@@ -42,24 +41,16 @@ public static class BinaryValueReader
 
     /// <summary>
     /// Parses a binary <c>AVAL</c> payload into a type name and a (possibly nested) field dictionary,
-    /// mirroring <see cref="TomlReader.Parse"/>. Throws <see cref="FormatException"/> on a bad magic,
+    /// Throws <see cref="FormatException"/> on a bad magic,
     /// an unsupported version, an unknown value tag, a truncated payload, trailing bytes, a non-table
     /// root, or a missing/non-string <c>type</c> envelope.
     /// </summary>
     public static (string typeName, Dictionary<string, object> fields) Parse(ReadOnlySpan<byte> bytes)
     {
-        int pos = 0;
-        ReadHeader(bytes, ref pos);
-
-        var root = ReadValue(bytes, ref pos);
-        if (pos != bytes.Length)
-            throw new FormatException($"Binary value: {bytes.Length - pos} trailing byte(s) after complete value.");
-
-        if (root is not Dictionary<string, object> table)
-            throw new FormatException("Binary data asset root is not a table.");
+        var table = DecodeTable(bytes);
 
         // The root `type` key is the asset-type envelope; strip it so `fields` carries only bindable
-        // data, exactly as TomlReader.Parse omits the root type from its returned dictionary.
+        // data.
         if (!table.Remove("type", out var typeValue))
             throw new FormatException("Binary data asset is missing required 'type' key.");
         if (typeValue is not string typeName)
@@ -69,6 +60,20 @@ public static class BinaryValueReader
         return (typeName, table);
     }
 
+    internal static Dictionary<string, object> DecodeTable(ReadOnlySpan<byte> bytes)
+    {
+        int pos = 0;
+        ReadHeader(bytes, ref pos);
+
+        var root = ReadValue(bytes, ref pos);
+        if (pos != bytes.Length)
+            throw new FormatException($"Binary value: {bytes.Length - pos} trailing byte(s) after complete value.");
+
+        if (root is not Dictionary<string, object> table)
+            throw new FormatException("Binary value root is not a table.");
+        return table;
+    }
+
     private static void ReadHeader(ReadOnlySpan<byte> bytes, ref int pos)
     {
         if (!StartsWithMagic(bytes))
@@ -76,7 +81,7 @@ public static class BinaryValueReader
         pos = Magic.Length;
 
         ushort version = ReadU16(bytes, ref pos);
-        if (version != FormatV1)
+        if (version != Format)
             throw new FormatException($"Binary value: unsupported version {version}.");
     }
 
@@ -89,8 +94,7 @@ public static class BinaryValueReader
             TagInteger => ReadI64(bytes, ref pos),
             TagFloat => ReadF64(bytes, ref pos),
             TagBoolean => ReadBool(bytes, ref pos),
-            // Parity with TomlReader, whose object model has no datetime: data-asset fields are
-            // scalars, arrays, and tables, never datetimes.
+            // Data-asset fields are scalars, arrays, and tables, never datetimes.
             TagDatetime => throw new FormatException("Binary value: datetime fields are not supported in data assets."),
             TagArray => ReadArray(bytes, ref pos),
             TagTable => ReadTable(bytes, ref pos),

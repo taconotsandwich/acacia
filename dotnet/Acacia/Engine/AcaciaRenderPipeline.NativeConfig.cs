@@ -1,7 +1,4 @@
 #nullable enable
-using System.Globalization;
-using System.Text;
-
 namespace Acacia.Engine;
 
 public abstract partial class AcaciaRendererAsset {
@@ -333,14 +330,16 @@ public abstract partial class AcaciaRendererAsset {
             _ => slot.Name,
         };
 
-    internal string ToPipelineConfigToml()
+    internal byte[] ToPipelineConfigPayload()
     {
-        var sb = new StringBuilder();
-        sb.Append("type = \"");
-        sb.Append(RendererAssetTypeName);
-        sb.AppendLine("\"");
-        AppendRendererSpecificConfig(sb);
-        AppendRenderTargetSettings(sb);
+        var config = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type"] = RendererAssetTypeName,
+            ["render_target"] = RenderTargetSettings(),
+        };
+        AddRendererSpecificConfig(config);
+
+        var features = new List<object>();
         foreach (var feature in GetFeatureDescriptors())
         {
             if (!IsNativeBackedFeatureId(feature.Id))
@@ -351,65 +350,61 @@ public abstract partial class AcaciaRendererAsset {
                 continue;
             }
 
-            sb.AppendLine();
-            sb.AppendLine("[[features]]");
-            sb.Append("id = \"");
-            sb.Append(EscapeTomlString(feature.Id.Value));
-            sb.AppendLine("\"");
-            sb.Append("enabled = ");
-            sb.AppendLine(feature.Enabled ? "true" : "false");
-            AppendInlineSettings(sb, feature.Settings);
+            var settings = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (AcaciaRenderFeatureSetting setting in feature.Settings)
+                settings.Add(setting.Key, setting.Value);
+
+            features.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["id"] = feature.Id.Value,
+                ["enabled"] = feature.Enabled,
+                ["settings"] = settings,
+            });
         }
-        return sb.ToString();
+        config["features"] = features;
+        return BinaryValueWriter.EncodeTable(config);
     }
 
-    protected virtual void AppendRendererSpecificConfig(StringBuilder sb)
+    protected virtual void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
     }
 
-    protected static void AppendDefaultFeature(StringBuilder sb, string id, string? settings = null)
+    protected static void AddDefaultFeature(
+        List<object> features,
+        string id,
+        IReadOnlyDictionary<string, object>? settings = null)
     {
-        sb.AppendLine();
-        sb.AppendLine("[[features]]");
-        sb.Append("id = \"");
-        sb.Append(EscapeTomlString(id));
-        sb.AppendLine("\"");
-        sb.AppendLine("enabled = true");
-        if (!string.IsNullOrWhiteSpace(settings))
+        features.Add(new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            sb.Append("settings = { ");
-            sb.Append(settings);
-            sb.AppendLine(" }");
-        }
+            ["id"] = id,
+            ["enabled"] = true,
+            ["settings"] = settings ?? new Dictionary<string, object>(StringComparer.Ordinal),
+        });
+    }
+
+    protected static IReadOnlyDictionary<string, object> FeatureSettings(
+        params (string Key, object Value)[] entries)
+    {
+        var settings = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach ((string key, object value) in entries)
+            settings.Add(key, value);
+        return settings;
     }
 
     public void ApplyToNative() =>
         AcaciaRenderPipeline.ApplyRenderer(this);
 
-    protected static string EscapeTomlString(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("\"", "\\\"", StringComparison.Ordinal);
+    protected Dictionary<string, object> RenderTargetSettings() =>
+        new(StringComparer.Ordinal)
+        {
+            ["render_scale"] = render_scale,
+            ["hdr_format"] = ToConfigString(hdr_format),
+            ["ldr_format"] = ToConfigString(ldr_format),
+            ["depth_format"] = ToConfigString(depth_format),
+            ["sample_count"] = sample_count,
+        };
 
-    protected void AppendRenderTargetSettings(StringBuilder sb)
-    {
-        sb.AppendLine();
-        sb.AppendLine("[render_target]");
-        sb.Append("render_scale = ");
-        sb.AppendLine(render_scale.ToString("G7", CultureInfo.InvariantCulture));
-        sb.Append("hdr_format = \"");
-        sb.Append(ToTomlString(hdr_format));
-        sb.AppendLine("\"");
-        sb.Append("ldr_format = \"");
-        sb.Append(ToTomlString(ldr_format));
-        sb.AppendLine("\"");
-        sb.Append("depth_format = \"");
-        sb.Append(ToTomlString(depth_format));
-        sb.AppendLine("\"");
-        sb.Append("sample_count = ");
-        sb.AppendLine(sample_count.ToString(CultureInfo.InvariantCulture));
-    }
-
-    private static string ToTomlString(AcaciaHdrRenderTargetFormat format) =>
+    private static string ToConfigString(AcaciaHdrRenderTargetFormat format) =>
         format switch
         {
             AcaciaHdrRenderTargetFormat.Rgba16Float => "rgba16_float",
@@ -418,7 +413,7 @@ public abstract partial class AcaciaRendererAsset {
             _ => throw new InvalidOperationException($"Unsupported HDR render target format '{format}'."),
         };
 
-    private static string ToTomlString(AcaciaLdrRenderTargetFormat format) =>
+    private static string ToConfigString(AcaciaLdrRenderTargetFormat format) =>
         format switch
         {
             AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb => "rgba8_unorm_srgb",
@@ -428,7 +423,7 @@ public abstract partial class AcaciaRendererAsset {
             _ => throw new InvalidOperationException($"Unsupported LDR render target format '{format}'."),
         };
 
-    private static string ToTomlString(AcaciaDepthRenderTargetFormat format) =>
+    private static string ToConfigString(AcaciaDepthRenderTargetFormat format) =>
         format switch
         {
             AcaciaDepthRenderTargetFormat.Depth32Float => "depth32_float",
@@ -437,23 +432,4 @@ public abstract partial class AcaciaRendererAsset {
             _ => throw new InvalidOperationException($"Unsupported depth render target format '{format}'."),
         };
 
-    private static void AppendInlineSettings(
-        StringBuilder sb,
-        IReadOnlyList<AcaciaRenderFeatureSetting> settings)
-    {
-        if (settings.Count == 0)
-            return;
-
-        sb.Append("settings = { ");
-        for (int i = 0; i < settings.Count; i++)
-        {
-            if (i > 0)
-                sb.Append(", ");
-
-            sb.Append(settings[i].Key);
-            sb.Append(" = ");
-            sb.Append(settings[i].TomlValue);
-        }
-        sb.AppendLine(" }");
-    }
 }

@@ -66,24 +66,26 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     let mut node = Node::new(node_id.clone(), "Reference Owner");
     node.components.insert(
         "Owner".to_string(),
-        toml::Value::Table(toml::Table::from_iter([
-            ("target".to_string(), toml::Value::Integer(0)),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("target".to_string(), acacia_binary::Value::Integer(0)),
             (
                 "targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             ),
             (
                 "aggregate_targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
-                    (
-                        "Holder".to_string(),
-                        toml::Value::Table(toml::Table::from_iter([(
-                            "Target".to_string(),
-                            toml::Value::Integer(0),
-                        )])),
-                    ),
-                    ("Weight".to_string(), toml::Value::Integer(9)),
-                ]))]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Table(
+                    acacia_binary::Table::from_iter([
+                        (
+                            "Holder".to_string(),
+                            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                                "Target".to_string(),
+                                acacia_binary::Value::Integer(0),
+                            )])),
+                        ),
+                        ("Weight".to_string(), acacia_binary::Value::Integer(9)),
+                    ]),
+                )]),
             ),
         ])),
     );

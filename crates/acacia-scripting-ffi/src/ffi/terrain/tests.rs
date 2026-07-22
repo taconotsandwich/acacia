@@ -5,10 +5,11 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::authoring::write_heights_region;
+#[cfg(feature = "terrain-authoring")]
+use acacia_terrain::MAX_LAYERS;
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData, TerrainTile, TerrainTileData,
-    TexelRect, TileState, MAX_LAYERS,
+    write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
+    TerrainTile, TerrainTileData, TexelRect, TileState,
 };
 use glam::UVec2;
 
@@ -144,5 +145,6 @@ fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<
 }
 
 include!("tests/sampling.rs");
+#[cfg(feature = "terrain-authoring")]
 include!("tests/editor.rs");
 include!("tests/tiles.rs");

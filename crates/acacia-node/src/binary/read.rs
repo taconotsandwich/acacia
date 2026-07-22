@@ -6,15 +6,15 @@ pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
         return Err(NodeError::BinaryDe("invalid magic bytes".into()));
     }
     let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
-    if version != BINARY_FORMAT_V2 {
+    if version != BINARY_FORMAT {
         return Err(NodeError::BinaryDe(format!(
-            "unsupported format version: {version}; expected v2"
+            "unsupported packed-node format: {version}"
         )));
     }
-    read_binary_v1(data)
+    read_binary_body(data)
 }
 
-fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
+fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
     if data.len() < HEADER_SIZE {
         return Err(NodeError::BinaryDe("file too small for header".into()));
     }
@@ -60,7 +60,7 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
     }
     if reference_data_offset < node_header_offset || string_table_offset < reference_data_offset {
         return Err(NodeError::BinaryDe(
-            "v1 section offsets are not monotonically ordered".to_string(),
+            "packed-node section offsets are not monotonically ordered".to_string(),
         ));
     }
     if node_header_offset < component_table_end_offset
@@ -87,9 +87,8 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
     let node_header_bytes = &data[node_header_offset..node_header_end];
     let node_header_value =
         binary_value::decode(node_header_bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-    let node_header: NodeHeader = node_header_value
-        .try_into()
-        .map_err(|e: toml::de::Error| NodeError::BinaryDe(format!("node header: {}", e)))?;
+    let node_header: NodeHeader = acacia_binary::from_value(node_header_value)
+        .map_err(|error| NodeError::BinaryDe(format!("node header: {error}")))?;
 
     let mut comp_blobs = Vec::with_capacity(component_blob_count);
     let mut comp_offset = node_table_end_offset;
@@ -215,17 +214,15 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
             TRANSFORM_KIND_3D => {
                 let value = binary_value::decode(transform_bytes)
                     .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                let transform: Transform3DData = value.try_into().map_err(|e: toml::de::Error| {
-                    NodeError::BinaryDe(format!("transform_3d: {}", e))
-                })?;
+                let transform: Transform3DData = acacia_binary::from_value(value)
+                    .map_err(|error| NodeError::BinaryDe(format!("transform_3d: {error}")))?;
                 (Some(transform), None)
             }
             TRANSFORM_KIND_2D => {
                 let value = binary_value::decode(transform_bytes)
                     .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                let transform: Transform2DData = value.try_into().map_err(|e: toml::de::Error| {
-                    NodeError::BinaryDe(format!("transform_2d: {}", e))
-                })?;
+                let transform: Transform2DData = acacia_binary::from_value(value)
+                    .map_err(|error| NodeError::BinaryDe(format!("transform_2d: {error}")))?;
                 (None, Some(transform))
             }
             TRANSFORM_KIND_NONE => (None, None),
@@ -246,7 +243,7 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
 
         let scripts = if scripts_len == 0 {
             validate_absent_offset(scripts_off, "scripts")?;
-            toml::Table::new()
+            acacia_binary::Table::new()
         } else {
             let bytes = strings.read_bytes(scripts_off, scripts_len)?;
             read_scripts_blob(bytes)?
@@ -267,7 +264,7 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
             let value =
                 binary_value::decode(bytes).map_err(|e| NodeError::BinaryDe(e.to_string()))?;
             match value {
-                toml::Value::Table(table) => Some(table),
+                acacia_binary::Value::Table(table) => Some(table),
                 _ => {
                     return Err(NodeError::BinaryDe(
                         "overrides payload is not a table".to_string(),
@@ -294,7 +291,7 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
         }
         expected_component_start = comp_end;
 
-        let mut components = toml::Table::new();
+        let mut components = acacia_binary::Table::new();
         for &(tn_off, tn_len, d_off, d_len) in comp_blobs.iter().skip(comp_start).take(comp_count) {
             let type_name = strings.read(tn_off, tn_len)?;
             let comp_bytes = strings.read_bytes(d_off, d_len)?;
@@ -357,7 +354,7 @@ fn read_binary_v1(data: &[u8]) -> Result<NodeFile, NodeError> {
         header: node_header,
         nodes,
     };
-    crate::load::validate_node_file_v1(&node_file)?;
+    crate::load::validate_node_file(&node_file)?;
     Ok(node_file)
 }
 
@@ -450,8 +447,8 @@ impl<'a> StringTableReader<'a> {
     }
 
     /// Read a raw-byte entry (no UTF-8 requirement), applying the same
-    /// coverage/terminator accounting as [`read`]. Used for the v1 scripts
-    /// container, which stores binary TLV rather than text.
+    /// coverage/terminator accounting as [`read`]. Used for binary-value
+    /// payloads rather than text.
     fn read_bytes(&mut self, offset: usize, len: usize) -> Result<&'a [u8], NodeError> {
         let data = self.data;
         let content_end = offset

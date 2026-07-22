@@ -52,11 +52,11 @@ pub(super) fn direct_dynamic_field(
 
 pub(super) fn direct_dynamic_default(
     field: &DynamicFieldEntry,
-    value: toml::Value,
+    value: acacia_binary::Value,
 ) -> DynamicFieldDefault {
     DynamicFieldDefault {
         name: field.name.clone(),
-        bytes: dynamic_toml_to_binary(&value, field).expect("valid test dynamic default"),
+        bytes: dynamic_value_to_binary(&value, field).expect("valid test dynamic default"),
     }
 }
 
@@ -112,12 +112,15 @@ pub(super) fn direct_reference_type_entry(full_name: &str, marker: u8) -> Refere
             dynamic_fields: vec![label.clone(), values.clone()],
             default_blob,
             dynamic_defaults: vec![
-                direct_dynamic_default(&label, toml::Value::Integer(i64::from(marker + 2))),
+                direct_dynamic_default(
+                    &label,
+                    acacia_binary::Value::Integer(i64::from(marker + 2)),
+                ),
                 direct_dynamic_default(
                     &values,
-                    toml::Value::Array(vec![
-                        toml::Value::Integer(i64::from(marker + 3)),
-                        toml::Value::Integer(i64::from(marker + 4)),
+                    acacia_binary::Value::Array(vec![
+                        acacia_binary::Value::Integer(i64::from(marker + 3)),
+                        acacia_binary::Value::Integer(i64::from(marker + 4)),
                     ]),
                 ),
             ],
@@ -211,7 +214,7 @@ pub(super) fn direct_reference_owner_layout(full_name: &str) -> FieldBlobEntry {
         set_targets,
         aggregate_targets,
     ];
-    let empty = toml::Value::Array(Vec::new());
+    let empty = acacia_binary::Value::Array(Vec::new());
     FieldBlobEntry {
         network_schema_id: 0,
         type_id: xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0),
@@ -434,7 +437,7 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
                 default_blob: Vec::new(),
                 dynamic_defaults: vec![direct_dynamic_default(
                     &dynamic,
-                    toml::Value::Array(Vec::new()),
+                    acacia_binary::Value::Array(Vec::new()),
                 )],
             }],
             reference_types,
@@ -470,11 +473,11 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
     let mut node = Node::new(&node_id, "Nested Owner");
     node.components.insert(
         "NestedOwner".to_string(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "settings".to_string(),
-            toml::Value::Table(toml::Table::from_iter([(
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
                 "targets".to_string(),
-                toml::Value::Array(vec![toml::Value::Integer(0)]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)]),
             )])),
         )])),
     );

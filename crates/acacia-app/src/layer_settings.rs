@@ -1,3 +1,4 @@
+use acacia_binary::{Table, Value};
 use acacia_ecs::tags::{CollisionMatrices, LayerNames};
 use acacia_ecs::Resource;
 
@@ -16,9 +17,9 @@ pub struct LayerSettings {
 impl LayerSettings {
     pub const DEFAULT_LAYER_NAMES: &'static str = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
 
-    fn matrix_from_table(table: &toml::Table, key: &str) -> [u32; 32] {
+    fn matrix_from_table(table: &Table, key: &str) -> [u32; 32] {
         let mut matrix = [u32::MAX; 32];
-        let Some(values) = table.get(key).and_then(toml::Value::as_array) else {
+        let Some(values) = table.get(key).and_then(Value::as_array) else {
             return matrix;
         };
 
@@ -30,11 +31,11 @@ impl LayerSettings {
         matrix
     }
 
-    fn matrix_to_value(matrix: &[u32; 32]) -> toml::Value {
-        toml::Value::Array(
+    fn matrix_to_value(matrix: &[u32; 32]) -> Value {
+        Value::Array(
             matrix
                 .iter()
-                .map(|&mask| toml::Value::Integer(mask as i64))
+                .map(|&mask| Value::Integer(mask as i64))
                 .collect(),
         )
     }
@@ -56,11 +57,11 @@ impl SettingsProvider for LayerSettings {
     const KEY: &'static str = "layers";
     const DISPLAY_NAME: &'static str = "Layers";
 
-    fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
             layer_names: table
                 .get("layer_names")
-                .and_then(toml::Value::as_str)
+                .and_then(Value::as_str)
                 .unwrap_or(Self::DEFAULT_LAYER_NAMES)
                 .to_string(),
             collision_matrix_3d: Self::matrix_from_table(table, "collision_matrix_3d"),
@@ -68,11 +69,11 @@ impl SettingsProvider for LayerSettings {
         })
     }
 
-    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
-        let mut table = toml::Table::new();
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        let mut table = Table::new();
         table.insert(
             "layer_names".to_string(),
-            toml::Value::String(self.layer_names.clone()),
+            Value::String(self.layer_names.clone()),
         );
         table.insert(
             "collision_matrix_3d".to_string(),
@@ -160,7 +161,7 @@ mod tests {
         std::fs::create_dir_all(&settings_dir).unwrap();
         std::fs::write(
             settings_dir.join("layers.acaciadata"),
-            "layer_names = \"Default,Gameplay,,UI\"\n",
+            crate::settings::bake_settings_fixture("layer_names = \"Default,Gameplay,,UI\"\n"),
         )
         .unwrap();
 
@@ -178,8 +179,8 @@ mod tests {
 
     #[test]
     fn missing_matrix_keys_default_to_all_collide() {
-        let table: toml::Table = "layer_names = \"Default\"\n".parse().unwrap();
-        let settings = LayerSettings::from_toml_table(&table).unwrap();
+        let table: Table = toml::from_str("layer_names = \"Default\"\n").unwrap();
+        let settings = LayerSettings::from_value_table(&table).unwrap();
         assert_eq!(settings.collision_matrix_3d, [u32::MAX; 32]);
         assert_eq!(settings.collision_matrix_2d, [u32::MAX; 32]);
     }
@@ -200,8 +201,8 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        let table: toml::Table = body.parse().unwrap();
-        let settings = LayerSettings::from_toml_table(&table).unwrap();
+        let table: Table = toml::from_str(&body).unwrap();
+        let settings = LayerSettings::from_value_table(&table).unwrap();
         assert_eq!(settings.collision_matrix_3d[0], !(1 << 1));
         assert_eq!(settings.collision_matrix_3d[1], !(1 << 0));
         assert_eq!(settings.collision_matrix_3d[2], u32::MAX);
@@ -214,8 +215,8 @@ mod tests {
         let mut settings = LayerSettings::default();
         settings.collision_matrix_3d[5] = 0b1010;
         settings.collision_matrix_2d[7] = 0b0101;
-        let table = settings.to_toml_table().unwrap();
-        let restored = LayerSettings::from_toml_table(&table).unwrap();
+        let table = settings.to_value_table().unwrap();
+        let restored = LayerSettings::from_value_table(&table).unwrap();
         assert_eq!(restored.collision_matrix_3d, settings.collision_matrix_3d);
         assert_eq!(restored.collision_matrix_2d, settings.collision_matrix_2d);
     }
@@ -254,7 +255,11 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
+        std::fs::write(
+            settings_dir.join("layers.acaciadata"),
+            crate::settings::bake_settings_fixture(&contents),
+        )
+        .unwrap();
 
         let mut app = App::new();
         app.register_settings::<LayerSettings>();

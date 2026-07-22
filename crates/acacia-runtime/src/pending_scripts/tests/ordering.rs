@@ -7,7 +7,7 @@ fn entry(entity_bits: u64, script_name: &str) -> PendingManagedScriptEntry {
     PendingManagedScriptEntry {
         entity_bits,
         script_name: script_name.to_owned(),
-        field_toml: Vec::new(),
+        field_payload: Vec::new(),
     }
 }
 

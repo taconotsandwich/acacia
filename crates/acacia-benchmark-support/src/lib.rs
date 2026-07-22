@@ -6,7 +6,7 @@ use std::{
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
 const SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
-const NODE_FILE_FORMAT_V1: i64 = 1;
+const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]
 macro_rules! criterion_case {
@@ -150,7 +150,7 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
         .get("node_file")
         .and_then(|header| header.get("format_version"))
         .and_then(toml::Value::as_integer);
-    if format_version != Some(NODE_FILE_FORMAT_V1) {
+    if format_version != Some(NODE_FILE_FORMAT) {
         return Err(format!(
             "{} must use node-file format v1",
             startup_path.display()

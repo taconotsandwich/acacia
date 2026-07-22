@@ -1,6 +1,5 @@
 use super::entries::{
     collect_finalized_script_references, consume_pending_script_records, PendingManagedScriptEntry,
-    PendingScriptRecordKey,
 };
 use super::response::{
     acacia_last_error_detail, pending_script_attach_keys, record_pending_script_attach_failures,
@@ -32,11 +31,8 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
     play: acacia_script_cs::dispatch::ManagedPlayDispatcher,
     buffer: &[u8],
     entries: &[PendingManagedScriptEntry],
-    skipped: &[PendingScriptRecordKey],
     report: &mut ManagedScriptAttachReport,
 ) -> ManagedScriptAttachScopeResult {
-    let finalized = consume_pending_script_records(world, skipped);
-    collect_finalized_script_references(world, finalized, report);
     if entries.is_empty() {
         return ManagedScriptAttachScopeResult::default();
     }

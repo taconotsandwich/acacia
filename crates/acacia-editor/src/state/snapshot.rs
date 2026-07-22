@@ -66,7 +66,7 @@ pub struct EditorPanelSnapshot {
     /// Per-expanded-node node_asset baseline component tables, keyed by expanded node
     /// id. Lets consumers compute per-property override status. Empty for nodes
     /// that are not node_asset-instance members.
-    pub instance_baselines: HashMap<String, toml::Table>,
+    pub instance_baselines: HashMap<String, acacia_binary::Table>,
     /// The selected node's inspector rows grouped into collapsible sections.
     pub inspector_sections: Vec<InspectorSection>,
     /// Whether the selected node is part of a node instance.

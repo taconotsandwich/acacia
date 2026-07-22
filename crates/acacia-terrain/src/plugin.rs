@@ -46,6 +46,7 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use glam::Vec3;
 
+#[cfg(feature = "authoring")]
 use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain, TerrainStreamingSource, TerrainTile};
 use crate::node_descriptor::register_terrain_descriptor;
@@ -163,6 +164,7 @@ impl Plugin for TerrainPlugin {
         // (disjoint writes), so ordering is irrelevant. Gated by
         // `StreamingConfig::auto_save` (default off) so production
         // play-mode never touches disk; the editor flips the flag.
+        #[cfg(feature = "authoring")]
         app.add_exclusive_system(Phase::EarlyUpdate, persist_tile_edits_system);
     }
 }

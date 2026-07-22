@@ -233,20 +233,20 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         .expect("Camera3D component");
     let fields = payload
         .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("Camera3D fields");
     let field_id = |name| FieldId::from_component_field(&key, name).to_string();
 
     assert_eq!(
         fields
             .get(&field_id("OrthographicSize"))
-            .and_then(toml::Value::as_float),
+            .and_then(acacia_binary::Value::as_float),
         Some(4.0)
     );
     assert_eq!(
         fields
             .get(&field_id("Aspect"))
-            .and_then(toml::Value::as_float),
+            .and_then(acacia_binary::Value::as_float),
         Some(2.25)
     );
     assert!(!fields.contains_key(&field_id("Fov")));
@@ -587,8 +587,8 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: Some(fragment_path.to_string()),
             overrides: None,

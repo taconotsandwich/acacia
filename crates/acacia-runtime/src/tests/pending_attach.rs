@@ -33,9 +33,10 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.Spawned".to_string(),
+        empty_test_authored_fields(),
+    );
     world.add_component(entity, pending);
 
     attach_pending_managed_scripts(&mut world);
@@ -84,9 +85,10 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
     app.world
         .register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
-    pending
-        .scripts
-        .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+    pending.insert_authored_fields(
+        "Game.Scripts.Spawned".to_string(),
+        empty_test_authored_fields(),
+    );
     app.world.add_component(entity, pending);
 
     install_pending_managed_script_attach_pass(&mut app);

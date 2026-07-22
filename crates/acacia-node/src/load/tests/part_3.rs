@@ -130,10 +130,10 @@ fn install_generic_reference_component(
 ) {
     file.nodes[0].scripts.clear();
     let descriptor = registry.get_by_name("GenericReferenceOwner").unwrap();
-    let fields = toml::Table::from_iter([("Root".to_string(), toml::Value::Integer(root))]);
+    let fields = acacia_binary::Table::from_iter([("Root".to_string(), acacia_binary::Value::Integer(root))]);
     let payload = crate::file::encode_component_payload(
         &descriptor.component_descriptor,
-        toml::Value::Table(fields),
+        acacia_binary::Value::Table(fields),
     )
     .unwrap();
     file.nodes[0].components.insert(
@@ -330,7 +330,7 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
     let mut unknown_script = missing_type_node_file();
     unknown_script.nodes[0].scripts.insert(
         "Game.UnknownOwner".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut script_world = setup_world();
     script_world.insert_resource(missing_type_reference_field_map());
@@ -342,7 +342,7 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
     let mut unknown_component = missing_type_node_file();
     unknown_component.nodes[0].components.insert(
         "00000000-0000-0000-0000-00000000ffff".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut component_world = setup_world();
     component_world.insert_resource(missing_type_reference_field_map());
@@ -366,7 +366,13 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
     save_world
         .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
         .unwrap()
-        .insert_authored("Game.UnknownOwner".to_string(), b"Value = 7\n".to_vec());
+        .insert_authored_fields(
+            "Game.UnknownOwner".to_string(),
+            acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+                "Value".to_string(),
+                acacia_binary::Value::Integer(7),
+            )])),
+        );
     let before_len = save_world
         .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
         .unwrap()
@@ -402,7 +408,7 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
         "materialized-size",
         "existing-native-without-live",
         "missing-layout",
-        "invalid-toml",
+        "invalid-fields",
     ] {
         let mut world = setup_world();
         world.insert_resource(missing_type_reference_field_map());
@@ -422,9 +428,9 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
             "missing-layout" => {
                 pending.insert_materialized("Game.UnknownOwner".to_string(), Vec::new())
             }
-            "invalid-toml" => pending.insert_authored(
+            "invalid-fields" => pending.insert_authored_fields(
                 REFERENCE_SCRIPT_NAME.to_string(),
-                b"Root = [not valid".to_vec(),
+                vec![0xff],
             ),
             _ => unreachable!(),
         }
@@ -469,14 +475,14 @@ fn instance_reference_override_is_repaired_and_swept_after_expansion() {
             surviving_reference_entry(SURVIVING_REFERENCE_TYPE, 8, &[], &[], &[], &[]),
         )
         .unwrap();
-    let mut overrides = toml::Table::new();
+    let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "schema".to_string(),
-        toml::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA_V1),
+        acacia_binary::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA),
     );
     overrides.insert(
         "refs".to_string(),
-        toml::Value::try_from(override_refs).unwrap(),
+        acacia_binary::to_value(override_refs).unwrap(),
     );
     let world_file = crate::file::NodeFile {
         header: crate::file::NodeHeader {
@@ -493,8 +499,8 @@ fn instance_reference_override_is_repaired_and_swept_after_expansion() {
             dimension: Some("general".to_string()),
             transform_3d: None,
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: crate::file::SerializedReferenceTable::new(),
             instance: Some("node_asset://reference-source".to_string()),
             overrides: Some(overrides),

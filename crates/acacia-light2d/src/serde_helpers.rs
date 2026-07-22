@@ -14,7 +14,7 @@ pub fn field_error(component: &str, name: &str, message: impl Into<String>) -> N
 
 pub fn float_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: f32,
 ) -> Result<f32, NodeError> {
@@ -30,7 +30,7 @@ pub fn float_field(
 
 pub fn bool_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {

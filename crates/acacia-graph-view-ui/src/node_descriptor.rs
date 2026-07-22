@@ -26,28 +26,31 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             .get_component::<GraphViewUi>(entity)
             .map(GraphViewUi::interactive)
             .unwrap_or(true);
-        let mut table = toml::Table::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Asset".to_owned(),
-            toml::Value::String(graph.asset().id().to_string()),
+            acacia_binary::Value::String(graph.asset().id().to_string()),
         );
-        table.insert("Interactive".to_owned(), toml::Value::Boolean(interactive));
-        Some(toml::Value::Table(table))
+        table.insert(
+            "Interactive".to_owned(),
+            acacia_binary::Value::Boolean(interactive),
+        );
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
         let table = value
             .as_table()
-            .ok_or_else(|| deserialize_error("expected a TOML table"))?;
+            .ok_or_else(|| deserialize_error("expected a value table"))?;
         let asset = table
             .get("Asset")
-            .and_then(toml::Value::as_str)
+            .and_then(acacia_binary::Value::as_str)
             .ok_or_else(|| deserialize_error("missing Asset id"))?
             .parse::<AssetId>()
             .map_err(|error| deserialize_error(format!("invalid Asset id: {error}")))?;
         let interactive = table
             .get("Interactive")
-            .and_then(toml::Value::as_bool)
+            .and_then(acacia_binary::Value::as_bool)
             .unwrap_or(true);
         let handle = world
             .get_resource::<acacia_loader::AssetServer>()
@@ -62,13 +65,16 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let default_fn: acacia_node::DefaultFn = Arc::new(|| {
-        let mut table = toml::Table::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Asset".to_owned(),
-            toml::Value::String(AssetId::NIL.to_string()),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        table.insert("Interactive".to_owned(), toml::Value::Boolean(true));
-        toml::Value::Table(table)
+        table.insert(
+            "Interactive".to_owned(),
+            acacia_binary::Value::Boolean(true),
+        );
+        acacia_binary::Value::Table(table)
     });
 
     let mut component_descriptor = desc::ComponentDescriptor::new(

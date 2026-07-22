@@ -139,7 +139,7 @@ pub(super) fn derive_sibling_order(world: &World, entity: Entity) -> i32 {
 /// Float values are cleaned up to avoid f32 precision noise in the output
 /// (e.g. `0.3` instead of `0.30000001192092896`).
 pub fn to_toml_string(tree: &NodeFile) -> Result<String, NodeError> {
-    crate::load::validate_node_file_v1(tree)?;
+    crate::load::validate_node_file(tree)?;
     let s = toml::to_string_pretty(tree)?;
     Ok(clean_f32_floats_in_toml(&s))
 }

@@ -14,11 +14,11 @@ use super::{timeline_number, timeline_number_f64};
 /// `id`/`start`/`duration`. Shared by the Timeline inspector counts and the
 /// Timeline panel view so both see exactly the same structure.
 pub(in crate::project) fn parse_timeline_tracks(
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
     let mut tracks = Vec::new();
     let mut clips = Vec::new();
-    let Some(track_items) = table.get("tracks").and_then(toml::Value::as_array) else {
+    let Some(track_items) = table.get("tracks").and_then(acacia_binary::Value::as_array) else {
         return (tracks, clips);
     };
     for (index, track_value) in track_items.iter().enumerate() {
@@ -27,7 +27,7 @@ pub(in crate::project) fn parse_timeline_tracks(
         };
         let id = track
             .get("id")
-            .and_then(toml::Value::as_str)
+            .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default()
             .to_string();
         // A track that omits its id still needs a stable lane key for its clips.
@@ -40,7 +40,7 @@ pub(in crate::project) fn parse_timeline_tracks(
         // badge agrees with the clip list and the inspector's "Clips" total even
         // when a hand-edited document mixes non-table junk into the `clips` array.
         let clips_before = clips.len();
-        if let Some(items) = track.get("clips").and_then(toml::Value::as_array) {
+        if let Some(items) = track.get("clips").and_then(acacia_binary::Value::as_array) {
             for clip_value in items {
                 let Some(clip) = clip_value.as_table() else {
                     continue;
@@ -48,7 +48,7 @@ pub(in crate::project) fn parse_timeline_tracks(
                 clips.push(TimelineClipView {
                     id: clip
                         .get("id")
-                        .and_then(toml::Value::as_str)
+                        .and_then(acacia_binary::Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
                     track_id: lane_id.clone(),
@@ -61,22 +61,22 @@ pub(in crate::project) fn parse_timeline_tracks(
             id: lane_id,
             name: track
                 .get("name")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
             type_name: track
                 .get("type")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
             binding: track
                 .get("binding")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
             binding_label: track
                 .get("binding")
-                .and_then(toml::Value::as_str)
+                .and_then(acacia_binary::Value::as_str)
                 .filter(|binding| !binding.trim().is_empty())
                 .map_or_else(
                     || "Unbound".to_string(),
@@ -84,11 +84,11 @@ pub(in crate::project) fn parse_timeline_tracks(
                 ),
             muted: track
                 .get("muted")
-                .and_then(toml::Value::as_bool)
+                .and_then(acacia_binary::Value::as_bool)
                 .unwrap_or(false),
             locked: track
                 .get("locked")
-                .and_then(toml::Value::as_bool)
+                .and_then(acacia_binary::Value::as_bool)
                 .unwrap_or(false),
             clip_count: clips.len() - clips_before,
         });
@@ -116,11 +116,11 @@ pub(in crate::project) fn timeline_inspector_fields(
     let (tracks, clips) = parse_timeline_tracks(&table);
     let markers = table
         .get("markers")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
     let groups = table
         .get("groups")
-        .and_then(toml::Value::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .map_or(0, Vec::len);
 
     let mut duration_row = InspectorField::new("Timeline", "Duration", duration.to_string());

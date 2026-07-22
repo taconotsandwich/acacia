@@ -228,11 +228,11 @@ class AcaciaManagedBridge {
     globalThis.__acaciaManagedInit = () => this.exports.BrowserInitializeForAcaciaHost();
     globalThis.__acaciaManagedDispatchPacket = (packetPtr, packetLen) =>
       this.dispatchPacket(packetPtr, packetLen);
-    globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, tomlPtr, tomlLen) =>
-      this.dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen);
+    globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, payloadPtr, payloadLen) =>
+      this.dataLoad(assetPtr, assetLen, typeId, payloadPtr, payloadLen);
     globalThis.__acaciaManagedDataEvict = (assetPtr, assetLen) => this.dataEvict(assetPtr, assetLen);
-    globalThis.__acaciaManagedDataReload = (assetPtr, assetLen, tomlPtr, tomlLen) =>
-      this.dataReload(assetPtr, assetLen, tomlPtr, tomlLen);
+    globalThis.__acaciaManagedDataReload = (assetPtr, assetLen, payloadPtr, payloadLen) =>
+      this.dataReload(assetPtr, assetLen, payloadPtr, payloadLen);
     globalThis.__acaciaManagedPlayEnter = (bufPtr, bufLen, outPtrPtr, outLenPtr) =>
       this.playEnter(bufPtr, bufLen, outPtrPtr, outLenPtr);
     globalThis.__acaciaManagedPlayBeginGeneration = () => Number(this.exports.BrowserPlayBeginGeneration());
@@ -292,13 +292,13 @@ class AcaciaManagedBridge {
     view.setBigUint64(56, identity.storageEpoch, true);
   }
 
-  dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen) {
+  dataLoad(assetPtr, assetLen, typeId, payloadPtr, payloadLen) {
     const managedAssetPtr = this.copyRustToManaged(assetPtr, assetLen);
-    const managedTomlPtr = this.copyRustToManaged(tomlPtr, tomlLen);
+    const managedPayloadPtr = this.copyRustToManaged(payloadPtr, payloadLen);
     try {
-      return this.exports.BrowserDataLoad(managedAssetPtr, Number(assetLen), toManagedI64Bits(typeId), managedTomlPtr, Number(tomlLen));
+      return this.exports.BrowserDataLoad(managedAssetPtr, Number(assetLen), toManagedI64Bits(typeId), managedPayloadPtr, Number(payloadLen));
     } finally {
-      this.managedFree(managedTomlPtr);
+      this.managedFree(managedPayloadPtr);
       this.managedFree(managedAssetPtr);
     }
   }
@@ -312,13 +312,13 @@ class AcaciaManagedBridge {
     }
   }
 
-  dataReload(assetPtr, assetLen, tomlPtr, tomlLen) {
+  dataReload(assetPtr, assetLen, payloadPtr, payloadLen) {
     const managedAssetPtr = this.copyRustToManaged(assetPtr, assetLen);
-    const managedTomlPtr = this.copyRustToManaged(tomlPtr, tomlLen);
+    const managedPayloadPtr = this.copyRustToManaged(payloadPtr, payloadLen);
     try {
-      return this.exports.BrowserDataReload(managedAssetPtr, Number(assetLen), managedTomlPtr, Number(tomlLen));
+      return this.exports.BrowserDataReload(managedAssetPtr, Number(assetLen), managedPayloadPtr, Number(payloadLen));
     } finally {
-      this.managedFree(managedTomlPtr);
+      this.managedFree(managedPayloadPtr);
       this.managedFree(managedAssetPtr);
     }
   }

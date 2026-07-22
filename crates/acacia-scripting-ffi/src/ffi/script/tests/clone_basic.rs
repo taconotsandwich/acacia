@@ -152,7 +152,8 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     let mut lingering = PendingScriptFields::default();
     lingering.insert_materialized(canonical_name.to_string(), 0.5f32.to_le_bytes().to_vec());
     lingering.insert_materialized("TestScript".to_string(), 1.0f32.to_le_bytes().to_vec());
-    lingering.insert_authored("OtherScript".to_string(), b"hp = 10\n".to_vec());
+    let other_payload = authored_fields("hp = 10\n");
+    lingering.insert_authored_fields("OtherScript".to_string(), other_payload.clone());
     world.add_component(source_entity, lingering);
 
     let clone = world
@@ -171,7 +172,7 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
         .expect("clone retains its reshell intent and unrelated pending script");
     assert_eq!(
         clone_pending.scripts.get("OtherScript").map(Vec::as_slice),
-        Some(b"hp = 10\n".as_slice())
+        Some(other_payload.as_slice())
     );
     assert_eq!(
         clone_pending.scripts.get(canonical_name).map(Vec::as_slice),
@@ -195,7 +196,7 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
 
 #[test]
 fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
-    let pending_name = "Legacy.Gameplay.TestScript";
+    let pending_name = "Game.Pending.TestScript";
     let mut world = setup_world_with_lifecycle();
     world.insert_resource(speed_field_map());
     PendingScriptFields::register(&mut world);
@@ -214,8 +215,10 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
             acacia_scripting_core::DynamicFieldValue::binary(b"source-label".to_vec()),
         );
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored(pending_name.to_string(), b"speed = 1.0\n".to_vec());
-    pending.insert_authored("Other.Script".to_string(), b"value = 7\n".to_vec());
+    let pending_payload = authored_fields("speed = 1.0\n");
+    let other_payload = authored_fields("value = 7\n");
+    pending.insert_authored_fields(pending_name.to_string(), pending_payload.clone());
+    pending.insert_authored_fields("Other.Script".to_string(), other_payload.clone());
     world.add_component(source_entity, pending);
     world.remove_resource::<ScriptTypeMap>();
 
@@ -242,11 +245,11 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
         .expect("pending scripts survive the registration gap");
     assert_eq!(
         clone_pending.scripts.get(pending_name).map(Vec::as_slice),
-        Some(b"speed = 1.0\n".as_slice())
+        Some(pending_payload.as_slice())
     );
     assert_eq!(
         clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
-        Some(b"value = 7\n".as_slice())
+        Some(other_payload.as_slice())
     );
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -295,7 +298,8 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
         .unwrap();
     let mut pending = PendingScriptFields::default();
     pending.insert_materialized(removed_type_name.to_string(), Vec::new());
-    pending.insert_authored("Other.Script".to_string(), b"value = 9\n".to_vec());
+    let other_payload = authored_fields("value = 9\n");
+    pending.insert_authored_fields("Other.Script".to_string(), other_payload.clone());
     world.add_component(source, pending);
 
     let clone = world
@@ -313,6 +317,6 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
     assert!(clone_pending.scripts.contains_key(removed_type_name));
     assert_eq!(
         clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
-        Some(b"value = 9\n".as_slice())
+        Some(other_payload.as_slice())
     );
 }

@@ -389,16 +389,20 @@ pub fn timeline_remove_marker(
     )
 }
 
-fn timeline_number_f64(value: Option<&toml::Value>) -> f64 {
+fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
     value
-        .and_then(toml::Value::as_float)
-        .or_else(|| value.and_then(toml::Value::as_integer).map(|v| v as f64))
+        .and_then(acacia_binary::Value::as_float)
+        .or_else(|| {
+            value
+                .and_then(acacia_binary::Value::as_integer)
+                .map(|v| v as f64)
+        })
         .unwrap_or(0.0)
 }
 
 /// `f32` view of [`timeline_number_f64`], for the panel's lane layout (Slint
 /// `float` is 32-bit). The inspector formats from the `f64` so the displayed
 /// duration always matches the value authored on disk.
-fn timeline_number(value: Option<&toml::Value>) -> f32 {
+fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
     timeline_number_f64(value) as f32
 }

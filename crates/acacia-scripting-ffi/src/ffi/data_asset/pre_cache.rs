@@ -157,8 +157,8 @@ pub fn pre_cache_project_settings(
 
     let mut count = 0;
     for file in files {
-        let toml = match std::fs::read_to_string(&file.path) {
-            Ok(content) => content,
+        let payload = match std::fs::read(&file.path) {
+            Ok(bytes) => bytes,
             Err(e) => {
                 tracing::warn!(
                     "pre_cache_project_settings: failed to read {}: {e}",
@@ -174,8 +174,8 @@ pub fn pre_cache_project_settings(
             acacia_data_load(
                 asset_id.as_ptr(),
                 asset_id.len() as i32,
-                toml.as_ptr(),
-                toml.len() as i32,
+                payload.as_ptr(),
+                payload.len() as i32,
             )
         };
         if status == StatusCode::Ok {

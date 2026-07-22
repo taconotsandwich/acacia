@@ -42,8 +42,8 @@ impl Default for ImageImporter {
     }
 }
 
-/// V1 importer logic fingerprint.
-pub const IMAGE_IMPORTER_V1: &str = "v1";
+/// Importer fingerprint for the binary stored-sprite and atlas payloads.
+pub const IMAGE_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 impl Importer for ImageImporter {
     fn id(&self) -> &'static str {
@@ -57,7 +57,7 @@ impl Importer for ImageImporter {
     }
 
     fn version(&self) -> &'static str {
-        IMAGE_IMPORTER_V1
+        IMAGE_IMPORTER_FINGERPRINT
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn importer_reports_v1() {
         let importer = ImageImporter::default();
-        assert_eq!(importer.version(), IMAGE_IMPORTER_V1);
+        assert_eq!(importer.version(), IMAGE_IMPORTER_FINGERPRINT);
     }
 
     #[test]

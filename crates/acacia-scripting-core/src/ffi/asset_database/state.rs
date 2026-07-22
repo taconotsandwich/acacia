@@ -84,10 +84,10 @@ impl AssetDatabaseState {
         let Ok(contents) = std::fs::read_to_string(registry_path) else {
             return;
         };
-        let Ok(value) = contents.parse::<toml::Value>() else {
+        let Ok(value) = toml::from_str::<acacia_binary::Value>(&contents) else {
             return;
         };
-        let Some(assets) = value.get("assets").and_then(toml::Value::as_array) else {
+        let Some(assets) = value.get("assets").and_then(acacia_binary::Value::as_array) else {
             return;
         };
 
@@ -116,25 +116,31 @@ impl AssetDatabaseState {
         let Ok(contents) = std::fs::read_to_string(manifest_path) else {
             return;
         };
-        let Ok(value) = contents.parse::<toml::Value>() else {
+        let Ok(value) = toml::from_str::<acacia_binary::Value>(&contents) else {
             return;
         };
-        let Some(entries) = value.get("entries").and_then(toml::Value::as_array) else {
+        let Some(entries) = value
+            .get("entries")
+            .and_then(acacia_binary::Value::as_array)
+        else {
             return;
         };
 
         for entry in entries {
-            let Some(asset_id) = entry.get("asset_id").and_then(toml::Value::as_str) else {
+            let Some(asset_id) = entry.get("asset_id").and_then(acacia_binary::Value::as_str)
+            else {
                 continue;
             };
-            let Some(dependencies) = entry.get("dependencies").and_then(toml::Value::as_array)
+            let Some(dependencies) = entry
+                .get("dependencies")
+                .and_then(acacia_binary::Value::as_array)
             else {
                 continue;
             };
 
             let mut dependency_ids: Vec<String> = dependencies
                 .iter()
-                .filter_map(toml::Value::as_str)
+                .filter_map(acacia_binary::Value::as_str)
                 .filter(|id| self.by_id.contains_key(*id))
                 .map(str::to_string)
                 .collect();

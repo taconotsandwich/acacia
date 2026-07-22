@@ -75,9 +75,10 @@ fn missing_types_null_every_owner_shape_warn_deterministically_and_save_survivor
     let pending = world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .expect("authored script fields must remain staged");
-    let authored: toml::Table =
-        toml::from_str(std::str::from_utf8(&pending.scripts[REFERENCE_SCRIPT_NAME]).unwrap())
-            .unwrap();
+    let authored = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts[REFERENCE_SCRIPT_NAME],
+    )
+    .unwrap();
     assert_eq!(authored["Root"].as_integer(), Some(0));
     assert_eq!(
         authored["Targets"]
@@ -190,11 +191,11 @@ fn all_missing_reference_entries_leave_no_empty_table_and_null_script_roots() {
     )
     .unwrap();
     source.nodes[0].refs = refs;
-    let mut script = toml::Table::new();
-    script.insert("Root".to_string(), toml::Value::Integer(2));
+    let mut script = acacia_binary::Table::new();
+    script.insert("Root".to_string(), acacia_binary::Value::Integer(2));
     source.nodes[0].scripts.insert(
         REFERENCE_SCRIPT_NAME.to_string(),
-        toml::Value::Table(script),
+        acacia_binary::Value::Table(script),
     );
 
     let mut world = setup_world();
@@ -207,9 +208,10 @@ fn all_missing_reference_entries_leave_no_empty_table_and_null_script_roots() {
     let pending = world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .unwrap();
-    let authored: toml::Table =
-        toml::from_str(std::str::from_utf8(&pending.scripts[REFERENCE_SCRIPT_NAME]).unwrap())
-            .unwrap();
+    let authored = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts[REFERENCE_SCRIPT_NAME],
+    )
+    .unwrap();
     assert_eq!(authored["Root"].as_integer(), Some(0));
 
     let saved = save_node(
@@ -227,13 +229,13 @@ fn all_missing_reference_entries_leave_no_empty_table_and_null_script_roots() {
 #[test]
 fn missing_type_repair_keeps_other_reference_failures_transactional() {
     let empty_entry = |type_id, next| surviving_reference_entry(type_id, next, &[], &[], &[], &[]);
-    let file_with = |refs: crate::file::SerializedReferenceTable, scripts: toml::Table| {
+    let file_with = |refs: crate::file::SerializedReferenceTable, scripts: acacia_binary::Table| {
         let mut file = missing_type_node_file();
         file.nodes[0].refs = refs;
         file.nodes[0].scripts = scripts;
         file
     };
-    let no_scripts = toml::Table::new();
+    let no_scripts = acacia_binary::Table::new();
     let mut invalid_files = Vec::new();
 
     let mut missing_target = crate::file::SerializedReferenceTable::new();
@@ -294,12 +296,12 @@ fn missing_type_repair_keeps_other_reference_failures_transactional() {
     valid_refs
         .insert(1, empty_entry(SURVIVING_REFERENCE_TYPE, 0))
         .unwrap();
-    let mut invalid_script = toml::Table::new();
-    let mut invalid_script_fields = toml::Table::new();
-    invalid_script_fields.insert("Root".to_string(), toml::Value::Integer(99));
+    let mut invalid_script = acacia_binary::Table::new();
+    let mut invalid_script_fields = acacia_binary::Table::new();
+    invalid_script_fields.insert("Root".to_string(), acacia_binary::Value::Integer(99));
     invalid_script.insert(
         REFERENCE_SCRIPT_NAME.to_string(),
-        toml::Value::Table(invalid_script_fields),
+        acacia_binary::Value::Table(invalid_script_fields),
     );
     invalid_files.push(file_with(valid_refs, invalid_script));
 
@@ -335,13 +337,13 @@ impl crate::node_instance::NodeInstanceResolver for StaticResolver {
     }
 }
 
-fn health_component(hp: i64, max_hp: i64) -> toml::Value {
-    let mut health = toml::Table::new();
-    health.insert("hp".to_string(), toml::Value::Integer(hp));
-    health.insert("max_hp".to_string(), toml::Value::Integer(max_hp));
-    let mut comps = toml::Table::new();
-    comps.insert("Health".to_string(), toml::Value::Table(health));
-    toml::Value::Table(comps)
+fn health_component(hp: i64, max_hp: i64) -> acacia_binary::Value {
+    let mut health = acacia_binary::Table::new();
+    health.insert("hp".to_string(), acacia_binary::Value::Integer(hp));
+    health.insert("max_hp".to_string(), acacia_binary::Value::Integer(max_hp));
+    let mut comps = acacia_binary::Table::new();
+    comps.insert("Health".to_string(), acacia_binary::Value::Table(health));
+    acacia_binary::Value::Table(comps)
 }
 
 #[test]
@@ -368,7 +370,7 @@ fn load_node_with_resolver_expands_instance_and_applies_override() {
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components: health_component(10, 100).as_table().cloned().unwrap(),
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: crate::file::SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -435,12 +437,12 @@ max_hp = 50
 fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
     let mut world = setup_world();
     let registry = setup_registry();
-    let mut source_scripts = toml::Table::new();
+    let mut source_scripts = acacia_binary::Table::new();
     source_scripts.insert(
         "Game.Script".into(),
-        toml::Value::Table(toml::Table::from_iter([(
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
             "OldValue".into(),
-            toml::Value::Integer(1),
+            acacia_binary::Value::Integer(1),
         )])),
     );
     let source = NodeFile {
@@ -458,7 +460,7 @@ fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
             dimension: Some("3d".into()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
+            components: acacia_binary::Table::new(),
             scripts: source_scripts,
             refs: crate::file::SerializedReferenceTable::new(),
             instance: None,

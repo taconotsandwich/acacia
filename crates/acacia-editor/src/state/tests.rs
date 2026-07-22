@@ -7,7 +7,7 @@ use acacia_api_desc::{
 };
 use acacia_node::{NodeData, SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_scripting_core::field_map::{
-    dynamic_binary_to_toml, dynamic_toml_to_binary, seal_field_map_metadata_layout_fingerprints,
+    dynamic_binary_to_value, dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints,
     AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
     FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
     ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
@@ -123,10 +123,12 @@ fn audio_listener_manifest() -> DescriptorManifest {
 
 fn audio_listener_node(id: &str) -> Node {
     let mut node = Node::new(id, "Audio Core");
-    let mut listener = toml::Table::new();
-    listener.insert("volume".to_string(), toml::Value::Float(1.0));
-    node.components
-        .insert("AudioListener".to_string(), toml::Value::Table(listener));
+    let mut listener = acacia_binary::Table::new();
+    listener.insert("volume".to_string(), acacia_binary::Value::Float(1.0));
+    node.components.insert(
+        "AudioListener".to_string(),
+        acacia_binary::Value::Table(listener),
+    );
     node
 }
 
@@ -225,75 +227,80 @@ fn typed_component_manifest() -> DescriptorManifest {
 
 fn typed_component_node(id: &str) -> Node {
     let mut node = Node::new(id, "Typed");
-    let mut table = toml::Table::new();
-    table.insert("enabled".to_string(), toml::Value::Boolean(true));
+    let mut table = acacia_binary::Table::new();
+    table.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
     table.insert(
         "mode".to_string(),
-        toml::Value::String("Smooth".to_string()),
+        acacia_binary::Value::String("Smooth".to_string()),
     );
-    table.insert("gain".to_string(), toml::Value::Float(0.5));
+    table.insert("gain".to_string(), acacia_binary::Value::Float(0.5));
     table.insert(
         "uv".to_string(),
-        toml::Value::Array(vec![toml::Value::Float(0.25), toml::Value::Float(0.75)]),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.25),
+            acacia_binary::Value::Float(0.75),
+        ]),
     );
     table.insert(
         "offset".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(2.0),
-            toml::Value::Float(3.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(2.0),
+            acacia_binary::Value::Float(3.0),
         ]),
     );
     table.insert(
         "bounds".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(1.0),
-            toml::Value::Float(2.0),
-            toml::Value::Float(3.0),
-            toml::Value::Float(4.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(1.0),
+            acacia_binary::Value::Float(2.0),
+            acacia_binary::Value::Float(3.0),
+            acacia_binary::Value::Float(4.0),
         ]),
     );
     table.insert(
         "orientation".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(0.0),
-            toml::Value::Float(0.0),
-            toml::Value::Float(0.0),
-            toml::Value::Float(1.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(1.0),
         ]),
     );
     table.insert(
         "tint".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Float(0.2),
-            toml::Value::Float(0.4),
-            toml::Value::Float(0.6),
-            toml::Value::Float(1.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.2),
+            acacia_binary::Value::Float(0.4),
+            acacia_binary::Value::Float(0.6),
+            acacia_binary::Value::Float(1.0),
         ]),
     );
     table.insert(
         "texture".to_string(),
-        toml::Value::String("11111111-1111-1111-1111-111111111111".to_string()),
+        acacia_binary::Value::String("11111111-1111-1111-1111-111111111111".to_string()),
     );
     table.insert(
         "target".to_string(),
-        toml::Value::String("22222222-2222-2222-2222-222222222222".to_string()),
+        acacia_binary::Value::String("22222222-2222-2222-2222-222222222222".to_string()),
     );
     table.insert(
         "target_camera".to_string(),
-        toml::Value::String("33333333-3333-3333-3333-333333333333".to_string()),
+        acacia_binary::Value::String("33333333-3333-3333-3333-333333333333".to_string()),
     );
-    node.components
-        .insert("TypedSample".to_string(), toml::Value::Table(table));
+    node.components.insert(
+        "TypedSample".to_string(),
+        acacia_binary::Value::Table(table),
+    );
     node
 }
 
 fn typed_node_asset_file(gain: f64) -> NodeFile {
-    let mut comp = toml::Table::new();
-    comp.insert("gain".to_string(), toml::Value::Float(gain));
-    comp.insert("enabled".to_string(), toml::Value::Boolean(true));
-    let mut components = toml::Table::new();
-    components.insert("TypedSample".to_string(), toml::Value::Table(comp));
+    let mut comp = acacia_binary::Table::new();
+    comp.insert("gain".to_string(), acacia_binary::Value::Float(gain));
+    comp.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
+    let mut components = acacia_binary::Table::new();
+    components.insert("TypedSample".to_string(), acacia_binary::Value::Table(comp));
     NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0x700),
@@ -310,7 +317,7 @@ fn typed_node_asset_file(gain: f64) -> NodeFile {
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components,
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -328,8 +335,8 @@ fn typed_node_asset_file_with_child(gain: f64) -> NodeFile {
         dimension: Some("3d".to_string()),
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
-        components: toml::Table::new(),
-        scripts: toml::Table::new(),
+        components: acacia_binary::Table::new(),
+        scripts: acacia_binary::Table::new(),
         refs: Default::default(),
         instance: None,
         overrides: None,
@@ -341,16 +348,19 @@ fn instance_node(id: &str, source_path: &str, gain_override: Option<f64>) -> Nod
     let mut node = Node::new(id, "EnemyInstance");
     node.instance = Some(source_path.to_string());
     if let Some(gain) = gain_override {
-        let mut field = toml::Table::new();
-        field.insert("gain".to_string(), toml::Value::Float(gain));
-        let mut comps = toml::Table::new();
-        comps.insert("TypedSample".to_string(), toml::Value::Table(field));
-        let mut overrides = toml::Table::new();
+        let mut field = acacia_binary::Table::new();
+        field.insert("gain".to_string(), acacia_binary::Value::Float(gain));
+        let mut comps = acacia_binary::Table::new();
+        comps.insert(
+            "TypedSample".to_string(),
+            acacia_binary::Value::Table(field),
+        );
+        let mut overrides = acacia_binary::Table::new();
         overrides.insert(
             "schema".to_string(),
-            toml::Value::Integer(acacia_node::node_instance::OVERRIDE_SCHEMA_V1),
+            acacia_binary::Value::Integer(acacia_node::node_instance::OVERRIDE_SCHEMA),
         );
-        overrides.insert("components".to_string(), toml::Value::Table(comps));
+        overrides.insert("components".to_string(), acacia_binary::Value::Table(comps));
         node.overrides = Some(overrides);
     }
     node
@@ -367,42 +377,53 @@ impl NodeInstanceResolver for CloneResolver {
 /// of every base type the inspector understands, so the typed-row tests can
 /// assert each widget mapping from a single fixture.
 fn scripted_node(id: &str) -> Node {
-    let mut fields = toml::Table::new();
-    fields.insert("enabled".to_string(), toml::Value::Boolean(true));
-    fields.insert("lives".to_string(), toml::Value::Integer(3));
-    fields.insert("speed".to_string(), toml::Value::Float(2.5));
-    fields.insert("title".to_string(), toml::Value::String("Hero".to_string()));
+    let mut fields = acacia_binary::Table::new();
+    fields.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
+    fields.insert("lives".to_string(), acacia_binary::Value::Integer(3));
+    fields.insert("speed".to_string(), acacia_binary::Value::Float(2.5));
+    fields.insert(
+        "title".to_string(),
+        acacia_binary::Value::String("Hero".to_string()),
+    );
     fields.insert(
         "scores".to_string(),
-        toml::Value::Array(vec![toml::Value::Integer(1), toml::Value::Integer(2)]),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(2),
+        ]),
     );
     fields.insert(
         "weights".to_string(),
-        toml::Value::Array(vec![toml::Value::Float(0.5), toml::Value::Float(1.5)]),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.5),
+            acacia_binary::Value::Float(1.5),
+        ]),
     );
     fields.insert(
         "tags".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::String("a".to_string()),
-            toml::Value::String("b".to_string()),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::String("a".to_string()),
+            acacia_binary::Value::String("b".to_string()),
         ]),
     );
-    fields.insert("empty".to_string(), toml::Value::Array(Vec::new()));
+    fields.insert("empty".to_string(), acacia_binary::Value::Array(Vec::new()));
     fields.insert(
         "mixed".to_string(),
-        toml::Value::Array(vec![
-            toml::Value::Integer(1),
-            toml::Value::String("two".to_string()),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::String("two".to_string()),
         ]),
     );
-    let mut nested = toml::Table::new();
-    nested.insert("x".to_string(), toml::Value::Integer(1));
-    nested.insert("y".to_string(), toml::Value::Integer(2));
-    fields.insert("origin".to_string(), toml::Value::Table(nested));
+    let mut nested = acacia_binary::Table::new();
+    nested.insert("x".to_string(), acacia_binary::Value::Integer(1));
+    nested.insert("y".to_string(), acacia_binary::Value::Integer(2));
+    fields.insert("origin".to_string(), acacia_binary::Value::Table(nested));
 
     let mut node = Node::new(id, "Player");
-    node.scripts
-        .insert("PlayerController".to_string(), toml::Value::Table(fields));
+    node.scripts.insert(
+        "PlayerController".to_string(),
+        acacia_binary::Value::Table(fields),
+    );
     node.refresh_inspector_fields();
     node
 }
@@ -492,13 +513,13 @@ fn world_with_field_script(full_name: &str, fields: Vec<FieldDescriptor>) -> (Ed
 }
 
 /// The script's seeded table after attach (panics if the node/script is absent).
-fn attached_script_table(state: &EditorState, node_id: &str, script: &str) -> toml::Table {
+fn attached_script_table(state: &EditorState, node_id: &str, script: &str) -> acacia_binary::Table {
     state
         .nodes
         .iter()
         .find(|node| node.id == node_id)
         .and_then(|node| node.scripts.get(script))
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .cloned()
         .expect("attached script table")
 }

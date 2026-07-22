@@ -8,7 +8,7 @@ use acacia_editor_protocol::EditorHostValue;
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
     ty: &FieldType,
-    stored: Option<&toml::Value>,
+    stored: Option<&acacia_binary::Value>,
     default: Option<&DescriptorValue>,
     refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
@@ -20,7 +20,7 @@ pub(in crate::host::routes::inspection) fn property_value_for_field(
 
 fn property_value_from_toml(
     ty: &FieldType,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
     refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
     match ty {
@@ -313,16 +313,16 @@ fn property_vector_value(
     EditorHostValue::Object(fields)
 }
 
-fn toml_number(value: &toml::Value) -> Option<f64> {
+fn toml_number(value: &acacia_binary::Value) -> Option<f64> {
     match value {
-        toml::Value::Integer(value) => Some(*value as f64),
-        toml::Value::Float(value) => Some(*value),
+        acacia_binary::Value::Integer(value) => Some(*value as f64),
+        acacia_binary::Value::Float(value) => Some(*value),
         _ => None,
     }
 }
 
-fn toml_number_list(value: &toml::Value, expected_len: usize) -> Option<Vec<f64>> {
-    let toml::Value::Array(values) = value else {
+fn toml_number_list(value: &acacia_binary::Value, expected_len: usize) -> Option<Vec<f64>> {
+    let acacia_binary::Value::Array(values) = value else {
         return None;
     };
     let numbers = values.iter().map(toml_number).collect::<Option<Vec<_>>>()?;

@@ -2,8 +2,9 @@ use super::common::{find_resident_tile, resolve_resident_tile_terrain};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::authoring::write_heights_region;
-use acacia_terrain::{sample_height_nearest, TerrainTile, TerrainTileData, TexelRect};
+use acacia_terrain::{
+    sample_height_nearest, write_heights_region, TerrainTile, TerrainTileData, TexelRect,
+};
 
 /// Write a sub-rectangle of world-space heights into a resident tile's
 /// heightmap. The tile at `(x, y)` must be resident (`Loaded` or

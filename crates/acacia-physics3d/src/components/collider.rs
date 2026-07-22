@@ -206,7 +206,7 @@ mod tests {
             Collider3D::cone(0.75, 0.3),
         ];
         for c in cases {
-            let value = toml::Value::try_from(&c).expect("serialize to toml");
+            let value = acacia_binary::to_value(&c).expect("serialize to toml");
             let back: Collider3D = value.try_into().expect("deserialize from toml");
             assert_eq!(c, back);
         }

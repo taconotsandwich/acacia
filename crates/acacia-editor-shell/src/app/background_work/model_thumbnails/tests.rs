@@ -138,18 +138,24 @@ mod gpu_tests {
          alpha_mode = \"opaque\"\n";
 
     fn mesh_node(root_id: Uuid, mesh_id: AssetId, material_id: AssetId) -> NodeData {
-        let mut mesh_fields = toml::Table::new();
-        mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
-        let mut renderer_fields = toml::Table::new();
+        let mut mesh_fields = acacia_binary::Table::new();
+        mesh_fields.insert(
+            "Mesh".to_string(),
+            acacia_binary::Value::String(mesh_id.to_string()),
+        );
+        let mut renderer_fields = acacia_binary::Table::new();
         renderer_fields.insert(
             "Material".to_string(),
-            toml::Value::String(material_id.to_string()),
+            acacia_binary::Value::String(material_id.to_string()),
         );
-        let mut components = toml::Table::new();
-        components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+        let mut components = acacia_binary::Table::new();
+        components.insert(
+            "MeshFilter3D".to_string(),
+            acacia_binary::Value::Table(mesh_fields),
+        );
         components.insert(
             "MeshRenderer3D".to_string(),
-            toml::Value::Table(renderer_fields),
+            acacia_binary::Value::Table(renderer_fields),
         );
         NodeData {
             id: Uuid::new_v4(),
@@ -160,7 +166,7 @@ mod gpu_tests {
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components,
-            scripts: toml::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: Default::default(),
             instance: None,
             overrides: None,
@@ -211,8 +217,8 @@ mod gpu_tests {
                     dimension: Some("3d".to_string()),
                     transform_3d: Some(Transform3DData::default()),
                     transform_2d: None,
-                    components: toml::Table::new(),
-                    scripts: toml::Table::new(),
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
                     refs: Default::default(),
                     instance: None,
                     overrides: None,
@@ -247,18 +253,24 @@ mod gpu_tests {
     /// The importer-emitted sub-asset node file a `#node.acacia` fragment
     /// resolves to: a single root carrying the model's real mesh + material.
     fn imported_mesh_subasset(mesh_id: AssetId, material_id: AssetId) -> NodeFile {
-        let mut mesh_fields = toml::Table::new();
-        mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
-        let mut renderer_fields = toml::Table::new();
+        let mut mesh_fields = acacia_binary::Table::new();
+        mesh_fields.insert(
+            "Mesh".to_string(),
+            acacia_binary::Value::String(mesh_id.to_string()),
+        );
+        let mut renderer_fields = acacia_binary::Table::new();
         renderer_fields.insert(
             "Material".to_string(),
-            toml::Value::String(material_id.to_string()),
+            acacia_binary::Value::String(material_id.to_string()),
         );
-        let mut components = toml::Table::new();
-        components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+        let mut components = acacia_binary::Table::new();
+        components.insert(
+            "MeshFilter3D".to_string(),
+            acacia_binary::Value::Table(mesh_fields),
+        );
         components.insert(
             "MeshRenderer3D".to_string(),
-            toml::Value::Table(renderer_fields),
+            acacia_binary::Value::Table(renderer_fields),
         );
         NodeFile {
             header: NodeHeader {
@@ -276,7 +288,7 @@ mod gpu_tests {
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components,
-                scripts: toml::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: Default::default(),
                 instance: None,
                 overrides: None,

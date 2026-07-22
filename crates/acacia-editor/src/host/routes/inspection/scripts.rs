@@ -130,7 +130,7 @@ pub(super) fn node_scripts_value(
 fn script_state_value(
     snapshot: &EditorPanelSnapshot,
     script_name: &str,
-    fields: &toml::Value,
+    fields: &acacia_binary::Value,
     refs: &acacia_node::SerializedReferenceTable,
 ) -> EditorHostValue {
     let behavior = snapshot
@@ -169,17 +169,17 @@ fn script_state_value(
 
 /// Convert a TOML value (a node's serialized script/component fields) into the
 /// host value model for transport over the dispatch protocol.
-fn toml_to_host_value(value: &toml::Value) -> EditorHostValue {
+fn toml_to_host_value(value: &acacia_binary::Value) -> EditorHostValue {
     match value {
-        toml::Value::String(value) => EditorHostValue::String(value.clone()),
-        toml::Value::Integer(value) => EditorHostValue::I64(*value),
-        toml::Value::Float(value) => EditorHostValue::F64(*value),
-        toml::Value::Boolean(value) => EditorHostValue::Bool(*value),
-        toml::Value::Datetime(value) => EditorHostValue::String(value.to_string()),
-        toml::Value::Array(items) => {
+        acacia_binary::Value::String(value) => EditorHostValue::String(value.clone()),
+        acacia_binary::Value::Integer(value) => EditorHostValue::I64(*value),
+        acacia_binary::Value::Float(value) => EditorHostValue::F64(*value),
+        acacia_binary::Value::Boolean(value) => EditorHostValue::Bool(*value),
+        acacia_binary::Value::Datetime(value) => EditorHostValue::String(value.to_string()),
+        acacia_binary::Value::Array(items) => {
             EditorHostValue::List(items.iter().map(toml_to_host_value).collect())
         }
-        toml::Value::Table(table) => EditorHostValue::Object(
+        acacia_binary::Value::Table(table) => EditorHostValue::Object(
             table
                 .iter()
                 .map(|(key, value)| (key.clone(), toml_to_host_value(value)))

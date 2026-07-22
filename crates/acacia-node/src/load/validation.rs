@@ -2,7 +2,9 @@
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
+#[cfg(any(feature = "authoring", test))]
 use std::fs;
+#[cfg(any(feature = "authoring", test))]
 use std::path::Path;
 
 use acacia_api_desc::DescriptorKey;
@@ -31,6 +33,7 @@ use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
+#[cfg(any(feature = "authoring", test))]
 pub fn peek_node_id(toml_str: &str) -> Result<Uuid, NodeError> {
     let node_file = parse_node_file(toml_str)?;
     Ok(node_file.header.id)
@@ -334,8 +337,9 @@ fn local_transform_2d_from_data(
 /// declare both `[node.transform_3d]` and `[node.transform_2d]` (rejected as
 /// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
 /// conflict-detection logic doesn't depend on serde resolution.
+#[cfg(any(feature = "authoring", test))]
 fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
-    let raw: toml::Value = toml::from_str(toml_str)?;
+    let raw: acacia_binary::Value = toml::from_str(toml_str)?;
     let Some(nodes_value) = raw.get("node") else {
         return Ok(());
     };
@@ -364,12 +368,13 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
 /// from "explicit identity"; dimension/transform disagreement detection needs
 /// the explicit-presence signal, which only the raw text carries. Mirrors the
 /// approach of [`detect_transform_conflicts`].
+#[cfg(any(feature = "authoring", test))]
 fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
     let mut ids = HashSet::new();
-    let Ok(raw) = toml::from_str::<toml::Value>(toml_str) else {
+    let Ok(raw) = toml::from_str::<acacia_binary::Value>(toml_str) else {
         return ids;
     };
-    let Some(nodes) = raw.get("node").and_then(toml::Value::as_array) else {
+    let Some(nodes) = raw.get("node").and_then(acacia_binary::Value::as_array) else {
         return ids;
     };
     for node in nodes {
@@ -381,7 +386,7 @@ fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
         }
         if let Some(id) = table
             .get("id")
-            .and_then(toml::Value::as_str)
+            .and_then(acacia_binary::Value::as_str)
             .and_then(|s| Uuid::parse_str(s).ok())
         {
             ids.insert(id);
@@ -406,7 +411,7 @@ fn resolve_node_dimensions(
     explicit_3d: &HashSet<Uuid>,
 ) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
     let version = node_file.header.format_version;
-    require_node_format_v1(version)?;
+    require_node_format(version)?;
 
     let mut dims = HashMap::with_capacity(node_file.nodes.len());
     for node in &node_file.nodes {
@@ -462,10 +467,10 @@ pub fn node_file_root_dimension(node_file: &NodeFile) -> Result<NodeDimension, N
 /// authoritative, and must agree with the node's transform tables.
 /// `has_explicit_3d` is whether the raw TOML authored a `[node.transform_3d]`
 /// table for this node.
-/// Resolve an added node's dimension under the V1 rules. The
+/// Resolve an added node's dimension under the node-format rules. The
 /// explicit-`transform_3d` signal is reconstructed from the typed field,
 /// matching [`resolve_typed_node_dimensions`].
-pub(crate) fn resolve_added_node_dimension_v1(node: &NodeData) -> Result<NodeDimension, NodeError> {
+pub(crate) fn resolve_added_node_dimension(node: &NodeData) -> Result<NodeDimension, NodeError> {
     resolve_dimension(node, node.transform_3d.is_some())
 }
 
@@ -516,7 +521,7 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
     Ok(dimension)
 }
 
-/// Apply the strict v1 hierarchy rules using the resolved per-node dimensions:
+/// Apply the strict hierarchy rules using the resolved per-node dimensions:
 ///
 /// - a 2D or 3D node's parent must be the same dimension, unless the node is a
 ///   file root (no parent);

@@ -1,14 +1,13 @@
-//! Loader that bridges the authored `.acaciadata` particle-effect TOML and the
+//! Loader that bridges the importer-emitted particle-effect cache and the
 //! runtime [`ParticleEffect`] asset.
 //!
-//! The pattern mirrors `acacia-material`: deserialize the stored TOML form and
+//! The pattern mirrors `acacia-material`: deserialize the stored binary form and
 //! resolve every referenced [`AssetId`] through
 //! [`LoadContext::add_dependency`]. A particle effect is authored as a
 //! `.acaciadata` document whose catalog `type_name` is
 //! `"acacia.particles.ParticleEffect"`; the document carries a top-level
-//! `type = "acacia.particles.ParticleEffect"` envelope line that serde ignores
-//! ([`ParticleEffect`] has no `deny_unknown_fields`), so the same bytes round-
-//! trip cleanly through this loader.
+//! `type = "acacia.particles.ParticleEffect"` envelope field that serde ignores
+//! ([`ParticleEffect`] has no `deny_unknown_fields`).
 //!
 //! The effect's optional `texture` is the one asset dependency: it is stored as
 //! a bare [`AssetId`] (the concrete `Texture` lives in `acacia-gpu`, which this
@@ -28,14 +27,13 @@ impl AssetLoader for ParticleEffectLoader {
     type Asset = ParticleEffect;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-
+        let value = acacia_binary::binary_value::decode(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         // The `type = "..."` envelope key is ignored via serde's
         // implicit-ignore behavior (`ParticleEffect` has no
         // `deny_unknown_fields`), exactly like the material loaders.
-        let effect: ParticleEffect =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let effect: ParticleEffect = acacia_binary::from_value(value)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
 
         // The optional particle texture is the sole asset dependency; register
         // it so the asset system resolves it alongside the effect.
@@ -59,6 +57,12 @@ mod tests {
     use crate::effect::{EmitterShapeDesc, ModifierDesc, RenderMode, SortMode};
     use crate::modifier::Modifier;
     use glam::{Vec2, Vec3};
+
+    fn bake(source: &[u8]) -> Vec<u8> {
+        let text = std::str::from_utf8(source).expect("particle fixture is UTF-8");
+        let value = toml::from_str::<acacia_binary::Value>(text).expect("particle fixture parses");
+        acacia_binary::binary_value::encode(&value)
+    }
 
     #[test]
     fn loads_authored_dust_effect_with_envelope_header() {
@@ -102,7 +106,7 @@ gradient.keys = [
 
         let mut ctx = LoadContext::new(AssetId::new());
         let effect = ParticleEffectLoader
-            .load(toml.as_bytes(), &mut ctx)
+            .load(&bake(toml.as_bytes()), &mut ctx)
             .expect("authored dust effect should load");
 
         assert_eq!(effect.spawn_rate, 0.0);
@@ -165,7 +169,7 @@ texture = "{texture_id}"
 
         let mut ctx = LoadContext::new(AssetId::new());
         let effect = ParticleEffectLoader
-            .load(toml.as_bytes(), &mut ctx)
+            .load(&bake(toml.as_bytes()), &mut ctx)
             .expect("effect with texture should load");
 
         assert_eq!(effect.texture, Some(texture_id));
@@ -176,7 +180,7 @@ texture = "{texture_id}"
     fn invalid_toml_yields_deserialize_error() {
         let toml = b"this is not valid toml {{{{";
         let mut ctx = LoadContext::new(AssetId::new());
-        let result = ParticleEffectLoader.load(toml, &mut ctx);
+        let result = ParticleEffectLoader.load(&bake(toml), &mut ctx);
         match result {
             Err(AssetError::Deserialize(_)) => {}
             other => panic!("expected Deserialize error, got: {other:?}"),

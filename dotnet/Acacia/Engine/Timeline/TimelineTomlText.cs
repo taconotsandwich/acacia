@@ -1,3 +1,4 @@
+#if ACACIA_EDITOR
 using Tomlyn;
 using Tomlyn.Model;
 
@@ -124,3 +125,4 @@ public static class TimelineTomlText
         return true;
     }
 }
+#endif

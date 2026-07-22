@@ -83,7 +83,7 @@ impl EditorState {
         let baseline = meta
             .source_baseline_components
             .get(component)
-            .and_then(toml::Value::as_table)
+            .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get(field))
             .cloned();
         let delta = if baseline.as_ref() == Some(&parsed) {
@@ -285,7 +285,7 @@ impl EditorState {
         component: &str,
         field: &str,
         target: OverrideDeltaTarget,
-        value: Option<toml::Value>,
+        value: Option<acacia_binary::Value>,
         verb: &str,
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == root_id) else {

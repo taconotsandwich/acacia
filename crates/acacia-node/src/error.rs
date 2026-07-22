@@ -2,9 +2,11 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum NodeError {
+    #[cfg(any(feature = "authoring", test))]
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),
 
+    #[cfg(any(feature = "authoring", test))]
     #[error("TOML serialization error: {0}")]
     TomlSerialize(#[from] toml::ser::Error),
 
@@ -16,6 +18,9 @@ pub enum NodeError {
 
     #[error("component deserialization error: {component}: {message}")]
     ComponentDeserialize { component: String, message: String },
+
+    #[error("node value deserialization error: {0}")]
+    ValueDeserialize(String),
 
     #[error("script field normalization error for {script}: {message}")]
     ScriptFieldNormalization { script: String, message: String },
@@ -71,11 +76,11 @@ pub enum NodeError {
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
 
-    #[error("unknown node-file format_version {0}; this build understands only strict v1")]
+    #[error("unknown node-file format_version {0}; this build accepts only format 1")]
     UnknownFormatVersion(u32),
 
     #[error(
-        "node {0} is missing the required `dimension` key (strict v1 requires it on every node)"
+        "node {0} is missing the required `dimension` key (the node format requires it on every node)"
     )]
     MissingDimension(uuid::Uuid),
 
@@ -113,16 +118,16 @@ pub enum NodeError {
     )]
     DimensionNotOverridable { node: uuid::Uuid },
 
-    #[error("instance override delta is missing required `schema = 1` for v1")]
+    #[error("instance override delta is missing required `schema = 1`")]
     MissingOverrideSchema,
 
-    #[error("instance override delta `schema` must be the integer 1 for v1")]
+    #[error("instance override delta `schema` must be the integer 1")]
     InvalidOverrideSchemaType,
 
-    #[error("unknown instance override schema {0}; this build accepts only v1 (`schema = 1`)")]
+    #[error("unknown instance override schema {0}; this build accepts only `schema = 1`")]
     UnknownOverrideSchema(i64),
 
-    #[error("invalid v1 instance override at `{path}`: expected {expected}")]
+    #[error("invalid instance override at `{path}`: expected {expected}")]
     InvalidOverrideShape {
         path: String,
         expected: &'static str,

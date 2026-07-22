@@ -102,8 +102,7 @@ use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
     acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-    runtime_cargo_target_args, runtime_graphics_cargo_features, runtime_uses_host_target,
-    snapshot_host_runtime_artifact,
+    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]

@@ -41,7 +41,7 @@ mod serialized_reference_tests {
     }
 
     #[test]
-    fn node_text_format_only_accepts_v1_and_omits_empty_refs() {
+    fn node_text_accepts_current_format_and_omits_empty_refs() {
         let node = NodeData {
             id: Uuid::from_u128(2),
             name: "Root".to_string(),
@@ -50,8 +50,8 @@ mod serialized_reference_tests {
             dimension: Some("general".to_string()),
             transform_3d: None,
             transform_2d: None,
-            components: toml::Table::new(),
-            scripts: toml::Table::new(),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
             refs: SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
@@ -59,8 +59,8 @@ mod serialized_reference_tests {
         let file = NodeFile {
             header: NodeHeader {
                 id: Uuid::from_u128(1),
-                name: "v1".to_string(),
-                format_version: NODE_FILE_FORMAT_V1,
+                name: "format".to_string(),
+                format_version: NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![node],
@@ -80,14 +80,14 @@ mod serialized_reference_tests {
     }
 
     #[test]
-    fn node_text_v1_round_trips_an_optional_reference_table() {
+    fn node_text_round_trips_an_optional_reference_table() {
         let mut refs = SerializedReferenceTable::new();
         refs.insert(1, entry(9, 0u64.to_le_bytes().to_vec()))
             .unwrap();
         let file = NodeFile {
             header: NodeHeader {
                 id: Uuid::from_u128(1),
-                name: "v1 refs".to_string(),
+                name: "format refs".to_string(),
                 format_version: 1,
                 settings: NodeSettings::default(),
             },
@@ -99,8 +99,8 @@ mod serialized_reference_tests {
                 dimension: Some("general".to_string()),
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs,
                 instance: None,
                 overrides: None,
@@ -112,9 +112,9 @@ mod serialized_reference_tests {
     }
 
     #[test]
-    fn component_payload_requires_the_v1_fields_envelope() {
+    fn component_payload_requires_the_fields_envelope() {
         let descriptor_id = "11111111-0000-0000-0000-000000000001";
-        let flat = toml::Value::Table(toml::Table::new());
+        let flat = acacia_binary::Value::Table(acacia_binary::Table::new());
         let error = try_decode_component_payload(descriptor_id, &flat).unwrap_err();
         assert_eq!(error, "component payload must contain a fields table");
     }

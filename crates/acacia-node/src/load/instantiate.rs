@@ -3,6 +3,7 @@
 /// Unlike `load_node`, each entity receives a fresh UUID (via `assign_id`)
 /// so the same source node asset can be instantiated multiple times without collisions.
 /// An optional `root_transform` overrides the transform of root entities.
+#[cfg(any(feature = "authoring", test))]
 pub fn instantiate_node_asset(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -33,6 +34,7 @@ pub fn instantiate_node_file(
     .map(|result| result.load)
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn instantiate_node_asset_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -61,6 +63,7 @@ pub fn instantiate_node_file_with_sources(
     )
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn instantiate_node_asset_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -326,45 +329,24 @@ fn instantiate_node_file_internal(
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
                 let Some(script_table) = value.as_table() else {
-                    let mut value = value.clone();
-                    remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
-                    match toml::to_string(&value) {
-                        Ok(s) => {
-                            pending.insert_authored(script_name.clone(), s.into_bytes());
-                        }
-                        Err(e) => {
-                            warnings.push(format!(
-                                "Failed to serialize script fields for {} on node {}: {}",
-                                script_name, node.id, e
-                            ));
-                        }
-                    }
+                    warnings.push(format!(
+                        "Script fields for {} on node {} are not a table and were ignored",
+                        script_name, node.id
+                    ));
                     continue;
                 };
                 let enabled = script_table_enabled(script_table);
-                let mut value = toml::Value::Table(script_fields_without_metadata(script_table));
+                let mut value = acacia_binary::Value::Table(script_fields_without_metadata(script_table));
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
-                let bytes = if crate::node_instance::is_native_script_name(script_name) {
-                    // Native (Rust) fields are staged as compact TLV; `value`
-                    // stays a table across the (native-noop) ref remap.
-                    value
-                        .as_table()
-                        .map(acacia_scripting_core::field_tlv::encode_toml_table)
-                } else {
-                    match toml::to_string(&value) {
-                        Ok(s) => Some(s.into_bytes()),
-                        Err(e) => {
-                            warnings.push(format!(
-                                "Failed to serialize script fields for {} on node {}: {}",
-                                script_name, node.id, e
-                            ));
-                            None
-                        }
-                    }
-                };
-                if let Some(bytes) = bytes {
-                    pending.insert_authored_with_enabled(script_name.clone(), bytes, enabled);
-                }
+                let fields = value
+                    .as_table()
+                    .expect("script reference remapping preserves the field table");
+                let payload = acacia_scripting_core::field_tlv::encode_value_table(fields);
+                pending.insert_authored_fields_with_enabled(
+                    script_name.clone(),
+                    payload,
+                    enabled,
+                );
             }
             if !pending.scripts.is_empty() {
                 PendingScriptFields::register(world);

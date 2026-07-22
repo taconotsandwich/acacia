@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::OnceLock;
 
 use dashmap::DashMap;
@@ -50,8 +49,11 @@ pub unsafe extern "C" fn acacia_node_load(
         return StatusCode::InvalidArgument;
     }
 
-    let toml_str = match acacia_node::read_node_file(Path::new(path_str)) {
-        Ok(s) => s,
+    let node_file = match std::fs::read(path_str)
+        .map_err(acacia_node::NodeError::from)
+        .and_then(|bytes| acacia_node::binary::read_binary(&bytes))
+    {
+        Ok(node_file) => node_file,
         Err(e) => {
             set_last_error(&format!("failed to read node file: {e}"));
             return StatusCode::InternalError;
@@ -59,13 +61,7 @@ pub unsafe extern "C" fn acacia_node_load(
     };
 
     match with_world_mut(|world| {
-        let tree_id = match acacia_node::peek_node_id(&toml_str) {
-            Ok(id) => id,
-            Err(e) => {
-                set_last_error(&format!("node header parse failed: {e}"));
-                return StatusCode::InvalidArgument;
-            }
-        };
+        let tree_id = node_file.header.id;
         let manager = match world.get_resource::<acacia_node::LoadedNodeRegistry>() {
             Some(manager) => manager,
             None => {
@@ -86,7 +82,7 @@ pub unsafe extern "C" fn acacia_node_load(
             }
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::load_node(world, &registry, &toml_str)
+            acacia_node::load_node_file_into_world(world, &node_file)
         }));
         world.insert_resource(registry);
         let result = match result {

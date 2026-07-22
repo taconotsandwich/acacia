@@ -58,6 +58,12 @@ pub enum TargetPlatform {
     Web,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GraphicsBackend {
+    Wgpu,
+    Metal,
+}
+
 impl FromStr for TargetPlatform {
     type Err = PlatformError;
 
@@ -79,6 +85,21 @@ impl FromStr for TargetPlatform {
 }
 
 impl TargetPlatform {
+    pub(crate) const fn graphics_backend(self) -> GraphicsBackend {
+        match self {
+            Self::MacOS => GraphicsBackend::Metal,
+            Self::Windows
+            | Self::Linux
+            | Self::SteamOS
+            | Self::Fedora
+            | Self::Ubuntu
+            | Self::Android
+            | Self::Ios
+            | Self::IosSimulator
+            | Self::Web => GraphicsBackend::Wgpu,
+        }
+    }
+
     pub fn rust_target(&self) -> &'static str {
         match self {
             // Keep one Windows ABI for native and cross builds. The GNU linker

@@ -5,12 +5,12 @@
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
-use acacia_scripting_core::field_tlv::encode_toml_table;
+use acacia_scripting_core::field_tlv::encode_value_table;
 
 /// Author fields as TOML and encode them to the TLV payload the runtime stages.
 fn tlv(toml_text: &str) -> Vec<u8> {
     let table: toml::Table = toml_text.parse().expect("valid TOML");
-    encode_toml_table(&table)
+    encode_value_table(&table)
 }
 
 fn parse(toml_text: &str) -> AuthoredScriptFields {
@@ -117,7 +117,7 @@ fn thunk_keeps_defaults_for_unauthored_fields() {
 }
 
 #[test]
-fn v1_empty_table_is_ok_and_keeps_all_defaults() {
+fn empty_binary_table_is_ok_and_keeps_all_defaults() {
     let (status, demo) = run_thunk(&tlv(""));
     assert!(status.is_ok());
     assert_eq!(demo, Demo::default());
@@ -159,7 +159,7 @@ fn wrong_typed_field_reports_field_type_mismatch() {
     assert_eq!(demo.speed, 1.0);
 }
 
-// ---- FieldValue::KIND and to_toml_value ------------------------------------
+// ---- FieldValue::KIND and binary defaults ----------------------------------
 
 #[test]
 fn field_kinds_match_their_types() {
@@ -179,23 +179,24 @@ fn field_kinds_match_their_types() {
     );
 }
 
-/// Assert `read_authored(to_toml_value(value)) == Some(value)` - the write side
+/// Assert `read_authored(to_authored_value(value)) == Some(value)` - the write side
 /// is the exact inverse of the read side, so a default serialized here decodes
 /// back to the same value at play time.
 fn assert_round_trips<V>(value: V)
 where
     V: FieldValue + PartialEq + std::fmt::Debug,
 {
-    let mut table = toml::Table::new();
-    table.insert("k".to_owned(), value.to_toml_value());
-    let text = toml::to_string(&table).expect("serialize");
-    let fields = parse(&text);
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+        "k".to_owned(),
+        value.to_authored_value(),
+    )]);
+    let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let read = <V as FieldValue>::read_authored(&fields, "k").expect("read");
     assert_eq!(read, Some(value));
 }
 
 #[test]
-fn scalar_and_vector_to_toml_values_round_trip() {
+fn scalar_and_vector_binary_values_round_trip() {
     assert_round_trips(true);
     assert_round_trips(-9i8);
     assert_round_trips(1234i32);
@@ -214,16 +215,14 @@ fn scalar_and_vector_to_toml_values_round_trip() {
 
 #[test]
 fn a_u64_beyond_i64_survives_as_a_string() {
-    // TOML integers are i64; a value past i64::MAX must serialize as a decimal
+    // Payload integers are i64; a value past i64::MAX must serialize as a decimal
     // string and read back to the same u64 (never silently truncate).
     let big = u64::MAX;
     assert!(u64::try_from(i64::MAX).is_ok());
-    let mut table = toml::Table::new();
-    table.insert("k".to_owned(), big.to_toml_value());
-    // It really is stored as a string, not a (would-overflow) integer.
-    assert!(matches!(table["k"], toml::Value::String(_)));
-    let text = toml::to_string(&table).unwrap();
-    let fields = parse(&text);
+    let value = big.to_authored_value();
+    assert!(matches!(value, AuthoredValue::Str(_)));
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[("k".to_owned(), value)]);
+    let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     assert_eq!(
         <u64 as FieldValue>::read_authored(&fields, "k").unwrap(),
         Some(big)
@@ -239,10 +238,11 @@ impl acacia_core::Resource for TestAsset {}
 #[test]
 fn node_ref_reads_an_authored_uuid_and_round_trips() {
     let id = Uuid::from_u128(0x1234_5678_9abc_def0_1122_3344_5566_7788);
-    let mut table = toml::Table::new();
-    table.insert("k".to_owned(), NodeRef::from_uuid(id).to_toml_value());
-    let text = toml::to_string(&table).unwrap();
-    let fields = parse(&text);
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+        "k".to_owned(),
+        NodeRef::from_uuid(id).to_authored_value(),
+    )]);
+    let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
         .unwrap()
         .unwrap();
@@ -255,8 +255,8 @@ fn an_unset_node_ref_writes_empty_and_reads_back_unset() {
     // The default (unset) NodeRef serializes to the empty string, which reads
     // back as the nil (unset) reference - an explicit "no target".
     assert_eq!(
-        NodeRef::UNSET.to_toml_value(),
-        toml::Value::String(String::new())
+        NodeRef::UNSET.to_authored_value(),
+        AuthoredValue::Str(String::new())
     );
     let fields = parse("k = \"\"\n");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
@@ -308,11 +308,7 @@ fn default_fields_builder_serializes_a_defaults_table() {
     builder.field("target", &NodeRef::UNSET);
     let bytes = builder.finish();
 
-    // `DefaultFieldsBuilder` stays TOML (the native manifest consumes it as
-    // TOML text), so decode its output as TOML and route it through the same
-    // TOML -> TLV bridge the loader uses before strict-reading.
-    let text = std::str::from_utf8(bytes).expect("builder emits UTF-8 TOML");
-    let fields = parse(text);
+    let fields = AuthoredScriptFields::parse(bytes).expect("builder emits binary fields");
     assert_eq!(
         <f32 as FieldValue>::read_authored(&fields, "speed").unwrap(),
         Some(2.5)
@@ -331,11 +327,7 @@ fn default_fields_builder_serializes_a_defaults_table() {
 fn an_empty_default_fields_builder_yields_the_empty_slice() {
     let bytes = DefaultFieldsBuilder::new().finish();
     assert!(bytes.is_empty());
-    let table = std::str::from_utf8(bytes)
-        .expect("builder emits UTF-8 TOML")
-        .parse::<toml::Table>()
-        .expect("empty TOML table");
-    let payload = encode_toml_table(&table);
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[]);
     assert!(AuthoredScriptFields::parse(&payload).unwrap().is_empty());
 }
 

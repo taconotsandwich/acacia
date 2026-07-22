@@ -53,7 +53,7 @@ pub struct TileDef {
     pub collision: Option<TileCollision>,
     /// Free-form per-tile properties from the importer (e.g.
     /// `"walkable": true`, `"damage": 5`).
-    pub properties: HashMap<String, toml::Value>,
+    pub properties: HashMap<String, acacia_binary::Value>,
 }
 
 impl TileDef {
@@ -119,7 +119,7 @@ pub struct StoredTileDef {
     #[serde(default)]
     pub collision: Option<StoredTileCollision>,
     #[serde(default)]
-    pub properties: HashMap<String, toml::Value>,
+    pub properties: HashMap<String, acacia_binary::Value>,
 }
 
 /// On-disk representation of a [`Tileset`].
@@ -187,8 +187,8 @@ sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
                     }),
                     properties: {
                         let mut m = HashMap::new();
-                        m.insert("walkable".into(), toml::Value::Boolean(false));
-                        m.insert("damage".into(), toml::Value::Integer(5));
+                        m.insert("walkable".into(), acacia_binary::Value::Boolean(false));
+                        m.insert("damage".into(), acacia_binary::Value::Integer(5));
                         m
                     },
                 },
@@ -219,7 +219,7 @@ sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
         assert!(parsed.tiles[2].collision.is_none());
         assert_eq!(
             parsed.tiles[1].properties.get("damage"),
-            Some(&toml::Value::Integer(5))
+            Some(&acacia_binary::Value::Integer(5))
         );
         assert_eq!(parsed.tiles[0].anchor, None);
         assert_eq!(parsed.tiles[1].anchor, Some([96.0, 235.0]));

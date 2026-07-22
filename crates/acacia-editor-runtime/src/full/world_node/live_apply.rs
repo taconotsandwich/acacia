@@ -17,14 +17,14 @@ struct PreparedLiveComponentUpdate {
     type_id: ComponentTypeId,
     serialize: SerializeFn,
     deserialize: DeserializeFn,
-    value: toml::Value,
+    value: acacia_binary::Value,
 }
 
 struct LiveComponentSnapshot {
     name: String,
     type_id: ComponentTypeId,
     deserialize: DeserializeFn,
-    value: Option<toml::Value>,
+    value: Option<acacia_binary::Value>,
 }
 
 struct LiveNodeRollback {
@@ -239,8 +239,8 @@ fn rollback_live_node_error(
 fn live_component_update<'a>(
     registry: &'a NodeComponentRegistry,
     name: &str,
-    value: &toml::Value,
-) -> Result<Option<(&'a NodeComponentDescriptor, toml::Value)>, PlayError> {
+    value: &acacia_binary::Value,
+) -> Result<Option<(&'a NodeComponentDescriptor, acacia_binary::Value)>, PlayError> {
     if let Some(descriptor) = registry.get_by_name(name).or_else(|| {
         DescriptorKey::new(name.to_string())
             .ok()
@@ -264,5 +264,5 @@ fn live_component_update<'a>(
                 descriptor.name
             ))
         })?;
-    Ok(Some((descriptor, toml::Value::Table(fields))))
+    Ok(Some((descriptor, acacia_binary::Value::Table(fields))))
 }

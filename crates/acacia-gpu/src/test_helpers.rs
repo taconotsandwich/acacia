@@ -49,14 +49,5 @@ pub(crate) fn try_init_gpu() -> Option<&'static GpuDevice> {
 }
 
 fn test_device() -> Result<GpuDevice, crate::error::GpuError> {
-    #[cfg(feature = "wgpu")]
-    {
-        let mut config = crate::selection::GraphicsConfig::default();
-        config.selection.startup = crate::selection::StartupBackend::Named("wgpu".to_string());
-        GpuDevice::new_with_config(&config)
-    }
-    #[cfg(not(feature = "wgpu"))]
-    {
-        GpuDevice::new(None)
-    }
+    GpuDevice::new(None)
 }

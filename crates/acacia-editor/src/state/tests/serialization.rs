@@ -173,7 +173,7 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "References".to_string(),
-                format_version: NODE_FILE_FORMAT_V1,
+                format_version: NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -184,8 +184,8 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
                 dimension: Some("general".to_string()),
                 transform_3d: None,
                 transform_2d: None,
-                components: toml::Table::new(),
-                scripts: toml::Table::new(),
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
                 refs: refs.clone(),
                 instance: None,
                 overrides: None,

@@ -298,14 +298,14 @@ impl FieldMapMetadata {
 
 pub const FIELD_MAP_V1: u16 = 1;
 
-pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
+pub(crate) fn u64_to_value(value: u64) -> acacia_binary::Value {
     match i64::try_from(value) {
-        Ok(value) => toml::Value::Integer(value),
-        Err(_) => toml::Value::String(value.to_string()),
+        Ok(value) => acacia_binary::Value::Integer(value),
+        Err(_) => acacia_binary::Value::String(value.to_string()),
     }
 }
 
-pub(crate) fn toml_to_u64(value: &toml::Value) -> Option<u64> {
+pub(crate) fn value_to_u64(value: &acacia_binary::Value) -> Option<u64> {
     if let Some(value) = value.as_integer() {
         return u64::try_from(value).ok();
     }

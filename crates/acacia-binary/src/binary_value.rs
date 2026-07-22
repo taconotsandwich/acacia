@@ -1,4 +1,4 @@
-//! Hand-rolled binary codec for [`toml::Value`] (the in-memory config DOM).
+//! Hand-rolled binary codec for Acacia's runtime [`Value`](crate::Value) tree.
 //!
 //! Mirrors `binary_manifest` and `binary_catalog`: a `MAGIC`
 //! tag, a `u16` version, then one recursively-encoded value built from the
@@ -9,21 +9,21 @@
 //! map's backing store. Decoding rejects a bad magic, an unknown version, an
 //! unknown tag, a truncated payload, and any trailing bytes.
 //!
-//! This keeps `toml::Value`/`toml::Table` as the runtime type everywhere while
-//! swapping the on-disk representation from TOML text to binary; it is additive
-//! groundwork for the de-TOML bake pipeline.
+//! The value tree is format-neutral. Authored text is converted before this
+//! boundary, so player builds do not carry TOML's DOM, parser, or writer.
 
 use crate::binary_io::{
     read_bool, read_f64, read_i64, read_str32, read_u16, read_u32, write_bool, write_f64,
     write_i64, write_str32, write_u16, write_u32,
 };
+use crate::{Table, Value};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"AVAL";
-const FORMAT_V1: u16 = 1;
+const FORMAT_VERSION: u16 = 1;
 
 // Value tag bytes. Every `toml::Value` variant maps to exactly one tag.
 const TAG_STRING: u8 = 0;
@@ -38,21 +38,21 @@ const TAG_TABLE: u8 = 6;
 // Public API
 // ---------------------------------------------------------------------------
 
-/// Encode a [`toml::Value`] into the length-prefixed binary format.
-pub fn encode(value: &toml::Value) -> Vec<u8> {
+/// Encode a [`Value`] into the length-prefixed binary format.
+pub fn encode(value: &Value) -> Vec<u8> {
     let mut buf = Vec::new();
     buf.extend_from_slice(&MAGIC);
-    write_u16(&mut buf, FORMAT_V1);
+    write_u16(&mut buf, FORMAT_VERSION);
     write_value(&mut buf, value);
     buf
 }
 
-/// Decode a [`toml::Value`] previously produced by [`encode`].
+/// Decode a [`Value`] previously produced by [`encode`].
 ///
 /// Returns [`crate::BinaryError::Deserialize`] on a bad magic, an unsupported version,
 /// an unknown value tag, a truncated payload, or trailing bytes after the
 /// single top-level value.
-pub fn decode(bytes: &[u8]) -> Result<toml::Value, crate::BinaryError> {
+pub fn decode(bytes: &[u8]) -> Result<Value, crate::BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
         return Err(crate::BinaryError::Deserialize(
             "binary value: bad magic".to_string(),
@@ -61,7 +61,7 @@ pub fn decode(bytes: &[u8]) -> Result<toml::Value, crate::BinaryError> {
     let mut pos = 4;
 
     let version = read_u16(bytes, &mut pos)?;
-    if version != FORMAT_V1 {
+    if version != FORMAT_VERSION {
         return Err(crate::BinaryError::Deserialize(format!(
             "binary value: unsupported version: {version}"
         )));
@@ -81,41 +81,41 @@ pub fn decode(bytes: &[u8]) -> Result<toml::Value, crate::BinaryError> {
 // Recursive value codec
 // ---------------------------------------------------------------------------
 
-fn write_value(buf: &mut Vec<u8>, value: &toml::Value) {
+fn write_value(buf: &mut Vec<u8>, value: &Value) {
     match value {
-        toml::Value::String(s) => {
+        Value::String(s) => {
             buf.push(TAG_STRING);
             write_str32(buf, s);
         }
-        toml::Value::Integer(i) => {
+        Value::Integer(i) => {
             buf.push(TAG_INTEGER);
             write_i64(buf, *i);
         }
-        toml::Value::Float(f) => {
+        Value::Float(f) => {
             buf.push(TAG_FLOAT);
             write_f64(buf, *f);
         }
-        toml::Value::Boolean(b) => {
+        Value::Boolean(b) => {
             buf.push(TAG_BOOLEAN);
             write_bool(buf, *b);
         }
-        toml::Value::Datetime(dt) => {
+        Value::Datetime(dt) => {
             buf.push(TAG_DATETIME);
             write_str32(buf, &dt.to_string());
         }
-        toml::Value::Array(items) => {
+        Value::Array(items) => {
             buf.push(TAG_ARRAY);
             write_u32(buf, items.len() as u32);
             for item in items {
                 write_value(buf, item);
             }
         }
-        toml::Value::Table(table) => {
+        Value::Table(table) => {
             buf.push(TAG_TABLE);
             write_u32(buf, table.len() as u32);
             // Sort by key so the output is deterministic regardless of whether
             // the map preserves insertion order or is already ordered.
-            let mut entries: Vec<(&String, &toml::Value)> = table.iter().collect();
+            let mut entries: Vec<(&String, &Value)> = table.iter().collect();
             entries.sort_by(|a, b| a.0.cmp(b.0));
             for (key, item) in entries {
                 write_str32(buf, key);
@@ -125,7 +125,7 @@ fn write_value(buf: &mut Vec<u8>, value: &toml::Value) {
     }
 }
 
-fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, crate::BinaryError> {
+fn read_value(bytes: &[u8], pos: &mut usize) -> Result<Value, crate::BinaryError> {
     let tag = *bytes.get(*pos).ok_or_else(|| {
         crate::BinaryError::Deserialize(
             "binary value: unexpected end of buffer reading tag".to_string(),
@@ -134,18 +134,13 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, crate::Binar
     *pos += 1;
 
     match tag {
-        TAG_STRING => Ok(toml::Value::String(read_str32(bytes, pos)?.to_owned())),
-        TAG_INTEGER => Ok(toml::Value::Integer(read_i64(bytes, pos)?)),
-        TAG_FLOAT => Ok(toml::Value::Float(read_f64(bytes, pos)?)),
-        TAG_BOOLEAN => Ok(toml::Value::Boolean(read_bool(bytes, pos)?)),
+        TAG_STRING => Ok(Value::String(read_str32(bytes, pos)?.to_owned())),
+        TAG_INTEGER => Ok(Value::Integer(read_i64(bytes, pos)?)),
+        TAG_FLOAT => Ok(Value::Float(read_f64(bytes, pos)?)),
+        TAG_BOOLEAN => Ok(Value::Boolean(read_bool(bytes, pos)?)),
         TAG_DATETIME => {
             let text = read_str32(bytes, pos)?;
-            let datetime = text.parse::<toml::value::Datetime>().map_err(|e| {
-                crate::BinaryError::Deserialize(format!(
-                    "binary value: invalid datetime {text:?}: {e}"
-                ))
-            })?;
-            Ok(toml::Value::Datetime(datetime))
+            Ok(Value::Datetime(text.to_owned()))
         }
         TAG_ARRAY => {
             let len = read_u32(bytes, pos)? as usize;
@@ -155,17 +150,17 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, crate::Binar
             for _ in 0..len {
                 items.push(read_value(bytes, pos)?);
             }
-            Ok(toml::Value::Array(items))
+            Ok(Value::Array(items))
         }
         TAG_TABLE => {
             let len = read_u32(bytes, pos)? as usize;
-            let mut table = toml::map::Map::new();
+            let mut table = Table::new();
             for _ in 0..len {
                 let key = read_str32(bytes, pos)?.to_owned();
                 let value = read_value(bytes, pos)?;
                 table.insert(key, value);
             }
-            Ok(toml::Value::Table(table))
+            Ok(Value::Table(table))
         }
         other => Err(crate::BinaryError::Deserialize(format!(
             "binary value: unknown value tag: {other}"
@@ -180,7 +175,7 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<toml::Value, crate::Binar
 #[cfg(test)]
 mod tests {
     use super::*;
-    use toml::Value;
+    use crate::Value;
 
     fn round_trip(value: &Value) -> Vec<u8> {
         let bytes = encode(value);
@@ -190,13 +185,13 @@ mod tests {
     }
 
     fn datetime(text: &str) -> Value {
-        Value::Datetime(text.parse().expect("valid datetime literal"))
+        Value::Datetime(text.to_owned())
     }
 
     fn header() -> Vec<u8> {
         let mut buf = Vec::new();
         buf.extend_from_slice(&MAGIC);
-        write_u16(&mut buf, FORMAT_V1);
+        write_u16(&mut buf, FORMAT_VERSION);
         buf
     }
 
@@ -264,16 +259,16 @@ mod tests {
 
     #[test]
     fn round_trip_empty_table() {
-        round_trip(&Value::Table(toml::map::Map::new()));
+        round_trip(&Value::Table(Table::new()));
     }
 
     #[test]
     fn round_trip_nested_table() {
-        let mut inner = toml::map::Map::new();
+        let mut inner = Table::new();
         inner.insert("x".to_string(), Value::Integer(10));
         inner.insert("y".to_string(), Value::Integer(20));
 
-        let mut table = toml::map::Map::new();
+        let mut table = Table::new();
         table.insert("name".to_string(), Value::String("node".to_string()));
         table.insert("enabled".to_string(), Value::Boolean(true));
         table.insert("scale".to_string(), Value::Float(1.5));
@@ -291,12 +286,12 @@ mod tests {
 
     #[test]
     fn encode_is_deterministic_regardless_of_insertion_order() {
-        let mut a = toml::map::Map::new();
+        let mut a = Table::new();
         a.insert("alpha".to_string(), Value::Integer(1));
         a.insert("beta".to_string(), Value::Integer(2));
         a.insert("gamma".to_string(), Value::Integer(3));
 
-        let mut b = toml::map::Map::new();
+        let mut b = Table::new();
         b.insert("gamma".to_string(), Value::Integer(3));
         b.insert("alpha".to_string(), Value::Integer(1));
         b.insert("beta".to_string(), Value::Integer(2));

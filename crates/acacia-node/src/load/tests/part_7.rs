@@ -147,8 +147,10 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
-    let parsed: toml::Table = toml::from_str(stored).unwrap();
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["RefHolder"],
+    )
+    .unwrap();
     assert_eq!(
         parsed["TargetNode"].as_str(),
         Some(child_new_id.to_string().as_str()),
@@ -222,8 +224,10 @@ TargetNode = "{external}"
     let pending = world
         .get_component::<PendingScriptFields>(root_entity)
         .expect("root must have PendingScriptFields");
-    let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
-    let parsed: toml::Table = toml::from_str(stored).unwrap();
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["RefHolder"],
+    )
+    .unwrap();
     assert_eq!(
         parsed["TargetNode"].as_str(),
         Some(external),
@@ -348,8 +352,10 @@ scale = [1.0, 1.0, 1.0]
     let pending = world
         .get_component::<PendingScriptFields>(parent_entity)
         .expect("parent must have PendingScriptFields");
-    let stored = std::str::from_utf8(&pending.scripts["RefListHolder"]).unwrap();
-    let parsed: toml::Table = toml::from_str(stored).unwrap();
+    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
+        &pending.scripts["RefListHolder"],
+    )
+    .unwrap();
     let targets = parsed["Targets"]
         .as_array()
         .expect("Targets must be an array");
@@ -491,7 +497,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     let mut remap = HashMap::new();
     remap.insert(authored, spawned);
 
-    let mut fields: toml::Value = toml::from_str(&format!(
+    let mut fields: acacia_binary::Value = toml::from_str(&format!(
         r#"
 Nested = {{ Target = "{authored}" }}
 NodeSet = ["{authored}", "{external}", "not-a-uuid"]
@@ -512,7 +518,7 @@ AggregateMap = [{{ Key = {{ Target = "{authored}" }}, Value = {{ Nested = {{ Tar
     assert_eq!(
         table["Nested"].as_table().unwrap()["Target"].as_str(),
         Some(spawned.to_string().as_str()),
-        "dotted fixed node-ref metadata must traverse an authored nested TOML table"
+        "dotted fixed node-ref metadata must traverse an authored nested value table"
     );
     let node_set = table["NodeSet"].as_array().unwrap();
     assert_eq!(node_set[0].as_str(), Some(spawned.to_string().as_str()));

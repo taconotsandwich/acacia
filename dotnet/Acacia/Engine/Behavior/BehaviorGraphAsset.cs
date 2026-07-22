@@ -96,17 +96,15 @@ public sealed class BehaviorGraphAsset : AcaciaData
         return BehaviorGraphBinary.Write(_descriptor, _targetBrain);
     }
 
-    /// <summary>
-    /// Serializes the asset into the flat runtime <c>.acaciadata</c> envelope consumed by
-    /// <see cref="DataBridge"/>. The envelope is intentionally a compiled payload carrier; graph
-    /// authoring formats should compile to this representation before runtime load.
-    /// </summary>
+#if ACACIA_EDITOR
+    /// <summary>Serializes the asset into an authoring-time <c>.acaciadata</c> document.</summary>
     /// <returns>A TOML string with a base64 encoded behavior graph runtime payload.</returns>
     public string ToAcaciaDataToml()
     {
         var bytes = Convert.ToBase64String(ToRuntimeBytes());
         return $"type = \"{AcaciaDataTypeName}\"\n{AcaciaDataRuntimeBytesBase64Field} = \"{bytes}\"";
     }
+#endif
 
     /// <summary>Deserializes an asset previously produced by <see cref="ToRuntimeBytes"/>.</summary>
     /// <param name="bytes">The encoded bytes.</param>

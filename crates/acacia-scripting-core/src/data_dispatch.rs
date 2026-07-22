@@ -1,7 +1,7 @@
 use acacia_ecs::resource::Resource;
 
 /// Callback to load a data asset in C#.
-/// Parameters: (asset_id_ptr, asset_id_len, type_id, toml_ptr, toml_len) -> status (0 = ok)
+/// Parameters: (asset_id_ptr, asset_id_len, type_id, payload_ptr, payload_len) -> status (0 = ok)
 pub type DataLoadFn = unsafe extern "C" fn(*const u8, i32, u64, *const u8, i32) -> i32;
 
 /// Callback to evict a cached data asset in C#.
@@ -9,7 +9,7 @@ pub type DataLoadFn = unsafe extern "C" fn(*const u8, i32, u64, *const u8, i32) 
 pub type DataEvictFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 
 /// Callback to hot-reload a data asset in C#.
-/// Parameters: (asset_id_ptr, asset_id_len, toml_ptr, toml_len) -> status (0 = ok)
+/// Parameters: (asset_id_ptr, asset_id_len, payload_ptr, payload_len) -> status (0 = ok)
 pub type DataReloadFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32) -> i32;
 
 /// Holds managed-side callback function pointers for data asset operations.

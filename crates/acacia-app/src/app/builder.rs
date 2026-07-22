@@ -84,7 +84,7 @@ impl App {
 
     /// Register a settings provider type. Inserts `T::default()` as a resource
     /// (if not already present) and adds a `SettingsDescriptor` to the registry
-    /// so the settings pipeline can load/save this type.
+    /// so the settings pipeline can load this type.
     pub fn register_settings<T: SettingsProvider>(&mut self) -> &mut Self {
         if self.world.get_resource::<SettingsRegistry>().is_none() {
             self.world.insert_resource(SettingsRegistry::new());

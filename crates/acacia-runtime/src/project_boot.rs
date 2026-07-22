@@ -236,6 +236,7 @@ mod strict_tests {
     #[test]
     fn malformed_runtime_metadata_is_fatal_for_players() {
         let data_dir = tempfile::tempdir().unwrap();
+        std::fs::write(data_dir.path().join("catalog.bin"), b"").unwrap();
         std::fs::write(
             data_dir.path().join("runtime.bin"),
             b"not a binary manifest",
@@ -270,7 +271,6 @@ mod tests {
             engine_packages: Vec::new(),
             project_settings: Vec::new(),
             graphics: GraphicsManifest {
-                backend: "disabled".to_string(),
                 device_preference: GraphicsPreference::Auto,
                 software_adapter: SoftwareAdapterPolicy::Forbid,
                 adapter_index: None,

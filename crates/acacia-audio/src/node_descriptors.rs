@@ -32,53 +32,58 @@ where
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let component = world.get_component::<T>(entity)?;
         let component = component.settings();
-        let mut table = toml::Table::new();
+        let mut table = acacia_binary::Table::new();
         if let Some(sound_id) = component.sound_id {
             table.insert(
                 "Sound".to_string(),
-                toml::Value::String(sound_id.to_string()),
+                acacia_binary::Value::String(sound_id.to_string()),
             );
         }
         table.insert(
             "Bus".to_string(),
-            toml::Value::Integer(component.bus.0 as i64),
+            acacia_binary::Value::Integer(component.bus.0 as i64),
         );
         table.insert(
             "Volume".to_string(),
-            toml::Value::Float(component.volume as f64),
+            acacia_binary::Value::Float(component.volume as f64),
         );
         table.insert(
             "Pitch".to_string(),
-            toml::Value::Float(component.pitch as f64),
+            acacia_binary::Value::Float(component.pitch as f64),
         );
-        table.insert("Pan".to_string(), toml::Value::Float(component.pan as f64));
+        table.insert(
+            "Pan".to_string(),
+            acacia_binary::Value::Float(component.pan as f64),
+        );
         table.insert(
             "MinDistance".to_string(),
-            toml::Value::Float(component.min_distance as f64),
+            acacia_binary::Value::Float(component.min_distance as f64),
         );
         table.insert(
             "MaxDistance".to_string(),
-            toml::Value::Float(component.max_distance as f64),
+            acacia_binary::Value::Float(component.max_distance as f64),
         );
         table.insert(
             "AttenuationModel".to_string(),
-            toml::Value::String(attenuation_model_to_str(&component.attenuation_model).to_string()),
+            acacia_binary::Value::String(
+                attenuation_model_to_str(&component.attenuation_model).to_string(),
+            ),
         );
         table.insert(
             "LoopEnabled".to_string(),
-            toml::Value::Boolean(component.loop_enabled),
+            acacia_binary::Value::Boolean(component.loop_enabled),
         );
         table.insert(
             "PlayOnStart".to_string(),
-            toml::Value::Boolean(component.play_on_start),
+            acacia_binary::Value::Boolean(component.play_on_start),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
         let table = value
             .as_table()
-            .ok_or_else(|| component_error(component_name, "expected TOML table"))?;
+            .ok_or_else(|| component_error(component_name, "expected value table"))?;
 
         let sound_id = optional_asset_id_field(component_name, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
@@ -103,41 +108,46 @@ where
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let component = AudioSourceSettings::default();
-        let mut table = toml::Table::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Bus".to_string(),
-            toml::Value::Integer(component.bus.0 as i64),
+            acacia_binary::Value::Integer(component.bus.0 as i64),
         );
         table.insert(
             "Volume".to_string(),
-            toml::Value::Float(component.volume as f64),
+            acacia_binary::Value::Float(component.volume as f64),
         );
         table.insert(
             "Pitch".to_string(),
-            toml::Value::Float(component.pitch as f64),
+            acacia_binary::Value::Float(component.pitch as f64),
         );
-        table.insert("Pan".to_string(), toml::Value::Float(component.pan as f64));
+        table.insert(
+            "Pan".to_string(),
+            acacia_binary::Value::Float(component.pan as f64),
+        );
         table.insert(
             "MinDistance".to_string(),
-            toml::Value::Float(component.min_distance as f64),
+            acacia_binary::Value::Float(component.min_distance as f64),
         );
         table.insert(
             "MaxDistance".to_string(),
-            toml::Value::Float(component.max_distance as f64),
+            acacia_binary::Value::Float(component.max_distance as f64),
         );
         table.insert(
             "AttenuationModel".to_string(),
-            toml::Value::String(attenuation_model_to_str(&component.attenuation_model).to_string()),
+            acacia_binary::Value::String(
+                attenuation_model_to_str(&component.attenuation_model).to_string(),
+            ),
         );
         table.insert(
             "LoopEnabled".to_string(),
-            toml::Value::Boolean(component.loop_enabled),
+            acacia_binary::Value::Boolean(component.loop_enabled),
         );
         table.insert(
             "PlayOnStart".to_string(),
-            toml::Value::Boolean(component.play_on_start),
+            acacia_binary::Value::Boolean(component.play_on_start),
         );
-        toml::Value::Table(table)
+        acacia_binary::Value::Table(table)
     }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
@@ -217,18 +227,18 @@ fn register_audio_listener_descriptor<T>(
 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(move |world, entity| {
         let listener = world.get_component::<T>(entity)?;
-        let mut table = toml::Table::new();
+        let mut table = acacia_binary::Table::new();
         table.insert(
             "Volume".to_string(),
-            toml::Value::Float(volume(listener) as f64),
+            acacia_binary::Value::Float(volume(listener) as f64),
         );
-        Some(toml::Value::Table(table))
+        Some(acacia_binary::Value::Table(table))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
         let table = value
             .as_table()
-            .ok_or_else(|| component_error(component_name, "expected TOML table"))?;
+            .ok_or_else(|| component_error(component_name, "expected value table"))?;
         world.add_component(
             entity,
             create(f32_field(component_name, table, "Volume", 1.0)?),
@@ -237,9 +247,9 @@ fn register_audio_listener_descriptor<T>(
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = toml::Table::new();
-        table.insert("Volume".to_string(), toml::Value::Float(1.0));
-        toml::Value::Table(table)
+        let mut table = acacia_binary::Table::new();
+        table.insert("Volume".to_string(), acacia_binary::Value::Float(1.0));
+        acacia_binary::Value::Table(table)
     }));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
@@ -325,7 +335,7 @@ fn attenuation_model_from_str(value: &str) -> Option<AttenuationModel> {
 
 fn attenuation_model_field(
     component: &'static str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
 ) -> Result<AttenuationModel, NodeError> {
     let value = string_field(component, table, "AttenuationModel", "InverseSquared")?;
     attenuation_model_from_str(value).ok_or_else(|| {
@@ -338,7 +348,7 @@ fn attenuation_model_field(
 
 fn optional_asset_id_field(
     component: &'static str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     name: &str,
 ) -> Result<Option<AssetId>, NodeError> {
     let Some(value) = table.get(name) else {
@@ -360,7 +370,7 @@ fn optional_asset_id_field(
 
 fn string_field<'a>(
     component: &'static str,
-    table: &'a toml::Table,
+    table: &'a acacia_binary::Table,
     name: &str,
     default: &'a str,
 ) -> Result<&'a str, NodeError> {
@@ -374,12 +384,12 @@ fn string_field<'a>(
 
 fn bool_field(
     component: &'static str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
     match table.get(name) {
-        Some(toml::Value::Boolean(value)) => Ok(*value),
+        Some(acacia_binary::Value::Boolean(value)) => Ok(*value),
         Some(_) => Err(component_error(
             component,
             format!("field '{name}' must be a boolean"),
@@ -390,7 +400,7 @@ fn bool_field(
 
 fn f32_field(
     component: &'static str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     name: &str,
     default: f32,
 ) -> Result<f32, NodeError> {
@@ -405,7 +415,7 @@ fn f32_field(
 
 fn u32_field(
     component: &'static str,
-    table: &toml::Table,
+    table: &acacia_binary::Table,
     name: &str,
     default: u32,
 ) -> Result<u32, NodeError> {

@@ -251,7 +251,7 @@ mod tests {
         assert!(tmx.extensions().contains(&"tmx"));
         assert_eq!(
             tmx.version(),
-            crate::TILED_MAP_IMPORTER_V1,
+            crate::TILED_MAP_IMPORTER_FINGERPRINT,
             "tmx should map to TiledMapImporter"
         );
 
@@ -267,7 +267,7 @@ mod tests {
         assert!(tmj.extensions().contains(&"tmj"));
         assert_eq!(
             tmj.version(),
-            crate::TILED_MAP_IMPORTER_V1,
+            crate::TILED_MAP_IMPORTER_FINGERPRINT,
             "tmj should map to TiledMapImporter"
         );
 

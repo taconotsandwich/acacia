@@ -13,7 +13,7 @@ pub fn field_error(component: &str, name: &str, message: impl Into<String>) -> N
 
 pub fn float_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: f32,
 ) -> Result<f32, NodeError> {
@@ -29,7 +29,7 @@ pub fn float_field(
 
 pub fn bool_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
@@ -43,7 +43,7 @@ pub fn bool_field(
 
 pub fn int_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: i64,
     min: i64,
@@ -67,7 +67,7 @@ pub fn int_field(
 
 pub fn parse_asset_id_field(
     component: &str,
-    table: &toml::map::Map<String, toml::Value>,
+    table: &acacia_binary::Table,
     name: &str,
     default: acacia_core::AssetId,
 ) -> Result<acacia_core::AssetId, NodeError> {

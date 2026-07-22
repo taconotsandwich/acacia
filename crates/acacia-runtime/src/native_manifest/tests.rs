@@ -10,9 +10,10 @@
 
 use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType, FieldVisibility};
 use acacia_script_rs::FieldKind;
+use acacia_scripting_core::field_tlv::AuthoredValue;
 
 use super::{
-    field_type_for, toml_value_to_json, NativeBehaviorEntry, NativeBehaviorManifest,
+    authored_value_to_json, field_type_for, NativeBehaviorEntry, NativeBehaviorManifest,
     NATIVE_BEHAVIOR_SCHEMA_V1,
 };
 
@@ -54,41 +55,42 @@ fn every_field_kind_maps_to_its_editor_field_type() {
     }
 }
 
-/// Each TOML default value the derive can encode converts to the matching JSON a
+/// Each authored default value the derive can encode converts to the matching JSON a
 /// `DescriptorValue` wraps.
 #[test]
-fn toml_defaults_convert_to_matching_json() {
+fn authored_defaults_convert_to_matching_json() {
     assert_eq!(
-        toml_value_to_json(&toml::Value::Boolean(true)),
+        authored_value_to_json(&AuthoredValue::Bool(true)),
         serde_json::json!(true)
     );
     assert_eq!(
-        toml_value_to_json(&toml::Value::Integer(-7)),
+        authored_value_to_json(&AuthoredValue::Integer(-7)),
         serde_json::json!(-7)
     );
     assert_eq!(
-        toml_value_to_json(&toml::Value::Float(1.5)),
+        authored_value_to_json(&AuthoredValue::Float(1.5)),
         serde_json::json!(1.5)
     );
     assert_eq!(
-        toml_value_to_json(&toml::Value::String("hi".to_owned())),
+        authored_value_to_json(&AuthoredValue::Str("hi".to_owned())),
         serde_json::json!("hi")
     );
-    // A Vec3 default rides as a TOML float array -> a JSON number array.
-    let array = toml::Value::Array(vec![
-        toml::Value::Float(1.0),
-        toml::Value::Float(2.0),
-        toml::Value::Float(3.0),
+    // A Vec3 default rides as an authored float array -> a JSON number array.
+    let array = AuthoredValue::Array(vec![
+        AuthoredValue::Float(1.0),
+        AuthoredValue::Float(2.0),
+        AuthoredValue::Float(3.0),
     ]);
     assert_eq!(
-        toml_value_to_json(&array),
+        authored_value_to_json(&array),
         serde_json::json!([1.0, 2.0, 3.0])
     );
     // A table nests recursively.
-    let mut table = toml::map::Map::new();
-    table.insert("x".to_owned(), toml::Value::Integer(1));
     assert_eq!(
-        toml_value_to_json(&toml::Value::Table(table)),
+        authored_value_to_json(&AuthoredValue::Table(vec![(
+            "x".to_owned(),
+            AuthoredValue::Integer(1),
+        )])),
         serde_json::json!({ "x": 1 })
     );
 }
@@ -98,7 +100,7 @@ fn toml_defaults_convert_to_matching_json() {
 #[test]
 fn a_non_finite_float_default_degrades_to_null() {
     assert_eq!(
-        toml_value_to_json(&toml::Value::Float(f64::NAN)),
+        authored_value_to_json(&AuthoredValue::Float(f64::NAN)),
         serde_json::Value::Null
     );
 }

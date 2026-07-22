@@ -201,8 +201,8 @@ compression = ""
 
     let toml_path = ctx.build_dir.join("data/catalog.toml");
     assert!(
-        toml_path.exists(),
-        "catalog.toml should exist for Dev builds"
+        !toml_path.exists(),
+        "catalog.toml must not be emitted into Dev player data"
     );
 }
 

@@ -166,10 +166,9 @@ public static class PersistenceCodec
 
     public static int DecodeInt32(FieldPayload field)
     {
-        // The on-disk form is TOML, which has a single 64-bit integer type, so a value originally
-        // written as Int32 round-trips back tagged Int64 (the storage canonicalization performed by
-        // the native toml bridge). Accept the widened storage kind and narrow it, rejecting only a
-        // value that does not fit -- narrowing an i32-origin value is lossless.
+        // The persistence value model canonicalizes integers to Int64. Accept the widened storage
+        // kind and narrow it, rejecting only values that do not fit. Narrowing an Int32-origin value
+        // is lossless.
         EnsureDefinedFieldType(field.Type);
         if (field.Payload is null)
             throw new InvalidDataException("Field payload must not be null.");
@@ -196,9 +195,8 @@ public static class PersistenceCodec
 
     public static float DecodeFloat32(FieldPayload field)
     {
-        // TOML stores all floats as 64-bit, so a value originally written as Float32 round-trips
-        // back tagged Float64 (storage canonicalization). Accept the widened kind and narrow it --
-        // an f32-origin value widened to f64 narrows back exactly.
+        // The persistence value model canonicalizes floats to Float64. Accept the widened storage
+        // kind and narrow it; a Float32-origin value widened to Float64 narrows back exactly.
         EnsureDefinedFieldType(field.Type);
         if (field.Payload is null)
             throw new InvalidDataException("Field payload must not be null.");
@@ -228,8 +226,7 @@ public static class PersistenceCodec
 
     public static string DecodeEnum(FieldPayload field)
     {
-        // Enums are stored as their name string; TOML has no distinct enum type, so the value
-        // round-trips back tagged String (storage canonicalization). Accept either kind.
+        // The persistence value model canonicalizes enum names to String. Accept either wire kind.
         EnsureDefinedFieldType(field.Type);
         if (field.Type is not (PersistenceFieldType.Enum or PersistenceFieldType.String))
             throw new InvalidDataException(

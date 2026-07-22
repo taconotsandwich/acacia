@@ -62,10 +62,10 @@ fn two_root_world() -> NodeFile {
 fn authored_script_world() -> NodeFile {
     use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
 
-    let mut scripts = toml::Table::new();
+    let mut scripts = acacia_binary::Table::new();
     scripts.insert(
         "SomeScript".to_string(),
-        toml::Value::Table(toml::Table::new()),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     NodeFile {
         header: NodeHeader {
@@ -82,7 +82,7 @@ fn authored_script_world() -> NodeFile {
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
             transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
-            components: toml::Table::new(),
+            components: acacia_binary::Table::new(),
             scripts,
             refs: Default::default(),
             instance: None,

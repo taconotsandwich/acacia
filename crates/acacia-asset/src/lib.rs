@@ -1,3 +1,4 @@
+#[cfg(any(feature = "authoring", test))]
 pub mod acaciadata;
 pub mod error;
 pub mod group;
@@ -10,9 +11,10 @@ pub mod profile;
 pub mod registry;
 pub mod uri;
 
+#[cfg(any(feature = "authoring", test))]
 pub use acaciadata::{
-    parse_type_header_v1 as parse_acaciadata_type_header_v1,
-    read_type_header_v1 as read_acaciadata_type_header_v1,
+    parse_type_header as parse_acaciadata_type_header,
+    read_type_header as read_acaciadata_type_header,
 };
 pub use error::AssetRegistryError;
 pub use group::{

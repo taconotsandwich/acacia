@@ -43,7 +43,7 @@ fn enter_configures_global_editor_persistence() {
     let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
     let expected_save = user_paths
         .editor_play_user_data_dir(project.path())
-        .join("saves/slot_0.toml");
+        .join("saves/slot_0.bin");
     let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
     let world = two_root_world();
 
@@ -56,8 +56,11 @@ fn enter_configures_global_editor_persistence() {
         .expect("play mode must install explicit persistence");
     assert_eq!(manager.max_save_slots(), 10);
 
-    let mut data = toml::value::Table::new();
-    data.insert("score".to_string(), toml::Value::Integer(9));
+    let mut data = acacia_storage::PersistenceFields::new();
+    data.insert(
+        "score".to_string(),
+        acacia_storage::PersistenceValue::Integer(9),
+    );
     manager.write_save(0, data, Default::default()).unwrap();
 
     assert!(expected_save.exists());

@@ -116,7 +116,7 @@ smallvec = "=1.15.2"
 thiserror = "=2.0.18"
 glam = { version = "=0.30.10", features = ["serde"] }
 serde = { version = "=1.0.228", features = ["derive"] }
-toml = "=0.8.23"
+toml = { version = "=0.8.23", default-features = false }
 hashbrown = "=0.17.1"
 proptest = "=1.11.0"
 xxhash-rust = { version = "=0.8.16", features = ["xxh3", "xxh64"] }

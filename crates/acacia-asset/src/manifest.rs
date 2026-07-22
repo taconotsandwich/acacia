@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
+#[cfg(any(feature = "authoring", test))]
 use crate::error::AssetRegistryError;
 
 /// Composite key for a manifest entry. An asset can have one cached artifact
@@ -43,9 +44,11 @@ pub struct ManifestEntry {
     pub dependencies: Vec<AssetId>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 const MANIFEST_SCHEMA_V1: u32 = 1;
 
 /// Wire format for the sole supported import manifest schema.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ManifestFile {
@@ -66,6 +69,7 @@ impl ImportManifest {
     }
 
     /// Parse the exact v1 manifest schema.
+    #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
         let file: ManifestFile = toml::from_str(s)?;
         if file.schema != MANIFEST_SCHEMA_V1 {
@@ -90,6 +94,7 @@ impl ImportManifest {
         Ok(manifest)
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
         let mut entries: Vec<ManifestEntry> = self.entries.values().cloned().collect();
         for entry in &mut entries {

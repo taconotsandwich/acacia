@@ -361,7 +361,7 @@ fn merge_authored_config_into_pipeline(
 ///
 /// # Safety
 ///
-/// `config_ptr` must point to `config_len` bytes of valid UTF-8.
+/// `config_ptr` must point to `config_len` bytes of binary-value data.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_render_pipeline_apply_config_additive(
     config_ptr: *const u8,
@@ -372,20 +372,11 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config_additive(
         return StatusCode::InvalidArgument;
     }
 
-    let config_str = match std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(config_ptr, config_len as usize)
-    }) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("render pipeline config is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-
-    let config = match PipelineConfig::from_toml(config_str) {
+    let config_bytes = unsafe { std::slice::from_raw_parts(config_ptr, config_len as usize) };
+    let config = match PipelineConfig::from_binary(config_bytes) {
         Ok(config) => config,
         Err(err) => {
-            set_last_error(&format!("invalid render pipeline config: {err}"));
+            set_last_error(&format!("invalid binary render pipeline config: {err}"));
             return StatusCode::InvalidArgument;
         }
     };

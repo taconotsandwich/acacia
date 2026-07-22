@@ -44,7 +44,7 @@ pub struct FeatureConfig {
     #[serde(default = "default_enabled")]
     pub enabled: bool,
     #[serde(default)]
-    pub settings: toml::Table,
+    pub settings: acacia_binary::Table,
 }
 
 fn default_enabled() -> bool {
@@ -52,12 +52,21 @@ fn default_enabled() -> bool {
 }
 
 impl PipelineConfig {
+    /// Decode a baked binary-value pipeline configuration.
+    pub fn from_binary(bytes: &[u8]) -> Result<Self, String> {
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| error.to_string())?;
+        acacia_binary::from_value(value).map_err(|error| error.to_string())
+    }
+
     /// Parse a `PipelineConfig` from a TOML string.
+    #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(toml_str: &str) -> Result<Self, toml::de::Error> {
         toml::from_str(toml_str)
     }
 
     /// Serialize to a TOML string.
+    #[cfg(any(feature = "authoring", test))]
     pub fn to_toml(&self) -> Result<String, toml::ser::Error> {
         toml::to_string_pretty(self)
     }
@@ -65,7 +74,7 @@ impl PipelineConfig {
 
 /// Type alias for feature factory functions.
 type FeatureFactory =
-    Box<dyn Fn(&toml::Table) -> Box<dyn crate::feature::RenderFeature> + Send + Sync>;
+    Box<dyn Fn(&acacia_binary::Table) -> Box<dyn crate::feature::RenderFeature> + Send + Sync>;
 
 /// Maps feature IDs to factory functions for deserialization.
 pub struct FeatureRegistry {
@@ -84,7 +93,10 @@ impl FeatureRegistry {
     /// Register a factory function for a feature ID.
     pub fn register<F>(&mut self, id: &str, factory: F)
     where
-        F: Fn(&toml::Table) -> Box<dyn crate::feature::RenderFeature> + Send + Sync + 'static,
+        F: Fn(&acacia_binary::Table) -> Box<dyn crate::feature::RenderFeature>
+            + Send
+            + Sync
+            + 'static,
     {
         self.factories.insert(id.to_string(), Box::new(factory));
     }
@@ -151,12 +163,12 @@ mod tests {
                 FeatureConfig {
                     id: "acacia::gbuffer".into(),
                     enabled: true,
-                    settings: toml::Table::new(),
+                    settings: acacia_binary::Table::new(),
                 },
                 FeatureConfig {
                     id: "acacia::tonemap".into(),
                     enabled: false,
-                    settings: toml::Table::new(),
+                    settings: acacia_binary::Table::new(),
                 },
             ],
         };
@@ -191,12 +203,12 @@ mod tests {
                 FeatureConfig {
                     id: "test::a".into(),
                     enabled: true,
-                    settings: toml::Table::new(),
+                    settings: acacia_binary::Table::new(),
                 },
                 FeatureConfig {
                     id: "test::b".into(),
                     enabled: false,
-                    settings: toml::Table::new(),
+                    settings: acacia_binary::Table::new(),
                 },
             ],
         };
@@ -220,7 +232,7 @@ mod tests {
             features: vec![FeatureConfig {
                 id: "nonexistent".into(),
                 enabled: true,
-                settings: toml::Table::new(),
+                settings: acacia_binary::Table::new(),
             }],
         };
         let err = registry.build_pipeline(&config).unwrap_err();

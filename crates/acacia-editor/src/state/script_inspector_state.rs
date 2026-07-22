@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
-use super::field_display::{format_component_field, format_component_toml, scalar_toml_string};
+use super::field_display::{format_component_field, format_component_value, scalar_value_string};
 use super::inspector::InspectorField;
 use super::inspector_rows::{raw_script_field_rows, script_header_row, script_notice_row};
 use super::reference_field_commands::{
@@ -45,7 +45,7 @@ impl EditorState {
             let Some(table) = script_value.as_table() else {
                 fields.push(script_header_row(
                     script_name,
-                    scalar_toml_string(script_value),
+                    scalar_value_string(script_value),
                 ));
                 continue;
             };
@@ -88,7 +88,7 @@ impl EditorState {
         node: &Node,
         script_name: &str,
         behavior: &ScriptBehaviorEntry,
-        table: &toml::Table,
+        table: &acacia_binary::Table,
     ) -> Vec<InspectorField> {
         let mut rows = Vec::new();
         let reference_roles = self
@@ -150,7 +150,9 @@ impl EditorState {
                     collection_counts.entry(path.clone()).or_insert(0);
                 }
                 if let FieldType::Array { .. } = &field.ty {
-                    let count = stored.and_then(toml::Value::as_array).map_or(0, Vec::len);
+                    let count = stored
+                        .and_then(acacia_binary::Value::as_array)
+                        .map_or(0, Vec::len);
                     rows.push(InspectorField {
                         group: script_name.to_string(),
                         name: name.to_string(),
@@ -244,7 +246,7 @@ impl EditorState {
                     && !element.contains_reference()
                     && !self.expansion.contains_key(&node.id)
                 {
-                    let elements = stored.and_then(toml::Value::as_array);
+                    let elements = stored.and_then(acacia_binary::Value::as_array);
                     let count = elements.map(Vec::len).unwrap_or(0);
                     rows.push(InspectorField {
                         group: script_name.to_string(),
@@ -268,7 +270,7 @@ impl EditorState {
                             rows.push(InspectorField {
                                 group: script_name.to_string(),
                                 name: format!("[{index}]"),
-                                value: format_component_toml(element, item),
+                                value: format_component_value(element, item),
                                 editable: elem_editable,
                                 field_key: format!("{}[{index}]", field.name),
                                 component: script_name.to_string(),

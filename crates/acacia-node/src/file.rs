@@ -5,7 +5,9 @@ use std::fmt;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
 use serde::de::{Error as DeError, MapAccess, Visitor};
-use serde::ser::{Error as SerError, SerializeMap, SerializeStruct};
+use serde::ser::SerializeMap;
+#[cfg(any(feature = "authoring", test))]
+use serde::ser::{Error as SerError, SerializeStruct};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
@@ -268,27 +270,27 @@ mod canonical_u64_string {
     }
 }
 
-pub fn script_table_enabled(script: &toml::Table) -> bool {
+pub fn script_table_enabled(script: &acacia_binary::Table) -> bool {
     script
         .get(SCRIPT_METADATA_TABLE)
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|metadata| metadata.get(SCRIPT_ENABLED_FIELD))
-        .and_then(toml::Value::as_bool)
+        .and_then(acacia_binary::Value::as_bool)
         .unwrap_or(true)
 }
 
-pub fn set_script_table_enabled(script: &mut toml::Table, enabled: bool) {
+pub fn set_script_table_enabled(script: &mut acacia_binary::Table, enabled: bool) {
     if enabled {
         if let Some(metadata) = script
             .get_mut(SCRIPT_METADATA_TABLE)
-            .and_then(toml::Value::as_table_mut)
+            .and_then(acacia_binary::Value::as_table_mut)
         {
             metadata.remove(SCRIPT_ENABLED_FIELD);
         }
         if script
             .get(SCRIPT_METADATA_TABLE)
-            .and_then(toml::Value::as_table)
-            .is_some_and(toml::Table::is_empty)
+            .and_then(acacia_binary::Value::as_table)
+            .is_some_and(acacia_binary::Table::is_empty)
         {
             script.remove(SCRIPT_METADATA_TABLE);
         }
@@ -297,24 +299,24 @@ pub fn set_script_table_enabled(script: &mut toml::Table, enabled: bool) {
 
     let metadata = script
         .entry(SCRIPT_METADATA_TABLE.to_string())
-        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
     let metadata = metadata
         .as_table_mut()
-        .expect("reserved script metadata must stay a TOML table");
+        .expect("reserved script metadata must stay a value table");
     metadata.insert(
         SCRIPT_ENABLED_FIELD.to_string(),
-        toml::Value::Boolean(false),
+        acacia_binary::Value::Boolean(false),
     );
 }
 
-pub fn script_fields_without_metadata(script: &toml::Table) -> toml::Table {
+pub fn script_fields_without_metadata(script: &acacia_binary::Table) -> acacia_binary::Table {
     let mut fields = script.clone();
     fields.remove(SCRIPT_METADATA_TABLE);
     fields
 }
 
 /// The sole supported `.acacia` node-file format.
-pub const NODE_FILE_FORMAT_V1: u32 = 1;
+pub const NODE_FILE_FORMAT: u32 = 1;
 
 /// Top-level node file structure mapping to the `.acacia` TOML format.
 #[derive(Debug, Clone, PartialEq)]
@@ -323,21 +325,23 @@ pub struct NodeFile {
     pub nodes: Vec<NodeData>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NodeFileV1 {
+struct NodeFileDocument {
     #[serde(rename = "node_file")]
     header: NodeHeader,
     #[serde(default, rename = "node")]
     nodes: Vec<NodeData>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Serialize for NodeFile {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        crate::load::validate_node_file_v1(self).map_err(S::Error::custom)?;
+        crate::load::validate_node_file(self).map_err(S::Error::custom)?;
         let mut state = serializer.serialize_struct("NodeFile", 2)?;
         state.serialize_field("node_file", &self.header)?;
         state.serialize_field("node", &self.nodes)?;
@@ -346,8 +350,9 @@ impl Serialize for NodeFile {
 }
 
 impl NodeFile {
-    pub(crate) fn deserialize_v1_unvalidated(toml_str: &str) -> Result<Self, toml::de::Error> {
-        let file: NodeFileV1 = toml::from_str(toml_str)?;
+    #[cfg(any(feature = "authoring", test))]
+    pub(crate) fn deserialize_unvalidated(toml_str: &str) -> Result<Self, toml::de::Error> {
+        let file: NodeFileDocument = toml::from_str(toml_str)?;
         Ok(Self {
             header: file.header,
             nodes: file.nodes,
@@ -355,17 +360,18 @@ impl NodeFile {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl<'de> Deserialize<'de> for NodeFile {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let file = NodeFileV1::deserialize(deserializer)?;
+        let file = NodeFileDocument::deserialize(deserializer)?;
         let file = Self {
             header: file.header,
             nodes: file.nodes,
         };
-        crate::load::validate_node_file_v1(&file).map_err(D::Error::custom)?;
+        crate::load::validate_node_file(&file).map_err(D::Error::custom)?;
         Ok(file)
     }
 }
@@ -385,14 +391,14 @@ pub struct NodeSettings {
     #[serde(default = "default_ambient_color")]
     pub ambient_color: [f32; 3],
     #[serde(flatten)]
-    pub extra: toml::Table,
+    pub extra: acacia_binary::Table,
 }
 
 impl Default for NodeSettings {
     fn default() -> Self {
         Self {
             ambient_color: default_ambient_color(),
-            extra: toml::Table::new(),
+            extra: acacia_binary::Table::new(),
         }
     }
 }
@@ -434,18 +440,18 @@ pub struct NodeData {
     pub transform_3d: Option<Transform3DData>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_2d: Option<Transform2DData>,
-    #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
-    pub components: toml::Table,
+    #[serde(default, skip_serializing_if = "acacia_binary::Table::is_empty")]
+    pub components: acacia_binary::Table,
     /// Per-script field values (e.g., `[node.scripts.MyGame.EnemyAI]` with named fields).
     /// Empty table omitted from TOML output.
-    #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
-    pub scripts: toml::Table,
+    #[serde(default, skip_serializing_if = "acacia_binary::Table::is_empty")]
+    pub scripts: acacia_binary::Table,
     #[serde(default, skip_serializing_if = "SerializedReferenceTable::is_empty")]
     pub refs: SerializedReferenceTable,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub overrides: Option<toml::Table>,
+    pub overrides: Option<acacia_binary::Table>,
 }
 
 /// Transform data as stored in TOML.
@@ -513,7 +519,7 @@ fn default_scale_2d() -> [f32; 2] {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DecodedComponentPayload {
     pub descriptor_id: DescriptorId,
-    pub fields: toml::Value,
+    pub fields: acacia_binary::Value,
 }
 
 pub fn component_storage_key(descriptor_id: DescriptorId) -> String {
@@ -522,20 +528,20 @@ pub fn component_storage_key(descriptor_id: DescriptorId) -> String {
 
 pub fn encode_component_payload(
     descriptor: &ComponentDescriptor,
-    fields: toml::Value,
-) -> Result<toml::Value, String> {
+    fields: acacia_binary::Value,
+) -> Result<acacia_binary::Value, String> {
     let fields = encode_component_fields(descriptor, &fields)?;
-    let mut table = toml::Table::new();
+    let mut table = acacia_binary::Table::new();
     table.insert(
         COMPONENT_FIELDS_FIELD.to_string(),
-        toml::Value::Table(fields),
+        acacia_binary::Value::Table(fields),
     );
-    Ok(toml::Value::Table(table))
+    Ok(acacia_binary::Value::Table(table))
 }
 
 pub fn try_decode_component_payload(
     component_key: &str,
-    value: &toml::Value,
+    value: &acacia_binary::Value,
 ) -> Result<DecodedComponentPayload, String> {
     let descriptor_id = component_key
         .parse::<DescriptorId>()
@@ -571,8 +577,8 @@ pub fn try_decode_component_payload(
 
 pub fn decode_component_fields(
     descriptor: &ComponentDescriptor,
-    fields: &toml::Value,
-) -> Result<toml::Table, String> {
+    fields: &acacia_binary::Value,
+) -> Result<acacia_binary::Table, String> {
     let Some(stable_fields) = fields.as_table() else {
         return Err(format!(
             "component '{}' fields must be a table keyed by field id",
@@ -580,7 +586,7 @@ pub fn decode_component_fields(
         ));
     };
 
-    let mut decoded = toml::Table::new();
+    let mut decoded = acacia_binary::Table::new();
     for (field_key, value) in stable_fields {
         let field_id = field_key.parse::<FieldId>().map_err(|e| {
             format!(
@@ -601,16 +607,16 @@ pub fn decode_component_fields(
 }
 
 pub fn set_component_field_value(
-    payload: &mut toml::Value,
+    payload: &mut acacia_binary::Value,
     field_id: FieldId,
-    value: toml::Value,
+    value: acacia_binary::Value,
 ) -> Result<(), String> {
     let table = payload
         .as_table_mut()
         .ok_or_else(|| "component payload must be a table".to_string())?;
     let fields = table
         .get_mut(COMPONENT_FIELDS_FIELD)
-        .and_then(toml::Value::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .ok_or_else(|| "component payload is missing a stable fields table".to_string())?;
     fields.insert(field_id.to_string(), value);
     Ok(())

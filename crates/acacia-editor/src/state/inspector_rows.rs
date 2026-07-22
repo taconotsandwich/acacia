@@ -1,10 +1,13 @@
 use acacia_node::SCRIPT_METADATA_TABLE;
 
-use super::field_display::scalar_toml_string;
+use super::field_display::scalar_value_string;
 use super::field_values::is_numeric_array;
 use super::InspectorField;
 
-pub(super) fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<InspectorField> {
+pub(super) fn raw_component_rows(
+    component_name: &str,
+    value: &acacia_binary::Value,
+) -> Vec<InspectorField> {
     fn raw_component_field(component_name: &str, name: &str, value: String) -> InspectorField {
         let mut field = InspectorField::new(component_name, name, value);
         field.component = component_name.to_string();
@@ -15,13 +18,13 @@ pub(super) fn raw_component_rows(component_name: &str, value: &toml::Value) -> V
         Some(table) if !table.is_empty() => table
             .iter()
             .map(|(key, entry)| {
-                raw_component_field(component_name, key.as_str(), scalar_toml_string(entry))
+                raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
             })
             .collect(),
         _ => vec![raw_component_field(
             component_name,
             component_name,
-            scalar_toml_string(value),
+            scalar_value_string(value),
         )],
     }
 }
@@ -71,7 +74,10 @@ pub(super) fn script_notice_row(script_name: &str, message: &str) -> InspectorFi
 
 /// Fallback rows for a script with no manifest entry: render whatever the table
 /// already holds, with the editor kind inferred from each value's base TOML type.
-pub(super) fn raw_script_field_rows(script_name: &str, table: &toml::Table) -> Vec<InspectorField> {
+pub(super) fn raw_script_field_rows(
+    script_name: &str,
+    table: &acacia_binary::Table,
+) -> Vec<InspectorField> {
     table
         .iter()
         .filter(|(field_name, _)| field_name.as_str() != SCRIPT_METADATA_TABLE)
@@ -98,27 +104,35 @@ pub(super) fn raw_script_field_rows(script_name: &str, table: &toml::Table) -> V
         .collect()
 }
 
-pub(super) fn editor_kind_for_script_value(value: &toml::Value) -> (&'static str, bool) {
+pub(super) fn editor_kind_for_script_value(value: &acacia_binary::Value) -> (&'static str, bool) {
     match value {
-        toml::Value::Boolean(_) => ("bool", true),
-        toml::Value::Integer(_) | toml::Value::Float(_) => ("text", true),
-        toml::Value::String(_) => ("text", true),
-        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 2 => ("vec2", true),
-        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 3 => ("vec3", true),
-        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 4 => ("vec4", true),
-        toml::Value::Array(items) if is_numeric_array(items) => ("text", true),
-        toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => ("none", false),
+        acacia_binary::Value::Boolean(_) => ("bool", true),
+        acacia_binary::Value::Integer(_) | acacia_binary::Value::Float(_) => ("text", true),
+        acacia_binary::Value::String(_) => ("text", true),
+        acacia_binary::Value::Array(items) if is_numeric_array(items) && items.len() == 2 => {
+            ("vec2", true)
+        }
+        acacia_binary::Value::Array(items) if is_numeric_array(items) && items.len() == 3 => {
+            ("vec3", true)
+        }
+        acacia_binary::Value::Array(items) if is_numeric_array(items) && items.len() == 4 => {
+            ("vec4", true)
+        }
+        acacia_binary::Value::Array(items) if is_numeric_array(items) => ("text", true),
+        acacia_binary::Value::Array(_)
+        | acacia_binary::Value::Table(_)
+        | acacia_binary::Value::Datetime(_) => ("none", false),
     }
 }
 
-fn format_script_field(value: &toml::Value) -> String {
+fn format_script_field(value: &acacia_binary::Value) -> String {
     match value {
-        toml::Value::Array(items) => items
+        acacia_binary::Value::Array(items) => items
             .iter()
-            .map(scalar_toml_string)
+            .map(scalar_value_string)
             .collect::<Vec<_>>()
             .join(", "),
-        toml::Value::Table(table) => format!("{{{} fields}}", table.len()),
-        other => scalar_toml_string(other),
+        acacia_binary::Value::Table(table) => format!("{{{} fields}}", table.len()),
+        other => scalar_value_string(other),
     }
 }

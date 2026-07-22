@@ -1,3 +1,4 @@
+#if ACACIA_EDITOR
 using System.Numerics;
 using Acacia.Engine.Tweening;
 
@@ -321,3 +322,4 @@ public static partial class TimelineTomlLoader
     };
 
 }
+#endif

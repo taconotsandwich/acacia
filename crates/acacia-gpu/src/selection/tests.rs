@@ -75,8 +75,8 @@ fn adapter(backend: BackendId, index: u32, name: &str, class: DeviceClass) -> Ad
     }
 }
 
-fn registration(name: &str, id: BackendId, adapters: Vec<AdapterInfo>) -> BackendRegistration {
-    BackendRegistration::new(
+fn provider(name: &str, id: BackendId, adapters: Vec<AdapterInfo>) -> BackendProvider {
+    BackendProvider::new(
         name,
         Arc::new(FailingFactory {
             id,
@@ -96,83 +96,25 @@ fn expect_selection_error(result: Result<SelectedDevice, GpuError>) -> GpuError 
 }
 
 #[test]
-fn duplicate_names_and_ids_are_rejected() {
-    let first_id = backend_id(1);
-    let mut registry = BackendRegistry::new();
-    registry
-        .register(registration("first", first_id, Vec::new()))
-        .expect("first registration succeeds");
-    assert!(registry
-        .register(registration("first", backend_id(2), Vec::new()))
-        .is_err());
-    assert!(registry
-        .register(registration("second", first_id, Vec::new()))
-        .is_err());
-}
-
-#[test]
-fn named_selection_enumerates_only_that_linked_backend() {
-    let first_id = backend_id(1);
-    let second_id = backend_id(2);
-    let mut registry = BackendRegistry::new();
-    registry
-        .register(registration("first", first_id, Vec::new()))
-        .unwrap();
-    registry
-        .register(registration("second", second_id, Vec::new()))
-        .unwrap();
-
-    let selected = registry
-        .selected_registrations(&StartupBackend::Named("second".to_string()))
-        .expect("named backend is linked");
-    assert_eq!(selected.len(), 1);
-    assert_eq!(selected[0].descriptor.name, "second");
-    assert!(registry
-        .selected_registrations(&StartupBackend::Named("missing".to_string()))
-        .is_err());
-}
-
-#[test]
 fn selection_failure_preserves_rejection_reasons() {
-    let hardware_id = backend_id(1);
-    let software_id = backend_id(2);
-    let mut registry = BackendRegistry::new();
-    registry
-        .register(registration(
-            "hardware",
-            hardware_id,
-            vec![adapter(
-                hardware_id,
-                3,
-                "hardware adapter",
-                DeviceClass::Integrated,
-            )],
-        ))
-        .unwrap();
-    registry
-        .register(registration(
-            "software",
-            software_id,
-            vec![adapter(
-                software_id,
-                9,
-                "software adapter",
-                DeviceClass::Software,
-            )],
-        ))
-        .unwrap();
-    let selection = GraphicsSelection {
-        startup: StartupBackend::Auto,
-        adapter: AdapterSelection {
-            forced_adapter_index: Some(9),
-            ..AdapterSelection::default()
-        },
+    let id = backend_id(1);
+    let backend = provider(
+        "test",
+        id,
+        vec![
+            adapter(id, 3, "hardware adapter", DeviceClass::Integrated),
+            adapter(id, 9, "software adapter", DeviceClass::Software),
+        ],
+    );
+    let selection = AdapterSelection {
+        forced_adapter_index: Some(9),
+        ..AdapterSelection::default()
     };
 
-    let error = expect_selection_error(pollster::block_on(registry.select_and_open(
+    let error = expect_selection_error(pollster::block_on(backend.select_and_open(
         None,
         BackendRequirements::default(),
-        &selection,
+        selection,
     )));
     let GpuError::NoAdapter(failure) = error else {
         panic!("expected adapter selection failure");
@@ -187,32 +129,29 @@ fn selection_failure_preserves_rejection_reasons() {
         SelectionOutcome::RejectedBySoftwarePolicy
     );
     let message = failure.to_string();
-    assert!(message.contains("hardware[3] 'hardware adapter'"));
-    assert!(message.contains("software[9] 'software adapter'"));
+    assert!(message.contains("test[3] 'hardware adapter'"));
+    assert!(message.contains("test[9] 'software adapter'"));
 }
 
 #[test]
 fn a_factory_cannot_report_another_backends_adapter() {
     let registered_id = backend_id(1);
     let reported_id = backend_id(2);
-    let mut registry = BackendRegistry::new();
-    registry
-        .register(registration(
-            "mismatch",
-            registered_id,
-            vec![adapter(
-                reported_id,
-                0,
-                "wrong backend",
-                DeviceClass::Discrete,
-            )],
-        ))
-        .unwrap();
+    let backend = provider(
+        "mismatch",
+        registered_id,
+        vec![adapter(
+            reported_id,
+            0,
+            "wrong backend",
+            DeviceClass::Discrete,
+        )],
+    );
 
-    let error = expect_selection_error(pollster::block_on(registry.select_and_open(
+    let error = expect_selection_error(pollster::block_on(backend.select_and_open(
         None,
         BackendRequirements::default(),
-        &GraphicsSelection::default(),
+        AdapterSelection::default(),
     )));
     let GpuError::NoAdapter(failure) = error else {
         panic!("expected adapter selection failure");
@@ -227,41 +166,28 @@ fn a_factory_cannot_report_another_backends_adapter() {
 
 #[test]
 fn viable_open_failures_fall_through_in_rank_order() {
-    let integrated_id = backend_id(1);
-    let discrete_id = backend_id(2);
-    let mut registry = BackendRegistry::new();
-    registry
-        .register(registration(
-            "integrated",
-            integrated_id,
-            vec![adapter(
-                integrated_id,
-                0,
-                "integrated",
-                DeviceClass::Integrated,
-            )],
-        ))
-        .unwrap();
-    registry
-        .register(registration(
-            "discrete",
-            discrete_id,
-            vec![adapter(discrete_id, 0, "discrete", DeviceClass::Discrete)],
-        ))
-        .unwrap();
+    let id = backend_id(1);
+    let backend = provider(
+        "test",
+        id,
+        vec![
+            adapter(id, 0, "integrated", DeviceClass::Integrated),
+            adapter(id, 1, "discrete", DeviceClass::Discrete),
+        ],
+    );
 
-    let error = expect_selection_error(pollster::block_on(registry.select_and_open(
+    let error = expect_selection_error(pollster::block_on(backend.select_and_open(
         None,
         BackendRequirements::default(),
-        &GraphicsSelection::default(),
+        AdapterSelection::default(),
     )));
     let GpuError::NoAdapter(failure) = error else {
         panic!("expected adapter selection failure");
     };
     let attempts = &failure.diagnostics.attempts;
     assert_eq!(attempts.len(), 2);
-    assert_eq!(attempts[0].backend.name, "discrete");
-    assert_eq!(attempts[1].backend.name, "integrated");
+    assert_eq!(attempts[0].adapter.as_ref().unwrap().name, "discrete");
+    assert_eq!(attempts[1].adapter.as_ref().unwrap().name, "integrated");
     assert!(attempts
         .iter()
         .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_))));

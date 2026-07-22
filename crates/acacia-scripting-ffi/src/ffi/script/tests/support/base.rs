@@ -14,7 +14,7 @@ pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
 pub(crate) use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 pub(crate) use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 pub(crate) use acacia_scripting_core::field_map::{
-    dynamic_binary_to_toml, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
+    dynamic_binary_to_value, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
     DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR,
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_MAP_V1,
 };
@@ -36,6 +36,15 @@ pub(crate) const TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(42);
 pub(crate) const GC_HANDLE: FfiGCHandle = FfiGCHandle(0xDEAD);
 pub(crate) const FIELD_MAP_SCRIPT_NAME: &str = "TestScript";
 pub(crate) const TEST_LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
+
+pub(crate) fn authored_fields(source: &str) -> Vec<u8> {
+    let table = toml::from_str::<acacia_binary::Table>(source).expect("parse authored test fields");
+    acacia_scripting_core::field_tlv::encode_value_table(&table)
+}
+
+pub(crate) fn empty_authored_fields() -> Vec<u8> {
+    acacia_scripting_core::field_tlv::encode_fields(&[])
+}
 
 pub(crate) fn field_map_script_type_id() -> FfiScriptTypeId {
     FfiScriptTypeId(xxhash_rust::xxh64::xxh64(

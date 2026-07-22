@@ -71,7 +71,9 @@ fn load_handle(world: &mut World, toml: &str) -> u64 {
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
     let id = AssetId::new();
-    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, toml.as_bytes());
+    let payload =
+        acacia_node::binary::write_binary(&acacia_node::parse_node_file(toml).unwrap()).unwrap();
+    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
     world.insert_resource(server);
     assert!(set_world_ptr(world as *mut World));
@@ -130,7 +132,9 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     let asset_id = uuid::Uuid::new_v4();
     let node_id = uuid::Uuid::new_v4();
     let toml = one_node_toml(asset_id, node_id);
-    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, toml.as_bytes());
+    let payload =
+        acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
+    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
 
     world.insert_resource(server);
@@ -160,7 +164,9 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     let asset_id = uuid::Uuid::new_v4();
     let node_id = uuid::Uuid::new_v4();
     let toml = one_node_toml(asset_id, node_id);
-    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, toml.as_bytes());
+    let payload =
+        acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
+    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
 
     world.insert_resource(server);
