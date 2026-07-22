@@ -119,6 +119,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
 #[test]
 fn edit_ui_document_element_field_journaled_rewrites_markup() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let path = create_ui_document_asset(&mut state, "hud").unwrap();
@@ -159,6 +160,7 @@ const UI_ELEMENT_FIXTURE: &str = "<!doctype html>\n<!-- hud authoring fixture --
 
 fn project_with_ui_fixture() -> (tempfile::TempDir, EditorState, String, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let path = create_ui_document_asset(&mut state, "hud").unwrap();

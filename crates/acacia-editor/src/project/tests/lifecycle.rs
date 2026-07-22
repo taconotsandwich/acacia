@@ -346,6 +346,7 @@ fn node_file_infers_the_canonical_node_kind() {
 #[test]
 fn create_ui_document_writes_stable_element_ids() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
 
@@ -370,6 +371,7 @@ fn create_ui_document_writes_stable_element_ids() {
 #[test]
 fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
 
@@ -464,6 +466,7 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
 #[test]
 fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
 
@@ -502,6 +505,7 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
 #[test]
 fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
 
@@ -544,6 +548,7 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
 #[test]
 fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
     let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
 

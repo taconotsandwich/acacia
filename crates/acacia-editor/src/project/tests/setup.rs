@@ -41,6 +41,14 @@ fn write_minimal_test_project_manifest(project_dir: &Path) {
     .unwrap();
 }
 
+fn write_ui_test_project_manifest(project_dir: &Path) {
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+    )
+    .unwrap();
+}
+
 #[test]
 fn animation_and_timeline_project_modules_are_package_split() {
     let project_src = include_str!("../../project.rs");
