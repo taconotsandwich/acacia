@@ -81,7 +81,7 @@ pub(crate) fn cid_of(registry: &NativeScriptRegistry, name: &str) -> ComponentTy
 pub(crate) fn authored_fields_blob(blob: &[u8]) -> Vec<u8> {
     match std::str::from_utf8(blob)
         .ok()
-        .and_then(|text| text.parse::<toml::Table>().ok())
+        .and_then(|text| toml::from_str::<acacia_binary::Table>(text).ok())
     {
         Some(table) => acacia_scripting_core::field_tlv::encode_value_table(&table),
         None => blob.to_vec(),

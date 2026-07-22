@@ -1515,6 +1515,7 @@ dependencies = [
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-script-rs-derive",

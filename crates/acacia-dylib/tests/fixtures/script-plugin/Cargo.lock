@@ -49,6 +49,8 @@ dependencies = [
  "flume",
  "libloading",
  "notify",
+ "serde",
+ "serde_json",
  "thiserror",
 ]
 

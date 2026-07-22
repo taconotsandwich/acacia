@@ -9,7 +9,7 @@ use acacia_scripting_core::field_tlv::encode_value_table;
 
 /// Author fields as TOML and encode them to the TLV payload the runtime stages.
 fn tlv(toml_text: &str) -> Vec<u8> {
-    let table: toml::Table = toml_text.parse().expect("valid TOML");
+    let table: acacia_binary::Table = toml::from_str(toml_text).expect("valid TOML");
     encode_value_table(&table)
 }
 
