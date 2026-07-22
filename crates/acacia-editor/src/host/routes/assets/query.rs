@@ -1,6 +1,7 @@
 use crate::session::EditorSession;
 use std::collections::BTreeMap;
 
+use acacia_asset::PlatformProfile;
 use acacia_core::AssetId;
 
 use crate::{
@@ -225,15 +226,16 @@ impl EditorSession {
             );
         };
         let manifest = read_editor_import_manifest(&snapshot);
+        let active_profile = PlatformProfile::default();
         let (direct_dependencies, referenced_by) = match manifest {
             Ok(manifest) => (
                 manifest
-                    .dependencies_of(asset_id)
+                    .dependencies_of(asset_id, &active_profile.name)
                     .into_iter()
                     .map(|id| EditorHostValue::String(id.to_string()))
                     .collect(),
                 manifest
-                    .dependents_of(asset_id)
+                    .dependents_of(asset_id, &active_profile.name)
                     .into_iter()
                     .map(|id| EditorHostValue::String(id.to_string()))
                     .collect(),

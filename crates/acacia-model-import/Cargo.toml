@@ -15,7 +15,7 @@ animation = ["dep:acacia-animation", "acacia-animation/runtime"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-mesh = { path = "../acacia-mesh", optional = true }

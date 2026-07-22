@@ -1,0 +1,79 @@
+#[test]
+fn rename_project_script_asset_renames_matching_csharp_class() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+
+    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
+    create_project_script_asset(&mut state, "PlayerController").unwrap();
+    state.mark_scripts_saved();
+    let asset_id = state
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/scripts/PlayerController.cs")
+        .unwrap()
+        .id
+        .clone();
+
+    let operation =
+        rename_project_asset_journaled(&mut state, &asset_id, "HeroController.cs").unwrap();
+
+    let renamed_path = project_dir.join("assets/scripts/HeroController.cs");
+    let renamed = std::fs::read_to_string(&renamed_path).unwrap();
+    assert!(renamed.contains("class HeroController"));
+    assert!(!renamed.contains("class PlayerController"));
+    assert!(state.snapshot().are_scripts_dirty);
+    assert!(state.snapshot().console_entries.iter().any(|entry| {
+        entry.source == "scripting"
+            && entry
+                .message
+                .contains("Renamed C# class PlayerController to HeroController")
+    }));
+
+    operation.undo().unwrap();
+    let restored_path = project_dir.join("assets/scripts/PlayerController.cs");
+    let restored = std::fs::read_to_string(&restored_path).unwrap();
+    assert!(restored.contains("class PlayerController"));
+    assert!(!renamed_path.exists());
+
+    operation.redo().unwrap();
+    let redone = std::fs::read_to_string(&renamed_path).unwrap();
+    assert!(redone.contains("class HeroController"));
+    assert!(!restored_path.exists());
+}
+
+#[test]
+fn rename_project_script_asset_warns_when_class_rewrite_is_unsafe() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+
+    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/PlayerController.cs"),
+        "public class DifferentName {}",
+    )
+    .unwrap();
+    register_project_asset(&mut state, "assets/scripts/PlayerController.cs").unwrap();
+    state.mark_scripts_saved();
+    let asset_id = state
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/scripts/PlayerController.cs")
+        .unwrap()
+        .id
+        .clone();
+
+    rename_project_asset_journaled(&mut state, &asset_id, "HeroController.cs").unwrap();
+
+    let renamed =
+        std::fs::read_to_string(project_dir.join("assets/scripts/HeroController.cs")).unwrap();
+    assert!(renamed.contains("class DifferentName"));
+    assert!(state.snapshot().are_scripts_dirty);
+    assert!(state.snapshot().console_entries.iter().any(|entry| {
+        entry.source == "scripting" && entry.message.contains("left the C# class unchanged")
+    }));
+}

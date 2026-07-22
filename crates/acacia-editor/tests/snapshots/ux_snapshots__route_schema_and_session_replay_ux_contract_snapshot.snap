@@ -4,8 +4,8 @@ assertion_line: 39
 expression: value
 ---
 {
-  "describedRouteCount": 163,
-  "registeredRouteCount": 163,
+  "describedRouteCount": 162,
+  "registeredRouteCount": 162,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -1240,27 +1240,6 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetImporterDescriptor>",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
-      "arguments": [
-        {
-          "name": "outputs",
-          "required": true,
-          "type": "list<object { asset: string AssetId, path: string, typeName: string }>"
-        }
-      ],
-      "kind": "command+value",
-      "refresh": [
-        "assets"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "string AssetId of first output",
       "surfaces": [
         "host"
       ]

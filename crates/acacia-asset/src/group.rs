@@ -137,6 +137,7 @@ impl<'a> AssetGroupV1<'a> {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "asset group",
                 version,
+                expected: ASSET_GROUP_V1,
             });
         }
 

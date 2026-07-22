@@ -1,26 +1,24 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 pub struct CopyImporter;
 
 impl Importer for CopyImporter {
-    fn id(&self) -> &'static str {
-        "copy"
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &[
-            "txt", "json", "toml", "yaml",
-            // Packaged web/native UI support files. They are copied verbatim
-            // and typed as BinaryAsset until a runtime loader claims them.
-            "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
-        ]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "copy",
+            algorithm_version: "v1",
+            package: "acacia-core",
+            extensions: &[
+                "txt", "json", "toml", "yaml", "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
+            ],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -38,8 +36,9 @@ impl Importer for CopyImporter {
         let extension = source
             .extension()
             .and_then(|ext| ext.to_str())
-            .unwrap_or("");
-        let type_name = match extension {
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let type_name = match extension.as_str() {
             "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),
             _ => "BinaryAsset".to_string(),
         };
@@ -69,7 +68,7 @@ mod tests {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: Default::default(),
         }
     }
@@ -90,6 +89,7 @@ mod tests {
         for (file_name, expected_type) in [
             ("notes.txt", "TextAsset"),
             ("config.json", "TextAsset"),
+            ("CONFIG.JSON", "TextAsset"),
             ("font.woff2", "BinaryAsset"),
         ] {
             let source = asset_dir.join(file_name);

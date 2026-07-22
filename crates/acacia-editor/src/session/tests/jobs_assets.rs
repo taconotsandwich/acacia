@@ -96,11 +96,15 @@ fn session_imports_and_reimports_assets() {
         asset.lifecycle_state,
         crate::state::AssetLifecycleState::Imported
     );
-    assert!(project_dir
-        .join(".acacia-cache/imports")
-        .join("desktop")
-        .join(format!("{}.bin", asset.id))
-        .exists());
+    let asset_id = asset.id.parse().unwrap();
+    let manifest = acacia_asset::ImportManifest::from_toml(
+        &std::fs::read_to_string(acacia_asset::project_import_manifest_path(&project_dir)).unwrap(),
+    )
+    .unwrap();
+    let output = manifest
+        .output_for_profile(asset_id, "desktop")
+        .expect("import records the exact output");
+    assert!(std::path::Path::new(&output.output_path).is_file());
 
     std::fs::write(&asset_path, "changed").unwrap();
     session.refresh_assets();

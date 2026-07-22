@@ -24,8 +24,8 @@ use super::{
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::{ui_document_preview_world, UiDocumentPreviewMode};
 use crate::managed_editor::{
-    AssetActionDeclaration, AssetImporterDeclaration, AssetPreviewProviderDeclaration,
-    CommandDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
+    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
+    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
     EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };

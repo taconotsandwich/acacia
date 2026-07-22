@@ -13,26 +13,50 @@ fn project_assets_ignore_noncanonical_manifest_path() {
         .unwrap()
         .unwrap();
 
-    let mut legacy_manifest = ImportManifest::new();
-    legacy_manifest.update(ManifestEntry {
-        asset_id: registered.id.parse().unwrap(),
-        profile_name: "desktop".to_string(),
-        input_fingerprint: "stale-fingerprint".to_string(),
-        output_hash: "legacy-output".to_string(),
+    let asset_id: AssetId = registered.id.parse().unwrap();
+    let output_path = project_dir
+        .join(".acacia-cache/imports/desktop")
+        .join(asset_id.to_string())
+        .to_string_lossy()
+        .to_string();
+    let output = |output_hash: &str| ManifestOutput {
+        asset_id,
+        subasset: None,
+        type_name: "TextAsset".to_string(),
+        output_path: output_path.clone(),
+        output_hash: output_hash.to_string(),
         dependencies: Vec::new(),
-    });
+    };
+    let mut noncanonical_manifest = ImportManifest::new();
+    noncanonical_manifest
+        .upsert(ImportRecord {
+            source_path: "assets/custom/player.txt".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "copy".to_string(),
+            algorithm_version: "v1".to_string(),
+            input_fingerprint: "stale-fingerprint".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![output("noncanonical-output")],
+        })
+        .unwrap();
     let mut imports_manifest = ImportManifest::new();
-    imports_manifest.update(ManifestEntry {
-        asset_id: registered.id.parse().unwrap(),
-        profile_name: "desktop".to_string(),
-        input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-        output_hash: "new-output".to_string(),
-        dependencies: Vec::new(),
-    });
+    imports_manifest
+        .upsert(ImportRecord {
+            source_path: "assets/custom/player.txt".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "copy".to_string(),
+            algorithm_version: "v1".to_string(),
+            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![output("canonical-output")],
+        })
+        .unwrap();
     std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
     std::fs::write(
         project_dir.join(".acacia-cache/import.manifest"),
-        legacy_manifest.to_toml().unwrap(),
+        noncanonical_manifest.to_toml().unwrap(),
     )
     .unwrap();
     std::fs::write(
@@ -102,15 +126,35 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     .unwrap();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
     let mut manifest = ImportManifest::new();
-    for asset_id in [primary_id, subasset_id] {
-        manifest.update(ManifestEntry {
-            asset_id,
+    manifest
+        .upsert(ImportRecord {
+            source_path: "assets/custom/multi.txt".to_string(),
             profile_name: "desktop".to_string(),
+            importer_id: "copy".to_string(),
+            algorithm_version: "v1".to_string(),
             input_fingerprint: "stale-fingerprint".to_string(),
-            output_hash: "old-output".to_string(),
-            dependencies: Vec::new(),
-        });
-    }
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: [
+                (primary_id, None, "TextAsset"),
+                (subasset_id, Some("child".to_string()), "SubAsset"),
+            ]
+            .into_iter()
+            .map(|(asset_id, subasset, type_name)| ManifestOutput {
+                asset_id,
+                subasset,
+                type_name: type_name.to_string(),
+                output_path: project_dir
+                    .join(".acacia-cache/imports/desktop")
+                    .join(asset_id.to_string())
+                    .to_string_lossy()
+                    .to_string(),
+                output_hash: "old-output".to_string(),
+                dependencies: Vec::new(),
+            })
+            .collect(),
+        })
+        .unwrap();
     std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
     std::fs::write(
         project_dir.join(".acacia-cache/imports/import.manifest"),
@@ -520,84 +564,4 @@ fn rename_project_asset_keeps_parent_folder() {
         .assets
         .iter()
         .any(|asset| asset.path == "assets/custom/hero.node_asset"));
-}
-
-#[test]
-fn rename_project_script_asset_renames_matching_csharp_class() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-
-    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
-    create_project_script_asset(&mut state, "PlayerController").unwrap();
-    state.mark_scripts_saved();
-    let asset_id = state
-        .snapshot()
-        .assets
-        .iter()
-        .find(|asset| asset.path == "assets/scripts/PlayerController.cs")
-        .unwrap()
-        .id
-        .clone();
-
-    let operation =
-        rename_project_asset_journaled(&mut state, &asset_id, "HeroController.cs").unwrap();
-
-    let renamed_path = project_dir.join("assets/scripts/HeroController.cs");
-    let renamed = std::fs::read_to_string(&renamed_path).unwrap();
-    assert!(renamed.contains("class HeroController"));
-    assert!(!renamed.contains("class PlayerController"));
-    assert!(state.snapshot().are_scripts_dirty);
-    assert!(state.snapshot().console_entries.iter().any(|entry| {
-        entry.source == "scripting"
-            && entry
-                .message
-                .contains("Renamed C# class PlayerController to HeroController")
-    }));
-
-    operation.undo().unwrap();
-    let restored_path = project_dir.join("assets/scripts/PlayerController.cs");
-    let restored = std::fs::read_to_string(&restored_path).unwrap();
-    assert!(restored.contains("class PlayerController"));
-    assert!(!renamed_path.exists());
-
-    operation.redo().unwrap();
-    let redone = std::fs::read_to_string(&renamed_path).unwrap();
-    assert!(redone.contains("class HeroController"));
-    assert!(!restored_path.exists());
-}
-
-#[test]
-fn rename_project_script_asset_warns_when_class_rewrite_is_unsafe() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-
-    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
-    std::fs::write(
-        project_dir.join("assets/scripts/PlayerController.cs"),
-        "public class DifferentName {}",
-    )
-    .unwrap();
-    register_project_asset(&mut state, "assets/scripts/PlayerController.cs").unwrap();
-    state.mark_scripts_saved();
-    let asset_id = state
-        .snapshot()
-        .assets
-        .iter()
-        .find(|asset| asset.path == "assets/scripts/PlayerController.cs")
-        .unwrap()
-        .id
-        .clone();
-
-    rename_project_asset_journaled(&mut state, &asset_id, "HeroController.cs").unwrap();
-
-    let renamed =
-        std::fs::read_to_string(project_dir.join("assets/scripts/HeroController.cs")).unwrap();
-    assert!(renamed.contains("class DifferentName"));
-    assert!(state.snapshot().are_scripts_dirty);
-    assert!(state.snapshot().console_entries.iter().any(|entry| {
-        entry.source == "scripting" && entry.message.contains("left the C# class unchanged")
-    }));
 }

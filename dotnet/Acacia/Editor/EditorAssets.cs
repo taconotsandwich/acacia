@@ -49,8 +49,7 @@ public sealed record AssetDependencyInfo(
 
 public readonly record struct AssetImportOptions(
     bool Force = false,
-    string? ImporterId = null,
-    IReadOnlyDictionary<string, string>? Settings = null);
+    string? ImporterId = null);
 
 public enum AssetRefreshMode
 {
@@ -71,108 +70,23 @@ public sealed record AssetChangeEvent(
     AssetId Asset,
     string Path);
 
+public enum AssetImportStage
+{
+    Source,
+    Aggregate,
+}
+
 public sealed record AssetImporterDescriptor(
     string Id,
-    string DisplayName,
+    string AlgorithmVersion,
+    string Package,
     IReadOnlyList<string> Extensions,
-    int Version)
-{
-    public const int VersionV1 = 1;
-}
-
-public sealed record ImportedAssetOutput(
-    AssetId Asset,
-    string Path,
-    string TypeName);
-
-internal sealed record ManagedAssetImportResult(
-    string SourcePath,
-    IReadOnlyList<string> Dependencies,
-    IReadOnlyList<ImportedAssetOutput> Outputs,
-    IReadOnlyDictionary<string, string> Metadata);
-
-internal static class ManagedAssetImporter
-{
-    internal static AssetId Commit(IReadOnlyList<ImportedAssetOutput> outputs) =>
-        EditorApi.NotReady<AssetId>(
-            EditorApi.Arg("outputs", outputs));
-}
-
-public sealed class AssetImportContext
-{
-    public AssetImportContext(string sourcePath, AssetImportOptions options)
-    {
-        SourcePath = sourcePath;
-        Options = options;
-    }
-
-    public string SourcePath { get; }
-
-    public AssetImportOptions Options { get; }
-
-    public void AddDependency(string path) =>
-        EditorApi.NotReady(
-            EditorApi.Arg("sourcePath", SourcePath),
-            EditorApi.Arg("path", path));
-
-    public void AddOutput(ImportedAssetOutput output) =>
-        EditorApi.NotReady(
-            EditorApi.Arg("sourcePath", SourcePath),
-            EditorApi.Arg("output", output));
-
-    public void SetMetadata(string key, string value) =>
-        EditorApi.NotReady(
-            EditorApi.Arg("sourcePath", SourcePath),
-            EditorApi.Arg("key", key),
-            EditorApi.Arg("value", value));
-}
-
-/// <summary>Base class for C# editor asset importers.</summary>
-public abstract class AssetImporter
-{
-    public abstract AssetImporterDescriptor Descriptor { get; }
-
-    public abstract void Import(AssetImportContext context);
-}
-
-/// <summary>Base class for C# editor asset postprocessors.</summary>
-public abstract class AssetPostprocessor
-{
-    public virtual void OnPreprocessAsset(string path)
-    {
-    }
-
-    public virtual void OnPostprocessAsset(AssetInfo asset)
-    {
-    }
-
-    public virtual void OnPostprocessAllAssets(IReadOnlyList<AssetChangeEvent> changes)
-    {
-    }
-}
+    AssetImportStage Stage);
 
 public static class AssetImporterRegistry
 {
-    public static void Register<TImporter>(Func<TImporter> factory)
-        where TImporter : AssetImporter =>
-        EditorApi.NotReady(
-            EditorApi.Arg("importerType", typeof(TImporter)),
-            EditorApi.Arg("factory", factory));
-
     public static IReadOnlyList<AssetImporterDescriptor> GetImporters() =>
         EditorApi.NotReady<IReadOnlyList<AssetImporterDescriptor>>();
-}
-
-public static class AssetPostprocessorRegistry
-{
-    public static void Register<TPostprocessor>(Func<TPostprocessor> factory)
-        where TPostprocessor : AssetPostprocessor =>
-        EditorApi.NotReady(
-            EditorApi.Arg("postprocessorType", typeof(TPostprocessor)),
-            EditorApi.Arg("factory", factory));
-
-    public static IReadOnlyList<Type> GetRegisteredPostprocessors() =>
-        EditorApi.NotReady<IReadOnlyList<Type>>();
 }
 
 /// <summary>Editor asset database facade.</summary>

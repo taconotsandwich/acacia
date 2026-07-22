@@ -63,7 +63,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
 
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "MaterialAsset");
-    let bytes = fs::read(&result.output_path).unwrap();
+    let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     assert_eq!(&bytes[..4], b"AVAL");
     let expected: acacia_binary::Value = toml::from_str(contents).unwrap();
     assert_eq!(

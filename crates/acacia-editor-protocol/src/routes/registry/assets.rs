@@ -14,7 +14,7 @@ route_group! {
         result: "string AssetId | null",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Returns the imported asset id when import succeeds and the asset can be resolved by path.", "Native import settings are authored through sidecar fields; this route rejects a settings argument."],
+        notes: ["Returns the imported asset id when import succeeds and the asset can be resolved by path."],
     }
     ASSETS_EDITOR_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
@@ -104,25 +104,12 @@ route_group! {
         api: "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
         kind: Query,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsAssetImporterRegistryGetImporters)),
-        description: "List built-in asset importers and supported extensions.",
+        description: "List the active native importer catalog with stable ids, algorithm versions, packages, normalized extensions, and import stages.",
         arguments: [
         ],
         result: "list<AssetImporterDescriptor>",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [],
-        notes: [],
-    }
-    ASSETS_MANAGED_ASSET_IMPORTER_COMMIT => AssetsManagedAssetImporterCommit {
-        api: "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
-        kind: CommandValue,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsManagedAssetImporterCommit)),
-        description: "Register outputs produced by a managed importer.",
-        arguments: [
-            ("outputs", "list<object { asset: string AssetId, path: string, typeName: string }>", true, "Imported asset outputs to atomically register."),
-        ],
-        result: "string AssetId of first output",
-        requirements: [crate::routes::RouteRequirement::OpenProject],
-        refresh: [crate::routes::RefreshTarget::Assets],
         notes: [],
     }
     ASSETS_EDITOR_ASSETS_REFRESH => AssetsEditorAssetsRefresh {

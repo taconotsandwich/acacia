@@ -33,7 +33,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let result2 = TiledMapImporter.import(&mut ctx2).expect("second import");
 
     assert_eq!(
-        result1.output_hash, result2.output_hash,
+        result1.outputs[0].output_hash, result2.outputs[0].output_hash,
         "reimport of identical content should produce the same hash"
     );
 
@@ -103,7 +103,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.outputs[0].output_hash, second.outputs[0].output_hash);
     assert_eq!(signature(&first), signature(&second));
 
     fs::remove_dir_all(&dir).ok();

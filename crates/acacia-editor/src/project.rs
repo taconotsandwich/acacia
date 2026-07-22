@@ -8,7 +8,9 @@ use acacia_asset::{
 #[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
-use acacia_import::{compute_input_fingerprint, ImporterRegistry};
+use acacia_import::{
+    compose_importer_fingerprint_salt, compute_input_fingerprint, ImporterRegistry,
+};
 #[cfg(test)]
 use acacia_node::{write_node_file, NodeFile};
 #[cfg(test)]
@@ -97,7 +99,7 @@ use asset_import::import_project_asset_sources;
 pub use asset_import::{
     apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
     import_project_file_headless, reimport_project_asset, reimport_stale_project_assets,
-    ProjectImportOptions, ProjectImportOutcome,
+    ProjectArtifactChange, ProjectArtifactChangeKind, ProjectImportOptions, ProjectImportOutcome,
 };
 pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
@@ -207,9 +209,8 @@ pub use asset_registry::{
     delete_project_asset, delete_project_asset_journaled, get_project_asset_by_path,
     move_project_asset, move_project_asset_journaled, refresh_project_assets,
     refresh_project_assets_after_script_build, refresh_project_assets_with_options,
-    register_managed_project_asset, register_managed_project_assets, register_project_asset,
-    rename_project_asset, rename_project_asset_journaled, set_project_asset_labels,
-    ManagedProjectAssetOutput, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
+    register_project_asset, rename_project_asset, rename_project_asset_journaled,
+    set_project_asset_labels, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
     ProjectAssetRefreshOutcome,
 };
 

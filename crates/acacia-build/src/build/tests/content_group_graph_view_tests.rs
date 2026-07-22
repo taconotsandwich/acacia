@@ -45,7 +45,6 @@ compression = "none"
     std::fs::write(graph_ui.join("default.css"), ".node { color: blue; }").unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
     for (id, bytes) in [
         (assigned_runtime, b"assigned-runtime".as_slice()),
         (assigned_view, assigned_markup.as_bytes()),
@@ -54,7 +53,13 @@ compression = "none"
         (default_view, default_markup.as_bytes()),
         (default_css, b"default-editor-css".as_slice()),
     ] {
-        std::fs::write(cache_dir.join(format!("{id}.bin")), bytes).unwrap();
+        write_import_output(
+            &cache_dir,
+            "desktop",
+            id,
+            &format!("graph-{id}.artifact"),
+            bytes,
+        );
     }
     std::fs::remove_file(graph_ui.join("default.html")).unwrap();
 
@@ -126,4 +131,109 @@ type_name = "TextAsset"
             "editor-only Graph view asset {editor_only} entered the player catalog"
         );
     }
+}
+
+#[test]
+fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let cache_dir = project_dir.join(".acacia-cache");
+    let view_id = AssetId::new();
+    let recorded_css_id = AssetId::new();
+    let source_css_id = AssetId::new();
+    let source_dir = project_dir.join("assets/ui");
+    std::fs::create_dir_all(&source_dir).unwrap();
+    std::fs::write(
+        source_dir.join("view.html"),
+        r#"<link rel="stylesheet" href="source.css">"#,
+    )
+    .unwrap();
+    std::fs::write(source_dir.join("recorded.css"), "recorded").unwrap();
+    std::fs::write(source_dir.join("source.css"), "source").unwrap();
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        view_id,
+        "view.generated",
+        br#"<link rel="stylesheet" href="recorded.css">"#,
+    );
+
+    let registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 1
+
+[[assets]]
+id = "{view_id}"
+path = "assets/ui/view.html"
+key = "project://assets/ui/view.html"
+type_name = "UIDocument"
+labels = ["graph-view:acacia.test"]
+
+[[assets]]
+id = "{recorded_css_id}"
+path = "assets/ui/recorded.css"
+key = "project://assets/ui/recorded.css"
+type_name = "TextAsset"
+
+[[assets]]
+id = "{source_css_id}"
+path = "assets/ui/source.css"
+key = "project://assets/ui/source.css"
+type_name = "TextAsset"
+"#,
+    ))
+    .unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, "desktop").unwrap();
+
+    let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
+        &registry,
+        &output_index,
+    )
+    .unwrap();
+    assert!(excluded.contains(&view_id));
+    assert!(excluded.contains(&recorded_css_id));
+    assert!(!excluded.contains(&source_css_id));
+}
+
+#[test]
+fn graph_view_source_file_does_not_replace_missing_manifest_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let cache_dir = project_dir.join(".acacia-cache");
+    let view_id = AssetId::new();
+    std::fs::create_dir_all(project_dir.join("assets/ui")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/ui/view.html"),
+        r#"<link rel="stylesheet" href="source.css">"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(&cache_dir).unwrap();
+    std::fs::write(
+        cache_dir.join("import.manifest"),
+        acacia_asset::ImportManifest::new().to_toml().unwrap(),
+    )
+    .unwrap();
+
+    let registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 1
+
+[[assets]]
+id = "{view_id}"
+path = "assets/ui/view.html"
+key = "project://assets/ui/view.html"
+type_name = "UIDocument"
+labels = ["graph-view:acacia.test"]
+"#,
+    ))
+    .unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, "desktop").unwrap();
+
+    let error = super::content_group_assets::editor_only_graph_view_asset_ids(
+        &registry,
+        &output_index,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("no recorded import output"), "{error}");
 }

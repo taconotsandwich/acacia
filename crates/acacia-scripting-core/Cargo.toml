@@ -25,6 +25,7 @@ tracing.workspace = true
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

@@ -300,23 +300,6 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_RejectsInlineSettingsForNativeImportBeforeTransport()
-    {
-        var transport = new RecordingTransport();
-        var importOptions = new AssetImportOptions(
-            Settings: new Dictionary<string, string> { ["quality"] = "high" });
-
-        using (EditorApi.InstallNativeHost(transport))
-        {
-            var exception = Assert.Throws<ArgumentException>(
-                () => EditorAssets.Import("assets/hero.png", importOptions));
-            Assert.Contains("does not accept inline settings", exception.Message);
-        }
-
-        Assert.Empty(transport.RequestJsons);
-    }
-
-    [Fact]
     public void NativeEditorHost_SerializesAssetRefreshOptionsForRustHost()
     {
         var transport = new RecordingTransport

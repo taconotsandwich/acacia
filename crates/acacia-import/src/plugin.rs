@@ -149,7 +149,9 @@ mod tests {
 
         let mut app = App::new();
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline.register_importer(CopyImporter);
+        pipeline
+            .register_importer(CopyImporter)
+            .expect("register copy importer");
         app.add_resource(pipeline);
         // No AssetLoaderPlugin -> no AssetServer.
         app.add_plugin(AssetWatcherPlugin);
@@ -171,7 +173,9 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline.register_importer(CopyImporter);
+        pipeline
+            .register_importer(CopyImporter)
+            .expect("register copy importer");
         app.add_resource(pipeline);
         app.add_plugin(AssetWatcherPlugin);
 
@@ -201,9 +205,18 @@ mod tests {
         std::fs::write(&source, b"one").expect("write source");
 
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline.register_importer(CopyImporter);
-        let id = pipeline.import_file(&source).expect("import doc.txt");
-        let initial_bytes = std::fs::read(pipeline.cache_path(id)).expect("read cache artifact");
+        pipeline
+            .register_importer(CopyImporter)
+            .expect("register copy importer");
+        let outcome = pipeline.import_file(&source).expect("import doc.txt");
+        let id = outcome.asset_id;
+        let output_path = outcome
+            .artifacts
+            .iter()
+            .find(|artifact| artifact.asset_id == id)
+            .map(|artifact| artifact.output_path.as_path())
+            .expect("primary cache artifact");
+        let initial_bytes = std::fs::read(output_path).expect("read cache artifact");
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);

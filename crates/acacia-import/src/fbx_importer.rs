@@ -1,6 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 /// Importer for FBX files.
 ///
@@ -27,12 +30,18 @@ impl Default for FbxImporter {
 }
 
 impl Importer for FbxImporter {
-    fn id(&self) -> &'static str {
-        "fbx"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["fbx"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "fbx",
+            algorithm_version: if self.animation_enabled && cfg!(feature = "acacia-animation") {
+                acacia_fbx::FBX_IMPORTER_ANIMATED_V1
+            } else {
+                acacia_fbx::FBX_IMPORTER_STATIC_V1
+            },
+            package: "acacia-import-fbx",
+            extensions: &["fbx"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -45,16 +54,12 @@ impl Importer for FbxImporter {
         )
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        acacia_fbx::fbx_model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        if self.animation_enabled && cfg!(feature = "acacia-animation") {
-            acacia_fbx::FBX_IMPORTER_ANIMATED_V1
-        } else {
-            acacia_fbx::FBX_IMPORTER_STATIC_V1
-        }
+    fn analyze(
+        &self,
+        source: &Path,
+        asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        acacia_fbx::FbxImporter.analyze(source, asset_dir)
     }
 }
 
@@ -132,7 +137,7 @@ Connections:  {
 
         let registry = ImporterRegistry::with_defaults();
         let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
-        let asset_id = pipeline.import_file(&source).expect("import fbx");
+        let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
 
         let cache_path = cache_dir.join("desktop").join(format!("{asset_id}.bin"));
         assert!(
@@ -140,15 +145,15 @@ Connections:  {
             "FBX import must write canonical cache file at {}",
             cache_path.display()
         );
-        let manifest_entry = pipeline
+        let manifest_output = pipeline
             .manifest()
-            .get(asset_id)
-            .expect("manifest entry should be recorded");
+            .output_for_profile(asset_id, "desktop")
+            .expect("manifest output should be recorded");
         assert_eq!(
-            manifest_entry.output_hash,
+            manifest_output.output_hash,
             hash_file(&cache_path).expect("hash cached file")
         );
-        assert!(manifest_entry.dependencies.is_empty());
+        assert!(manifest_output.dependencies.is_empty());
 
         let bytes = fs::read(&cache_path).expect("read cached mesh");
         let mut load_ctx = LoadContext::new(asset_id);
@@ -185,8 +190,8 @@ Connections:  {
             cache_dir.to_string_lossy().to_string(),
         );
         let result = FbxImporter::default().import(&mut ctx).expect("import fbx");
-        assert!(Path::new(&result.output_path).exists());
-        assert!(result.output_path.ends_with(".bin"));
+        assert!(Path::new(&result.outputs[0].output_path).exists());
+        assert!(result.outputs[0].output_path.ends_with(".bin"));
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -208,12 +213,12 @@ Connections:  {
             .expect("import static FBX through animation-capable binary");
 
         assert_eq!(
-            FbxImporter::new(false).version(),
+            FbxImporter::new(false).metadata().algorithm_version,
             acacia_fbx::FBX_IMPORTER_STATIC_V1
         );
         #[cfg(feature = "acacia-animation")]
         assert_eq!(
-            FbxImporter::new(true).version(),
+            FbxImporter::new(true).metadata().algorithm_version,
             acacia_fbx::FBX_IMPORTER_ANIMATED_V1
         );
 

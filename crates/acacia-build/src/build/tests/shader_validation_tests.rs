@@ -48,10 +48,7 @@ type = "LinearDrag"
 drag = 0.1
 "#;
 
-fn read_group_asset(
-    path: &std::path::Path,
-    asset_id: AssetId,
-) -> (Vec<AssetId>, Vec<u8>) {
+fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
     let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
     let compression = match group.compression() {
@@ -90,21 +87,20 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id}.shader")),
-        CLEAN_WGSL,
-    )
-    .unwrap();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "tint.shader-source",
+        CLEAN_WGSL.as_bytes(),
+    );
     let registry_toml = write_registry_toml(&[(id, "shaders/tint.wgsl")]);
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = build_and_pack_content_groups(&ctx).unwrap();
 
-    let (_, payload) = read_group_asset(
-        &ctx.build_dir.join("data/groups/default.group"),
-        id,
-    );
+    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
     assert_eq!(&payload[..4], b"ACSA");
     assert!(!payload
         .windows(b"@compute".len())
@@ -117,10 +113,8 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     assert_eq!(compute.kernels()[0].workgroup_size, [8, 4, 1]);
 
     let library_path = output.library_path.expect("client build must emit library");
-    let library = acacia_shader::ShaderLibrary::decode(
-        &std::fs::read(library_path).unwrap(),
-    )
-    .unwrap();
+    let library =
+        acacia_shader::ShaderLibrary::decode(&std::fs::read(library_path).unwrap()).unwrap();
     assert!(library.package(asset.key()).is_ok());
 }
 
@@ -133,11 +127,13 @@ fn pack_fails_on_broken_wgsl_asset() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id}.shader")),
-        "fn oops( -> f32 {\n    return 1.0;\n}\n",
-    )
-    .unwrap();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "broken.shader-source",
+        b"fn oops( -> f32 {\n    return 1.0;\n}\n",
+    );
     let registry_toml = write_registry_toml(&[(id, "shaders/broken.wgsl")]);
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
@@ -190,18 +186,21 @@ compression = "lz4"
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache")).unwrap();
-
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id_root}.shader")),
-        "#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id_common}.shader")),
-        "fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
-    )
-    .unwrap();
+    let cache_dir = project_dir.join(".acacia-cache");
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_root,
+        "gray.shader-source",
+        b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
+    );
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_common,
+        "common.shader-source",
+        b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
+    );
     let registry_toml = write_registry_toml(&[
         (id_root, "shaders/gray.wgsl"),
         (id_common, "shaders/common.wgsl"),
@@ -218,10 +217,9 @@ compression = "lz4"
     assert!(!ctx.build_dir.join("data/groups/default.group").exists());
 
     step_generate_catalog(&ctx).unwrap();
-    let catalog = BinaryCatalog::from_bytes(
-        &std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap(),
-    )
-    .unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap())
+            .unwrap();
     assert!(catalog.resolve_id(id_root).is_some());
     assert!(catalog.resolve_id(id_common).is_none());
 }
@@ -234,11 +232,13 @@ fn pack_fails_on_unresolved_wgsl_import() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id}.shader")),
-        "#import \"nope.wgsl\"\n",
-    )
-    .unwrap();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "root.shader-source",
+        b"#import \"nope.wgsl\"\n",
+    );
     let registry_toml = write_registry_toml(&[(id, "shaders/root.wgsl")]);
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
 
@@ -263,11 +263,13 @@ fn pack_bakes_exact_particle_effect_variant() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id}.acaciadata")),
-        EFFECT_TOML,
-    )
-    .unwrap();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "sparks.particle-source",
+        EFFECT_TOML.as_bytes(),
+    );
     let registry_toml = format!(
         "schema = 1\n\n{}",
         registry_entry_with_type(
@@ -302,11 +304,13 @@ fn pack_fails_on_unparseable_particle_effect() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    std::fs::write(
-        project_dir.join(format!(".acacia-cache/{id}.acaciadata")),
-        "spawn_rate = \"not a number\"\n",
-    )
-    .unwrap();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "bad.particle-source",
+        b"spawn_rate = \"not a number\"\n",
+    );
     let registry_toml = format!(
         "schema = 1\n\n{}",
         registry_entry_with_type(
@@ -326,6 +330,9 @@ fn pack_fails_on_unparseable_particle_effect() {
         err.contains("particle effect 'assets/effects/bad.acaciadata'"),
         "error must name the asset file:\n{err}"
     );
-    assert!(err.contains("failed build-time shader composition"), "{err}");
+    assert!(
+        err.contains("failed build-time shader composition"),
+        "{err}"
+    );
     assert!(err.contains("failed to parse particle effect"), "{err}");
 }

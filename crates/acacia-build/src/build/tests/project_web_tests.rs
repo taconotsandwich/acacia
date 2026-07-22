@@ -186,12 +186,12 @@ fn content_group_asset_lookup_and_format_are_split_from_orchestrator() {
         );
     }
     assert!(
-        assets_src.contains("struct CacheFileIndex"),
-        "content_group_assets must own cache lookup"
+        assets_src.contains("struct ImportOutputIndex"),
+        "content_group_assets must own manifest output lookup"
     );
     assert!(
-        !orchestrator_src.contains("struct CacheFileIndex"),
-        "content_groups orchestrator must not own cache lookup"
+        !orchestrator_src.contains("struct ImportOutputIndex"),
+        "content_groups orchestrator must not own manifest output lookup"
     );
     assert!(
         format_src.contains("fn write_group_file"),

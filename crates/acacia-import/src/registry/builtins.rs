@@ -23,9 +23,10 @@ impl ImporterRegistry {
         profile: PlatformProfile,
         package_enabled: impl Fn(&str) -> bool,
     ) -> Self {
-        let mut registry = Self::new(crate::copy_importer::CopyImporter);
+        let mut registry = Self::new();
+        registry.register_builtin(crate::copy_importer::CopyImporter);
         packages::register_enabled_importers(&mut registry, &profile, package_enabled);
-        registry.register(crate::node_importer::NodeImporter);
+        registry.register_builtin(crate::node_importer::NodeImporter);
         registry
     }
 }

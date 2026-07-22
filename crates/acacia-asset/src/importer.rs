@@ -7,17 +7,7 @@ use crate::error::AssetRegistryError;
 use crate::profile::PlatformProfile;
 use crate::uri::AssetKey;
 
-/// Context passed to importers when they execute. Carries the resolution
-/// metadata (source path, cache directory) plus the mutable state importers
-/// produce (asset dependencies, additional input files).
-///
-/// New (Step 1) fields:
-/// - `input_files`: well-known sibling files (e.g. `.spriteimport`) or
-///   glob-resolved sources that contribute to the composite input fingerprint.
-///   Importers append to it via [`add_input_file`].
-/// - `active_profile`: the platform profile the pipeline is currently importing
-///   for. Importers consume per-platform overrides via this profile, and the
-///   pipeline uses its `name` to key the cache directory.
+/// Context passed to importers when they execute.
 pub struct ImportContext {
     pub asset_id: AssetId,
     pub source_path: String,
@@ -26,22 +16,17 @@ pub struct ImportContext {
     pub asset_dir: Option<String>,
     pub source_relative_path: Option<String>,
     pub asset_ids_by_path: HashMap<String, AssetId>,
-    /// Extra input files contributing to the composite input fingerprint.
-    /// Populated by importers via [`add_input_file`] and by the pipeline
-    /// before [`Importer::import`] runs (from [`Importer::input_files_for`]).
-    pub input_files: Vec<PathBuf>,
+    /// Extra files contributing to the composite input fingerprint.
+    pub fingerprint_inputs: Vec<PathBuf>,
     /// The active platform profile for this import.
     pub active_profile: PlatformProfile,
 }
 
-/// Cache file path for `asset_id` under `cache_dir`, keyed by `profile_name`:
+/// Default cache file path for `asset_id` under `cache_dir`, keyed by `profile_name`:
 /// `{cache_dir}/{profile_name}/{asset_id}.bin`.
 ///
-/// This is the single canonical join for per-profile import-cache artifacts.
-/// [`ImportContext::cache_path`] routes through it, and out-of-pipeline readers
-/// that need to locate a cached import output by id (for example the editor's
-/// node-instance resolver, which reads an imported model's `node.acacia`
-/// sub-asset) call it directly rather than re-deriving the layout.
+/// Importers use this as an output starting point and may choose another
+/// extension. Consumers resolve the exact emitted path from `ImportManifest`.
 pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetId) -> PathBuf {
     cache_dir.join(profile_name).join(format!("{asset_id}.bin"))
 }
@@ -52,7 +37,7 @@ pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetI
 /// A project has TWO import-cache layouts under `.acacia-cache/`, and they are
 /// intentionally distinct:
 ///
-/// - This one, `.acacia-cache/imports/<profile>/<id>.bin` plus the manifest at
+/// - This one, `.acacia-cache/imports/<profile>/<artifact>` plus the manifest at
 ///   [`project_import_manifest_path`], is written by the `acacia import` and
 ///   `acacia import-model` CLIs and the editor's import watcher, and read by
 ///   everything editor-facing (thumbnails, viewport, play mode, node-instance
@@ -92,7 +77,7 @@ impl ImportContext {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: PlatformProfile::default(),
         }
     }
@@ -100,9 +85,9 @@ impl ImportContext {
     /// Record an additional input file that should be hashed into the
     /// composite input fingerprint. Editing this file must trigger a
     /// reimport on the next run.
-    pub fn add_input_file(&mut self, path: PathBuf) {
-        if !self.input_files.contains(&path) {
-            self.input_files.push(path);
+    pub fn add_fingerprint_input(&mut self, path: PathBuf) {
+        if !self.fingerprint_inputs.contains(&path) {
+            self.fingerprint_inputs.push(path);
         }
     }
 
@@ -154,9 +139,6 @@ pub struct ImportOutput {
 }
 
 pub struct ImportResult {
-    pub output_path: String,
-    pub output_hash: String,
-    pub dependencies: Vec<AssetId>,
     pub outputs: Vec<ImportOutput>,
 }
 
@@ -168,70 +150,58 @@ impl ImportResult {
         output_hash: impl Into<String>,
         dependencies: Vec<AssetId>,
     ) -> Self {
-        let output_path = output_path.into();
-        let output_hash = output_hash.into();
         Self {
-            output_path: output_path.clone(),
-            output_hash: output_hash.clone(),
-            dependencies: dependencies.clone(),
             outputs: vec![ImportOutput {
                 asset_id,
                 subasset: None,
                 type_name: type_name.into(),
-                output_path,
-                output_hash,
+                output_path: output_path.into(),
+                output_hash: output_hash.into(),
                 dependencies,
             }],
         }
     }
 }
 
-/// An importer transforms a single source file into one or more typed assets.
-///
-/// Step 1 added two hooks that drive the composite input fingerprint:
-///
-/// - [`Importer::input_files_for`] declares well-known sibling files that the
-///   pipeline must mix into the source hash (e.g. `.spriteimport` sidecars).
-///   Editing such a sibling forces a reimport even though the primary source
-///   file has not changed.
-/// - [`Importer::fingerprint_salt`] declares the importer and selected handler
-///   logic that influences the output. Its default is [`Importer::version`],
-///   while dispatching importers may include source-selected compiler versions.
-pub trait Importer: Send + Sync + 'static {
-    fn id(&self) -> &'static str {
-        std::any::type_name::<Self>()
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ImportStage {
+    Source,
+    Aggregate,
+}
 
-    fn extensions(&self) -> &[&str];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImporterMetadata {
+    pub id: &'static str,
+    pub algorithm_version: &'static str,
+    pub package: &'static str,
+    pub extensions: &'static [&'static str],
+    pub stage: ImportStage,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImportAnalysis {
+    pub fingerprint_inputs: Vec<PathBuf>,
+    pub claimed_sources: Vec<PathBuf>,
+}
+
+/// An importer transforms a single source file into one or more typed assets.
+pub trait Importer: Send + Sync + 'static {
+    fn metadata(&self) -> ImporterMetadata;
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError>;
 
-    /// Well-known sibling files that influence this import. Default: no extras.
-    /// Importers that consume sidecars override this to return the sidecar
-    /// path when it exists. Files that do not exist may be returned — the
-    /// pipeline filters them out before hashing.
-    ///
-    /// `asset_dir` is the project's asset root (the directory the pipeline
-    /// walks for sources). Importers that resolve globs against the asset
-    /// root must use it here so the pre-flight fingerprint matches the
-    /// fingerprint computed after `import()` runs; otherwise the importer
-    /// re-runs on every invocation.
-    fn input_files_for(&self, _source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        Vec::new()
+    fn analyze(
+        &self,
+        _source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        Ok(ImportAnalysis::default())
     }
-
-    /// Importer logic version. Bumping invalidates every cached artifact
-    /// produced by this importer.
-    fn version(&self) -> &'static str;
 
     /// Source-sensitive logic salt mixed into the composite input fingerprint.
     ///
-    /// Most importers use one algorithm for all of their extensions and inherit
-    /// the static [`Self::version`] default. Container importers whose source
-    /// selects a handler or compiler override this method so changing that
-    /// implementation invalidates unchanged source files as well.
     fn fingerprint_salt(&self, _source: &Path) -> Result<String, AssetRegistryError> {
-        Ok(self.version().to_owned())
+        Ok(self.metadata().algorithm_version.to_owned())
     }
 }
 
@@ -243,12 +213,14 @@ mod tests {
     struct CopyImporter;
 
     impl Importer for CopyImporter {
-        fn version(&self) -> &'static str {
-            "v1"
-        }
-
-        fn extensions(&self) -> &[&str] {
-            &["bin", "raw"]
+        fn metadata(&self) -> ImporterMetadata {
+            ImporterMetadata {
+                id: "test-copy",
+                algorithm_version: "1",
+                package: "acacia-core",
+                extensions: &["bin", "raw"],
+                stage: ImportStage::Source,
+            }
         }
 
         fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -271,32 +243,37 @@ mod tests {
     #[test]
     fn copy_importer_compiles_and_can_be_instantiated() {
         let importer = CopyImporter;
-        assert_eq!(importer.extensions(), &["bin", "raw"]);
+        assert_eq!(importer.metadata().extensions, &["bin", "raw"]);
         let _: &dyn Importer = &importer;
     }
 
     #[test]
-    fn importer_declares_version_v1() {
+    fn importer_declares_metadata() {
         let importer = CopyImporter;
-        assert_eq!(importer.version(), "v1");
+        assert_eq!(importer.metadata().id, "test-copy");
+        assert_eq!(importer.metadata().algorithm_version, "1");
+        assert_eq!(importer.metadata().package, "acacia-core");
+        assert_eq!(importer.metadata().stage, ImportStage::Source);
     }
 
     #[test]
-    fn importer_default_fingerprint_salt_is_version() {
+    fn importer_default_fingerprint_salt_is_algorithm_version() {
         let importer = CopyImporter;
         assert_eq!(
             importer
                 .fingerprint_salt(Path::new("/tmp/source.bin"))
                 .unwrap(),
-            "v1"
+            "1"
         );
     }
 
     #[test]
-    fn importer_default_input_files_is_empty() {
+    fn importer_default_analysis_is_empty() {
         let importer = CopyImporter;
-        let inputs = importer.input_files_for(Path::new("/tmp/anything.bin"), Path::new("/tmp"));
-        assert!(inputs.is_empty());
+        let analysis = importer
+            .analyze(Path::new("/tmp/anything.bin"), Path::new("/tmp"))
+            .unwrap();
+        assert_eq!(analysis, ImportAnalysis::default());
     }
 
     #[test]
@@ -305,7 +282,7 @@ mod tests {
         assert_eq!(ctx.source_path, "assets/test.bin");
         assert_eq!(ctx.cache_dir, ".acacia-cache");
         assert!(ctx.dependencies.is_empty());
-        assert!(ctx.input_files.is_empty());
+        assert!(ctx.fingerprint_inputs.is_empty());
         assert_eq!(ctx.active_profile.name, "desktop");
     }
 
@@ -366,13 +343,13 @@ mod tests {
     }
 
     #[test]
-    fn import_context_add_input_file_records_dedup() {
+    fn import_context_add_fingerprint_input_records_dedup() {
         let mut ctx = ImportContext::new(AssetId::new(), "src.bin", "/tmp/cache");
         let path = PathBuf::from("src.bin.spriteimport");
-        ctx.add_input_file(path.clone());
-        ctx.add_input_file(path.clone());
-        assert_eq!(ctx.input_files.len(), 1);
-        assert_eq!(ctx.input_files[0], path);
+        ctx.add_fingerprint_input(path.clone());
+        ctx.add_fingerprint_input(path.clone());
+        assert_eq!(ctx.fingerprint_inputs.len(), 1);
+        assert_eq!(ctx.fingerprint_inputs[0], path);
     }
 
     #[test]

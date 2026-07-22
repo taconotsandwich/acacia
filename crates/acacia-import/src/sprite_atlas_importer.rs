@@ -6,7 +6,7 @@
 //! - one `StoredSprite` per packed source (with the rect inside the page)
 //! - one `StoredTextureAtlas` aggregating the per-sprite metadata
 //!
-//! Every source PNG resolved from the glob is added to `ctx.input_files` so
+//! Every source PNG resolved from the glob is added to `ctx.fingerprint_inputs` so
 //! editing any of them reimports the atlas (the pipeline fingerprint covers
 //! the full set).
 
@@ -14,7 +14,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
+};
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 use image::RgbaImage;
@@ -78,33 +81,36 @@ pub struct AtlasSource {
 pub struct SpriteAtlasImporter;
 
 impl Importer for SpriteAtlasImporter {
-    fn extensions(&self) -> &[&str] {
-        &["spriteatlas"]
-    }
-
-    fn version(&self) -> &'static str {
-        SPRITE_ATLAS_IMPORTER_FINGERPRINT
-    }
-
-    fn input_files_for(&self, source: &Path, asset_dir: &Path) -> Vec<PathBuf> {
-        // Pre-resolve the same globs `import()` would, so the pipeline's
-        // pre-flight fingerprint matches the post-import fingerprint. Without
-        // this, the importer re-runs on every invocation because the dynamic
-        // inputs declared via `ctx.add_input_file` only land in the manifest
-        // entry — never in the pre-flight check.
-        //
-        // Failures here are silent (return Vec::new()) — the real `import()`
-        // will catch and report descriptor / glob errors with full context.
-        let Ok(text) = fs::read_to_string(source) else {
-            return Vec::new();
-        };
-        let Ok(file) = toml::from_str::<SpriteAtlasFile>(&text) else {
-            return Vec::new();
-        };
-        match resolve_sources(asset_dir, source, &file.atlas.sources) {
-            Ok(resolved) => resolved.into_iter().map(|(path, _meta)| path).collect(),
-            Err(_) => Vec::new(),
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "sprite-atlas",
+            algorithm_version: SPRITE_ATLAS_IMPORTER_FINGERPRINT,
+            package: "acacia-render2d",
+            extensions: &["spriteatlas"],
+            stage: ImportStage::Aggregate,
         }
+    }
+
+    fn analyze(
+        &self,
+        source: &Path,
+        asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let text = fs::read_to_string(source)?;
+        let file = toml::from_str::<SpriteAtlasFile>(&text).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "failed to parse sprite atlas '{}': {error}",
+                source.display()
+            ))
+        })?;
+        let fingerprint_inputs = resolve_sources(asset_dir, source, &file.atlas.sources)?
+            .into_iter()
+            .map(|(path, _meta)| path)
+            .collect();
+        Ok(ImportAnalysis {
+            fingerprint_inputs,
+            claimed_sources: Vec::new(),
+        })
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -141,7 +147,7 @@ impl Importer for SpriteAtlasImporter {
         // Track each concrete source as an input file so editing any of them
         // reimports the atlas.
         for (path, _meta) in &resolved_sources {
-            ctx.add_input_file(path.clone());
+            ctx.add_fingerprint_input(path.clone());
         }
 
         // Decode every source PNG and (optionally) trim.
@@ -326,12 +332,7 @@ impl Importer for SpriteAtlasImporter {
         outputs.push(primary);
         outputs.append(&mut sub);
 
-        Ok(ImportResult {
-            output_path: output_path.to_string_lossy().to_string(),
-            output_hash,
-            dependencies: Vec::new(),
-            outputs,
-        })
+        Ok(ImportResult { outputs })
     }
 }
 

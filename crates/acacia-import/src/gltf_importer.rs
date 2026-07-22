@@ -1,6 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 /// Importer for glTF and GLB files.
 ///
@@ -26,12 +29,18 @@ impl Default for GltfImporter {
 }
 
 impl Importer for GltfImporter {
-    fn id(&self) -> &'static str {
-        "gltf"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["gltf", "glb"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "gltf",
+            algorithm_version: if self.animation_enabled && cfg!(feature = "acacia-animation") {
+                acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+            } else {
+                acacia_gltf::GLTF_IMPORTER_STATIC_V1
+            },
+            package: "acacia-import-gltf",
+            extensions: &["gltf", "glb"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -44,16 +53,12 @@ impl Importer for GltfImporter {
         )
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        acacia_gltf::gltf_model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        if self.animation_enabled && cfg!(feature = "acacia-animation") {
-            acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
-        } else {
-            acacia_gltf::GLTF_IMPORTER_STATIC_V1
-        }
+    fn analyze(
+        &self,
+        source: &Path,
+        asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        acacia_gltf::GltfImporter.analyze(source, asset_dir)
     }
 }
 
@@ -126,7 +131,7 @@ mod tests {
     #[test]
     fn extensions_include_gltf_and_glb() {
         let importer = GltfImporter::default();
-        let exts = importer.extensions();
+        let exts = importer.metadata().extensions;
         assert!(exts.contains(&"gltf"));
         assert!(exts.contains(&"glb"));
     }
@@ -151,11 +156,11 @@ mod tests {
             .expect("import should succeed");
 
         assert!(
-            result.output_path.ends_with(".bin"),
+            result.outputs[0].output_path.ends_with(".bin"),
             "output should be the canonical cache file, got: {}",
-            result.output_path,
+            result.outputs[0].output_path,
         );
-        assert!(!result.output_hash.is_empty());
+        assert!(!result.outputs[0].output_hash.is_empty());
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -199,12 +204,12 @@ mod tests {
             .expect("import static glTF through animation-capable binary");
 
         assert_eq!(
-            GltfImporter::new(false).version(),
+            GltfImporter::new(false).metadata().algorithm_version,
             acacia_gltf::GLTF_IMPORTER_STATIC_V1
         );
         #[cfg(feature = "acacia-animation")]
         assert_eq!(
-            GltfImporter::new(true).version(),
+            GltfImporter::new(true).metadata().algorithm_version,
             acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
         );
 

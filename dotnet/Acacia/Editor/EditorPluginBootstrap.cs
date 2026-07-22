@@ -226,8 +226,6 @@ public static class EditorPluginBootstrap
             EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
-            AssetImporterRegistry.GetImporters().Select(ToDto).ToArray(),
-            AssetPostprocessorRegistry.GetRegisteredPostprocessors().Select(ToTypeDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
@@ -405,9 +403,6 @@ public static class EditorPluginBootstrap
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
 
-    private static AssetImporterDeclaration ToDto(AssetImporterDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Version);
-
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
         new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
 
@@ -483,8 +478,6 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorToolDeclaration> Tools,
     IReadOnlyList<AssetActionDeclaration> AssetActions,
     IReadOnlyList<AssetPreviewProviderDeclaration> AssetPreviewProviders,
-    IReadOnlyList<AssetImporterDeclaration> AssetImporters,
-    IReadOnlyList<ManagedTypeDeclaration> AssetPostprocessors,
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
     IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
@@ -542,12 +535,6 @@ internal sealed record AssetPreviewProviderDeclaration(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     int Order);
-
-internal sealed record AssetImporterDeclaration(
-    string Id,
-    string DisplayName,
-    IReadOnlyList<string> Extensions,
-    int Version);
 
 internal sealed record EditorOverlayDeclaration(
     string Id,

@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::AssetRegistry;
+use acacia_asset::{
+    import_record_outputs_are_valid, AssetRegistry, ImportManifest, ManifestOutput,
+};
 use acacia_core::AssetId;
 
 use crate::error::BuildError as CliError;
@@ -11,9 +13,8 @@ use crate::error::BuildError as CliError;
 /// never runtime UI, so content-group packing must omit them even when a broad
 /// project label explicitly includes them.
 pub(super) fn editor_only_graph_view_asset_ids(
-    project_dir: &Path,
     registry: &AssetRegistry,
-    cache_index: &CacheFileIndex,
+    output_index: &ImportOutputIndex,
 ) -> Result<HashSet<AssetId>, CliError> {
     let mut excluded = HashSet::new();
     for entry in registry.all_entries() {
@@ -26,18 +27,13 @@ pub(super) fn editor_only_graph_view_asset_ids(
         }
         excluded.insert(entry.id);
 
-        let markup = if let Some(source_file) = registry_source_file(project_dir, &entry.path) {
-            std::fs::read_to_string(source_file)?
-        } else if let Some(cache_file) = cache_index.lookup(entry.id) {
-            // UIDocument import is copy-through, so a stale cache still lets us
-            // discover and exclude its linked editor stylesheet closure.
-            std::fs::read_to_string(cache_file)?
-        } else {
-            // The root itself remains excluded. With neither source nor cache,
-            // there is no markup from which a linked runtime candidate could be
-            // discovered and no template product that can enter the build.
-            continue;
-        };
+        let cache_file = output_index.lookup(entry.id)?.ok_or_else(|| {
+            CliError::Other(format!(
+                "Graph view '{}' has no recorded import output for profile '{}'",
+                entry.path, output_index.profile
+            ))
+        })?;
+        let markup = std::fs::read_to_string(cache_file)?;
         let source_path = entry
             .path
             .split_once('#')
@@ -84,19 +80,6 @@ pub(super) fn editor_only_graph_view_asset_ids(
     Ok(excluded)
 }
 
-fn registry_source_file(project_dir: &Path, source: &str) -> Option<PathBuf> {
-    let source = source
-        .split_once('#')
-        .map(|(source, _)| source)
-        .unwrap_or(source);
-    [
-        project_dir.join(source),
-        project_dir.join("assets").join(source),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file())
-}
-
 fn normalize_project_path(path: &Path) -> Option<PathBuf> {
     let mut normalized = PathBuf::new();
     for component in path.components() {
@@ -128,76 +111,125 @@ fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
         .collect()
 }
 
-/// Index of cache files by [`AssetId`]. Built with one `read_dir` per
-/// profile root so content-group packing does `O(1)` per-asset lookup
-/// instead of repeatedly scanning large cache directories.
-pub(super) struct CacheFileIndex {
-    by_id: std::collections::HashMap<AssetId, PathBuf>,
+/// Strict view of the generated import manifest for one build profile.
+/// Artifact locations come only from the import record that produced them;
+/// cache filenames and other profiles are never probed.
+pub(super) struct ImportOutputIndex {
+    cache_profile_dir: PathBuf,
+    cache_root: PathBuf,
+    profile: String,
+    manifest: ImportManifest,
 }
 
-impl CacheFileIndex {
-    pub(super) fn build(cache_dir: &Path, primary_profile: &str) -> Result<Self, CliError> {
-        let mut roots: Vec<PathBuf> = Vec::new();
-        roots.push(cache_dir.join(primary_profile));
-        if cache_dir.exists() {
-            for entry in std::fs::read_dir(cache_dir)? {
-                let entry = entry?;
-                if entry.path().is_dir() && entry.file_name() != primary_profile {
-                    roots.push(entry.path());
-                }
+impl ImportOutputIndex {
+    pub(super) fn load(cache_dir: &Path, profile: &str) -> Result<Self, CliError> {
+        let manifest_path = cache_dir.join("import.manifest");
+        let source = std::fs::read_to_string(&manifest_path).map_err(|error| {
+            CliError::Other(format!(
+                "failed to read import manifest '{}': {error}",
+                manifest_path.display()
+            ))
+        })?;
+        let manifest = ImportManifest::from_toml(&source).map_err(|error| {
+            CliError::Other(format!(
+                "failed to load import manifest '{}': {error}",
+                manifest_path.display()
+            ))
+        })?;
+        let cache_root = std::fs::canonicalize(cache_dir).map_err(|error| {
+            CliError::Other(format!(
+                "failed to resolve import cache root '{}': {error}",
+                cache_dir.display()
+            ))
+        })?;
+        let cache_profile_dir = cache_root.join(profile);
+        let index = Self {
+            cache_profile_dir,
+            cache_root,
+            profile: profile.to_string(),
+            manifest,
+        };
+        for record in index
+            .manifest
+            .all_records()
+            .filter(|record| record.profile_name == index.profile)
+        {
+            for output in &record.outputs {
+                index.resolve_output(output)?;
+            }
+            if !import_record_outputs_are_valid(cache_dir, record).map_err(|error| {
+                CliError::Other(format!(
+                    "failed to validate import outputs for '{}' in profile '{}': {error}",
+                    record.source_path, record.profile_name
+                ))
+            })? {
+                return Err(CliError::Other(format!(
+                    "import outputs for '{}' in profile '{}' failed exact cache validation",
+                    record.source_path, record.profile_name
+                )));
             }
         }
-        roots.push(cache_dir.to_path_buf());
-
-        // Profile-precedence: later roots only fill in misses, so the target
-        // profile wins. A profile must contain exactly one output per asset.
-        let mut by_id: std::collections::HashMap<AssetId, PathBuf> =
-            std::collections::HashMap::new();
-        for root in roots {
-            if !root.exists() {
-                continue;
-            }
-            let read = match std::fs::read_dir(&root) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
-            let mut root_entries: std::collections::HashMap<AssetId, PathBuf> =
-                std::collections::HashMap::new();
-            for entry in read {
-                let Ok(entry) = entry else { continue };
-                let path = entry.path();
-                if !path.is_file() {
-                    continue;
-                }
-                let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                    continue;
-                };
-                let Some((id_str, _ext)) = name.split_once('.') else {
-                    continue;
-                };
-                let Ok(id) = id_str.parse::<AssetId>() else {
-                    continue;
-                };
-                if by_id.contains_key(&id) {
-                    continue;
-                }
-                if let Some(existing) = root_entries.insert(id, path.clone()) {
-                    return Err(CliError::Other(format!(
-                        "asset {id} has multiple cache outputs in '{}': '{}' and '{}'",
-                        root.display(),
-                        existing.display(),
-                        path.display()
-                    )));
-                }
-            }
-            for (id, path) in root_entries {
-                by_id.entry(id).or_insert(path);
-            }
-        }
-        Ok(CacheFileIndex { by_id })
+        Ok(index)
     }
 
-    pub(super) fn lookup(&self, asset_id: AssetId) -> Option<PathBuf> {
-        self.by_id.get(&asset_id).cloned()
+    pub(super) fn lookup(&self, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
+        self.manifest
+            .output_for_profile(asset_id, &self.profile)
+            .map(|output| self.resolve_output(output))
+            .transpose()
+    }
+
+    fn resolve_output(&self, output: &ManifestOutput) -> Result<PathBuf, CliError> {
+        let recorded = PathBuf::from(&output.output_path);
+        let resolved = std::fs::canonicalize(&recorded).map_err(|error| {
+            CliError::Other(format!(
+                "import manifest output {} for profile '{}' is missing at '{}': {error}",
+                output.asset_id,
+                self.profile,
+                recorded.display()
+            ))
+        })?;
+        if !resolved.is_file() {
+            return Err(CliError::Other(format!(
+                "import manifest output {} for profile '{}' is not a file: '{}'",
+                output.asset_id,
+                self.profile,
+                resolved.display()
+            )));
+        }
+        if !resolved.starts_with(&self.cache_root) {
+            return Err(CliError::Other(format!(
+                "import manifest output {} for profile '{}' escapes cache root '{}': '{}'",
+                output.asset_id,
+                self.profile,
+                self.cache_root.display(),
+                resolved.display()
+            )));
+        }
+        let relative = resolved
+            .strip_prefix(&self.cache_profile_dir)
+            .map_err(|_| {
+                CliError::Other(format!(
+                    "import manifest output {} for profile '{}' is outside active profile directory '{}': '{}'",
+                    output.asset_id,
+                    self.profile,
+                    self.cache_profile_dir.display(),
+                    recorded.display()
+                ))
+            })?;
+        if relative.as_os_str().is_empty()
+            || relative
+                .components()
+                .any(|component| !matches!(component, Component::Normal(_)))
+        {
+            return Err(CliError::Other(format!(
+                "import manifest output {} for profile '{}' is not an artifact path under '{}': '{}'",
+                output.asset_id,
+                self.profile,
+                self.cache_profile_dir.display(),
+                recorded.display()
+            )));
+        }
+        Ok(resolved)
     }
 }

@@ -15,7 +15,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
 use acacia_ufbx::{
@@ -47,11 +50,11 @@ impl ObjImporter {
         let resolved = ResolvedSettings::resolve(&raw, ctx, "OBJ")?;
 
         // Register every file the import reads through the same discovery
-        // `input_files_for` uses, so the pre-flight and post-import fingerprints
+        // `analyze` uses, so the pre-flight and post-import fingerprints
         // agree and editing any of them (or creating a currently-missing one)
         // triggers a reimport.
         for input in model_input_files(&source) {
-            ctx.add_input_file(input);
+            ctx.add_fingerprint_input(input);
         }
 
         let bytes = fs::read(&source)?;
@@ -66,27 +69,37 @@ impl ObjImporter {
 }
 
 impl Importer for ObjImporter {
-    fn extensions(&self) -> &[&str] {
-        &["obj"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "obj",
+            algorithm_version: OBJ_IMPORTER_V1,
+            package: "acacia-import-obj",
+            extensions: &["obj"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        OBJ_IMPORTER_V1
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let sidecar = obj_import_settings_path(source);
+        Ok(ImportAnalysis {
+            fingerprint_inputs: model_input_files(source),
+            claimed_sources: vec![sidecar],
+        })
     }
 }
 
 /// Every external file an OBJ import depends on, resolved to filesystem paths:
 /// the `.objimport` sidecar (when present), the `.mtl` libraries the `.obj`
 /// names, and the texture images those `.mtl` maps reference. Shared by
-/// [`ObjImporter::import_with_encoder`] and [`ObjImporter::input_files_for`] so
+/// [`ObjImporter::import_with_encoder`] and [`ObjImporter::analyze`] so
 /// the two never disagree about what the import reads.
 ///
 /// Texture discovery needs a full ufbx parse fed the `.mtl` data (ufbx reads
@@ -96,9 +109,7 @@ impl Importer for ObjImporter {
 pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let sidecar = obj_import_settings_path(source);
-    if sidecar.exists() {
-        files.push(sidecar);
-    }
+    files.push(sidecar);
     let Ok(bytes) = fs::read(source) else {
         return dedup_sorted(files);
     };
@@ -345,5 +356,22 @@ mod tests {
             inputs.contains(&dir.path().join("absent.png")),
             "missing texture must still be listed: {inputs:?}"
         );
+    }
+
+    #[test]
+    fn analysis_claims_sidecar_but_not_model_references() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let obj = dir.path().join("cube.obj");
+        let mtl = dir.path().join("cube.mtl");
+        fs::write(&obj, "mtllib cube.mtl\nv 0 0 0\n").expect("write obj");
+        fs::write(&mtl, "newmtl Material\n").expect("write mtl");
+
+        let analysis = ObjImporter.analyze(&obj, dir.path()).expect("analyze OBJ");
+        assert_eq!(
+            analysis.claimed_sources,
+            vec![obj_import_settings_path(&obj)]
+        );
+        assert!(!analysis.claimed_sources.contains(&mtl));
+        assert!(analysis.fingerprint_inputs.contains(&mtl));
     }
 }

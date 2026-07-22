@@ -56,7 +56,6 @@ internal static partial class NativeEditorHostWire
 
     private static EditorHostWireValue AssetImportOptionsValue(AssetImportOptions options)
     {
-        RejectNativeImportSettings(options);
         var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
         {
             ["force"] = EditorHostWireValue.Bool(options.Force),
@@ -67,15 +66,6 @@ internal static partial class NativeEditorHostWire
         }
 
         return EditorHostWireValue.Object(fields);
-    }
-
-    private static void RejectNativeImportSettings(AssetImportOptions options)
-    {
-        if (options.Settings is not null)
-        {
-            throw new InvalidOperationException(
-                "Native asset import does not accept inline settings; author native importer settings through the asset sidecar fields.");
-        }
     }
 
     private static EditorHostWireValue AssetRefreshOptionsValue(AssetRefreshOptions options) =>

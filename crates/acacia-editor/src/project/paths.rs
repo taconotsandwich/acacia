@@ -310,7 +310,6 @@ pub(super) fn infer_asset_kind(path: &str) -> &'static str {
         // value; the prior "Node File" outlier silently broke those for
         // registered node assets.
         "acacia" => "Node",
-        "acacia-material" => "Material",
         "acaciadata" => "Data",
         "html" => "UIDocument",
         "css" => "CSS",

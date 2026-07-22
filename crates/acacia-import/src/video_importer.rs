@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 use acacia_video::{write_baked, VideoClip};
 
 /// Importer for video containers.
@@ -20,24 +23,23 @@ use acacia_video::{write_baked, VideoClip};
 pub struct VideoImporter;
 
 impl Importer for VideoImporter {
-    fn id(&self) -> &'static str {
-        "video"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        // `.gif` is intentionally omitted: it collides with the image importer.
-        #[cfg(feature = "codec-ffmpeg")]
-        {
-            &["avi", "webm", "mp4"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "video",
+            algorithm_version: "v1",
+            package: "acacia-video",
+            extensions: {
+                #[cfg(feature = "codec-ffmpeg")]
+                {
+                    &["avi", "webm", "mp4"]
+                }
+                #[cfg(not(feature = "codec-ffmpeg"))]
+                {
+                    &["avi"]
+                }
+            },
+            stage: ImportStage::Source,
         }
-        #[cfg(not(feature = "codec-ffmpeg"))]
-        {
-            &["avi"]
-        }
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -136,7 +138,7 @@ mod tests {
     #[test]
     fn extensions_claims_avi_only() {
         // `.gif` stays with the image importer; the registry must not collide.
-        assert_eq!(VideoImporter.extensions(), &["avi"]);
+        assert_eq!(VideoImporter.metadata().extensions, &["avi"]);
     }
 
     #[test]
@@ -156,7 +158,7 @@ mod tests {
         let result = VideoImporter.import(&mut ctx).expect("import succeeds");
         assert_eq!(result.outputs[0].type_name, "VideoClip");
 
-        let cached = fs::read(&result.output_path).expect("read cached blob");
+        let cached = fs::read(&result.outputs[0].output_path).expect("read cached blob");
         assert_eq!(&cached[0..4], BAKED_MAGIC, "importer writes an AVID blob");
 
         // The blob parses back into a clip with the decoded frames.

@@ -99,8 +99,6 @@ use acacia_node::{Transform2DData, Transform3DData};
 use acacia_render::frame_target::FrameTarget;
 #[cfg(test)]
 use acacia_window::{WindowState, Windows};
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use assets::read_html_source_from_registry;
 pub use camera::EditorCamera;
 use camera::RenderSurface;
 #[cfg(all(test, feature = "editor-package-acacia-render2d"))]

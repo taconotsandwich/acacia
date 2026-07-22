@@ -150,8 +150,8 @@ detail_density = "detail.png"
     for companion in ["splat0.png", "holes.png", "detail.png"] {
         let path = asset_dir.join(companion);
         assert!(
-            ctx.input_files.contains(&path),
-            "{companion} missing from ctx.input_files"
+            ctx.fingerprint_inputs.contains(&path),
+            "{companion} missing from ctx.fingerprint_inputs"
         );
     }
 
@@ -277,7 +277,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let height_entry = pipeline
         .manifest()
-        .get(height_id)
+        .output_for_profile(height_id, &pipeline.active_profile().name)
         .expect("heightmap manifest");
     assert_eq!(height_entry.output_hash, hash_bytes(&expected_tile));
 
@@ -288,7 +288,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let terrain_entry = pipeline
         .manifest()
-        .get(terrain_id)
+        .output_for_profile(terrain_id, &pipeline.active_profile().name)
         .expect("terrain manifest");
     assert_eq!(terrain_entry.output_hash, hash_bytes(terrain_payload));
 
@@ -345,7 +345,7 @@ fn partial_r32_height_range_sidecar_fails_import() {
 }
 
 /// Re-running the pipeline with unchanged heightmap + sidecar + companions
-/// must not redo work. Guards the `input_files_for` pre-resolution rule:
+/// must not redo work. Guards the `analyze` pre-resolution rule:
 /// without pre-declaring the companion images, the pre-flight fingerprint
 /// would never match the manifest entry and every run would reimport.
 #[test]
@@ -393,14 +393,9 @@ fn editing_terrain_sidecar_triggers_reimport() {
     let registry = ImporterRegistry::with_defaults();
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
-    let id = pipeline
-        .registry()
-        .lookup_by_path("assets/height.png")
-        .expect("registry entry")
-        .id;
     let fp_before = pipeline
         .manifest()
-        .get(id)
+        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -413,7 +408,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get(id)
+        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
         .expect("manifest entry")
         .input_fingerprint
         .clone();

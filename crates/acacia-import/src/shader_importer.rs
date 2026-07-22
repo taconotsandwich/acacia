@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 /// Importer for WGSL shader files.
 ///
@@ -11,16 +14,14 @@ use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, I
 pub struct ShaderImporter;
 
 impl Importer for ShaderImporter {
-    fn id(&self) -> &'static str {
-        "shader"
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["wgsl"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "shader",
+            algorithm_version: "v1",
+            package: "acacia-render",
+            extensions: &["wgsl"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -74,7 +75,7 @@ mod tests {
     #[test]
     fn extensions_contains_wgsl() {
         let importer = ShaderImporter;
-        assert_eq!(importer.extensions(), &["wgsl"]);
+        assert_eq!(importer.metadata().extensions, &["wgsl"]);
     }
 
     #[test]
@@ -97,8 +98,8 @@ mod tests {
             .import(&mut ctx)
             .expect("import should succeed");
 
-        assert!(result.output_path.ends_with(".shader"));
-        let cached = fs::read_to_string(&result.output_path).expect("read cached file");
+        assert!(result.outputs[0].output_path.ends_with(".shader"));
+        let cached = fs::read_to_string(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(cached, shader_src);
 
         fs::remove_dir_all(&source_dir).ok();

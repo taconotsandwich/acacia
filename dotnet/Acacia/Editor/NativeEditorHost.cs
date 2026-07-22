@@ -4,7 +4,6 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
@@ -23,7 +22,6 @@ internal interface IEditorHostTransport
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
-    private readonly ManagedAssetExtensionRegistry managedAssetExtensions = new();
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
@@ -37,11 +35,6 @@ internal sealed class NativeEditorHost : IEditorHost
 
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
-        if (managedAssetExtensions.TryDispatch(request, out var managedResponse))
-        {
-            return managedResponse;
-        }
-
         if (editorDeclarations.TryDispatch(request, out var declarationResponse))
         {
             return declarationResponse;
@@ -62,43 +55,12 @@ internal sealed class NativeEditorHost : IEditorHost
             return buildProcessorResponse;
         }
 
-        if (EditorApi.IsApi(request.Api, typeof(EditorAssets), nameof(EditorAssets.Import))
-            && managedAssetExtensions.TryRunImportForNativeCommit(
-                request,
-                out var managedImport,
-                out var importResponse))
-        {
-            if (importResponse.Error is not null)
-            {
-                return importResponse;
-            }
-
-            var commitResponse = DispatchNative(ManagedImportCommitRequest(managedImport!));
-            if (commitResponse.Error is not null)
-            {
-                return commitResponse;
-            }
-
-            managedAssetExtensions.RunPostprocessorsForCommittedImport(managedImport!);
-            return commitResponse;
-        }
-
         if (EditorApi.IsApi(request.Api, typeof(BuildPipeline), nameof(BuildPipeline.Build)))
         {
             return DispatchBuild(request);
         }
 
-        var nativeResponse = DispatchNative(request);
-        if (EditorApi.IsApi(
-                request.Api,
-                typeof(AssetImporterRegistry),
-                nameof(AssetImporterRegistry.GetImporters))
-            && request.ExpectedResultType == typeof(IReadOnlyList<AssetImporterDescriptor>))
-        {
-            return MergeImporterDescriptors(nativeResponse);
-        }
-
-        return nativeResponse;
+        return DispatchNative(request);
     }
 
     private EditorHostResponse DispatchBuild(EditorHostRequest request)
@@ -153,44 +115,6 @@ internal sealed class NativeEditorHost : IEditorHost
         return NativeEditorHostWire.DeserializeResponse(responseJson, request.ExpectedResultType, entities);
     }
 
-    private static EditorHostRequest ManagedImportCommitRequest(ManagedAssetImportResult result) =>
-        new(
-            EditorApi.ApiName(typeof(ManagedAssetImporter), nameof(ManagedAssetImporter.Commit)),
-            new Dictionary<string, object?>
-            {
-                ["outputs"] = result.Outputs,
-            },
-            typeof(AssetId));
-
-    private EditorHostResponse MergeImporterDescriptors(EditorHostResponse nativeResponse)
-    {
-        if (nativeResponse.Error is not null
-            && nativeResponse.Error.Kind != EditorHostErrorKind.MissingRoute)
-        {
-            return nativeResponse;
-        }
-
-        var managedImporters = managedAssetExtensions.Importers;
-        if (nativeResponse.Error?.Kind == EditorHostErrorKind.MissingRoute)
-        {
-            return EditorHostResponse.Success(managedImporters);
-        }
-
-        if (nativeResponse.Value is not IReadOnlyList<AssetImporterDescriptor> nativeImporters)
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidReturnType,
-                "Native importer registry did not return importer descriptors.");
-        }
-
-        return EditorHostResponse.Success(
-            nativeImporters
-                .Concat(managedImporters)
-                .GroupBy(descriptor => descriptor.Id, StringComparer.Ordinal)
-                .Select(group => group.Last())
-                .OrderBy(descriptor => descriptor.Id, StringComparer.Ordinal)
-                .ToArray());
-    }
 }
 
 internal sealed class ManagedInspectorEditorRegistry

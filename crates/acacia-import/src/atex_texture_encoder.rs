@@ -133,7 +133,7 @@ mod tests {
         }
         .import(&mut ctx)
         .expect("standalone import");
-        let bytes = fs::read(&result.output_path).expect("read standalone .tex");
+        let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone .tex");
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

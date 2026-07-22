@@ -1,0 +1,120 @@
+use std::path::{Path, PathBuf};
+
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
+use acacia_import::{
+    ImportPipeline, ImporterRegistrationError, ImporterRegistry, ImporterResolutionError,
+};
+
+struct NewFormatImporter;
+
+impl Importer for NewFormatImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "test.new-format",
+            algorithm_version: "1",
+            package: "acacia-core",
+            extensions: &["newfmt"],
+            stage: ImportStage::Source,
+        }
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let source = std::fs::read(&ctx.source_path)?;
+        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("newdata");
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&output_path, source)?;
+        let output_hash = hash_file(&output_path)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "NewAsset",
+            output_path.to_string_lossy(),
+            output_hash,
+            Vec::new(),
+        ))
+    }
+}
+
+struct CollidingImporter;
+
+impl Importer for CollidingImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "test.collision",
+            algorithm_version: "1",
+            package: "acacia-core",
+            extensions: &["NEWFMT"],
+            stage: ImportStage::Source,
+        }
+    }
+
+    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        unreachable!("a colliding importer must never enter the catalog")
+    }
+}
+
+#[test]
+fn public_catalog_is_case_normalized_strict_and_atomic() {
+    let mut registry = ImporterRegistry::new();
+    registry.register(NewFormatImporter).unwrap();
+
+    assert_eq!(
+        registry
+            .resolve(Path::new("assets/example.NEWFMT"))
+            .unwrap()
+            .metadata()
+            .id,
+        "test.new-format"
+    );
+    assert!(matches!(
+        registry.resolve(Path::new("assets/example.unknown")),
+        Err(ImporterResolutionError::UnknownExtension { .. })
+    ));
+
+    assert!(matches!(
+        registry.register(CollidingImporter),
+        Err(ImporterRegistrationError::DuplicateExtensionOwner { .. })
+    ));
+    assert_eq!(registry.descriptors().len(), 1);
+    assert_eq!(
+        registry
+            .resolve(Path::new("assets/example.newfmt"))
+            .unwrap()
+            .metadata()
+            .id,
+        "test.new-format"
+    );
+}
+
+#[test]
+fn public_pipeline_reimports_when_an_exact_output_disappears() {
+    let assets = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let source = assets.path().join("example.NEWFMT");
+    std::fs::write(&source, b"compiled content").unwrap();
+
+    let mut pipeline = ImportPipeline::new(assets.path(), cache.path());
+    pipeline.register_importer(NewFormatImporter).unwrap();
+    let first = pipeline.import_file(&source).unwrap();
+    assert!(first.executed);
+    assert_eq!(first.importer_id, "test.new-format");
+    assert_eq!(first.artifacts.len(), 1);
+    let output_path = first.artifacts[0].output_path.clone();
+    assert_eq!(
+        output_path.extension().and_then(|value| value.to_str()),
+        Some("newdata")
+    );
+    assert_eq!(std::fs::read(&output_path).unwrap(), b"compiled content");
+
+    let skipped = pipeline.import_file(&source).unwrap();
+    assert!(skipped.is_skipped());
+
+    std::fs::remove_file(&output_path).unwrap();
+    let restored = pipeline.import_file(&source).unwrap();
+    assert!(restored.executed);
+    assert_eq!(std::fs::read(output_path).unwrap(), b"compiled content");
+}

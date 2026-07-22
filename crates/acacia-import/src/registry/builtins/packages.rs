@@ -85,12 +85,12 @@ fn register_render_importers(
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    registry.register(crate::image_importer::ImageImporter {
+    registry.register_builtin(crate::image_importer::ImageImporter {
         max_texture_size: profile.max_texture_size,
         texture_format: crate::compression::profile_texture_format(profile),
         ..crate::image_importer::ImageImporter::default()
     });
-    registry.register(crate::shader_importer::ShaderImporter);
+    registry.register_builtin(crate::shader_importer::ShaderImporter);
 }
 
 #[cfg(feature = "acacia-render3d")]
@@ -101,13 +101,13 @@ fn register_render3d_importers(
     if !package_enabled(PACKAGE_RENDER3D) {
         return;
     }
-    registry.register(crate::mesh_importer::MeshImporter);
+    registry.register_builtin(crate::mesh_importer::MeshImporter);
 }
 
 #[cfg(feature = "acacia-import-gltf")]
 fn register_gltf_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_GLTF) {
-        registry.register(crate::gltf_importer::GltfImporter::new(package_enabled(
+        registry.register_builtin(crate::gltf_importer::GltfImporter::new(package_enabled(
             PACKAGE_ANIMATION,
         )));
     }
@@ -116,7 +116,7 @@ fn register_gltf_importer(registry: &mut ImporterRegistry, package_enabled: impl
 #[cfg(feature = "acacia-import-fbx")]
 fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_FBX) {
-        registry.register(crate::fbx_importer::FbxImporter::new(package_enabled(
+        registry.register_builtin(crate::fbx_importer::FbxImporter::new(package_enabled(
             PACKAGE_ANIMATION,
         )));
     }
@@ -125,7 +125,7 @@ fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl 
 #[cfg(feature = "acacia-import-obj")]
 fn register_obj_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
-        registry.register(crate::obj_importer::ObjImporter);
+        registry.register_builtin(crate::obj_importer::ObjImporter);
     }
 }
 
@@ -135,7 +135,7 @@ fn register_audio_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_AUDIO) {
-        registry.register(crate::audio_importer::AudioImporter);
+        registry.register_builtin(crate::audio_importer::AudioImporter);
     }
 }
 
@@ -145,7 +145,7 @@ fn register_video_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_VIDEO) {
-        registry.register(crate::video_importer::VideoImporter);
+        registry.register_builtin(crate::video_importer::VideoImporter);
     }
 }
 
@@ -173,7 +173,7 @@ fn register_acaciadata_importer(
         importer.with_graph_compilers(graph_compilers)
     };
 
-    registry.register(importer);
+    registry.register_builtin(importer);
 }
 
 #[cfg(feature = "acacia-render2d")]
@@ -184,12 +184,12 @@ fn register_render2d_importers(
     if !package_enabled(PACKAGE_RENDER2D) {
         return;
     }
-    registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
-    registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);
-    registry.register(crate::aseprite_importer::AsepriteImporter);
-    registry.register(crate::tileset_importer::TilesetImporter);
-    registry.register(crate::tiled_map_importer::TiledMapImporter);
-    registry.register(crate::tile_data_importer::TileDataImporter);
+    registry.register_builtin(crate::sprite_atlas_importer::SpriteAtlasImporter);
+    registry.register_builtin(crate::sprite_sheet_importer::SpriteSheetImporter);
+    registry.register_builtin(crate::aseprite_importer::AsepriteImporter);
+    registry.register_builtin(crate::tileset_importer::TilesetImporter);
+    registry.register_builtin(crate::tiled_map_importer::TiledMapImporter);
+    registry.register_builtin(crate::tile_data_importer::TileDataImporter);
 }
 
 #[cfg(feature = "acacia-terrain")]
@@ -198,13 +198,13 @@ fn register_terrain_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_TERRAIN) {
-        registry.register(crate::terrain_data_importer::TerrainTileImporter);
+        registry.register_builtin(crate::terrain_data_importer::TerrainTileImporter);
     }
 }
 
 #[cfg(feature = "acacia-ui")]
 fn register_ui_importers(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_UI) {
-        registry.register(crate::ui_document_importer::UIDocumentImporter);
+        registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
     }
 }

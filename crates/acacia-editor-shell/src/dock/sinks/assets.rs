@@ -36,7 +36,7 @@ pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
         "animationclip2d" | "animationclip3d" | "timeline" => "film",
         // Video clips.
         "videoclip" => "video-camera",
-        // Material assets (registry "Material" or path-inferred from .acacia-material).
+        // Material assets identified by their canonical registry kind.
         "material" => "swatch",
         // Node files: a project's instantiable Node documents.
         "node" => "globe-alt",

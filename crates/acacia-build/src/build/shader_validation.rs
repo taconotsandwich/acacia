@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use super::content_group_assets::{editor_only_graph_view_asset_ids, CacheFileIndex};
+use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
 use super::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
@@ -158,8 +158,8 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         AssetRegistry::new()
     };
     let profile = ctx.target.platform_profile();
-    let cache_index = CacheFileIndex::build(&ctx.cache_dir, &profile.name)?;
-    let excluded = editor_only_graph_view_asset_ids(&ctx.project_dir, &registry, &cache_index)?;
+    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &profile.name)?;
+    let excluded = editor_only_graph_view_asset_ids(&registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut content_variants = Vec::new();
@@ -167,7 +167,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         if excluded.contains(&entry.id) {
             continue;
         }
-        let Some(cache_file) = cache_index.lookup(entry.id) else {
+        let Some(cache_file) = output_index.lookup(entry.id)? else {
             continue;
         };
         let type_name = entry.type_name.as_deref();

@@ -1,17 +1,12 @@
 #[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::clip::AnimationClip3D;
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::skeleton::{BoneTransform, Skeleton};
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::skinning::{Skin, SkinInfluence};
+#[path = "canonical_fragment_tests/animation.rs"]
+mod animation;
+
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{profile_cache_path, project_import_cache_dir};
+use acacia_asset::{
+    hash_file, profile_cache_path, project_import_cache_dir, ImportManifest, ImportRecord,
+    ManifestOutput,
+};
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
 use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
@@ -19,8 +14,6 @@ use acacia_node::{
     remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData,
 };
 use acacia_render::components::{MeshFilter, MeshRenderer};
-#[cfg(feature = "editor-package-acacia-animation")]
-use glam::Mat4;
 use uuid::Uuid;
 
 use super::ViewportRenderer;
@@ -28,11 +21,65 @@ use super::ViewportRenderer;
 const CRATE_SOURCE_ID: u128 = 0x801;
 const KNOB_SOURCE_ID: u128 = 0x802;
 
-fn unlit_acaciadata(base_color: [f32; 4]) -> String {
-    format!(
+fn write_fragment_manifest(
+    cache_dir: &std::path::Path,
+    source_path: &str,
+    asset_id: AssetId,
+    output_path: &std::path::Path,
+) {
+    write_manifest_output(
+        cache_dir,
+        source_path,
+        asset_id,
+        Some("node.acacia"),
+        "Node",
+        output_path,
+    );
+}
+
+fn write_manifest_output(
+    cache_dir: &std::path::Path,
+    source_path: &str,
+    asset_id: AssetId,
+    subasset: Option<&str>,
+    type_name: &str,
+    output_path: &std::path::Path,
+) {
+    let manifest_path = cache_dir.join("import.manifest");
+    let mut manifest = if manifest_path.exists() {
+        ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+    } else {
+        ImportManifest::new()
+    };
+    manifest
+        .upsert(ImportRecord {
+            source_path: source_path.to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "test.model".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-fingerprint".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![ManifestOutput {
+                asset_id,
+                subasset: subasset.map(str::to_string),
+                type_name: type_name.to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: hash_file(output_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+}
+
+fn compiled_unlit_material(base_color: [f32; 4]) -> Vec<u8> {
+    let source = format!(
         "type = \"acacia.material.unlit\"\n\nbase_color = [{}, {}, {}, {}]\nalpha_mode = \"opaque\"\n",
         base_color[0], base_color[1], base_color[2], base_color[3]
-    )
+    );
+    let value = toml::from_str::<acacia_binary::Value>(&source).unwrap();
+    acacia_binary::binary_value::encode(&value)
 }
 
 /// Encode one component entry in the CANONICAL storage form the model
@@ -81,80 +128,6 @@ fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acacia_b
         ],
     );
     components.insert(renderer_key, renderer_payload);
-    components
-}
-
-#[cfg(feature = "editor-package-acacia-animation")]
-fn canonical_animation_controller_components(
-    skeleton_id: AssetId,
-    graph_id: AssetId,
-    bone_count: u16,
-) -> acacia_binary::Table {
-    let mut components = acacia_binary::Table::new();
-    for (key, payload) in [
-        canonical_component_entry(
-            "acacia.animation.SkeletonRef",
-            &[(
-                "Skeleton",
-                acacia_binary::Value::String(skeleton_id.to_string()),
-            )],
-        ),
-        canonical_component_entry(
-            "acacia.animation.Animator3D",
-            &[
-                ("Graph", acacia_binary::Value::String(graph_id.to_string())),
-                ("Speed", acacia_binary::Value::Float(1.0)),
-                ("Enabled", acacia_binary::Value::Boolean(true)),
-                ("LodLevel", acacia_binary::Value::Integer(0)),
-            ],
-        ),
-        canonical_component_entry(
-            "acacia.animation.PoseOutput",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
-        ),
-        canonical_component_entry(
-            "acacia.animation.SkinningData",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
-        ),
-        canonical_component_entry("acacia.animation.MorphWeights", &[]),
-    ] {
-        components.insert(key, payload);
-    }
-    components
-}
-
-#[cfg(feature = "editor-package-acacia-animation")]
-fn canonical_animation_mesh_components(
-    skin_id: AssetId,
-    morph_id: AssetId,
-    bone_count: u16,
-) -> acacia_binary::Table {
-    let mut components = acacia_binary::Table::new();
-    for (key, payload) in [
-        canonical_component_entry(
-            "acacia.animation.SkinRef",
-            &[("Skin", acacia_binary::Value::String(skin_id.to_string()))],
-        ),
-        canonical_component_entry(
-            "acacia.animation.MorphTargetRef",
-            &[("Morphs", acacia_binary::Value::String(morph_id.to_string()))],
-        ),
-        canonical_component_entry(
-            "acacia.animation.SkinningData",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
-        ),
-    ] {
-        components.insert(key, payload);
-    }
     components
 }
 
@@ -240,36 +213,45 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         sphere.vertex_count(),
         "fixture meshes must be distinguishable by vertex count"
     );
+    let crate_mesh_path = cache_dir.join(format!("{crate_mesh_id}.meshdata"));
+    let knob_mesh_path = cache_dir.join(format!("{knob_mesh_id}.meshdata"));
+    let crate_material_path = cache_dir.join(format!("{crate_material_id}.materialdata"));
+    let knob_material_path = cache_dir.join(format!("{knob_material_id}.materialdata"));
+    std::fs::write(&crate_mesh_path, encode_mesh(&cube)).unwrap();
+    std::fs::write(&knob_mesh_path, encode_mesh(&sphere)).unwrap();
     std::fs::write(
-        cache_dir.join(format!("{crate_mesh_id}.bin")),
-        encode_mesh(&cube),
+        &crate_material_path,
+        compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),
     )
     .unwrap();
     std::fs::write(
-        cache_dir.join(format!("{knob_mesh_id}.bin")),
-        encode_mesh(&sphere),
+        &knob_material_path,
+        compiled_unlit_material([0.0, 0.2, 0.9, 1.0]),
     )
     .unwrap();
-    std::fs::write(
-        cache_dir.join(format!("{crate_material_id}.bin")),
-        unlit_acaciadata([1.0, 1.0, 1.0, 1.0]),
-    )
-    .unwrap();
-    std::fs::write(
-        cache_dir.join(format!("{knob_material_id}.bin")),
-        unlit_acaciadata([0.0, 0.2, 0.9, 1.0]),
-    )
-    .unwrap();
+    let import_cache_dir = project_import_cache_dir(project.path());
+    for (id, path, type_name) in [
+        (crate_mesh_id, crate_mesh_path.as_path(), "Mesh"),
+        (knob_mesh_id, knob_mesh_path.as_path(), "Mesh"),
+        (crate_material_id, crate_material_path.as_path(), "Material"),
+        (knob_material_id, knob_material_path.as_path(), "Material"),
+    ] {
+        write_manifest_output(
+            &import_cache_dir,
+            &format!("assets/{id}.source"),
+            id,
+            None,
+            type_name,
+            path,
+        );
+    }
 
     // Plant the fragment bytes at their import-cache path and register the
     // fragment path, exactly as the model import pipeline would.
     let fragment_asset_id = AssetId::new();
+    let fragment_output = profile_cache_path(&import_cache_dir, "desktop", fragment_asset_id);
     std::fs::write(
-        profile_cache_path(
-            &project_import_cache_dir(project.path()),
-            "desktop",
-            fragment_asset_id,
-        ),
+        &fragment_output,
         toml::to_string_pretty(&canonical_crate_fragment(
             crate_mesh_id,
             crate_material_id,
@@ -280,6 +262,12 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     )
     .unwrap();
     let fragment = "assets/dropped/crate.glb#node.acacia";
+    write_fragment_manifest(
+        &import_cache_dir,
+        "assets/dropped/crate.glb",
+        fragment_asset_id,
+        &fragment_output,
+    );
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
@@ -372,206 +360,4 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             "{name}'s material hydrates into the MaterialStore"
         );
     }
-}
-
-#[cfg(feature = "editor-package-acacia-animation")]
-#[test]
-fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
-    const FRAGMENT_ROOT_SOURCE_ID: u128 = 0x910;
-    const CONTROLLER_SOURCE_ID: u128 = 0x901;
-    const MESH_SOURCE_ID: u128 = 0x902;
-
-    let project = tempfile::tempdir().unwrap();
-    let cache_root = project_import_cache_dir(project.path());
-    let cache_dir = cache_root.join("desktop");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-
-    let skeleton_id = AssetId::new();
-    let skin_id = AssetId::new();
-    let morph_id = AssetId::new();
-    let clip_id = AssetId::new();
-    let graph_id = AssetId::new();
-    let skeleton = Skeleton::new(
-        vec!["root".to_string()],
-        vec![-1],
-        vec![BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY],
-    );
-    let clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
-    let skin = Skin {
-        skeleton_id,
-        influences: vec![SkinInfluence::default()],
-    };
-    let morph = MorphTargetData {
-        vertex_count: 1,
-        targets: vec![MorphTarget {
-            name: "Smile".to_string(),
-            position_deltas: vec![[0.0, 0.0, 0.0]],
-            normal_deltas: vec![[0.0, 0.0, 0.0]],
-        }],
-    };
-    for (id, bytes) in [
-        (skeleton_id, bincode::serialize(&skeleton).unwrap()),
-        (skin_id, bincode::serialize(&skin).unwrap()),
-        (morph_id, bincode::serialize(&morph).unwrap()),
-        (clip_id, bincode::serialize(&clip).unwrap()),
-        (graph_id, encode_clip_graph_descriptor(skeleton_id, clip_id)),
-    ] {
-        std::fs::write(cache_dir.join(format!("{id}.bin")), bytes).unwrap();
-    }
-
-    let fragment = NodeFile {
-        header: NodeHeader {
-            id: Uuid::from_u128(0x900),
-            name: "animated".to_string(),
-            format_version: 1,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![
-            node_3d(
-                FRAGMENT_ROOT_SOURCE_ID,
-                "animated",
-                None,
-                acacia_binary::Table::new(),
-            ),
-            node_3d(
-                CONTROLLER_SOURCE_ID,
-                "Controller",
-                Some(FRAGMENT_ROOT_SOURCE_ID),
-                canonical_animation_controller_components(skeleton_id, graph_id, 1),
-            ),
-            node_3d(
-                MESH_SOURCE_ID,
-                "Mesh",
-                Some(CONTROLLER_SOURCE_ID),
-                canonical_animation_mesh_components(skin_id, morph_id, 1),
-            ),
-        ],
-    };
-    let fragment_asset_id = AssetId::new();
-    std::fs::write(
-        profile_cache_path(&cache_root, "desktop", fragment_asset_id),
-        toml::to_string_pretty(&fragment).unwrap(),
-    )
-    .unwrap();
-    let fragment_path = "assets/animated.glb#node.acacia";
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
-            "schema = 1\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment_path}\"\nkey = \"project://{fragment_path}\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
-
-    let instance_root = Uuid::from_u128(0xF10);
-    let mut instance = node_3d(0xF10, "animated", Some(0x1), acacia_binary::Table::new());
-    instance.instance = Some(fragment_path.to_string());
-    let world = NodeFile {
-        header: NodeHeader {
-            id: Uuid::from_u128(0xAAB),
-            name: "main".to_string(),
-            format_version: 1,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![
-            node_3d(0x1, "Root", None, acacia_binary::Table::new()),
-            instance,
-        ],
-    };
-
-    let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir.clone());
-    renderer.reload_world(&world).unwrap();
-
-    let entity_for = |renderer: &ViewportRenderer, source_id: u128| {
-        let node_id = remap_descendant_id(instance_root, Uuid::from_u128(source_id)).to_string();
-        renderer
-            .entity_to_node
-            .iter()
-            .find_map(|(entity, mapped)| (mapped == &node_id).then_some(*entity))
-            .unwrap()
-    };
-    let controller = entity_for(&renderer, CONTROLLER_SOURCE_ID);
-    let mesh = entity_for(&renderer, MESH_SOURCE_ID);
-    assert_eq!(
-        renderer
-            .app
-            .world
-            .get_component::<SkeletonRef>(controller)
-            .unwrap()
-            .skeleton
-            .get()
-            .unwrap()
-            .bone_count,
-        1
-    );
-    assert!(renderer
-        .app
-        .world
-        .get_component::<Animator3D>(controller)
-        .unwrap()
-        .graph_instance
-        .graph
-        .get()
-        .is_some());
-    assert!(renderer
-        .app
-        .world
-        .get_component::<SkinRef>(mesh)
-        .unwrap()
-        .skin
-        .get()
-        .is_some());
-    assert!(renderer
-        .app
-        .world
-        .get_component::<MorphTargetRef>(mesh)
-        .unwrap()
-        .morphs
-        .get()
-        .is_some());
-
-    let replacement = Skeleton::new(
-        vec!["root".to_string(), "child".to_string()],
-        vec![-1, 0],
-        vec![BoneTransform::IDENTITY; 2],
-        vec![Mat4::IDENTITY; 2],
-    );
-    let replacement_clip = AnimationClip3D::new(skeleton_id, 2.0, 30.0);
-    std::fs::write(
-        cache_dir.join(format!("{skeleton_id}.bin")),
-        bincode::serialize(&replacement).unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        cache_dir.join(format!("{clip_id}.bin")),
-        bincode::serialize(&replacement_clip).unwrap(),
-    )
-    .unwrap();
-    renderer.refresh_imported_assets(&[skeleton_id, clip_id], &[]);
-
-    assert_eq!(
-        renderer
-            .app
-            .world
-            .get_component::<PoseOutput>(controller)
-            .unwrap()
-            .local_transforms
-            .len(),
-        2
-    );
-    assert_eq!(
-        renderer
-            .app
-            .world
-            .get_resource::<acacia_loader::AssetServer>()
-            .unwrap()
-            .get_handle::<AnimationClip3D>(clip_id)
-            .unwrap()
-            .get()
-            .unwrap()
-            .duration,
-        2.0
-    );
 }

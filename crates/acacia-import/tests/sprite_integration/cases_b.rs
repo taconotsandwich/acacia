@@ -47,8 +47,18 @@ texture.compression = "astc4x4"
     };
     let result_mobile = mobile_importer.import(&mut ctx_mobile).expect("mobile");
 
-    let desktop_tex = fs::read(&result_desktop.output_path).expect("desktop tex");
-    let mobile_tex = fs::read(&result_mobile.output_path).expect("mobile tex");
+    let desktop_output = result_desktop
+        .outputs
+        .iter()
+        .find(|output| output.subasset.is_none())
+        .expect("desktop primary texture output");
+    let mobile_output = result_mobile
+        .outputs
+        .iter()
+        .find(|output| output.subasset.is_none())
+        .expect("mobile primary texture output");
+    let desktop_tex = fs::read(&desktop_output.output_path).expect("desktop tex");
+    let mobile_tex = fs::read(&mobile_output.output_path).expect("mobile tex");
     // Pixel format identifier sits at offset 16..20 in the ATEX header.
     let desktop_format = u32::from_le_bytes(desktop_tex[16..20].try_into().expect("desktop fmt"));
     let mobile_format = u32::from_le_bytes(mobile_tex[16..20].try_into().expect("mobile fmt"));
@@ -123,7 +133,7 @@ path = "ui/*.png"
         }
     }
     assert!(
-        !ctx.input_files.is_empty(),
+        !ctx.fingerprint_inputs.is_empty(),
         "atlas importer must register packed source files as input files"
     );
 
@@ -201,19 +211,15 @@ sprite = "project://assets/textures/hero.png#sprite/idle1"
         .lookup_by_path("assets/anims/hero_walk.acaciadata")
         .expect("anim entry")
         .id;
-    let manifest_entry = pipeline.manifest().get(anim_id).expect("anim manifest");
-    assert!(manifest_entry.dependencies.contains(&idle0_id));
-    assert!(manifest_entry.dependencies.contains(&idle1_id));
+    let manifest_output = pipeline
+        .manifest()
+        .output_for_profile(anim_id, "desktop")
+        .expect("animation manifest output");
+    assert!(manifest_output.dependencies.contains(&idle0_id));
+    assert!(manifest_output.dependencies.contains(&idle1_id));
 
     // Cache file content must list the same frame ids.
-    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
-        .expect("cache dir")
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("sprite-anim"))
-        .collect();
-    assert_eq!(cache_entries.len(), 1, "exactly one cached animation file");
-    let anim_bytes =
-        fs::read(cache_entries.pop().expect("anim cache file")).expect("read anim cache");
+    let anim_bytes = fs::read(&manifest_output.output_path).expect("read anim cache");
     let stored: StoredAnimationClip2D = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&anim_bytes).expect("decode anim AVAL"),
     )
@@ -299,13 +305,16 @@ value = 1.0
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
     pipeline.import_all().expect("pipeline import");
 
-    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
-        .expect("cache dir")
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("animclip"))
-        .collect();
-    assert_eq!(cache_entries.len(), 1, "exactly one cached 3D animation");
-    let bytes = fs::read(cache_entries.pop().expect("animclip cache file")).expect("read animclip");
+    let animation_id = pipeline
+        .registry()
+        .lookup_by_path("assets/anims/move.acaciadata")
+        .expect("3D animation entry")
+        .id;
+    let animation_output = pipeline
+        .manifest()
+        .output_for_profile(animation_id, "desktop")
+        .expect("3D animation manifest output");
+    let bytes = fs::read(&animation_output.output_path).expect("read animclip");
     let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
 
     assert_eq!(clip.duration, 1.0);

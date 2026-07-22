@@ -140,7 +140,8 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
     let asset_id = pipeline
         .import_file(&map_path)
-        .expect("Tiled map import succeeds end-to-end");
+        .expect("Tiled map import succeeds end-to-end")
+        .asset_id;
 
     // The registry now knows about the .tmj asset.
     let registry_entry = pipeline
@@ -152,10 +153,9 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         "registry should store the canonical project asset path"
     );
 
-    // Locate the emitted .node cache file. The pipeline namespaces cache
-    // outputs by the active platform profile (`desktop` by default), so the
-    // primary `.node` lands at `<cache>/<profile>/<asset_id>.node`.
-    let node_path = cache_dir.join("desktop").join(format!("{asset_id}.node"));
+    let node_path = pipeline
+        .output_path(asset_id)
+        .expect("manifest records the primary node output");
     assert!(
         node_path.exists(),
         ".node cache file should be on disk at {}",

@@ -370,19 +370,40 @@ labels = []
         cache_dir.join("import.manifest"),
         format!(
             r#"
-schema = 1
+schema = 2
 
-[[entries]]
-asset_id = "{material_id}"
+[[records]]
+source_path = "assets/materials/hero.mat"
 profile_name = "desktop"
+importer_id = "test.material"
+algorithm_version = "1"
 input_fingerprint = "material"
+fingerprint_inputs = []
+
+[[records.dependency_snapshots]]
+asset_id = "{texture_id}"
+output_hash = "texture-out"
+
+[[records.outputs]]
+asset_id = "{material_id}"
+type_name = "Material"
+output_path = "/tmp/material.data"
 output_hash = "material-out"
 dependencies = ["{texture_id}"]
 
-[[entries]]
-asset_id = "{texture_id}"
+[[records]]
+source_path = "assets/textures/hero.png"
 profile_name = "desktop"
+importer_id = "test.texture"
+algorithm_version = "1"
 input_fingerprint = "texture"
+fingerprint_inputs = []
+dependency_snapshots = []
+
+[[records.outputs]]
+asset_id = "{texture_id}"
+type_name = "Texture"
+output_path = "/tmp/texture.data"
 output_hash = "texture-out"
 dependencies = []
 "#

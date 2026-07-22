@@ -427,7 +427,10 @@ pub(super) fn build_expansion(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::profile_cache_path;
+    use acacia_asset::{
+        hash_file, profile_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
+        ImportRecord, ManifestOutput,
+    };
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
     use uuid::Uuid;
 
@@ -467,6 +470,39 @@ mod tests {
         AssetEntry::new(id.to_string(), "node", "Node", path)
     }
 
+    fn write_manifest_output(cache_dir: &Path, id: AssetId, output_path: &Path) {
+        let mut manifest = ImportManifest::new();
+        manifest
+            .upsert(ImportRecord {
+                source_path: "assets/hero.fbx".to_string(),
+                profile_name: PlatformProfile::default().name,
+                importer_id: "test.model".to_string(),
+                algorithm_version: "1".to_string(),
+                input_fingerprint: "test-fingerprint".to_string(),
+                fingerprint_inputs: Vec::<FingerprintInput>::new(),
+                dependency_snapshots: Vec::<DependencySnapshot>::new(),
+                outputs: vec![ManifestOutput {
+                    asset_id: id,
+                    subasset: Some("node.acacia".to_string()),
+                    type_name: "Node".to_string(),
+                    output_path: output_path.to_string_lossy().to_string(),
+                    output_hash: if output_path.is_file() {
+                        hash_file(output_path).unwrap()
+                    } else {
+                        "missing-output".to_string()
+                    },
+                    dependencies: Vec::new(),
+                }],
+            })
+            .unwrap();
+        std::fs::create_dir_all(cache_dir).unwrap();
+        std::fs::write(
+            cache_dir.join("import.manifest"),
+            manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+    }
+
     #[test]
     fn resolves_literal_project_relative_path() {
         let project = tempfile::tempdir().unwrap();
@@ -494,6 +530,7 @@ mod tests {
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, emitter_node_toml("ImportedHero")).unwrap();
+        write_manifest_output(&cache_dir, id, &cache_path);
 
         let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
         let mut cache = HashMap::new();
@@ -516,6 +553,7 @@ mod tests {
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, emitter_node_toml("Hero")).unwrap();
+        write_manifest_output(&cache_dir, id, &cache_path);
 
         // Entry stored with the `assets/` prefix, instance path without it.
         let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
@@ -534,7 +572,10 @@ mod tests {
     fn fragment_path_missing_cache_file_errors_without_panic() {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
-        // Registered, but its bytes were never imported (no cache file written).
+        let cache_dir = project_import_cache_dir(project.path());
+        let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+        write_manifest_output(&cache_dir, id, &cache_path);
+        // Registered with an exact manifest output, but its bytes were never written.
         let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
         let mut cache = HashMap::new();
         let err = resolve_node_asset(
@@ -545,8 +586,8 @@ mod tests {
         )
         .expect_err("missing cache file must error");
         assert!(
-            err.to_string().contains("import cache"),
-            "error should name the missing cache file: {err}"
+            err.to_string().contains("manifest output"),
+            "error should name the missing recorded output: {err}"
         );
     }
 

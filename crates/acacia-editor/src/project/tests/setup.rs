@@ -4,7 +4,7 @@ use crate::state::{
 };
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
-use acacia_asset::ManifestEntry;
+use acacia_asset::{ImportRecord, ManifestOutput};
 #[cfg(feature = "editor-package-acacia-audio")]
 use acacia_import::audio_importer::AudioImportSettings;
 use acacia_import::sprite_settings::SpriteImportSettings;
@@ -31,6 +31,14 @@ fn enable_test_engine_package(project_dir: &Path, package: &str) {
         enabled.push(package);
     }
     std::fs::write(manifest_path, manifest.to_string()).unwrap();
+}
+
+fn write_minimal_test_project_manifest(project_dir: &Path) {
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
 }
 
 #[test]
@@ -512,6 +520,7 @@ fn project_asset_import_and_mesh_creation_are_split_from_facade() {
 #[test]
 fn source_reconciliation_preserves_acaciadata_v1_type() {
     let dir = tempfile::tempdir().unwrap();
+    write_minimal_test_project_manifest(dir.path());
     let asset_path = dir.path().join("assets/data/typed.acaciadata");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
@@ -533,6 +542,7 @@ fn source_reconciliation_preserves_acaciadata_v1_type() {
 #[test]
 fn source_reconciliation_rejects_untyped_acaciadata() {
     let dir = tempfile::tempdir().unwrap();
+    write_minimal_test_project_manifest(dir.path());
     let asset_path = dir.path().join("assets/data/untyped.acaciadata");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "value = 1\n").unwrap();

@@ -12,7 +12,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 use base64::Engine;
 
@@ -57,11 +60,11 @@ impl GltfImporter {
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
 
         // Register every file the import reads through the same discovery
-        // `input_files_for` uses, so the pre-flight and post-import fingerprints
+        // `analyze` uses, so the pre-flight and post-import fingerprints
         // agree and editing the sidecar or any external buffer/image (or creating
         // a currently-missing one) triggers a reimport.
         for input in model_input_files(&source) {
-            ctx.add_input_file(input);
+            ctx.add_fingerprint_input(input);
         }
 
         let bytes = fs::read(&source)?;
@@ -99,24 +102,34 @@ impl GltfImporter {
 }
 
 impl Importer for GltfImporter {
-    fn extensions(&self) -> &[&str] {
-        &["gltf", "glb"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "gltf",
+            algorithm_version: if cfg!(feature = "animation") {
+                GLTF_IMPORTER_ANIMATED_V1
+            } else {
+                GLTF_IMPORTER_STATIC_V1
+            },
+            package: "acacia-import-gltf",
+            extensions: &["gltf", "glb"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        if cfg!(feature = "animation") {
-            GLTF_IMPORTER_ANIMATED_V1
-        } else {
-            GLTF_IMPORTER_STATIC_V1
-        }
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let sidecar = gltf_import_settings_path(source);
+        Ok(ImportAnalysis {
+            fingerprint_inputs: model_input_files(source),
+            claimed_sources: vec![sidecar],
+        })
     }
 }
 
@@ -124,7 +137,7 @@ impl Importer for GltfImporter {
 /// the `.gltfimport` sidecar (when present), each external buffer URI, and each
 /// external image URI. Data URIs and remote (`http(s)://`) URIs name no local
 /// file and are excluded, matching what `import` reads. Shared by
-/// [`GltfImporter::import_with_encoder`] and [`GltfImporter::input_files_for`]
+/// [`GltfImporter::import_with_encoder`] and [`GltfImporter::analyze`]
 /// so the registered input set never drifts from what the import reads.
 ///
 /// This parses only the glTF JSON header (`Gltf::from_slice` does not import
@@ -134,9 +147,7 @@ impl Importer for GltfImporter {
 pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let sidecar = gltf_import_settings_path(source);
-    if sidecar.exists() {
-        files.push(sidecar);
-    }
+    files.push(sidecar);
     if let Ok(bytes) = fs::read(source) {
         if let Ok(gltf) = gltf::Gltf::from_slice(&bytes) {
             let base = source.parent();
@@ -324,7 +335,7 @@ mod tests {
 
     #[test]
     fn extensions_are_ordered_gltf_then_glb() {
-        assert_eq!(GltfImporter.extensions(), &["gltf", "glb"]);
+        assert_eq!(GltfImporter.metadata().extensions, &["gltf", "glb"]);
     }
 
     #[test]
@@ -392,10 +403,10 @@ mod tests {
         );
     }
 
-    /// The sidecar is listed only when it exists, and a missing external
-    /// reference is still listed so its later creation triggers a reimport.
+    /// The sidecar and missing external references are always listed so their
+    /// later creation triggers a reimport. Only the sidecar is claimed.
     #[test]
-    fn model_input_files_lists_sidecar_when_present() {
+    fn analysis_claims_sidecar_but_not_external_inputs() {
         let dir = tempfile::tempdir().expect("tempdir");
         let gltf = dir.path().join("scene.gltf");
         fs::write(
@@ -406,19 +417,23 @@ mod tests {
 
         let without_sidecar = model_input_files(&gltf);
         assert!(
-            !without_sidecar.contains(&gltf_import_settings_path(&gltf)),
-            "absent sidecar must not be listed: {without_sidecar:?}"
+            without_sidecar.contains(&gltf_import_settings_path(&gltf)),
+            "absent sidecar must still be fingerprinted: {without_sidecar:?}"
         );
         assert!(
             without_sidecar.contains(&dir.path().join("missing.bin")),
             "missing buffer must still be listed: {without_sidecar:?}"
         );
 
-        fs::write(gltf_import_settings_path(&gltf), "scale = 1.0\n").expect("write sidecar");
-        let with_sidecar = model_input_files(&gltf);
-        assert!(
-            with_sidecar.contains(&gltf_import_settings_path(&gltf)),
-            "present sidecar must be listed: {with_sidecar:?}"
+        let analysis = GltfImporter
+            .analyze(&gltf, dir.path())
+            .expect("analyze glTF");
+        assert_eq!(
+            analysis.claimed_sources,
+            vec![gltf_import_settings_path(&gltf)]
         );
+        assert!(!analysis
+            .claimed_sources
+            .contains(&dir.path().join("missing.bin")));
     }
 }

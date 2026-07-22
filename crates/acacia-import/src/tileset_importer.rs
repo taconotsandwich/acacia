@@ -20,9 +20,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::Importer;
 use acacia_asset::{
-    hash_bytes, hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult,
+    hash_bytes, hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
@@ -51,21 +51,31 @@ const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
 pub struct TilesetImporter;
 
 impl Importer for TilesetImporter {
-    fn extensions(&self) -> &[&str] {
-        &["tilesetimport"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "tileset",
+            algorithm_version: TILESET_IMPORTER_FINGERPRINT,
+            package: "acacia-render2d",
+            extensions: &["tilesetimport"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
-    fn version(&self) -> &'static str {
-        TILESET_IMPORTER_FINGERPRINT
-    }
-
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
         let metadata_inputs = tiled_metadata_inputs(source);
-        if metadata_inputs.is_empty() {
+        let fingerprint_inputs = if metadata_inputs.is_empty() {
             find_sibling_image(source).into_iter().collect()
         } else {
             metadata_inputs
-        }
+        };
+        Ok(ImportAnalysis {
+            fingerprint_inputs,
+            claimed_sources: Vec::new(),
+        })
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -97,7 +107,7 @@ impl Importer for TilesetImporter {
                 source_path.display()
             ))
         })?;
-        ctx.add_input_file(img_path.clone());
+        ctx.add_fingerprint_input(img_path.clone());
 
         // Step 3: decode source image to RGBA8.
         let img_bytes = fs::read(&img_path)?;
@@ -277,12 +287,7 @@ impl Importer for TilesetImporter {
         outputs.append(&mut sub_outputs);
         outputs.push(tileset_output);
 
-        Ok(ImportResult {
-            output_path: tex_output_path.to_string_lossy().to_string(),
-            output_hash: tex_hash,
-            dependencies: Vec::new(),
-            outputs,
-        })
+        Ok(ImportResult { outputs })
     }
 }
 
@@ -298,7 +303,7 @@ fn import_tiled_metadata(
 ) -> Result<ImportResult, AssetRegistryError> {
     let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
     let metadata_path = descriptor_dir.join(metadata_source);
-    ctx.add_input_file(metadata_path.clone());
+    ctx.add_fingerprint_input(metadata_path.clone());
 
     let metadata_text = fs::read_to_string(&metadata_path).map_err(|error| {
         AssetRegistryError::Import(format!(
@@ -336,15 +341,10 @@ fn import_tiled_metadata(
         },
     )?;
 
-    let primary = emitted.outputs.first().ok_or_else(|| {
+    emitted.outputs.first().ok_or_else(|| {
         AssetRegistryError::Import("Tiled tileset emission produced no texture".to_string())
     })?;
-    let output_path = primary.output_path.clone();
-    let output_hash = primary.output_hash.clone();
     Ok(ImportResult {
-        output_path,
-        output_hash,
-        dependencies: Vec::new(),
         outputs: emitted.outputs,
     })
 }

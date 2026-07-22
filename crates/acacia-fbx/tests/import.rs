@@ -331,7 +331,7 @@ fn import_capturing_inputs(source: &Path) -> (ImportResult, Vec<PathBuf>, TempDi
         cache.path().to_string_lossy().into_owned(),
     );
     let result = FbxImporter.import(&mut ctx).expect("import should succeed");
-    (result, ctx.input_files.clone(), cache)
+    (result, ctx.fingerprint_inputs.clone(), cache)
 }
 
 /// Stage `textured.fbx` next to a real external texture so the reference
@@ -386,11 +386,11 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
 }
 
 /// The external texture an FBX references is registered as an import input, and
-/// the set `import` registers is exactly what `input_files_for` reports up front
+/// the set `import` registers is exactly what `analyze` reports up front
 /// (via `fbx_model_input_files`), so the pre-flight and post-import fingerprints
 /// agree and the importer does not re-run on every pass.
 #[test]
-fn fbx_external_texture_is_tracked_and_matches_input_files_for() {
+fn fbx_external_texture_is_tracked_by_analysis() {
     let (_dir, model, texture) = stage_textured_fbx();
 
     let (_result, mut registered, _cache) = import_capturing_inputs(&model);
@@ -404,7 +404,7 @@ fn fbx_external_texture_is_tracked_and_matches_input_files_for() {
     declared.sort();
     assert_eq!(
         declared, registered,
-        "input_files_for must equal the set import registers"
+        "analyze must equal the set import registers"
     );
 }
 
@@ -420,27 +420,29 @@ fn fbx_referenced_external_files_lists_the_texture() {
     );
 }
 
-/// The `.fbximport` sidecar is tracked as an input when present, so editing it
-/// re-imports. A missing sidecar contributes nothing.
+/// The `.fbximport` sidecar is always fingerprinted and claimed, while the
+/// external texture remains a fingerprint-only input.
 #[test]
-fn fbx_sidecar_is_tracked_when_present() {
+fn fbx_analysis_claims_sidecar_but_not_external_texture() {
     let (dir, model, texture) = stage_textured_fbx();
 
     let without = acacia_fbx::fbx_model_input_files(&model);
     let sidecar = acacia_fbx::fbx_import_settings_path(&model);
     assert!(
-        !without.contains(&sidecar),
-        "absent sidecar must not be listed: {without:?}"
+        without.contains(&sidecar),
+        "absent sidecar must still be fingerprinted: {without:?}"
     );
 
-    fs::write(&sidecar, "scale = 1.0\n").unwrap();
-    let with = acacia_fbx::fbx_model_input_files(&model);
+    let analysis = FbxImporter
+        .analyze(&model, dir.path())
+        .expect("analyze FBX");
+    assert_eq!(analysis.claimed_sources, vec![sidecar]);
+    assert!(!analysis.claimed_sources.contains(&texture));
     assert!(
-        with.contains(&sidecar),
-        "present sidecar must be listed: {with:?}"
+        analysis.fingerprint_inputs.contains(&texture),
+        "texture remains fingerprinted: {:?}",
+        analysis.fingerprint_inputs
     );
-    // The external texture stays tracked alongside the sidecar.
-    assert!(with.contains(&texture), "texture still tracked: {with:?}");
     let _ = &dir;
 }
 

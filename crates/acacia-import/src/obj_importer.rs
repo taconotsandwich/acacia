@@ -1,6 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 /// Importer for Wavefront OBJ files.
 ///
@@ -13,12 +16,14 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 pub struct ObjImporter;
 
 impl Importer for ObjImporter {
-    fn id(&self) -> &'static str {
-        "obj"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["obj"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "obj",
+            algorithm_version: acacia_obj::OBJ_IMPORTER_V1,
+            package: "acacia-import-obj",
+            extensions: &["obj"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -27,12 +32,12 @@ impl Importer for ObjImporter {
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        acacia_obj::obj_model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        acacia_obj::OBJ_IMPORTER_V1
+    fn analyze(
+        &self,
+        source: &Path,
+        asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        acacia_obj::ObjImporter.analyze(source, asset_dir)
     }
 }
 
@@ -78,8 +83,8 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
 
     #[test]
     fn extensions_include_obj() {
-        assert_eq!(ObjImporter.extensions(), &["obj"]);
-        assert_eq!(ObjImporter.id(), "obj");
+        assert_eq!(ObjImporter.metadata().extensions, &["obj"]);
+        assert_eq!(ObjImporter.metadata().id, "obj");
     }
 
     /// The `.mtl`'s diffuse map is compressed to an ATEX container through the

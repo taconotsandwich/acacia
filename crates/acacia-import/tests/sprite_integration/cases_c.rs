@@ -40,22 +40,16 @@ mode = "single"
         .expect("sprite entry")
         .id;
 
-    let manifest_entry = pipeline.manifest().get(sprite_id).expect("sprite manifest");
+    let manifest_output = pipeline
+        .manifest()
+        .output_for_profile(sprite_id, "desktop")
+        .expect("sprite manifest output");
     assert!(
-        manifest_entry.dependencies.contains(&normal_id),
+        manifest_output.dependencies.contains(&normal_id),
         "sprite manifest should depend on the normal map"
     );
 
-    let sprite_cache: PathBuf = fs::read_dir(cache.join("desktop"))
-        .expect("cache dir")
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .find(|p| {
-            p.file_name()
-                .and_then(|s| s.to_str())
-                .is_some_and(|s| s.starts_with(&sprite_id.to_string()) && s.ends_with(".sprite"))
-        })
-        .expect("sprite cache file");
-    let sprite_bytes = fs::read(&sprite_cache).expect("read sprite cache");
+    let sprite_bytes = fs::read(&manifest_output.output_path).expect("read sprite cache");
     let stored: StoredSprite = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
     )
@@ -72,7 +66,7 @@ mode = "single"
 
 /// A `.spriteatlas` source resolves its inputs via globs declared in the
 /// descriptor. The pre-flight fingerprint check in the pipeline must
-/// pre-resolve those same globs (via `Importer::input_files_for`) so a
+/// pre-resolve those same globs (via `Importer::analyze`) so a
 /// no-op reimport finds zero stale assets. Without that override the
 /// importer would re-run on every invocation because pre-flight inputs
 /// would be empty while the manifest entry includes every resolved PNG.
@@ -155,13 +149,7 @@ fn editing_sidecar_triggers_reimport() {
     pipeline.import_all().expect("first run");
     let fp_before = pipeline
         .manifest()
-        .get(
-            pipeline
-                .registry()
-                .lookup_by_path("assets/plain.png")
-                .expect("plain entry")
-                .id,
-        )
+        .get_for_profile("assets/plain.png", "desktop")
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -174,13 +162,7 @@ fn editing_sidecar_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get(
-            pipeline
-                .registry()
-                .lookup_by_path("assets/plain.png")
-                .expect("plain entry")
-                .id,
-        )
+        .get_for_profile("assets/plain.png", "desktop")
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -197,16 +179,16 @@ fn editing_sidecar_triggers_reimport() {
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("walk.acaciadata"));
-    assert_eq!(importer.id(), "acaciadata");
+    let importer = registry.resolve(Path::new("walk.acaciadata")).unwrap();
+    assert_eq!(importer.metadata().id, "acaciadata");
 }
 
 /// Sanity check that `.spriteatlas` is wired through the default registry.
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("buttons.spriteatlas"));
-    assert!(importer.extensions().contains(&"spriteatlas"));
+    let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
+    assert!(importer.metadata().extensions.contains(&"spriteatlas"));
 }
 
 /// Build an `ImportPipeline` from the registry helper and confirm it still

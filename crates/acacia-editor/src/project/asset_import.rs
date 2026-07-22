@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 
@@ -39,7 +39,52 @@ pub struct ProjectImportOutcome {
     pub asset_id: AssetId,
     pub importer_id: String,
     pub source_path: String,
-    pub skipped: bool,
+    pub executed: bool,
+    pub artifacts: Vec<ProjectArtifactChange>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectArtifactChangeKind {
+    Added,
+    Updated,
+    Removed,
+    Unchanged,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectArtifactChange {
+    pub kind: ProjectArtifactChangeKind,
+    pub asset_id: AssetId,
+    pub subasset: Option<String>,
+    pub type_name: String,
+    pub output_path: PathBuf,
+    pub output_hash: String,
+    pub dependencies: Vec<AssetId>,
+}
+
+impl From<acacia_import::ArtifactChangeKind> for ProjectArtifactChangeKind {
+    fn from(kind: acacia_import::ArtifactChangeKind) -> Self {
+        match kind {
+            acacia_import::ArtifactChangeKind::Added => Self::Added,
+            acacia_import::ArtifactChangeKind::Updated => Self::Updated,
+            acacia_import::ArtifactChangeKind::Removed => Self::Removed,
+            acacia_import::ArtifactChangeKind::Unchanged => Self::Unchanged,
+        }
+    }
+}
+
+impl From<acacia_import::ArtifactChange> for ProjectArtifactChange {
+    fn from(change: acacia_import::ArtifactChange) -> Self {
+        Self {
+            kind: change.kind.into(),
+            asset_id: change.asset_id,
+            subasset: change.subasset,
+            type_name: change.type_name,
+            output_path: change.output_path,
+            output_hash: change.output_hash,
+            dependencies: change.dependencies,
+        }
+    }
 }
 
 pub fn import_project_asset(

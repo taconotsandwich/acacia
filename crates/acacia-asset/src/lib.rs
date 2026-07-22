@@ -23,14 +23,20 @@ pub use group::{
 };
 pub use hash::{hash_bytes, hash_file};
 pub use importer::{
-    profile_cache_path, project_import_cache_dir, project_import_manifest_path, ImportContext,
-    ImportOutput, ImportResult, Importer,
+    profile_cache_path, project_import_cache_dir, project_import_manifest_path, ImportAnalysis,
+    ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
-pub use manifest::{ImportManifest, ManifestEntry, ManifestKey};
-pub use node_instance::{
-    read_imported_subasset, resolve_node_instance_source, subasset_paths_match, NodeInstanceAsset,
+#[cfg(any(feature = "authoring", test))]
+pub use manifest::{import_record_outputs_are_valid, read_import_output};
+pub use manifest::{
+    normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
+    ManifestKey, ManifestOutput, IMPORT_MANIFEST_SCHEMA,
 };
+#[cfg(any(feature = "authoring", test))]
+pub use node_instance::{read_imported_subasset, resolve_node_instance_source};
+pub use node_instance::{subasset_paths_match, NodeInstanceAsset};
+pub use profile::validate_profile_cache_key;
 pub use profile::{PlatformProfile, TextureFormatOverride};
 pub use registry::{AssetRegistry, RegistryEntry};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

@@ -1,4 +1,3 @@
-
 #[test]
 fn native_plugin_filenames_are_target_aware() {
     assert_eq!(
@@ -234,7 +233,7 @@ fn native_plugin_build_lock_covers_shared_target_artifact() {
 }
 
 /// A packed world that instances an imported model by its `#`-fragment path must
-/// expand from the per-target import cache (`ctx.cache_dir/<profile>/<id>.bin`)
+/// expand from the exact per-target output recorded in the import manifest
 /// rather than ENOENT on the fragment path.
 #[test]
 fn pack_nodes_expands_imported_model_fragment_instance() {
@@ -265,16 +264,12 @@ scale = [1.0, 1.0, 1.0]
     )
     .unwrap();
 
-    // The importer would have cached the sub-asset's node file under the build's
-    // target profile (`desktop` for a Linux target).
-    let cache_path = project_dir
-        .join(".acacia-cache")
-        .join("desktop")
-        .join(format!("{subasset_id}.bin"));
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &cache_path,
-        r#"[node_file]
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        subasset_id,
+        "hero-node.acacia",
+        br#"[node_file]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Hero"
 format_version = 1
@@ -290,8 +285,7 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 "#,
-    )
-    .unwrap();
+    );
 
     std::fs::write(
         project_dir.join("assets.registry"),

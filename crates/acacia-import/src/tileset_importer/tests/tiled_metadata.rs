@@ -48,7 +48,10 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
 
     let expected_metadata = descriptor_dir.join("../metadata/tiles/terrain.tsj");
     let expected_image = descriptor_dir.join("../metadata/tiles/../images/terrain.png");
-    let declared_inputs = TilesetImporter.input_files_for(&descriptor_path, &dir);
+    let declared_inputs = TilesetImporter
+        .analyze(&descriptor_path, &dir)
+        .expect("analyze tileset")
+        .fingerprint_inputs;
     assert_eq!(
         declared_inputs,
         vec![expected_metadata.clone(), expected_image.clone()]
@@ -65,8 +68,8 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         .import(&mut ctx)
         .expect("import nested TSJ tileset");
 
-    assert!(ctx.input_files.contains(&expected_metadata));
-    assert!(ctx.input_files.contains(&expected_image));
+    assert!(ctx.fingerprint_inputs.contains(&expected_metadata));
+    assert!(ctx.fingerprint_inputs.contains(&expected_image));
     assert_eq!(
         result
             .outputs
@@ -258,7 +261,7 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(first.outputs[0].output_hash, second.outputs[0].output_hash);
     assert_eq!(signature(&first), signature(&second));
 
     fs::remove_dir_all(&dir).ok();

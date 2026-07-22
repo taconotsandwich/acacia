@@ -13,50 +13,46 @@ impl ImportPipeline {
             .filter(|file_path| self.has_importer_for_path(file_path))
             .collect::<Vec<_>>();
 
-        // Filter out files claimed as inputs by another importer. When a
-        // descriptor file (e.g. `.tilesetimport`, `.spriteatlas`) declares a
-        // sibling source (typically a PNG) via `input_files_for`, that sibling
-        // is logically owned by the descriptor. Importing it again as a
-        // standalone asset would duplicate work and can bypass per-format
-        // descriptor settings.
-        let claimed_inputs = self.claimed_importer_inputs(&importable_files);
+        let claimed_inputs = self.claimed_importer_inputs(&importable_files)?;
         importable_files.retain(|path| !claimed_inputs.contains(path));
 
-        // Stable ordering by extension priority: importers that produce
-        // subassets run before importers that resolve references to them.
         importable_files.sort_by(|a, b| {
-            let priority_a = extension_import_priority(a);
-            let priority_b = extension_import_priority(b);
-            priority_a
-                .cmp(&priority_b)
+            self.import_stage(a)
+                .cmp(&self.import_stage(b))
                 .then_with(|| a.to_string_lossy().cmp(&b.to_string_lossy()))
         });
 
         Ok(importable_files)
     }
 
-    fn claimed_importer_inputs(&self, importable_files: &[PathBuf]) -> HashSet<PathBuf> {
+    fn claimed_importer_inputs(
+        &self,
+        importable_files: &[PathBuf],
+    ) -> Result<HashSet<PathBuf>, AssetRegistryError> {
         let mut claimed = HashSet::new();
         for file_path in importable_files {
-            let ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            for importer in &self.importers {
-                if importer.extensions().contains(&ext) {
-                    for input in importer.input_files_for(file_path, &self.asset_dir) {
-                        if &input != file_path {
-                            claimed.insert(input);
-                        }
+            if let Ok(importer) = self.importer_registry.resolve(file_path) {
+                let analysis = importer.analyze(file_path, &self.asset_dir)?;
+                for source in analysis.claimed_sources {
+                    if &source != file_path {
+                        claimed.insert(source);
                     }
                 }
             }
         }
-        claimed
+        Ok(claimed)
     }
 
     fn has_importer_for_path(&self, path: &Path) -> bool {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        self.importers
-            .iter()
-            .any(|importer| importer.extensions().contains(&ext))
+        self.importer_registry.has_importer_for_file(path)
+    }
+
+    fn import_stage(&self, path: &Path) -> acacia_asset::ImportStage {
+        self.importer_registry
+            .resolve(path)
+            .expect("discovery retained only sources with a catalog owner")
+            .metadata()
+            .stage
     }
 }
 
@@ -69,22 +65,6 @@ fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
     collect_files_inner(dir, &mut files)?;
     files.sort_by_key(|path| path.to_string_lossy().to_string());
     Ok(files)
-}
-
-/// Lower numbers import earlier. Source-producing extensions (`png`,
-/// `spriteatlas`) sort before reference-resolving typed data assets. Everything
-/// else falls into the middle bucket and keeps its alphabetical order.
-fn extension_import_priority(path: &Path) -> u8 {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-    match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
-        | "tiff" | "spriteatlas" => 0,
-        _ => 1,
-    }
 }
 
 fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AssetRegistryError> {

@@ -8,19 +8,24 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_bytes, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 pub const NODE_IMPORTER_FINGERPRINT: &str = "binary-node";
 
 pub struct NodeImporter;
 
 impl Importer for NodeImporter {
-    fn extensions(&self) -> &[&str] {
-        &["acacia"]
-    }
-
-    fn version(&self) -> &'static str {
-        NODE_IMPORTER_FINGERPRINT
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "node",
+            algorithm_version: NODE_IMPORTER_FINGERPRINT,
+            package: "acacia-core",
+            extensions: &["acacia"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -68,7 +73,7 @@ mod tests {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: Default::default(),
         }
     }
@@ -109,6 +114,6 @@ mod tests {
     #[test]
     fn declares_acacia_extension() {
         let importer = NodeImporter;
-        assert_eq!(importer.extensions(), &["acacia"]);
+        assert_eq!(importer.metadata().extensions, &["acacia"]);
     }
 }

@@ -124,7 +124,10 @@ mod gpu_tests {
     use super::super::super::super::viewport_startup::summarize;
     use super::super::super::THUMBNAIL_RENDER_SIZE;
     use super::*;
-    use acacia_asset::{profile_cache_path, project_import_cache_dir};
+    use acacia_asset::{
+        hash_file, profile_cache_path, project_import_cache_dir, ImportManifest, ImportRecord,
+        ManifestOutput,
+    };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
     use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
@@ -136,6 +139,57 @@ mod gpu_tests {
     const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlit\"\n\n\
          base_color = [1.0, 1.0, 1.0, 1.0]\n\
          alpha_mode = \"opaque\"\n";
+
+    fn write_fragment_manifest(
+        cache_dir: &std::path::Path,
+        asset_id: AssetId,
+        output_path: &std::path::Path,
+    ) {
+        write_manifest_output(
+            cache_dir,
+            "assets/hero.glb",
+            asset_id,
+            Some("node.acacia"),
+            "Node",
+            output_path,
+        );
+    }
+
+    fn write_manifest_output(
+        cache_dir: &std::path::Path,
+        source_path: &str,
+        asset_id: AssetId,
+        subasset: Option<&str>,
+        type_name: &str,
+        output_path: &std::path::Path,
+    ) {
+        let manifest_path = cache_dir.join("import.manifest");
+        let mut manifest = if manifest_path.exists() {
+            ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+        } else {
+            ImportManifest::new()
+        };
+        manifest
+            .upsert(ImportRecord {
+                source_path: source_path.to_string(),
+                profile_name: "desktop".to_string(),
+                importer_id: "test.model".to_string(),
+                algorithm_version: "1".to_string(),
+                input_fingerprint: "test-fingerprint".to_string(),
+                fingerprint_inputs: Vec::new(),
+                dependency_snapshots: Vec::new(),
+                outputs: vec![ManifestOutput {
+                    asset_id,
+                    subasset: subasset.map(str::to_string),
+                    type_name: type_name.to_string(),
+                    output_path: output_path.to_string_lossy().to_string(),
+                    output_hash: hash_file(output_path).unwrap(),
+                    dependencies: Vec::new(),
+                }],
+            })
+            .unwrap();
+        std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+    }
 
     fn mesh_node(root_id: Uuid, mesh_id: AssetId, material_id: AssetId) -> NodeData {
         let mut mesh_fields = acacia_binary::Table::new();
@@ -185,19 +239,31 @@ mod gpu_tests {
         }
 
         let dir = tempfile::tempdir().unwrap();
+        let cache_dir = dir.path().join("desktop");
+        std::fs::create_dir_all(&cache_dir).unwrap();
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
         let mesh = cube_mesh();
-        std::fs::write(
-            dir.path().join(format!("{mesh_id}.bin")),
-            encode_mesh(&mesh),
-        )
-        .unwrap();
-        std::fs::write(
-            dir.path().join(format!("{material_id}.bin")),
-            DEFAULT_UNLIT_ACACIADATA,
-        )
-        .unwrap();
+        let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
+        let material_path = cache_dir.join(format!("{material_id}.materialdata"));
+        std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
+        std::fs::write(&material_path, DEFAULT_UNLIT_ACACIADATA).unwrap();
+        write_manifest_output(
+            dir.path(),
+            &format!("assets/{mesh_id}.source"),
+            mesh_id,
+            None,
+            "Mesh",
+            &mesh_path,
+        );
+        write_manifest_output(
+            dir.path(),
+            &format!("assets/{material_id}.source"),
+            material_id,
+            None,
+            "Material",
+            &material_path,
+        );
 
         let root_asset = AssetId::new();
         let root_id = root_asset.uuid();
@@ -229,7 +295,7 @@ mod gpu_tests {
             ],
         };
 
-        renderer.set_mesh_cache_dir(dir.path().to_path_buf());
+        renderer.set_mesh_cache_dir(cache_dir);
         renderer.reload_runtime_world(&world).unwrap();
 
         // Mirror the production capture point exactly: render `THUMBNAIL_SETTLE_FRAMES`
@@ -317,25 +383,38 @@ mod gpu_tests {
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
         let mesh = cube_mesh();
-        std::fs::write(cache_dir.join(format!("{mesh_id}.bin")), encode_mesh(&mesh)).unwrap();
-        std::fs::write(
-            cache_dir.join(format!("{material_id}.bin")),
-            DEFAULT_UNLIT_ACACIADATA,
-        )
-        .unwrap();
+        let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
+        let material_path = cache_dir.join(format!("{material_id}.materialdata"));
+        std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
+        std::fs::write(&material_path, DEFAULT_UNLIT_ACACIADATA).unwrap();
+        let import_cache_dir = project_import_cache_dir(project.path());
+        write_manifest_output(
+            &import_cache_dir,
+            &format!("assets/{mesh_id}.source"),
+            mesh_id,
+            None,
+            "Mesh",
+            &mesh_path,
+        );
+        write_manifest_output(
+            &import_cache_dir,
+            &format!("assets/{material_id}.source"),
+            material_id,
+            None,
+            "Material",
+            &material_path,
+        );
 
         // Plant the imported sub-asset node file at its import-cache path and
         // register its fragment path, exactly as the model import pipeline would.
         let subasset_id = AssetId::new();
+        let fragment_output = profile_cache_path(&import_cache_dir, "desktop", subasset_id);
         std::fs::write(
-            profile_cache_path(
-                &project_import_cache_dir(project.path()),
-                "desktop",
-                subasset_id,
-            ),
+            &fragment_output,
             toml::to_string_pretty(&imported_mesh_subasset(mesh_id, material_id)).unwrap(),
         )
         .unwrap();
+        write_fragment_manifest(&import_cache_dir, subasset_id, &fragment_output);
         let fragment = "assets/hero.glb#node.acacia";
         std::fs::write(
             project.path().join("assets.registry"),

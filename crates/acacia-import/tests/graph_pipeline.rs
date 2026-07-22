@@ -103,12 +103,20 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
 
     let mut pipeline = ImporterRegistry::with_profile(PlatformProfile::default())
         .into_pipeline(project.path(), cache.path());
-    let asset_id = pipeline.import_file(&source_path).expect("Graph imports");
+    let asset_id = pipeline
+        .import_file(&source_path)
+        .expect("Graph imports")
+        .asset_id;
     let entry = pipeline
         .registry()
         .lookup(asset_id)
         .expect("registry entry");
-    let wgsl = std::fs::read_to_string(pipeline.cache_path(asset_id)).expect("runtime artifact");
+    let wgsl = std::fs::read_to_string(
+        pipeline
+            .output_path(asset_id)
+            .expect("recorded runtime artifact path"),
+    )
+    .expect("runtime artifact");
 
     assert_eq!(entry.type_name.as_deref(), Some("Shader"));
     assert!(wgsl.contains("fn fs_main"));
@@ -119,7 +127,12 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
         .lookup_by_path("assets/lit.acaciadata#graph/view")
         .expect("baked immutable GraphView subasset");
     assert_eq!(view_entry.type_name.as_deref(), Some("GraphView"));
-    let view_bytes = std::fs::read(pipeline.cache_path(view_entry.id)).expect("GraphView bytes");
+    let view_bytes = std::fs::read(
+        pipeline
+            .output_path(view_entry.id)
+            .expect("recorded GraphView artifact path"),
+    )
+    .expect("GraphView bytes");
     let view = decode_graph_view_asset(&view_bytes).expect("GraphView cache decodes");
     assert_eq!(view.graph_id().uuid(), graph_id.uuid());
     assert_eq!(view.domain().key(), shader_graph_domain().key.as_str());

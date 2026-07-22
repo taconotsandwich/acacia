@@ -212,11 +212,11 @@ fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
 }
 
 /// The external `.bin` buffer and external image a `.gltf` references are both
-/// registered as import inputs, and that set is exactly what `input_files_for`
+/// registered as import inputs, and that set is exactly what `analyze`
 /// reports up front (via `gltf_model_input_files`), so the pre-flight and
 /// post-import fingerprints agree and the importer does not re-run every pass.
 #[test]
-fn external_buffer_and_image_are_tracked_and_match_input_files_for() {
+fn external_buffer_and_image_are_tracked_by_analysis() {
     let (_dir, gltf, buffer, image) = stage_external_gltf();
 
     let cache = tempfile::tempdir().unwrap();
@@ -229,7 +229,7 @@ fn external_buffer_and_image_are_tracked_and_match_input_files_for() {
         .import(&mut ctx)
         .expect("external-file glTF import should succeed");
 
-    let mut registered = ctx.input_files.clone();
+    let mut registered = ctx.fingerprint_inputs.clone();
     registered.sort();
     assert!(
         registered.contains(&buffer),
@@ -244,7 +244,7 @@ fn external_buffer_and_image_are_tracked_and_match_input_files_for() {
     declared.sort();
     assert_eq!(
         declared, registered,
-        "input_files_for must equal the set import registers"
+        "analyze must equal the set import registers"
     );
 }
 

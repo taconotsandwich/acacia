@@ -1,6 +1,6 @@
 #[cfg(feature = "editor-package-acacia-render2d")]
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
@@ -19,52 +19,12 @@ pub(super) struct ViewportAssetStatus {
     pub missing: usize,
 }
 
-/// Read the source bytes an `assets.registry` entry points at for `id`. Used to
-/// resolve both material `.acaciadata` bytes and source texture images that are
-/// absent from the import cache. `CopyImporter` copies `.acaciadata` verbatim,
-/// so a material's source bytes match what its cache entry would hold. Returns
-/// `None` when the registry, the entry, or the source file is missing or
-/// unreadable.
-pub(super) fn read_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
-    let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
-    let entry = registry.lookup(id)?;
-    std::fs::read(registry_source_path(project_root, &entry.path)?).ok()
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
-    let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
-    let entry = registry.lookup(id)?;
-    let source_path = source_path_from_registry_path(&entry.path);
-    let ext = Path::new(source_path)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    (ext == "html")
-        .then(|| std::fs::read(registry_source_path(project_root, &entry.path)?).ok())
+pub(super) fn read_imported_output(profile_cache_dir: &Path, id: AssetId) -> Option<Vec<u8>> {
+    let profile = profile_cache_dir.file_name()?.to_str()?;
+    let cache_root = profile_cache_dir.parent()?;
+    acacia_asset::read_import_output(cache_root, profile, id)
+        .ok()
         .flatten()
-}
-
-fn source_path_from_registry_path(path: &str) -> &str {
-    path.split_once('#')
-        .map(|(source, _)| source)
-        .unwrap_or(path)
-}
-
-fn registry_source_path(project_root: &Path, entry_path: &str) -> Option<PathBuf> {
-    let source_path = source_path_from_registry_path(entry_path);
-    let path = Path::new(source_path);
-    if !path.is_relative() {
-        return None;
-    }
-    let project_root = project_root.canonicalize().ok()?;
-    let candidate = project_root.join(path);
-    if !candidate.is_file() {
-        return None;
-    }
-    let canonical = candidate.canonicalize().ok()?;
-    canonical.starts_with(&project_root).then_some(candidate)
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {
