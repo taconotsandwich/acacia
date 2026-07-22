@@ -20,7 +20,7 @@ pub enum ProjectImporterCatalogError {
     LoadPlugin {
         plugin: String,
         path: PathBuf,
-        source: DylibError,
+        source: Box<DylibError>,
     },
 
     #[error(
@@ -55,7 +55,7 @@ where
             ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),
-                source,
+                source: Box::new(source),
             }
         })?;
         let importers = library
@@ -63,7 +63,7 @@ where
             .map_err(|source| ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),
-                source,
+                source: Box::new(source),
             })?
             .ok_or_else(|| ProjectImporterCatalogError::MissingCapability {
                 plugin: artifact.key.clone(),

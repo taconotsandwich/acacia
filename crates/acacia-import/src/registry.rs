@@ -157,11 +157,11 @@ impl ImporterRegistry {
                 extension: extension.to_string(),
             }
         })?;
-        let idx = self.extension_map.get(&normalized).ok_or_else(|| {
+        let idx = self.extension_map.get(&normalized).ok_or(
             ImporterResolutionError::UnknownExtension {
                 extension: normalized,
-            }
-        })?;
+            },
+        )?;
         Ok(self.importers[*idx].as_ref())
     }
 

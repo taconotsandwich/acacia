@@ -56,7 +56,7 @@ pub enum NativePluginError {
     ParseManifest {
         plugin: String,
         path: PathBuf,
-        source: toml::de::Error,
+        source: Box<toml::de::Error>,
     },
 
     #[error("native plugin '{plugin}': {path} is missing [package].name")]
@@ -133,7 +133,7 @@ pub fn resolve_native_plugins(
                     NativePluginError::ParseManifest {
                         plugin: key.clone(),
                         path: manifest_path.clone(),
-                        source,
+                        source: Box::new(source),
                     }
                 })?;
             let package_name = cargo_manifest
