@@ -52,6 +52,55 @@ pub enum DylibError {
 
     #[error("reload for library `{expected}` returned manifest name `{got}`")]
     ReloadNameMismatch { expected: String, got: String },
+
+    #[error("native importer ABI mismatch in library `{library}`: expected {expected}, got {got}")]
+    NativeImporterAbiMismatch {
+        library: String,
+        expected: u64,
+        got: u64,
+    },
+
+    #[error("invalid native importer capability in library `{library}`: {reason}")]
+    InvalidNativeImporterCapability { library: String, reason: String },
+
+    #[error("_acacia_importers() panicked in library `{library}`")]
+    NativeImporterManifestPanic { library: String },
+
+    #[error("native importer `{importer}` in library `{library}` panicked during `{operation}`")]
+    NativeImporterCallbackPanic {
+        library: String,
+        importer: String,
+        operation: &'static str,
+    },
+
+    #[error(
+        "native importer `{importer}` in library `{library}` panicked while releasing `{operation}` response"
+    )]
+    NativeImporterReleasePanic {
+        library: String,
+        importer: String,
+        operation: &'static str,
+    },
+
+    #[error(
+        "invalid `{operation}` response from native importer `{importer}` in library `{library}`: {reason}"
+    )]
+    InvalidNativeImporterResponse {
+        library: String,
+        importer: String,
+        operation: &'static str,
+        reason: String,
+    },
+
+    #[error(
+        "native importer `{importer}` in library `{library}` failed during `{operation}`: {message}"
+    )]
+    NativeImporterCallFailed {
+        library: String,
+        importer: String,
+        operation: &'static str,
+        message: String,
+    },
 }
 
 #[cfg(test)]

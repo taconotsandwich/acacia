@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use crate::abi::LibMeta;
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 use crate::loader;
+use crate::native_importer::{self, LoadedNativeImporter};
 
 static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-struct LoadedLib {
+pub struct LoadedLibrary {
     // Keep the library handle alive for exported symbols and metadata.
     library: Option<DynamicLibrary>,
     exports: Vec<String>,
@@ -18,16 +20,50 @@ struct LoadedLib {
     shadow_path: Option<PathBuf>,
 }
 
-impl LoadedLib {
+impl LoadedLibrary {
     fn cleanup_shadow(&mut self) {
         drop(self.library.take());
         if let Some(path) = self.shadow_path.take() {
             let _ = std::fs::remove_file(path);
         }
     }
+
+    pub fn metadata(&self) -> &LibMeta {
+        &self.meta
+    }
+
+    pub fn exports(&self) -> &[String] {
+        &self.exports
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn native_importers(
+        self: &Arc<Self>,
+    ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
+        native_importer::load_native_importers(Arc::clone(self))
+    }
+
+    /// Resolve an optional copyable function pointer or value from this
+    /// library.
+    ///
+    /// # Safety
+    /// `T` must match the actual symbol type. Values remain valid while this
+    /// shared library handle is alive.
+    pub unsafe fn symbol_value<T: Copy>(&self, symbol: &[u8]) -> Result<Option<T>, DylibError> {
+        let Some(library) = self.library.as_ref() else {
+            return Ok(None);
+        };
+        match unsafe { library.symbol_value::<T>(symbol) } {
+            Ok(value) => Ok(Some(value)),
+            Err(_) => Ok(None),
+        }
+    }
 }
 
-impl Drop for LoadedLib {
+impl Drop for LoadedLibrary {
     fn drop(&mut self) {
         self.cleanup_shadow();
     }
@@ -35,7 +71,7 @@ impl Drop for LoadedLib {
 
 /// Manages the lifecycle of loaded native plugin libraries.
 pub struct FunctionRegistry {
-    libraries: HashMap<String, LoadedLib>,
+    libraries: HashMap<String, Arc<LoadedLibrary>>,
 }
 
 impl FunctionRegistry {
@@ -47,6 +83,13 @@ impl FunctionRegistry {
 
     /// Load a native plugin library from the given path.
     pub fn load(&mut self, path: &Path) -> Result<&LibMeta, DylibError> {
+        let name = self.load_shared(path)?.metadata().name.clone();
+        Ok(&self.libraries[&name].meta)
+    }
+
+    /// Load and register a native plugin, returning a shared handle that keeps
+    /// all resolved code and static manifest data resident.
+    pub fn load_shared(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         let (library, meta, exports) = loader::load_library(path)?;
 
         if self.libraries.contains_key(&meta.name) {
@@ -56,25 +99,21 @@ impl FunctionRegistry {
         }
 
         let name = meta.name.clone();
-        self.libraries.insert(
-            name.clone(),
-            LoadedLib {
-                library: Some(library),
-                exports,
-                meta,
-                path: path.to_path_buf(),
-                shadow_path: None,
-            },
-        );
+        let loaded = Arc::new(LoadedLibrary {
+            library: Some(library),
+            exports,
+            meta,
+            path: path.to_path_buf(),
+            shadow_path: None,
+        });
+        self.libraries.insert(name.clone(), Arc::clone(&loaded));
 
-        Ok(&self.libraries[&name].meta)
+        Ok(loaded)
     }
 
     /// Unload a previously loaded library.
     pub fn unload(&mut self, name: &str) -> Result<(), DylibError> {
-        if let Some(mut loaded) = self.libraries.remove(name) {
-            loaded.cleanup_shadow();
-        } else {
+        if self.libraries.remove(name).is_none() {
             return Err(DylibError::NotLoaded {
                 name: name.to_owned(),
             });
@@ -94,17 +133,15 @@ impl FunctionRegistry {
     /// dangle them all. When such a plugin rides a per-session `App` that the
     /// editor drops on Stop, calling this once (right after the scripts are
     /// wired) removes the library from the registry so the session teardown can
-    /// never close it. The entry's [`LoadedLib`] - the handle and any shadow
-    /// copy on disk - is intentionally leaked, mirroring the "old images are
-    /// left resident" stance used for hot-reload.
+    /// never close it. The shared handle and any shadow copy on disk are
+    /// intentionally leaked, mirroring the "old images are left resident"
+    /// stance used for hot-reload.
     pub fn leak_library(&mut self, name: &str) -> bool {
         match self.libraries.remove(name) {
             Some(loaded) => {
-                // Forget the whole entry so `LoadedLib::drop` (which drops the
-                // `DynamicLibrary`, i.e. `dlclose`, and removes any shadow file)
-                // never runs: the OS handle and code stay resident forever. This
-                // is a deliberate leak - the sole safe way to keep a script
-                // plugin's thunk pointers valid across a per-session App drop.
+                // Forget the registry's shared handle so the loaded library
+                // retains one permanent strong reference. Other holders may
+                // release their references without unmapping its code.
                 std::mem::forget(loaded);
                 true
             }
@@ -141,19 +178,14 @@ impl FunctionRegistry {
         }
 
         let loaded_name = name.to_owned();
-        let old = self.libraries.insert(
-            loaded_name.clone(),
-            LoadedLib {
-                library: Some(library),
-                exports,
-                meta,
-                path: path.to_path_buf(),
-                shadow_path: Some(load_path),
-            },
-        );
-        if let Some(mut old) = old {
-            old.cleanup_shadow();
-        }
+        let replacement = Arc::new(LoadedLibrary {
+            library: Some(library),
+            exports,
+            meta,
+            path: path.to_path_buf(),
+            shadow_path: Some(load_path),
+        });
+        self.libraries.insert(loaded_name.clone(), replacement);
 
         Ok(&self.libraries[&loaded_name].meta)
     }
@@ -188,6 +220,16 @@ impl FunctionRegistry {
         self.libraries.contains_key(name)
     }
 
+    /// Clone the resident handle for a loaded library.
+    pub fn shared_library(&self, name: &str) -> Result<Arc<LoadedLibrary>, DylibError> {
+        self.libraries
+            .get(name)
+            .cloned()
+            .ok_or_else(|| DylibError::NotLoaded {
+                name: name.to_owned(),
+            })
+    }
+
     /// Resolve an optional `Copy` symbol (a function pointer or plain value)
     /// from a loaded library by name.
     ///
@@ -214,15 +256,7 @@ impl FunctionRegistry {
             .ok_or_else(|| DylibError::NotLoaded {
                 name: name.to_owned(),
             })?;
-        let Some(library) = loaded.library.as_ref() else {
-            return Ok(None);
-        };
-        // A dlsym miss (symbol absent) maps to `None`; the probe is optional by
-        // contract, so only a genuinely unknown library name is an error.
-        match unsafe { library.symbol_value::<T>(symbol) } {
-            Ok(value) => Ok(Some(value)),
-            Err(_) => Ok(None),
-        }
+        unsafe { loaded.symbol_value::<T>(symbol) }
     }
 }
 

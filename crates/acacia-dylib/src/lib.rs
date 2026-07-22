@@ -1,16 +1,30 @@
 pub mod abi;
 pub mod dynamic;
 pub mod error;
+pub mod importer_wire;
 pub mod last_error;
 pub(crate) mod loader;
+pub mod native_importer;
 pub mod registry;
 pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
 pub use dynamic::{main_program_symbol_value, DynamicLibrary};
 pub use error::{format_error_chain, DylibError};
+pub use importer_wire::{
+    decode_native_importer_message, encode_native_importer_message, NativeAnalyzeRequest,
+    NativeAnalyzeResult, NativeFingerprintRequest, NativeFingerprintResult, NativeImportOutput,
+    NativeImportProfile, NativeImportRequest, NativeImportResult, NativeTextureFormat,
+};
 pub use last_error::{get_last_error, set_last_error};
-pub use registry::FunctionRegistry;
+pub use native_importer::{
+    release_owned_native_importer_response, LoadedNativeImporter, NativeBytes,
+    NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
+    NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
+    NativeImporterStage, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
+    NATIVE_IMPORTER_RESPONSE_OK, NATIVE_IMPORTER_STAGE_AGGREGATE, NATIVE_IMPORTER_STAGE_SOURCE,
+};
+pub use registry::{FunctionRegistry, LoadedLibrary};
 pub use watcher::{LibWatcher, WatchEvent};
 
 /// Declares the plugin manifest and validates that all listed exports exist as symbols.

@@ -1,8 +1,18 @@
-use acacia_dylib::export_lib;
+use acacia_dylib::{export_lib, NativeImporterManifest};
 
 #[no_mangle]
 pub extern "C" fn replacement_value() -> i32 {
     2
+}
+
+#[no_mangle]
+pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
+    NativeImporterManifest {
+        abi_version: 999,
+        importers: std::ptr::null(),
+        importer_count: 0,
+        release_response: None,
+    }
 }
 
 export_lib! {

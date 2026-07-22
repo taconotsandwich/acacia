@@ -355,6 +355,8 @@ dependencies = [
  "insta",
  "libloading 0.9.0",
  "notify",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.18",
 ]

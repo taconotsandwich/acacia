@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
+use acacia_dylib::{
+    decode_native_importer_message, encode_native_importer_message, DylibError, ExportEntry,
+    FunctionRegistry, LibManifest, NativeAnalyzeRequest, NativeAnalyzeResult,
+    NativeFingerprintRequest, NativeFingerprintResult, NativeImportProfile, NativeImportRequest,
+    NativeImportResult, NativeImporterStage, NativeTextureFormat, ABI_V1,
+};
 
 static PHASE_GATE: Mutex<()> = Mutex::new(());
 
@@ -65,6 +71,126 @@ fn test_call_export() {
             lib.get(b"add\0").expect("add symbol should exist");
         assert_eq!(add(2, 3), 5);
     }
+}
+
+#[test]
+fn test_native_importer_capability_invokes_complete_contract() {
+    let _phase_gate_guard = lock_phase_gate();
+    let dylib_path = build_fixture("test-plugin");
+    let temp = tempfile::tempdir().expect("create temporary directory");
+    let source_path = temp.path().join("source.fixture");
+    std::fs::write(&source_path, b"fixture source").expect("write fixture source");
+    let cache_dir = temp.path().join("cache");
+
+    let mut registry = FunctionRegistry::new();
+    let library = registry
+        .load_shared(&dylib_path)
+        .expect("load fixture plugin");
+    let importers = library
+        .native_importers()
+        .expect("validate importer capability")
+        .expect("fixture declares importer capability");
+    assert_eq!(importers.len(), 1);
+    let importer = importers.into_iter().next().expect("one importer");
+    assert_eq!(importer.library_name(), "test_plugin");
+    assert_eq!(importer.id(), "fixture-native");
+    assert_eq!(importer.algorithm_version(), "1");
+    assert_eq!(importer.package(), "fixture-package");
+    assert_eq!(importer.extensions(), &["fixture"]);
+    assert_eq!(importer.stage(), NativeImporterStage::Source);
+
+    let source = source_path.to_string_lossy().into_owned();
+    let analyze_request = encode_native_importer_message(&NativeAnalyzeRequest {
+        source: source.clone(),
+        asset_dir: temp.path().to_string_lossy().into_owned(),
+    })
+    .expect("encode analyze request");
+    let analyze_response = importer
+        .invoke_analyze(&analyze_request)
+        .expect("invoke analyze");
+    let analysis: NativeAnalyzeResult =
+        decode_native_importer_message(&analyze_response).expect("decode analyze result");
+    assert_eq!(
+        analysis.fingerprint_inputs,
+        vec![format!("{source}.dependency")]
+    );
+
+    registry
+        .unload("test_plugin")
+        .expect("detach plugin from registry");
+    drop(library);
+    assert!(!registry.is_loaded("test_plugin"));
+
+    let fingerprint_request = encode_native_importer_message(&NativeFingerprintRequest {
+        source: source.clone(),
+    })
+    .expect("encode fingerprint request");
+    let fingerprint_response = importer
+        .invoke_fingerprint_salt(&fingerprint_request)
+        .expect("invoke fingerprint after registry unload");
+    let fingerprint: NativeFingerprintResult =
+        decode_native_importer_message(&fingerprint_response).expect("decode fingerprint result");
+    assert_eq!(fingerprint.salt, format!("fixture:{source}"));
+
+    let import_request = encode_native_importer_message(&NativeImportRequest {
+        asset_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".to_owned(),
+        source_path: source.clone(),
+        cache_dir: cache_dir.to_string_lossy().into_owned(),
+        dependencies: vec!["11111111-2222-3333-4444-555555555555".to_owned()],
+        asset_dir: Some(temp.path().to_string_lossy().into_owned()),
+        source_relative_path: Some("source.fixture".to_owned()),
+        asset_ids_by_path: BTreeMap::new(),
+        fingerprint_inputs: vec!["existing.input".to_owned()],
+        active_profile: NativeImportProfile {
+            name: "desktop".to_owned(),
+            texture_format: NativeTextureFormat::Original,
+            max_texture_size: 4_096,
+        },
+    })
+    .expect("encode import request");
+    let import_response = importer
+        .invoke_import(&import_request)
+        .expect("invoke import");
+    let result: NativeImportResult =
+        decode_native_importer_message(&import_response).expect("decode import result");
+    assert_eq!(result.outputs.len(), 1);
+    assert_eq!(result.outputs[0].type_name, "FixtureNativeAsset");
+    assert_eq!(
+        std::fs::read(&result.outputs[0].output_path).expect("read imported output"),
+        b"fixture source"
+    );
+    assert_eq!(
+        result.fingerprint_inputs,
+        vec![
+            "existing.input".to_owned(),
+            format!("{source}.import-dependency")
+        ]
+    );
+}
+
+#[test]
+fn test_native_importer_capability_rejects_abi_mismatch() {
+    let _phase_gate_guard = lock_phase_gate();
+    let dylib_path = build_fixture("renamed-plugin");
+    let mut registry = FunctionRegistry::new();
+    let library = registry
+        .load_shared(&dylib_path)
+        .expect("base plugin manifest is valid");
+
+    let error = library
+        .native_importers()
+        .expect_err("mismatched importer ABI must fail");
+    assert!(
+        matches!(
+            error,
+            DylibError::NativeImporterAbiMismatch {
+                ref library,
+                expected: ABI_V1,
+                got: 999,
+            } if library == "renamed_plugin"
+        ),
+        "expected native importer ABI mismatch, got {error:?}"
+    );
 }
 
 #[test]

@@ -16,6 +16,8 @@ hot-reload = ["dep:flume", "dep:notify"]
 flume = { workspace = true, optional = true }
 libloading = { workspace = true }
 notify = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 thiserror = { workspace = true }
 
 [dev-dependencies]
