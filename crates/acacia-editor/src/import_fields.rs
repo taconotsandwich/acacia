@@ -1,16 +1,17 @@
 //! Hand-authored inspector field descriptors for editable asset *import settings*
-//! sidecars (`.spriteimport` / `.audioimport`).
+//! sidecars (`.spriteimport` / `.asepriteimport` / `.audioimport`).
 //!
 //! Sprite/texture and audio assets carry per-asset import settings in a TOML
 //! sidecar next to the source file (`hero.png.spriteimport`,
-//! `music.wav.audioimport`). Like [`crate::material_fields`], each descriptor maps
+//! `hero.aseprite.asepriteimport`, `music.wav.audioimport`). Like
+//! [`crate::material_fields`], each descriptor maps
 //! one user-meaningful sidecar key onto an inspector row (label + editor widget
 //! kind) so the "Import" section can render and edit it.
 //!
-//! SOURCE OF TRUTH: the real settings structs in `acacia-import`. Editor-core
-//! already depends on `acacia-import`, so the round-trip (deserialize, validate,
+//! SOURCE OF TRUTH: the real settings structs in the importer crates. Editor-core
+//! depends on those crates, so the round-trip (deserialize, validate,
 //! serialize-back) goes through the genuine
-//! [`acacia_import::sprite_settings::SpriteImportSettings`] and
+//! [`acacia_import_support::sprite_settings::SpriteImportSettings`] and
 //! [`acacia_import::audio_importer::AudioImportSettings`] structs rather than a
 //! mirrored copy — that is strictly better than the material module's hand-mirror.
 //! These descriptors only supply the editor metadata the structs do not carry:
@@ -34,6 +35,9 @@ pub enum ImportSection {
     Sprite,
     /// The root table of a `.audioimport` sidecar.
     AudioRoot,
+    /// The root table of an `.asepriteimport` sidecar.
+    #[cfg(feature = "editor-package-acacia-import-aseprite")]
+    AsepriteRoot,
 }
 
 impl ImportSection {
@@ -44,6 +48,8 @@ impl ImportSection {
             ImportSection::Texture => Some("texture"),
             ImportSection::Sprite => Some("sprite"),
             ImportSection::AudioRoot => None,
+            #[cfg(feature = "editor-package-acacia-import-aseprite")]
+            ImportSection::AsepriteRoot => None,
         }
     }
 }
@@ -55,6 +61,9 @@ pub enum ImportKind {
     Sprite,
     /// `.audioimport` sidecar next to an audio source.
     Audio,
+    /// `.asepriteimport` sidecar next to a native Aseprite source.
+    #[cfg(feature = "editor-package-acacia-import-aseprite")]
+    Aseprite,
 }
 
 impl ImportKind {
@@ -63,6 +72,8 @@ impl ImportKind {
         match self {
             ImportKind::Sprite => "spriteimport",
             ImportKind::Audio => "audioimport",
+            #[cfg(feature = "editor-package-acacia-import-aseprite")]
+            ImportKind::Aseprite => "asepriteimport",
         }
     }
 }
@@ -112,9 +123,9 @@ fn enum_ty(variants: &[&str]) -> FieldType {
 /// Editable fields of a `.spriteimport` sidecar.
 ///
 /// Mirrors the top-level `[texture]` and `[sprite]` scalar/enum fields of
-/// [`acacia_import::sprite_settings::TextureSettings`] and
-/// [`acacia_import::sprite_settings::SpriteSettings`]. The enum variant tokens
-/// match each sidecar enum's serde representation exactly.
+/// [`acacia_import_support::sprite_settings::TextureSettings`] and
+/// [`acacia_import_support::sprite_settings::SpriteSettings`]. The enum
+/// variant tokens match each sidecar enum's serde representation exactly.
 pub fn sprite_import_fields() -> Vec<ImportFieldDescriptor> {
     use ImportSection::{Sprite, Texture};
     vec![
@@ -180,6 +191,38 @@ pub fn audio_import_fields() -> Vec<ImportFieldDescriptor> {
     ]
 }
 
+/// Editable fields of the strict root-level `.asepriteimport` schema.
+#[cfg(feature = "editor-package-acacia-import-aseprite")]
+pub fn aseprite_import_fields() -> Vec<ImportFieldDescriptor> {
+    use ImportSection::AsepriteRoot;
+    vec![
+        ImportFieldDescriptor::new(
+            AsepriteRoot,
+            "pixels_per_unit",
+            "Pixels Per Unit",
+            FieldType::F32,
+        ),
+        ImportFieldDescriptor::new(
+            AsepriteRoot,
+            "atlas_padding",
+            "Atlas Padding",
+            FieldType::U32,
+        ),
+        ImportFieldDescriptor::new(
+            AsepriteRoot,
+            "filter",
+            "Filter",
+            enum_ty(&["nearest", "linear"]),
+        ),
+        ImportFieldDescriptor::new(
+            AsepriteRoot,
+            "wrap",
+            "Wrap",
+            enum_ty(&["clamp", "repeat", "mirror"]),
+        ),
+    ]
+}
+
 /// The import kind and editable field descriptors for an asset whose source has
 /// extension `ext` (lower-cased, no leading dot), or `None` if the extension has
 /// no editable import sidecar.
@@ -187,6 +230,8 @@ pub fn import_fields_for_extension(ext: &str) -> Option<(ImportKind, Vec<ImportF
     match import_kind_for_extension(ext)? {
         ImportKind::Sprite => Some((ImportKind::Sprite, sprite_import_fields())),
         ImportKind::Audio => Some((ImportKind::Audio, audio_import_fields())),
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        ImportKind::Aseprite => Some((ImportKind::Aseprite, aseprite_import_fields())),
     }
 }
 
@@ -201,6 +246,8 @@ pub fn import_kind_for_extension(ext: &str) -> Option<ImportKind> {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
         | "tiff" => Some(ImportKind::Sprite),
         "wav" | "ogg" => Some(ImportKind::Audio),
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        "ase" | "aseprite" => Some(ImportKind::Aseprite),
         _ => None,
     }
 }
@@ -256,5 +303,26 @@ mod tests {
         assert_eq!(ImportSection::Texture.table_key(), Some("texture"));
         assert_eq!(ImportSection::Sprite.table_key(), Some("sprite"));
         assert_eq!(ImportSection::AudioRoot.table_key(), None);
+    }
+
+    #[cfg(feature = "editor-package-acacia-import-aseprite")]
+    #[test]
+    fn aseprite_extensions_use_only_the_aseprite_sidecar_schema() {
+        assert_eq!(ImportKind::Aseprite.sidecar_extension(), "asepriteimport");
+        assert_eq!(ImportSection::AsepriteRoot.table_key(), None);
+        for extension in ["ase", "aseprite"] {
+            assert_eq!(
+                import_kind_for_extension(extension),
+                Some(ImportKind::Aseprite)
+            );
+        }
+        let fields = aseprite_import_fields();
+        assert_eq!(
+            fields.iter().map(|field| field.key).collect::<Vec<_>>(),
+            vec!["pixels_per_unit", "atlas_padding", "filter", "wrap"]
+        );
+        assert!(fields
+            .iter()
+            .all(|field| field.section == ImportSection::AsepriteRoot));
     }
 }

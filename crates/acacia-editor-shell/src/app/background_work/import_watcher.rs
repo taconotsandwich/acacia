@@ -73,6 +73,7 @@ pub(super) struct ImportWatcher {
     project_dir: PathBuf,
     /// The canonical `<project>/assets` directory, used to strip event prefixes.
     watch_root: PathBuf,
+    package_manifest_bytes: Vec<u8>,
     importable_exts: HashSet<String>,
     dependency_index: ImportDependencyIndex,
     deferred_dependency_events: DeferredDependencyEvents,
@@ -111,6 +112,7 @@ impl ImportFlight {
 impl ImportWatcher {
     fn new(
         project_dir: PathBuf,
+        package_manifest_bytes: Vec<u8>,
         importable_exts: Vec<String>,
         dependency_index: ImportDependencyIndex,
         import_lock: Arc<Mutex<()>>,
@@ -125,6 +127,7 @@ impl ImportWatcher {
             watcher,
             project_dir,
             watch_root,
+            package_manifest_bytes,
             importable_exts: importable_exts.into_iter().collect(),
             dependency_index,
             deferred_dependency_events: DeferredDependencyEvents::default(),
@@ -161,6 +164,7 @@ impl ImportWatcher {
         reap_finished_threads(&mut self.worker_threads);
         let changes =
             self.drain_worker_messages(window, session, floating_windows, thumbnails, now);
+        self.refresh_package_importers();
         self.drain_fs_events(now);
         if let Some(batch) = self.debouncer.next_batch(
             now,
@@ -169,6 +173,31 @@ impl ImportWatcher {
             self.spawn_batch(window, session, floating_windows, thumbnails, batch);
         }
         changes
+    }
+
+    fn refresh_package_importers(&mut self) {
+        if self.dependency_index_retry_in_flight {
+            return;
+        }
+        let changed = match importable_extensions_if_packages_changed(
+            &self.project_dir,
+            &self.package_manifest_bytes,
+        ) {
+            Ok(changed) => changed,
+            Err(_) => return,
+        };
+        let Some((manifest_bytes, importable_exts)) = changed else {
+            return;
+        };
+        self.package_manifest_bytes = manifest_bytes;
+        self.importable_exts = importable_exts;
+        match project::project_import_dependency_index(&self.project_dir) {
+            Ok(index) => self.dependency_index = index,
+            Err(_) => {
+                self.dependency_index.clear();
+                self.spawn_dependency_index_retry();
+            }
+        }
     }
 
     fn drain_fs_events(&mut self, now: Instant) {
@@ -555,6 +584,13 @@ pub(super) fn build_import_watcher(
     session: &Rc<RefCell<EditorSession>>,
     project_dir: &Path,
 ) -> Option<ImportWatcher> {
+    let package_manifest_bytes = match std::fs::read(project_dir.join("acacia.toml")) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
+            return None;
+        }
+    };
     let importable_exts = match project::project_importable_extensions(project_dir) {
         Ok(extensions) => extensions,
         Err(error) => {
@@ -572,6 +608,7 @@ pub(super) fn build_import_watcher(
     };
     match ImportWatcher::new(
         project_dir.to_path_buf(),
+        package_manifest_bytes,
         importable_exts,
         dependency_index,
         import_lock,

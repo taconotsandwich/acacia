@@ -1,9 +1,11 @@
 use std::path::Path;
 
+#[cfg(feature = "editor-package-acacia-import-aseprite")]
+use acacia_aseprite::AsepriteImportSettings;
 use acacia_asset::PlatformProfile;
 #[cfg(feature = "editor-package-acacia-audio")]
 use acacia_import::audio_importer::AudioImportSettings;
-use acacia_import::sprite_settings::SpriteImportSettings;
+use acacia_import_support::sprite_settings::SpriteImportSettings;
 
 use crate::import_fields::{
     import_kind_for_extension, ImportFieldDescriptor, ImportKind, ImportSection,
@@ -33,6 +35,8 @@ pub(super) fn import_inspector_fields(
     };
     let descriptors = match import_kind {
         ImportKind::Sprite => crate::import_fields::sprite_import_fields(),
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        ImportKind::Aseprite => crate::import_fields::aseprite_import_fields(),
         #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => crate::import_fields::audio_import_fields(),
         #[cfg(not(feature = "editor-package-acacia-audio"))]
@@ -84,6 +88,22 @@ fn effective_import_tables(
                 texture,
                 sprite,
                 audio_root: acacia_binary::Table::new(),
+                #[cfg(feature = "editor-package-acacia-import-aseprite")]
+                aseprite_root: acacia_binary::Table::new(),
+            })
+        }
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        ImportKind::Aseprite => {
+            let settings = AsepriteImportSettings::load(&source_file).ok()?;
+            let aseprite_root = acacia_binary::to_value(&settings)
+                .ok()
+                .and_then(|value| value.as_table().cloned())
+                .unwrap_or_default();
+            Some(EffectiveImportTables {
+                texture: acacia_binary::Table::new(),
+                sprite: acacia_binary::Table::new(),
+                audio_root: acacia_binary::Table::new(),
+                aseprite_root,
             })
         }
         #[cfg(feature = "editor-package-acacia-audio")]
@@ -97,6 +117,8 @@ fn effective_import_tables(
                 texture: acacia_binary::Table::new(),
                 sprite: acacia_binary::Table::new(),
                 audio_root,
+                #[cfg(feature = "editor-package-acacia-import-aseprite")]
+                aseprite_root: acacia_binary::Table::new(),
             })
         }
         #[cfg(not(feature = "editor-package-acacia-audio"))]
@@ -110,6 +132,8 @@ struct EffectiveImportTables {
     texture: acacia_binary::Table,
     sprite: acacia_binary::Table,
     audio_root: acacia_binary::Table,
+    #[cfg(feature = "editor-package-acacia-import-aseprite")]
+    aseprite_root: acacia_binary::Table,
 }
 
 impl EffectiveImportTables {
@@ -118,6 +142,8 @@ impl EffectiveImportTables {
             ImportSection::Texture => &self.texture,
             ImportSection::Sprite => &self.sprite,
             ImportSection::AudioRoot => &self.audio_root,
+            #[cfg(feature = "editor-package-acacia-import-aseprite")]
+            ImportSection::AsepriteRoot => &self.aseprite_root,
         }
     }
 }

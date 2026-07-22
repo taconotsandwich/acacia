@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
@@ -7,6 +8,22 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
 
 pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
+
+pub(super) fn importable_extensions_if_packages_changed(
+    project_dir: &Path,
+    previous_manifest_bytes: &[u8],
+) -> Result<Option<(Vec<u8>, HashSet<String>)>, String> {
+    let manifest_bytes =
+        std::fs::read(project_dir.join("acacia.toml")).map_err(|error| error.to_string())?;
+    if manifest_bytes == previous_manifest_bytes {
+        return Ok(None);
+    }
+    let extensions = acacia_editor::project::project_importable_extensions(project_dir)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect();
+    Ok(Some((manifest_bytes, extensions)))
+}
 
 /// A terminal outcome of the background worker, sent back to the UI thread and
 /// drained by the viewport tick.
