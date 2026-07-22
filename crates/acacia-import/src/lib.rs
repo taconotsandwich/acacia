@@ -1,8 +1,6 @@
 #[cfg(feature = "acacia-graph")]
 mod acaciadata_graph;
 pub mod acaciadata_importer;
-#[cfg(feature = "acacia-render2d")]
-pub mod aseprite_importer;
 #[cfg(any(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
@@ -11,8 +9,6 @@ pub mod aseprite_importer;
 pub mod atex_texture_encoder;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_importer;
-#[cfg(feature = "acacia-render")]
-pub mod compression;
 pub mod copy_importer;
 pub mod debounce;
 #[cfg(feature = "acacia-import-fbx")]
@@ -35,12 +31,7 @@ pub mod shader_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod sprite_atlas_importer;
 #[cfg(feature = "acacia-render2d")]
-pub mod sprite_emit;
-pub mod sprite_settings;
-#[cfg(feature = "acacia-render2d")]
 pub mod sprite_sheet_importer;
-#[cfg(feature = "acacia-render2d")]
-pub mod sprite_slicing;
 pub mod systems;
 #[cfg(feature = "acacia-terrain")]
 pub mod terrain_data_importer;
@@ -72,8 +63,6 @@ pub mod watcher;
 
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub use acaciadata_importer::AcaciaDataImporter;
-#[cfg(feature = "acacia-render2d")]
-pub use aseprite_importer::AsepriteImporter;
 #[cfg(any(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",

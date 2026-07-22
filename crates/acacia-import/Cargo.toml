@@ -13,6 +13,7 @@ default = [
     "acacia-render",
     "acacia-window",
     "acacia-render2d",
+    "acacia-import-aseprite",
     "acacia-light2d",
     "acacia-render3d",
     "acacia-import-gltf",
@@ -57,21 +58,20 @@ acacia-audio = [
 acacia-render = [
     "acacia-core",
     "dep:acacia-image",
-    "dep:ctt",
     "dep:image",
+    "acacia-import-support/texture",
 ]
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
-    "dep:asefile",
     "dep:base64",
     "dep:crunch",
-    "dep:earcutr",
     "dep:flate2",
     "dep:glob",
     "dep:quick-xml",
     "dep:zstd",
+    "acacia-import-support/sprite",
 ]
 acacia-render3d = ["acacia-render"]
 acacia-terrain = [
@@ -135,6 +135,10 @@ acacia-import-obj = [
     "dep:acacia-model-import",
     "acacia-obj/mesh",
 ]
+acacia-import-aseprite = [
+    "acacia-render2d",
+    "dep:acacia-aseprite",
+]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
@@ -153,6 +157,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
@@ -160,6 +165,7 @@ acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
+acacia-import-support = { path = "../acacia-import-support", default-features = false }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
@@ -184,10 +190,7 @@ zstd = { workspace = true, optional = true }
 quick-xml = { version = "=0.39.4", optional = true }
 flate2 = { version = "=1.1.9", optional = true }
 base64 = { version = "=0.22.1", optional = true }
-asefile = { version = "=0.3.8", optional = true }
-ctt = { version = "=0.4.0", default-features = false, features = ["encoder-intel", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"], optional = true }
 crunch = { version = "=0.5.3", optional = true }
-earcutr = { version = "=0.5.0", optional = true }
 glam.workspace = true
 glob = { workspace = true, optional = true }
 flume.workspace = true
