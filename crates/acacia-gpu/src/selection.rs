@@ -59,7 +59,10 @@ impl std::fmt::Debug for BackendProvider {
 }
 
 impl BackendProvider {
-    fn new(name: impl Into<String>, factory: Arc<dyn RhiBackendFactory>) -> Result<Self, GpuError> {
+    pub(crate) fn new(
+        name: impl Into<String>,
+        factory: Arc<dyn RhiBackendFactory>,
+    ) -> Result<Self, GpuError> {
         let name = name.into();
         if name.is_empty()
             || !name

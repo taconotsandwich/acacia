@@ -2,12 +2,13 @@ use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use acacia_gpu::api::{
-    BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
+    BufferDescriptor as ApiBufferDescriptor, BufferInitDescriptor, CommandEncoderDescriptor,
+    RenderPassColorAttachment, RenderPassDescriptor,
 };
 use acacia_gpu::{
     read_texture_rgba8, BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice,
-    GpuError, LoadOp, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
-    TexturePool, TextureStore, TextureUsages,
+    GpuError, LoadOp, MemoryIntent, Operations, StoreOp, TextureDescriptor, TextureDimension,
+    TextureFormat, TexturePool, TextureStore, TextureUsages,
 };
 
 fn try_init_gpu() -> Option<&'static GpuDevice> {
@@ -82,6 +83,39 @@ fn headless_buffer_write_and_readback_roundtrip() {
 
     let bytes =
         pollster::block_on(gpu.read_buffer(&buffer, 0..16, None)).expect("read initialized buffer");
+    assert_eq!(bytemuck::cast_slice::<u8, u32>(&bytes), expected);
+}
+
+#[test]
+fn mapped_staging_buffer_reads_without_a_second_copy() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let expected = [5_u32, 6, 7, 8];
+    let source = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("phase gate mapped source"),
+            contents: bytemuck::cast_slice(&expected),
+            usage: BufferUsages::COPY_SRC,
+        })
+        .expect("create mapped readback source");
+    let staging = gpu
+        .create_buffer_with_memory(
+            &ApiBufferDescriptor {
+                label: Some("phase gate mapped staging"),
+                size: 16,
+                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+            Some(MemoryIntent::CpuReadback),
+        )
+        .expect("create mapped staging buffer");
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("phase gate mapped copy"),
+    });
+    encoder.copy_buffer_to_buffer(&source, 0, &staging, 0, 16);
+    let submission = gpu.submit(encoder.finish()).expect("submit mapped copy");
+
+    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..16, Some(submission)))
+        .expect("read mapped staging buffer");
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&bytes), expected);
 }
 

@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::Resource;
 use acacia_rhi::{
     AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
-    TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
+    MemoryIntent, PollMode, RhiBackendFactory, RhiDevice, SharedSurfaceTarget, SubmissionId,
+    SubmissionProgress, TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
 };
 
 use crate::api::{
@@ -58,6 +58,30 @@ impl GpuDevice {
         config: &GraphicsConfig,
     ) -> Result<Self, GpuError> {
         let backend = BackendProvider::linked()?;
+        Self::new_async_with_backend(compatible_surface, config, &backend).await
+    }
+
+    pub fn new_with_backend_factory(
+        compatible_surface: Option<SharedSurfaceTarget>,
+        config: &GraphicsConfig,
+        name: impl Into<String>,
+        factory: Arc<dyn RhiBackendFactory>,
+    ) -> Result<Self, GpuError> {
+        pollster::block_on(Self::new_async_with_backend_factory(
+            compatible_surface,
+            config,
+            name,
+            factory,
+        ))
+    }
+
+    pub async fn new_async_with_backend_factory(
+        compatible_surface: Option<SharedSurfaceTarget>,
+        config: &GraphicsConfig,
+        name: impl Into<String>,
+        factory: Arc<dyn RhiBackendFactory>,
+    ) -> Result<Self, GpuError> {
+        let backend = BackendProvider::new(name, factory)?;
         Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 
@@ -418,9 +442,23 @@ impl GpuDevice {
         if range.is_empty() {
             return Ok(Vec::new());
         }
+        if buffer.usage().contains(BufferUsages::MAP_READ) {
+            if let Some(required) = after {
+                let result = self
+                    .raw
+                    .read_buffer(BufferReadback {
+                        buffer: buffer.raw(),
+                        range,
+                        after: required,
+                    })
+                    .await;
+                return self.checked(result);
+            }
+        }
         if !buffer.usage().contains(BufferUsages::COPY_SRC) {
             return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage".to_string(),
+                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency"
+                    .to_string(),
             ));
         }
         if range.start % 4 != 0 {
