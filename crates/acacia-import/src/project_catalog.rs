@@ -51,7 +51,7 @@ where
     let mut libraries = FunctionRegistry::new();
 
     for artifact in artifacts {
-        let library = libraries.load_shared(&artifact.path).map_err(|source| {
+        let library = libraries.load(&artifact.path).map_err(|source| {
             ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),

@@ -47,7 +47,8 @@ fn test_load_and_validate() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    let meta = registry.load(&dylib_path).expect("load should succeed");
+    let library = registry.load(&dylib_path).expect("load should succeed");
+    let meta = library.metadata();
 
     assert_eq!(meta.name, "test_plugin");
     assert_eq!(meta.version, "0.1.0");
@@ -83,9 +84,7 @@ fn test_native_importer_capability_invokes_complete_contract() {
     let cache_dir = temp.path().join("cache");
 
     let mut registry = FunctionRegistry::new();
-    let library = registry
-        .load_shared(&dylib_path)
-        .expect("load fixture plugin");
+    let library = registry.load(&dylib_path).expect("load fixture plugin");
     let importers = library
         .native_importers()
         .expect("validate importer capability")
@@ -174,7 +173,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
     let dylib_path = build_fixture("renamed-plugin");
     let mut registry = FunctionRegistry::new();
     let library = registry
-        .load_shared(&dylib_path)
+        .load(&dylib_path)
         .expect("base plugin manifest is valid");
 
     let error = library
@@ -200,7 +199,8 @@ fn test_abi_mismatch() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .expect_err("should fail with ABI mismatch");
+        .err()
+        .expect("should fail with ABI mismatch");
 
     assert!(
         matches!(
@@ -222,7 +222,8 @@ fn test_missing_export() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .expect_err("should fail with SymbolNotFound");
+        .err()
+        .expect("should fail with SymbolNotFound");
 
     assert!(
         matches!(err, DylibError::SymbolNotFound { .. }),
@@ -238,7 +239,8 @@ fn test_empty_manifest() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .expect_err("should fail with EmptyManifest");
+        .err()
+        .expect("should fail with EmptyManifest");
 
     assert!(
         matches!(err, DylibError::EmptyManifest { .. }),
@@ -254,7 +256,8 @@ fn test_panicking_manifest() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .expect_err("should fail with ManifestPanic");
+        .err()
+        .expect("should fail with ManifestPanic");
 
     assert!(
         matches!(err, DylibError::ManifestPanic { .. }),
@@ -274,7 +277,8 @@ fn test_duplicate_name() {
 
     let err = registry
         .load(&dylib_path)
-        .expect_err("second load should fail with DuplicateName");
+        .err()
+        .expect("second load should fail with DuplicateName");
 
     assert!(
         matches!(err, DylibError::DuplicateName { .. }),
@@ -458,7 +462,8 @@ fn test_plugin_last_error_across_dylib_boundary() {
     // The macro-emitted getter is not a declared export, so loading still
     // validates cleanly against the manifest's `exports` list.
     let mut registry = FunctionRegistry::new();
-    let meta = registry.load(&dylib_path).expect("load should succeed");
+    let library = registry.load(&dylib_path).expect("load should succeed");
+    let meta = library.metadata();
     assert_eq!(meta.name, "error_plugin");
 
     unsafe {
@@ -484,7 +489,8 @@ fn test_symbol_value_present_absent_and_unknown() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    let meta = registry.load(&dylib_path).expect("load should succeed");
+    let library = registry.load(&dylib_path).expect("load should succeed");
+    let meta = library.metadata();
     assert_eq!(meta.name, "test_plugin");
 
     // A present function symbol resolves to `Some` and is callable through the

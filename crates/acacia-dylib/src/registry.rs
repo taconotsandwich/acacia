@@ -32,14 +32,6 @@ impl LoadedLibrary {
         &self.meta
     }
 
-    pub fn exports(&self) -> &[String] {
-        &self.exports
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     pub fn native_importers(
         self: &Arc<Self>,
     ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
@@ -52,7 +44,10 @@ impl LoadedLibrary {
     /// # Safety
     /// `T` must match the actual symbol type. Values remain valid while this
     /// shared library handle is alive.
-    pub unsafe fn symbol_value<T: Copy>(&self, symbol: &[u8]) -> Result<Option<T>, DylibError> {
+    pub(crate) unsafe fn symbol_value<T: Copy>(
+        &self,
+        symbol: &[u8],
+    ) -> Result<Option<T>, DylibError> {
         let Some(library) = self.library.as_ref() else {
             return Ok(None);
         };
@@ -81,15 +76,9 @@ impl FunctionRegistry {
         }
     }
 
-    /// Load a native plugin library from the given path.
-    pub fn load(&mut self, path: &Path) -> Result<&LibMeta, DylibError> {
-        let name = self.load_shared(path)?.metadata().name.clone();
-        Ok(&self.libraries[&name].meta)
-    }
-
     /// Load and register a native plugin, returning a shared handle that keeps
     /// all resolved code and static manifest data resident.
-    pub fn load_shared(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
+    pub fn load(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         let (library, meta, exports) = loader::load_library(path)?;
 
         if self.libraries.contains_key(&meta.name) {
@@ -218,16 +207,6 @@ impl FunctionRegistry {
     /// Check if a library is loaded.
     pub fn is_loaded(&self, name: &str) -> bool {
         self.libraries.contains_key(name)
-    }
-
-    /// Clone the resident handle for a loaded library.
-    pub fn shared_library(&self, name: &str) -> Result<Arc<LoadedLibrary>, DylibError> {
-        self.libraries
-            .get(name)
-            .cloned()
-            .ok_or_else(|| DylibError::NotLoaded {
-                name: name.to_owned(),
-            })
     }
 
     /// Resolve an optional `Copy` symbol (a function pointer or plain value)

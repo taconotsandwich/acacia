@@ -72,7 +72,7 @@ impl App {
         }
         let name = {
             let registry = self.world.resource_mut::<DylibRegistry>();
-            registry.load(path)?.name.clone()
+            registry.load(path)?.metadata().name.clone()
         };
         self.notify_plugin_registered(&name, path);
         Ok(name)
