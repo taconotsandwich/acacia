@@ -247,6 +247,7 @@ mod tests {
     use crate::image_importer::ImageImporter;
     use std::path::PathBuf;
 
+    #[cfg(any(feature = "acacia-import-gltf", feature = "acacia-render"))]
     fn supports_extension(importer: &dyn Importer, extension: &str) -> bool {
         importer
             .metadata()

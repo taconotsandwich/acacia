@@ -37,10 +37,6 @@ impl NativeImporterAdapter {
         Self { importer, metadata }
     }
 
-    pub fn library_name(&self) -> &str {
-        self.importer.library_name()
-    }
-
     fn invoke<Request, Response>(
         &self,
         operation: &'static str,
