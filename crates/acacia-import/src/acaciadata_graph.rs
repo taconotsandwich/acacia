@@ -561,15 +561,7 @@ fn install_graph_outputs(
             dependencies: dependencies.clone(),
         })
         .collect::<Vec<_>>();
-    let primary = outputs
-        .first()
-        .expect("Graph compilation always has a primary output");
-    Ok(ImportResult {
-        output_path: primary.output_path.clone(),
-        output_hash: primary.output_hash.clone(),
-        dependencies,
-        outputs,
-    })
+    Ok(ImportResult { outputs })
 }
 
 fn graph_side_path(

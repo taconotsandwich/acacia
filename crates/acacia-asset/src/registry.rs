@@ -56,6 +56,7 @@ impl AssetRegistry {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "asset registry",
                 version: file.schema,
+                expected: REGISTRY_SCHEMA_V1,
             });
         }
         let mut registry = AssetRegistry::new();

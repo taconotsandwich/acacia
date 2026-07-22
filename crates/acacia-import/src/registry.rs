@@ -5,12 +5,15 @@ mod builtins;
 #[cfg(test)]
 mod catalog_tests;
 
-use acacia_asset::{Importer, PlatformProfile};
+use acacia_asset::{ImportStage, Importer, PlatformProfile};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImporterDescriptor {
     pub id: String,
+    pub algorithm_version: String,
+    pub package: String,
     pub extensions: Vec<String>,
+    pub stage: ImportStage,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -19,6 +22,12 @@ pub enum ImporterRegistrationError {
     EmptyId,
     #[error("importer id `{id}` is malformed")]
     MalformedId { id: String },
+    #[error("importer `{id}` must declare a non-empty algorithm version")]
+    EmptyAlgorithmVersion { id: String },
+    #[error("importer `{id}` must declare a non-empty package")]
+    EmptyPackage { id: String },
+    #[error("importer `{id}` declares malformed package `{package}`")]
+    MalformedPackage { id: String, package: String },
     #[error("importer `{id}` must declare at least one extension")]
     EmptyExtensions { id: String },
     #[error("importer `{id}` declares malformed extension `{extension}`")]
@@ -69,13 +78,26 @@ impl ImporterRegistry {
     }
 
     pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterRegistrationError> {
-        let id = importer.id().to_string();
+        let metadata = importer.metadata();
+        let id = metadata.id.to_string();
         validate_importer_id(&id)?;
+        if metadata.algorithm_version.is_empty() {
+            return Err(ImporterRegistrationError::EmptyAlgorithmVersion { id });
+        }
+        if metadata.package.is_empty() {
+            return Err(ImporterRegistrationError::EmptyPackage { id });
+        }
+        if !is_canonical_token(metadata.package) {
+            return Err(ImporterRegistrationError::MalformedPackage {
+                id,
+                package: metadata.package.to_string(),
+            });
+        }
         if self.id_map.contains_key(&id) {
             return Err(ImporterRegistrationError::DuplicateImporterId { id });
         }
 
-        let declared_extensions = importer.extensions();
+        let declared_extensions = metadata.extensions;
         if declared_extensions.is_empty() {
             return Err(ImporterRegistrationError::EmptyExtensions { id });
         }
@@ -109,7 +131,10 @@ impl ImporterRegistry {
         self.importers.push(Box::new(importer));
         self.descriptors.push(ImporterDescriptor {
             id: id.clone(),
+            algorithm_version: metadata.algorithm_version.to_string(),
+            package: metadata.package.to_string(),
             extensions: extensions.clone(),
+            stage: metadata.stage,
         });
         self.id_map.insert(id, idx);
         for extension in extensions {
@@ -202,14 +227,17 @@ fn validate_importer_id(id: &str) -> Result<(), ImporterRegistrationError> {
     if id.is_empty() {
         return Err(ImporterRegistrationError::EmptyId);
     }
-    if !id.is_ascii()
-        || !id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
-    {
+    if !is_canonical_token(id) {
         return Err(ImporterRegistrationError::MalformedId { id: id.to_string() });
     }
     Ok(())
+}
+
+fn is_canonical_token(value: &str) -> bool {
+    value.is_ascii()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
 }
 
 fn normalize_extension(extension: &str) -> Option<String> {
@@ -295,9 +323,14 @@ mod tests {
             .register(GltfImporter::default())
             .expect("register glTF importer");
         let importer = registry.resolve(Path::new("model.glb")).unwrap();
-        assert!(importer.extensions().contains(&"glb"));
-        assert!(importer.extensions().contains(&"gltf"));
-        assert_eq!(registry.resolve_by_id("gltf").map(Importer::id), Ok("gltf"));
+        assert!(importer.metadata().extensions.contains(&"glb"));
+        assert!(importer.metadata().extensions.contains(&"gltf"));
+        assert_eq!(
+            registry
+                .resolve_by_id("gltf")
+                .map(|importer| importer.metadata().id),
+            Ok("gltf")
+        );
     }
 
     #[cfg(feature = "acacia-render")]
@@ -311,7 +344,7 @@ mod tests {
             .register(ImageImporter::default())
             .expect("register image importer");
         let importer = registry.resolve(Path::new("photo.PNG")).unwrap();
-        assert!(importer.extensions().contains(&"png"));
+        assert!(importer.metadata().extensions.contains(&"png"));
     }
 
     #[cfg(all(
@@ -331,66 +364,74 @@ mod tests {
         let registry = ImporterRegistry::with_defaults();
 
         let glb = registry.resolve(Path::new("a.glb")).unwrap();
-        assert!(glb.extensions().contains(&"glb"));
+        assert!(glb.metadata().extensions.contains(&"glb"));
 
         let fbx = registry.resolve(Path::new("character.fbx")).unwrap();
-        assert!(fbx.extensions().contains(&"fbx"));
+        assert!(fbx.metadata().extensions.contains(&"fbx"));
 
         let obj = registry.resolve(Path::new("prop.obj")).unwrap();
-        assert!(obj.extensions().contains(&"obj"));
-        assert_eq!(registry.resolve_by_id("obj").map(Importer::id), Ok("obj"));
+        assert!(obj.metadata().extensions.contains(&"obj"));
+        assert_eq!(
+            registry
+                .resolve_by_id("obj")
+                .map(|importer| importer.metadata().id),
+            Ok("obj")
+        );
 
         let png = registry.resolve(Path::new("b.png")).unwrap();
-        assert!(png.extensions().contains(&"png"));
+        assert!(png.metadata().extensions.contains(&"png"));
 
         let hdr = registry.resolve(Path::new("sky.hdr")).unwrap();
-        assert!(hdr.extensions().contains(&"hdr"));
+        assert!(hdr.metadata().extensions.contains(&"hdr"));
 
         let txt = registry.resolve(Path::new("c.txt")).unwrap();
-        assert!(txt.extensions().contains(&"txt"));
+        assert!(txt.metadata().extensions.contains(&"txt"));
 
         let wgsl = registry.resolve(Path::new("d.wgsl")).unwrap();
-        assert!(wgsl.extensions().contains(&"wgsl"));
+        assert!(wgsl.metadata().extensions.contains(&"wgsl"));
 
         let wav = registry.resolve(Path::new("e.wav")).unwrap();
-        assert!(wav.extensions().contains(&"wav"));
+        assert!(wav.metadata().extensions.contains(&"wav"));
 
         let ogg = registry.resolve(Path::new("f.ogg")).unwrap();
-        assert!(ogg.extensions().contains(&"ogg"));
+        assert!(ogg.metadata().extensions.contains(&"ogg"));
 
         let tileset_import = registry
             .resolve(Path::new("terrain.tilesetimport"))
             .unwrap();
-        assert!(tileset_import.extensions().contains(&"tilesetimport"));
+        assert!(tileset_import
+            .metadata()
+            .extensions
+            .contains(&"tilesetimport"));
 
         let tmx = registry.resolve(Path::new("level.tmx")).unwrap();
-        assert!(tmx.extensions().contains(&"tmx"));
+        assert!(tmx.metadata().extensions.contains(&"tmx"));
         assert_eq!(
-            tmx.version(),
+            tmx.metadata().algorithm_version,
             crate::TILED_MAP_IMPORTER_FINGERPRINT,
             "tmx should map to TiledMapImporter"
         );
 
         let terrain = registry.resolve(Path::new("world.terrain-tile")).unwrap();
-        assert!(terrain.extensions().contains(&"terrain-tile"));
+        assert!(terrain.metadata().extensions.contains(&"terrain-tile"));
         assert_eq!(
-            terrain.version(),
+            terrain.metadata().algorithm_version,
             crate::TERRAIN_TILE_IMPORTER_V1,
             "terrain-tile should map to TerrainTileImporter"
         );
 
         let tmj = registry.resolve(Path::new("level.tmj")).unwrap();
-        assert!(tmj.extensions().contains(&"tmj"));
+        assert!(tmj.metadata().extensions.contains(&"tmj"));
         assert_eq!(
-            tmj.version(),
+            tmj.metadata().algorithm_version,
             crate::TILED_MAP_IMPORTER_FINGERPRINT,
             "tmj should map to TiledMapImporter"
         );
 
         let html = registry.resolve(Path::new("ui/hud.html")).unwrap();
-        assert!(html.extensions().contains(&"html"));
+        assert!(html.metadata().extensions.contains(&"html"));
         assert_eq!(
-            html.version(),
+            html.metadata().algorithm_version,
             crate::UI_DOCUMENT_IMPORTER_V1,
             "html should map to UIDocumentImporter"
         );

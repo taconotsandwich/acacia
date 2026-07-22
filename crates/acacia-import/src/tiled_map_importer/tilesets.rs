@@ -14,7 +14,7 @@ use acacia_asset::profile::TextureFormatOverride;
 
 use super::tile_layers::TilesetInfo;
 
-pub(super) fn input_files(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
+pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
     let map_dir = map_path.parent().unwrap_or(Path::new("."));
     let mut inputs = Vec::new();
 
@@ -68,7 +68,7 @@ pub(super) fn emit(
             }
             TilesetRef::External { first_gid, source } => {
                 let metadata_path = map_dir.join(source);
-                ctx.add_input_file(metadata_path.clone());
+                ctx.add_fingerprint_input(metadata_path.clone());
                 let metadata = fs::read_to_string(&metadata_path).map_err(|error| {
                     AssetRegistryError::Import(format!(
                         "failed to read external Tiled tileset '{}': {error}",

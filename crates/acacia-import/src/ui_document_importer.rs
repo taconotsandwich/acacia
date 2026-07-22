@@ -14,19 +14,24 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 pub const UI_DOCUMENT_IMPORTER_V1: &str = "v1";
 
 pub struct UIDocumentImporter;
 
 impl Importer for UIDocumentImporter {
-    fn extensions(&self) -> &[&str] {
-        &["html"]
-    }
-
-    fn version(&self) -> &'static str {
-        UI_DOCUMENT_IMPORTER_V1
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "ui-document",
+            algorithm_version: UI_DOCUMENT_IMPORTER_V1,
+            package: "acacia-ui",
+            extensions: &["html"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -67,7 +72,7 @@ mod tests {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: Default::default(),
         }
     }
@@ -107,6 +112,6 @@ mod tests {
     #[test]
     fn declares_html_extension() {
         let importer = UIDocumentImporter;
-        assert_eq!(importer.extensions(), &["html"]);
+        assert_eq!(importer.metadata().extensions, &["html"]);
     }
 }

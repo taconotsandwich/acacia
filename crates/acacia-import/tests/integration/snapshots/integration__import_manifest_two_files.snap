@@ -1,18 +1,41 @@
 ---
 source: crates/acacia-import/tests/integration/lifecycle.rs
+assertion_line: 179
 expression: sorted_manifest
 ---
-schema = 1
+schema = 2
 
-[[entries]]
+[[records]]
+source_path = "assets/mesh.txt"
+profile_name = "desktop"
+importer_id = "copy"
+algorithm_version = "v1"
+input_fingerprint = "<redacted>"
+dependency_snapshots = []
+
+[[records.fingerprint_inputs]]
+path = "<asset-dir>/mesh.txt"
+content_hash = "f2d722bda3e770bf"
+
+[[records.outputs]]
 asset_id = "00000000-0000-0000-0000-000000000001"
-profile_name = "desktop"
-input_fingerprint = "<redacted>"
+type_name = "TextAsset"
+output_path = "<cache-dir>/desktop/00000000-0000-0000-0000-000000000001.bin"
 output_hash = "f2d722bda3e770bf"
-dependencies = []
-[[entries]]
-asset_id = "00000000-0000-0000-0000-000000000002"
+[[records]]
+source_path = "assets/texture.json"
 profile_name = "desktop"
+importer_id = "copy"
+algorithm_version = "v1"
 input_fingerprint = "<redacted>"
+dependency_snapshots = []
+
+[[records.fingerprint_inputs]]
+path = "<asset-dir>/texture.json"
+content_hash = "408556e419c52ee1"
+
+[[records.outputs]]
+asset_id = "00000000-0000-0000-0000-000000000002"
+type_name = "TextAsset"
+output_path = "<cache-dir>/desktop/00000000-0000-0000-0000-000000000002.bin"
 output_hash = "408556e419c52ee1"
-dependencies = []

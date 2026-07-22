@@ -22,7 +22,7 @@ mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
 
-pub use fingerprint::compute_input_fingerprint;
+pub use fingerprint::{compose_importer_fingerprint_salt, compute_input_fingerprint};
 
 pub struct ImportPipeline {
     registry: AssetRegistry,
@@ -46,7 +46,39 @@ pub struct ImportOutcome {
     pub asset_id: AssetId,
     pub importer_id: String,
     pub source_path: String,
-    pub skipped: bool,
+    pub executed: bool,
+    pub artifacts: Vec<ArtifactChange>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ArtifactChangeKind {
+    Added,
+    Updated,
+    Removed,
+    Unchanged,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ArtifactChange {
+    pub kind: ArtifactChangeKind,
+    pub asset_id: AssetId,
+    pub subasset: Option<String>,
+    pub type_name: String,
+    pub output_path: PathBuf,
+    pub output_hash: String,
+    pub dependencies: Vec<AssetId>,
+}
+
+impl ImportOutcome {
+    pub fn is_skipped(&self) -> bool {
+        !self.executed
+    }
+
+    pub fn changed_asset_ids(&self) -> impl Iterator<Item = AssetId> + '_ {
+        self.artifacts.iter().filter_map(|artifact| {
+            (artifact.kind != ArtifactChangeKind::Unchanged).then_some(artifact.asset_id)
+        })
+    }
 }
 
 impl ImportPipeline {
@@ -102,13 +134,10 @@ impl ImportPipeline {
         &self.active_profile
     }
 
-    /// Return the per-profile cache file path for a given asset ID.
-    ///
-    /// `{cache_dir}/{profile_name}/{asset_id}.bin`
-    pub fn cache_path(&self, id: AssetId) -> PathBuf {
-        self.cache_dir
-            .join(&self.active_profile.name)
-            .join(format!("{}.bin", id))
+    pub fn output_path(&self, id: AssetId) -> Option<PathBuf> {
+        self.manifest
+            .output_for_profile(id, &self.active_profile.name)
+            .map(|output| PathBuf::from(&output.output_path))
     }
 
     pub fn registry(&self) -> &AssetRegistry {

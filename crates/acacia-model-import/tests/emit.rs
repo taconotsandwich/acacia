@@ -264,7 +264,7 @@ fn fragment_strings_and_ids_and_primary_rule() {
     assert_eq!(primary.asset_id, asset_id);
     assert_eq!(primary.subasset, None);
     assert_eq!(primary.type_name, "Mesh");
-    assert_eq!(result.output_path, primary.output_path);
+    assert!(!primary.output_path.is_empty());
 
     let outputs = by_subasset(&result);
     let expect = |fragment: &str| {
@@ -513,7 +513,8 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
 
 /// The same thin glue every production consumer wraps around
 /// `acacia_asset::resolve_node_instance_source`: look the fragment path up in
-/// the registered assets, read the per-profile cache bytes, parse strictly.
+/// the registered assets, read the exact per-profile manifest output, parse
+/// strictly.
 struct FragmentResolver {
     project_root: std::path::PathBuf,
     cache_dir: std::path::PathBuf,
@@ -561,12 +562,42 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         .iter()
         .find(|output| output.subasset.as_deref() == Some("node.acacia"))
         .expect("node output");
+    let node_id = node_output.asset_id;
+    let mut manifest = acacia_asset::ImportManifest::new();
+    manifest
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/imported/hero/Hero.fbx".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "test.model".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-model-output".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: result
+                .outputs
+                .iter()
+                .map(|output| acacia_asset::ManifestOutput {
+                    asset_id: output.asset_id,
+                    subasset: output.subasset.clone(),
+                    type_name: output.type_name.clone(),
+                    output_path: output.output_path.clone(),
+                    output_hash: output.output_hash.clone(),
+                    dependencies: output.dependencies.clone(),
+                })
+                .collect(),
+        })
+        .unwrap();
+    std::fs::write(
+        cache_dir.join("import.manifest"),
+        manifest.to_toml().unwrap(),
+    )
+    .unwrap();
 
     let fragment_path = "assets/imported/hero/Hero.fbx#node.acacia";
     let mut resolver = FragmentResolver {
         project_root: project.path().to_path_buf(),
         cache_dir,
-        node_id: node_output.asset_id,
+        node_id,
         fragment_path: fragment_path.to_string(),
     };
 

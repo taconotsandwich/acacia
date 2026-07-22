@@ -26,7 +26,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
+    hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use acacia_render2d::sprite_asset::{
@@ -51,12 +52,14 @@ pub const ASEPRITE_IMPORTER_FINGERPRINT: &str = "binary-value";
 pub struct AsepriteImporter;
 
 impl Importer for AsepriteImporter {
-    fn extensions(&self) -> &[&str] {
-        &["aseprite", "ase"]
-    }
-
-    fn version(&self) -> &'static str {
-        ASEPRITE_IMPORTER_FINGERPRINT
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "aseprite",
+            algorithm_version: ASEPRITE_IMPORTER_FINGERPRINT,
+            package: "acacia-render2d",
+            extensions: &["aseprite", "ase"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -338,12 +341,7 @@ impl Importer for AsepriteImporter {
         outputs.append(&mut sprite_and_atlas);
         outputs.append(&mut animation_outputs);
 
-        Ok(ImportResult {
-            output_path: texture_path.to_string_lossy().to_string(),
-            output_hash: texture_hash,
-            dependencies: Vec::new(),
-            outputs,
-        })
+        Ok(ImportResult { outputs })
     }
 }
 

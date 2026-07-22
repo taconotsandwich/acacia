@@ -70,7 +70,10 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let expected_metadata = map_dir.join("../tilesets/world/terrain.tsj");
     let expected_image = map_dir.join("../tilesets/world/../../images/terrain.png");
     assert_eq!(
-        TiledMapImporter.input_files_for(&map_path, &dir),
+        TiledMapImporter
+            .analyze(&map_path, &dir)
+            .expect("analyze Tiled map")
+            .fingerprint_inputs,
         vec![expected_metadata.clone(), expected_image.clone()]
     );
 
@@ -78,8 +81,8 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let result = TiledMapImporter
         .import(&mut ctx)
         .expect("import external-only TMJ");
-    assert!(ctx.input_files.contains(&expected_metadata));
-    assert!(ctx.input_files.contains(&expected_image));
+    assert!(ctx.fingerprint_inputs.contains(&expected_metadata));
+    assert!(ctx.fingerprint_inputs.contains(&expected_image));
 
     assert_eq!(
         result

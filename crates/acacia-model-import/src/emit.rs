@@ -412,13 +412,7 @@ pub fn emit_model(
         ));
     }
 
-    let primary = outputs[0].clone();
-    Ok(ImportResult {
-        output_path: primary.output_path,
-        output_hash: primary.output_hash,
-        dependencies: primary.dependencies,
-        outputs,
-    })
+    Ok(ImportResult { outputs })
 }
 
 fn write_output(

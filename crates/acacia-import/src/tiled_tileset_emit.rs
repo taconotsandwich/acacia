@@ -85,7 +85,7 @@ pub(crate) fn emit_tiled_tileset_assets(
     scope: &TiledTilesetAssetScope,
     texture: TiledTilesetTextureSettings,
 ) -> Result<EmittedTiledTilesetAssets, AssetRegistryError> {
-    ctx.add_input_file(image_path.to_path_buf());
+    ctx.add_fingerprint_input(image_path.to_path_buf());
 
     let image_bytes = fs::read(image_path).map_err(|error| {
         AssetRegistryError::Import(format!(

@@ -297,11 +297,14 @@ fn source_image_added_as_input_file_for_fingerprinting() {
     )
     .expect("write descriptor");
 
-    let result = TilesetImporter.input_files_for(&descriptor_path, &dir);
+    let result = TilesetImporter
+        .analyze(&descriptor_path, &dir)
+        .expect("analyze tileset")
+        .fingerprint_inputs;
     assert_eq!(
         result,
         vec![png_path],
-        "input_files_for should return the sibling PNG"
+        "analysis should return the sibling PNG"
     );
 
     fs::remove_dir_all(&dir).ok();
@@ -422,7 +425,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let result2 = TilesetImporter.import(&mut ctx2).expect("second import");
 
     assert_eq!(
-        result1.output_hash, result2.output_hash,
+        result1.outputs[0].output_hash, result2.outputs[0].output_hash,
         "reimport of identical content should produce the same hash"
     );
 

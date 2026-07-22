@@ -46,22 +46,21 @@ fn import_pipeline_verify_cache() {
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1, "one file should be imported");
 
-    let id = imported[0];
-
-    // Step 1 keys the cache directory by platform profile.
-    let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
+    let id = imported[0].asset_id;
+    let entry = import_record(&pipeline, "assets/payload.txt");
+    let output = primary_output(entry, id);
+    let cache_file = PathBuf::from(&output.output_path);
     assert!(cache_file.exists(), "cache file must exist after import");
 
     let cached_content = fs::read(&cache_file).expect("read cache file");
     assert_eq!(cached_content, content, "cached content must match source");
 
-    let entry = pipeline.manifest().get(id).expect("manifest entry");
-
     let expected_hash = hash_bytes(content);
     assert_eq!(
-        entry.output_hash, expected_hash,
+        output.output_hash, expected_hash,
         "manifest output_hash must equal hash_bytes of copied content"
     );
+    assert!(output.dependencies.is_empty());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -157,7 +156,9 @@ fn import_manifest_snapshot() {
     ];
     id_pairs.sort_by(|a, b| a.0.cmp(&b.0));
 
-    let mut stabilized = manifest_toml;
+    let mut stabilized = manifest_toml
+        .replace(asset_dir.to_string_lossy().as_ref(), "<asset-dir>")
+        .replace(cache_dir.to_string_lossy().as_ref(), "<cache-dir>");
     for (real_id, placeholder) in &id_pairs {
         stabilized = stabilized.replace(real_id.as_str(), placeholder);
     }
@@ -166,11 +167,11 @@ fn import_manifest_snapshot() {
     // want to bake into the snapshot.
     let stabilized = redact_fingerprint(&stabilized);
 
-    let mut manifest_parts = stabilized.trim().split("[[entries]]");
+    let mut manifest_parts = stabilized.trim().split("[[records]]");
     let header = manifest_parts.next().unwrap_or_default().trim();
     let mut entry_blocks: Vec<String> = manifest_parts
         .filter(|s| !s.trim().is_empty())
-        .map(|block| format!("[[entries]]\n{}", block.trim()))
+        .map(|block| format!("[[records]]\n{}", block.trim()))
         .collect();
     entry_blocks.sort();
     let sorted_manifest = format!("{header}\n\n{}", entry_blocks.join("\n"));
@@ -232,17 +233,18 @@ fn large_file_import_succeeds() {
     let imported = pipeline.import_all().expect("import large file");
     assert_eq!(imported.len(), 1, "one file must be imported");
 
-    let id = imported[0];
-    let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
+    let id = imported[0].asset_id;
+    let entry = import_record(&pipeline, "assets/large.txt");
+    let output = primary_output(entry, id);
+    let cache_file = PathBuf::from(&output.output_path);
     assert!(cache_file.exists(), "cache file for large asset must exist");
 
     let cached = fs::read(&cache_file).expect("read large cache file");
     assert_eq!(cached.len(), 1024 * 1024, "cached file must be 1 MB");
 
-    let entry = pipeline.manifest().get(id).expect("manifest entry");
     let expected_hash = hash_bytes(&large_content);
     assert_eq!(
-        entry.output_hash, expected_hash,
+        output.output_hash, expected_hash,
         "manifest output hash must be correct for large file"
     );
 
@@ -310,22 +312,39 @@ fn delete_source_manifest_cleanup() {
         .lookup_by_path("assets/delete_me.txt")
         .expect("registry entry for delete_me.txt")
         .id;
+    let deleted_output = primary_output(
+        import_record(&pipeline, "assets/delete_me.txt"),
+        id_deleted,
+    );
+    assert!(PathBuf::from(&deleted_output.output_path).is_file());
 
     assert!(
-        pipeline.manifest().get(id_deleted).is_some(),
+        pipeline
+            .manifest()
+            .get_for_profile("assets/delete_me.txt", "desktop")
+            .is_some(),
         "manifest must have an entry for the file before deletion"
     );
 
     fs::remove_file(asset_dir.join("delete_me.txt")).expect("delete source");
 
     assert!(
-        pipeline.manifest().get(id_deleted).is_some(),
+        pipeline
+            .manifest()
+            .get_for_profile("assets/delete_me.txt", "desktop")
+            .is_some(),
         "manifest must still contain the entry for the deleted file (no automatic cleanup)"
     );
 
     let fresh_manifest = ImportManifest::new();
     assert!(
-        fresh_manifest.needs_reimport(id_deleted, "desktop", "anyhash"),
+        fresh_manifest.needs_reimport(
+            "assets/delete_me.txt",
+            "desktop",
+            "copy",
+            "v1",
+            "anyhash"
+        ),
         "a fresh manifest must indicate the deleted asset needs reimport"
     );
 

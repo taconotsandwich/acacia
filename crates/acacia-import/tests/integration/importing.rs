@@ -1,9 +1,9 @@
 /// Phase gate verification: place files, import, verify cache outputs and manifest;
 /// modify one file, re-import, verify only the changed file's manifest hash updated.
 ///
-/// `import_all` returns all asset IDs it processed (it does not filter to only
-/// newly-imported ones). Staleness detection is performed via `stale_assets()`
-/// and by comparing manifest hashes before and after the second import.
+/// `import_all` returns an outcome for every source it processed. Staleness
+/// detection is performed via `stale_assets()` and by comparing the strict
+/// source/profile records before and after the second import.
 #[test]
 fn import_modify_reimport_only_changed() {
     let asset_dir = make_temp_dir("assets");
@@ -21,8 +21,13 @@ fn import_modify_reimport_only_changed() {
         .expect("register copy importer");
 
     // --- First import ---
-    let first_ids = pipeline.import_all().expect("first import_all");
-    assert_eq!(first_ids.len(), 2, "first import should process both files");
+    let first_outcomes = pipeline.import_all().expect("first import_all");
+    assert_eq!(
+        first_outcomes.len(),
+        2,
+        "first import should process both files"
+    );
+    assert!(first_outcomes.iter().all(|outcome| outcome.executed));
 
     // Identify which AssetId belongs to which file via the registry.
     let id_a = pipeline
@@ -36,23 +41,16 @@ fn import_modify_reimport_only_changed() {
         .expect("registry entry for data_b.txt")
         .id;
 
-    // Both cache files must exist.
-    let cache_a = cache_dir.join("desktop").join(format!("{}.bin", id_a));
-    let cache_b = cache_dir.join("desktop").join(format!("{}.bin", id_b));
+    let entry_a_first = import_record(&pipeline, "assets/data_a.txt").clone();
+    let entry_b_first = import_record(&pipeline, "assets/data_b.txt").clone();
+
+    // Exact cache paths come from the manifest outputs, not from a filename convention.
+    let cache_a = PathBuf::from(&primary_output(&entry_a_first, id_a).output_path);
+    let cache_b = PathBuf::from(&primary_output(&entry_b_first, id_b).output_path);
     assert!(cache_a.exists(), "cache file for data_a.txt should exist");
     assert!(cache_b.exists(), "cache file for data_b.txt should exist");
-
-    // Manifest must have entries for both assets.
-    let entry_a_first = pipeline
-        .manifest()
-        .get(id_a)
-        .expect("manifest entry for data_a.txt after first import")
-        .clone();
-    let entry_b_first = pipeline
-        .manifest()
-        .get(id_b)
-        .expect("manifest entry for data_b.txt after first import")
-        .clone();
+    assert_eq!(primary_output(&entry_a_first, id_a).dependencies, Vec::new());
+    assert_eq!(primary_output(&entry_b_first, id_b).dependencies, Vec::new());
 
     // --- Second import with no changes ---
     // stale_assets() should report nothing stale.
@@ -62,25 +60,18 @@ fn import_modify_reimport_only_changed() {
         "no assets should be stale immediately after a fresh import"
     );
 
-    // import_all still returns all IDs (it processes every matching file).
-    let second_ids = pipeline.import_all().expect("second import_all");
+    // import_all still returns every source, while outcomes identify cache hits.
+    let second_outcomes = pipeline.import_all().expect("second import_all");
     assert_eq!(
-        second_ids.len(),
+        second_outcomes.len(),
         2,
         "second import should still enumerate both files"
     );
+    assert!(second_outcomes.iter().all(|outcome| outcome.is_skipped()));
 
     // Manifest hashes must be unchanged.
-    let entry_a_second = pipeline
-        .manifest()
-        .get(id_a)
-        .expect("manifest entry for data_a.txt after second import")
-        .clone();
-    let entry_b_second = pipeline
-        .manifest()
-        .get(id_b)
-        .expect("manifest entry for data_b.txt after second import")
-        .clone();
+    let entry_a_second = import_record(&pipeline, "assets/data_a.txt").clone();
+    let entry_b_second = import_record(&pipeline, "assets/data_b.txt").clone();
     assert_eq!(
         entry_a_first.input_fingerprint, entry_a_second.input_fingerprint,
         "data_a input fingerprint must not change when content is unchanged"
@@ -110,30 +101,32 @@ fn import_modify_reimport_only_changed() {
     );
 
     // --- Third import after modification ---
-    let third_ids = pipeline.import_all().expect("third import_all");
+    let third_outcomes = pipeline.import_all().expect("third import_all");
     assert_eq!(
-        third_ids.len(),
+        third_outcomes.len(),
         2,
         "third import should enumerate both files"
     );
+    let outcome_a = third_outcomes
+        .iter()
+        .find(|outcome| outcome.asset_id == id_a)
+        .expect("third outcome for data_a");
+    let outcome_b = third_outcomes
+        .iter()
+        .find(|outcome| outcome.asset_id == id_b)
+        .expect("third outcome for data_b");
+    assert!(outcome_a.is_skipped(), "unchanged data_a must be skipped");
+    assert!(outcome_b.executed, "modified data_b must execute");
 
     // data_a's source hash must be unchanged (it was not re-imported).
-    let entry_a_third = pipeline
-        .manifest()
-        .get(id_a)
-        .expect("manifest entry for data_a.txt after third import")
-        .clone();
+    let entry_a_third = import_record(&pipeline, "assets/data_a.txt").clone();
     assert_eq!(
         entry_a_first.input_fingerprint, entry_a_third.input_fingerprint,
         "data_a fingerprint must remain stable across the third import"
     );
 
     // data_b's source hash must differ (it was re-imported with new content).
-    let entry_b_third = pipeline
-        .manifest()
-        .get(id_b)
-        .expect("manifest entry for data_b.txt after third import")
-        .clone();
+    let entry_b_third = import_record(&pipeline, "assets/data_b.txt").clone();
     assert_ne!(
         entry_b_first.input_fingerprint, entry_b_third.input_fingerprint,
         "data_b fingerprint must change after the source file was modified"
@@ -185,12 +178,14 @@ fn import_all_creates_registry_and_manifest() {
         "registry must have 3 entries"
     );
 
-    // Manifest must have an entry for each imported AssetId.
-    for &id in &imported {
-        assert!(
-            pipeline.manifest().get(id).is_some(),
-            "manifest must have an entry for every imported AssetId"
-        );
+    // Every outcome must resolve through its source/profile record to one exact output.
+    for outcome in &imported {
+        let source_path = format!("assets/{}", outcome.source_path);
+        let record = import_record(&pipeline, &source_path);
+        let output = primary_output(record, outcome.asset_id);
+        assert_eq!(record.importer_id, outcome.importer_id);
+        assert!(PathBuf::from(&output.output_path).is_file());
+        assert_eq!(output.output_hash, hash_bytes(&fs::read(&output.output_path).unwrap()));
     }
 
     // --- Serialise registry to TOML and round-trip ---
@@ -223,27 +218,16 @@ fn import_all_creates_registry_and_manifest() {
     let restored_manifest =
         ImportManifest::from_toml(&manifest_toml).expect("manifest from_toml round-trip");
 
-    for &id in &imported {
-        let original = pipeline
-            .manifest()
-            .get(id)
-            .expect("original manifest entry");
-        let restored = restored_manifest.get(id).expect("restored manifest entry");
-
+    for outcome in &imported {
+        let source_path = format!("assets/{}", outcome.source_path);
+        let original = import_record(&pipeline, &source_path);
+        let restored = restored_manifest
+            .get_for_profile(&source_path, "desktop")
+            .expect("restored source/profile record");
         assert_eq!(
-            original.input_fingerprint, restored.input_fingerprint,
-            "input_fingerprint must survive round-trip for id {}",
-            id
-        );
-        assert_eq!(
-            original.output_hash, restored.output_hash,
-            "output_hash must survive round-trip for id {}",
-            id
-        );
-        assert_eq!(
-            original.dependencies, restored.dependencies,
-            "dependencies must survive round-trip for id {}",
-            id
+            original, restored,
+            "complete record must survive round-trip for {}",
+            outcome.asset_id
         );
     }
 
@@ -286,9 +270,13 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
             .unwrap_or_else(|| panic!("registry entry for {name}"));
         assert_eq!(entry.type_name.as_deref(), Some("BinaryAsset"));
 
-        let cache_file = cache_dir.join("desktop").join(format!("{}.bin", entry.id));
+        let record = import_record(&pipeline, &format!("assets/{name}"));
+        let output = primary_output(record, entry.id);
+        assert_eq!(output.type_name, "BinaryAsset");
+        assert!(output.dependencies.is_empty());
         assert_eq!(
-            fs::read(cache_file).unwrap_or_else(|_| panic!("read cache file for {name}")),
+            fs::read(&output.output_path)
+                .unwrap_or_else(|_| panic!("read recorded output for {name}")),
             bytes
         );
     }
@@ -321,19 +309,13 @@ fn asset_id_stable_on_reimport_same_content() {
         .expect("registry entry")
         .id;
 
-    let hash_first = pipeline
-        .manifest()
-        .get(id)
-        .expect("manifest entry first")
+    let hash_first = import_record(&pipeline, "assets/stable.txt")
         .input_fingerprint
         .clone();
 
     pipeline.import_all().expect("second import");
 
-    let hash_second = pipeline
-        .manifest()
-        .get(id)
-        .expect("manifest entry second")
+    let hash_second = import_record(&pipeline, "assets/stable.txt")
         .input_fingerprint
         .clone();
 
@@ -345,9 +327,10 @@ fn asset_id_stable_on_reimport_same_content() {
     // The output hash is still a raw content hash; assert that it tracks the
     // source bytes exactly.
     let expected_hash = hash_bytes(content);
-    let entry = pipeline.manifest().get(id).expect("entry");
+    let entry = import_record(&pipeline, "assets/stable.txt");
+    let output = primary_output(entry, id);
     assert_eq!(
-        entry.output_hash, expected_hash,
+        output.output_hash, expected_hash,
         "output hash must match hash_bytes of the raw source content"
     );
 

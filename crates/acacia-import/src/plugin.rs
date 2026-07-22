@@ -208,8 +208,15 @@ mod tests {
         pipeline
             .register_importer(CopyImporter)
             .expect("register copy importer");
-        let id = pipeline.import_file(&source).expect("import doc.txt");
-        let initial_bytes = std::fs::read(pipeline.cache_path(id)).expect("read cache artifact");
+        let outcome = pipeline.import_file(&source).expect("import doc.txt");
+        let id = outcome.asset_id;
+        let output_path = outcome
+            .artifacts
+            .iter()
+            .find(|artifact| artifact.asset_id == id)
+            .map(|artifact| artifact.output_path.as_path())
+            .expect("primary cache artifact");
+        let initial_bytes = std::fs::read(output_path).expect("read cache artifact");
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);

@@ -2,7 +2,10 @@ use std::fs;
 use std::io::Cursor;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
+};
 use acacia_audio::stream::imported::write_imported_audio_header;
 use acacia_audio::{AudioClipLoadType, AudioCodec};
 use serde::{Deserialize, Serialize};
@@ -77,23 +80,39 @@ impl AudioMetadata {
 pub struct AudioImporter;
 
 impl Importer for AudioImporter {
-    fn id(&self) -> &'static str {
-        "audio"
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "audio",
+            algorithm_version: "v1",
+            package: "acacia-audio",
+            extensions: &["wav", "ogg"],
+            stage: ImportStage::Source,
+        }
     }
 
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["wav", "ogg"]
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let Some(sidecar) = audio_sidecar_path(source) else {
+            return Ok(ImportAnalysis::default());
+        };
+        Ok(ImportAnalysis {
+            fingerprint_inputs: vec![sidecar.clone()],
+            claimed_sources: vec![sidecar],
+        })
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let ext = source
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
 
-        let format = match ext {
+        let format = match ext.as_str() {
             "wav" => AudioFormat::Wav,
             "ogg" => AudioFormat::Ogg,
             _ => {
@@ -269,9 +288,20 @@ mod tests {
     #[test]
     fn extensions_contains_wav_and_ogg() {
         let importer = AudioImporter;
-        let exts = importer.extensions();
+        let exts = importer.metadata().extensions;
         assert!(exts.contains(&"wav"));
         assert!(exts.contains(&"ogg"));
+    }
+
+    #[test]
+    fn analysis_fingerprints_and_claims_audio_sidecar() {
+        let source = Path::new("/project/assets/music.wav");
+        let sidecar = Path::new("/project/assets/music.wav.audioimport").to_path_buf();
+        let analysis = AudioImporter
+            .analyze(source, Path::new("/project/assets"))
+            .expect("analyze audio");
+        assert_eq!(analysis.fingerprint_inputs, vec![sidecar.clone()]);
+        assert_eq!(analysis.claimed_sources, vec![sidecar]);
     }
 
     #[test]
@@ -293,9 +323,9 @@ mod tests {
             .import(&mut ctx)
             .expect("import should succeed");
 
-        assert!(result.output_path.ends_with(".bin"));
+        assert!(result.outputs[0].output_path.ends_with(".bin"));
 
-        let cached = fs::read(&result.output_path).expect("read cached file");
+        let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"AAUD");
         let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
         assert_eq!(
@@ -315,6 +345,27 @@ mod tests {
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_accepts_uppercase_wav_extension() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_file = source_dir.join("sound.WAV");
+        fs::write(&source_file, generate_wav_bytes(44_100, 1, 16)).expect("write source");
+
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        let result = AudioImporter
+            .import(&mut ctx)
+            .expect("uppercase WAV imports");
+
+        assert_eq!(result.outputs[0].type_name, "AudioClip");
+        fs::remove_dir_all(source_dir).ok();
+        fs::remove_dir_all(cache_dir).ok();
     }
 
     #[test]
@@ -341,7 +392,7 @@ mod tests {
             .import(&mut ctx)
             .expect("import should succeed");
 
-        let cached = fs::read(&result.output_path).expect("read cached file");
+        let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
         assert_eq!(load_type, 1);
 

@@ -93,7 +93,10 @@ pub use image_importer::ImageImporter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_FINGERPRINT};
 #[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;
-pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
+pub use pipeline::{
+    compose_importer_fingerprint_salt, compute_input_fingerprint, ArtifactChange,
+    ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
+};
 pub use plugin::AssetWatcherPlugin;
 pub use registry::{
     ImporterDescriptor, ImporterRegistrationError, ImporterRegistry, ImporterResolutionError,

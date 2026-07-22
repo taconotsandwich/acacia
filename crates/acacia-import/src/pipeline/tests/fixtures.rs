@@ -1,10 +1,12 @@
 use super::*;
 use acacia_asset::{
-    project_import_cache_dir, AssetRegistryError, ImportContext, ImportResult, Importer,
-    PlatformProfile,
+    project_import_cache_dir, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult,
+    ImportStage, Importer, ImporterMetadata, PlatformProfile,
 };
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 fn make_temp_dir() -> PathBuf {
     let id = acacia_core::AssetId::new();
@@ -16,12 +18,8 @@ fn make_temp_dir() -> PathBuf {
 struct MultiOutputImporter;
 
 impl Importer for MultiOutputImporter {
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["multi"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-multi-output", &["multi"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -40,9 +38,6 @@ impl Importer for MultiOutputImporter {
         fs::write(&material_path, material_bytes)?;
 
         Ok(ImportResult {
-            output_path: primary_path.clone(),
-            output_hash: acacia_asset::hash_bytes(primary_bytes),
-            dependencies: Vec::new(),
             outputs: vec![
                 acacia_asset::ImportOutput {
                     asset_id: ctx.asset_id,
@@ -68,12 +63,8 @@ impl Importer for MultiOutputImporter {
 struct ShrinkingOutputImporter;
 
 impl Importer for ShrinkingOutputImporter {
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["shrink"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-shrinking-output", &["shrink"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -121,24 +112,15 @@ impl Importer for ShrinkingOutputImporter {
             });
         }
 
-        Ok(ImportResult {
-            output_path: primary_path,
-            output_hash: acacia_asset::hash_bytes(primary_bytes),
-            dependencies: Vec::new(),
-            outputs,
-        })
+        Ok(ImportResult { outputs })
     }
 }
 
 struct StubTextureImporter;
 
 impl Importer for StubTextureImporter {
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["png"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-stub-texture", &["png"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -161,16 +143,8 @@ impl Importer for StubTextureImporter {
 struct ConflictingTextImporter;
 
 impl Importer for ConflictingTextImporter {
-    fn id(&self) -> &'static str {
-        "conflicting-text"
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["TXT"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("conflicting-text", &["TXT"])
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -181,12 +155,8 @@ impl Importer for ConflictingTextImporter {
 struct PathDependentImporter;
 
 impl Importer for PathDependentImporter {
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["dep"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-path-dependent", &["dep"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -211,27 +181,26 @@ impl Importer for PathDependentImporter {
     }
 }
 
-/// Importer that declares one sibling file via `input_files_for` and
-/// records it in `ImportContext.input_files`. Used to verify the
+/// Importer that declares one sibling file through analysis and
+/// records it in `ImportContext.fingerprint_inputs`. Used to verify the
 /// composite-fingerprint logic.
 struct SidecarAwareImporter;
 
 impl Importer for SidecarAwareImporter {
-    fn version(&self) -> &'static str {
-        "v1"
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-sidecar-aware", &["sidecared"])
     }
 
-    fn extensions(&self) -> &[&str] {
-        &["sidecared"]
-    }
-
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = source.with_extension("sidecared.sidecar");
-        if sidecar.exists() {
-            vec![sidecar]
-        } else {
-            Vec::new()
-        }
+        Ok(ImportAnalysis {
+            fingerprint_inputs: vec![sidecar.clone()],
+            claimed_sources: vec![sidecar],
+        })
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -254,16 +223,8 @@ impl Importer for SidecarAwareImporter {
 struct FailingAfterWriteImporter;
 
 impl Importer for FailingAfterWriteImporter {
-    fn id(&self) -> &'static str {
-        "failing-after-write"
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["fail"]
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("failing-after-write", &["fail"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -271,4 +232,348 @@ impl Importer for FailingAfterWriteImporter {
         fs::write(output_path, b"partial").expect("write partial output");
         Err(AssetRegistryError::Import("forced failure".to_string()))
     }
+}
+
+struct CrossProfileOutputImporter;
+
+impl Importer for CrossProfileOutputImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-cross-profile-output", &["crossprofile"])
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = PathBuf::from(&ctx.cache_dir).join("mobile/artifact.bin");
+        std::fs::create_dir_all(output_path.parent().unwrap())?;
+        std::fs::write(&output_path, b"wrong profile")?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "BinaryAsset",
+            output_path.to_string_lossy(),
+            acacia_asset::hash_bytes(b"wrong profile"),
+            Vec::new(),
+        ))
+    }
+}
+
+fn test_importer_metadata(
+    id: &'static str,
+    extensions: &'static [&'static str],
+) -> ImporterMetadata {
+    ImporterMetadata {
+        id,
+        algorithm_version: "v1",
+        package: "acacia-core",
+        extensions,
+        stage: ImportStage::Source,
+    }
+}
+
+struct HandoverImporter {
+    id: &'static str,
+    payload: &'static [u8],
+}
+
+impl Importer for HandoverImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: self.id,
+            algorithm_version: "same-algorithm",
+            package: "acacia-core",
+            extensions: &["handover"],
+            stage: ImportStage::Source,
+        }
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = Path::new(&output_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&output_path, self.payload)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "BinaryAsset",
+            output_path,
+            acacia_asset::hash_bytes(self.payload),
+            Vec::new(),
+        ))
+    }
+}
+
+struct ExtensionSwitchingImporter;
+
+impl Importer for ExtensionSwitchingImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-extension-switching", &["switch"])
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let extension = fs::read_to_string(&ctx.source_path)?;
+        let extension = extension.trim();
+        if !matches!(extension, "bin" | "tex") {
+            return Err(AssetRegistryError::Import(format!(
+                "unsupported test output extension: {extension}"
+            )));
+        }
+        let payload = format!("artifact:{extension}");
+        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension(extension);
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&output_path, payload.as_bytes())?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "SwitchingAsset",
+            output_path.to_string_lossy().to_string(),
+            acacia_asset::hash_bytes(payload.as_bytes()),
+            Vec::new(),
+        ))
+    }
+}
+
+type ExecutionCounts = Arc<Mutex<HashMap<String, usize>>>;
+
+struct AggregateOrderImporter {
+    latest_outputs: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+}
+
+impl AggregateOrderImporter {
+    fn new() -> Self {
+        Self {
+            latest_outputs: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+}
+
+impl Importer for AggregateOrderImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "test-aggregate-order",
+            algorithm_version: "v1",
+            package: "acacia-core",
+            extensions: &["order"],
+            stage: ImportStage::Aggregate,
+        }
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(&ctx.source_path);
+        let file_name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+        let (payload, dependencies) = match file_name {
+            "z-upstream.order" => (fs::read(source)?, Vec::new()),
+            "b-middle.order" => {
+                let upstream = self
+                    .latest_outputs
+                    .lock()
+                    .expect("latest output lock")
+                    .get("z-upstream.order")
+                    .cloned()
+                    .unwrap_or_else(|| b"missing-upstream".to_vec());
+                (
+                    [b"middle:".as_slice(), upstream.as_slice()].concat(),
+                    vec![required_asset_reference(
+                        ctx,
+                        "project://assets/z-upstream.order",
+                    )?],
+                )
+            }
+            "a-downstream.order" => {
+                let middle = self
+                    .latest_outputs
+                    .lock()
+                    .expect("latest output lock")
+                    .get("b-middle.order")
+                    .cloned()
+                    .unwrap_or_else(|| b"missing-middle".to_vec());
+                (
+                    [b"downstream:".as_slice(), middle.as_slice()].concat(),
+                    vec![required_asset_reference(
+                        ctx,
+                        "project://assets/b-middle.order",
+                    )?],
+                )
+            }
+            other => {
+                return Err(AssetRegistryError::Import(format!(
+                    "unexpected aggregate-order source: {other}"
+                )))
+            }
+        };
+        self.latest_outputs
+            .lock()
+            .expect("latest output lock")
+            .insert(file_name.to_string(), payload.clone());
+
+        let output_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = Path::new(&output_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&output_path, &payload)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "AggregateOrderAsset",
+            output_path,
+            acacia_asset::hash_bytes(&payload),
+            dependencies,
+        ))
+    }
+}
+
+struct DependencyChainImporter {
+    executions: ExecutionCounts,
+}
+
+impl DependencyChainImporter {
+    fn new() -> (Self, ExecutionCounts) {
+        let executions = Arc::new(Mutex::new(HashMap::new()));
+        (
+            Self {
+                executions: Arc::clone(&executions),
+            },
+            executions,
+        )
+    }
+}
+
+impl Importer for DependencyChainImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-dependency-chain", &["chain"])
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(&ctx.source_path);
+        let file_name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+        *self
+            .executions
+            .lock()
+            .expect("execution counter lock")
+            .entry(file_name.to_string())
+            .or_default() += 1;
+
+        let leaf_value = dependency_leaf_value(ctx)?;
+        let (payload, dependencies) = match file_name {
+            "c-leaf.chain" => (leaf_value, Vec::new()),
+            "b-middle.chain" => (
+                [b"middle:".as_slice(), leaf_value.as_slice()].concat(),
+                vec![required_asset_reference(
+                    ctx,
+                    "project://assets/c-leaf.chain",
+                )?],
+            ),
+            "a-root.chain" => (
+                [b"root:".as_slice(), leaf_value.as_slice()].concat(),
+                vec![required_asset_reference(
+                    ctx,
+                    "project://assets/b-middle.chain",
+                )?],
+            ),
+            other => {
+                return Err(AssetRegistryError::Import(format!(
+                    "unexpected dependency-chain source: {other}"
+                )))
+            }
+        };
+
+        let output_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = Path::new(&output_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&output_path, &payload)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "ChainAsset",
+            output_path,
+            acacia_asset::hash_bytes(&payload),
+            dependencies,
+        ))
+    }
+}
+
+struct DependencyCycleImporter {
+    executions: ExecutionCounts,
+}
+
+impl DependencyCycleImporter {
+    fn new() -> (Self, ExecutionCounts) {
+        let executions = Arc::new(Mutex::new(HashMap::new()));
+        (
+            Self {
+                executions: Arc::clone(&executions),
+            },
+            executions,
+        )
+    }
+}
+
+impl Importer for DependencyCycleImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("test-dependency-cycle", &["cycle"])
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(&ctx.source_path);
+        let file_name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))?;
+        let execution = {
+            let mut executions = self.executions.lock().expect("execution counter lock");
+            let execution = executions.entry(file_name.to_string()).or_default();
+            *execution += 1;
+            *execution
+        };
+
+        let dependency_reference = match file_name {
+            "a-first.cycle" => "project://assets/z-last.cycle",
+            "z-last.cycle" => "project://assets/a-first.cycle",
+            other => {
+                return Err(AssetRegistryError::Import(format!(
+                    "unexpected dependency-cycle source: {other}"
+                )))
+            }
+        };
+        let dependency = required_asset_reference(ctx, dependency_reference)?;
+        let mut payload = fs::read(source)?;
+        payload.extend_from_slice(format!(":execution-{execution}").as_bytes());
+        let output_path = ctx.cache_path(ctx.asset_id);
+        if let Some(parent) = Path::new(&output_path).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&output_path, &payload)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "CycleAsset",
+            output_path,
+            acacia_asset::hash_bytes(&payload),
+            vec![dependency],
+        ))
+    }
+}
+
+fn dependency_leaf_value(ctx: &ImportContext) -> Result<Vec<u8>, AssetRegistryError> {
+    let asset_dir = ctx
+        .asset_dir
+        .as_deref()
+        .ok_or_else(|| AssetRegistryError::Import("test asset directory is missing".to_string()))?;
+    let bytes = fs::read(Path::new(asset_dir).join("c-leaf.chain"))?;
+    if bytes.starts_with(b"same:") {
+        Ok(b"same".to_vec())
+    } else {
+        Ok(bytes)
+    }
+}
+
+fn required_asset_reference(
+    ctx: &ImportContext,
+    reference: &str,
+) -> Result<acacia_core::AssetId, AssetRegistryError> {
+    ctx.resolve_asset_reference(reference).ok_or_else(|| {
+        AssetRegistryError::Import(format!("test dependency did not resolve: {reference}"))
+    })
 }

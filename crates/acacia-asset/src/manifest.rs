@@ -1,179 +1,569 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+#[cfg(any(feature = "authoring", test))]
+use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(feature = "authoring", test))]
 use crate::error::AssetRegistryError;
+use crate::validate_profile_cache_key;
 
-/// Composite key for a manifest entry. An asset can have one cached artifact
-/// per platform profile, so the manifest is keyed by both the asset id and the
-/// profile name (`"desktop"`, `"mobile"`, ...).
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 2;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ManifestKey {
-    pub asset_id: AssetId,
+    pub source_path: String,
     pub profile_name: String,
 }
 
 impl ManifestKey {
-    pub fn new(asset_id: AssetId, profile_name: impl Into<String>) -> Self {
-        Self {
-            asset_id,
-            profile_name: profile_name.into(),
-        }
+    pub fn new(
+        source_path: impl AsRef<str>,
+        profile_name: impl Into<String>,
+    ) -> Result<Self, AssetRegistryError> {
+        let profile_name = profile_name.into();
+        validate_profile_cache_key(&profile_name)?;
+        Ok(Self {
+            source_path: normalize_manifest_path(source_path.as_ref())?,
+            profile_name,
+        })
     }
 }
 
-/// On-disk manifest entry. `input_fingerprint` is the composite hash of:
-/// - source bytes
-/// - all input-file bytes (siblings declared by the importer + files the
-///   importer registers via `ctx.add_input_file`)
-/// - importer logic version
-/// - platform-profile fingerprint
-///
-/// Changing any of those forces a reimport on the next run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// One file involved in the input fingerprint. A missing `content_hash`
+/// records that the path did not exist when the import completed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ManifestEntry {
+pub struct FingerprintInput {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+}
+
+/// The output state of an asset dependency when the source was imported. A
+/// missing `output_hash` records an unresolved or missing dependency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DependencySnapshot {
     pub asset_id: AssetId,
-    /// Platform profile this entry was produced under.
-    pub profile_name: String,
-    /// Composite input fingerprint.
-    pub input_fingerprint: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_hash: Option<String>,
+}
+
+/// One exact cache artifact emitted by an import.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestOutput {
+    pub asset_id: AssetId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subasset: Option<String>,
+    pub type_name: String,
+    pub output_path: String,
     pub output_hash: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<AssetId>,
 }
 
-#[cfg(any(feature = "authoring", test))]
-const MANIFEST_SCHEMA_V1: u32 = 1;
+/// Complete import state for one normalized source path and platform profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportRecord {
+    pub source_path: String,
+    pub profile_name: String,
+    pub importer_id: String,
+    pub algorithm_version: String,
+    pub input_fingerprint: String,
+    pub fingerprint_inputs: Vec<FingerprintInput>,
+    pub dependency_snapshots: Vec<DependencySnapshot>,
+    pub outputs: Vec<ManifestOutput>,
+}
 
-/// Wire format for the sole supported import manifest schema.
+#[cfg(any(feature = "authoring", test))]
+#[derive(Debug, Deserialize)]
+struct ManifestSchema {
+    schema: u32,
+}
+
 #[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ManifestFile {
     schema: u32,
-    entries: Vec<ManifestEntry>,
+    records: Vec<ImportRecord>,
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct ImportManifest {
-    entries: HashMap<ManifestKey, ManifestEntry>,
+    records: HashMap<ManifestKey, ImportRecord>,
 }
 
 impl ImportManifest {
     pub fn new() -> Self {
-        ImportManifest {
-            entries: HashMap::new(),
+        Self {
+            records: HashMap::new(),
         }
     }
 
-    /// Parse the exact v1 manifest schema.
+    /// Parse only the current generated-manifest schema. The preliminary
+    /// schema read lets callers distinguish a stale generated manifest from a
+    /// malformed current one without interpreting the stale record shape.
     #[cfg(any(feature = "authoring", test))]
-    pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
-        let file: ManifestFile = toml::from_str(s)?;
-        if file.schema != MANIFEST_SCHEMA_V1 {
+    pub fn from_toml(source: &str) -> Result<Self, AssetRegistryError> {
+        let schema: ManifestSchema = toml::from_str(source)?;
+        if schema.schema != IMPORT_MANIFEST_SCHEMA {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "import manifest",
-                version: file.schema,
+                version: schema.schema,
+                expected: IMPORT_MANIFEST_SCHEMA,
             });
         }
-        let mut manifest = ImportManifest::new();
-        for mut entry in file.entries {
-            if entry.profile_name.is_empty() {
-                return Err(AssetRegistryError::Import(
-                    "manifest profile_name must not be empty".to_string(),
-                ));
-            }
-            normalize_dependencies(&mut entry.dependencies);
-            let key = ManifestKey::new(entry.asset_id, entry.profile_name.clone());
-            if manifest.entries.insert(key, entry).is_some() {
-                return Err(AssetRegistryError::Duplicate("manifest entry".to_string()));
-            }
+
+        let file: ManifestFile = toml::from_str(source)?;
+        let mut manifest = Self::new();
+        for record in file.records {
+            manifest.insert_new(record)?;
         }
         Ok(manifest)
     }
 
     #[cfg(any(feature = "authoring", test))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
-        let mut entries: Vec<ManifestEntry> = self.entries.values().cloned().collect();
-        for entry in &mut entries {
-            normalize_dependencies(&mut entry.dependencies);
-        }
-        entries.sort_by(|a, b| {
-            a.asset_id
-                .to_string()
-                .cmp(&b.asset_id.to_string())
+        let mut records = self
+            .records
+            .values()
+            .cloned()
+            .map(canonicalize_record)
+            .collect::<Result<Vec<_>, _>>()?;
+        records.sort_by(|a, b| {
+            a.source_path
+                .cmp(&b.source_path)
                 .then_with(|| a.profile_name.cmp(&b.profile_name))
         });
-        let file = ManifestFile {
-            schema: MANIFEST_SCHEMA_V1,
-            entries,
+        Ok(toml::to_string(&ManifestFile {
+            schema: IMPORT_MANIFEST_SCHEMA,
+            records,
+        })?)
+    }
+
+    pub fn upsert(
+        &mut self,
+        record: ImportRecord,
+    ) -> Result<Option<ImportRecord>, AssetRegistryError> {
+        let record = canonicalize_record(record)?;
+        let key = ManifestKey::new(&record.source_path, record.profile_name.clone())?;
+        self.validate_output_ownership(&record, Some(&key))?;
+        Ok(self.records.insert(key, record))
+    }
+
+    pub fn remove_source(&mut self, source_path: &str) -> Vec<ImportRecord> {
+        let Ok(source_path) = normalize_manifest_path(source_path) else {
+            return Vec::new();
         };
-        Ok(toml::to_string(&file)?)
-    }
-
-    pub fn update(&mut self, mut entry: ManifestEntry) {
-        normalize_dependencies(&mut entry.dependencies);
-        let key = ManifestKey::new(entry.asset_id, entry.profile_name.clone());
-        self.entries.insert(key, entry);
-    }
-
-    pub fn remove_asset(&mut self, id: AssetId) -> Vec<ManifestEntry> {
         let keys: Vec<ManifestKey> = self
-            .entries
+            .records
             .keys()
-            .filter(|key| key.asset_id == id)
+            .filter(|key| key.source_path == source_path)
             .cloned()
             .collect();
         keys.into_iter()
-            .filter_map(|key| self.entries.remove(&key))
+            .filter_map(|key| self.records.remove(&key))
             .collect()
     }
 
-    /// Look up an entry for a specific profile. Use [`get_any`] when callers
-    /// only need any cached entry regardless of profile.
-    pub fn get_for_profile(&self, id: AssetId, profile_name: &str) -> Option<&ManifestEntry> {
-        let key = ManifestKey::new(id, profile_name);
-        self.entries.get(&key)
+    pub fn remove_for_profile(
+        &mut self,
+        source_path: &str,
+        profile_name: &str,
+    ) -> Option<ImportRecord> {
+        let key = ManifestKey::new(source_path, profile_name.to_string()).ok()?;
+        self.records.remove(&key)
     }
 
-    /// Look up any entry for the given asset id. Helpful for the common case
-    /// where the caller does not know (or care) about the active profile —
-    /// e.g. dependent-tracking and cache-file resolution where the caller
-    /// just wants "any cached entry for this asset".
-    pub fn get(&self, id: AssetId) -> Option<&ManifestEntry> {
-        self.get_for_profile(id, "desktop").or_else(|| {
-            self.entries
-                .iter()
-                .find_map(|(k, v)| (k.asset_id == id).then_some(v))
+    pub fn get_for_profile(&self, source_path: &str, profile_name: &str) -> Option<&ImportRecord> {
+        let key = ManifestKey::new(source_path, profile_name.to_string()).ok()?;
+        self.records.get(&key)
+    }
+
+    pub fn needs_reimport(
+        &self,
+        source_path: &str,
+        profile_name: &str,
+        importer_id: &str,
+        algorithm_version: &str,
+        input_fingerprint: &str,
+    ) -> bool {
+        self.get_for_profile(source_path, profile_name)
+            .is_none_or(|record| {
+                record.importer_id != importer_id
+                    || record.algorithm_version != algorithm_version
+                    || record.input_fingerprint != input_fingerprint
+            })
+    }
+
+    pub fn record_for_output(
+        &self,
+        asset_id: AssetId,
+        profile_name: &str,
+    ) -> Option<&ImportRecord> {
+        self.records.values().find(|record| {
+            record.profile_name == profile_name
+                && record
+                    .outputs
+                    .iter()
+                    .any(|output| output.asset_id == asset_id)
         })
     }
 
-    pub fn needs_reimport(&self, id: AssetId, profile_name: &str, current_fp: &str) -> bool {
-        match self.get_for_profile(id, profile_name) {
-            None => true,
-            Some(entry) => entry.input_fingerprint != current_fp,
-        }
+    pub fn output_for_profile(
+        &self,
+        asset_id: AssetId,
+        profile_name: &str,
+    ) -> Option<&ManifestOutput> {
+        self.record_for_output(asset_id, profile_name)
+            .and_then(|record| {
+                record
+                    .outputs
+                    .iter()
+                    .find(|output| output.asset_id == asset_id)
+            })
     }
 
-    pub fn dependencies_of(&self, id: AssetId) -> Vec<AssetId> {
-        self.get(id)
-            .map(|entry| entry.dependencies.clone())
+    pub fn dependencies_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<AssetId> {
+        self.output_for_profile(asset_id, profile_name)
+            .map(|output| output.dependencies.clone())
             .unwrap_or_default()
     }
 
-    pub fn dependents_of(&self, id: AssetId) -> Vec<AssetId> {
+    pub fn dependents_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<AssetId> {
         let mut dependents: Vec<AssetId> = self
-            .entries
+            .records
             .values()
-            .filter(|e| e.dependencies.contains(&id))
-            .map(|e| e.asset_id)
+            .filter(|record| record.profile_name == profile_name)
+            .flat_map(|record| record.outputs.iter())
+            .filter(|output| output.dependencies.contains(&asset_id))
+            .map(|output| output.asset_id)
             .collect();
-        dependents.sort_by_key(|id| id.to_string());
-        dependents.dedup();
+        normalize_dependencies(&mut dependents);
         dependents
     }
+
+    pub fn dependent_sources_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<String> {
+        let mut sources: Vec<String> = self
+            .records
+            .values()
+            .filter(|record| {
+                record.profile_name == profile_name
+                    && record
+                        .outputs
+                        .iter()
+                        .any(|output| output.dependencies.contains(&asset_id))
+            })
+            .map(|record| record.source_path.clone())
+            .collect();
+        sources.sort();
+        sources.dedup();
+        sources
+    }
+
+    pub fn all_records(&self) -> impl Iterator<Item = &ImportRecord> {
+        self.records.values()
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    fn insert_new(&mut self, record: ImportRecord) -> Result<(), AssetRegistryError> {
+        let record = canonicalize_record(record)?;
+        let key = ManifestKey::new(&record.source_path, record.profile_name.clone())?;
+        if self.records.contains_key(&key) {
+            return Err(AssetRegistryError::Duplicate(format!(
+                "import record for {} ({})",
+                key.source_path, key.profile_name
+            )));
+        }
+        self.validate_output_ownership(&record, None)?;
+        self.records.insert(key, record);
+        Ok(())
+    }
+
+    fn validate_output_ownership(
+        &self,
+        candidate: &ImportRecord,
+        replacing: Option<&ManifestKey>,
+    ) -> Result<(), AssetRegistryError> {
+        for (key, record) in &self.records {
+            if replacing == Some(key) {
+                continue;
+            }
+            for output in &candidate.outputs {
+                for existing in &record.outputs {
+                    if record.profile_name == candidate.profile_name
+                        && existing.asset_id == output.asset_id
+                    {
+                        return Err(AssetRegistryError::Duplicate(format!(
+                            "manifest output {} for profile {}",
+                            output.asset_id, candidate.profile_name
+                        )));
+                    }
+                    if existing.output_path == output.output_path {
+                        return Err(AssetRegistryError::Duplicate(format!(
+                            "manifest output path {}",
+                            output.output_path
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Default for ImportManifest {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+pub fn read_import_output(
+    cache_dir: &Path,
+    profile_name: &str,
+    asset_id: AssetId,
+) -> Result<Option<Vec<u8>>, AssetRegistryError> {
+    validate_profile_cache_key(profile_name)?;
+    let manifest_path = cache_dir.join("import.manifest");
+    let manifest = ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path)?)?;
+    let Some(record) = manifest.record_for_output(asset_id, profile_name) else {
+        return Ok(None);
+    };
+    if !import_record_outputs_are_valid(cache_dir, record)? {
+        return Err(AssetRegistryError::Import(format!(
+            "import output {} for profile '{}' failed exact cache validation under {}",
+            asset_id,
+            profile_name,
+            cache_dir.display()
+        )));
+    }
+    let output = record
+        .outputs
+        .iter()
+        .find(|output| output.asset_id == asset_id)
+        .expect("record_for_output returned the owning record");
+    Ok(Some(std::fs::read(std::fs::canonicalize(
+        &output.output_path,
+    )?)?))
+}
+
+#[cfg(any(feature = "authoring", test))]
+pub fn import_record_outputs_are_valid(
+    cache_dir: &Path,
+    record: &ImportRecord,
+) -> Result<bool, AssetRegistryError> {
+    validate_profile_cache_key(&record.profile_name)?;
+    if record.outputs.is_empty() {
+        return Ok(false);
+    }
+
+    let cache_root = match std::fs::canonicalize(cache_dir) {
+        Ok(path) => path,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error.into()),
+    };
+    let profile_dir = cache_dir.join(&record.profile_name);
+    let profile_metadata = match std::fs::symlink_metadata(&profile_dir) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error.into()),
+    };
+    if !profile_metadata.file_type().is_dir() {
+        return Ok(false);
+    }
+    let profile_root = std::fs::canonicalize(&profile_dir)?;
+    if !profile_root.starts_with(&cache_root) {
+        return Ok(false);
+    }
+
+    for output in &record.outputs {
+        let recorded_path = PathBuf::from(&output.output_path);
+        let metadata = match std::fs::symlink_metadata(&recorded_path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error.into()),
+        };
+        if !metadata.file_type().is_file() {
+            return Ok(false);
+        }
+        let resolved = std::fs::canonicalize(&recorded_path)?;
+        let Ok(relative) = resolved.strip_prefix(&profile_root) else {
+            return Ok(false);
+        };
+        if relative.as_os_str().is_empty()
+            || relative
+                .components()
+                .any(|component| !matches!(component, std::path::Component::Normal(_)))
+            || crate::hash_file(&resolved)? != output.output_hash
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+pub fn normalize_manifest_path(path: &str) -> Result<String, AssetRegistryError> {
+    let standardized = path.replace('\\', "/");
+    let prefix = if standardized.starts_with("//") {
+        "//"
+    } else if standardized.starts_with('/') {
+        "/"
+    } else {
+        ""
+    };
+    let mut components: Vec<&str> = Vec::new();
+    for component in standardized.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => {
+                let can_pop = components
+                    .last()
+                    .is_some_and(|part| *part != ".." && !part.ends_with(':'));
+                if can_pop {
+                    components.pop();
+                } else if prefix.is_empty() {
+                    components.push(component);
+                }
+            }
+            _ => components.push(component),
+        }
+    }
+
+    let joined = components.join("/");
+    let normalized = format!("{prefix}{joined}");
+    if normalized.is_empty() || normalized == "/" || normalized == "//" {
+        return Err(AssetRegistryError::Import(
+            "manifest path must identify a file".to_string(),
+        ));
+    }
+    Ok(normalized)
+}
+
+fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRegistryError> {
+    record.source_path = normalize_manifest_path(&record.source_path)?;
+    validate_profile_cache_key(&record.profile_name)?;
+    validate_canonical_value("manifest importer_id", &record.importer_id)?;
+    validate_canonical_value("manifest algorithm_version", &record.algorithm_version)?;
+    validate_canonical_value("manifest input_fingerprint", &record.input_fingerprint)?;
+
+    for input in &mut record.fingerprint_inputs {
+        input.path = normalize_manifest_path(&input.path)?;
+        if let Some(hash) = &input.content_hash {
+            validate_canonical_value("fingerprint input content_hash", hash)?;
+        }
+    }
+    record
+        .fingerprint_inputs
+        .sort_by(|a, b| a.path.cmp(&b.path));
+    if record
+        .fingerprint_inputs
+        .windows(2)
+        .any(|pair| pair[0].path == pair[1].path)
+    {
+        return Err(AssetRegistryError::Duplicate(
+            "fingerprint input".to_string(),
+        ));
+    }
+
+    for snapshot in &record.dependency_snapshots {
+        if let Some(hash) = &snapshot.output_hash {
+            validate_canonical_value("dependency output_hash", hash)?;
+        }
+    }
+    record
+        .dependency_snapshots
+        .sort_by_key(|snapshot| snapshot.asset_id.to_string());
+    reject_duplicate_asset_ids(
+        record
+            .dependency_snapshots
+            .iter()
+            .map(|snapshot| snapshot.asset_id),
+        "dependency snapshot",
+    )?;
+
+    for output in &mut record.outputs {
+        if let Some(subasset) = &output.subasset {
+            validate_canonical_value("manifest output subasset", subasset)?;
+        }
+        validate_canonical_value("manifest output type_name", &output.type_name)?;
+        output.output_path = normalize_manifest_path(&output.output_path)?;
+        validate_canonical_value("manifest output_hash", &output.output_hash)?;
+        normalize_dependencies(&mut output.dependencies);
+    }
+    let mut output_paths = HashSet::with_capacity(record.outputs.len());
+    for output in &record.outputs {
+        if !output_paths.insert(output.output_path.as_str()) {
+            return Err(AssetRegistryError::Duplicate(format!(
+                "manifest output path {}",
+                output.output_path
+            )));
+        }
+    }
+    record.outputs.sort_by(|a, b| {
+        a.asset_id
+            .to_string()
+            .cmp(&b.asset_id.to_string())
+            .then_with(|| a.subasset.cmp(&b.subasset))
+            .then_with(|| a.output_path.cmp(&b.output_path))
+    });
+    reject_duplicate_asset_ids(
+        record.outputs.iter().map(|output| output.asset_id),
+        "manifest output",
+    )?;
+
+    let mut dependency_ids: Vec<AssetId> = record
+        .outputs
+        .iter()
+        .flat_map(|output| output.dependencies.iter().copied())
+        .collect();
+    normalize_dependencies(&mut dependency_ids);
+    let snapshot_ids: Vec<AssetId> = record
+        .dependency_snapshots
+        .iter()
+        .map(|snapshot| snapshot.asset_id)
+        .collect();
+    if snapshot_ids != dependency_ids {
+        return Err(AssetRegistryError::Import(
+            "manifest dependency snapshots must exactly match output dependencies".to_string(),
+        ));
+    }
+
+    Ok(record)
+}
+
+fn validate_canonical_value(name: &str, value: &str) -> Result<(), AssetRegistryError> {
+    if value.is_empty() || value.trim() != value {
+        return Err(AssetRegistryError::Import(format!(
+            "{name} must be nonempty and canonical"
+        )));
+    }
+    Ok(())
+}
+
+fn reject_duplicate_asset_ids(
+    ids: impl IntoIterator<Item = AssetId>,
+    name: &str,
+) -> Result<(), AssetRegistryError> {
+    let mut ids: Vec<AssetId> = ids.into_iter().collect();
+    let original_len = ids.len();
+    normalize_dependencies(&mut ids);
+    if ids.len() != original_len {
+        return Err(AssetRegistryError::Duplicate(name.to_string()));
+    }
+    Ok(())
 }
 
 fn normalize_dependencies(dependencies: &mut Vec<AssetId>) {
@@ -181,222 +571,6 @@ fn normalize_dependencies(dependencies: &mut Vec<AssetId>) {
     dependencies.dedup();
 }
 
-impl Default for ImportManifest {
-    fn default() -> Self {
-        ImportManifest::new()
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn make_entry(
-        asset_id: AssetId,
-        profile_name: &str,
-        input_fingerprint: &str,
-        deps: Vec<AssetId>,
-    ) -> ManifestEntry {
-        ManifestEntry {
-            asset_id,
-            profile_name: profile_name.to_string(),
-            input_fingerprint: input_fingerprint.to_string(),
-            output_hash: "outputabc".to_string(),
-            dependencies: deps,
-        }
-    }
-
-    #[test]
-    fn from_toml_to_toml_round_trip() {
-        let id = AssetId::new();
-        let toml_str = format!(
-            r#"
-schema = 1
-
-[[entries]]
-asset_id = "{}"
-profile_name = "desktop"
-input_fingerprint = "abc123"
-output_hash = "def456"
-dependencies = []
-"#,
-            id
-        );
-        let manifest = ImportManifest::from_toml(&toml_str).expect("parse");
-        let serialized = manifest.to_toml().expect("serialize");
-        let manifest2 = ImportManifest::from_toml(&serialized).expect("re-parse");
-        let entry = manifest2
-            .get_for_profile(id, "desktop")
-            .expect("entry missing");
-        assert_eq!(entry.input_fingerprint, "abc123");
-    }
-
-    #[test]
-    fn needs_reimport_true_when_no_entry() {
-        let manifest = ImportManifest::new();
-        let id = AssetId::new();
-        assert!(manifest.needs_reimport(id, "desktop", "anyhash"));
-    }
-
-    #[test]
-    fn needs_reimport_true_when_fingerprint_differs() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "oldhash", vec![]));
-        assert!(manifest.needs_reimport(id, "desktop", "newhash"));
-    }
-
-    #[test]
-    fn needs_reimport_false_when_fingerprint_matches() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "samehash", vec![]));
-        assert!(!manifest.needs_reimport(id, "desktop", "samehash"));
-    }
-
-    #[test]
-    fn needs_reimport_true_when_profile_differs() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "samehash", vec![]));
-        // Same asset id, same fingerprint, but a different profile — must reimport.
-        assert!(manifest.needs_reimport(id, "mobile", "samehash"));
-    }
-
-    #[test]
-    fn dependents_of_returns_correct_dependents() {
-        let mut manifest = ImportManifest::new();
-        let dep_id = AssetId::new();
-        let a = AssetId::new();
-        let b = AssetId::new();
-        let c = AssetId::new();
-        manifest.update(make_entry(a, "desktop", "h1", vec![dep_id]));
-        manifest.update(make_entry(b, "desktop", "h2", vec![dep_id]));
-        manifest.update(make_entry(c, "desktop", "h3", vec![]));
-        let mut dependents = manifest.dependents_of(dep_id);
-        dependents.sort_by_key(|id| id.to_string());
-        assert_eq!(dependents.len(), 2);
-        assert!(dependents.contains(&a));
-        assert!(dependents.contains(&b));
-        assert!(!dependents.contains(&c));
-    }
-
-    #[test]
-    fn dependencies_of_returns_canonical_dependencies() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        let dep_a = AssetId::new();
-        let dep_b = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "h1", vec![dep_b, dep_a, dep_b]));
-
-        let dependencies = manifest.dependencies_of(id);
-        assert_eq!(dependencies.len(), 2);
-        assert!(dependencies.contains(&dep_a));
-        assert!(dependencies.contains(&dep_b));
-    }
-
-    #[test]
-    fn update_replaces_existing_entry_for_same_profile() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "first", vec![]));
-        manifest.update(make_entry(id, "desktop", "second", vec![]));
-        let entry = manifest
-            .get_for_profile(id, "desktop")
-            .expect("entry missing");
-        assert_eq!(entry.input_fingerprint, "second");
-    }
-
-    #[test]
-    fn update_keeps_separate_profiles() {
-        let mut manifest = ImportManifest::new();
-        let id = AssetId::new();
-        manifest.update(make_entry(id, "desktop", "desktop-fp", vec![]));
-        manifest.update(make_entry(id, "mobile", "mobile-fp", vec![]));
-        assert_eq!(
-            manifest
-                .get_for_profile(id, "desktop")
-                .expect("desktop entry")
-                .input_fingerprint,
-            "desktop-fp"
-        );
-        assert_eq!(
-            manifest
-                .get_for_profile(id, "mobile")
-                .expect("mobile entry")
-                .input_fingerprint,
-            "mobile-fp"
-        );
-    }
-
-    #[test]
-    fn remove_asset_removes_all_profiles_and_preserves_other_assets() {
-        let mut manifest = ImportManifest::new();
-        let removed_id = AssetId::new();
-        let retained_id = AssetId::new();
-        manifest.update(make_entry(removed_id, "desktop", "desktop-fp", vec![]));
-        manifest.update(make_entry(removed_id, "mobile", "mobile-fp", vec![]));
-        manifest.update(make_entry(retained_id, "desktop", "retained-fp", vec![]));
-
-        let removed = manifest.remove_asset(removed_id);
-
-        assert_eq!(removed.len(), 2);
-        assert!(removed.iter().all(|entry| entry.asset_id == removed_id));
-        assert!(manifest.get_for_profile(removed_id, "desktop").is_none());
-        assert!(manifest.get_for_profile(removed_id, "mobile").is_none());
-        assert_eq!(
-            manifest
-                .get_for_profile(retained_id, "desktop")
-                .map(|entry| entry.input_fingerprint.as_str()),
-            Some("retained-fp")
-        );
-    }
-
-    #[test]
-    fn get_returns_none_for_missing() {
-        let manifest = ImportManifest::new();
-        let id = AssetId::new();
-        assert!(manifest.get_for_profile(id, "desktop").is_none());
-    }
-
-    #[test]
-    fn empty_manifest_round_trip() {
-        let manifest = ImportManifest::new();
-        let toml_str = manifest.to_toml().expect("serialize");
-        let manifest2 = ImportManifest::from_toml(&toml_str).expect("parse");
-        assert_eq!(manifest2.entries.len(), 0);
-    }
-
-    #[test]
-    fn manifest_without_schema_is_rejected() {
-        let id = AssetId::new();
-        let schema_less_toml = format!(
-            r#"
-[[entries]]
-asset_id = "{}"
-source_hash = "abc123"
-output_hash = "def456"
-dependencies = []
-"#,
-            id
-        );
-        assert!(ImportManifest::from_toml(&schema_less_toml).is_err());
-    }
-
-    #[test]
-    fn unknown_manifest_fields_are_rejected() {
-        let id = AssetId::new();
-        let toml_str = format!(
-            r#"
-schema = 1
-
-[[entries]]
-asset_id = "{}"
-source_hash = "abc"
-output_hash = "def"
-"#,
-            id
-        );
-        assert!(ImportManifest::from_toml(&toml_str).is_err());
-    }
-}
+#[path = "manifest_tests.rs"]
+mod tests;

@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
+    hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 
 use crate::terrain_settings::{TerrainImportRole, TerrainImportSettings};
@@ -16,16 +17,14 @@ pub const TERRAIN_TILE_IMPORTER_V1: &str = "v1";
 pub struct TerrainTileImporter;
 
 impl Importer for TerrainTileImporter {
-    fn id(&self) -> &'static str {
-        "terrain-tile"
-    }
-
-    fn version(&self) -> &'static str {
-        TERRAIN_TILE_IMPORTER_V1
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["terrain-tile"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "terrain-tile",
+            algorithm_version: TERRAIN_TILE_IMPORTER_V1,
+            package: "acacia-terrain",
+            extensions: &["terrain-tile"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -41,7 +40,8 @@ impl Importer for TerrainTileImporter {
         let extension = source
             .extension()
             .and_then(|ext| ext.to_str())
-            .unwrap_or("");
+            .unwrap_or("")
+            .to_ascii_lowercase();
         if extension != "terrain-tile" {
             return Err(AssetRegistryError::Import(format!(
                 "terrain tile importer does not support extension '{extension}'"
@@ -72,13 +72,13 @@ impl Importer for TerrainTileImporter {
 /// standalone-companion workflow — see `terrain_settings` module docs).
 /// Pre-flight fingerprint inputs for a potential terrain source image: the
 /// `.terrainimport` sidecar itself plus any companion images it names.
-/// Mirrors `SpriteAtlasImporter::input_files_for`'s pre-resolution rule: the
+/// Mirrors `SpriteAtlasImporter::analyze`'s pre-resolution rule: the
 /// pre-flight fingerprint must cover the same dynamic inputs `import`
-/// registers via `ctx.add_input_file`, or the pipeline reimports the asset
+/// registers via `ctx.add_fingerprint_input`, or the pipeline reimports the asset
 /// on every pass. Failures are silent (the sidecar path is still returned,
 /// so a fixed sidecar re-fingerprints) — the real import reports parse
 /// errors with full context.
-pub(crate) fn terrain_input_files_for(source: &Path) -> Vec<PathBuf> {
+pub(crate) fn terrain_fingerprint_inputs(source: &Path) -> Vec<PathBuf> {
     let mut inputs = Vec::new();
     let Some(sidecar) = crate::terrain_settings::sidecar_path(source) else {
         return inputs;
@@ -123,14 +123,14 @@ pub(crate) fn try_import_terrain_source_image(
     let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
     for relative in &settings.splatmaps {
         let path = base_dir.join(relative);
-        ctx.add_input_file(path.clone());
+        ctx.add_fingerprint_input(path.clone());
         splatmaps.push(acacia_terrain_import::load_image(&path, "splatmap").map_err(import_err)?);
     }
 
     let hole_mask = match &settings.holes {
         Some(relative) => {
             let path = base_dir.join(relative);
-            ctx.add_input_file(path.clone());
+            ctx.add_fingerprint_input(path.clone());
             Some(acacia_terrain_import::load_image(&path, "hole_mask").map_err(import_err)?)
         }
         None => None,
@@ -139,7 +139,7 @@ pub(crate) fn try_import_terrain_source_image(
     let detail_density = match &settings.detail_density {
         Some(relative) => {
             let path = base_dir.join(relative);
-            ctx.add_input_file(path.clone());
+            ctx.add_fingerprint_input(path.clone());
             Some(acacia_terrain_import::load_image(&path, "detail_density").map_err(import_err)?)
         }
         None => None,
@@ -172,13 +172,7 @@ pub(crate) fn try_import_terrain_source_image(
             hole_mask.as_ref(),
             detail_density.as_ref(),
         )?;
-        let primary = outputs.first().expect("split produces at least one tile");
-        return Ok(Some(ImportResult {
-            output_path: primary.output_path.clone(),
-            output_hash: primary.output_hash.clone(),
-            dependencies: std::mem::take(&mut ctx.dependencies),
-            outputs,
-        }));
+        return Ok(Some(ImportResult { outputs }));
     }
 
     let input = acacia_terrain_import::TileImportInput {
@@ -313,7 +307,7 @@ mod tests {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: Default::default(),
         }
     }
@@ -409,7 +403,7 @@ mod tests {
         let result = try_import_terrain_source_image(&mut ctx)
             .expect("import")
             .expect("terrain result");
-        let written = fs::read(&result.output_path).expect("read output blob");
+        let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
 
         let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
             coord: glam::UVec2::new(0, 0),
@@ -451,7 +445,7 @@ mod tests {
         let result = try_import_terrain_source_image(&mut ctx)
             .expect("import")
             .expect("terrain result");
-        let written = fs::read(&result.output_path).expect("read output blob");
+        let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
 
         let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
             coord: glam::UVec2::new(0, 0),

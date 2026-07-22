@@ -19,12 +19,12 @@ impl ImportPipeline {
                 .importer_registry
                 .resolve(path)
                 .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-            if explicit.id() != owner.id() {
+            if explicit.metadata().id != owner.metadata().id {
                 return Err(AssetRegistryError::Import(format!(
                     "importer '{}' does not own source '{}' (owned by '{}')",
                     importer_id,
                     path.display(),
-                    owner.id()
+                    owner.metadata().id
                 )));
             }
             return Ok(importer_id.to_string());
@@ -32,7 +32,7 @@ impl ImportPipeline {
 
         self.importer_registry
             .resolve(path)
-            .map(|importer| importer.id().to_string())
+            .map(|importer| importer.metadata().id.to_string())
             .map_err(|error| AssetRegistryError::Import(error.to_string()))
     }
 

@@ -89,7 +89,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .id;
     let fp_initial = pipeline
         .manifest()
-        .get(id)
+        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
         .expect("manifest entry after first import")
         .input_fingerprint
         .clone();
@@ -112,7 +112,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     pipeline.import_all().expect("reimport after mtl edit");
     let fp_after_mtl = pipeline
         .manifest()
-        .get(id)
+        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
         .expect("manifest entry after mtl edit")
         .input_fingerprint
         .clone();
@@ -136,7 +136,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .expect("reimport after sidecar create");
     let fp_after_sidecar = pipeline
         .manifest()
-        .get(id)
+        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
         .expect("manifest entry after sidecar create")
         .input_fingerprint
         .clone();
@@ -163,17 +163,17 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
         "v1-static"
     };
     assert_eq!(
-        FbxImporter::default().version(),
+        FbxImporter::default().metadata().algorithm_version,
         expected_v1_fingerprint,
         "FBX must expose its active V1 asset shape"
     );
     assert_eq!(
-        GltfImporter::default().version(),
+        GltfImporter::default().metadata().algorithm_version,
         expected_v1_fingerprint,
         "glTF must expose its active V1 asset shape"
     );
     assert_eq!(
-        ObjImporter.version(),
+        ObjImporter.metadata().algorithm_version,
         "v1",
         "OBJ must expose its V1 asset shape"
     );
@@ -247,7 +247,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
     let animated = animated_pipeline
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");
-    assert!(!animated.skipped);
+    assert!(!animated.is_skipped());
     assert!(animated_pipeline
         .registry()
         .all_entries()
@@ -272,7 +272,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())
         .expect("static reimport");
-    assert!(!static_outcome.skipped);
+    assert!(!static_outcome.is_skipped());
     assert!(static_again.registry().all_entries().iter().all(|entry| {
         entry
             .type_name

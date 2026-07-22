@@ -17,7 +17,8 @@ use acacia_asset::hash_bytes;
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use acacia_asset::ImportOutput;
 use acacia_asset::{
-    read_acaciadata_type_header, AssetRegistryError, ImportContext, ImportResult, Importer,
+    read_acaciadata_type_header, AssetRegistryError, ImportContext, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d", test))]
 use acacia_core::AssetId;
@@ -322,16 +323,14 @@ impl Default for AcaciaDataImporter {
 }
 
 impl Importer for AcaciaDataImporter {
-    fn id(&self) -> &'static str {
-        "acaciadata"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["acaciadata"]
-    }
-
-    fn version(&self) -> &'static str {
-        ACACIADATA_IMPORTER_FINGERPRINT
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "acaciadata",
+            algorithm_version: ACACIADATA_IMPORTER_FINGERPRINT,
+            package: "acacia-core",
+            extensions: &["acaciadata"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {
@@ -582,9 +581,6 @@ fn write_single_output(
     fs::write(&output_path, bytes)?;
     let output_hash = hash_bytes(bytes);
     Ok(ImportResult {
-        output_path: output_path.to_string_lossy().to_string(),
-        output_hash: output_hash.clone(),
-        dependencies: dependencies.clone(),
         outputs: vec![ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,

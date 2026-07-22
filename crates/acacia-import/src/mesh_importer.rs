@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 /// Imports pre-encoded Acacia mesh (`.mesh`, ACM binary) source files.
 ///
@@ -13,16 +16,14 @@ use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, I
 pub struct MeshImporter;
 
 impl Importer for MeshImporter {
-    fn id(&self) -> &'static str {
-        "mesh"
-    }
-
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["mesh"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "mesh",
+            algorithm_version: "v1",
+            package: "acacia-render3d",
+            extensions: &["mesh"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -67,7 +68,7 @@ mod tests {
         );
         let result = MeshImporter.import(&mut ctx).expect("import");
         assert_eq!(result.outputs[0].type_name, "Mesh");
-        assert_eq!(fs::read(&result.output_path).unwrap(), bytes);
+        assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), bytes);
 
         fs::remove_dir_all(&dir).ok();
     }

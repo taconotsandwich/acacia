@@ -1,35 +1,52 @@
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer, ImporterMetadata,
+};
 
 use super::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
 
 struct CatalogImporter {
     id: &'static str,
+    algorithm_version: &'static str,
+    package: &'static str,
     extensions: &'static [&'static str],
 }
 
 impl CatalogImporter {
     const fn new(id: &'static str, extensions: &'static [&'static str]) -> Self {
-        Self { id, extensions }
+        Self {
+            id,
+            algorithm_version: "catalog-test",
+            package: "acacia-core",
+            extensions,
+        }
+    }
+
+    const fn with_algorithm_version(mut self, algorithm_version: &'static str) -> Self {
+        self.algorithm_version = algorithm_version;
+        self
+    }
+
+    const fn with_package(mut self, package: &'static str) -> Self {
+        self.package = package;
+        self
     }
 }
 
 impl Importer for CatalogImporter {
-    fn id(&self) -> &'static str {
-        self.id
-    }
-
-    fn extensions(&self) -> &[&str] {
-        self.extensions
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: self.id,
+            algorithm_version: self.algorithm_version,
+            package: self.package,
+            extensions: self.extensions,
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         panic!("catalog tests never execute importers")
-    }
-
-    fn version(&self) -> &'static str {
-        "catalog-test"
     }
 }
 
@@ -41,13 +58,20 @@ fn registration_normalizes_extensions_at_the_catalog_boundary() {
         .expect("register image importer");
 
     assert_eq!(
-        registry.resolve(Path::new("photo.PnG")).unwrap().id(),
+        registry
+            .resolve(Path::new("photo.PnG"))
+            .unwrap()
+            .metadata()
+            .id,
         "image"
     );
     assert_eq!(
         registry.descriptors()[0].extensions,
         vec!["png".to_string(), "jpg".to_string()]
     );
+    assert_eq!(registry.descriptors()[0].algorithm_version, "catalog-test");
+    assert_eq!(registry.descriptors()[0].package, "acacia-core");
+    assert_eq!(registry.descriptors()[0].stage, ImportStage::Source);
 }
 
 #[test]
@@ -66,7 +90,10 @@ fn duplicate_extension_ownership_is_rejected_atomically() {
         })
     );
     assert_eq!(registry.descriptors().len(), 1);
-    assert_eq!(registry.resolve_extension("png").unwrap().id(), "first");
+    assert_eq!(
+        registry.resolve_extension("png").unwrap().metadata().id,
+        "first"
+    );
     assert_eq!(
         registry.resolve_by_id("second").err(),
         Some(ImporterResolutionError::UnknownImporterId {
@@ -121,6 +148,25 @@ fn empty_and_malformed_metadata_are_rejected() {
             CatalogImporter::new("bad id", &["txt"]),
             ImporterRegistrationError::MalformedId {
                 id: "bad id".to_string(),
+            },
+        ),
+        (
+            CatalogImporter::new("empty-algorithm", &["txt"]).with_algorithm_version(""),
+            ImporterRegistrationError::EmptyAlgorithmVersion {
+                id: "empty-algorithm".to_string(),
+            },
+        ),
+        (
+            CatalogImporter::new("empty-package", &["txt"]).with_package(""),
+            ImporterRegistrationError::EmptyPackage {
+                id: "empty-package".to_string(),
+            },
+        ),
+        (
+            CatalogImporter::new("bad-package", &["txt"]).with_package("bad package"),
+            ImporterRegistrationError::MalformedPackage {
+                id: "bad-package".to_string(),
+                package: "bad package".to_string(),
             },
         ),
         (

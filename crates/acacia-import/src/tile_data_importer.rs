@@ -14,17 +14,22 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 
 pub struct TileDataImporter;
 
 impl Importer for TileDataImporter {
-    fn version(&self) -> &'static str {
-        "v1"
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["tile-data"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "tile-data",
+            algorithm_version: "v1",
+            package: "acacia-render2d",
+            extensions: &["tile-data"],
+            stage: ImportStage::Source,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -73,7 +78,7 @@ mod tests {
             asset_dir: None,
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
-            input_files: Vec::new(),
+            fingerprint_inputs: Vec::new(),
             active_profile: Default::default(),
         }
     }

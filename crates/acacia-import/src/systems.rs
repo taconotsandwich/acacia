@@ -1,7 +1,7 @@
 use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetServer;
 
-use crate::pipeline::ImportPipeline;
+use crate::pipeline::{ArtifactChangeKind, ImportOutcome, ImportPipeline};
 use crate::watcher::{AssetWatcher, WatchEvent};
 
 /// System that polls the `AssetWatcher` for filesystem events and triggers
@@ -18,24 +18,20 @@ pub fn poll_watcher_system(
     for event in events {
         match &event {
             WatchEvent::Modified(path) | WatchEvent::Created(path) => {
-                // Re-import the changed source file through the import pipeline.
-                // This updates the cached artifact with the new content.
-                let asset_id = match pipeline.import_file(path) {
-                    Ok(id) => id,
-                    Err(_) => continue,
+                let outcome = match pipeline.import_file(path) {
+                    Ok(outcome) => outcome,
+                    Err(error) => {
+                        tracing::error!(
+                            source_path = %path.display(),
+                            %error,
+                            "asset watcher import failed"
+                        );
+                        continue;
+                    }
                 };
-
-                // Read the imported artifact from the cache directory.
-                let cache_file = pipeline.cache_path(asset_id);
-                let bytes = match std::fs::read(&cache_file) {
-                    Ok(b) => b,
-                    Err(_) => continue,
-                };
-
-                server.request_reload(asset_id, bytes);
+                apply_import_outcome(&server, outcome);
             }
             WatchEvent::Removed(path) => {
-                // Convert the absolute path to a relative path against the asset dir.
                 let relative = path
                     .strip_prefix(pipeline.asset_dir())
                     .unwrap_or(path)
@@ -43,13 +39,121 @@ pub fn poll_watcher_system(
                     .replace('\\', "/");
                 let registry_path = format!("assets/{relative}");
 
-                let asset_id = match pipeline.registry().lookup_by_path(&registry_path) {
-                    Some(entry) => entry.id,
-                    None => continue,
-                };
-
-                server.mark_missing(asset_id);
+                if let Some(record) = pipeline
+                    .manifest()
+                    .get_for_profile(&registry_path, &pipeline.active_profile().name)
+                {
+                    for output in &record.outputs {
+                        server.mark_missing(output.asset_id);
+                    }
+                } else if let Some(entry) = pipeline.registry().lookup_by_path(&registry_path) {
+                    server.mark_missing(entry.id);
+                }
             }
+        }
+    }
+}
+
+fn apply_import_outcome(server: &AssetServer, outcome: ImportOutcome) {
+    for artifact in outcome.artifacts {
+        match artifact.kind {
+            ArtifactChangeKind::Added | ArtifactChangeKind::Updated => {
+                let bytes = match std::fs::read(&artifact.output_path) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        tracing::error!(
+                            source_path = %outcome.source_path,
+                            importer_id = %outcome.importer_id,
+                            asset_id = %artifact.asset_id,
+                            output_path = %artifact.output_path.display(),
+                            %error,
+                            "asset watcher could not read imported artifact"
+                        );
+                        continue;
+                    }
+                };
+                server.request_reload(artifact.asset_id, bytes);
+            }
+            ArtifactChangeKind::Removed => server.mark_missing(artifact.asset_id),
+            ArtifactChangeKind::Unchanged => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use acacia_core::AssetId;
+    use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader};
+
+    use super::*;
+    use crate::pipeline::ArtifactChange;
+
+    #[test]
+    fn applies_changes_for_every_recorded_artifact_path() {
+        let test_dir =
+            std::env::temp_dir().join(format!("acacia-import-system-artifacts-{}", AssetId::new()));
+        std::fs::create_dir_all(&test_dir).expect("create test cache");
+        let added_path = test_dir.join("added.custom");
+        let updated_path = test_dir.join("updated.data");
+        std::fs::write(&added_path, b"added").expect("write added artifact");
+        std::fs::write(&updated_path, b"updated").expect("write updated artifact");
+
+        let added_id = AssetId::new();
+        let updated_id = AssetId::new();
+        let removed_id = AssetId::new();
+        let unchanged_id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TextAssetLoader);
+        let removed_handle = server.load_from_bytes::<TextAsset>(removed_id, b"old");
+
+        apply_import_outcome(
+            &server,
+            ImportOutcome {
+                asset_id: updated_id,
+                importer_id: "test".to_string(),
+                source_path: "assets/source.test".to_string(),
+                executed: true,
+                artifacts: vec![
+                    change(ArtifactChangeKind::Added, added_id, added_path),
+                    change(ArtifactChangeKind::Updated, updated_id, updated_path),
+                    change(
+                        ArtifactChangeKind::Removed,
+                        removed_id,
+                        PathBuf::from("removed.not-read"),
+                    ),
+                    change(
+                        ArtifactChangeKind::Unchanged,
+                        unchanged_id,
+                        PathBuf::from("unchanged.not-read"),
+                    ),
+                ],
+            },
+        );
+
+        let reloads = server.drain_reload_requests();
+        assert_eq!(reloads.len(), 2);
+        assert!(reloads
+            .iter()
+            .any(|reload| reload.asset_id == added_id && reload.new_bytes == b"added"));
+        assert!(reloads
+            .iter()
+            .any(|reload| reload.asset_id == updated_id && reload.new_bytes == b"updated"));
+        assert_eq!(removed_handle.state(), HandleState::Missing);
+
+        std::fs::remove_dir_all(test_dir).ok();
+    }
+
+    fn change(kind: ArtifactChangeKind, asset_id: AssetId, output_path: PathBuf) -> ArtifactChange {
+        ArtifactChange {
+            kind,
+            asset_id,
+            subasset: None,
+            type_name: "TextAsset".to_string(),
+            output_path,
+            output_hash: "hash".to_string(),
+            dependencies: Vec::new(),
         }
     }
 }

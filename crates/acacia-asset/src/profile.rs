@@ -6,7 +6,22 @@
 //! can apply per-platform overrides and so cached artifacts can be partitioned
 //! per profile.
 
-use crate::hash::hash_bytes;
+use crate::{error::AssetRegistryError, hash::hash_bytes};
+
+pub fn validate_profile_cache_key(profile_name: &str) -> Result<(), AssetRegistryError> {
+    let mut bytes = profile_name.bytes();
+    let starts_canonically = bytes
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphanumeric());
+    if !starts_canonically
+        || !bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err(AssetRegistryError::Import(format!(
+            "platform profile name '{profile_name}' is not a canonical cache key"
+        )));
+    }
+    Ok(())
+}
 
 /// Platform-specific import settings for assets.
 ///
@@ -116,5 +131,21 @@ mod tests {
     fn fingerprint_stable_for_same_profile() {
         let a = PlatformProfile::default();
         assert_eq!(a.fingerprint(), a.fingerprint());
+    }
+
+    #[test]
+    fn profile_cache_keys_are_single_canonical_components() {
+        for valid in ["desktop", "mobile-high", "web_2", "linux.bc"] {
+            validate_profile_cache_key(valid).expect("valid profile name");
+        }
+        for invalid in [
+            "",
+            ".import-staging",
+            "../mobile",
+            "mobile/web",
+            "mobile\\web",
+        ] {
+            assert!(validate_profile_cache_key(invalid).is_err(), "{invalid}");
+        }
     }
 }

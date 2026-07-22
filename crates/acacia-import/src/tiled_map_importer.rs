@@ -30,7 +30,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
+    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
 use acacia_node::file::{
@@ -59,25 +60,32 @@ const ELLIPSE_CIRCULARITY_TOLERANCE: f64 = 0.5;
 pub struct TiledMapImporter;
 
 impl Importer for TiledMapImporter {
-    fn extensions(&self) -> &[&str] {
-        &["tmx", "tmj"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "tiled-map",
+            algorithm_version: TILED_MAP_IMPORTER_FINGERPRINT,
+            package: "acacia-render2d",
+            extensions: &["tmx", "tmj"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
-    fn version(&self) -> &'static str {
-        TILED_MAP_IMPORTER_FINGERPRINT
-    }
-
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        // Pre-resolve input files for fingerprinting. On failure we return
-        // an empty vec; the real `import()` call will surface the error.
-        let Ok(text) = fs::read_to_string(source) else {
-            return Vec::new();
-        };
-        let Ok(map) = crate::tiled_map::from_str(&text) else {
-            return Vec::new();
-        };
-
-        tilesets::input_files(source, &map)
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let text = fs::read_to_string(source)?;
+        let map = crate::tiled_map::from_str(&text).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "failed to analyze Tiled map '{}': {error}",
+                source.display()
+            ))
+        })?;
+        Ok(ImportAnalysis {
+            fingerprint_inputs: tilesets::fingerprint_inputs(source, &map),
+            claimed_sources: Vec::new(),
+        })
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -85,12 +93,13 @@ impl Importer for TiledMapImporter {
         let ext = source_path
             .extension()
             .and_then(|e| e.to_str())
-            .unwrap_or("");
+            .unwrap_or("")
+            .to_ascii_lowercase();
 
         // Step 1: read + parse the map file.
         let text = fs::read_to_string(&source_path)?;
 
-        let map = parse_tiled_map(&text, ext).map_err(|err| {
+        let map = parse_tiled_map(&text, &ext).map_err(|err| {
             AssetRegistryError::Import(format!(
                 "failed to parse Tiled map '{}': {err}",
                 source_path.display()
@@ -414,12 +423,7 @@ impl Importer for TiledMapImporter {
         outputs.push(primary);
         outputs.append(&mut all_outputs);
 
-        Ok(ImportResult {
-            output_path: node_output_path.to_string_lossy().to_string(),
-            output_hash: node_hash,
-            dependencies: Vec::new(),
-            outputs,
-        })
+        Ok(ImportResult { outputs })
     }
 }
 

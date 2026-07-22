@@ -287,14 +287,14 @@ metadata = "sheet.json"
     // Both image and metadata files must be recorded so editing them forces
     // reimport.
     assert!(
-        ctx.input_files.iter().any(|p| p == &image_path),
-        "image path missing from input_files: {:?}",
-        ctx.input_files
+        ctx.fingerprint_inputs.iter().any(|p| p == &image_path),
+        "image path missing from fingerprint_inputs: {:?}",
+        ctx.fingerprint_inputs
     );
     assert!(
-        ctx.input_files.iter().any(|p| p == &json_path),
-        "metadata path missing from input_files: {:?}",
-        ctx.input_files
+        ctx.fingerprint_inputs.iter().any(|p| p == &json_path),
+        "metadata path missing from fingerprint_inputs: {:?}",
+        ctx.fingerprint_inputs
     );
 
     fs::remove_dir_all(&asset_dir).ok();

@@ -28,11 +28,11 @@ pub fn asset_kind_for_extension(ext: &str) -> Option<&'static str> {
 
 pub fn asset_type_for_path(path: &str) -> &'static str {
     let path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
-    let ext = path.rsplit('.').next().unwrap_or("");
-    if let Some(kind) = asset_kind_for_extension(ext) {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    if let Some(kind) = asset_kind_for_extension(&ext) {
         return kind;
     }
-    match ext {
+    match ext.as_str() {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
         | "tiff" => "Texture",
         "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
@@ -79,6 +79,7 @@ mod tests {
     #[test]
     fn paths_map_to_canonical_asset_types() {
         assert_eq!(asset_type_for_path("assets/hero.glb"), "Model");
+        assert_eq!(asset_type_for_path("assets/HERO.GLB"), "Model");
         assert_eq!(asset_type_for_path("assets/hero.png"), "Texture");
         assert_eq!(asset_type_for_path("assets/config.acaciadata"), "Data");
         assert_eq!(asset_type_for_path("assets/scripts/Player.cs"), "Script");

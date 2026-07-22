@@ -11,7 +11,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
+};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
 use acacia_ufbx::{
@@ -59,11 +62,11 @@ impl FbxImporter {
         let resolved = ResolvedSettings::resolve(&raw, ctx, "FBX")?;
 
         // Register every file the import reads through the same discovery
-        // `input_files_for` uses, so the pre-flight and post-import fingerprints
+        // `analyze` uses, so the pre-flight and post-import fingerprints
         // agree and editing the sidecar or any external texture (or creating a
         // currently-missing one) triggers a reimport.
         for input in model_input_files(&source) {
-            ctx.add_input_file(input);
+            ctx.add_fingerprint_input(input);
         }
 
         let bytes = fs::read(&source)?;
@@ -76,24 +79,34 @@ impl FbxImporter {
 }
 
 impl Importer for FbxImporter {
-    fn extensions(&self) -> &[&str] {
-        &["fbx"]
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata {
+            id: "fbx",
+            algorithm_version: if cfg!(feature = "animation") {
+                FBX_IMPORTER_ANIMATED_V1
+            } else {
+                FBX_IMPORTER_STATIC_V1
+            },
+            package: "acacia-import-fbx",
+            extensions: &["fbx"],
+            stage: ImportStage::Aggregate,
+        }
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
-    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        model_input_files(source)
-    }
-
-    fn version(&self) -> &'static str {
-        if cfg!(feature = "animation") {
-            FBX_IMPORTER_ANIMATED_V1
-        } else {
-            FBX_IMPORTER_STATIC_V1
-        }
+    fn analyze(
+        &self,
+        source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let sidecar = fbx_import_settings_path(source);
+        Ok(ImportAnalysis {
+            fingerprint_inputs: model_input_files(source),
+            claimed_sources: vec![sidecar],
+        })
     }
 }
 
@@ -101,7 +114,7 @@ impl Importer for FbxImporter {
 /// the `.fbximport` sidecar (when present) and each external texture the scene
 /// references (ufbx-embedded textures carry no external file and are excluded).
 /// Shared by [`FbxImporter::import_with_encoder`] and
-/// [`FbxImporter::input_files_for`] so the registered input set never drifts
+/// [`FbxImporter::analyze`] so the registered input set never drifts
 /// from what the import reads.
 ///
 /// Texture discovery needs a full ufbx parse, so this runs on every
@@ -112,9 +125,7 @@ impl Importer for FbxImporter {
 pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let sidecar = fbx_import_settings_path(source);
-    if sidecar.exists() {
-        files.push(sidecar);
-    }
+    files.push(sidecar);
     if let Ok(bytes) = fs::read(source) {
         if let Ok(scene) = load_scene(&bytes, 1.0) {
             let base = source.parent();

@@ -26,7 +26,7 @@ fn fixtures_dir() -> PathBuf {
 /// the duration of the assertions (outputs are written as files).
 struct Imported {
     result: ImportResult,
-    input_files: Vec<PathBuf>,
+    fingerprint_inputs: Vec<PathBuf>,
     _cache: TempDir,
 }
 
@@ -43,7 +43,7 @@ fn import_obj(name: &str) -> Imported {
         .expect("fixture import should succeed");
     Imported {
         result,
-        input_files: ctx.input_files.clone(),
+        fingerprint_inputs: ctx.fingerprint_inputs.clone(),
         _cache: cache,
     }
 }
@@ -116,7 +116,7 @@ fn input_files_has(inputs: &[PathBuf], file_name: &str) -> bool {
 fn obj_materials_texture_and_inputs() {
     let Imported {
         result,
-        input_files,
+        fingerprint_inputs,
         _cache,
     } = import_obj("cube.obj");
 
@@ -173,24 +173,24 @@ fn obj_materials_texture_and_inputs() {
     // The `.mtl` library and the texture image both feed the input fingerprint,
     // so editing either triggers a reimport.
     assert!(
-        input_files_has(&input_files, "cube.mtl"),
-        "mtl must be registered as an input file: {input_files:?}"
+        input_files_has(&fingerprint_inputs, "cube.mtl"),
+        "mtl must be registered as an input file: {fingerprint_inputs:?}"
     );
     assert!(
-        input_files_has(&input_files, "red_diffuse.png"),
-        "texture must be registered as an input file: {input_files:?}"
+        input_files_has(&fingerprint_inputs, "red_diffuse.png"),
+        "texture must be registered as an input file: {fingerprint_inputs:?}"
     );
 
-    // The set `import` registers must equal what `input_files_for` reports up
+    // The set `import` registers must equal what `analyze` reports up
     // front (via `obj_model_input_files`), so the pre-flight and post-import
     // fingerprints agree and the importer does not re-run on every pass.
-    let mut registered = input_files.clone();
+    let mut registered = fingerprint_inputs.clone();
     registered.sort();
     let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"));
     declared.sort();
     assert_eq!(
         declared, registered,
-        "input_files_for must equal the set import registers"
+        "analyze must equal the set import registers"
     );
 }
 

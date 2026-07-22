@@ -2,15 +2,17 @@ use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 
 use super::paths::source_path_from_registry_path;
-use super::{compute_input_fingerprint, ImportPipeline};
+use super::ImportPipeline;
+use super::{compose_importer_fingerprint_salt, compute_input_fingerprint};
 
 impl ImportPipeline {
-    /// Return IDs of assets whose input fingerprint has changed since last
-    /// import for the active profile.
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, AssetRegistryError> {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
+            if entry.path.contains('#') {
+                continue;
+            }
             let Some(source_path) = source_path_from_registry_path(&entry.path) else {
                 continue;
             };
@@ -18,22 +20,35 @@ impl ImportPipeline {
             let Ok(importer) = self.importer_registry.resolve(&full_path) else {
                 continue;
             };
-            let input_files = importer.input_files_for(&full_path, &self.asset_dir);
-            let fingerprint_salt = importer.fingerprint_salt(&full_path)?;
-            // `compute_input_fingerprint` calls `hash_file` on the primary
-            // source. If the source has been deleted, that call returns
-            // `NotFound`, which propagates as an I/O error, matching the
-            // behavior callers rely on for stale detection.
-            let current_fp = compute_input_fingerprint(
+            let metadata = importer.metadata();
+            let analysis = importer.analyze(&full_path, &self.asset_dir)?;
+            let source_salt = importer.fingerprint_salt(&full_path)?;
+            let identity_salt = compose_importer_fingerprint_salt(metadata, &source_salt);
+            let fingerprint = compute_input_fingerprint(
                 &full_path,
-                &input_files,
-                &fingerprint_salt,
+                &analysis.fingerprint_inputs,
+                &identity_salt,
                 &self.active_profile,
             )?;
-            if self
+            let record = self
                 .manifest
-                .needs_reimport(entry.id, &self.active_profile.name, &current_fp)
-            {
+                .get_for_profile(&entry.path, &self.active_profile.name);
+            let record_valid = match record {
+                Some(record) => {
+                    self.primary_output_matches(record, entry.id)
+                        && self.dependency_snapshots_match(record)
+                        && self.recorded_outputs_are_valid(record)?
+                }
+                None => false,
+            };
+            let needs_reimport = self.manifest.needs_reimport(
+                &entry.path,
+                &self.active_profile.name,
+                metadata.id,
+                metadata.algorithm_version,
+                &fingerprint,
+            ) || !record_valid;
+            if needs_reimport {
                 stale.push(entry.id);
             }
         }
