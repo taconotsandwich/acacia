@@ -165,6 +165,7 @@ acacia-image = { path = "../acacia-image", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
+acacia-project = { path = "../acacia-project" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.

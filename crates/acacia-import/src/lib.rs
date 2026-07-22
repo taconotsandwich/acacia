@@ -29,6 +29,7 @@ pub mod node_importer;
 pub mod obj_importer;
 pub mod pipeline;
 pub mod plugin;
+pub mod project_catalog;
 pub mod registry;
 pub mod rename_detect;
 #[cfg(feature = "acacia-render")]
@@ -101,6 +102,9 @@ pub use pipeline::{
     ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
+pub use project_catalog::{
+    project_importer_registry, HostPluginRole, ProjectImporterCatalogError,
+};
 pub use registry::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;

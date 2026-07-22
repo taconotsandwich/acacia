@@ -814,6 +814,7 @@ dependencies = [
  "acacia-model-import",
  "acacia-node",
  "acacia-obj",
+ "acacia-project",
  "acacia-render2d",
  "acacia-shader",
  "acacia-terrain",
