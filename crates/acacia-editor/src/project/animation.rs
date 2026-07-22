@@ -191,7 +191,9 @@ pub(crate) fn animation_clip2d_set_sample_rate(
         format!("Edit animation clip {asset_id}.sample_rate"),
         false,
         move |document| {
-            document["frame_duration"] = toml_edit::value(frame_duration);
+            for frame in animation_clip2d_frames_mut(document)?.iter_mut() {
+                frame["duration"] = toml_edit::value(frame_duration);
+            }
             Ok(())
         },
     )

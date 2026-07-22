@@ -14,7 +14,6 @@ use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
 
 use crate::sprite_asset::{AnimationClip2D, Sprite};
-use crate::LoopMode;
 
 /// Frame-based sprite-animation playback component.
 #[derive(Debug, Clone)]
@@ -113,118 +112,121 @@ impl Animator2D {
     /// loaded or has zero duration.
     pub fn progress(&self) -> Option<f32> {
         let anim = self.animation.get()?;
-        let total = anim.total_duration();
-        if total <= 0.0 {
+        let traversal_duration = anim.traversal_duration();
+        if !traversal_duration.is_finite() || traversal_duration <= 0.0 {
             return None;
         }
-        Some((self.time / total).clamp(0.0, 1.0))
+        match anim.playback_duration() {
+            Some(playback_duration) => Some((self.time / playback_duration).clamp(0.0, 1.0)),
+            None => {
+                let period = anim.cycle_duration();
+                Some(self.time.rem_euclid(period) / period)
+            }
+        }
     }
 
-    /// `true` only for the tick on which a `LoopMode::Once` clip completed.
-    /// Cleared next tick. Useful for "play once + spawn hitbox on the last
-    /// frame" gameplay logic.
+    /// `true` only for the tick on which a finite clip completed all of its
+    /// traversals. Cleared next tick.
     pub fn just_finished(&self) -> bool {
         self.finished_pulse
     }
 
-    /// Resolve the frame index for `time` under the bound `LoopMode`.
-    /// Encapsulates Loop/PingPong/Once wrapping so callers don't redo it.
     fn resolve_frame(&self, anim: &AnimationClip2D) -> usize {
-        let total = anim.total_duration();
-        if total <= 0.0 || anim.frames.is_empty() {
-            return 0;
+        anim.frame_at(self.time)
+    }
+
+    fn advance(&mut self, anim: &AnimationClip2D, dt: f32) {
+        self.finished_pulse = false;
+        if !self.playing || dt == 0.0 {
+            return;
         }
-        let t = match anim.loop_mode {
-            LoopMode::Loop => self.time.rem_euclid(total),
-            LoopMode::PingPong => {
-                let period = total * 2.0;
-                let m = self.time.rem_euclid(period);
-                if m <= total {
-                    m
+        let traversal_duration = anim.traversal_duration();
+        if !traversal_duration.is_finite() || traversal_duration <= 0.0 {
+            return;
+        }
+
+        let advance = dt * self.speed;
+        if advance == 0.0 {
+            return;
+        }
+
+        match anim.playback_duration() {
+            None => {
+                let period = anim.cycle_duration().max(f32::EPSILON);
+                self.time = (self.time + advance).rem_euclid(period);
+            }
+            Some(playback_duration) => {
+                let current = self.time.clamp(0.0, playback_duration);
+                let new_time = current + advance;
+                if advance > 0.0 && new_time >= playback_duration {
+                    self.time = playback_duration;
+                    self.playing = false;
+                    self.finished_pulse = true;
+                } else if advance < 0.0 && new_time <= 0.0 {
+                    self.time = 0.0;
+                    self.playing = false;
+                    self.finished_pulse = true;
                 } else {
-                    period - m
+                    self.time = new_time;
                 }
             }
-            LoopMode::Once => self.time.clamp(0.0, total - f32::EPSILON.max(total * 1e-6)),
-        };
-        let last = anim.frames.len() - 1;
-        anim.frame_at(t).min(last)
+        }
     }
 }
 
 /// Advances `Animator2D::time` each frame for playing animations.
-/// Wraps `time` modulo total-duration under `Loop` / `PingPong` so float
-/// precision stays bounded across long play sessions. Under `Once`, clamps
-/// to total duration and sets `finished_pulse` on the tick that finishes.
+/// Indefinite playback wraps to its shortest complete period so float
+/// precision stays bounded across long play sessions. Finite playback stops
+/// after exactly `repeat_count` authored traversals and pulses `just_finished`.
 pub fn animator2d_tick_system(
     mut players: Query<'_, &'static mut Animator2D, Active>,
     time: Option<Res<'_, Time>>,
 ) {
     let dt = time.map_or(0.0, |t| t.delta_secs());
     for player in players.iter_mut() {
-        // Default to false at start of tick; only set true on the tick we
-        // actually completed an `Once` clip.
-        player.finished_pulse = false;
-
-        if !player.playing || dt == 0.0 {
-            continue;
-        }
-        let Some(anim) = player.animation.get() else {
+        let animation = player.animation.clone();
+        let Some(anim) = animation.get() else {
+            player.finished_pulse = false;
             continue;
         };
-        let total = anim.total_duration();
-        if total <= 0.0 {
-            continue;
-        }
-
-        let advance = dt * player.speed;
-        let new_time = player.time + advance;
-
-        match anim.loop_mode {
-            LoopMode::Loop | LoopMode::PingPong => {
-                // Keep `time` bounded to a finite window so float precision
-                // doesn't degrade over hours of play.
-                let bound = match anim.loop_mode {
-                    LoopMode::Loop => total,
-                    LoopMode::PingPong => total * 2.0,
-                    LoopMode::Once => unreachable!(),
-                };
-                player.time = new_time.rem_euclid(bound.max(f32::EPSILON));
-            }
-            LoopMode::Once => {
-                if new_time >= total {
-                    player.time = total;
-                    player.playing = false;
-                    player.finished_pulse = true;
-                } else if new_time < 0.0 {
-                    // Negative speed driving past the start of a `Once` clip
-                    // also counts as "finished" (it ran to one end).
-                    player.time = 0.0;
-                    player.playing = false;
-                    player.finished_pulse = true;
-                } else {
-                    player.time = new_time;
-                }
-            }
-        }
+        player.advance(&anim, dt);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sprite_asset::PlaybackDirection;
     use acacia_core::AssetId;
 
-    fn make_animation(frames: usize, frame_duration: f32, loop_mode: LoopMode) -> AnimationClip2D {
+    fn make_animation(
+        frames: usize,
+        frame_duration: f32,
+        repeat_count: u32,
+        direction: PlaybackDirection,
+    ) -> AnimationClip2D {
+        let mut frame_offsets = Vec::with_capacity(frames + 1);
+        frame_offsets.push(0.0);
+        for frame in 1..=frames {
+            frame_offsets.push(frame_duration * frame as f32);
+        }
         AnimationClip2D {
             frames: (0..frames)
                 .map(|_| Handle::<Sprite>::new(AssetId::new()))
                 .collect(),
-            frame_duration,
-            frame_offsets: Vec::new(),
-            loop_mode,
-            direction: crate::sprite_asset::PlaybackDirection::Forward,
+            frame_offsets,
+            repeat_count,
+            direction,
         }
+    }
+
+    fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> AnimationClip2D {
+        make_animation(
+            frames,
+            frame_duration,
+            repeat_count,
+            PlaybackDirection::Forward,
+        )
     }
 
     fn loaded_handle(anim: AnimationClip2D) -> Handle<AnimationClip2D> {
@@ -241,7 +243,7 @@ mod tests {
 
     #[test]
     fn new_player_is_paused_and_at_time_zero() {
-        let h = loaded_handle(make_animation(2, 0.1, LoopMode::Loop));
+        let h = loaded_handle(forward_animation(2, 0.1, 0));
         let p = Animator2D::new(h);
         assert!(!p.is_playing());
         assert_eq!(p.time(), 0.0);
@@ -251,7 +253,7 @@ mod tests {
 
     #[test]
     fn play_resets_time_and_starts() {
-        let h = loaded_handle(make_animation(2, 0.1, LoopMode::Loop));
+        let h = loaded_handle(forward_animation(2, 0.1, 0));
         let mut p = Animator2D::new(h.clone());
         p.seek(0.5);
         p.pause();
@@ -263,7 +265,7 @@ mod tests {
 
     #[test]
     fn current_frame_advances_with_time() {
-        let h = loaded_handle(make_animation(4, 0.25, LoopMode::Loop));
+        let h = loaded_handle(forward_animation(4, 0.25, 0));
         let mut p = Animator2D::new(h);
         p.seek(0.0);
         assert_eq!(p.current_frame(), Some(0));
@@ -276,42 +278,127 @@ mod tests {
     }
 
     #[test]
-    fn loop_mode_wraps_around_under_resolve() {
-        let h = loaded_handle(make_animation(4, 0.25, LoopMode::Loop));
+    fn indefinite_forward_wraps_after_one_traversal() {
+        let h = loaded_handle(forward_animation(4, 0.25, 0));
         let mut p = Animator2D::new(h);
-        p.seek(1.05); // 1.0s = full cycle, +0.05 into frame 0
+        p.seek(1.05);
         assert_eq!(p.current_frame(), Some(0));
     }
 
     #[test]
-    fn ping_pong_reverses_at_the_end() {
-        let h = loaded_handle(make_animation(4, 0.25, LoopMode::PingPong));
+    fn reverse_direction_starts_at_the_last_frame() {
+        let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::Reverse));
         let mut p = Animator2D::new(h);
-        p.seek(1.10); // past forward end (1.0s), reflecting back to ~0.9 → frame 3
         assert_eq!(p.current_frame(), Some(3));
-        p.seek(1.85); // close to start side of the pong → ~0.15 → frame 0
-        assert_eq!(p.current_frame(), Some(0));
+        p.seek(0.30);
+        assert_eq!(p.current_frame(), Some(2));
     }
 
     #[test]
-    fn once_mode_clamps_at_last_frame() {
-        let h = loaded_handle(make_animation(4, 0.25, LoopMode::Once));
+    fn ping_pong_skips_the_turning_endpoint() {
+        let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPong));
         let mut p = Animator2D::new(h);
+        p.seek(1.0);
+        assert_eq!(p.current_frame(), Some(2));
+        p.seek(1.30);
+        assert_eq!(p.current_frame(), Some(1));
+        p.seek(1.50);
+        assert_eq!(p.current_frame(), Some(0));
+        p.seek(1.80);
+        assert_eq!(p.current_frame(), Some(1));
         p.seek(2.0);
+        assert_eq!(p.current_frame(), Some(2));
+    }
+
+    #[test]
+    fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
+        let h = loaded_handle(make_animation(
+            4,
+            0.25,
+            0,
+            PlaybackDirection::PingPongReverse,
+        ));
+        let mut p = Animator2D::new(h);
         assert_eq!(p.current_frame(), Some(3));
+        p.seek(0.80);
+        assert_eq!(p.current_frame(), Some(0));
+        p.seek(1.0);
+        assert_eq!(p.current_frame(), Some(1));
+        p.seek(1.50);
+        assert_eq!(p.current_frame(), Some(3));
+        p.seek(1.80);
+        assert_eq!(p.current_frame(), Some(2));
+    }
+
+    #[test]
+    fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
+        let mut one = Animator2D::new(loaded_handle(make_animation(
+            4,
+            0.25,
+            1,
+            PlaybackDirection::PingPong,
+        )));
+        one.seek(8.0);
+        assert_eq!(one.current_frame(), Some(3));
+
+        let mut two = Animator2D::new(loaded_handle(make_animation(
+            4,
+            0.25,
+            2,
+            PlaybackDirection::PingPong,
+        )));
+        two.seek(8.0);
+        assert_eq!(two.current_frame(), Some(0));
+    }
+
+    #[test]
+    fn finite_player_stops_after_exact_repeat_count() {
+        let clip = make_animation(4, 0.25, 2, PlaybackDirection::PingPong);
+        let mut p = Animator2D::new(loaded_handle(clip.clone()));
+        p.resume();
+
+        p.advance(&clip, 1.5);
+        assert!(p.is_playing());
+        assert!(!p.just_finished());
+        assert_eq!(p.current_frame(), Some(0));
+
+        p.advance(&clip, 0.25);
+        assert!(!p.is_playing());
+        assert!(p.just_finished());
+        assert_eq!(p.time(), 1.75);
+        assert_eq!(p.current_frame(), Some(0));
+
+        p.advance(&clip, 0.1);
+        assert!(!p.just_finished());
+    }
+
+    #[test]
+    fn finite_player_with_negative_speed_finishes_at_start() {
+        let clip = forward_animation(4, 0.25, 2);
+        let mut p = Animator2D::new(loaded_handle(clip.clone()));
+        p.seek(1.0);
+        p.set_speed(-1.0);
+        p.resume();
+
+        p.advance(&clip, 1.0);
+
+        assert!(!p.is_playing());
+        assert!(p.just_finished());
+        assert_eq!(p.time(), 0.0);
     }
 
     #[test]
     fn current_sprite_none_when_clip_empty() {
-        let h = loaded_handle(make_animation(0, 0.1, LoopMode::Loop));
+        let h = loaded_handle(forward_animation(0, 0.1, 0));
         let p = Animator2D::new(h);
         assert!(p.current_sprite().is_none());
     }
 
     #[test]
-    fn progress_returns_zero_when_at_start() {
-        let h = loaded_handle(make_animation(4, 0.25, LoopMode::Loop));
-        let p = Animator2D::new(h);
-        assert_eq!(p.progress(), Some(0.0));
+    fn finite_progress_covers_all_traversals() {
+        let h = loaded_handle(forward_animation(4, 0.25, 2));
+        let mut p = Animator2D::new(h);
+        p.seek(1.0);
+        assert_eq!(p.progress(), Some(0.5));
     }
 }

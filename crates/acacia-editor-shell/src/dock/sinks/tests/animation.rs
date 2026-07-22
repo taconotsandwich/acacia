@@ -48,7 +48,8 @@ fn animation_panel(lanes: Vec<AnimationLaneView>) -> AnimationPanelView {
         duration: 0.25,
         frame_duration: 0.125,
         sample_rate: 8.0,
-        loop_mode: "Loop".to_string(),
+        repeat_count: "0".to_string(),
+        loop_mode: String::new(),
         direction: "Forward".to_string(),
         lanes,
     }

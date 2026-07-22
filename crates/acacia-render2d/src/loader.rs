@@ -6,8 +6,8 @@
 //! wrap each id in a typed [`Handle<T>`] for the runtime struct.
 //!
 //! Loaders register the *cache* file extension (`sprite`, `atlas`,
-//! `sprite-anim`) — these are TOML files written by the importer pipeline,
-//! not source files an artist edits.
+//! `sprite-anim`) for binary records written by the importer pipeline, not
+//! source files an artist edits.
 
 use acacia_core::AssetId;
 use acacia_image::Image;
@@ -18,8 +18,8 @@ use glam::{Vec2, Vec4};
 
 use crate::atlas_loader::decode_stored;
 use crate::sprite_asset::{
-    AnimationClip2D, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite, TextureAtlas,
-    STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
+    playback_cycle_duration, playback_repeat_duration, AnimationClip2D, Sprite, SpriteMesh,
+    StoredAnimationClip2D, StoredSprite, TextureAtlas,
 };
 
 fn parse_atlas_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<TextureAtlas> {
@@ -44,7 +44,7 @@ fn parse_optional_image_handle(
     id.map(|id| parse_image_handle(id, ctx))
 }
 
-/// Loads `.sprite` TOML cache files into [`Sprite`].
+/// Loads binary `.sprite` cache records into [`Sprite`].
 pub struct SpriteLoader;
 
 impl AssetLoader for SpriteLoader {
@@ -100,7 +100,7 @@ impl AssetLoader for SpriteLoader {
     }
 }
 
-/// Loads `.sprite-anim` TOML cache files into [`AnimationClip2D`].
+/// Loads binary `.sprite-anim` cache records into [`AnimationClip2D`].
 pub struct AnimationClip2DLoader;
 
 impl AssetLoader for AnimationClip2DLoader {
@@ -109,12 +109,6 @@ impl AssetLoader for AnimationClip2DLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
         let stored: StoredAnimationClip2D = decode_stored(bytes)?;
 
-        if stored.schema != STORED_ANIMATION_CLIP_2D_SCHEMA_V1 {
-            return Err(AssetError::Deserialize(format!(
-                "unsupported AnimationClip2D schema {}; expected v1",
-                stored.schema
-            )));
-        }
         if stored.frame_durations.len() != stored.frames.len() {
             return Err(AssetError::Deserialize(format!(
                 "AnimationClip2D has {} frames but {} frame durations",
@@ -132,15 +126,31 @@ impl AssetLoader for AnimationClip2DLoader {
             ));
         }
 
-        let frame_duration = stored.frame_durations.first().copied().unwrap_or(0.0);
-        let mut frame_offsets = Vec::new();
-        if !stored.frame_durations.is_empty() {
-            frame_offsets.reserve(stored.frame_durations.len() + 1);
-            frame_offsets.push(0.0);
-            let mut elapsed = 0.0;
-            for duration in &stored.frame_durations {
-                elapsed += duration;
-                frame_offsets.push(elapsed);
+        let mut frame_offsets = Vec::with_capacity(stored.frame_durations.len() + 1);
+        frame_offsets.push(0.0);
+        let mut elapsed = 0.0;
+        for duration in &stored.frame_durations {
+            elapsed += duration;
+            if !elapsed.is_finite() {
+                return Err(AssetError::Deserialize(
+                    "AnimationClip2D traversal duration must be finite".to_string(),
+                ));
+            }
+            frame_offsets.push(elapsed);
+        }
+        if !stored.frames.is_empty() {
+            playback_cycle_duration(&frame_offsets, stored.direction).ok_or_else(|| {
+                AssetError::Deserialize(
+                    "AnimationClip2D playback duration must be finite".to_string(),
+                )
+            })?;
+            if stored.repeat_count != 0
+                && playback_repeat_duration(&frame_offsets, stored.repeat_count, stored.direction)
+                    .is_none()
+            {
+                return Err(AssetError::Deserialize(
+                    "AnimationClip2D playback duration must be finite".to_string(),
+                ));
             }
         }
 
@@ -152,9 +162,8 @@ impl AssetLoader for AnimationClip2DLoader {
 
         Ok(AnimationClip2D {
             frames,
-            frame_duration,
             frame_offsets,
-            loop_mode: stored.loop_mode,
+            repeat_count: stored.repeat_count,
             direction: stored.direction,
         })
     }
@@ -238,10 +247,9 @@ mod tests {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
-            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b],
             frame_durations: vec![0.125, 0.125],
-            loop_mode: crate::LoopMode::Loop,
+            repeat_count: 0,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let bytes = load_stored(&stored);
@@ -255,8 +263,8 @@ mod tests {
         assert_eq!(anim.frames[1].id(), frame_b);
         assert!(ctx.dependencies.contains(&frame_a));
         assert!(ctx.dependencies.contains(&frame_b));
-        assert_eq!(anim.frame_duration, 0.125);
         assert_eq!(anim.frame_offsets, vec![0.0, 0.125, 0.25]);
+        assert_eq!(anim.repeat_count, 0);
     }
 
     #[test]
@@ -265,10 +273,9 @@ mod tests {
         let frame_b = AssetId::new();
         let frame_c = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
-            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b, frame_c],
             frame_durations: vec![0.1, 0.2, 0.05],
-            loop_mode: crate::LoopMode::Loop,
+            repeat_count: 3,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let bytes = load_stored(&stored);
@@ -287,7 +294,8 @@ mod tests {
                 "frame_offsets mismatch: got {got}, want {want}",
             );
         }
-        assert!((anim.total_duration() - 0.35).abs() < 1e-5);
+        assert!((anim.traversal_duration() - 0.35).abs() < 1e-5);
+        assert!((anim.playback_duration().expect("finite") - 1.05).abs() < 1e-5);
         // frame_at honors the variable durations.
         assert_eq!(anim.frame_at(0.05), 0);
         assert_eq!(anim.frame_at(0.15), 1);
@@ -299,10 +307,9 @@ mod tests {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
-            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b],
             frame_durations: vec![0.1, 0.2, 0.3],
-            loop_mode: crate::LoopMode::Loop,
+            repeat_count: 0,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let bytes = load_stored(&stored);
@@ -320,8 +327,8 @@ mod tests {
         let frame_b = AssetId::new();
         let schema_less_toml = format!(
             "frames = [\"{frame_a}\", \"{frame_b}\"]\n\
-             frame_duration = 0.125\n\
-             loop_mode = \"Loop\"\n\
+             frame_durations = [0.125, 0.125]\n\
+             repeat_count = 0\n\
              direction = \"forward\"\n",
         );
 
@@ -332,22 +339,43 @@ mod tests {
     }
 
     #[test]
-    fn animation_clip2d_loader_rejects_unsupported_schema() {
+    fn animation_clip2d_loader_preserves_ping_pong_reverse_and_repeat_count() {
+        let frame = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
-            schema: u32::MAX,
-            frames: Vec::new(),
-            frame_durations: Vec::new(),
-            loop_mode: crate::LoopMode::Loop,
+            frames: vec![frame],
+            frame_durations: vec![0.1],
+            repeat_count: 7,
+            direction: crate::sprite_asset::PlaybackDirection::PingPongReverse,
+        };
+        let payload = load_stored(&stored);
+        let mut ctx = LoadContext::new(AssetId::new());
+        let animation = AnimationClip2DLoader
+            .load(&payload, &mut ctx)
+            .expect("canonical animation payload");
+        assert_eq!(animation.repeat_count, 7);
+        assert_eq!(
+            animation.direction,
+            crate::sprite_asset::PlaybackDirection::PingPongReverse
+        );
+        assert!((animation.playback_duration().expect("finite") - 0.7).abs() < 1e-6);
+    }
+
+    #[test]
+    fn animation_clip2d_loader_rejects_nonfinite_authored_repeat_duration() {
+        let stored = crate::sprite_asset::StoredAnimationClip2D {
+            frames: vec![AssetId::new(), AssetId::new()],
+            frame_durations: vec![f32::MAX / 4.0, f32::MAX / 4.0],
+            repeat_count: 3,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let payload = load_stored(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
-        let err = AnimationClip2DLoader
+        let error = AnimationClip2DLoader
             .load(&payload, &mut ctx)
-            .expect_err("unsupported schemas must be rejected");
-        assert!(err
+            .expect_err("nonfinite authored repeat duration must fail");
+        assert!(error
             .to_string()
-            .contains(&format!("unsupported AnimationClip2D schema {}", u32::MAX)));
+            .contains("playback duration must be finite"));
     }
 
     #[test]

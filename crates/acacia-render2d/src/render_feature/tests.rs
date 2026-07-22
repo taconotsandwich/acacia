@@ -262,9 +262,8 @@ fn collect_clones_animator_resolved_sprite() {
     // Build a tiny one-frame animation that resolves to `animated`.
     let anim = crate::sprite_asset::AnimationClip2D {
         frames: vec![animated.clone()],
-        frame_duration: 1.0,
-        frame_offsets: Vec::new(),
-        loop_mode: crate::LoopMode::Loop,
+        frame_offsets: vec![0.0, 1.0],
+        repeat_count: 0,
         direction: crate::sprite_asset::PlaybackDirection::Forward,
     };
     let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());
@@ -301,9 +300,8 @@ fn collect_uses_animator_override_for_collected_atlas() {
 
     let anim = crate::sprite_asset::AnimationClip2D {
         frames: vec![animated.clone()],
-        frame_duration: 1.0,
-        frame_offsets: Vec::new(),
-        loop_mode: crate::LoopMode::Loop,
+        frame_offsets: vec![0.0, 1.0],
+        repeat_count: 0,
         direction: crate::sprite_asset::PlaybackDirection::Forward,
     };
     let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());

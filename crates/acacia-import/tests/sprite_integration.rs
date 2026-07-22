@@ -319,7 +319,7 @@ rect = [0, 0, 8, 8]
     let id_one = result_one
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/first_id"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.sprite"))
         .expect("sprite output")
         .asset_id;
 
@@ -346,7 +346,7 @@ rect = [0, 0, 8, 8]
     let id_two = result_two
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/first_id"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.sprite"))
         .expect("sprite output stable")
         .asset_id;
     assert_eq!(
@@ -377,7 +377,7 @@ rect = [0, 0, 8, 8]
     let id_three = result_three
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/different_id"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/different_id.sprite"))
         .expect("renamed sprite output")
         .asset_id;
     assert_ne!(id_one, id_three, "changing id must change subasset id");

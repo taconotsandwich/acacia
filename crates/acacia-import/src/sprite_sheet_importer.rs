@@ -38,14 +38,14 @@ use glam::Vec2;
 use image::GenericImageView;
 use serde::Deserialize;
 
-use crate::compression::{
+use acacia_import_support::compression::{
     compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
-use crate::sprite_emit::{
+use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
-use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
-use crate::sprite_slicing::SpriteEmission;
+use acacia_import_support::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
+use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_SHEET_IMPORTER_FINGERPRINT: &str = "binary-value";
 
@@ -265,8 +265,15 @@ impl Importer for SpriteSheetImporter {
             wrap: map_wrap(Some(SidecarWrap::Clamp)),
             normal_map: None,
         };
-        let mut sprite_and_atlas =
-            emit_sprite_outputs(ctx, ctx.asset_id, image_w, image_h, &emissions, &common)?;
+        let mut sprite_and_atlas = emit_sprite_outputs(
+            ctx,
+            ctx.asset_id,
+            "atlas.atlas",
+            image_w,
+            image_h,
+            &emissions,
+            &common,
+        )?;
 
         let mut outputs = Vec::with_capacity(1 + sprite_and_atlas.len());
         outputs.push(primary);
