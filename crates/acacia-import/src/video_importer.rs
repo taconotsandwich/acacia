@@ -24,22 +24,22 @@ pub struct VideoImporter;
 
 impl Importer for VideoImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "video",
-            algorithm_version: "v1",
-            package: "acacia-video",
-            extensions: {
+        ImporterMetadata::new(
+            "video",
+            "v1",
+            "acacia-video",
+            {
                 #[cfg(feature = "codec-ffmpeg")]
                 {
-                    &["avi", "webm", "mp4"]
+                    ["avi", "webm", "mp4"].as_slice()
                 }
                 #[cfg(not(feature = "codec-ffmpeg"))]
                 {
-                    &["avi"]
+                    ["avi"].as_slice()
                 }
             },
-            stage: ImportStage::Source,
-        }
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

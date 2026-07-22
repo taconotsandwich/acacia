@@ -53,13 +53,13 @@ pub struct AsepriteImporter;
 
 impl Importer for AsepriteImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "aseprite",
-            algorithm_version: ASEPRITE_IMPORTER_FINGERPRINT,
-            package: "acacia-render2d",
-            extensions: &["aseprite", "ase"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "aseprite",
+            ASEPRITE_IMPORTER_FINGERPRINT,
+            "acacia-render2d",
+            ["aseprite", "ase"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

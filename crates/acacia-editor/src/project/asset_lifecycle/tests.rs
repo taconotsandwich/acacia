@@ -9,13 +9,13 @@ struct DependencyImporter;
 
 impl Importer for DependencyImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "test-dependency",
-            algorithm_version: "v1",
-            package: "acacia-core",
-            extensions: &["watchmodel"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "test-dependency",
+            "v1",
+            "acacia-core",
+            ["watchmodel"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

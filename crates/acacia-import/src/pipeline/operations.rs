@@ -96,7 +96,7 @@ impl ImportPipeline {
                 importer.fingerprint_salt(path)?,
             )
         };
-        let identity_salt = compose_importer_fingerprint_salt(metadata, &source_salt);
+        let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
         let preflight = compute_fingerprint(
             path,
             &analysis.fingerprint_inputs,
@@ -126,8 +126,8 @@ impl ImportPipeline {
             && !self.manifest.needs_reimport(
                 &registry_path,
                 &self.active_profile.name,
-                metadata.id,
-                metadata.algorithm_version,
+                &metadata.id,
+                &metadata.algorithm_version,
                 &preflight.value,
             )
             && previous_record.as_ref().is_some_and(|record| {

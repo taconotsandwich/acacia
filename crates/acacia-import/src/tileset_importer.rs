@@ -52,13 +52,13 @@ pub struct TilesetImporter;
 
 impl Importer for TilesetImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "tileset",
-            algorithm_version: TILESET_IMPORTER_FINGERPRINT,
-            package: "acacia-render2d",
-            extensions: &["tilesetimport"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "tileset",
+            TILESET_IMPORTER_FINGERPRINT,
+            "acacia-render2d",
+            ["tilesetimport"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn analyze(

@@ -30,17 +30,17 @@ impl Default for GltfImporter {
 
 impl Importer for GltfImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "gltf",
-            algorithm_version: if self.animation_enabled && cfg!(feature = "acacia-animation") {
+        ImporterMetadata::new(
+            "gltf",
+            if self.animation_enabled && cfg!(feature = "acacia-animation") {
                 acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
             } else {
                 acacia_gltf::GLTF_IMPORTER_STATIC_V1
             },
-            package: "acacia-import-gltf",
-            extensions: &["gltf", "glb"],
-            stage: ImportStage::Aggregate,
-        }
+            "acacia-import-gltf",
+            ["gltf", "glb"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

@@ -81,13 +81,13 @@ pub struct AudioImporter;
 
 impl Importer for AudioImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "audio",
-            algorithm_version: "v1",
-            package: "acacia-audio",
-            extensions: &["wav", "ogg"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "audio",
+            "v1",
+            "acacia-audio",
+            ["wav", "ogg"],
+            ImportStage::Source,
+        )
     }
 
     fn analyze(

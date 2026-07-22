@@ -70,6 +70,7 @@ pub mod ui_document_importer;
 pub mod video_importer;
 pub mod watcher;
 
+pub use acacia_asset::ImporterMetadata;
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub use acaciadata_importer::AcaciaDataImporter;
 #[cfg(feature = "acacia-render2d")]
@@ -98,9 +99,7 @@ pub use pipeline::{
     ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
-pub use registry::{
-    ImporterDescriptor, ImporterRegistrationError, ImporterRegistry, ImporterResolutionError,
-};
+pub use registry::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;
 #[cfg(feature = "acacia-render2d")]

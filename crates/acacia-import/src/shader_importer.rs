@@ -15,13 +15,13 @@ pub struct ShaderImporter;
 
 impl Importer for ShaderImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "shader",
-            algorithm_version: "v1",
-            package: "acacia-render",
-            extensions: &["wgsl"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "shader",
+            "v1",
+            "acacia-render",
+            ["wgsl"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

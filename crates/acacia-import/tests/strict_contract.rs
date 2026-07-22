@@ -12,13 +12,13 @@ struct NewFormatImporter;
 
 impl Importer for NewFormatImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "test.new-format",
-            algorithm_version: "1",
-            package: "acacia-core",
-            extensions: &["newfmt"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "test.new-format",
+            "1",
+            "acacia-core",
+            ["newfmt"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -43,13 +43,13 @@ struct CollidingImporter;
 
 impl Importer for CollidingImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "test.collision",
-            algorithm_version: "1",
-            package: "acacia-core",
-            extensions: &["NEWFMT"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "test.collision",
+            "1",
+            "acacia-core",
+            ["NEWFMT"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

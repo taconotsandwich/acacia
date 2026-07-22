@@ -61,13 +61,13 @@ pub struct TiledMapImporter;
 
 impl Importer for TiledMapImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "tiled-map",
-            algorithm_version: TILED_MAP_IMPORTER_FINGERPRINT,
-            package: "acacia-render2d",
-            extensions: &["tmx", "tmj"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "tiled-map",
+            TILED_MAP_IMPORTER_FINGERPRINT,
+            "acacia-render2d",
+            ["tmx", "tmj"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn analyze(

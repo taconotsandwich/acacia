@@ -17,13 +17,13 @@ pub struct ObjImporter;
 
 impl Importer for ObjImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "obj",
-            algorithm_version: acacia_obj::OBJ_IMPORTER_V1,
-            package: "acacia-import-obj",
-            extensions: &["obj"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "obj",
+            acacia_obj::OBJ_IMPORTER_V1,
+            "acacia-import-obj",
+            ["obj"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

@@ -17,13 +17,13 @@ pub struct MeshImporter;
 
 impl Importer for MeshImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "mesh",
-            algorithm_version: "v1",
-            package: "acacia-render3d",
-            extensions: &["mesh"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "mesh",
+            "v1",
+            "acacia-render3d",
+            ["mesh"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

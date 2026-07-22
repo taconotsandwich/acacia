@@ -19,13 +19,13 @@ pub struct NodeImporter;
 
 impl Importer for NodeImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "node",
-            algorithm_version: NODE_IMPORTER_FINGERPRINT,
-            package: "acacia-core",
-            extensions: &["acacia"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "node",
+            NODE_IMPORTER_FINGERPRINT,
+            "acacia-core",
+            ["acacia"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

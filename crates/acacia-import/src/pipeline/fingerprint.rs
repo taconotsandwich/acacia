@@ -9,7 +9,7 @@ pub(super) struct ComputedFingerprint {
     pub(super) inputs: Vec<FingerprintInput>,
 }
 
-pub fn compose_importer_fingerprint_salt(metadata: ImporterMetadata, source_salt: &str) -> String {
+pub fn compose_importer_fingerprint_salt(metadata: &ImporterMetadata, source_salt: &str) -> String {
     format!(
         "id:{}|algorithm:{}|source:{}",
         metadata.id, metadata.algorithm_version, source_salt

@@ -36,13 +36,13 @@ impl CatalogImporter {
 
 impl Importer for CatalogImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: self.id,
-            algorithm_version: self.algorithm_version,
-            package: self.package,
-            extensions: self.extensions,
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            self.id,
+            self.algorithm_version,
+            self.package,
+            self.extensions.iter().copied(),
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

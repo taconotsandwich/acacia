@@ -78,13 +78,13 @@ pub struct SpriteSheetImporter;
 
 impl Importer for SpriteSheetImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "sprite-sheet",
-            algorithm_version: SPRITE_SHEET_IMPORTER_FINGERPRINT,
-            package: "acacia-render2d",
-            extensions: &["spritesheet"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "sprite-sheet",
+            SPRITE_SHEET_IMPORTER_FINGERPRINT,
+            "acacia-render2d",
+            ["spritesheet"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn analyze(

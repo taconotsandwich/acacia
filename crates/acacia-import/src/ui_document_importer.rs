@@ -25,13 +25,13 @@ pub struct UIDocumentImporter;
 
 impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "ui-document",
-            algorithm_version: UI_DOCUMENT_IMPORTER_V1,
-            package: "acacia-ui",
-            extensions: &["html"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "ui-document",
+            UI_DOCUMENT_IMPORTER_V1,
+            "acacia-ui",
+            ["html"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

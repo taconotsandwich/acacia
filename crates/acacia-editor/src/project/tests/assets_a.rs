@@ -54,7 +54,7 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
         .unwrap()
         .fingerprint_inputs;
     let source_salt = importer.fingerprint_salt(source_file).unwrap();
-    let identity_salt = compose_importer_fingerprint_salt(importer.metadata(), &source_salt);
+    let identity_salt = compose_importer_fingerprint_salt(&importer.metadata(), &source_salt);
     compute_input_fingerprint(
         source_file,
         &fingerprint_inputs,

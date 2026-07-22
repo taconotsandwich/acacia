@@ -23,13 +23,13 @@ pub struct TileDataImporter;
 
 impl Importer for TileDataImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "tile-data",
-            algorithm_version: "v1",
-            package: "acacia-render2d",
-            extensions: &["tile-data"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "tile-data",
+            "v1",
+            "acacia-render2d",
+            ["tile-data"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

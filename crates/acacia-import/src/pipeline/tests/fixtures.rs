@@ -259,13 +259,13 @@ fn test_importer_metadata(
     id: &'static str,
     extensions: &'static [&'static str],
 ) -> ImporterMetadata {
-    ImporterMetadata {
+    ImporterMetadata::new(
         id,
-        algorithm_version: "v1",
-        package: "acacia-core",
-        extensions,
-        stage: ImportStage::Source,
-    }
+        "v1",
+        "acacia-core",
+        extensions.iter().copied(),
+        ImportStage::Source,
+    )
 }
 
 struct HandoverImporter {
@@ -275,13 +275,13 @@ struct HandoverImporter {
 
 impl Importer for HandoverImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: self.id,
-            algorithm_version: "same-algorithm",
-            package: "acacia-core",
-            extensions: &["handover"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            self.id,
+            "same-algorithm",
+            "acacia-core",
+            ["handover"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -347,13 +347,13 @@ impl AggregateOrderImporter {
 
 impl Importer for AggregateOrderImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "test-aggregate-order",
-            algorithm_version: "v1",
-            package: "acacia-core",
-            extensions: &["order"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "test-aggregate-order",
+            "v1",
+            "acacia-core",
+            ["order"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

@@ -18,13 +18,13 @@ pub struct TerrainTileImporter;
 
 impl Importer for TerrainTileImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "terrain-tile",
-            algorithm_version: TERRAIN_TILE_IMPORTER_V1,
-            package: "acacia-terrain",
-            extensions: &["terrain-tile"],
-            stage: ImportStage::Source,
-        }
+        ImporterMetadata::new(
+            "terrain-tile",
+            TERRAIN_TILE_IMPORTER_V1,
+            "acacia-terrain",
+            ["terrain-tile"],
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

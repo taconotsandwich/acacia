@@ -324,13 +324,13 @@ impl Default for AcaciaDataImporter {
 
 impl Importer for AcaciaDataImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "acaciadata",
-            algorithm_version: ACACIADATA_IMPORTER_FINGERPRINT,
-            package: "acacia-core",
-            extensions: &["acaciadata"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "acaciadata",
+            ACACIADATA_IMPORTER_FINGERPRINT,
+            "acacia-core",
+            ["acaciadata"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {

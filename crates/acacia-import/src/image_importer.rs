@@ -50,15 +50,15 @@ pub const IMAGE_IMPORTER_FINGERPRINT: &str = "binary-value";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "image",
-            algorithm_version: IMAGE_IMPORTER_FINGERPRINT,
-            package: "acacia-render",
-            extensions: &[
+        ImporterMetadata::new(
+            "image",
+            IMAGE_IMPORTER_FINGERPRINT,
+            "acacia-render",
+            [
                 "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "gif", "tif", "tiff",
             ],
-            stage: ImportStage::Source,
-        }
+            ImportStage::Source,
+        )
     }
 
     fn analyze(

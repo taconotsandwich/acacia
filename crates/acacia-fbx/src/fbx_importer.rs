@@ -80,17 +80,17 @@ impl FbxImporter {
 
 impl Importer for FbxImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "fbx",
-            algorithm_version: if cfg!(feature = "animation") {
+        ImporterMetadata::new(
+            "fbx",
+            if cfg!(feature = "animation") {
                 FBX_IMPORTER_ANIMATED_V1
             } else {
                 FBX_IMPORTER_STATIC_V1
             },
-            package: "acacia-import-fbx",
-            extensions: &["fbx"],
-            stage: ImportStage::Aggregate,
-        }
+            "acacia-import-fbx",
+            ["fbx"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

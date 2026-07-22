@@ -169,13 +169,38 @@ pub enum ImportStage {
     Aggregate,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImporterMetadata {
-    pub id: &'static str,
-    pub algorithm_version: &'static str,
-    pub package: &'static str,
-    pub extensions: &'static [&'static str],
+    pub id: String,
+    pub algorithm_version: String,
+    pub package: String,
+    pub extensions: Vec<String>,
     pub stage: ImportStage,
+}
+
+impl ImporterMetadata {
+    pub fn new<I, E>(
+        id: impl Into<String>,
+        algorithm_version: impl Into<String>,
+        package: impl Into<String>,
+        extensions: I,
+        stage: ImportStage,
+    ) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: AsRef<str>,
+    {
+        Self {
+            id: id.into(),
+            algorithm_version: algorithm_version.into(),
+            package: package.into(),
+            extensions: extensions
+                .into_iter()
+                .map(|extension| extension.as_ref().to_owned())
+                .collect(),
+            stage,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -201,7 +226,7 @@ pub trait Importer: Send + Sync + 'static {
     /// Source-sensitive logic salt mixed into the composite input fingerprint.
     ///
     fn fingerprint_salt(&self, _source: &Path) -> Result<String, AssetRegistryError> {
-        Ok(self.metadata().algorithm_version.to_owned())
+        Ok(self.metadata().algorithm_version)
     }
 }
 
@@ -214,13 +239,13 @@ mod tests {
 
     impl Importer for CopyImporter {
         fn metadata(&self) -> ImporterMetadata {
-            ImporterMetadata {
-                id: "test-copy",
-                algorithm_version: "1",
-                package: "acacia-core",
-                extensions: &["bin", "raw"],
-                stage: ImportStage::Source,
-            }
+            ImporterMetadata::new(
+                "test-copy",
+                "1",
+                "acacia-core",
+                ["bin", "raw"],
+                ImportStage::Source,
+            )
         }
 
         fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

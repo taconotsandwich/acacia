@@ -10,15 +10,15 @@ pub struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "copy",
-            algorithm_version: "v1",
-            package: "acacia-core",
-            extensions: &[
+        ImporterMetadata::new(
+            "copy",
+            "v1",
+            "acacia-core",
+            [
                 "txt", "json", "toml", "yaml", "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
             ],
-            stage: ImportStage::Source,
-        }
+            ImportStage::Source,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

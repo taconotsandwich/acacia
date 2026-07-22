@@ -5,16 +5,7 @@ mod builtins;
 #[cfg(test)]
 mod catalog_tests;
 
-use acacia_asset::{ImportStage, Importer, PlatformProfile};
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ImporterDescriptor {
-    pub id: String,
-    pub algorithm_version: String,
-    pub package: String,
-    pub extensions: Vec<String>,
-    pub stage: ImportStage,
-}
+use acacia_asset::{Importer, ImporterMetadata, PlatformProfile};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterRegistrationError {
@@ -62,7 +53,7 @@ pub enum ImporterResolutionError {
 
 pub struct ImporterRegistry {
     importers: Vec<Box<dyn Importer>>,
-    descriptors: Vec<ImporterDescriptor>,
+    descriptors: Vec<ImporterMetadata>,
     extension_map: HashMap<String, usize>,
     id_map: HashMap<String, usize>,
 }
@@ -78,8 +69,8 @@ impl ImporterRegistry {
     }
 
     pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterRegistrationError> {
-        let metadata = importer.metadata();
-        let id = metadata.id.to_string();
+        let mut metadata = importer.metadata();
+        let id = metadata.id.clone();
         validate_importer_id(&id)?;
         if metadata.algorithm_version.is_empty() {
             return Err(ImporterRegistrationError::EmptyAlgorithmVersion { id });
@@ -87,28 +78,27 @@ impl ImporterRegistry {
         if metadata.package.is_empty() {
             return Err(ImporterRegistrationError::EmptyPackage { id });
         }
-        if !is_canonical_token(metadata.package) {
+        if !is_canonical_token(&metadata.package) {
             return Err(ImporterRegistrationError::MalformedPackage {
                 id,
-                package: metadata.package.to_string(),
+                package: metadata.package,
             });
         }
         if self.id_map.contains_key(&id) {
             return Err(ImporterRegistrationError::DuplicateImporterId { id });
         }
 
-        let declared_extensions = metadata.extensions;
-        if declared_extensions.is_empty() {
+        if metadata.extensions.is_empty() {
             return Err(ImporterRegistrationError::EmptyExtensions { id });
         }
 
-        let mut extensions = Vec::with_capacity(declared_extensions.len());
-        let mut declared = HashSet::with_capacity(declared_extensions.len());
-        for extension in declared_extensions {
+        let mut extensions = Vec::with_capacity(metadata.extensions.len());
+        let mut declared = HashSet::with_capacity(metadata.extensions.len());
+        for extension in &metadata.extensions {
             let normalized = normalize_extension(extension).ok_or_else(|| {
                 ImporterRegistrationError::MalformedExtension {
                     id: id.clone(),
-                    extension: (*extension).to_string(),
+                    extension: extension.clone(),
                 }
             })?;
             if !declared.insert(normalized.clone()) {
@@ -128,14 +118,9 @@ impl ImporterRegistry {
         }
 
         let idx = self.importers.len();
+        metadata.extensions = extensions.clone();
         self.importers.push(Box::new(importer));
-        self.descriptors.push(ImporterDescriptor {
-            id: id.clone(),
-            algorithm_version: metadata.algorithm_version.to_string(),
-            package: metadata.package.to_string(),
-            extensions: extensions.clone(),
-            stage: metadata.stage,
-        });
+        self.descriptors.push(metadata);
         self.id_map.insert(id, idx);
         for extension in extensions {
             self.extension_map.insert(extension, idx);
@@ -192,7 +177,7 @@ impl ImporterRegistry {
         self.resolve(path).is_ok()
     }
 
-    pub fn descriptors(&self) -> Vec<ImporterDescriptor> {
+    pub fn descriptors(&self) -> Vec<ImporterMetadata> {
         self.descriptors.clone()
     }
 

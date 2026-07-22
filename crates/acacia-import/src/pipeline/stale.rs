@@ -23,7 +23,7 @@ impl ImportPipeline {
             let metadata = importer.metadata();
             let analysis = importer.analyze(&full_path, &self.asset_dir)?;
             let source_salt = importer.fingerprint_salt(&full_path)?;
-            let identity_salt = compose_importer_fingerprint_salt(metadata, &source_salt);
+            let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
             let fingerprint = compute_input_fingerprint(
                 &full_path,
                 &analysis.fingerprint_inputs,
@@ -44,8 +44,8 @@ impl ImportPipeline {
             let needs_reimport = self.manifest.needs_reimport(
                 &entry.path,
                 &self.active_profile.name,
-                metadata.id,
-                metadata.algorithm_version,
+                &metadata.id,
+                &metadata.algorithm_version,
                 &fingerprint,
             ) || !record_valid;
             if needs_reimport {

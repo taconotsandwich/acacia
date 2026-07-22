@@ -82,13 +82,13 @@ pub struct SpriteAtlasImporter;
 
 impl Importer for SpriteAtlasImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "sprite-atlas",
-            algorithm_version: SPRITE_ATLAS_IMPORTER_FINGERPRINT,
-            package: "acacia-render2d",
-            extensions: &["spriteatlas"],
-            stage: ImportStage::Aggregate,
-        }
+        ImporterMetadata::new(
+            "sprite-atlas",
+            SPRITE_ATLAS_IMPORTER_FINGERPRINT,
+            "acacia-render2d",
+            ["spriteatlas"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn analyze(

@@ -505,7 +505,7 @@ fn asset_lifecycle_state(
         .analyze(&source_file, &project_dir.join("assets"))?
         .fingerprint_inputs;
     let source_salt = importer.fingerprint_salt(&source_file)?;
-    let importer_fingerprint_salt = compose_importer_fingerprint_salt(metadata, &source_salt);
+    let importer_fingerprint_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
     let current_fingerprint = compute_input_fingerprint(
         &source_file,
         &fingerprint_inputs,

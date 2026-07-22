@@ -31,17 +31,17 @@ impl Default for FbxImporter {
 
 impl Importer for FbxImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata {
-            id: "fbx",
-            algorithm_version: if self.animation_enabled && cfg!(feature = "acacia-animation") {
+        ImporterMetadata::new(
+            "fbx",
+            if self.animation_enabled && cfg!(feature = "acacia-animation") {
                 acacia_fbx::FBX_IMPORTER_ANIMATED_V1
             } else {
                 acacia_fbx::FBX_IMPORTER_STATIC_V1
             },
-            package: "acacia-import-fbx",
-            extensions: &["fbx"],
-            stage: ImportStage::Aggregate,
-        }
+            "acacia-import-fbx",
+            ["fbx"],
+            ImportStage::Aggregate,
+        )
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
