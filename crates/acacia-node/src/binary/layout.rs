@@ -4,8 +4,12 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::{
     NodeData, NodeFile, NodeHeader, SerializedReferenceEntry, SerializedReferenceTable,
-    Transform2DData, Transform3DData, MAX_SERIALIZED_REFERENCE_ID,
+    MAX_SERIALIZED_REFERENCE_ID,
 };
+#[cfg(feature = "dimension-2d")]
+use crate::file::Transform2DData;
+#[cfg(feature = "dimension-3d")]
+use crate::file::Transform3DData;
 
 // ===========================================================================
 // Primary binary format: archetype-aligned zero-copy layout

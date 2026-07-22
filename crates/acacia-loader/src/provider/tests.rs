@@ -98,7 +98,7 @@ fn local_provider_fetch_returns_group_payload() {
     let root = unique_temp_dir("local-fetch");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
     std::fs::write(root.join("test.bin"), body).unwrap();
 
     let provider = LocalProvider::new(&root);
@@ -113,7 +113,7 @@ async fn local_provider_async_fetch_returns_group_payload() {
     let root = unique_temp_dir("local-async-fetch");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
     std::fs::write(root.join("test.bin"), body).unwrap();
 
     let provider = LocalProvider::new(&root);
@@ -214,7 +214,7 @@ fn http_provider_sync_fetch_returns_correct_slice() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let mock_server = rt.block_on(wiremock::MockServer::start());
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
     rt.block_on(async {
         wiremock::Mock::given(wiremock::matchers::method("GET"))
             .and(wiremock::matchers::path("/test.bin"))
@@ -242,7 +242,7 @@ fn http_provider_sync_fetch_network_error() {
 async fn http_provider_async_fetch_returns_correct_slice() {
     let mock_server = wiremock::MockServer::start().await;
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
     wiremock::Mock::given(wiremock::matchers::method("GET"))
         .and(wiremock::matchers::path("/test.bin"))
         .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))

@@ -96,28 +96,42 @@ fn load_parsed(
         match dimension {
             NodeDimension::General => {}
             NodeDimension::D2 => {
-                let t2 = node.transform_2d.clone().unwrap_or_default();
-                let local_2d = match local_transform_2d_from_data(node.id, &t2) {
-                    Ok(local) => local,
-                    Err(err) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(err);
-                    }
-                };
-                world.register_component::<LocalTransform2D>("LocalTransform2D");
-                world.add_component(entity, local_2d);
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let t2 = node.transform_2d.clone().unwrap_or_default();
+                    let local_2d = match local_transform_2d_from_data(node.id, &t2) {
+                        Ok(local) => local,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.register_component::<LocalTransform2D>("LocalTransform2D");
+                    world.add_component(entity, local_2d);
+                }
+                #[cfg(not(feature = "dimension-2d"))]
+                {
+                    unreachable!("dimension support is validated before entities are spawned");
+                }
             }
             NodeDimension::D3 => {
-                let t3 = node.transform_3d.clone().unwrap_or_default();
-                let local_transform = match local_transform_from_data(node.id, &t3) {
-                    Ok(local_transform) => local_transform,
-                    Err(err) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(err);
-                    }
-                };
-                world.register_component::<LocalTransform3D>("LocalTransform3D");
-                world.add_component(entity, local_transform);
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let t3 = node.transform_3d.clone().unwrap_or_default();
+                    let local_transform = match local_transform_from_data(node.id, &t3) {
+                        Ok(local_transform) => local_transform,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.register_component::<LocalTransform3D>("LocalTransform3D");
+                    world.add_component(entity, local_transform);
+                }
+                #[cfg(not(feature = "dimension-3d"))]
+                {
+                    unreachable!("dimension support is validated before entities are spawned");
+                }
             }
         }
 

@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["console", "scripting"]
-authoring = ["dep:toml"]
+default = ["console", "scripting", "dimension-2d", "dimension-3d"]
+authoring = ["dep:toml", "dimension-2d", "dimension-3d"]
+dimension-2d = []
+dimension-3d = []
 # Registers the `node.load` console command. Off: the console crate stays out
 # of the dependency graph and no console commands are exported.
 console = ["dep:acacia-console"]

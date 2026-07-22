@@ -89,6 +89,14 @@ pub enum NodeError {
     )]
     UnknownDimension { node: uuid::Uuid, value: String },
 
+    #[error(
+        "node {node} uses dimension {dimension:?}, but this player was built without that dimension slice"
+    )]
+    UnavailableDimension {
+        node: uuid::Uuid,
+        dimension: &'static str,
+    },
+
     #[error("node {node} declares dimension \"{dimension}\" but {detail}")]
     DimensionTransformMismatch {
         node: uuid::Uuid,

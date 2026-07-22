@@ -1,9 +1,12 @@
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_api_desc as desc;
 use acacia_core::Entity;
 use acacia_ecs::disable::{Disabled, DisabledByParent};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{GameTag, Layers, Name};
+#[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{DynamicComponents, World};
 use acacia_loader::AssetServer;
@@ -20,10 +23,16 @@ use crate::registry::NodeComponentRegistry;
 pub fn register_node_runtime_components(world: &mut World) {
     world.register_component::<NodeMarker>("NodeMarker");
     world.register_component::<NodeDimension>("NodeDimension");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
-    world.register_component::<acacia_ecs::transform2d::GlobalTransform2D>("GlobalTransform2D");
+    #[cfg(feature = "dimension-3d")]
+    {
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    }
+    #[cfg(feature = "dimension-2d")]
+    {
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    }
     world.register_component::<Layers>("Layers");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
@@ -63,29 +72,35 @@ pub fn ensure_node_runtime(world: &mut World) {
     // The transform components are the node's dimension itself, so they declare
     // it explicitly: a general node carries no transform of any kind and the
     // editor's Add Component picker must never offer one on it.
-    if registry.get_by_name("LocalTransform3D").is_none() {
-        registry.register_runtime_with_dimension::<LocalTransform3D>(
-            "LocalTransform3D",
-            desc::ComponentDimension::Requires3D,
-        );
+    #[cfg(feature = "dimension-3d")]
+    {
+        if registry.get_by_name("LocalTransform3D").is_none() {
+            registry.register_runtime_with_dimension::<LocalTransform3D>(
+                "LocalTransform3D",
+                desc::ComponentDimension::Requires3D,
+            );
+        }
+        if registry.get_by_name("GlobalTransform3D").is_none() {
+            registry.register_runtime_with_dimension::<GlobalTransform3D>(
+                "GlobalTransform3D",
+                desc::ComponentDimension::Requires3D,
+            );
+        }
     }
-    if registry.get_by_name("GlobalTransform3D").is_none() {
-        registry.register_runtime_with_dimension::<GlobalTransform3D>(
-            "GlobalTransform3D",
-            desc::ComponentDimension::Requires3D,
-        );
-    }
-    if registry.get_by_name("LocalTransform2D").is_none() {
-        registry.register_runtime_with_dimension::<LocalTransform2D>(
-            "LocalTransform2D",
-            desc::ComponentDimension::Requires2D,
-        );
-    }
-    if registry.get_by_name("GlobalTransform2D").is_none() {
-        registry.register_runtime_with_dimension::<GlobalTransform2D>(
-            "GlobalTransform2D",
-            desc::ComponentDimension::Requires2D,
-        );
+    #[cfg(feature = "dimension-2d")]
+    {
+        if registry.get_by_name("LocalTransform2D").is_none() {
+            registry.register_runtime_with_dimension::<LocalTransform2D>(
+                "LocalTransform2D",
+                desc::ComponentDimension::Requires2D,
+            );
+        }
+        if registry.get_by_name("GlobalTransform2D").is_none() {
+            registry.register_runtime_with_dimension::<GlobalTransform2D>(
+                "GlobalTransform2D",
+                desc::ComponentDimension::Requires2D,
+            );
+        }
     }
     if registry.get_by_name("acacia.core.Disabled").is_none() {
         register_disabled_node_descriptor(&mut registry);
@@ -115,12 +130,22 @@ pub fn create_node(world: &mut World, dimension: NodeDimension) -> Entity {
     match dimension {
         NodeDimension::General => {}
         NodeDimension::D2 => {
-            world.add_component(entity, LocalTransform2D::identity());
-            world.add_component(entity, GlobalTransform2D::identity());
+            #[cfg(feature = "dimension-2d")]
+            {
+                world.add_component(entity, LocalTransform2D::identity());
+                world.add_component(entity, GlobalTransform2D::identity());
+            }
+            #[cfg(not(feature = "dimension-2d"))]
+            panic!("2D nodes require the dimension-2d engine slice");
         }
         NodeDimension::D3 => {
-            world.add_component(entity, LocalTransform3D::identity());
-            world.add_component(entity, GlobalTransform3D::identity());
+            #[cfg(feature = "dimension-3d")]
+            {
+                world.add_component(entity, LocalTransform3D::identity());
+                world.add_component(entity, GlobalTransform3D::identity());
+            }
+            #[cfg(not(feature = "dimension-3d"))]
+            panic!("3D nodes require the dimension-3d engine slice");
         }
     }
     world.add_component(entity, Layers::default());

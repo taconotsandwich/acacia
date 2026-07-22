@@ -36,6 +36,7 @@ impl AssetServer {
     }
 
     /// Queue a hot-reload request. The hot_reload_system will process it.
+    #[cfg(feature = "hot-reload")]
     pub fn request_reload(&self, asset_id: AssetId, new_bytes: Vec<u8>) {
         let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
         reloads.push(crate::hot_reload::HotReloadRequest {
@@ -45,6 +46,7 @@ impl AssetServer {
     }
 
     /// Drain pending reload requests (called by hot_reload_system).
+    #[cfg(feature = "hot-reload")]
     pub fn drain_reload_requests(&self) -> Vec<crate::hot_reload::HotReloadRequest> {
         let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
         drain_vec_preserving_capacity(&mut reloads)

@@ -212,18 +212,32 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
         // back verbatim below, so a transformless dimensional node keeps its kind.
         let (transform_3d, transform_2d) = match transform_kind {
             TRANSFORM_KIND_3D => {
-                let value = binary_value::decode(transform_bytes)
-                    .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                let transform: Transform3DData = acacia_binary::from_value(value)
-                    .map_err(|error| NodeError::BinaryDe(format!("transform_3d: {error}")))?;
-                (Some(transform), None)
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let value = binary_value::decode(transform_bytes)
+                        .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+                    let transform: Transform3DData = acacia_binary::from_value(value)
+                        .map_err(|error| NodeError::BinaryDe(format!("transform_3d: {error}")))?;
+                    (Some(transform), None)
+                }
+                #[cfg(not(feature = "dimension-3d"))]
+                return Err(NodeError::BinaryDe(
+                    "packed node requires the dimension-3d engine slice".to_string(),
+                ));
             }
             TRANSFORM_KIND_2D => {
-                let value = binary_value::decode(transform_bytes)
-                    .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                let transform: Transform2DData = acacia_binary::from_value(value)
-                    .map_err(|error| NodeError::BinaryDe(format!("transform_2d: {error}")))?;
-                (None, Some(transform))
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let value = binary_value::decode(transform_bytes)
+                        .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
+                    let transform: Transform2DData = acacia_binary::from_value(value)
+                        .map_err(|error| NodeError::BinaryDe(format!("transform_2d: {error}")))?;
+                    (None, Some(transform))
+                }
+                #[cfg(not(feature = "dimension-2d"))]
+                return Err(NodeError::BinaryDe(
+                    "packed node requires the dimension-2d engine slice".to_string(),
+                ));
             }
             TRANSFORM_KIND_NONE => (None, None),
             other => {

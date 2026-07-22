@@ -5,8 +5,11 @@ edition = "2021"
 
 [features]
 default = []
-authoring = ["dep:toml"]
+authoring = ["dep:toml", "development"]
+development = []
+hot-reload = []
 http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
+lz4 = ["dep:lz4_flex"]
 zstd = ["dep:zstd"]
 
 [dependencies]
@@ -18,7 +21,7 @@ acacia-binary = { path = "../acacia-binary" }
 arc-swap.workspace = true
 dashmap.workspace = true
 flume.workspace = true
-lz4_flex.workspace = true
+lz4_flex = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
 toml = { workspace = true, optional = true, features = ["parse", "display"] }

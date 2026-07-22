@@ -23,6 +23,7 @@ impl AssetServer {
             event_tx,
             event_rx,
             pending_events: std::sync::Mutex::new(Vec::new()),
+            #[cfg(feature = "hot-reload")]
             reload_requests: std::sync::Mutex::new(Vec::new()),
             dep_starters: HashMap::new(),
             pending_tx,

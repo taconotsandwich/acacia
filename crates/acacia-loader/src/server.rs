@@ -79,6 +79,7 @@ impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
     }
 }
 
+#[cfg(feature = "hot-reload")]
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
     drained.append(source);
@@ -131,6 +132,7 @@ pub struct AssetServer {
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
     pending_events: std::sync::Mutex<Vec<AssetEvent>>,
+    #[cfg(feature = "hot-reload")]
     reload_requests: std::sync::Mutex<Vec<crate::hot_reload::HotReloadRequest>>,
     /// Catalog type name -> monomorphized load function for auto-loading dependencies.
     dep_starters: HashMap<String, DependencyStarter>,

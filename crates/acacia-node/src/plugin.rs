@@ -1,5 +1,7 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::{Phase, World};
+use acacia_ecs::Phase;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_ecs::World;
 
 #[cfg(feature = "console")]
 #[path = "plugin/console.rs"]
@@ -45,8 +47,11 @@ use lifecycle::collect_node_asset_refs;
 /// Plugin that registers the node component registry and built-in serializable components.
 pub struct NodePlugin;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn propagate_transforms_system(world: &mut World) {
+    #[cfg(feature = "dimension-3d")]
     world.propagate_transforms_3d();
+    #[cfg(feature = "dimension-2d")]
     world.propagate_transforms_2d();
 }
 
@@ -54,6 +59,7 @@ impl Plugin for NodePlugin {
     fn build(&self, app: &mut App) {
         ensure_node_runtime(&mut app.world);
         app.add_system(Phase::EarlyUpdate, node_load_operation_tick_system);
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         app.add_exclusive_system_to_set(
             Phase::PreRender,
             "PropagateTransforms",

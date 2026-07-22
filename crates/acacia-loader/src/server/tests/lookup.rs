@@ -190,6 +190,7 @@ fn drain_events_preserves_pending_queue_capacity() {
 }
 
 #[test]
+#[cfg(feature = "hot-reload")]
 fn drain_reload_requests_preserves_queue_capacity() {
     let server = AssetServer::new();
     {

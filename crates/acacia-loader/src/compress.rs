@@ -26,7 +26,12 @@ pub fn compress_with_level(
 ) -> Result<Vec<u8>, AssetError> {
     match method {
         Compression::None => Ok(data.to_vec()),
+        #[cfg(feature = "lz4")]
         Compression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
+        #[cfg(not(feature = "lz4"))]
+        Compression::Lz4 => Err(AssetError::Provider(
+            "LZ4 compression is not enabled for this build".to_string(),
+        )),
         #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
         Compression::Zstd => {
             zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::Io)
@@ -46,8 +51,13 @@ pub fn compress_with_level(
 pub fn decompress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError> {
     match method {
         Compression::None => Ok(data.to_vec()),
+        #[cfg(feature = "lz4")]
         Compression::Lz4 => lz4_flex::decompress_size_prepended(data)
             .map_err(|e| AssetError::Deserialize(e.to_string())),
+        #[cfg(not(feature = "lz4"))]
+        Compression::Lz4 => Err(AssetError::Provider(
+            "LZ4-compressed content groups are not enabled for this build".to_string(),
+        )),
         #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
         Compression::Zstd => zstd::decode_all(std::io::Cursor::new(data)).map_err(AssetError::Io),
         #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
@@ -73,6 +83,7 @@ mod tests {
         assert_eq!(decompressed, data);
     }
 
+    #[cfg(feature = "lz4")]
     #[test]
     fn round_trip_lz4() {
         let data: Vec<u8> = (0u8..=255).cycle().take(4096).collect();
@@ -102,6 +113,7 @@ mod tests {
         assert!(decompressed.is_empty());
     }
 
+    #[cfg(feature = "lz4")]
     #[test]
     fn compress_empty_lz4() {
         let compressed = compress(&[], Compression::Lz4).expect("compress failed");
@@ -161,10 +173,20 @@ mod tests {
             .take(1024 * 1024)
             .collect();
 
-        #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
+        #[cfg(all(feature = "lz4", not(target_arch = "wasm32"), feature = "zstd"))]
         let methods = [Compression::None, Compression::Lz4, Compression::Zstd];
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
+        #[cfg(all(
+            feature = "lz4",
+            not(all(not(target_arch = "wasm32"), feature = "zstd"))
+        ))]
         let methods = [Compression::None, Compression::Lz4];
+        #[cfg(all(not(feature = "lz4"), not(target_arch = "wasm32"), feature = "zstd"))]
+        let methods = [Compression::None, Compression::Zstd];
+        #[cfg(all(
+            not(feature = "lz4"),
+            not(all(not(target_arch = "wasm32"), feature = "zstd"))
+        ))]
+        let methods = [Compression::None];
 
         for method in methods {
             let compressed = compress(&data, method).expect("compress failed");
@@ -173,6 +195,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "lz4")]
     #[test]
     fn lz4_compressed_smaller_than_uncompressed() {
         let data: Vec<u8> = b"AAAAAAAAAAAAAAAAAAAAAAAA"

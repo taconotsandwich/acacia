@@ -1,5 +1,12 @@
 pub use crate::file::NODE_FILE_FORMAT;
 
+#[path = "load/transforms.rs"]
+mod transforms;
+#[cfg(feature = "dimension-2d")]
+use transforms::local_transform_2d_from_data;
+#[cfg(feature = "dimension-3d")]
+use transforms::{local_transform_from_data, validate_root_transform_override};
+
 include!("load/format.rs");
 include!("load/validation.rs");
 include!("load/node_name.rs");

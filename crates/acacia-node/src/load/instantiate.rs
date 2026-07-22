@@ -176,26 +176,44 @@ fn instantiate_node_file_internal(
         match dimension {
             NodeDimension::General => {}
             NodeDimension::D2 => {
-                let t2 = node.transform_2d.clone().unwrap_or_default();
-                let local_2d = match local_transform_2d_from_data(node.id, &t2) {
-                    Ok(local) => local,
-                    Err(err) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(err);
-                    }
-                };
-                world.register_component::<LocalTransform2D>("LocalTransform2D");
-                world.add_component(entity, local_2d);
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let t2 = node.transform_2d.clone().unwrap_or_default();
+                    let local_2d = match local_transform_2d_from_data(node.id, &t2) {
+                        Ok(local) => local,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.register_component::<LocalTransform2D>("LocalTransform2D");
+                    world.add_component(entity, local_2d);
+                }
+                #[cfg(not(feature = "dimension-2d"))]
+                {
+                    unreachable!("dimension support is validated before entities are spawned");
+                }
             }
             NodeDimension::D3 => {
-                let t3 = node.transform_3d.clone().unwrap_or_default();
-                let local_transform = if is_root {
-                    if let Some(t) = root_transform {
-                        match validate_root_transform_override(node.id, t) {
-                            Ok(local_transform) => local_transform,
-                            Err(err) => {
-                                despawn_entities(world, &all_entities);
-                                return Err(err);
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let t3 = node.transform_3d.clone().unwrap_or_default();
+                    let local_transform = if is_root {
+                        if let Some(t) = root_transform {
+                            match validate_root_transform_override(node.id, t) {
+                                Ok(local_transform) => local_transform,
+                                Err(err) => {
+                                    despawn_entities(world, &all_entities);
+                                    return Err(err);
+                                }
+                            }
+                        } else {
+                            match local_transform_from_data(node.id, &t3) {
+                                Ok(local_transform) => local_transform,
+                                Err(err) => {
+                                    despawn_entities(world, &all_entities);
+                                    return Err(err);
+                                }
                             }
                         }
                     } else {
@@ -206,18 +224,14 @@ fn instantiate_node_file_internal(
                                 return Err(err);
                             }
                         }
-                    }
-                } else {
-                    match local_transform_from_data(node.id, &t3) {
-                        Ok(local_transform) => local_transform,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
-                        }
-                    }
-                };
-                world.register_component::<LocalTransform3D>("LocalTransform3D");
-                world.add_component(entity, local_transform);
+                    };
+                    world.register_component::<LocalTransform3D>("LocalTransform3D");
+                    world.add_component(entity, local_transform);
+                }
+                #[cfg(not(feature = "dimension-3d"))]
+                {
+                    unreachable!("dimension support is validated before entities are spawned");
+                }
             }
         }
 

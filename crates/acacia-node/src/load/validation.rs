@@ -10,10 +10,12 @@ use std::path::Path;
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
+#[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
-use glam::{Quat, Vec2, Vec3};
+#[cfg(test)]
+use glam::{Quat, Vec3};
 use uuid::Uuid;
 
 #[cfg(feature = "scripting")]
@@ -22,15 +24,15 @@ use acacia_scripting_core::{PendingScriptFields, ReferenceId, ScriptReferenceTab
 use crate::error::NodeError;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile, Transform2DData, Transform3DData,
+    NodeFile,
 };
+#[cfg(test)]
+use crate::file::Transform3DData;
 #[cfg(feature = "scripting")]
 use crate::file::{script_fields_without_metadata, script_table_enabled};
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
-
-const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
 #[cfg(any(feature = "authoring", test))]
@@ -257,82 +259,6 @@ fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
     Ok(())
 }
 
-fn transform_error(node_id: Uuid, message: impl Into<String>) -> NodeError {
-    NodeError::ComponentDeserialize {
-        component: "LocalTransform3D".to_string(),
-        message: format!("node {node_id}: {}", message.into()),
-    }
-}
-
-fn validate_finite_array<const N: usize>(
-    node_id: Uuid,
-    field: &str,
-    values: &[f32; N],
-) -> Result<(), NodeError> {
-    for (index, value) in values.iter().enumerate() {
-        if !value.is_finite() {
-            return Err(transform_error(
-                node_id,
-                format!("{field}[{index}] must be finite, got {value}"),
-            ));
-        }
-    }
-
-    Ok(())
-}
-
-fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeError> {
-    validate_finite_array(node_id, "rotation", &rotation)?;
-
-    let quat = Quat::from_xyzw(rotation[0], rotation[1], rotation[2], rotation[3]);
-    let length_squared = quat.length_squared();
-    if length_squared <= MIN_QUAT_LENGTH_SQUARED {
-        return Err(transform_error(
-            node_id,
-            "rotation quaternion must have non-zero length",
-        ));
-    }
-
-    Ok(quat.normalize())
-}
-
-fn local_transform_from_data(
-    node_id: Uuid,
-    transform: &Transform3DData,
-) -> Result<LocalTransform3D, NodeError> {
-    validate_finite_array(node_id, "position", &transform.position)?;
-    validate_finite_array(node_id, "scale", &transform.scale)?;
-
-    Ok(LocalTransform3D {
-        position: Vec3::new(
-            transform.position[0],
-            transform.position[1],
-            transform.position[2],
-        ),
-        rotation: normalize_rotation(node_id, transform.rotation)?,
-        scale: Vec3::new(transform.scale[0], transform.scale[1], transform.scale[2]),
-    })
-}
-
-fn local_transform_2d_from_data(
-    node_id: Uuid,
-    transform: &Transform2DData,
-) -> Result<LocalTransform2D, NodeError> {
-    validate_finite_array(node_id, "position", &transform.position)?;
-    validate_finite_array(node_id, "scale", &transform.scale)?;
-    if !transform.rotation.is_finite() {
-        return Err(transform_error(
-            node_id,
-            format!("rotation must be finite, got {}", transform.rotation),
-        ));
-    }
-    Ok(LocalTransform2D {
-        position: Vec2::new(transform.position[0], transform.position[1]),
-        rotation: transform.rotation,
-        scale: Vec2::new(transform.scale[0], transform.scale[1]),
-    })
-}
-
 /// Pre-parse pass: walk the raw TOML for `[[node]]` entries that explicitly
 /// declare both `[node.transform_3d]` and `[node.transform_2d]` (rejected as
 /// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
@@ -485,6 +411,21 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
         });
     };
 
+    #[cfg(not(feature = "dimension-2d"))]
+    if dimension == NodeDimension::D2 {
+        return Err(NodeError::UnavailableDimension {
+            node: node.id,
+            dimension: "2d",
+        });
+    }
+    #[cfg(not(feature = "dimension-3d"))]
+    if dimension == NodeDimension::D3 {
+        return Err(NodeError::UnavailableDimension {
+            node: node.id,
+            dimension: "3d",
+        });
+    }
+
     // The marker is authoritative, but a file whose transform tables contradict
     // it is malformed and must fail loudly rather than silently honoring one
     // side. `detect_transform_conflicts` already rejected both-tables-present.
@@ -565,22 +506,4 @@ pub(crate) fn validate_dimension_edge(
         });
     }
     Ok(())
-}
-
-fn validate_root_transform_override(
-    node_id: Uuid,
-    transform: LocalTransform3D,
-) -> Result<LocalTransform3D, NodeError> {
-    let position = transform.position.to_array();
-    let rotation = transform.rotation.to_array();
-    let scale = transform.scale.to_array();
-
-    validate_finite_array(node_id, "root_transform.position", &position)?;
-    validate_finite_array(node_id, "root_transform.scale", &scale)?;
-
-    Ok(LocalTransform3D {
-        position: transform.position,
-        rotation: normalize_rotation(node_id, rotation)?,
-        scale: transform.scale,
-    })
 }
