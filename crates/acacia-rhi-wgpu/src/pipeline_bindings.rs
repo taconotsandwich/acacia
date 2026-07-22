@@ -8,7 +8,8 @@ use acacia_rhi::{
 use crate::{
     pipeline_shader::PreparedShaderStage,
     shader_reflection::{
-        ShaderBinding, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair, ShaderTextureClass,
+        ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair,
+        ShaderTextureClass,
     },
 };
 
@@ -43,7 +44,7 @@ pub(crate) fn validate_shader_bindings(
                     });
                 }
                 std::collections::btree_map::Entry::Occupied(mut entry) => {
-                    if entry.get().binding.count != binding.count
+                    if entry.get().binding.array != binding.array
                         || entry.get().binding.ty != binding.ty
                     {
                         return Err(invalid(
@@ -65,29 +66,14 @@ pub(crate) fn validate_shader_bindings(
         .keys()
         .next_back()
         .map_or(0, |key| key.group.saturating_add(1));
-    if usize::try_from(expected_groups).ok() != Some(layouts.len()) {
+    if usize::try_from(expected_groups).map_or(true, |required| required > layouts.len()) {
         return Err(invalid(
             object,
             format!(
-                "pipeline has {} bind groups, but the shader ABI requires {expected_groups}",
+                "pipeline has {} bind groups, but the shader ABI references {expected_groups}",
                 layouts.len()
             ),
         ));
-    }
-
-    for (group_index, layout) in layouts.iter().enumerate() {
-        let group = u32::try_from(group_index)
-            .map_err(|_| invalid(object, "pipeline bind group index exceeds u32"))?;
-        let expected_count = expected.keys().filter(|key| key.group == group).count();
-        if layout.entries.len() != expected_count {
-            return Err(invalid(
-                object,
-                format!(
-                    "physical group {group} has {} layout entries, but the shader ABI requires {expected_count}",
-                    layout.entries.len()
-                ),
-            ));
-        }
     }
 
     let mut requirements = Vec::with_capacity(expected.len());
@@ -101,16 +87,21 @@ pub(crate) fn validate_shader_bindings(
                 ),
             )
         })?;
-        if entry.visibility != expected.visibility {
+        if !entry.visibility.contains(expected.visibility) {
             return Err(invalid(
                 object,
                 format!(
-                    "physical binding {}:{} visibility is {:?}, expected exactly {:?}",
+                    "physical binding {}:{} visibility {:?} does not include {:?}",
                     key.group, key.binding, entry.visibility, expected.visibility
                 ),
             ));
         }
-        if entry.count != expected.binding.count {
+        let array_matches = match expected.binding.array {
+            ShaderBindingArray::None => entry.count.is_none(),
+            ShaderBindingArray::Fixed(count) => entry.count == Some(count),
+            ShaderBindingArray::Runtime => entry.count.is_some(),
+        };
+        if !array_matches {
             return Err(invalid(
                 object,
                 format!(
@@ -292,11 +283,16 @@ mod tests {
         pipeline_bindings::validate_shader_bindings,
         pipeline_shader::test_shader_stage,
         shader_reflection::{
-            ShaderBinding, ShaderBindingKey, ShaderBindingType, ShaderEntryInterface,
+            ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
+            ShaderEntryInterface,
         },
     };
 
     fn stage() -> crate::pipeline_shader::PreparedShaderStage {
+        stage_with_array(ShaderBindingArray::Fixed(4))
+    }
+
+    fn stage_with_array(array: ShaderBindingArray) -> crate::pipeline_shader::PreparedShaderStage {
         test_shader_stage(ShaderEntryInterface {
             bindings: vec![
                 ShaderBinding {
@@ -304,7 +300,7 @@ mod tests {
                         group: 0,
                         binding: 2,
                     },
-                    count: None,
+                    array: ShaderBindingArray::None,
                     ty: ShaderBindingType::Buffer {
                         ty: BufferBindingType::Uniform,
                         minimum_size: 64,
@@ -315,7 +311,7 @@ mod tests {
                         group: 0,
                         binding: 7,
                     },
-                    count: Some(4),
+                    array,
                     ty: ShaderBindingType::Sampler { comparison: false },
                 },
             ],
@@ -360,6 +356,63 @@ mod tests {
         .expect("exact ABI is valid");
         assert_eq!(requirements.len(), 2);
         assert_eq!(requirements[0].minimum_buffer_size, Some(64));
+    }
+
+    #[test]
+    fn shader_binding_abi_accepts_a_layout_visibility_superset() {
+        let stage = stage();
+        let mut broad = layout();
+        let all_stages = ShaderStages::VERTEX | ShaderStages::FRAGMENT | ShaderStages::COMPUTE;
+        broad.entries[0].visibility = all_stages;
+        broad.entries[1].visibility = all_stages;
+
+        validate_shader_bindings(
+            "test pipeline",
+            &[&broad],
+            &[(&stage, ShaderStage::Compute)],
+        )
+        .expect("a physical layout may expose a binding to more shader stages");
+    }
+
+    #[test]
+    fn runtime_sized_shader_binding_array_uses_the_layout_capacity() {
+        let stage = stage_with_array(ShaderBindingArray::Runtime);
+        let layout = layout();
+
+        validate_shader_bindings(
+            "test pipeline",
+            &[&layout],
+            &[(&stage, ShaderStage::Compute)],
+        )
+        .expect("the physical layout supplies a runtime-sized binding array capacity");
+    }
+
+    #[test]
+    fn shader_binding_abi_accepts_unused_layout_bindings_and_groups() {
+        let stage = stage();
+        let mut first = layout();
+        first.entries.push(BindGroupLayoutEntry {
+            binding: 9,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Sampler(SamplerBindingType::NonFiltering),
+            count: None,
+        });
+        let unused = BindGroupLayoutDescriptor {
+            label: None,
+            entries: vec![BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Sampler(SamplerBindingType::NonFiltering),
+                count: None,
+            }],
+        };
+
+        validate_shader_bindings(
+            "test pipeline",
+            &[&first, &unused],
+            &[(&stage, ShaderStage::Compute)],
+        )
+        .expect("pipeline layouts may expose bindings unused by a shader variant");
     }
 
     #[test]

@@ -14,8 +14,15 @@ pub(crate) struct ShaderBindingKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ShaderBinding {
     pub(crate) key: ShaderBindingKey,
-    pub(crate) count: Option<u32>,
+    pub(crate) array: ShaderBindingArray,
     pub(crate) ty: ShaderBindingType,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShaderBindingArray {
+    None,
+    Fixed(u32),
+    Runtime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,16 +127,20 @@ fn reflect_binding(
     variable: &naga::GlobalVariable,
     binding: naga::ResourceBinding,
 ) -> RhiResult<ShaderBinding> {
-    let (ty, count) = match module.types[variable.ty].inner {
-        naga::TypeInner::BindingArray { base, size } => {
-            let naga::ArraySize::Constant(count) = size else {
-                return Err(rejected(
-                    "WGSL resource binding arrays must have a fixed element count",
-                ));
-            };
-            (base, Some(count.get()))
-        }
-        _ => (variable.ty, None),
+    let (ty, array) = match module.types[variable.ty].inner {
+        naga::TypeInner::BindingArray { base, size } => (
+            base,
+            match size {
+                naga::ArraySize::Constant(count) => ShaderBindingArray::Fixed(count.get()),
+                naga::ArraySize::Dynamic => ShaderBindingArray::Runtime,
+                naga::ArraySize::Pending(_) => {
+                    return Err(rejected(
+                        "WGSL resource binding array sizes cannot depend on pipeline overrides",
+                    ));
+                }
+            },
+        ),
+        _ => (variable.ty, ShaderBindingArray::None),
     };
     let inner = &module.types[ty].inner;
     let ty = match *inner {
@@ -160,7 +171,7 @@ fn reflect_binding(
     };
     Ok(ShaderBinding {
         key: key(binding),
-        count,
+        array,
         ty,
     })
 }
