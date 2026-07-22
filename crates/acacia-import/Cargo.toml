@@ -147,6 +147,7 @@ codec-ffmpeg = ["acacia-video/codec-ffmpeg"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
+acacia-dylib = { path = "../acacia-dylib", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }

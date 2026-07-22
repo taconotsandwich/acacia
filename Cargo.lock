@@ -801,6 +801,7 @@ dependencies = [
  "acacia-audio",
  "acacia-binary",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-fbx",
  "acacia-gltf",
