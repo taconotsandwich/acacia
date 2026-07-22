@@ -104,7 +104,7 @@ version = "0.1.0"
 enabled = []
 
 [native_plugins]
-script_plugin = {{ path = '{}' }}
+script_plugin = {{ path = '{}', importers = false }}
 "#,
             plugin_dir.display()
         ),

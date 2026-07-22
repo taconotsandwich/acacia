@@ -17,7 +17,7 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
     );
 
     let mut backend = RuntimePlayBackend::new();
@@ -48,7 +48,7 @@ fn enter_loads_built_native_plugin_and_replays() {
         project.path(),
         &[],
         &format!(
-            "\n[native_plugins]\ndemo = {{ path = {:?} }}\n",
+            "\n[native_plugins]\ndemo = {{ path = {:?}, importers = false }}\n",
             fixture_dir.to_str().unwrap()
         ),
     );

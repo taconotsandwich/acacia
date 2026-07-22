@@ -17,7 +17,6 @@ pub struct ResolvedNativePlugin {
     pub library_name: String,
     pub crate_dir: PathBuf,
     pub cargo_manifest: toml::Value,
-    pub importers: bool,
 }
 
 impl ResolvedNativePlugin {
@@ -66,7 +65,6 @@ pub fn configure_native_plugin_server_build(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostPluginArtifact {
     pub key: String,
-    pub library_name: String,
     pub path: PathBuf,
 }
 
@@ -243,7 +241,6 @@ fn resolve_native_plugins_at(
                 library_name,
                 crate_dir,
                 cargo_manifest,
-                importers: dependency.importers,
             })
         })
         .collect()
@@ -345,7 +342,6 @@ pub fn prepare_host_importer_artifacts(
         )?;
         artifacts.push(HostPluginArtifact {
             key: plugin.key,
-            library_name: plugin.library_name,
             path: snapshot_path,
         });
     }

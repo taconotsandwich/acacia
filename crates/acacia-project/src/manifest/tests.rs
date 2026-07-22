@@ -277,7 +277,7 @@ entry_assembly = "Acacia"
 
 [native_plugins]
 pathfinding = { path = "plugins/pathfinding", importers = true }
-noise = { path = "plugins/noise" }
+noise = { path = "plugins/noise", importers = false }
 "#;
     let manifest = parse_test_manifest(toml);
     assert_eq!(manifest.native_plugins.len(), 2);
@@ -345,7 +345,7 @@ fn fixed_manifest_sections_reject_unknown_fields() {
         "[assets]\nunexpected = true\n",
         "[assets.memory]\nbudget_mb = 1\nunexpected = true\n",
         "[assets.content_groups.core]\nlabels = []\nunexpected = true\n",
-        "[native_plugins]\nprobe = { path = \"plugins/probe\", unexpected = true }\n",
+        "[native_plugins]\nprobe = { path = \"plugins/probe\", importers = false, unexpected = true }\n",
         "[registry]\nurl = \"https://example.invalid\"\nunexpected = true\n",
     ] {
         assert!(

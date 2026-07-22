@@ -58,7 +58,6 @@ fn resolves_plugins_in_manifest_key_order() {
     assert_eq!(resolved[0].package_name, "alpha-plugin");
     assert_eq!(resolved[0].library_name, "alpha_plugin");
     assert!(resolved[0].crate_dir.is_absolute());
-    assert!(resolved[0].importers);
     assert_eq!(resolved[1].key, "zeta");
 }
 
@@ -73,7 +72,10 @@ fn builds_declared_importer_for_the_rust_host() {
 
     assert_eq!(artifacts.len(), 1);
     assert_eq!(artifacts[0].key, "sample");
-    assert_eq!(artifacts[0].library_name, "sample_importer");
+    assert_eq!(
+        artifacts[0].path.file_name().unwrap(),
+        std::ffi::OsStr::new(&acacia_dylib::dylib_filename("sample_importer"))
+    );
     assert!(artifacts[0].path.is_file());
     assert!(artifacts[0].path.is_absolute());
 }
@@ -91,7 +93,7 @@ fn host_importer_build_ignores_runtime_only_plugin_crates() {
 }
 
 #[test]
-fn host_importer_build_never_reuses_an_obsolete_dylib() {
+fn host_importer_build_requires_a_current_cdylib_output() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
@@ -138,7 +140,6 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     let artifacts =
         prepare_host_importer_artifacts(relative_project, &manifest, HostPluginRole::Client)
             .unwrap();
-    assert_eq!(artifacts[0].library_name, "custom_importer");
     let expected_filename = acacia_dylib::dylib_filename("custom_importer");
     assert_eq!(
         artifacts[0].path.file_name().unwrap(),
