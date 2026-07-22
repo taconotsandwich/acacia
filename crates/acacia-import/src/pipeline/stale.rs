@@ -15,12 +15,7 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
-            let ext = full_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            let Some(importer) = self
-                .importers
-                .iter()
-                .find(|imp| imp.extensions().contains(&ext))
-            else {
+            let Ok(importer) = self.importer_registry.resolve(&full_path) else {
                 continue;
             };
             let input_files = importer.input_files_for(&full_path, &self.asset_dir);

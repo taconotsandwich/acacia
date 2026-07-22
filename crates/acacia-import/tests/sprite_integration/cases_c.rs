@@ -197,7 +197,7 @@ fn editing_sidecar_triggers_reimport() {
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("walk.acaciadata"));
+    let importer = registry.resolve(Path::new("walk.acaciadata")).unwrap();
     assert_eq!(importer.id(), "acaciadata");
 }
 
@@ -205,7 +205,7 @@ fn registry_routes_acaciadata_to_typed_data_importer() {
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("buttons.spriteatlas"));
+    let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
     assert!(importer.extensions().contains(&"spriteatlas"));
 }
 

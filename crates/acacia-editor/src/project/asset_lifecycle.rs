@@ -255,7 +255,9 @@ fn import_dependency_index_for_registry(
         let Some(source_path) = project_relative_import_path(project_dir, &source) else {
             continue;
         };
-        let importer = registry.get_for_file(&source);
+        let importer = registry
+            .resolve(&source)
+            .expect("has_importer_for_file guaranteed a catalog owner");
         for input in importer.input_files_for(&source, &assets_dir) {
             let Some(input_path) = project_relative_import_path(project_dir, &input) else {
                 continue;
@@ -476,7 +478,9 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::Imported);
     }
 
-    let importer = importers.get_for_file(&source_file);
+    let importer = importers
+        .resolve(&source_file)
+        .expect("has_importer_for_file guaranteed a catalog owner");
     let input_files = importer.input_files_for(&source_file, &project_dir.join("assets"));
     let importer_fingerprint_salt = importer.fingerprint_salt(&source_file)?;
     let current_fingerprint = compute_input_fingerprint(
@@ -538,8 +542,13 @@ mod dependency_index_tests {
         std::fs::write(assets_dir.join("second.watchmodel"), "second")
             .expect("write second source");
 
-        let mut registry = ImporterRegistry::new(CopyImporter);
-        registry.register(DependencyImporter);
+        let mut registry = ImporterRegistry::new();
+        registry
+            .register(CopyImporter)
+            .expect("register copy importer");
+        registry
+            .register(DependencyImporter)
+            .expect("register dependency importer");
 
         let index = import_dependency_index_for_registry(project_dir.path(), &registry)
             .expect("build dependency index");

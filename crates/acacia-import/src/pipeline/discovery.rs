@@ -38,13 +38,10 @@ impl ImportPipeline {
     fn claimed_importer_inputs(&self, importable_files: &[PathBuf]) -> HashSet<PathBuf> {
         let mut claimed = HashSet::new();
         for file_path in importable_files {
-            let ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            for importer in &self.importers {
-                if importer.extensions().contains(&ext) {
-                    for input in importer.input_files_for(file_path, &self.asset_dir) {
-                        if &input != file_path {
-                            claimed.insert(input);
-                        }
+            if let Ok(importer) = self.importer_registry.resolve(file_path) {
+                for input in importer.input_files_for(file_path, &self.asset_dir) {
+                    if &input != file_path {
+                        claimed.insert(input);
                     }
                 }
             }
@@ -53,10 +50,7 @@ impl ImportPipeline {
     }
 
     fn has_importer_for_path(&self, path: &Path) -> bool {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        self.importers
-            .iter()
-            .any(|importer| importer.extensions().contains(&ext))
+        self.importer_registry.has_importer_for_file(path)
     }
 }
 

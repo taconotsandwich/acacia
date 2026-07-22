@@ -158,6 +158,26 @@ impl Importer for StubTextureImporter {
     }
 }
 
+struct ConflictingTextImporter;
+
+impl Importer for ConflictingTextImporter {
+    fn id(&self) -> &'static str {
+        "conflicting-text"
+    }
+
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["TXT"]
+    }
+
+    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        panic!("registration collision test never executes this importer")
+    }
+}
+
 struct PathDependentImporter;
 
 impl Importer for PathDependentImporter {

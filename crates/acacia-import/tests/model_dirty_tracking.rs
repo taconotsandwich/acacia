@@ -77,7 +77,9 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     fs::write(&mtl, CUBE_MTL).expect("write mtl");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(ObjImporter);
+    pipeline
+        .register_importer(ObjImporter)
+        .expect("register obj importer");
 
     pipeline.import_all().expect("first import");
     let id = pipeline
@@ -217,7 +219,9 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
     ];
 
     let mut static_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    static_pipeline.register_importer(GltfImporter::new(false));
+    static_pipeline
+        .register_importer(GltfImporter::new(false))
+        .expect("register static glTF importer");
     static_pipeline.import_file(&source).expect("static import");
     assert!(static_pipeline
         .registry()
@@ -234,7 +238,9 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .expect("save static state");
 
     let mut animated_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    animated_pipeline.register_importer(GltfImporter::new(true));
+    animated_pipeline
+        .register_importer(GltfImporter::new(true))
+        .expect("register animated glTF importer");
     animated_pipeline
         .load_state_from_paths(&registry_path, &manifest_path)
         .expect("load static state");
@@ -257,7 +263,9 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .expect("save animated state");
 
     let mut static_again = ImportPipeline::new(&asset_dir, &cache_dir);
-    static_again.register_importer(GltfImporter::new(false));
+    static_again
+        .register_importer(GltfImporter::new(false))
+        .expect("register static glTF importer");
     static_again
         .load_state_from_paths(&registry_path, &manifest_path)
         .expect("load animated state");

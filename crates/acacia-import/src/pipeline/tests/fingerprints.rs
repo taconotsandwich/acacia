@@ -7,7 +7,9 @@ fn reimport_triggered_when_sidecar_changes() {
     fs::write(&source_path, b"primary content").expect("write source");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(SidecarAwareImporter);
+    pipeline
+        .register_importer(SidecarAwareImporter)
+        .expect("register sidecar-aware importer");
 
     let first = pipeline.import_all().expect("first import");
     let id = first[0];
@@ -68,7 +70,9 @@ fn two_profiles_produce_distinct_cache_files() {
         .to_path_buf();
     let _ = project_dir;
     let mut desktop = ImportPipeline::new(&asset_dir, &cache_dir);
-    desktop.register_importer(crate::CopyImporter);
+    desktop
+        .register_importer(crate::CopyImporter)
+        .expect("register copy importer");
     let id = desktop.import_file(&source_path).expect("desktop import");
     desktop.save_state().expect("save desktop state");
 
@@ -77,7 +81,9 @@ fn two_profiles_produce_distinct_cache_files() {
         ..PlatformProfile::default()
     };
     let mut mobile = ImportPipeline::with_profile(&asset_dir, &cache_dir, mobile_profile);
-    mobile.register_importer(crate::CopyImporter);
+    mobile
+        .register_importer(crate::CopyImporter)
+        .expect("register copy importer");
     // Load the desktop-recorded registry so the same source path resolves
     // to the same asset id under the mobile profile too.
     mobile.load_state().expect("load registry into mobile");
@@ -125,7 +131,9 @@ dependencies = []
         .expect("write schema-less manifest");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(crate::CopyImporter);
+    pipeline
+        .register_importer(crate::CopyImporter)
+        .expect("register copy importer");
     assert!(pipeline.load_state().is_err());
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -143,7 +151,9 @@ fn dependency_tracking_triggers_reimport() {
     fs::write(&file_b, b"asset B").expect("write B");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(crate::CopyImporter);
+    pipeline
+        .register_importer(crate::CopyImporter)
+        .expect("register copy importer");
 
     pipeline.import_all().expect("first import");
 
@@ -187,7 +197,9 @@ fn stale_assets_returns_changed_files() {
     fs::write(&file, b"initial").expect("write file");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(crate::CopyImporter);
+    pipeline
+        .register_importer(crate::CopyImporter)
+        .expect("register copy importer");
 
     pipeline.import_all().expect("import");
 

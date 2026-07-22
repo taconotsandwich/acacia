@@ -16,7 +16,9 @@ fn import_modify_reimport_only_changed() {
     fs::write(&path_b, b"content of B").expect("write data_b.txt");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(CopyImporter);
+    pipeline
+        .register_importer(CopyImporter)
+        .expect("register copy importer");
 
     // --- First import ---
     let first_ids = pipeline.import_all().expect("first import_all");
@@ -169,7 +171,9 @@ fn import_all_creates_registry_and_manifest() {
     fs::write(asset_dir.join("gamma.toml"), b"key = \"value\"").expect("write gamma.toml");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(CopyImporter);
+    pipeline
+        .register_importer(CopyImporter)
+        .expect("register copy importer");
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 3, "all three files should be imported");
@@ -268,7 +272,9 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     }
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(CopyImporter);
+    pipeline
+        .register_importer(CopyImporter)
+        .expect("register copy importer");
 
     let imported = pipeline.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
@@ -303,7 +309,9 @@ fn asset_id_stable_on_reimport_same_content() {
     fs::write(asset_dir.join("stable.txt"), content).expect("write stable.txt");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.register_importer(CopyImporter);
+    pipeline
+        .register_importer(CopyImporter)
+        .expect("register copy importer");
 
     pipeline.import_all().expect("first import");
 

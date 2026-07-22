@@ -99,14 +99,14 @@ impl ImportPipeline {
         path: &Path,
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let importer_idx = self.select_importer(path, ext, options.importer_id.as_deref())?;
-        let importer_id = self.importers[importer_idx].id().to_string();
+        let importer_id = self.select_importer(path, options.importer_id.as_deref())?;
         let relative_path = self.relative_asset_path(path);
         let registry_path = self.registry_asset_path(path);
-        let pre_declared_inputs =
-            self.importers[importer_idx].input_files_for(path, &self.asset_dir);
-        let importer_fingerprint_salt = self.importers[importer_idx].fingerprint_salt(path)?;
+        let pre_declared_inputs = self
+            .importer_by_id(&importer_id)?
+            .input_files_for(path, &self.asset_dir);
+        let importer_fingerprint_salt =
+            self.importer_by_id(&importer_id)?.fingerprint_salt(path)?;
         let input_fingerprint = compute_input_fingerprint(
             path,
             &pre_declared_inputs,
@@ -159,7 +159,7 @@ impl ImportPipeline {
                 active_profile: self.active_profile.clone(),
             };
 
-            let result: ImportResult = self.importers[importer_idx].import(&mut ctx)?;
+            let result: ImportResult = self.importer_by_id(&importer_id)?.import(&mut ctx)?;
             if result.outputs.is_empty() {
                 return Err(AssetRegistryError::Import(format!(
                     "importer produced no outputs for {}",

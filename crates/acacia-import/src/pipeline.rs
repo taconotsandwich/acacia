@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use acacia_asset::{AssetRegistry, ImportManifest, Importer, PlatformProfile};
 use acacia_core::AssetId;
 
+use crate::registry::{ImporterRegistrationError, ImporterRegistry};
+
 #[path = "pipeline/cache_rollback.rs"]
 mod cache_rollback;
 #[path = "pipeline/discovery.rs"]
@@ -25,7 +27,7 @@ pub use fingerprint::compute_input_fingerprint;
 pub struct ImportPipeline {
     registry: AssetRegistry,
     manifest: ImportManifest,
-    importers: Vec<Box<dyn Importer>>,
+    importer_registry: ImporterRegistry,
     cache_dir: PathBuf,
     asset_dir: PathBuf,
     active_profile: PlatformProfile,
@@ -61,22 +63,35 @@ impl ImportPipeline {
         cache_dir: impl Into<PathBuf>,
         active_profile: PlatformProfile,
     ) -> Self {
+        Self::with_importer_registry(
+            asset_dir,
+            cache_dir,
+            active_profile,
+            ImporterRegistry::new(),
+        )
+    }
+
+    pub(crate) fn with_importer_registry(
+        asset_dir: impl Into<PathBuf>,
+        cache_dir: impl Into<PathBuf>,
+        active_profile: PlatformProfile,
+        importer_registry: ImporterRegistry,
+    ) -> Self {
         Self {
             registry: AssetRegistry::new(),
             manifest: ImportManifest::new(),
-            importers: Vec::new(),
+            importer_registry,
             cache_dir: cache_dir.into(),
             asset_dir: asset_dir.into(),
             active_profile,
         }
     }
 
-    pub fn register_importer(&mut self, importer: impl Importer) {
-        self.importers.push(Box::new(importer));
-    }
-
-    pub fn register_importer_boxed(&mut self, importer: Box<dyn Importer>) {
-        self.importers.push(importer);
+    pub fn register_importer(
+        &mut self,
+        importer: impl Importer,
+    ) -> Result<(), ImporterRegistrationError> {
+        self.importer_registry.register(importer)
     }
 
     pub fn asset_dir(&self) -> &std::path::Path {
