@@ -1354,7 +1354,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Vertex count of a loaded MeshAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1378,7 +1378,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Index count of a loaded MeshAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_index_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1402,7 +1402,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Copy loaded MeshAsset bounds as min xyz followed by max xyz.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1522,7 +1522,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Copy loaded MaterialAsset base color as RGBA floats.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_base_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1546,7 +1546,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Metallic value of a loaded MaterialAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1570,7 +1570,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Roughness value of a loaded MaterialAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6750,7 +6750,7 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
-    /// <summary>Copy the current linked-backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error.</summary>
+    /// <summary>Copy the current backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_snapshot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_graphics_snapshot_native(IntPtr out_buf, int buf_len);
@@ -9251,7 +9251,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_unlit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9275,7 +9275,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Insert a lit material into the MaterialStore with the given UUID, base color, and shininess.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_lit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9299,7 +9299,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Insert a stylized material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_stylized")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9323,7 +9323,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the base color of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9347,7 +9347,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the base color of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9371,7 +9371,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the base texture asset ID of a material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9395,7 +9395,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the base texture asset ID of a material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9419,7 +9419,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the normal texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9443,7 +9443,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the normal texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9467,7 +9467,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9491,7 +9491,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9515,7 +9515,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9539,7 +9539,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9563,7 +9563,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the emissive texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9587,7 +9587,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the emissive texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9611,7 +9611,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the normal texture scale of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9635,7 +9635,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the normal texture scale of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9659,7 +9659,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the occlusion texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9683,7 +9683,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the occlusion texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9707,7 +9707,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the emissive texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9731,7 +9731,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the emissive texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9755,7 +9755,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9779,7 +9779,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a stylized material texture slot. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9803,7 +9803,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read a stylized material color slot. Slot 0=Shade, 1=Rim, 2=Outline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9827,7 +9827,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a stylized material color slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9851,7 +9851,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read a stylized material scalar slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9875,7 +9875,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a stylized material scalar slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9899,7 +9899,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read whether a stylized material renders double sided.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9923,7 +9923,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether a stylized material renders double sided.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9947,7 +9947,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9971,7 +9971,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9995,7 +9995,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the alpha mode (0=Opaque, 1=Cutoff, 2=Blend) and cutoff value of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10019,7 +10019,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the alpha mode of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10043,7 +10043,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Check whether a material exists in the MaterialStore. Returns 1 if present, 0 otherwise.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10067,7 +10067,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the material pipeline kind: 0=Unlit, 1=Lit, 2=Pbr, 3=Stylized.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_pipeline_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10091,7 +10091,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Remove a material from the MaterialStore.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10115,7 +10115,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the UV tiling of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10139,7 +10139,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the UV tiling of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10163,7 +10163,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the UV offset of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10187,7 +10187,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the UV offset of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10211,7 +10211,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Insert a PBR material with the given UUID, base color, metallic, and roughness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_pbr")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10235,7 +10235,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the shininess value of a lit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10259,7 +10259,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the shininess value of a lit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10283,7 +10283,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the metallic value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10307,7 +10307,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the metallic value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10331,7 +10331,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the roughness value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10355,7 +10355,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the roughness value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10379,7 +10379,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the emissive color of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10403,7 +10403,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the emissive color of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10427,7 +10427,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_primitive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10451,7 +10451,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10475,7 +10475,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_update_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10499,7 +10499,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15046,7 +15046,7 @@ internal static partial class NativeMethods
         }
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get the number of features in the render pipeline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15070,7 +15070,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15094,7 +15094,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15118,7 +15118,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get whether the feature at the given index is enabled (1) or disabled (0).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15142,7 +15142,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a feature's enabled state by its stable ID string.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15166,7 +15166,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Replace the native render pipeline from a baked binary PipelineConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15190,7 +15190,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config_additive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17160,7 +17160,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the grid dimensions of an entity's Tilemap component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17184,7 +17184,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17208,7 +17208,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17232,7 +17232,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17256,7 +17256,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17280,7 +17280,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17304,7 +17304,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17328,7 +17328,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_i64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17352,7 +17352,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_f64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17376,7 +17376,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17400,7 +17400,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17424,7 +17424,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

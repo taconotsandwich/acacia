@@ -340,7 +340,7 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     clear_world_ptr();
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_tilemap::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -397,7 +397,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     clear_world_ptr();
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_tilemap::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(

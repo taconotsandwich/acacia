@@ -291,7 +291,7 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
         RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
@@ -538,7 +538,7 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
             ManagedComponentKind.ParticleSystemRenderer3D => new ParticleSystemRenderer3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
             ManagedComponentKind.Tilemap => new Tilemap(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D

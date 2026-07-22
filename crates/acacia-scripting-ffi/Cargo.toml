@@ -17,21 +17,21 @@ acacia-render = [
     "acacia-core",
     "dep:acacia-gpu",
     "dep:acacia-image",
-    "dep:acacia-line",
-    "dep:acacia-material",
-    "dep:acacia-mesh",
-    "dep:acacia-post",
     "dep:acacia-render",
     "dep:acacia-shader",
 ]
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
-    "dep:acacia-tilemap",
     "internal-core2d",
 ]
 acacia-render3d = [
     "acacia-render",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-post",
+    "acacia-render/render3d",
     "internal-core3d",
 ]
 acacia-ui = [
@@ -105,6 +105,8 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
+    "acacia-render3d",
+    "dep:acacia-material",
     "dep:acacia-video",
 ]
 acacia-storage = [
@@ -137,9 +139,13 @@ acacia-window = [
     "internal-window",
 ]
 acacia-http = ["acacia-core"]
-scripting = ["acacia-core", "acacia-node/scripting"]
+scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
+acacia-tilemap = [
+    "acacia-render2d",
+    "dep:acacia-tilemap",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }

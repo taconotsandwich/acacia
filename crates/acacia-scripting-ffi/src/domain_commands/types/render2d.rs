@@ -32,6 +32,7 @@ pub enum Render2dCommand {
         entity: Entity,
         order: i16,
     },
+    #[cfg(feature = "acacia-tilemap")]
     SetTilemapTile {
         entity: Entity,
         x: u32,

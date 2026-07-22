@@ -7,6 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <TomlynVersion>0.19.0</TomlynVersion>
     <!-- The weave below rewrites this assembly's API surface after Compile
          (Tier-1 serialized fields become same-named properties). A compiler-
          produced reference assembly would freeze the UNWOVEN surface, so any
@@ -101,21 +102,16 @@
     <Compile Remove="Tweening/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER'))">
-    <Compile Remove="AcaciaRenderPipeline*.cs" />
     <Compile Remove="AsyncGPUReadback.cs" />
     <Compile Remove="ComputeBuffer.cs" />
     <Compile Remove="ComputeShader.cs" />
     <Compile Remove="Graphics.cs" />
-    <Compile Remove="LitMaterial.cs" />
-    <Compile Remove="Material.cs" />
-    <Compile Remove="Mesh.cs" />
-    <Compile Remove="PbrMaterial.cs" />
-    <Compile Remove="PrimitiveMesh.cs" />
+    <Compile Remove="GraphicsCapabilitiesInfo.cs" />
+    <Compile Remove="GraphicsRuntimeInfo.cs" />
+    <Compile Remove="GraphicsRuntimeInfoJson.cs" />
     <Compile Remove="RenderTexture.cs" />
     <Compile Remove="Renderer.cs" />
-    <Compile Remove="StylizedMaterial.cs" />
     <Compile Remove="Texture2D.cs" />
-    <Compile Remove="UnlitMaterial.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D'))">
     <Compile Remove="AnimationClip2D.cs" />
@@ -129,12 +125,16 @@
     <Compile Remove="SpriteRenderer2D.cs" />
     <Compile Remove="SpriteRendererNativeMethods.cs" />
     <Compile Remove="TextureAtlas.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))">
     <Compile Remove="Tilemap.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D'))">
     <Compile Remove="Lighting2D/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D'))">
+    <Compile Remove="AcaciaRenderPipeline*.cs" />
+    <Compile Remove="AssetServerRender3DAssets.cs" />
     <Compile Remove="BillboardRenderer3D.cs" />
     <Compile Remove="Camera3D.cs" />
     <Compile Remove="Cinemachine/CameraBlend.cs" />
@@ -144,13 +144,19 @@
     <Compile Remove="Decal3D.cs" />
     <Compile Remove="DirectionalLight3D.cs" />
     <Compile Remove="LineRenderer3D.cs" />
+    <Compile Remove="LitMaterial.cs" />
+    <Compile Remove="Material.cs" />
+    <Compile Remove="Mesh.cs" />
     <Compile Remove="MeshFilter3D.cs" />
     <Compile Remove="MeshRenderer3D.cs" />
+    <Compile Remove="PbrMaterial.cs" />
     <Compile Remove="PointLight3D.cs" />
     <Compile Remove="PrimitiveMesh.cs" />
     <Compile Remove="SkinnedMeshRenderer3D.cs" />
     <Compile Remove="SpotLight3D.cs" />
+    <Compile Remove="StylizedMaterial.cs" />
     <Compile Remove="TrailRenderer3D.cs" />
+    <Compile Remove="UnlitMaterial.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN'))">
     <Compile Remove="Terrain/**/*.cs" />
@@ -252,15 +258,14 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEditor)' == 'true'">
     <PackageReference Include="Tomlyn"
-                      Version="0.19.0"
-                      GeneratePathProperty="true"
+                      Version="$(TomlynVersion)"
                       PrivateAssets="all"
                       ExcludeAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEditor)' == 'true'">
     <Reference Include="Tomlyn">
-      <HintPath>$(PkgTomlyn)/lib/net8.0/Tomlyn.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)tomlyn/$(TomlynVersion)/lib/net8.0/Tomlyn.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>

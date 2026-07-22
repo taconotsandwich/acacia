@@ -155,7 +155,7 @@ pub(super) fn builtin_feature_with_context(
             )))
         }
         #[cfg(feature = "acacia-render2d")]
-        "acacia::render2d" => Ok(Box::new(acacia_tilemap::Render2DFeature::with_target(
+        "acacia::render2d" => Ok(Box::new(acacia_render2d::Render2DFeature::with_target(
             "ldr",
         ))),
         #[cfg(feature = "acacia-ui")]

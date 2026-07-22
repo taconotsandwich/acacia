@@ -45,9 +45,9 @@ pub mod light;
 pub mod light2d;
 #[cfg(feature = "acacia-render3d")]
 pub mod line_renderer;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-render3d")]
 pub mod material;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-render3d")]
 pub mod mesh;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh_renderer;
@@ -74,7 +74,7 @@ pub mod physics_debug;
 #[cfg(feature = "acacia-physics3d")]
 pub mod physics_query;
 pub mod profiler;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-render3d")]
 pub mod render_pipeline;
 #[cfg(feature = "acacia-physics3d")]
 pub mod rigidbody;
@@ -89,7 +89,7 @@ pub mod sprite_renderer;
 pub mod terrain;
 #[cfg(feature = "acacia-render")]
 pub mod texture;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tilemap;
 #[cfg(feature = "acacia-render3d")]
 pub mod trail_renderer;

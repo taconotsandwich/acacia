@@ -761,125 +761,125 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_line_renderer3d_set_texture_mode();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_use_world_space();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_asset_base_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_asset_metallic();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_asset_roughness();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_create_lit();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_create_pbr();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_create_stylized();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_create_unlit();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_destroy();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_exists();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_alpha_mode();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_base_runtime_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_base_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_emissive();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_emissive_strength();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_emissive_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_metallic();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_metallic_roughness_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_normal_scale();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_normal_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_occlusion_strength();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_occlusion_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_offset();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_pipeline_kind();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_roughness();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_shininess();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_stylized_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_stylized_double_sided();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_stylized_scalar();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_stylized_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_get_tiling();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_alpha_mode();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_base_runtime_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_base_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_emissive();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_emissive_strength();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_emissive_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_metallic();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_metallic_roughness_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_normal_scale();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_normal_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_occlusion_strength();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_occlusion_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_offset();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_roughness();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_shininess();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_stylized_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_stylized_double_sided();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_stylized_scalar();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_stylized_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_material_set_tiling();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_asset_bounds();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_asset_index_count();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_asset_vertex_count();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_create_from_data();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_create_primitive();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_filter_get();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_filter_set();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_release();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_renderer_get();
@@ -887,7 +887,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_mesh_renderer_set();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_renderer_set_color();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_update_from_data();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_desired_velocity();
@@ -1205,19 +1205,19 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render2d_sprite_renderer2d_set_sprite();
         #[cfg(feature = "acacia-render2d")]
         fn acacia_render2d_sprite_renderer2d_set_visible();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_apply_config();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_apply_config_additive();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_count();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_enabled();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_id();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_name();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_set_feature_enabled();
         #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_create();
@@ -1470,29 +1470,29 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tiled_nav_tick_streaming();
         #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_unload_tile();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_cell_has_collision();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_projection();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_size();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_tile();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_set_tile();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_has_collision();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_property_bool();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_property_f64();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_property_i64();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_property_string();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_tile_to_world();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_world_to_tile();
         fn acacia_time_get_elapsed();
         fn acacia_time_get_scale();
@@ -2406,125 +2406,125 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_line_renderer3d_set_texture_mode as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_use_world_space as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_asset_base_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_asset_metallic as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_asset_roughness as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_create_lit as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_create_pbr as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_create_stylized as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_create_unlit as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_destroy as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_exists as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_alpha_mode as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_base_runtime_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_base_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_emissive as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_emissive_strength as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_emissive_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_metallic as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_normal_scale as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_normal_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_occlusion_strength as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_occlusion_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_offset as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_pipeline_kind as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_roughness as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_shininess as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_stylized_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_stylized_double_sided as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_stylized_scalar as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_stylized_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_get_tiling as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_alpha_mode as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_base_runtime_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_base_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_emissive as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_emissive_strength as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_emissive_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_metallic as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_normal_scale as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_normal_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_occlusion_strength as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_occlusion_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_offset as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_roughness as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_shininess as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_stylized_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_stylized_double_sided as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_stylized_scalar as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_stylized_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_material_set_tiling as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_asset_bounds as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_asset_index_count as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_create_from_data as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_create_primitive as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_filter_get as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_filter_set as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_release as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_renderer_get as *const () as usize);
@@ -2532,7 +2532,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_renderer_set as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_renderer_set_color as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_update_from_data as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_desired_velocity as *const () as usize);
@@ -2850,19 +2850,19 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render2d_sprite_renderer2d_set_sprite as *const () as usize);
     #[cfg(feature = "acacia-render2d")]
     black_box(acacia_render2d_sprite_renderer2d_set_visible as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_get_feature_id as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_get_feature_name as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_set_feature_enabled as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_create as *const () as usize);
@@ -3115,29 +3115,29 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tiled_nav_tick_streaming as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_unload_tile as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_cell_has_collision as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_projection as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_size as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_tile as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_set_tile as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_has_collision as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_property_bool as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_property_f64 as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_property_i64 as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_property_string as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_tile_to_world as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_world_to_tile as *const () as usize);
     black_box(acacia_time_get_elapsed as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);

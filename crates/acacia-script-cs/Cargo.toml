@@ -82,6 +82,7 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
+    "acacia-render3d",
     "acacia-scripting-ffi/acacia-video",
 ]
 acacia-storage = [
@@ -123,6 +124,10 @@ scripting-rs = ["acacia-core"]
 acacia-graph = [
     "acacia-ui",
     "acacia-scripting-ffi/acacia-graph",
+]
+acacia-tilemap = [
+    "acacia-render2d",
+    "acacia-scripting-ffi/acacia-tilemap",
 ]
 
 [dependencies]

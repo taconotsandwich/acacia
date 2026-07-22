@@ -353,7 +353,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-camera");
     }
     if name.starts_with("acacia_tilemap") {
-        return Some("acacia-render2d");
+        return Some("acacia-tilemap");
     }
     if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
         return Some("acacia-light2d");
@@ -467,10 +467,14 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-render2d");
     }
+    if name.starts_with("acacia_material")
+        || name.starts_with("acacia_mesh")
+        || name.starts_with("acacia_render_pipeline")
+    {
+        return Some("acacia-render3d");
+    }
     if name.starts_with("acacia_compute")
         || name.starts_with("acacia_graphics")
-        || name.starts_with("acacia_material")
-        || name.starts_with("acacia_mesh")
         || name.starts_with("acacia_readback")
         || name.starts_with("acacia_render")
         || name.starts_with("acacia_shader")

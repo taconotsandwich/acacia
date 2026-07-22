@@ -49,7 +49,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         61 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-tilemap",
             world
                 .get_component::<acacia_tilemap::Tilemap>(entity)
                 .is_some()

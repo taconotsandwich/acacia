@@ -257,6 +257,17 @@ fn behavior_exports_infer_behavior_package() {
 }
 
 #[test]
+fn three_dimensional_render_exports_infer_render3d_package() {
+    for name in [
+        "acacia_material_get_color",
+        "acacia_mesh_asset_vertex_count",
+        "acacia_render_pipeline_get_feature_count",
+    ] {
+        assert_eq!(inferred_ffi_package(name), Some("acacia-render3d"));
+    }
+}
+
+#[test]
 fn actual_physics_layout_assertions_use_aligned_ffi_layout() {
     let model = ApiModel::load_dir(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

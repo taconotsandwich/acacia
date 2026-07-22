@@ -328,6 +328,12 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_type = "ParticleSystemRenderer3D"
             rust_probe = "false"
             csharp_bases = ["Component", "Renderer3D"]
+            [[managed_components]]
+            id = 80
+            name = "Tilemap"
+            csharp_type = "Tilemap"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
         "#,
     )
     .unwrap();
@@ -360,6 +366,9 @@ fn managed_component_kinds_are_package_guarded() {
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"
         ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);\n#endif"
+    ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
 }
 
