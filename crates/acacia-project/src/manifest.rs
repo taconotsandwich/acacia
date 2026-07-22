@@ -128,6 +128,9 @@ impl Rendering2DConfig {
 #[serde(deny_unknown_fields)]
 pub struct NativePluginDep {
     pub path: String,
+
+    #[serde(default)]
+    pub importers: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

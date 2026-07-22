@@ -276,7 +276,7 @@ runtime = "coreclr"
 entry_assembly = "Acacia"
 
 [native_plugins]
-pathfinding = { path = "plugins/pathfinding" }
+pathfinding = { path = "plugins/pathfinding", importers = true }
 noise = { path = "plugins/noise" }
 "#;
     let manifest = parse_test_manifest(toml);
@@ -285,7 +285,9 @@ noise = { path = "plugins/noise" }
         manifest.native_plugins["pathfinding"].path,
         "plugins/pathfinding"
     );
+    assert!(manifest.native_plugins["pathfinding"].importers);
     assert_eq!(manifest.native_plugins["noise"].path, "plugins/noise");
+    assert!(!manifest.native_plugins["noise"].importers);
 }
 
 #[test]

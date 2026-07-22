@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }
 acacia-bindgen = { path = "../acacia-bindgen" }

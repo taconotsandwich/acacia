@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_project::manifest::BuildReleaseSection;
+use acacia_project::{manifest::BuildReleaseSection, native_plugins::resolve_native_plugins};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -60,22 +60,13 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let mut staticlibs = Vec::new();
     let mut statics = Vec::new();
     let mut inline_plugin = None;
-    for (key, dep) in &ctx.manifest.native_plugins {
-        let crate_dir = ctx.project_dir.join(&dep.path);
-
-        let cargo_toml = std::fs::read_to_string(crate_dir.join("Cargo.toml"))?;
-        let parsed: toml::Value = toml::from_str(&cargo_toml)
-            .map_err(|e| CliError::Other(format!("native plugin '{key}': {e}")))?;
-        let pkg_name = parsed
-            .get("package")
-            .and_then(|package| package.get("name"))
-            .and_then(|name| name.as_str())
-            .ok_or_else(|| {
-                CliError::Other(format!(
-                    "native plugin '{key}': {} missing [package].name",
-                    crate_dir.display()
-                ))
-            })?;
+    let plugins = resolve_native_plugins(&ctx.project_dir, &ctx.manifest)
+        .map_err(|error| CliError::Other(error.to_string()))?;
+    for plugin in plugins {
+        let key = &plugin.key;
+        let crate_dir = &plugin.crate_dir;
+        let parsed = &plugin.cargo_manifest;
+        let pkg_name = plugin.package_name.as_str();
 
         // Inline route (host client release, single Rust-script plugin):
         // skip the standalone staticlib and let `step_compile_runtime` compile
@@ -87,10 +78,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let inline = use_static
             && !ctx.is_server()
             && super::runtime::runtime_uses_host_target(ctx.target, false)
-            && super::inline_host::plugin_declares_rust_scripts(&parsed);
+            && super::inline_host::plugin_declares_rust_scripts(parsed);
         if inline {
             let plugin_crate_dir =
-                std::fs::canonicalize(&crate_dir).unwrap_or_else(|_| crate_dir.clone());
+                std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
             inline_plugin = Some(super::inline_host::InlineStaticPlugin {
                 key: key.clone(),
                 pkg_name: pkg_name.to_string(),
@@ -104,7 +95,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let artifact_lock =
-            acquire_native_plugin_build_lock(&crate_dir, ctx.target, profile_subdir)?;
+            acquire_native_plugin_build_lock(crate_dir, ctx.target, profile_subdir)?;
         let mut command = std::process::Command::new("cargo");
         if use_static {
             // `cargo rustc --crate-type staticlib` overrides the crate's
@@ -127,22 +118,22 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 .arg("--crate-type")
                 .arg("staticlib");
             super::cargo_jobs::append_explicit_jobs(&mut command);
-            configure_native_plugin_server_build(&mut command, &parsed, ctx.is_server());
+            configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
             command
                 .arg("--")
                 .arg("-Ccodegen-units=1")
-                .current_dir(&crate_dir);
+                .current_dir(crate_dir);
         } else {
             command
                 .arg("build")
                 .arg("--target")
                 .arg(target_triple)
-                .current_dir(&crate_dir);
+                .current_dir(crate_dir);
             if release {
                 command.arg("--release");
             }
             super::cargo_jobs::append_explicit_jobs(&mut command);
-            configure_native_plugin_server_build(&mut command, &parsed, ctx.is_server());
+            configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
         }
         configure_runtime_build_env(ctx.target, &mut command)?;
         configure_native_plugin_panic_strategy(&mut command, release, &ctx.manifest.build.release);
@@ -158,7 +149,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
 
         if use_static {
             let filename = staticlib_filename_for_target(pkg_name, ctx.target);
-            let archive = native_plugin_staticlib_output_path(&crate_dir, pkg_name, ctx.target);
+            let archive = native_plugin_staticlib_output_path(crate_dir, pkg_name, ctx.target);
             if !archive.exists() {
                 return Err(CliError::Other(format!(
                     "native plugin '{key}': expected staticlib at {} after build",
@@ -178,7 +169,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             eprintln!("  built native plugin '{key}' as staticlib ({filename})");
         } else {
             let src =
-                native_plugin_dylib_output_path(&crate_dir, pkg_name, ctx.target, profile_subdir);
+                native_plugin_dylib_output_path(crate_dir, pkg_name, ctx.target, profile_subdir);
             let filename = dylib_filename_for_target(pkg_name, ctx.target);
             snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
                 .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;

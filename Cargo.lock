@@ -1292,6 +1292,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-bindgen",
  "acacia-core",
+ "acacia-dylib",
  "acacia-engine-packages",
  "serde",
  "tempfile",

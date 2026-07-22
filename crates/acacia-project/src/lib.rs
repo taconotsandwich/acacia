@@ -1,4 +1,5 @@
 pub mod manifest;
+pub mod native_plugins;
 pub mod scaffold;
 
 /// Well-known UUID for the project default material asset.
