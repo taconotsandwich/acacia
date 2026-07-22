@@ -37,51 +37,73 @@ const COMMON_INSTANCE: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
 const CULL_HIZ_TEST: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl"));
 
+pub const IBL_BRDF_LUT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ibl_brdf_lut",
+    root_path: "shaders/ibl/brdf_lut.wgsl",
+    root_source: IBL_BRDF_LUT,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const IBL_PREFILTER_ENV_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ibl_prefilter_env",
+    root_path: "shaders/ibl/prefilter_env.wgsl",
+    root_source: IBL_PREFILTER_ENV,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const IBL_IRRADIANCE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ibl_irradiance",
+    root_path: "shaders/ibl/irradiance.wgsl",
+    root_source: IBL_IRRADIANCE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const IMMEDIATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "immediate",
+    root_path: "shaders/debug/immediate.wgsl",
+    root_source: IMMEDIATE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "gpu_cull",
+    root_path: "shaders/cull/gpu_cull.wgsl",
+    root_source: GPU_CULL,
+    includes: &[
+        ("shaders/common/instance.wgsl", COMMON_INSTANCE),
+        ("shaders/cull/hiz_test.wgsl", CULL_HIZ_TEST),
+    ],
+    define_sets: &[
+        &[],
+        &["HAS_HIZ"],
+        &["MULTI_BATCH"],
+        &["HAS_HIZ", "MULTI_BATCH"],
+        &["HAS_HIZ", "TWO_PHASE"],
+        &["HAS_HIZ", "PHASE2"],
+    ],
+};
+
+/// Shader surface installed by the shared render package in both 2D and 3D players.
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
+
+/// Additional shader surface installed only by the 3D render package.
+pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
+    IMMEDIATE_VARIANTS,
+    IBL_BRDF_LUT_VARIANTS,
+    IBL_PREFILTER_ENV_VARIANTS,
+    IBL_IRRADIANCE_VARIANTS,
+    GPU_CULL_VARIANTS,
+];
+
 /// Every shader variant set acacia-render can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
-    ShaderVariantSet {
-        name: "ibl_brdf_lut",
-        root_path: "shaders/ibl/brdf_lut.wgsl",
-        root_source: IBL_BRDF_LUT,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ibl_prefilter_env",
-        root_path: "shaders/ibl/prefilter_env.wgsl",
-        root_source: IBL_PREFILTER_ENV,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ibl_irradiance",
-        root_path: "shaders/ibl/irradiance.wgsl",
-        root_source: IBL_IRRADIANCE,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "immediate",
-        root_path: "shaders/debug/immediate.wgsl",
-        root_source: IMMEDIATE,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "gpu_cull",
-        root_path: "shaders/cull/gpu_cull.wgsl",
-        root_source: GPU_CULL,
-        includes: &[
-            ("shaders/common/instance.wgsl", COMMON_INSTANCE),
-            ("shaders/cull/hiz_test.wgsl", CULL_HIZ_TEST),
-        ],
-        define_sets: &[
-            &[],
-            &["HAS_HIZ"],
-            &["MULTI_BATCH"],
-            &["HAS_HIZ", "MULTI_BATCH"],
-            &["HAS_HIZ", "TWO_PHASE"],
-            &["HAS_HIZ", "PHASE2"],
-        ],
-    },
+    IBL_BRDF_LUT_VARIANTS,
+    IBL_PREFILTER_ENV_VARIANTS,
+    IBL_IRRADIANCE_VARIANTS,
+    IMMEDIATE_VARIANTS,
+    GPU_CULL_VARIANTS,
 ];

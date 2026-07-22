@@ -18,7 +18,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
-acacia-render = { path = "../acacia-render" }
+acacia-render = { path = "../acacia-render", features = ["immediate", "render3d"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-loader = { path = "../acacia-loader" }
 # default-features = false: loose-image codecs are a graph-level choice made

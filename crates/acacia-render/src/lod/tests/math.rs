@@ -199,7 +199,7 @@ fn select_lod_level_transitions_after_leaving_band() {
 
 #[test]
 fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
-    use crate::camera::{Camera3D, Projection};
+    use crate::camera3d::{Camera3D, Projection};
     use crate::components::MeshFilter;
     use crate::frame_target::{FrameTarget, FrameTargetKind};
     use crate::visibility::VisibilityBitset;

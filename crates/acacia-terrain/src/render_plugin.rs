@@ -10,7 +10,7 @@
 //!
 //! # Ordering
 //!
-//! Add this plugin **after** `acacia_render::RenderGraphPlugin`
+//! Add this plugin **after** `acacia_material::UnlitPlugin`
 //! (which creates the `RenderPipeline` resource) and `acacia_gpu::GpuPlugin`
 //! (which creates `GpuDevice`). If either resource is missing the
 //! plugin logs a warning and proceeds without crashing — the
@@ -53,7 +53,7 @@ impl Plugin for TerrainRenderPlugin {
         } else {
             tracing::warn!(
                 "TerrainRenderPlugin: RenderPipeline resource missing; terrain render features \
-                 not registered. Add `RenderGraphPlugin` before `TerrainRenderPlugin`."
+                 not registered. Add `UnlitPlugin` before `TerrainRenderPlugin`."
             );
         }
         if app.world.get_resource::<TerrainDebugSettings>().is_none() {

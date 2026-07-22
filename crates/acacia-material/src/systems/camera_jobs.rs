@@ -1,12 +1,5 @@
 use super::*;
 
-pub(super) struct ActiveCameraOutput {
-    pub(super) viewport: CameraViewportPixels,
-    pub(super) color_clear: Option<acacia_gpu::api::Color>,
-    pub(super) clear_depth: bool,
-    pub(super) draws_skybox: bool,
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct ActiveCameraSettings {
     pub(super) viewport: CameraViewport,
@@ -27,18 +20,22 @@ pub(super) struct CameraRenderJob {
 }
 
 impl ActiveCameraSettings {
-    pub(super) fn output_for_target(
+    pub(super) fn render_output(
         self,
-        target_width: u32,
-        target_height: u32,
-    ) -> ActiveCameraOutput {
-        ActiveCameraOutput {
-            viewport: self
-                .viewport
-                .pixel_rect(target_width.max(1), target_height.max(1)),
+        camera_entity: Option<Entity>,
+        is_main_camera: bool,
+        view: Option<acacia_render::CurrentRenderView>,
+    ) -> acacia_render::RenderOutputDescriptor {
+        acacia_render::RenderOutputDescriptor {
+            camera_entity,
+            is_main_camera,
+            viewport: self.viewport,
+            clear_mode: self.clear_mode,
             color_clear: self.color_clear,
             clear_depth: self.clear_depth,
             draws_skybox: self.draws_skybox,
+            target_texture: self.target_texture,
+            view,
         }
     }
 }
@@ -167,36 +164,6 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     }
 
     jobs
-}
-
-pub(super) fn ensure_camera_render_texture_target(
-    world: &mut acacia_ecs::World,
-    handle_bits: u64,
-) -> Option<acacia_gpu::RenderTextureTarget> {
-    use acacia_gpu::{Handle, RenderTexture, RenderTextureRegistry};
-
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<RenderTextureRegistry>().is_none()
-    {
-        tracing::error!(
-            "camera render target requires GpuDevice, TextureStore, and RenderTextureRegistry"
-        );
-        return None;
-    }
-
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let handle: Handle<RenderTexture> = unsafe { Handle::from_bits(handle_bits) };
-    let target = render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
-    if target.is_none() {
-        tracing::error!("camera render target handle {handle_bits} is invalid");
-    }
-    world.insert_resource(gpu);
-    world.insert_resource(textures);
-    world.insert_resource(render_textures);
-    target
 }
 
 pub(super) fn upload_camera_uniforms_for_job(

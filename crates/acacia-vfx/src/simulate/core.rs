@@ -453,6 +453,7 @@ pub(crate) fn elapsed_to_stream(elapsed: f32) -> u64 {
 /// direction), exactly like the GPU's `mesh_triangle_count == 0` path. The closure
 /// borrows the mesh data, which outlives the single `simulate_emitter` call it is
 /// consumed in, so it still has no borrow tie to the emitter itself.
+#[cfg(feature = "particles3d")]
 pub fn sample_shape_3d<'m>(
     shape: crate::shape::EmitterShape3D,
     mesh: Option<&'m crate::shape::MeshSampleData>,
@@ -466,7 +467,7 @@ pub fn sample_shape_3d<'m>(
 /// uniform sampler signature across dimensions in the emitter macro) is ignored.
 pub fn sample_shape_2d<'m>(
     shape: crate::shape::EmitterShape2D,
-    _mesh: Option<&'m crate::shape::MeshSampleData>,
+    _mesh: Option<&'m ()>,
 ) -> impl FnMut(&mut Rng) -> (Vec2, Vec2) + 'm {
     move |rng| shape.sample(rng)
 }

@@ -13,6 +13,7 @@ ui = ["dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout", "dep:acaci
 # material base color. Default on.
 world = [
     "dep:acacia-render",
+    "acacia-render/render3d",
     "dep:acacia-material",
     "dep:acacia-gpu",
     "dep:acacia-node",

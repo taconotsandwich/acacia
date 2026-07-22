@@ -4,7 +4,7 @@
 //! Bootstrapped lazily by `prepare_sprite_render_resources_system` during
 //! `Phase::PreRender`. When the system runs without `GpuDevice` present
 //! (e.g. headless tests that don't init the GPU) it's a silent no-op, so
-//! `SpriteRenderPlugin` is safe to bundle into every build.
+//! `Render2DPlugin` is safe to bundle into every render2d build.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,9 +12,9 @@ use std::sync::Mutex;
 
 use acacia_app::App;
 use acacia_ecs::Resource;
-use acacia_gpu::{
-    GpuDevice, GpuError, TextureDescriptor, TextureDimension, TextureHandle, TextureStore,
-};
+use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
+#[cfg(feature = "lighting-2d")]
+use acacia_gpu::{TextureDescriptor, TextureDimension};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render::{PipelineSlot, RenderPipeline};
@@ -22,10 +22,11 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
 use crate::pipeline::{
-    atlas_bind_group_layout, compile_sprite_lit_shader, compile_sprite_shader,
-    create_sprite_pipeline, normal_bind_group_layout, view_bind_group_layout,
+    atlas_bind_group_layout, compile_sprite_shader, create_sprite_pipeline, view_bind_group_layout,
     SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
+#[cfg(feature = "lighting-2d")]
+use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::AlphaMode;
 
@@ -33,20 +34,17 @@ use crate::sprite_asset::AlphaMode;
 /// startup (or first frame the GPU is available); reused every frame.
 pub struct SpriteRenderResources {
     pub shader: acacia_gpu::api::ShaderModule,
-    /// Lit-variant shader module used when the sprite pass runs in MRT mode.
-    /// Compiled at the same time as `shader` so both variants are always
-    /// available without an extra GPU upload at toggle time.
+    #[cfg(feature = "lighting-2d")]
     pub shader_lit: acacia_gpu::api::ShaderModule,
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
-    /// Group-2 layout for the normal-map texture + sampler used by the lit
-    /// pipeline. Always created (cheap) so callers can build per-atlas
-    /// normal bind groups without a second resource rebuild when lighting
-    /// gets toggled.
+    #[cfg(feature = "lighting-2d")]
     pub normal_bgl: acacia_gpu::api::BindGroupLayout,
     pipeline_premul: acacia_gpu::api::RenderPipeline,
     pipeline_straight: acacia_gpu::api::RenderPipeline,
+    #[cfg(feature = "lighting-2d")]
     pipeline_premul_lit: acacia_gpu::api::RenderPipeline,
+    #[cfg(feature = "lighting-2d")]
     pipeline_straight_lit: acacia_gpu::api::RenderPipeline,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
@@ -60,12 +58,10 @@ pub struct SpriteRenderResources {
     pub color_format: acacia_gpu::api::TextureFormat,
     /// MSAA sample count the pipelines were built against.
     pub sample_count: u32,
-    /// 1×1 neutral normal-map texture used for sprites without an authored
-    /// normal map. Encoded as `(0.5, 0.5, 1.0)` so the lit shader's decode
-    /// `(c*2-1)` produces a `(0, 0, 1)` tangent-space normal — i.e. matches
-    /// an unmapped sprite's implicit normal.
+    #[cfg(feature = "lighting-2d")]
     pub default_normal_texture: TextureHandle,
     atlas_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
+    #[cfg(feature = "lighting-2d")]
     normal_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
 }
 
@@ -80,11 +76,6 @@ unsafe impl Sync for SpriteRenderResources {}
 impl SpriteRenderResources {
     /// Build resources for one output color format and register the neutral
     /// normal-map texture in the supplied texture store.
-    ///
-    /// Both unlit and lit pipeline variants are always built. The lit
-    /// variants stay unused if no `Light2DPlugin` is installed; the GPU cost
-    /// is the four small `RenderPipeline` objects and one 1×1 default normal
-    /// texture, paid once per `(color_format, sample_count)` pair.
     ///
     pub fn new(
         gpu: &GpuDevice,
@@ -103,10 +94,14 @@ impl SpriteRenderResources {
         color_format: acacia_gpu::api::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
+        #[cfg(not(feature = "lighting-2d"))]
+        let _ = textures;
         let shader = compile_sprite_shader(gpu, shaders, color_format)?;
+        #[cfg(feature = "lighting-2d")]
         let shader_lit = compile_sprite_lit_shader(gpu, shaders, color_format)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
+        #[cfg(feature = "lighting-2d")]
         let normal_bgl = normal_bind_group_layout(gpu)?;
         let sample_count = settings.valid_sample_count();
 
@@ -136,6 +131,7 @@ impl SpriteRenderResources {
                 lit: false,
             },
         )?;
+        #[cfg(feature = "lighting-2d")]
         let pipeline_premul_lit = create_sprite_pipeline(
             gpu,
             &shader_lit,
@@ -149,6 +145,7 @@ impl SpriteRenderResources {
                 lit: true,
             },
         )?;
+        #[cfg(feature = "lighting-2d")]
         let pipeline_straight_lit = create_sprite_pipeline(
             gpu,
             &shader_lit,
@@ -183,25 +180,32 @@ impl SpriteRenderResources {
             ..Default::default()
         })?;
 
+        #[cfg(feature = "lighting-2d")]
         let default_normal_texture = create_default_normal_texture(gpu, textures)?;
 
         Ok(Self {
             shader,
+            #[cfg(feature = "lighting-2d")]
             shader_lit,
             view_bgl,
             atlas_bgl,
+            #[cfg(feature = "lighting-2d")]
             normal_bgl,
             pipeline_premul,
             pipeline_straight,
+            #[cfg(feature = "lighting-2d")]
             pipeline_premul_lit,
+            #[cfg(feature = "lighting-2d")]
             pipeline_straight_lit,
             quad_vertex_buffer,
             quad_index_buffer,
             sampler,
             color_format,
             sample_count,
+            #[cfg(feature = "lighting-2d")]
             default_normal_texture,
             atlas_bind_groups: Mutex::new(HashMap::new()),
+            #[cfg(feature = "lighting-2d")]
             normal_bind_groups: Mutex::new(HashMap::new()),
         })
     }
@@ -237,6 +241,7 @@ impl SpriteRenderResources {
         Ok(bind_group)
     }
 
+    #[cfg(feature = "lighting-2d")]
     pub fn normal_bind_group(
         &self,
         gpu: &GpuDevice,
@@ -285,12 +290,19 @@ impl SpriteRenderResources {
         alpha_mode: AlphaMode,
         lit: bool,
     ) -> &acacia_gpu::api::RenderPipeline {
-        match (alpha_mode, lit) {
-            (AlphaMode::Premultiplied, false) => &self.pipeline_premul,
-            (AlphaMode::Straight, false) => &self.pipeline_straight,
-            (AlphaMode::Premultiplied, true) => &self.pipeline_premul_lit,
-            (AlphaMode::Straight, true) => &self.pipeline_straight_lit,
+        #[cfg(feature = "lighting-2d")]
+        if lit {
+            return match alpha_mode {
+                AlphaMode::Premultiplied => &self.pipeline_premul_lit,
+                AlphaMode::Straight => &self.pipeline_straight_lit,
+            };
         }
+        #[cfg(not(feature = "lighting-2d"))]
+        assert!(
+            !lit,
+            "lit sprite pipeline requires the acacia-light2d package"
+        );
+        self.pipeline_for(alpha_mode)
     }
 
     /// True if the cached pipelines match `target_format` and the sample
@@ -311,14 +323,14 @@ impl SpriteRenderResources {
 /// the cache is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
-/// on a windowed runtime) so a 2D-only pipeline whose `SpriteRenderFeature`
+/// on a windowed runtime) so a 2D-only pipeline whose `Render2DFeature`
 /// writes to `"swapchain"` ends up with a pipeline matching the actual color
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
 pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::World) {
     let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
         // Without target settings we can't know the format; defer until
-        // `RenderGraphPlugin` (which inserts `RenderTargetSettings`) is
+        // `RenderCorePlugin` (which inserts `RenderTargetSettings`) is
         // available.
         return;
     };
@@ -407,6 +419,7 @@ fn sprite_target_format(
 /// `Rgba8Unorm` (not sRGB): normals encode linearly. Setting the texture as
 /// `Rgba8UnormSrgb` would gamma-decode the bytes and produce a non-unit
 /// normal.
+#[cfg(feature = "lighting-2d")]
 fn create_default_normal_texture(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
@@ -446,7 +459,7 @@ fn create_default_normal_texture(
     Ok(handle)
 }
 
-/// Helper to register the lazy-init system. Called from `SpriteRenderPlugin`.
+/// Helper to register the lazy-init system. Called from `Render2DPlugin`.
 ///
 /// Runs in `Phase::EarlyUpdate` (before `PreRender` where the render-graph
 /// compile happens) so the resource is in place before any sprite feature
@@ -462,7 +475,7 @@ pub(crate) fn register_lazy_init_system(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render_feature::SpriteRenderFeature;
+    use crate::render_feature::Render2DFeature;
     use acacia_ecs::World;
 
     #[test]
@@ -481,9 +494,7 @@ mod tests {
             ..RenderTargetSettings::default()
         };
         let mut pipeline = RenderPipeline::new();
-        pipeline.add_feature(Box::new(SpriteRenderFeature::with_target(
-            SPRITE_COLOR_TARGET,
-        )));
+        pipeline.add_feature(Box::new(Render2DFeature::with_target(SPRITE_COLOR_TARGET)));
         world.insert_resource(pipeline);
 
         assert_eq!(

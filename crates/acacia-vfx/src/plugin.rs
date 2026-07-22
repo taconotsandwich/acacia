@@ -32,16 +32,20 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
+#[cfg(feature = "particles3d")]
 use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
+#[cfg(feature = "particles3d")]
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
 #[cfg(feature = "particles2d")]
 use crate::simulate::particle_simulate_2d;
-use crate::simulate::{particle_simulate_3d, vfx_budget_begin_frame};
+#[cfg(feature = "particles3d")]
+use crate::simulate::particle_simulate_3d;
+use crate::simulate::vfx_budget_begin_frame;
 
 /// System-set label for the particle simulation systems within `Update`.
 pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
@@ -64,6 +68,7 @@ impl VfxPlugin {
 impl Plugin for VfxPlugin {
     fn build(&self, app: &mut App) {
         // Emitter component registration (mirrors acacia-render / acacia-render2d).
+        #[cfg(feature = "particles3d")]
         app.world
             .register_component::<ParticleEmitter>("ParticleEmitter");
         #[cfg(feature = "particles2d")]
@@ -74,7 +79,7 @@ impl Plugin for VfxPlugin {
         // keys (acacia.particles3d.ParticleSystem3D / acacia.particles2d.ParticleSystem2D) when
         // a scene is saved/loaded/inspected. No-op if the NodeComponentRegistry
         // resource is absent (e.g. a headless build without NodePlugin), exactly
-        // as acacia-render's RenderGraphPlugin guards it.
+        // as the render-domain component plugins guard it.
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_emitter_descriptors(registry);
         }
@@ -99,6 +104,7 @@ impl Plugin for VfxPlugin {
         // simulate system so a mesh's triangle/area-CDF data is built once per
         // unique mesh and reused every frame (the CPU analogue of the GPU
         // per-mesh triangle-buffer cache in GpuParticleState).
+        #[cfg(feature = "particles3d")]
         if app
             .world
             .get_resource::<crate::shape::MeshSampleDataCache>()
@@ -118,6 +124,7 @@ impl Plugin for VfxPlugin {
         // CPU simulation runs in Update under the ParticleSimulate set, after
         // script Update() (see module docs). 3D and 2D operate on disjoint
         // archetypes, so they never conflict.
+        #[cfg(feature = "particles3d")]
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_3d);
         #[cfg(feature = "particles2d")]
@@ -132,7 +139,7 @@ impl Plugin for VfxPlugin {
 
 /// Plugin that wires the CPU particle *rendering* path into the engine.
 ///
-/// Mirrors `acacia_render2d::SpriteRenderPlugin`: it adds
+/// Mirrors `acacia_render2d::Render2DPlugin`: it adds
 /// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
 /// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and
@@ -165,6 +172,7 @@ impl Plugin for VfxRenderPlugin {
             pipeline.add_feature(Box::new(billboard));
             // GPU indirect particle pass, parallel to the CPU billboard pass
             // (compile-verified only; draws only `backend == Gpu` emitters).
+            #[cfg(feature = "particles3d")]
             pipeline.add_feature(Box::new(VfxGpuRenderFeature::new()));
         } else {
             tracing::warn!(
@@ -173,6 +181,7 @@ impl Plugin for VfxRenderPlugin {
         }
         register_vfx_render_systems(app);
         // GPU particle simulation orchestration (PreRender). No-op without a GPU.
+        #[cfg(feature = "particles3d")]
         register_vfx_gpu_systems(app);
     }
 }
@@ -205,14 +214,17 @@ mod tests {
         app.add_plugin(VfxPlugin);
 
         let server = app.world.get_resource::<AssetServer>().unwrap();
-        let bytes = br#"
-type = "acacia.particles.ParticleEffect"
-spawn_rate = 0.0
-speed_range = [1.0, 2.0]
-lifetime_range = [0.5, 1.0]
-max_particles = 16
-"#;
-        let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), bytes);
+        let effect = crate::effect::ParticleEffect {
+            speed_range: (1.0, 2.0),
+            lifetime_range: (0.5, 1.0),
+            max_particles: 16,
+            ..Default::default()
+        };
+        let bytes = acacia_binary::binary_value::encode(
+            &acacia_binary::to_value(&effect).expect("effect encodes"),
+        );
+        let handle =
+            server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
         let effect = handle.get().expect("loaded effect must be readable");
         assert_eq!(effect.max_particles, 16);

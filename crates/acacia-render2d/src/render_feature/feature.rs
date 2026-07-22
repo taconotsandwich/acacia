@@ -1,32 +1,15 @@
-/// The render-feature wrapper. Registered with the render graph through
-/// `SpriteRenderPlugin`. Reads the `SpritePreparedFrame` +
-/// `SpriteInstanceBuffer` resources built each frame by
-/// `prepare_sprite_frame_system` (in PreRender) and emits draw calls,
-/// batched by atlas, into the `hdr` color attachment.
-/// 2D sprite render feature.
-///
-/// By default writes to the always-imported `"swapchain"` graph resource so a
-/// pure-2D project (no 3D material features in the pipeline) renders directly
-/// to the window. Set `target` to `"hdr"` to slot the sprite pass into the 3D
-/// HDR chain — sprites then composite over whatever earlier features (opaques,
-/// skybox, etc.) produced before the tonemap/composite stage runs.
-///
-/// **Light2D MRT activation.** When [`acacia_light2d::Light2DActive`] is in
-/// the world, the sprite pass switches to a multi-render-target pipeline
-/// emitting `sprite_color` (the configured `target`) **and** a second
-/// `Rgba8Snorm` `sprite_normal` attachment. The `light2d` render feature
-/// reads both. This costs the pipeline rebuild + one extra texture per
-/// frame; absent `Light2DActive`, the sprite pass is byte-identical to
-/// pre-Phase-3 behavior.
-pub struct SpriteRenderFeature {
-    /// Graph resource the `sprite_forward` pass writes its color attachment
-    /// into. Defaults to [`FRAME_TARGET_GRAPH_OUTPUT`](acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
-    /// (the swapchain). Use [`Self::with_target`] to override for HDR/offscreen
-    /// targets.
+/// Stable id for Acacia's single painter-ordered 2D world pass.
+pub const RENDER2D_FEATURE_ID: &str = "acacia::render2d";
+
+/// The shared 2D render feature. Sprites are native to this crate; optional
+/// packages contribute additional draws through [`Render2DDrawRegistry`].
+pub struct Render2DFeature {
+    /// Graph resource the pass writes its color attachment into. Defaults to
+    /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
 }
 
-impl Default for SpriteRenderFeature {
+impl Default for Render2DFeature {
     fn default() -> Self {
         Self {
             target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
@@ -34,13 +17,11 @@ impl Default for SpriteRenderFeature {
     }
 }
 
-impl SpriteRenderFeature {
-    /// Construct with the default swapchain target.
+impl Render2DFeature {
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Construct targeting a specific graph resource (e.g. `"hdr"`).
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
@@ -48,12 +29,6 @@ impl SpriteRenderFeature {
     }
 }
 
-/// Returns `true` when the sprite pass should run in lit/MRT mode this
-/// frame. Equivalent to checking that `Light2DActive` is in the world.
-///
-/// Centralized so the `build()` path and `produces()` answer agree, and so
-/// the test suite has a single function to drive in unit tests without
-/// reflecting a `&dyn RenderFeature`.
 fn light2d_active(world: &World) -> bool {
     #[cfg(feature = "lighting-2d")]
     {
@@ -72,34 +47,96 @@ fn sprite_matches_batch(
     sprite: &CollectedSprite,
     atlas_asset: AssetId,
     normal_texture: Option<TextureHandle>,
+    sort_key: u64,
     lit: bool,
 ) -> bool {
-    sprite.atlas_asset == atlas_asset && (!lit || sprite.normal_texture == normal_texture)
+    sprite.sort_key == sort_key
+        && sprite.atlas_asset == atlas_asset
+        && (!lit || sprite.normal_texture == normal_texture)
 }
 
-impl RenderFeature for SpriteRenderFeature {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct OrderedRender2DDraw {
+    sort_key: u64,
+    kind: OrderedRender2DDrawKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OrderedRender2DDrawKind {
+    Contributor {
+        contributor_index: usize,
+        item_index: usize,
+    },
+    SpriteBatch {
+        start: usize,
+        end: usize,
+    },
+}
+
+fn collect_sprite_batches(
+    sprites: &[CollectedSprite],
+    lit: bool,
+    output: &mut Vec<OrderedRender2DDraw>,
+) {
+    let mut batch_start = 0usize;
+    while batch_start < sprites.len() {
+        let current_atlas = sprites[batch_start].atlas_asset;
+        let current_normal = sprites[batch_start].normal_texture;
+        let current_sort_key = sprites[batch_start].sort_key;
+        let mut batch_end = batch_start + 1;
+        while batch_end < sprites.len()
+            && sprite_matches_batch(
+                &sprites[batch_end],
+                current_atlas,
+                current_normal,
+                current_sort_key,
+                lit,
+            )
+        {
+            batch_end += 1;
+        }
+        output.push(OrderedRender2DDraw {
+            sort_key: current_sort_key,
+            kind: OrderedRender2DDrawKind::SpriteBatch {
+                start: batch_start,
+                end: batch_end,
+            },
+        });
+        batch_start = batch_end;
+    }
+}
+
+fn render2d_target_format(
+    world: &World,
+    settings: &RenderTargetSettings,
+    target: &str,
+) -> acacia_gpu::api::TextureFormat {
+    if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+        return world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|target| target.format)
+            .unwrap_or(settings.hdr_format);
+    }
+    if target == "ldr" {
+        return settings.ldr_format;
+    }
+    settings.hdr_format
+}
+
+impl RenderFeature for Render2DFeature {
     fn id(&self) -> &'static str {
-        "acacia::render2d"
+        RENDER2D_FEATURE_ID
     }
 
     fn name(&self) -> &str {
-        "Sprite Renderer"
+        "2D Renderer"
     }
 
     fn description(&self) -> &str {
-        "Collects, sorts, and draws 2D sprites referenced by SpriteRenderer2D components"
+        "Draws sprites and optional package contributions in one painter-ordered pass"
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        // The sprite feature always claims to produce the configured `target`
-        // (color) and `sprite_normal`. Whether the second slot actually gets
-        // emitted into the graph at build() time depends on Light2DActive;
-        // produces() can't see the world but validation only complains about
-        // an unsatisfied `requires`, never an "over-produces". The
-        // `sprite_normal` slot is only ever consumed by the light2d render
-        // feature, which itself is only registered when Light2DActive is in
-        // the world — so the conservative-overclaim never reaches a real
-        // graph read without a matching write.
         vec![
             PipelineSlot::Color(self.target.to_string()),
             PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
@@ -107,43 +144,23 @@ impl RenderFeature for SpriteRenderFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            world
-                .get_resource::<acacia_render::FrameTarget>()
-                .map(|ft| ft.format)
-                .unwrap_or_else(|| {
-                    world
-                        .get_resource::<RenderTargetSettings>()
-                        .copied()
-                        .unwrap_or_default()
-                        .hdr_format
-                })
-        } else {
-            world
-                .get_resource::<RenderTargetSettings>()
-                .copied()
-                .unwrap_or_default()
-                .hdr_format
-        };
+        let settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+        let format = render2d_target_format(world, &settings, &self.target);
 
-        // 2D-only pipelines (target = swapchain) drive the graph clear color
-        // from the active `Camera2D.background_color`. The authored color is
-        // sRGB-encoded; convert to linear when the attachment is an sRGB
-        // format so the gamma encoding wgpu applies on store reproduces the
-        // exact authored values. In 3D-mixed pipelines (`with_target("hdr")`)
-        // the 3D camera path owns the clear color, so we leave `color_clear`
-        // untouched.
         if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
             if format.is_srgb() {
                 if let Some(color) = active_camera2d_clear_color(world) {
                     graph.set_clear_color(color);
                 }
-            } else if let Some(bg) = active_camera2d_background(world) {
+            } else if let Some(background) = active_camera2d_background(world) {
                 graph.set_clear_color(acacia_gpu::api::Color {
-                    r: bg[0] as f64,
-                    g: bg[1] as f64,
-                    b: bg[2] as f64,
-                    a: bg[3] as f64,
+                    r: background[0] as f64,
+                    g: background[1] as f64,
+                    b: background[2] as f64,
+                    a: background[3] as f64,
                 });
             }
         }
@@ -151,119 +168,195 @@ impl RenderFeature for SpriteRenderFeature {
         let target: &str = &self.target;
         let lit = light2d_active(world);
 
-        graph.add_pass("sprite_forward", move |b| {
-            // Write to the configured target. With LoadOp::Load we composite
-            // over whatever earlier features produced; the graph-level clear
-            // color (set by `sync_camera2d_clear_color_system` for 2D-only
-            // pipelines) drives the first-frame background.
-            b.write_color(target, format);
+        graph.add_pass("render2d_forward", move |builder| {
+            builder.write_color(target, format);
             if lit {
-                // Phase 3: light2d-active pipeline emits a second color
-                // attachment carrying view-space normals. The light2d
-                // render feature reads this and uses it for per-pixel
-                // directional/point lighting.
-                b.write_color(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT);
+                builder.write_color(
+                    SPRITE_NORMAL_TARGET,
+                    crate::pipeline::SPRITE_NORMAL_FORMAT,
+                );
             }
-            b.set_execute_with_world(move |ctx, world, res| {
-                use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
-                use crate::render_resources::SpriteRenderResources;
-                use crate::view_uniform::SpriteViewBuffer;
+            builder.set_execute_with_world(move |context, world, resources| {
+                use crate::frame_prep::SpritePreparedFrame;
 
-                // Required resources — silently no-op if any are missing
-                // (e.g. before lazy init completes or no camera in the world).
-                let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
-                    return;
-                };
-                let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
-                    return;
-                };
-                let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
-                    return;
-                };
-                let Some(instance_res) = world.get_resource::<SpriteInstanceBuffer>() else {
-                    return;
-                };
-                if prepared.sprites.is_empty() {
+                let registry = world.get_resource::<Render2DDrawRegistry>();
+                let prepared = world.get_resource::<SpritePreparedFrame>();
+                let mut ordered = Vec::new();
+                let mut contributed = Vec::new();
+
+                if let Some(registry) = registry {
+                    for (contributor_index, contributor) in registry.iter().enumerate() {
+                        contributed.clear();
+                        contributor.collect(world, &mut contributed);
+                        ordered.extend(contributed.iter().map(|draw| OrderedRender2DDraw {
+                            sort_key: draw.sort_key,
+                            kind: OrderedRender2DDrawKind::Contributor {
+                                contributor_index,
+                                item_index: draw.item_index,
+                            },
+                        }));
+                    }
+                }
+                if let Some(prepared) = prepared {
+                    collect_sprite_batches(&prepared.sprites, lit, &mut ordered);
+                }
+                if ordered.is_empty() {
                     return;
                 }
-                let Some(instance_buffer) = instance_res.buffer() else {
-                    return;
-                };
 
-                let pass = ctx.pass();
-                pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
-                pass.set_vertex_buffer(1, instance_buffer.slice(..));
-                pass.set_index_buffer(
-                    resources.quad_index_buffer.slice(..),
-                    acacia_gpu::api::IndexFormat::Uint16,
-                );
-                pass.set_bind_group(0, &view.bind_group, &[]);
+                // Stable sorting preserves contributor registration order and
+                // puts contributed draws before sprites when sort keys tie,
+                // matching the prior unified tilemap/sprite painter contract.
+                ordered.sort_by_key(|draw| draw.sort_key);
 
-                // Walk sorted sprites and split into batches whenever the
-                // atlas changes. Within a batch all instances share the
-                // same atlas + alpha mode + pipeline.
-                let sprites = &prepared.sprites;
-                let atlases = &prepared.atlases;
-                let mut batch_start = 0usize;
-                while batch_start < sprites.len() {
-                    let current_atlas = sprites[batch_start].atlas_asset;
-                    let current_normal = sprites[batch_start].normal_texture;
-                    let mut batch_end = batch_start + 1;
-                    while batch_end < sprites.len()
-                        && sprite_matches_batch(
-                            &sprites[batch_end],
-                            current_atlas,
-                            current_normal,
-                            lit,
-                        )
-                    {
-                        batch_end += 1;
+                let pass = context.pass();
+                for draw in ordered {
+                    match draw.kind {
+                        OrderedRender2DDrawKind::Contributor {
+                            contributor_index,
+                            item_index,
+                        } => {
+                            let Some(contributor) = registry
+                                .and_then(|registry| registry.iter().nth(contributor_index))
+                            else {
+                                continue;
+                            };
+                            contributor.submit(
+                                world,
+                                pass,
+                                resources.gpu,
+                                resources.textures,
+                                item_index,
+                                lit,
+                            );
+                        }
+                        OrderedRender2DDrawKind::SpriteBatch { start, end } => {
+                            submit_sprite_batch(
+                                world,
+                                pass,
+                                resources.gpu,
+                                resources.textures,
+                                start,
+                                end,
+                                lit,
+                            );
+                        }
                     }
-                    // Find the matching prepared atlas by asset_id (the
-                    // prepared list is in frame.atlases order; small linear
-                    // scan is fine for the v1 atlas counts).
-                    let Some(prepared_atlas) = atlases.iter().find(|a| a.asset_id == current_atlas)
-                    else {
-                        batch_start = batch_end;
-                        continue;
-                    };
-                    let Ok(atlas_view) = res.textures.view(prepared_atlas.texture) else {
-                        batch_start = batch_end;
-                        continue;
-                    };
-
-                    let Ok(atlas_bg) =
-                        resources.atlas_bind_group(res.gpu, prepared_atlas.texture, atlas_view)
-                    else {
-                        batch_start = batch_end;
-                        continue;
-                    };
-                    pass.set_bind_group(1, &atlas_bg, &[]);
-
-                    if lit {
-                        let normal_handle =
-                            current_normal.unwrap_or(resources.default_normal_texture);
-                        let Ok(normal_view) = res.textures.view(normal_handle) else {
-                            batch_start = batch_end;
-                            continue;
-                        };
-                        let Ok(normal_bg) =
-                            resources.normal_bind_group(res.gpu, normal_handle, normal_view)
-                        else {
-                            batch_start = batch_end;
-                            continue;
-                        };
-                        pass.set_bind_group(2, &normal_bg, &[]);
-                    }
-
-                    pass.set_pipeline(
-                        resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit),
-                    );
-                    pass.draw_indexed(0..6, 0, (batch_start as u32)..(batch_end as u32));
-
-                    batch_start = batch_end;
                 }
             });
         });
+    }
+}
+
+fn submit_sprite_batch(
+    world: &World,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    start: usize,
+    end: usize,
+    lit: bool,
+) {
+    use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
+    use crate::render_resources::SpriteRenderResources;
+    use crate::view_uniform::SpriteViewBuffer;
+
+    let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
+        return;
+    };
+    let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
+        return;
+    };
+    let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
+        return;
+    };
+    let Some(instance_buffer) = world
+        .get_resource::<SpriteInstanceBuffer>()
+        .and_then(SpriteInstanceBuffer::buffer)
+    else {
+        return;
+    };
+    let Some(first) = prepared.sprites.get(start) else {
+        return;
+    };
+    let Some(prepared_atlas) = prepared
+        .atlases
+        .iter()
+        .find(|atlas| atlas.asset_id == first.atlas_asset)
+    else {
+        return;
+    };
+    let Ok(atlas_view) = textures.view(prepared_atlas.texture) else {
+        return;
+    };
+    let Ok(atlas_bind_group) =
+        resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view)
+    else {
+        return;
+    };
+
+    pass.set_pipeline(resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit));
+    pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+    pass.set_vertex_buffer(1, instance_buffer.slice(..));
+    pass.set_index_buffer(
+        resources.quad_index_buffer.slice(..),
+        acacia_gpu::api::IndexFormat::Uint16,
+    );
+    pass.set_bind_group(0, &view.bind_group, &[]);
+    pass.set_bind_group(1, &atlas_bind_group, &[]);
+
+    #[cfg(feature = "lighting-2d")]
+    if lit {
+        let normal_handle = first
+            .normal_texture
+            .unwrap_or(resources.default_normal_texture);
+        let Ok(normal_view) = textures.view(normal_handle) else {
+            return;
+        };
+        let Ok(normal_bind_group) = resources.normal_bind_group(gpu, normal_handle, normal_view)
+        else {
+            return;
+        };
+        pass.set_bind_group(2, &normal_bind_group, &[]);
+    }
+    #[cfg(not(feature = "lighting-2d"))]
+    debug_assert!(!lit);
+
+    pass.draw_indexed(0..6, 0, (start as u32)..(end as u32));
+}
+
+#[cfg(test)]
+mod render_pass_tests {
+    use super::*;
+
+    fn sprite(sort_key: u64, atlas: AssetId) -> CollectedSprite {
+        CollectedSprite {
+            sort_key,
+            instance: crate::instance::SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: atlas,
+            atlas_texture: None,
+            atlas_alpha_mode: crate::sprite_asset::AlphaMode::Premultiplied,
+            normal_map: None,
+            normal_texture: None,
+        }
+    }
+
+    #[test]
+    fn sprite_batches_stop_at_sort_boundaries_for_contributor_interleaving() {
+        let atlas = AssetId::new();
+        let sprites = [sprite(10, atlas), sprite(20, atlas)];
+        let mut draws = Vec::new();
+        collect_sprite_batches(&sprites, false, &mut draws);
+
+        assert_eq!(draws.len(), 2);
+        assert_eq!(draws[0].sort_key, 10);
+        assert_eq!(draws[1].sort_key, 20);
     }
 }

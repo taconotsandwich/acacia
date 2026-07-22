@@ -30,13 +30,15 @@ const fn default_true() -> bool {
     true
 }
 
+#[cfg(feature = "particles3d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec3>`] and runs in the 3D particle phases.
     ParticleEmitter, Vec3, "3D",
     shadow = ParticleEmitterAuthored = "ParticleEmitterAuthored",
     shape_method = to_shape_3d,
     modifiers_method = modifiers_3d,
-    sampler = crate::simulate::sample_shape_3d
+    sampler = crate::simulate::sample_shape_3d,
+    mesh = crate::shape::MeshSampleData
 }
 
 #[cfg(feature = "particles2d")]
@@ -46,7 +48,8 @@ define_emitter! {
     shadow = ParticleEmitter2DAuthored = "ParticleEmitter2DAuthored",
     shape_method = to_shape_2d,
     modifiers_method = modifiers_2d,
-    sampler = crate::simulate::sample_shape_2d
+    sampler = crate::simulate::sample_shape_2d,
+    mesh = ()
 }
 
 // Marker impls so emitter buffers/effects can satisfy resource bounds in later

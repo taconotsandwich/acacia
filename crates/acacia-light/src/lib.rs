@@ -22,7 +22,7 @@ pub use acacia_render::{
 
 /// Registers light components and their node serialization descriptors.
 ///
-/// `RenderGraphPlugin` already performs this as part of the full render stack.
+/// `Render3DPlugin` already performs this as part of the full render stack.
 /// Use this plugin only when a headless/tooling world wants light authoring
 /// components without installing the render graph.
 pub struct LightPlugin;

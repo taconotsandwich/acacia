@@ -5,7 +5,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
 
-use crate::camera::Camera3D;
+use crate::camera3d::Camera3D;
 use crate::components::MeshFilter;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 
@@ -88,7 +88,7 @@ mod tests {
     use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
     use glam::{Quat, Vec3};
 
-    use crate::camera::{Camera3D, Projection};
+    use crate::camera3d::{Camera3D, Projection};
     use crate::systems::sync_mesh_handle;
     use crate::visibility::{bounding_sphere, VisibilityBitset};
 

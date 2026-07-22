@@ -2,7 +2,6 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
 use acacia_mesh::SurfaceVertex;
-use acacia_render::camera::Camera3D;
 use acacia_render::context::RenderResources;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -11,11 +10,14 @@ use acacia_render::shadow::{
     compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
     compute_point_light_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
     shadow_tile_uv_rect, shadow_tile_viewport, CascadeData, LocalShadowData, LocalShadowKind,
-    MultiviewSupport, ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
-    MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
-    POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
+    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
+    MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
+    SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
-use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
+use acacia_render::Camera3D;
+use acacia_render::{
+    dispatch_indirect_draws, IndirectDrawBuffer, MultiviewSupport, RenderPassDispatcher,
+};
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::draw::DrawLists;

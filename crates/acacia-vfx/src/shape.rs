@@ -13,17 +13,25 @@
 //! documented degenerate cases where they fall back to a random unit-sphere
 //! direction (never `NaN`).
 
+#[cfg(feature = "particles3d")]
 use std::collections::{hash_map::Entry, HashMap};
 
+#[cfg(feature = "particles3d")]
 use acacia_core::{AssetId, Resource};
+#[cfg(feature = "particles3d")]
 use acacia_loader::{AssetServer, Handle, HandleState};
+#[cfg(feature = "particles3d")]
 use acacia_mesh::Mesh;
+#[cfg(feature = "particles3d")]
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+use glam::Vec2;
+#[cfg(feature = "particles3d")]
+use glam::Vec3;
 
 use crate::rng::Rng;
 
 /// The outward / up axis used by directional 3D shapes.
+#[cfg(feature = "particles3d")]
 const UP_3D: Vec3 = Vec3::Y;
 
 /// 3D emitter shapes.
@@ -32,6 +40,7 @@ const UP_3D: Vec3 = Vec3::Y;
 /// `PartialEq`; two `MeshSurface` variants compare equal when their handles
 /// refer to the same asset id.
 #[derive(Debug, Clone)]
+#[cfg(feature = "particles3d")]
 pub enum EmitterShape3D {
     /// A single point at the origin.
     Point,
@@ -67,6 +76,7 @@ pub enum EmitterShape3D {
     },
 }
 
+#[cfg(feature = "particles3d")]
 impl PartialEq for EmitterShape3D {
     fn eq(&self, other: &Self) -> bool {
         use EmitterShape3D::*;
@@ -118,6 +128,7 @@ pub enum EmitterShape2D {
 
 /// One triangle prepared for surface sampling.
 #[derive(Debug, Clone, Copy)]
+#[cfg(feature = "particles3d")]
 struct SampleTriangle {
     /// Triangle vertex positions.
     positions: [Vec3; 3],
@@ -146,6 +157,7 @@ struct SampleTriangle {
 /// [`cumulative_area`]: MeshTriangleGpu::p0_area
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+#[cfg(feature = "particles3d")]
 pub struct MeshTriangleGpu {
     /// `xyz` = vertex 0 position; `w` = cumulative area through this triangle.
     pub p0_area: [f32; 4],
@@ -162,8 +174,10 @@ pub struct MeshTriangleGpu {
 }
 
 /// Stride of one [`MeshTriangleGpu`] in bytes (must match the WGSL struct).
+#[cfg(feature = "particles3d")]
 pub const MESH_TRIANGLE_GPU_STRIDE: u64 = std::mem::size_of::<MeshTriangleGpu>() as u64;
 
+#[cfg(feature = "particles3d")]
 const _: () = assert!(
     MESH_TRIANGLE_GPU_STRIDE == 96,
     "MeshTriangleGpu must be 96 bytes to match the WGSL MeshTriangle struct"
@@ -175,11 +189,13 @@ const _: () = assert!(
 /// spawns. Holds the triangle list and a running total area so a single random
 /// draw can select a triangle proportional to its area.
 #[derive(Debug, Clone)]
+#[cfg(feature = "particles3d")]
 pub struct MeshSampleData {
     triangles: Vec<SampleTriangle>,
     total_area: f32,
 }
 
+#[cfg(feature = "particles3d")]
 impl MeshSampleData {
     /// Precompute sampling data from a mesh.
     ///
@@ -338,6 +354,7 @@ impl MeshSampleData {
 /// [`MeshSampleData`]; callers cache it (CPU via [`MeshSampleDataCache`], GPU via
 /// its packed-buffer cache) so the triangle/area-CDF build is not repeated every
 /// frame.
+#[cfg(feature = "particles3d")]
 pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Option<MeshSampleData> {
     if mesh_id == AssetId::NIL {
         return None;
@@ -366,12 +383,15 @@ pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Optio
 /// Point fallback until the mesh is `Loaded` — then the built data is cached and
 /// the emitter spawns on the surface.
 #[derive(Debug, Default)]
+#[cfg(feature = "particles3d")]
 pub struct MeshSampleDataCache {
     entries: HashMap<AssetId, MeshSampleData>,
 }
 
+#[cfg(feature = "particles3d")]
 impl Resource for MeshSampleDataCache {}
 
+#[cfg(feature = "particles3d")]
 impl MeshSampleDataCache {
     /// Create an empty cache.
     pub fn new() -> Self {
@@ -412,6 +432,7 @@ impl MeshSampleDataCache {
     }
 }
 
+#[cfg(feature = "particles3d")]
 impl EmitterShape3D {
     /// Sample a `(local_position, unit_direction)` pair for a new particle.
     ///
@@ -532,6 +553,7 @@ impl EmitterShape2D {
 }
 
 /// Pick one of the six axis-aligned box face normals uniformly at random.
+#[cfg(feature = "particles3d")]
 fn random_box_face_normal(rng: &mut Rng) -> Vec3 {
     match rng.next_u32() % 6 {
         0 => Vec3::X,
@@ -553,5 +575,5 @@ fn random_rect_face_normal(rng: &mut Rng) -> Vec2 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "particles3d"))]
 mod tests;

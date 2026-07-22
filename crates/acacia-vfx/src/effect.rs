@@ -35,8 +35,12 @@
 //!   [`Asset`] reachable through the existing `acacia-mesh` dependency, so the
 //!   id can be kept type-safe here.
 
-use acacia_core::{Asset, AssetId, AssetRef, Resource};
+#[cfg(feature = "particles3d")]
+use acacia_core::AssetRef;
+use acacia_core::{Asset, AssetId, Resource};
+#[cfg(feature = "particles3d")]
 use acacia_loader::Handle;
+#[cfg(feature = "particles3d")]
 use acacia_mesh::Mesh;
 use glam::{UVec2, Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
@@ -47,7 +51,9 @@ use crate::curve::{Curve, Gradient, Lerp};
 use crate::events::EventConfig;
 use crate::lod::LodConfig;
 use crate::modifier::{InheritMode, Modifier, SubEmitterEvent};
-use crate::shape::{EmitterShape2D, EmitterShape3D};
+use crate::shape::EmitterShape2D;
+#[cfg(feature = "particles3d")]
+use crate::shape::EmitterShape3D;
 
 // ---------------------------------------------------------------------------
 // EmitterShapeDesc
@@ -90,6 +96,7 @@ pub enum EmitterShapeDesc {
         half_extents: Vec3,
     },
     /// 3D mesh-surface spawn (area-weighted). Falls back to `Point` in 2D.
+    #[cfg(feature = "particles3d")]
     MeshSurface {
         /// Reference to the mesh whose surface is sampled.
         mesh: AssetRef<Mesh>,
@@ -120,6 +127,7 @@ impl EmitterShapeDesc {
     /// `MeshSurface` resolves its [`AssetRef<Mesh>`] into a fresh
     /// [`Handle<Mesh>`] in the `NotLoaded` state; the asset system is expected
     /// to drive it to `Loaded` before sampling.
+    #[cfg(feature = "particles3d")]
     pub fn to_shape_3d(&self) -> EmitterShape3D {
         match self {
             EmitterShapeDesc::Point => EmitterShape3D::Point,
@@ -166,8 +174,9 @@ impl EmitterShapeDesc {
             EmitterShapeDesc::Sphere { .. }
             | EmitterShapeDesc::Hemisphere { .. }
             | EmitterShapeDesc::Cone { .. }
-            | EmitterShapeDesc::Box { .. }
-            | EmitterShapeDesc::MeshSurface { .. } => EmitterShape2D::Point,
+            | EmitterShapeDesc::Box { .. } => EmitterShape2D::Point,
+            #[cfg(feature = "particles3d")]
+            EmitterShapeDesc::MeshSurface { .. } => EmitterShape2D::Point,
         }
     }
 }
@@ -514,6 +523,7 @@ impl Default for ParticleEffect {
 
 impl ParticleEffect {
     /// Build the runtime 3D modifier list from the stored descriptors.
+    #[cfg(feature = "particles3d")]
     pub fn modifiers_3d(&self) -> Vec<Modifier<Vec3>> {
         self.modifiers
             .iter()

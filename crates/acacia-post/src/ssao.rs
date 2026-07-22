@@ -18,9 +18,9 @@ use acacia_gpu::api::{
     TextureView, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
-use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::Camera3D;
 use glam::Mat4;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};

@@ -3,7 +3,7 @@
 /// with sensible defaults.
 #[cfg(test)]
 fn make_lod_world() -> acacia_ecs::World {
-    use crate::camera::Camera3D;
+    use crate::camera3d::Camera3D;
     use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset;
 
@@ -49,7 +49,7 @@ fn make_mesh_handle_with_bounds(
 /// Spawn a perspective camera with the test FOV at the origin.
 #[cfg(test)]
 fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
-    use crate::camera::{Camera3D, Projection};
+    use crate::camera3d::{Camera3D, Projection};
     use glam::{Quat, Vec3};
 
     let camera = world.spawn();

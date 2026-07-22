@@ -11,7 +11,7 @@
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
-//! - [`SpriteRenderPlugin`] — registers the sprite render feature; opt-in
+//! - [`Render2DPlugin`] — owns the single painter-ordered 2D render feature
 
 #[cfg(feature = "render")]
 pub mod animation;
@@ -78,8 +78,8 @@ pub use atlas_upload::{
 #[cfg(feature = "render")]
 pub use camera2d::{
     active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
-    sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform, world_to_screen,
-    Camera2D, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
+    viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D, ScreenSize,
+    DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
 };
 #[cfg(feature = "render")]
 pub use camera_selection::{
@@ -107,16 +107,20 @@ pub use pipeline::{
     SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
-pub use pipeline::{RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_SHADER_SRC};
+pub use pipeline::{
+    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS, SPRITE_SHADER_SRC,
+    SPRITE_SHADER_VARIANTS,
+};
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature, SPRITE_NORMAL_TARGET,
+    collect_sprites, CollectedFrame, CollectedSprite, Render2DDraw, Render2DDrawContributor,
+    Render2DDrawRegistry, Render2DFeature, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
-pub use render_plugin::{SpriteRenderPlugin, SpriteRenderPrepPlugin};
+pub use render_plugin::{Render2DPlugin, SpriteRenderPrepPlugin};
 #[cfg(feature = "render")]
 pub use render_resources::SpriteRenderResources;
 #[cfg(feature = "render")]

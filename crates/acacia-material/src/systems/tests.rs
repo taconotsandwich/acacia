@@ -1,9 +1,10 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_render::camera::{CameraViewport, Projection};
+use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
 use acacia_render::pipeline::RenderPipeline;
 use acacia_render::visibility::VisibilityBitset;
+use acacia_render::Projection;
 use glam::{Quat, Vec2, Vec3};
 
 fn make_camera() -> Camera3D {
@@ -28,12 +29,12 @@ fn collect_draw_lists_clears_each_frame() {
 }
 
 #[test]
-fn render_pipeline_system_noop_without_gpu() {
+fn render3d_pipeline_system_noop_without_gpu() {
     let mut world = World::new();
     world.insert_resource(RenderGraph::new(64, 64));
     world.insert_resource(RenderPipeline::new());
 
-    render_pipeline_system(&mut world);
+    render3d_pipeline_system(&mut world);
 
     let graph = world.resource::<RenderGraph>();
     assert_eq!(graph.pass_count(), 0);
@@ -77,9 +78,9 @@ fn active_camera_viewport_uses_highest_priority_camera() {
     );
     world.add_component(high, GlobalTransform3D::identity());
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert_eq!(
-        output.viewport,
+        output.viewport.pixel_rect(1920, 1080),
         CameraViewportPixels {
             x: 960,
             y: 0,
@@ -217,7 +218,7 @@ fn active_camera_output_uses_solid_clear_color() {
     );
     world.add_component(camera, GlobalTransform3D::identity());
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert_eq!(
         output.color_clear,
         Some(acacia_gpu::api::Color {
@@ -241,7 +242,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
     world.add_component(camera, make_camera());
     world.add_component(camera, GlobalTransform3D::identity());
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert!(output.draws_skybox);
 
     world.add_component(
@@ -252,7 +253,7 @@ fn active_camera_output_draws_skybox_only_for_skybox_clear() {
         },
     );
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert!(!output.draws_skybox);
 }
 
@@ -273,7 +274,7 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
     );
     world.add_component(depth_only, GlobalTransform3D::identity());
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert_eq!(output.color_clear, None);
     assert!(output.clear_depth);
 
@@ -288,7 +289,7 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
     );
     world.add_component(dont_clear, GlobalTransform3D::identity());
 
-    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    let output = active_camera_settings(&world);
     assert_eq!(output.color_clear, None);
     assert!(!output.clear_depth);
     assert!(!output.draws_skybox);
@@ -305,9 +306,9 @@ fn camera_output_viewport_uses_physical_target_size() {
         target_texture: None,
     };
 
-    let output = settings.output_for_target(1920, 1080);
+    let output = settings.render_output(None, true, None);
     assert_eq!(
-        output.viewport,
+        output.viewport.pixel_rect(1920, 1080),
         CameraViewportPixels {
             x: 0,
             y: 0,
@@ -327,8 +328,10 @@ fn partial_camera_viewport_does_not_cover_whole_target() {
     }
     .pixel_rect(1920, 1080);
 
-    assert!(!viewport_covers_target(viewport, 1920, 1080));
-    assert!(viewport_covers_target(
+    assert!(!acacia_render::driver::viewport_covers_target(
+        viewport, 1920, 1080
+    ));
+    assert!(acacia_render::driver::viewport_covers_target(
         CameraViewport::FULL.pixel_rect(1920, 1080),
         1920,
         1080

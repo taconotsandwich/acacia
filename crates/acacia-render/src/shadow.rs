@@ -55,19 +55,6 @@ const _: () = assert!(
 /// per window that holds at least one shadowed spot this frame.
 pub const SPOT_MULTIVIEW_WINDOWS: u32 = MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS;
 
-/// Build-time capability flag: whether the device supports multiview render
-/// passes (`Features::MULTIVIEW`).
-///
-/// Seeded into the world from `GpuDevice::supports_multiview()` before the
-/// render graph is built, so shadow/lighting features can choose the multiview
-/// cascade-array path vs the single-atlas fallback path *at graph-build time*
-/// without reaching for the (non-`Clone`, sometimes-absent) `GpuDevice`.
-/// Defaults to `false` when the resource is missing.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct MultiviewSupport(pub bool);
-
-impl Resource for MultiviewSupport {}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShadowQuality {
     Low,

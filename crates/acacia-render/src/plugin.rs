@@ -1,51 +1,83 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
+#[cfg(feature = "render3d")]
 use acacia_core::AssetId;
-use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
+#[cfg(any(feature = "immediate", feature = "render3d"))]
+use acacia_ecs::Phase;
+#[cfg(feature = "render3d")]
+use acacia_ecs::{Query, Res, ResMut, Resource};
+#[cfg(feature = "render3d")]
 use acacia_gpu::BufferStore;
+#[cfg(feature = "render3d")]
 use acacia_node::NodeComponentRegistry;
+#[cfg(feature = "render3d")]
 use std::collections::HashSet;
 
-use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
+use crate::camera::CameraViewportProviders;
+#[cfg(feature = "render3d")]
+use crate::camera3d::{
+    camera3d_viewports_into, is_camera3d_target, Camera3D, CameraOverlayStack, Projection,
+};
+#[cfg(feature = "render3d")]
 use crate::camera_serde::register_camera_descriptor;
+#[cfg(feature = "render3d")]
+use crate::camera_source::camera3d_sources_into;
 use crate::camera_source::CameraSourceProviders;
+#[cfg(feature = "render3d")]
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
+#[cfg(feature = "render3d")]
 use crate::decal::Decal;
+#[cfg(feature = "render3d")]
 use crate::frame_target::FrameTarget;
+#[cfg(feature = "render3d")]
 use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
+#[cfg(feature = "immediate")]
 use crate::immediate::{
     clear_immediate_draw_queue, prepare_immediate_draw_gpu, ImmediateDrawQueue,
 };
+#[cfg(feature = "render3d")]
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
+#[cfg(feature = "render3d")]
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
+#[cfg(feature = "render3d")]
 use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
+#[cfg(feature = "render3d")]
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
+#[cfg(feature = "render3d")]
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
+#[cfg(feature = "render3d")]
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor,
     register_directional_light_descriptor, register_point_light_descriptor,
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
 use crate::settings::RenderPipelineSettings;
+#[cfg(feature = "render3d")]
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
+#[cfg(feature = "render3d")]
 use crate::systems::frustum_cull_system;
+#[cfg(feature = "render3d")]
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
+#[cfg(feature = "render3d")]
 use crate::visibility::VisibilityBitset;
 
 /// Plugin that inserts a `RenderGraph` resource and registers render
 /// components with the World and serialization registry.
 pub struct RenderCorePlugin;
 
+#[cfg(feature = "render3d")]
 struct MeshGpuEvictionTick {
     frame: u8,
     cadence: u8,
     live_ids_scratch: HashSet<AssetId>,
 }
 
+#[cfg(feature = "render3d")]
 impl Resource for MeshGpuEvictionTick {}
 
+#[cfg(feature = "render3d")]
 impl Default for MeshGpuEvictionTick {
     fn default() -> Self {
         Self {
@@ -60,17 +92,17 @@ impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
         app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
-        app.add_resource(ImmediateDrawQueue::new());
-        prepare_immediate_draw_gpu(&mut app.world);
-        app.schedule
-            .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
-        app.schedule.add_system_to_set(
-            Phase::PostRender,
-            "ClearImmediateDrawQueue",
-            clear_immediate_draw_queue,
-        );
-        if app.world.get_resource::<CameraOverlayStack>().is_none() {
-            app.add_resource(CameraOverlayStack::default());
+        #[cfg(feature = "immediate")]
+        {
+            app.add_resource(ImmediateDrawQueue::new());
+            prepare_immediate_draw_gpu(&mut app.world);
+            app.schedule
+                .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
+            app.schedule.add_system_to_set(
+                Phase::PostRender,
+                "ClearImmediateDrawQueue",
+                clear_immediate_draw_queue,
+            );
         }
         if app
             .world
@@ -85,60 +117,18 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
         }
-        if app.world.get_resource::<SkinnedMeshGpuStore>().is_none() {
-            app.add_resource(SkinnedMeshGpuStore::new());
-        }
-        if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
-            app.add_resource(BillboardQuadGpuMesh::new());
-        }
-        if app.world.get_resource::<MeshGpuEvictionTick>().is_none() {
-            app.add_resource(MeshGpuEvictionTick::default());
-        }
-        app.world.register_component::<Camera3D>("Camera3D");
-        app.world
-            .register_component::<DirectionalLight>("DirectionalLight3D");
-        app.world.register_component::<PointLight>("PointLight3D");
-        app.world.register_component::<SpotLight>("SpotLight3D");
-        app.world.register_component::<ShadowCaster>("ShadowCaster");
-        app.world.register_component::<MeshFilter>("MeshFilter3D");
-        app.world
-            .register_component::<MeshRenderer>("MeshRenderer3D");
-        app.world
-            .register_component::<BillboardRenderer>("BillboardRenderer3D");
-        app.world
-            .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
-        app.world.register_component::<Decal>("Decal3D");
-        app.world.register_component::<LodIndex>("LodIndex");
-        app.world.register_component::<LodCrossfade>("LodCrossfade");
-        app.add_resource(LodConfig::default());
-        if app.world.get_resource::<InstanceBuffer>().is_none() {
-            app.add_resource(InstanceBuffer::new());
-        }
-        if app.world.get_resource::<VisibilityBitset>().is_none() {
-            app.add_resource(VisibilityBitset::new());
-        }
-
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_camera_descriptor(registry);
-            register_mesh_filter_descriptor(registry);
-            register_mesh_renderer_descriptor(registry);
-            register_billboard_renderer_descriptor(registry);
-            register_skinned_mesh_renderer_descriptor(registry);
-            register_decal_descriptor(registry);
-            register_directional_light_descriptor(registry);
-            register_point_light_descriptor(registry);
-            register_spot_light_descriptor(registry);
-        }
     }
 }
 
-/// Plugin that inserts render core resources/components and registers the 3D
-/// render graph PreRender systems.
-pub struct RenderGraphPlugin;
+/// Plugin that installs the 3D render domain on top of the shared render core.
+#[cfg(feature = "render3d")]
+pub struct Render3DPlugin;
 
-impl Plugin for RenderGraphPlugin {
+#[cfg(feature = "render3d")]
+impl Plugin for Render3DPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugin(RenderCorePlugin);
+        install_render3d_domain(app);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "SyncMeshAssets",
@@ -182,6 +172,68 @@ impl Plugin for RenderGraphPlugin {
     }
 }
 
+#[cfg(feature = "render3d")]
+fn install_render3d_domain(app: &mut App) {
+    if app.world.get_resource::<CameraOverlayStack>().is_none() {
+        app.add_resource(CameraOverlayStack::default());
+    }
+    if app.world.get_resource::<SkinnedMeshGpuStore>().is_none() {
+        app.add_resource(SkinnedMeshGpuStore::new());
+    }
+    if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
+        app.add_resource(BillboardQuadGpuMesh::new());
+    }
+    if app.world.get_resource::<MeshGpuEvictionTick>().is_none() {
+        app.add_resource(MeshGpuEvictionTick::default());
+    }
+    if app.world.get_resource::<InstanceBuffer>().is_none() {
+        app.add_resource(InstanceBuffer::new());
+    }
+    if app.world.get_resource::<VisibilityBitset>().is_none() {
+        app.add_resource(VisibilityBitset::new());
+    }
+    if app.world.get_resource::<LodConfig>().is_none() {
+        app.add_resource(LodConfig::default());
+    }
+
+    app.world.register_component::<Camera3D>("Camera3D");
+    app.world
+        .register_component::<DirectionalLight>("DirectionalLight3D");
+    app.world.register_component::<PointLight>("PointLight3D");
+    app.world.register_component::<SpotLight>("SpotLight3D");
+    app.world.register_component::<ShadowCaster>("ShadowCaster");
+    app.world.register_component::<MeshFilter>("MeshFilter3D");
+    app.world
+        .register_component::<MeshRenderer>("MeshRenderer3D");
+    app.world
+        .register_component::<BillboardRenderer>("BillboardRenderer3D");
+    app.world
+        .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+    app.world.register_component::<Decal>("Decal3D");
+    app.world.register_component::<LodIndex>("LodIndex");
+    app.world.register_component::<LodCrossfade>("LodCrossfade");
+
+    app.world
+        .resource_mut::<CameraSourceProviders>()
+        .register(camera3d_sources_into);
+    let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
+    viewport_providers.register_viewport_provider(camera3d_viewports_into);
+    viewport_providers.register_target_validator(is_camera3d_target);
+
+    if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+        register_camera_descriptor(registry);
+        register_mesh_filter_descriptor(registry);
+        register_mesh_renderer_descriptor(registry);
+        register_billboard_renderer_descriptor(registry);
+        register_skinned_mesh_renderer_descriptor(registry);
+        register_decal_descriptor(registry);
+        register_directional_light_descriptor(registry);
+        register_point_light_descriptor(registry);
+        register_spot_light_descriptor(registry);
+    }
+}
+
+#[cfg(feature = "render3d")]
 fn update_camera_aspect_system(
     frame_target: Option<Res<FrameTarget>>,
     mut cameras: Query<&mut Camera3D>,
@@ -207,6 +259,7 @@ fn update_camera_aspect_system(
     }
 }
 
+#[cfg(feature = "render3d")]
 fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
@@ -235,7 +288,7 @@ fn evict_unreferenced_meshes(
     tick.live_ids_scratch.clear();
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "render3d"))]
 mod tests {
     use super::*;
     use acacia_app::SettingsProvider;
@@ -254,7 +307,7 @@ mod tests {
     #[test]
     fn plugin_registers_render_graph() {
         let mut app = App::new();
-        app.add_plugin(RenderGraphPlugin);
+        app.add_plugin(Render3DPlugin);
         let graph = app.world.resource::<RenderGraph>();
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
@@ -268,7 +321,13 @@ mod tests {
 
         app.world.resource::<RenderPipelineSettings>();
         app.world.resource::<CameraSourceProviders>();
-        app.world.resource::<VisibilityBitset>();
+        assert!(app.world.get_resource::<VisibilityBitset>().is_none());
+        assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
+        assert!(app
+            .world
+            .component_registry()
+            .get(acacia_core::ComponentTypeId::of::<Camera3D>())
+            .is_none());
         let registry = app.world.resource::<acacia_app::SettingsRegistry>();
         assert!(registry.get(RenderPipelineSettings::KEY).is_some());
     }
@@ -322,7 +381,7 @@ mod tests {
     fn plugin_node_components_save_and_load_with_stable_fields() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(RenderGraphPlugin);
+        app.add_plugin(Render3DPlugin);
 
         let mesh = AssetId::new();
         let material = AssetId::new();
@@ -404,7 +463,7 @@ mod tests {
 
         let mut loaded_app = App::new();
         loaded_app.add_plugin(NodePlugin);
-        loaded_app.add_plugin(RenderGraphPlugin);
+        loaded_app.add_plugin(Render3DPlugin);
         let loaded_registry = loaded_app
             .world
             .remove_resource::<NodeComponentRegistry>()

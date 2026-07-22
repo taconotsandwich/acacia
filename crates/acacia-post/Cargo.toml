@@ -14,7 +14,7 @@ shader-authoring = ["acacia-shader/authoring"]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-render = { path = "../acacia-render" }
+acacia-render = { path = "../acacia-render", features = ["render3d"] }
 acacia-shader = { path = "../acacia-shader" }
 tracing.workspace = true
 glam.workspace = true

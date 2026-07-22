@@ -68,7 +68,9 @@ fn create_default_white_texture(
 /// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
 /// view-projection and basis. Created once; contents rewritten each frame.
 pub struct VfxViewBuffer {
+    #[cfg(feature = "particles3d")]
     buffer_3d: acacia_gpu::api::Buffer,
+    #[cfg(feature = "particles3d")]
     bind_group_3d: acacia_gpu::api::BindGroup,
     #[cfg(feature = "particles2d")]
     buffer_2d: acacia_gpu::api::Buffer,
@@ -88,12 +90,14 @@ impl VfxViewBuffer {
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, GpuError> {
+        #[cfg(feature = "particles3d")]
         let buffer_3d = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.particles.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })?;
+        #[cfg(feature = "particles3d")]
         let bind_group_3d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.particles.view_bg"),
             layout,
@@ -119,7 +123,9 @@ impl VfxViewBuffer {
             }],
         })?;
         Ok(Self {
+            #[cfg(feature = "particles3d")]
             buffer_3d,
+            #[cfg(feature = "particles3d")]
             bind_group_3d,
             #[cfg(feature = "particles2d")]
             buffer_2d,
@@ -134,6 +140,7 @@ impl VfxViewBuffer {
     /// ([`crate::render_gpu::VfxGpuRenderFeature`]) can bind the SAME buffer at
     /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
     /// basis (one buffer, written once per frame).
+    #[cfg(feature = "particles3d")]
     pub fn buffer(&self) -> &acacia_gpu::api::Buffer {
         &self.buffer_3d
     }
@@ -144,6 +151,7 @@ impl VfxViewBuffer {
     /// layout is byte-identical to the CPU billboard's, so the two backends share
     /// one camera buffer + bind group (written once per frame) and face the
     /// camera identically.
+    #[cfg(feature = "particles3d")]
     pub(crate) fn bind_group(&self) -> &acacia_gpu::api::BindGroup {
         &self.bind_group_3d
     }
@@ -161,6 +169,7 @@ impl VfxViewBuffer {
 /// Pick the camera to render particles against: the `CurrentRenderCamera` if
 /// the render pipeline set one, otherwise the highest-priority enabled
 /// `Camera3D` with a `GlobalTransform3D`. Returns `(Camera3D, GlobalTransform3D)`.
+#[cfg(feature = "particles3d")]
 fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     // Prefer the camera the pipeline is actively rendering (set by the
     // material/render systems each frame), matching how decals resolve it.
@@ -216,6 +225,7 @@ fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
 /// Build the [`VfxViewUniform`] for a camera. Extracts the camera's world-space
 /// `right`/`up` basis from its rotation (the proven billboard basis: the quad
 /// faces the camera by spanning these axes).
+#[cfg(feature = "particles3d")]
 pub fn build_view_uniform(
     camera: &Camera3D,
     transform: &GlobalTransform3D,
@@ -253,6 +263,7 @@ pub fn build_view_uniform_2d(
 }
 
 /// Extract the camera world-space position for back-to-front sorting.
+#[cfg(feature = "particles3d")]
 fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
     transform.position
 }
@@ -286,6 +297,7 @@ fn resolve_effect_ref(world: &World, effect_ref: AssetRef<ParticleEffect>) -> Pa
     ParticleEffect::default()
 }
 
+#[cfg(feature = "particles3d")]
 fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
@@ -315,6 +327,7 @@ fn stretch_for_mode(mode: RenderMode) -> f32 {
 }
 
 /// Largest [`stretch_for_mode`] across all active 3D CPU emitters this frame.
+#[cfg(feature = "particles3d")]
 fn max_active_stretch_3d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     let mut stretch = 0.0f32;

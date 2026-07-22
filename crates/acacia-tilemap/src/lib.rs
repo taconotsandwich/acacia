@@ -16,8 +16,8 @@
 //!   a registry-driven parse/validate test
 //! - [`TilemapPlugin`] (data registration + tile-data hydration +
 //!   physics collider generation)
-//! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph
-//!   wiring + frame-prep system registration)
+//! - [`TilemapRenderPlugin`] contributes tile draws to the render2d-owned
+//!   painter pass and registers frame preparation
 //! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
 //!   per-draw info-uniform + tile-storage-buffer upload, `draw` emission
 //! - Greedy collision merge: [`generate_tilemap_colliders_system`] turns
@@ -55,9 +55,7 @@ pub mod loader;
 pub mod pipeline;
 pub mod plugin;
 #[cfg(feature = "render")]
-pub mod render2d_feature;
-#[cfg(feature = "render")]
-pub mod render_feature;
+pub mod render_contributor;
 #[cfg(feature = "render")]
 pub mod render_plugin;
 #[cfg(feature = "render")]
@@ -90,11 +88,9 @@ pub use pipeline::{
 };
 pub use plugin::TilemapPlugin;
 #[cfg(feature = "render")]
-pub use render2d_feature::{Render2DFeature, RENDER2D_FEATURE_ID};
+pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_ID};
 #[cfg(feature = "render")]
-pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
-#[cfg(feature = "render")]
-pub use render_plugin::{Render2DPlugin, TilemapRenderPlugin, TilemapRenderPrepPlugin};
+pub use render_plugin::TilemapRenderPlugin;
 #[cfg(feature = "render")]
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 #[cfg(feature = "render")]

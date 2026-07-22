@@ -45,34 +45,23 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// set exactly.
 ///
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
-#[cfg(feature = "particles2d")]
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
+    #[cfg(feature = "particles3d")]
     emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+    #[cfg(feature = "particles2d")]
     emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D), Active>,
 ) {
     let Some(mut budget) = budget else {
         return;
     };
     budget.begin_frame();
+    #[cfg(feature = "particles3d")]
     for (emitter, _) in emitters_3d.iter() {
         budget.account(emitter.particle_count());
     }
+    #[cfg(feature = "particles2d")]
     for (emitter, _) in emitters_2d.iter() {
-        budget.account(emitter.particle_count());
-    }
-}
-
-#[cfg(not(feature = "particles2d"))]
-pub fn vfx_budget_begin_frame(
-    budget: Option<ResMut<'_, VfxBudget>>,
-    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
-) {
-    let Some(mut budget) = budget else {
-        return;
-    };
-    budget.begin_frame();
-    for (emitter, _) in emitters_3d.iter() {
         budget.account(emitter.particle_count());
     }
 }
@@ -91,6 +80,7 @@ pub fn vfx_budget_begin_frame(
 // distance), and pass the tested visibility into `simulate_step_with`.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "particles3d")]
 type Particle3dEventWriters<'w> = (
     EventWriter<'w, ParticleDeathEvent>,
     EventWriter<'w, ParticleCollisionEvent>,
@@ -112,6 +102,7 @@ type Particle3dEventWriters<'w> = (
 /// analogue of the GPU prepare path's `resolve_mesh_sample_data` + per-mesh
 /// triangle-buffer cache. While the mesh is still loading the data is `None` and
 /// the emitter takes the Point fallback, matching the GPU's no-triangles path.
+#[cfg(feature = "particles3d")]
 pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,

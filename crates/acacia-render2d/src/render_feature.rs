@@ -1,4 +1,4 @@
-//! `SpriteRenderFeature` — the CPU collect path for the 2D sprite renderer.
+//! CPU collection and the single extensible 2D painter-ordered render pass.
 //!
 //! The collect step iterates all entities with `SpriteRenderer2D +
 //! GlobalTransform2D`, culls against the active `Camera2D` viewport, resolves
@@ -46,6 +46,12 @@ use crate::renderer::SpriteRenderer2D;
 use crate::sort::{IsometricProjection, IsometricSort, YSort, YSortScale};
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
+
+mod contributor;
+pub use contributor::{
+    CollectRender2DDraws, Render2DDraw, Render2DDrawContributor, Render2DDrawRegistry,
+    SubmitRender2DDraw,
+};
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
 /// (GPU texture handle + alpha mode) for the render feature to bind the
@@ -280,7 +286,7 @@ pub(crate) fn collect_sprites_into(
             let order_override = if has_ysort && has_iso {
                 // Mutually exclusive: log once, prefer YSort.
                 tracing::error!(
-                    "SpriteRenderFeature: entity has both YSort and IsometricSort; preferring YSort"
+                    "Render2DFeature: entity has both YSort and IsometricSort; preferring YSort"
                 );
                 Some(clamp_to_i16(-transform.position.y * y_sort_scale))
             } else if has_ysort {

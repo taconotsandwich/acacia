@@ -17,6 +17,7 @@ runtime-render = [
     "dep:acacia-gpu",
     "dep:acacia-mesh",
     "dep:acacia-render",
+    "acacia-render/render3d",
 ]
 
 [dependencies]

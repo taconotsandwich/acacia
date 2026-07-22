@@ -11,6 +11,7 @@ default = ["render"]
 asset-data = []
 render = [
     "asset-data",
+    "acacia-node/dimension-2d",
     "dep:acacia-ecs",
     "dep:acacia-app",
     "dep:acacia-render",

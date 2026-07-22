@@ -3,7 +3,7 @@
 //! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
 //! loaders, and all `.node` descriptors.
 //!
-//! Data-only. GPU rendering is the responsibility of `SpriteRenderPlugin`
+//! Data-only. GPU rendering is the responsibility of `Render2DPlugin`
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};
@@ -16,10 +16,7 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::animation::{animator2d_tick_system, Animator2D};
 use crate::animator2d_serde::register_animator2d_descriptor;
-use crate::camera2d::{
-    camera2d_sources_into, sync_camera2d_projection_system, Camera2D, Camera2DSyncScratch,
-    PixelsPerUnit, ScreenSize,
-};
+use crate::camera2d::{camera2d_sources_into, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
@@ -85,9 +82,6 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<ScreenSize>().is_none() {
             app.add_resource(ScreenSize::default());
         }
-        if app.world.get_resource::<Camera2DSyncScratch>().is_none() {
-            app.add_resource(Camera2DSyncScratch::default());
-        }
         if app
             .world
             .get_resource::<acacia_render::CameraSourceProviders>()
@@ -134,16 +128,6 @@ impl Plugin for SpritePlugin {
         app.schedule
             .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
-
-        // Camera2D → Camera3D projection sync (data flow only; the 3D renderer
-        // consumes the resulting Camera3D component as normal).
-        app.add_exclusive_system_to_set(
-            Phase::PreRender,
-            "Camera2DSync",
-            sync_camera2d_projection_system,
-        );
-        app.schedule
-            .configure_set_order(Phase::PreRender, "PropagateTransforms", "Camera2DSync");
 
         #[cfg(feature = "lighting-2d")]
         {

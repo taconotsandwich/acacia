@@ -51,22 +51,31 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// registry to learn the crate's full shader surface without scanning
 /// source.
 #[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
-    ShaderVariantSet {
-        name: "sprite",
-        root_path: "sprite.wgsl",
-        root_source: SPRITE_SHADER_SRC,
-        includes: &[],
-        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
-    },
-    ShaderVariantSet {
-        name: "sprite_lit",
-        root_path: "sprite_lit.wgsl",
-        root_source: SPRITE_LIT_SHADER_SRC,
-        includes: &[],
-        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
-    },
-];
+pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_LIT_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: "sprite",
+    root_path: "sprite.wgsl",
+    root_source: SPRITE_SHADER_SRC,
+    includes: &[],
+    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+};
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: "sprite_lit",
+    root_path: "sprite_lit.wgsl",
+    root_source: SPRITE_LIT_SHADER_SRC,
+    includes: &[],
+    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+};
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.

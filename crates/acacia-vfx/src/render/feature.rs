@@ -130,6 +130,7 @@ impl RenderFeature for VfxBillboardFeature {
                         continue;
                     }
                     let view_bind_group = match key.view {
+                        #[cfg(feature = "particles3d")]
                         VfxEmitterView::ThreeD => view.bind_group(),
                         #[cfg(feature = "particles2d")]
                         VfxEmitterView::TwoD => view.bind_group_2d(),

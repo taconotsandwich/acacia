@@ -26,7 +26,7 @@
 
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::camera::{Camera3D, CameraRenderType, Frustum};
+use acacia_render::{Camera3D, CameraRenderType, Frustum};
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
@@ -184,7 +184,7 @@ fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
 mod tests {
     use super::*;
     use acacia_ecs::world::World;
-    use acacia_render::camera::{Camera3D, CameraRenderType, Projection};
+    use acacia_render::{Camera3D, CameraRenderType, Projection};
     use glam::Quat;
 
     fn perspective_camera(priority: i32) -> Camera3D {

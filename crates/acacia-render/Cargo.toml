@@ -5,9 +5,11 @@ edition = "2021"
 
 [features]
 default = []
-authoring = ["dep:toml"]
+authoring = ["dep:toml", "acacia-node/authoring"]
+immediate = []
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
+render3d = ["dep:acacia-mesh", "acacia-node/dimension-3d"]
 shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. acacia-render is normally omitted
 # from headless builds by acacia-build's runtime feature planner. When another
@@ -23,7 +25,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
-acacia-mesh = { path = "../acacia-mesh" }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
@@ -31,6 +33,7 @@ glam.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+tracing.workspace = true
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 smallvec.workspace = true
 rayon.workspace = true

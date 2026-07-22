@@ -27,7 +27,7 @@ use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, render_pipeline_system,
+    collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system,
     sync_referenced_material_assets,
 };
 
@@ -120,7 +120,7 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(CompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 
-        // Register PreRender systems (ordered after FrustumCull from RenderGraphPlugin)
+        // Register PreRender systems (ordered after FrustumCull from Render3DPlugin)
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "PrepareCameraUniforms",
@@ -142,7 +142,7 @@ impl Plugin for UnlitPlugin {
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
         // GPU upload of the InstanceBuffer happens here. The CPU buffer is
         // populated by `extract_instance_buffer_system` (registered by
-        // RenderGraphPlugin) earlier in PreRender; this system mirrors it to
+        // Render3DPlugin) earlier in PreRender; this system mirrors it to
         // the GPU `InstanceGpuBuffer` so render passes can bind it at group 4.
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -168,7 +168,7 @@ impl Plugin for UnlitPlugin {
 
         // Register the exclusive render pipeline system in the Render phase
         app.schedule
-            .add_exclusive_system(Phase::Render, render_pipeline_system);
+            .add_exclusive_system(Phase::Render, render3d_pipeline_system);
 
         // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
         app.schedule
@@ -190,7 +190,7 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
-        // ExtractInstanceBuffer runs in RenderGraphPlugin's PreRender wave;
+        // ExtractInstanceBuffer runs in Render3DPlugin's PreRender wave;
         // PrepareInstanceBuffer must observe its CPU-side output before any
         // render pass executes.
         app.schedule.configure_set_order(

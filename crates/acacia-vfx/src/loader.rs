@@ -177,10 +177,9 @@ texture = "{texture_id}"
     }
 
     #[test]
-    fn invalid_toml_yields_deserialize_error() {
-        let toml = b"this is not valid toml {{{{";
+    fn invalid_binary_yields_deserialize_error() {
         let mut ctx = LoadContext::new(AssetId::new());
-        let result = ParticleEffectLoader.load(&bake(toml), &mut ctx);
+        let result = ParticleEffectLoader.load(b"not an acacia binary value", &mut ctx);
         match result {
             Err(AssetError::Deserialize(_)) => {}
             other => panic!("expected Deserialize error, got: {other:?}"),

@@ -6,7 +6,7 @@ edition = "2021"
 [features]
 default = ["particles2d", "particles3d", "physics-2d", "physics-3d"]
 particles2d = ["dep:acacia-render2d"]
-particles3d = []
+particles3d = ["dep:acacia-mesh", "acacia-render/render3d"]
 # 2D particle collision against the physics world. Off unless the
 # acacia-physics2d engine package weakly re-enables it, so enabling only the
 # particle packages does not drag in acacia-physics2d. Mirrors the
@@ -17,7 +17,7 @@ physics-2d = ["dep:acacia-physics2d"]
 # particle packages does not drag in acacia-physics3d. Mirrors the physics-2d
 # gate above.
 physics-3d = ["dep:acacia-physics3d"]
-shader-authoring = ["acacia-shader/authoring"]
+shader-authoring = ["particles3d", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -26,7 +26,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-loader = { path = "../acacia-loader" }
-acacia-mesh = { path = "../acacia-mesh" }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
@@ -43,6 +43,7 @@ tracing = { workspace = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }
 serde_json = { workspace = true }

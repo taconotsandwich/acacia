@@ -1,18 +1,12 @@
-//! `Camera2D` component + the system that syncs its data to the 3D `Camera3D`
-//! component for the renderer to consume.
+//! Native 2D camera component and projection helpers.
 //!
-//! The 2D camera is a convenience wrapper over `acacia_render::Camera3D`:
-//! attaching `Camera2D` to an entity (alongside `Camera3D`) causes
-//! `sync_camera2d_projection_system` to override the entity's `Camera3D.projection`
-//! to an orthographic projection derived from the active screen size, the
-//! project-wide `PixelsPerUnit`, and the `Camera2D.zoom`. Active-camera
-//! selection (highest `priority` wins) is delegated to the existing 3D camera
-//! infrastructure via the same `priority: i32` field.
+//! `Camera2D` publishes the renderer's neutral camera-source contract directly;
+//! it does not require or mirror a `Camera3D` component.
 
-use acacia_core::{Entity, Resource};
+use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Component, World};
-use acacia_render::camera::{Camera3D, CameraClearMode, CameraRenderType, Projection};
+use acacia_render::camera::{CameraClearMode, CameraRenderType};
 pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
@@ -126,13 +120,6 @@ pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource
     });
 }
 
-#[derive(Default)]
-pub(crate) struct Camera2DSyncScratch {
-    entities: Vec<Entity>,
-}
-
-impl Resource for Camera2DSyncScratch {}
-
 /// Compute the orthographic projection bounds for the given camera + screen +
 /// pixels-per-unit. Used both by the projection-sync system and by the
 /// `viewport_rect` helper.
@@ -149,72 +136,6 @@ fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit
     let aspect = w_pixels / h_pixels;
     let half_w = half_h * aspect;
     (half_w, half_h)
-}
-
-/// Per-frame system: for every entity with both `Camera2D` and `Camera3D`,
-/// overwrite the `Camera3D`'s projection, priority, and clear color from the
-/// `Camera2D`'s data. Existing 3D camera infrastructure handles active-camera
-/// selection by highest priority.
-///
-/// Exclusive (`&mut World`) because we touch multiple components on the same
-/// entity set; this matches how `propagate_transforms_2d` is registered.
-pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
-    use acacia_core::ComponentTypeId;
-
-    let cam2d_tid = ComponentTypeId::of::<Camera2D>();
-    let camera_tid = ComponentTypeId::of::<Camera3D>();
-
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .copied()
-        .unwrap_or_default();
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .copied()
-        .unwrap_or_default();
-
-    let mut scratch = world
-        .remove_resource::<Camera2DSyncScratch>()
-        .expect("Camera2DSyncScratch resource missing");
-    scratch.entities.clear();
-    for table in world.archetypes().tables_iter() {
-        if table.has_component(cam2d_tid) && table.has_component(camera_tid) {
-            scratch.entities.extend_from_slice(table.entities());
-        }
-    }
-
-    for entity in scratch.entities.iter().copied() {
-        let cam2d = match world.get_component::<Camera2D>(entity) {
-            Some(c) => *c,
-            None => continue,
-        };
-        let mut camera = match world.get_component::<Camera3D>(entity) {
-            Some(c) => c.clone(),
-            None => continue,
-        };
-
-        let (half_w, half_h) = ortho_half_extents(&cam2d, &screen, &ppu);
-        camera.projection = Projection::Orthographic {
-            left: -half_w,
-            right: half_w,
-            bottom: -half_h,
-            top: half_h,
-            near: DEFAULT_NEAR,
-            far: DEFAULT_FAR,
-        };
-        camera.priority = cam2d.priority;
-        camera.enabled = cam2d.enabled;
-        camera.clear_color = cam2d.background_color;
-        camera.viewport = cam2d.viewport().sanitized();
-        camera.target_texture = cam2d.target_texture;
-        camera.culling_mask = cam2d.culling_mask;
-        camera.clear_mode = cam2d.clear_mode();
-
-        world.add_component(entity, camera);
-    }
-
-    scratch.entities.clear();
-    world.insert_resource(scratch);
 }
 
 /// Compute the camera's viewport rect in world space.
@@ -286,12 +207,8 @@ pub fn viewport_rect_from_transform(
 /// `Camera2D` exists in the world.
 ///
 /// Used by 2D render features writing directly to the swapchain to drive the
-/// graph clear color from the active 2D camera. The 3D path's
-/// `camera_render_jobs` filters on `(Camera3D, GlobalTransform3D)` — both 3D
-/// components — so a 2D-only entity (`Camera2D + GlobalTransform2D`) is not
-/// matched and the empty-jobs fallback in `render_pipeline_system` falls back
-/// to a default `acacia_gpu::api::Color::BLACK`. Features that target the swapchain call
-/// this helper inside their `build()` to override that default.
+/// graph clear color from the active 2D camera. The shared render driver starts
+/// with a black target; the 2D feature overrides that clear from Camera2D.
 pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
     active_camera2d(world).map(|(_, camera)| camera.background_color)
 }
@@ -361,51 +278,6 @@ mod tests {
     }
 
     #[test]
-    fn sync_camera2d_projection_reuses_entity_scratch() {
-        let mut world = acacia_ecs::World::new();
-        world.register_component::<Camera2D>("Camera2D");
-        world.register_component::<Camera3D>("Camera3D");
-        world.insert_resource(ScreenSize {
-            width: 800,
-            height: 600,
-        });
-        world.insert_resource(PixelsPerUnit(100.0));
-        world.insert_resource(Camera2DSyncScratch::default());
-
-        let mut first = None;
-        for index in 0..32 {
-            let entity = world.spawn();
-            if first.is_none() {
-                first = Some(entity);
-            }
-            world.add_component(
-                entity,
-                Camera2D {
-                    priority: index,
-                    ..Default::default()
-                },
-            );
-            world.add_component(entity, Camera3D::default());
-        }
-
-        sync_camera2d_projection_system(&mut world);
-        let capacity = world.resource::<Camera2DSyncScratch>().entities.capacity();
-        assert!(capacity >= 32);
-        assert!(world.resource::<Camera2DSyncScratch>().entities.is_empty());
-
-        let first_camera = world.get_component::<Camera3D>(first.unwrap()).unwrap();
-        assert!(matches!(
-            first_camera.projection,
-            Projection::Orthographic { .. }
-        ));
-
-        sync_camera2d_projection_system(&mut world);
-        let scratch = world.resource::<Camera2DSyncScratch>();
-        assert_eq!(scratch.entities.capacity(), capacity);
-        assert!(scratch.entities.is_empty());
-    }
-
-    #[test]
     fn camera2d_sources_into_collects_enabled_camera_sources() {
         let mut world = acacia_ecs::World::new();
         world.register_component::<Camera2D>("Camera2D");
@@ -443,61 +315,9 @@ mod tests {
     }
 
     #[test]
-    fn camera2d_sources_into_replaces_synced_camera3d_source() {
-        let mut world = acacia_ecs::World::new();
-        world.register_component::<Camera2D>("Camera2D");
-        world.register_component::<Camera3D>("Camera3D");
-        let entity = world.spawn();
-        world.add_component(
-            entity,
-            Camera2D {
-                priority: 3,
-                ..Default::default()
-            },
-        );
-        world.add_component(entity, Camera3D::default());
-
-        let mut sources = vec![CameraRenderSource::from_camera3d(
-            entity,
-            world.get_component::<Camera3D>(entity).unwrap(),
-        )];
-        camera2d_sources_into(&world, &mut sources);
-
-        assert_eq!(sources.len(), 1);
-        assert_eq!(sources[0].entity, entity);
-        assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
-        assert_eq!(sources[0].priority, 3);
-    }
-
-    #[test]
-    fn camera2d_sources_into_removes_disabled_synced_camera3d_source() {
-        let mut world = acacia_ecs::World::new();
-        world.register_component::<Camera2D>("Camera2D");
-        world.register_component::<Camera3D>("Camera3D");
-        let entity = world.spawn();
-        world.add_component(
-            entity,
-            Camera2D {
-                enabled: false,
-                ..Default::default()
-            },
-        );
-        world.add_component(entity, Camera3D::default());
-
-        let mut sources = vec![CameraRenderSource::from_camera3d(
-            entity,
-            world.get_component::<Camera3D>(entity).unwrap(),
-        )];
-        camera2d_sources_into(&world, &mut sources);
-
-        assert!(sources.is_empty());
-    }
-
-    #[test]
     fn collect_camera_sources_uses_registered_camera2d_provider() {
         let mut world = acacia_ecs::World::new();
         world.register_component::<Camera2D>("Camera2D");
-        world.register_component::<Camera3D>("Camera3D");
         world.insert_resource(acacia_render::CameraSourceProviders::new());
         world
             .resource_mut::<acacia_render::CameraSourceProviders>()
@@ -510,8 +330,6 @@ mod tests {
                 ..Default::default()
             },
         );
-        world.add_component(entity, Camera3D::default());
-
         let sources = acacia_render::collect_camera_sources(&world);
 
         assert_eq!(sources.len(), 1);

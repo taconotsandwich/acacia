@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use acacia_app::App;
 use acacia_gpu::{GpuDevice, TextureHandle};
-use acacia_render::{RenderGraph, RenderGraphError, RenderGraphPlugin};
+use acacia_render::{RenderCorePlugin, RenderGraph, RenderGraphError};
 
 fn try_init_gpu() -> Option<&'static GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
@@ -34,7 +34,7 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
 #[test]
 fn plugin_registers_render_graph_resource() {
     let mut app = App::new();
-    app.add_plugin(RenderGraphPlugin);
+    app.add_plugin(RenderCorePlugin);
     let graph = app.world.resource::<RenderGraph>();
     assert_eq!(graph.pass_count(), 0);
 }

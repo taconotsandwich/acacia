@@ -1,0 +1,226 @@
+use std::collections::HashMap;
+
+use acacia_core::Entity;
+use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
+use glam::{Mat4, Vec3, Vec4};
+
+use crate::camera::{
+    CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum Projection {
+    Perspective {
+        fov_y: f32,
+        aspect: f32,
+        near: f32,
+        far: f32,
+    },
+    Orthographic {
+        left: f32,
+        right: f32,
+        bottom: f32,
+        top: f32,
+        near: f32,
+        far: f32,
+    },
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+pub struct Camera3D {
+    pub projection: Projection,
+    pub priority: i32,
+    pub enabled: bool,
+    pub clear_mode: CameraClearMode,
+    pub clear_color: [f32; 4],
+    pub render_type: CameraRenderType,
+    pub viewport: CameraViewport,
+    pub culling_mask: u32,
+    pub target_texture: u64,
+}
+
+pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
+        viewports.insert(entity, camera.viewport.sanitized());
+    });
+}
+
+pub fn is_camera3d_target(world: &World, target: Entity) -> bool {
+    world.get_component::<Camera3D>(target).is_some()
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct CameraOverlayStack {
+    overlays_by_base: HashMap<Entity, Vec<Entity>>,
+}
+
+impl Resource for CameraOverlayStack {}
+
+impl CameraOverlayStack {
+    pub fn overlays(&self, base: Entity) -> &[Entity] {
+        self.overlays_by_base
+            .get(&base)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    pub fn set_overlays(&mut self, base: Entity, overlays: Vec<Entity>) {
+        let mut unique = Vec::with_capacity(overlays.len());
+        for overlay in overlays {
+            if overlay != base && !unique.contains(&overlay) {
+                unique.push(overlay);
+            }
+        }
+
+        if unique.is_empty() {
+            self.overlays_by_base.remove(&base);
+        } else {
+            self.overlays_by_base.insert(base, unique);
+        }
+    }
+
+    pub fn add_overlay(&mut self, base: Entity, overlay: Entity) {
+        if overlay == base {
+            return;
+        }
+        let overlays = self.overlays_by_base.entry(base).or_default();
+        if !overlays.contains(&overlay) {
+            overlays.push(overlay);
+        }
+    }
+
+    pub fn remove_overlay(&mut self, base: Entity, overlay: Entity) {
+        if let Some(overlays) = self.overlays_by_base.get_mut(&base) {
+            overlays.retain(|entity| *entity != overlay);
+            if overlays.is_empty() {
+                self.overlays_by_base.remove(&base);
+            }
+        }
+    }
+
+    pub fn clear(&mut self, base: Entity) {
+        self.overlays_by_base.remove(&base);
+    }
+
+    pub fn overlay_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.overlays_by_base
+            .values()
+            .flat_map(|overlays| overlays.iter().copied())
+    }
+}
+
+impl Default for Camera3D {
+    fn default() -> Self {
+        Self {
+            projection: Projection::Perspective {
+                fov_y: std::f32::consts::FRAC_PI_3,
+                aspect: 16.0 / 9.0,
+                near: 0.1,
+                far: 1000.0,
+            },
+            priority: 0,
+            enabled: true,
+            clear_mode: CameraClearMode::Skybox,
+            clear_color: [0.0, 0.0, 0.0, 1.0],
+            render_type: CameraRenderType::Base,
+            viewport: CameraViewport::FULL,
+            culling_mask: u32::MAX,
+            target_texture: 0,
+        }
+    }
+}
+
+impl Camera3D {
+    pub fn projection_matrix(&self) -> Mat4 {
+        match self.projection {
+            Projection::Perspective {
+                fov_y,
+                aspect,
+                near,
+                far,
+            } => Mat4::perspective_rh(fov_y, aspect, near, far),
+            Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => Mat4::orthographic_rh(left, right, bottom, top, near, far),
+        }
+    }
+
+    pub fn view_matrix(&self, transform: &GlobalTransform3D) -> Mat4 {
+        let forward = transform.rotation * Vec3::Z;
+        let up = transform.rotation * Vec3::Y;
+        Mat4::look_at_rh(transform.position, transform.position + forward, up)
+    }
+
+    pub fn frustum(&self, transform: &GlobalTransform3D) -> Frustum {
+        Frustum::from_view_proj(self.projection_matrix() * self.view_matrix(transform))
+    }
+
+    pub fn near(&self) -> f32 {
+        match self.projection {
+            Projection::Perspective { near, .. } | Projection::Orthographic { near, .. } => near,
+        }
+    }
+
+    pub fn far(&self) -> f32 {
+        match self.projection {
+            Projection::Perspective { far, .. } | Projection::Orthographic { far, .. } => far,
+        }
+    }
+}
+
+impl CurrentRenderView {
+    pub fn from_camera3d(entity: Entity, camera: &Camera3D, transform: &GlobalTransform3D) -> Self {
+        Self {
+            entity: Some(entity),
+            space: RenderViewSpace::World3D,
+            view_projection: camera.projection_matrix() * camera.view_matrix(transform),
+            camera_rotation: transform.rotation,
+            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Frustum {
+    pub planes: [Vec4; 6],
+}
+
+impl Frustum {
+    pub fn from_view_proj(vp: Mat4) -> Self {
+        let row0 = vp.row(0);
+        let row1 = vp.row(1);
+        let row2 = vp.row(2);
+        let row3 = vp.row(3);
+        let mut planes = [
+            row3 + row0,
+            row3 - row0,
+            row3 + row1,
+            row3 - row1,
+            row3 + row2,
+            row3 - row2,
+        ];
+        for plane in &mut planes {
+            let len = Vec3::new(plane.x, plane.y, plane.z).length();
+            if len > 0.0 {
+                *plane /= len;
+            }
+        }
+        Self { planes }
+    }
+
+    pub fn contains_sphere(&self, center: Vec3, radius: f32) -> bool {
+        self.planes.iter().all(|plane| {
+            plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w >= -radius
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "camera/tests.rs"]
+mod tests;

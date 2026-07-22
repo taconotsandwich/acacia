@@ -27,6 +27,7 @@ runtime-render = [
     "runtime",
     "dep:acacia-gpu",
     "dep:acacia-render",
+    "acacia-render/render3d",
     "dep:acacia-shader",
     "dep:bytemuck",
 ]
@@ -67,6 +68,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
 criterion.workspace = true
 half.workspace = true
 image.workspace = true

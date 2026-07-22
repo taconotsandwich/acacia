@@ -18,7 +18,7 @@ acacia-app = { path = "../acacia-app" }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
 acacia-image = { path = "../acacia-image", default-features = false }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
@@ -38,3 +38,6 @@ taffy = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+acacia-loader = { path = "../acacia-loader", features = ["development"] }

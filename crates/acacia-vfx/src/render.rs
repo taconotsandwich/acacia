@@ -22,7 +22,7 @@
 //!   emitter.
 //!
 //! These lazy-init / prep systems are registered by `VfxRenderPlugin`
-//! (`plugin.rs`), exactly like `SpriteRenderPlugin` registers the sprite
+//! (`plugin.rs`), exactly like `Render2DPlugin` registers the 2D
 //! equivalents. The systems are silent no-ops without a `GpuDevice`, so the
 //! plugin is safe to bundle into headless / server builds.
 //!
@@ -54,19 +54,24 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::effect::{ParticleEffect, RenderMode};
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
+use crate::emitter::{EmitterState, ParticleBackend};
 use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
 use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform3D, Phase};
+#[cfg(feature = "particles3d")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
+#[cfg(feature = "particles3d")]
 use acacia_render::{Camera3D, CurrentRenderCamera};
 #[cfg(feature = "particles2d")]
 use acacia_render2d::{

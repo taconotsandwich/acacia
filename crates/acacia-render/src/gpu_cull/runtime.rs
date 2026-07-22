@@ -1,7 +1,7 @@
 use acacia_ecs::{GlobalTransform3D, World};
 use glam::Mat4;
 
-use crate::camera::{Camera3D, Frustum};
+use crate::camera3d::{Camera3D, Frustum};
 
 pub(super) fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
     let mut selected: Option<(i32, Frustum, Mat4)> = None;

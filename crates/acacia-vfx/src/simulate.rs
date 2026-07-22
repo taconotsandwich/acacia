@@ -34,7 +34,9 @@ use acacia_app::Time;
 use acacia_core::AssetId;
 #[cfg(feature = "particles2d")]
 use acacia_ecs::GlobalTransform2D;
-use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
+#[cfg(feature = "particles3d")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, EventWriter, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
@@ -44,15 +46,19 @@ use acacia_physics2d::{
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::PhysicsWorld3D;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
+#[cfg(feature = "particles3d")]
+use glam::Vec3;
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::ParticleEffect;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
+use crate::emitter::{EmitterState, ParticleBackend};
 use crate::events::{CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
 use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;

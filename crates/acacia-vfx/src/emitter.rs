@@ -25,6 +25,7 @@ use acacia_core::{AssetRef, Resource};
 use acacia_loader::Handle;
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
+#[cfg(feature = "particles3d")]
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 

@@ -6,6 +6,7 @@ pub mod curve;
 pub mod effect;
 pub mod emitter;
 pub mod events;
+#[cfg(feature = "particles3d")]
 pub mod gpu;
 pub mod instance;
 pub mod kill;
@@ -15,6 +16,7 @@ pub mod modifier;
 pub mod node_descriptors;
 pub mod plugin;
 pub mod render;
+#[cfg(feature = "particles3d")]
 pub mod render_gpu;
 pub mod rng;
 #[cfg(feature = "shader-authoring")]
@@ -33,12 +35,15 @@ pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
     SubEmitterEventDesc,
 };
+#[cfg(feature = "particles3d")]
+pub use emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 pub use emitter::ParticleEmitter2D;
-pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend, ParticleEmitter};
+pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend};
 pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
 };
+#[cfg(feature = "particles3d")]
 pub use gpu::{
     dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, MeshGpuBuffer,
     OverLifetimeLuts, ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams,
@@ -52,23 +57,30 @@ pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use loader::ParticleEffectLoader;
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
+pub use node_descriptors::register_emitter_descriptors;
 #[cfg(feature = "particles2d")]
 pub use node_descriptors::register_particle_emitter_2d_descriptor;
-pub use node_descriptors::{register_emitter_descriptors, register_particle_emitter_descriptor};
+#[cfg(feature = "particles3d")]
+pub use node_descriptors::register_particle_emitter_descriptor;
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
 pub use render::{
     VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
     VFX_HDR_COLOR_TARGET,
 };
+#[cfg(feature = "particles3d")]
 pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
+pub use shape::EmitterShape2D;
+#[cfg(feature = "particles3d")]
 pub use shape::{
-    resolve_mesh_sample_data, EmitterShape2D, EmitterShape3D, MeshSampleData, MeshSampleDataCache,
-    MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,
+    resolve_mesh_sample_data, EmitterShape3D, MeshSampleData, MeshSampleDataCache, MeshTriangleGpu,
+    MESH_TRIANGLE_GPU_STRIDE,
 };
 #[cfg(feature = "particles2d")]
 pub use simulate::particle_simulate_2d;
-pub use simulate::{particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame};
+#[cfg(feature = "particles3d")]
+pub use simulate::particle_simulate_3d;
+pub use simulate::{simulate_emitter, vfx_budget_begin_frame};
 pub use spawn::{burst_spawn_count, rate_spawn_count};

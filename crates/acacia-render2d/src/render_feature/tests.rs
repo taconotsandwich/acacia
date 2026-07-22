@@ -111,9 +111,17 @@ fn lit_batching_splits_same_atlas_by_normal_texture() {
         normal_texture: Some(normal_b),
     };
 
-    assert!(sprite_matches_batch(&sprite, atlas, Some(normal_a), false));
-    assert!(!sprite_matches_batch(&sprite, atlas, Some(normal_a), true));
-    assert!(sprite_matches_batch(&sprite, atlas, Some(normal_b), true));
+    for (normal, lighting_group, lit, expected) in [
+        (Some(normal_a), 0, false, true),
+        (Some(normal_a), 0, true, false),
+        (Some(normal_b), 0, true, true),
+        (Some(normal_b), 1, true, false),
+    ] {
+        assert_eq!(
+            sprite_matches_batch(&sprite, atlas, normal, lighting_group, lit),
+            expected
+        );
+    }
 }
 
 #[test]

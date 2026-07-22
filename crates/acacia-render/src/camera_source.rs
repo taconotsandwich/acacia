@@ -1,7 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
-use crate::camera::{Camera3D, CameraClearMode, CameraRenderType, CameraViewport};
+use crate::camera::{CameraClearMode, CameraRenderType, CameraViewport};
+#[cfg(feature = "render3d")]
+use crate::camera3d::Camera3D;
 
 /// The authored camera component family that produced a render source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +31,7 @@ pub struct CameraRenderSource {
 }
 
 impl CameraRenderSource {
+    #[cfg(feature = "render3d")]
     pub fn from_camera3d(entity: Entity, camera: &Camera3D) -> Self {
         Self {
             entity,
@@ -75,11 +78,6 @@ impl CameraSourceProviders {
 /// exact attachment to base cameras remains the job of `CameraOverlayStack`.
 pub fn collect_camera_sources(world: &World) -> Vec<CameraRenderSource> {
     let mut sources = Vec::new();
-    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
-        if camera.enabled {
-            sources.push(CameraRenderSource::from_camera3d(entity, camera));
-        }
-    });
     if let Some(providers) = world.get_resource::<CameraSourceProviders>() {
         providers.collect(world, &mut sources);
     }
@@ -94,7 +92,16 @@ pub fn collect_camera_sources(world: &World) -> Vec<CameraRenderSource> {
     sources
 }
 
-#[cfg(test)]
+#[cfg(feature = "render3d")]
+pub fn camera3d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
+    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
+        if camera.enabled {
+            sources.push(CameraRenderSource::from_camera3d(entity, camera));
+        }
+    });
+}
+
+#[cfg(all(test, feature = "render3d"))]
 mod tests {
     use super::*;
     use acacia_ecs::World;
@@ -103,6 +110,10 @@ mod tests {
     fn collect_camera_sources_sorts_by_target_priority_and_entity() {
         let mut world = World::new();
         world.register_component::<Camera3D>("Camera3D");
+        world.insert_resource(CameraSourceProviders::new());
+        world
+            .resource_mut::<CameraSourceProviders>()
+            .register(camera3d_sources_into);
         let low = world.spawn();
         let high = world.spawn();
         world.add_component(
@@ -138,6 +149,10 @@ mod tests {
     fn collect_camera_sources_skips_disabled_camera3d() {
         let mut world = World::new();
         world.register_component::<Camera3D>("Camera3D");
+        world.insert_resource(CameraSourceProviders::new());
+        world
+            .resource_mut::<CameraSourceProviders>()
+            .register(camera3d_sources_into);
         let disabled = world.spawn();
         world.add_component(
             disabled,

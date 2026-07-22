@@ -4,7 +4,7 @@ use acacia_ecs::{Active, Commands, Component, GlobalTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 
-use crate::camera::{Camera3D, Projection};
+use crate::camera3d::{Camera3D, Projection};
 use crate::components::MeshFilter;
 use crate::frame_target::FrameTarget;
 use crate::visibility::{bounding_sphere, VisibilityBitset};

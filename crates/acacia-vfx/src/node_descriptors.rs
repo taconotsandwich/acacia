@@ -23,6 +23,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
+#[cfg(feature = "particles3d")]
 use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
@@ -34,6 +35,7 @@ use crate::emitter::ParticleEmitter2D;
 /// duplicate so re-running the plugin (or layering another plugin that already
 /// registered the emitters) is a no-op.
 pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
+    #[cfg(feature = "particles3d")]
     register_particle_emitter_descriptor(registry);
     #[cfg(feature = "particles2d")]
     register_particle_emitter_2d_descriptor(registry);
@@ -41,6 +43,7 @@ pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
 
 /// Register the [`ParticleEmitter`] (3D) node descriptor under the key
 /// `acacia.particles3d.ParticleSystem3D`.
+#[cfg(feature = "particles3d")]
 pub fn register_particle_emitter_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("ParticleEmitter").is_some() {
         return;

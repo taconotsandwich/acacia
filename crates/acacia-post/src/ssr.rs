@@ -26,11 +26,11 @@ use acacia_gpu::{
     PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureAspect,
     TextureDimension, TextureFormat, TextureUsages,
 };
-use acacia_render::camera::Camera3D;
 use acacia_render::context::ComputePassContext;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
+use acacia_render::Camera3D;
 use acacia_render::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use glam::Mat4;
 

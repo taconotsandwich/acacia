@@ -234,6 +234,28 @@ pub const POST_COMPOSITE: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+/// Fullscreen shaders initialized by both the 2D-only and 3D render paths.
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
+
+/// Material shaders initialized only when the 3D render package is present.
+pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
+    FULLSCREEN_TONEMAP,
+    POST_COMPOSITE,
+    LIT_FORWARD,
+    UNLIT_FORWARD,
+    PBR_GBUFFER,
+    PBR_DEFERRED_LIGHTING,
+    STYLIZED_FORWARD,
+    FORWARD_PLUS_CLUSTER,
+    SCENE_COLOR,
+    SKYBOX,
+    SHADOW_DEPTH,
+    SHADOW_DEPTH_MULTIVIEW,
+    SHADOW_DEPTH_CUBE_MULTIVIEW,
+    SHADOW_DEPTH_SPOT_MULTIVIEW,
+    DECAL,
+];
+
 /// Every shader variant set this crate can ask the GPU to compile.
 pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     LIT_FORWARD,

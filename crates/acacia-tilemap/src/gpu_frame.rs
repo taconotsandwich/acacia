@@ -282,6 +282,7 @@ impl TilemapGpuSlot {
 
 struct GpuUploadBuffer {
     buffer: Option<acacia_gpu::api::Buffer>,
+    aligned_upload: Vec<u8>,
     capacity: u64,
     usage: acacia_gpu::api::BufferUsages,
     buffer_revision: u64,
@@ -292,6 +293,7 @@ impl GpuUploadBuffer {
     fn new(usage: acacia_gpu::api::BufferUsages) -> Self {
         Self {
             buffer: None,
+            aligned_upload: Vec::new(),
             capacity: 0,
             usage,
             buffer_revision: 0,
@@ -306,7 +308,8 @@ impl GpuUploadBuffer {
         data: &[u8],
         key_changed: bool,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let required = data.len().max(1) as u64;
+        let aligned_len = (data.len().max(1) + 3) & !3;
+        let required = aligned_len as u64;
         let mut created = false;
         if self.buffer.is_none() || self.capacity < required {
             let capacity = next_buffer_capacity(required);
@@ -325,7 +328,15 @@ impl GpuUploadBuffer {
             return Ok(());
         }
 
-        gpu.write_buffer(self.buffer.as_ref().unwrap(), 0, data)?;
+        let upload = if data.len() == aligned_len {
+            data
+        } else {
+            self.aligned_upload.clear();
+            self.aligned_upload.extend_from_slice(data);
+            self.aligned_upload.resize(aligned_len, 0);
+            &self.aligned_upload
+        };
+        gpu.write_buffer(self.buffer.as_ref().unwrap(), 0, upload)?;
         self.write_revision += 1;
         Ok(())
     }

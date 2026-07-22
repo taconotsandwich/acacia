@@ -14,7 +14,8 @@ macro_rules! define_emitter {
         shadow = $shadow:ident = $shadow_str:literal,
         shape_method = $shape_method:ident,
         modifiers_method = $modifiers_method:ident,
-        sampler = $sampler:path
+        sampler = $sampler:path,
+        mesh = $mesh:ty
     ) => {
         /// Authored (serde-visible) fields of the emitter, used purely as the
         /// `#[serde(from)]` source so deserialization runs through the same
@@ -342,7 +343,7 @@ macro_rules! define_emitter {
                 distance: Option<f32>,
                 visible: bool,
                 budget: Option<&mut crate::budget::VfxBudget>,
-                mesh: Option<&crate::shape::MeshSampleData>,
+                mesh: Option<&$mesh>,
             )
             where
                 R: Fn($vec) -> $vec,
@@ -379,7 +380,7 @@ macro_rules! define_emitter {
                 distance: Option<f32>,
                 visible: bool,
                 budget: Option<&mut crate::budget::VfxBudget>,
-                mesh: Option<&crate::shape::MeshSampleData>,
+                mesh: Option<&$mesh>,
                 collision_provider: Option<&dyn crate::events::CollisionProvider>,
             )
             where

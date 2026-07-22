@@ -4,6 +4,7 @@
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 enum VfxEmitterView {
+    #[cfg(feature = "particles3d")]
     ThreeD,
     #[cfg(feature = "particles2d")]
     TwoD,
@@ -16,6 +17,7 @@ struct EmitterKey {
 }
 
 impl EmitterKey {
+    #[cfg(feature = "particles3d")]
     fn three_d(entity: Entity) -> Self {
         Self {
             entity,
@@ -251,8 +253,12 @@ struct VfxInstanceUpload {
 
 impl Default for VfxInstanceUpload {
     fn default() -> Self {
+        #[cfg(feature = "particles3d")]
+        let key = EmitterKey::three_d(Entity::new(0, 0));
+        #[cfg(all(not(feature = "particles3d"), feature = "particles2d"))]
+        let key = EmitterKey::two_d(Entity::new(0, 0));
         Self {
-            key: EmitterKey::three_d(Entity::new(0, 0)),
+            key,
             max_particles: 0,
             instances: Vec::new(),
         }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
 
 fn default_camera() -> Camera3D {
     Camera3D {

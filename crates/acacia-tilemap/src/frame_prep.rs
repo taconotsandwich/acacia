@@ -13,7 +13,7 @@
 //!
 //! The downstream GPU work — uniform/storage buffer upload, atlas bind
 //! group construction, and `draw` emission — lives in
-//! [`crate::render_feature::TilemapRenderFeature`] and consumes the
+//! [`crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR`] and consumes the
 //! prepared frame each graph execute.
 
 use std::{

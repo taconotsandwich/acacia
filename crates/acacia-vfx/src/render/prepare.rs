@@ -59,6 +59,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         return;
     };
 
+    #[cfg(feature = "particles3d")]
     if let Some((camera, transform)) = active_camera(world) {
         let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
         if let Err(error) =
@@ -121,6 +122,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .get_resource::<GpuDevice>()
         .expect("GpuDevice confirmed present above")
         .clone();
+    #[cfg(feature = "particles3d")]
     let camera_pos_3d = active_camera(world)
         .map(|(_, xf)| camera_world_position(&xf))
         .unwrap_or(Vec3::ZERO);
@@ -144,47 +146,54 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Emitters that produced instances this frame (the only ones that should
     // be drawn). Everything cached but absent here gets its draw count zeroed.
 
-    let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(emitter_tid) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
-                continue;
-            };
-            if emitter.backend != ParticleBackend::Cpu {
+    #[cfg(feature = "particles3d")]
+    {
+        let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+        for table in world.archetypes().tables_iter() {
+            if !table.has_component(emitter_tid) {
                 continue;
             }
-            let key = EmitterKey::three_d(entity);
-            // The emitter exists (it's a CPU emitter we track), so it must not
-            // be dropped from the cache even if it has nothing to draw.
-            scratch.existing.insert(key);
-            if emitter.state() == EmitterState::Stopped {
-                continue;
-            }
-            if emitter.particle_count() == 0 {
-                continue;
-            }
-
-            let effect = resolve_effect(world, emitter);
-            let grid = sheet_grid(&effect);
-            {
-                let upload = scratch.next_upload(key);
-                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
-                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                    sort_back_to_front(&mut upload.instances, camera_pos_3d);
+            for &entity in table.entities() {
+                let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+                    continue;
+                };
+                if emitter.backend != ParticleBackend::Cpu {
+                    continue;
+                }
+                let key = EmitterKey::three_d(entity);
+                // The emitter exists (it's a CPU emitter we track), so it must not
+                // be dropped from the cache even if it has nothing to draw.
+                scratch.existing.insert(key);
+                if emitter.state() == EmitterState::Stopped {
+                    continue;
+                }
+                if emitter.particle_count() == 0 {
+                    continue;
                 }
 
-                // Buffer capacity tracks the emitter's max_particles (its buffer
-                // capacity), so a single allocation serves the emitter's lifetime.
-                upload.max_particles = emitter
-                    .particles()
-                    .capacity()
-                    .max(emitter.max_particles)
-                    .max(upload.instances.len() as u32);
+                let effect = resolve_effect(world, emitter);
+                let grid = sheet_grid(&effect);
+                {
+                    let upload = scratch.next_upload(key);
+                    instance::build_instances_into(
+                        emitter.particles(),
+                        grid,
+                        &mut upload.instances,
+                    );
+                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                    }
+
+                    // Buffer capacity tracks the emitter's max_particles (its buffer
+                    // capacity), so a single allocation serves the emitter's lifetime.
+                    upload.max_particles = emitter
+                        .particles()
+                        .capacity()
+                        .max(emitter.max_particles)
+                        .max(upload.instances.len() as u32);
+                }
+                scratch.live.insert(key);
             }
-            scratch.live.insert(key);
         }
     }
 
