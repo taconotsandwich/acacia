@@ -66,7 +66,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let key = &plugin.key;
         let crate_dir = &plugin.crate_dir;
         let parsed = &plugin.cargo_manifest;
-        let pkg_name = plugin.package_name.as_str();
+        let package_name = plugin.package_name.as_str();
+        let library_name = plugin.library_name.as_str();
 
         // Inline route (host client release, single Rust-script plugin):
         // skip the standalone staticlib and let `step_compile_runtime` compile
@@ -84,7 +85,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
             inline_plugin = Some(super::inline_host::InlineStaticPlugin {
                 key: key.clone(),
-                pkg_name: pkg_name.to_string(),
+                package_name: package_name.to_string(),
+                library_name: library_name.to_string(),
                 crate_dir: plugin_crate_dir,
             });
             statics.push(key.clone());
@@ -148,8 +150,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         if use_static {
-            let filename = staticlib_filename_for_target(pkg_name, ctx.target);
-            let archive = native_plugin_staticlib_output_path(crate_dir, pkg_name, ctx.target);
+            let filename = staticlib_filename_for_target(library_name, ctx.target);
+            let archive = native_plugin_staticlib_output_path(crate_dir, library_name, ctx.target);
             if !archive.exists() {
                 return Err(CliError::Other(format!(
                     "native plugin '{key}': expected staticlib at {} after build",
@@ -168,9 +170,13 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             statics.push(key.clone());
             eprintln!("  built native plugin '{key}' as staticlib ({filename})");
         } else {
-            let src =
-                native_plugin_dylib_output_path(crate_dir, pkg_name, ctx.target, profile_subdir);
-            let filename = dylib_filename_for_target(pkg_name, ctx.target);
+            let src = native_plugin_dylib_output_path(
+                crate_dir,
+                library_name,
+                ctx.target,
+                profile_subdir,
+            );
+            let filename = dylib_filename_for_target(library_name, ctx.target);
             snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
                 .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
             outputs.insert(key.clone(), format!("plugins/{filename}"));

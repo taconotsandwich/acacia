@@ -54,7 +54,9 @@ pub(super) struct InlineStaticPlugin {
     /// for a force-loaded staticlib.
     pub(super) key: String,
     /// Cargo package name (`[package].name`) of the plugin crate.
-    pub(super) pkg_name: String,
+    pub(super) package_name: String,
+    /// Rust library target name (`[lib].name`) linked into the generated host.
+    pub(super) library_name: String,
     /// Absolute path to the plugin crate directory.
     pub(super) crate_dir: PathBuf,
 }
@@ -237,14 +239,14 @@ fn render_host_cargo_toml(
          {profiles}",
         runtime = toml_escape(&acacia_runtime_dir.display().to_string()),
         features = feature_list,
-        plugin_dep = plugin.pkg_name,
+        plugin_dep = plugin.package_name,
         plugin_dir = toml_escape(&plugin.crate_dir.display().to_string()),
         profiles = profiles,
     )
 }
 
 fn render_host_main_rs(plugin: &InlineStaticPlugin, features: &[String]) -> String {
-    let crate_ident = plugin.pkg_name.replace('-', "_");
+    let crate_ident = &plugin.library_name;
     // Mirror the runtime bin's own `main` selection: a window is opened only when
     // the `internal-window` feature is active, which the acacia-window / acacia-ui
     // / acacia-video runtime features pull in transitively.
@@ -363,7 +365,8 @@ mod tests {
     fn plugin() -> InlineStaticPlugin {
         InlineStaticPlugin {
             key: "ticker".to_string(),
-            pkg_name: "ticker".to_string(),
+            package_name: "ticker-package".to_string(),
+            library_name: "ticker_runtime".to_string(),
             crate_dir: PathBuf::from("/tmp/ticker"),
         }
     }
@@ -383,7 +386,7 @@ mod tests {
     #[test]
     fn windowed_main_calls_run_native() {
         let rs = render_host_main_rs(&plugin(), &["acacia-window".to_string()]);
-        assert!(rs.contains("extern crate ticker;"));
+        assert!(rs.contains("extern crate ticker_runtime;"));
         assert!(rs.contains("run_native()"));
         assert!(!rs.contains("run_headless_once()"));
         assert!(rs.contains("static _ACACIA_INLINE_PLUGIN_ANCHORS"));
@@ -406,7 +409,7 @@ mod tests {
         );
         assert!(toml.contains("name = \"acacia-runtime\""));
         assert!(toml.contains("path = \"/engine/crates/acacia-runtime\""));
-        assert!(toml.contains("ticker = { path = \"/tmp/ticker\" }"));
+        assert!(toml.contains("ticker-package = { path = \"/tmp/ticker\" }"));
         assert!(toml.contains("\"scripting-rs\""));
         assert!(toml.contains("[profile.release]"));
         assert!(!toml.contains("[profile.dist]"));
