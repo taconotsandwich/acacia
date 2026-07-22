@@ -192,7 +192,7 @@ fn reference_options_filter_assets_by_expected_kind() {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![
         AssetEntry::new("tex-1", "Hero", "Texture", "art/hero.png"),
-        AssetEntry::new("mat-1", "Brick", "Material", "art/brick.acacia-material"),
+        AssetEntry::new("mat-1", "Brick", "Material", "art/brick.acaciadata"),
         AssetEntry::new("tex-2", "Sky", "Texture", "art/sky.png"),
     ]);
     let snapshot = state.snapshot();
@@ -275,12 +275,7 @@ fn reference_options_prune_empty_folders_and_honor_collapse() {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![
         AssetEntry::new("tex-1", "Hero", "Texture", "art/sprites/hero.png"),
-        AssetEntry::new(
-            "mat-1",
-            "Brick",
-            "Material",
-            "art/mats/brick.acacia-material",
-        ),
+        AssetEntry::new("mat-1", "Brick", "Material", "art/mats/brick.acaciadata"),
     ]);
     let snapshot = state.snapshot();
 
@@ -502,12 +497,7 @@ fn reference_options_keep_folders_with_only_subasset_descendants() {
             "art/tiles/sheet.png#sprite/tile_0",
         ),
         // An unrelated material-only folder, which must still be pruned.
-        AssetEntry::new(
-            "mat-1",
-            "Brick",
-            "Material",
-            "art/mats/brick.acacia-material",
-        ),
+        AssetEntry::new("mat-1", "Brick", "Material", "art/mats/brick.acaciadata"),
     ]);
     let snapshot = state.snapshot();
 

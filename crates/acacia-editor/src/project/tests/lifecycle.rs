@@ -340,7 +340,6 @@ fn node_file_infers_the_canonical_node_kind() {
     assert_eq!(infer_asset_kind("ui/main.acaciadata"), "Data");
     assert_eq!(infer_asset_kind("ui/hud.html"), "UIDocument");
     assert_eq!(infer_asset_kind("ui/theme.css"), "CSS");
-    assert_eq!(infer_asset_kind("art/wall.acacia-material"), "Material");
     assert_eq!(infer_asset_kind("scripts/Enemy.cs"), "Script");
 }
 

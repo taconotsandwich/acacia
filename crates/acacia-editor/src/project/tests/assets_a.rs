@@ -49,11 +49,16 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
     let active_profile = PlatformProfile::default();
     let importers = ImporterRegistry::with_profile(active_profile.clone());
     let importer = importers.resolve(source_file).unwrap();
-    let input_files = importer.input_files_for(source_file, &project_dir.join("assets"));
+    let fingerprint_inputs = importer
+        .analyze(source_file, &project_dir.join("assets"))
+        .unwrap()
+        .fingerprint_inputs;
+    let source_salt = importer.fingerprint_salt(source_file).unwrap();
+    let identity_salt = compose_importer_fingerprint_salt(importer.metadata(), &source_salt);
     compute_input_fingerprint(
         source_file,
-        &input_files,
-        importer.version(),
+        &fingerprint_inputs,
+        &identity_salt,
         &active_profile,
     )
     .unwrap()

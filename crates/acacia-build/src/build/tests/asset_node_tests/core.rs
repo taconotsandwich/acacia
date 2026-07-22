@@ -1,4 +1,3 @@
-
 #[test]
 fn import_preserves_preassigned_asset_ids() {
     let dir = tempfile::tempdir().unwrap();
@@ -42,33 +41,34 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
 
-    // Step 1 keys the cache directory by platform profile: the default
-    // profile name is `"desktop"`.
-    assert!(ctx
-        .cache_dir
-        .join("desktop")
-        .join(format!("{fixed_id}.bin"))
-        .exists());
+    let import_manifest = acacia_asset::ImportManifest::from_toml(
+        &std::fs::read_to_string(ctx.cache_dir.join("import.manifest")).unwrap(),
+    )
+    .unwrap();
+    let output = import_manifest
+        .output_for_profile(fixed_id, "desktop")
+        .expect("import manifest records the preassigned asset output");
+    assert!(Path::new(&output.output_path).is_file());
     let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
     let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
     assert!(registry.lookup(fixed_id).is_some());
 }
 
 #[test]
-fn cache_file_index_prefers_target_profile_over_desktop() {
+fn import_output_index_uses_only_the_target_profile_record() {
     let dir = tempfile::tempdir().unwrap();
     let cache_dir = dir.path().join(".acacia-cache");
     let id = AssetId::new();
 
-    std::fs::create_dir_all(cache_dir.join("web")).unwrap();
-    std::fs::create_dir_all(cache_dir.join("desktop")).unwrap();
-    let web_path = cache_dir.join("web").join(format!("{id}.tex"));
-    let desktop_path = cache_dir.join("desktop").join(format!("{id}.bin"));
-    std::fs::write(&web_path, b"web").unwrap();
-    std::fs::write(&desktop_path, b"desktop").unwrap();
+    let web_path = write_import_output(&cache_dir, "web", id, "web-texture.ktx2", b"web");
+    write_import_output(&cache_dir, "desktop", id, "desktop-texture.dds", b"desktop");
 
-    let index = CacheFileIndex::build(&cache_dir, "web").unwrap();
-    assert_eq!(index.lookup(id).as_deref(), Some(web_path.as_path()));
+    let index = ImportOutputIndex::load(&cache_dir, "web").unwrap();
+    let web_path = std::fs::canonicalize(web_path).unwrap();
+    assert_eq!(
+        index.lookup(id).unwrap().as_deref(),
+        Some(web_path.as_path())
+    );
 }
 
 #[test]

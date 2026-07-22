@@ -27,6 +27,36 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
     )
     .unwrap();
+    let cache_dir = acacia_asset::project_import_cache_dir(project.path());
+    let profile_dir = cache_dir.join("desktop");
+    std::fs::create_dir_all(&profile_dir).unwrap();
+    let output_path = profile_dir.join(format!("{asset_id}.uidocdata"));
+    std::fs::copy(ui_dir.join("hud.html"), &output_path).unwrap();
+    let mut import_manifest = acacia_asset::ImportManifest::new();
+    import_manifest
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/ui/hud.html".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "ui-document".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-ui-document".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id,
+                subasset: None,
+                type_name: "UIDocument".to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(&output_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    std::fs::write(
+        cache_dir.join("import.manifest"),
+        import_manifest.to_toml().unwrap(),
+    )
+    .unwrap();
     std::fs::write(
         project.path().join("assets.registry"),
         format!(

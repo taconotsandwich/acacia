@@ -19,8 +19,8 @@
 //!   file's registry read-modify-write, the same lock the UI-thread manual
 //!   imports take, so the two paths serialize (closing a latent last-writer-wins
 //!   race on `assets.registry`).
-//! - **Filtering.** Registered source files, importer-declared external inputs,
-//!   and model settings sidecars route to the source assets that own them;
+//! - **Filtering.** Registered source files and importer-declared inputs route
+//!   to the source assets that own them;
 //!   hidden files, editor temp/atomic-rename scratch, the registry file, and the
 //!   `.acacia-cache` import cache are ignored. The cache lives at
 //!   `<project>/.acacia-cache`, a sibling of `assets`, so it is outside the watch
@@ -56,16 +56,6 @@ use super::super::surface_sync::sync_hints_surfaces;
 /// a multi-file export burst into one cycle, short enough to feel immediate.
 const DEBOUNCE_WINDOW: Duration = Duration::from_millis(400);
 
-/// Model settings sidecars and the model source extensions they belong to. A
-/// sidecar edit reimports its model file (dirty-tracking already hashes the
-/// sidecar as an input, so a plain reimport of the model picks up the change).
-/// `.glb` and `.gltf` share the `.gltfimport` sidecar, so it maps to both.
-const MODEL_SIDECARS: &[(&str, &[&str])] = &[
-    ("fbximport", &["fbx"]),
-    ("gltfimport", &["gltf", "glb"]),
-    ("objimport", &["obj"]),
-];
-
 pub(super) mod events;
 use events::*;
 mod workers;
@@ -79,7 +69,7 @@ use workers::{spawn_dependency_index_refresh, spawn_import_worker};
 pub(super) struct ImportWatcher {
     watcher: AssetWatcher,
     /// The project directory (== `EditorSession::project_path`), used to resolve
-    /// relative paths for the worker and to probe sidecar model siblings.
+    /// relative paths for the worker.
     project_dir: PathBuf,
     /// The canonical `<project>/assets` directory, used to strip event prefixes.
     watch_root: PathBuf,
@@ -198,12 +188,7 @@ impl ImportWatcher {
                 continue;
             }
             observed_paths.insert(rel.clone());
-            direct_targets.extend(direct_event_targets(
-                &rel,
-                state,
-                &self.importable_exts,
-                |candidate| self.project_dir.join(candidate).is_file(),
-            ));
+            direct_targets.extend(direct_event_targets(&rel, state, &self.importable_exts));
         }
 
         for target in direct_targets {
@@ -372,13 +357,11 @@ impl ImportWatcher {
                     }
                     // Reload the registry the worker already wrote, preserving
                     // undo history, and log the per-asset / batch line.
-                    let before = session.borrow().snapshot().assets;
                     {
                         let mut session = session.borrow_mut();
                         session.apply_background_import(&outcomes);
                     }
-                    let after = session.borrow().snapshot().assets;
-                    changes.extend(imported_asset_changes(&before, &after));
+                    changes.extend(import_outcome_changes(&outcomes));
                     for failure in &failures {
                         push_console_entry_synced(
                             window,

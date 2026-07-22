@@ -28,9 +28,8 @@ impl ViewportRenderer {
         self.mesh_cache_dir = Some(dir);
     }
 
-    /// Point the viewport at the project root so `set_world` can resolve
-    /// material source bytes from `assets.registry` for materials that are not
-    /// in the import cache. Takes effect on the next `set_world`/`reload_world`.
+    /// Point the viewport at the project root for resolving project-authored
+    /// node instances. Takes effect on the next `set_world`/`reload_world`.
     pub fn set_project_root(&mut self, dir: PathBuf) {
         self.project_root = Some(dir);
     }

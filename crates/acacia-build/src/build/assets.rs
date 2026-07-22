@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{resolve_node_instance_source, AssetRegistry, NodeInstanceAsset};
+use acacia_asset::{
+    resolve_node_instance_source, AssetRegistry, ImportManifest, NodeInstanceAsset,
+};
 use acacia_import::ImporterRegistry;
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
@@ -55,7 +57,12 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
     if !ctx.asset_dir.exists() {
-        eprintln!("  no assets/ directory, skipping import");
+        std::fs::create_dir_all(&ctx.cache_dir)?;
+        let manifest = ImportManifest::new().to_toml().map_err(|error| {
+            CliError::Other(format!("failed to create import manifest: {error}"))
+        })?;
+        std::fs::write(ctx.cache_dir.join("import.manifest"), manifest)?;
+        eprintln!("  no assets/ directory, wrote an empty import manifest");
         return Ok(());
     }
 
@@ -210,8 +217,8 @@ fn pack_node_file(
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
-    // Imported-model `#`-fragment instances live in the per-target import cache
-    // (`ctx.cache_dir/<profile>/<id>.bin`), keyed by the build's target profile.
+    // Imported-model `#`-fragment instances resolve through the exact output
+    // path recorded for the build's target profile in the import manifest.
     let mut resolver = ProjectRegistryResolver::new(
         &ctx.project_dir,
         ctx.cache_dir.clone(),

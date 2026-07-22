@@ -210,9 +210,9 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     let gain = persisted
         .components
         .get("HeadlessEmitter")
-        .and_then(toml::Value::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|table| table.get("gain"))
-        .and_then(toml::Value::as_float)
+        .and_then(acacia_binary::Value::as_float)
         .unwrap();
     assert_eq!(gain, 0.5);
 }

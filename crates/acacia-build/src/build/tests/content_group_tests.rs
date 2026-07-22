@@ -50,9 +50,14 @@ compression = "lz4"
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id_a}.bin")), b"asset-a-data").unwrap();
-    std::fs::write(cache_dir.join(format!("{id_b}.bin")), b"asset-b-data").unwrap();
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_a,
+        "ui-button.texture",
+        b"asset-a-data",
+    );
+    write_import_output(&cache_dir, "desktop", id_b, "click.audio", b"asset-b-data");
 
     let registry_toml =
         write_registry_toml(&[(id_a, "textures/ui_button.png"), (id_b, "audio/click.wav")]);
@@ -110,13 +115,20 @@ compression = ""
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id_assigned}.bin")), b"assigned").unwrap();
-    std::fs::write(
-        cache_dir.join(format!("{id_unassigned}.bin")),
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_assigned,
+        "assigned.model",
+        b"assigned",
+    );
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_unassigned,
+        "unassigned.texture",
         b"unassigned",
-    )
-    .unwrap();
+    );
 
     let registry_toml = write_registry_toml(&[
         (id_assigned, "meshes/hero.glb"),
@@ -172,9 +184,20 @@ compression = ""
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id_a}.bin")), b"data-a-contents").unwrap();
-    std::fs::write(cache_dir.join(format!("{id_b}.bin")), b"data-b-contents").unwrap();
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_a,
+        "button.texture",
+        b"data-a-contents",
+    );
+    write_import_output(
+        &cache_dir,
+        "desktop",
+        id_b,
+        "click.audio",
+        b"data-b-contents",
+    );
 
     let registry_toml =
         write_registry_toml(&[(id_a, "textures/button.png"), (id_b, "audio/click.wav")]);
@@ -239,8 +262,7 @@ compression = ""
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+    write_import_output(&cache_dir, "desktop", id, "hero.model", b"data");
 
     let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
@@ -295,8 +317,7 @@ compression = ""
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+    write_import_output(&cache_dir, "desktop", id, "hero.model", b"data");
 
     let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
     std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
@@ -358,19 +379,81 @@ enabled = []
 }
 
 #[test]
-fn cache_index_rejects_multiple_outputs_for_one_asset() {
+fn import_output_index_rejects_a_recorded_output_outside_the_cache() {
     let dir = tempfile::tempdir().unwrap();
-    let cache_dir = dir.path();
-    let profile_dir = cache_dir.join("desktop");
-    std::fs::create_dir_all(&profile_dir).unwrap();
+    let cache_dir = dir.path().join("cache");
+    let outside = dir.path().join("outside.texture");
+    std::fs::create_dir_all(&cache_dir).unwrap();
+    std::fs::write(&outside, b"outside").unwrap();
     let id = AssetId::new();
-    std::fs::write(profile_dir.join(format!("{id}.bin")), b"first").unwrap();
-    std::fs::write(profile_dir.join(format!("{id}.tex")), b"second").unwrap();
+    record_import_output(&cache_dir, "desktop", id, &outside);
 
-    let error = CacheFileIndex::build(cache_dir, "desktop")
+    let error = ImportOutputIndex::load(&cache_dir, "desktop")
         .err()
-        .expect("duplicate cache outputs must fail");
-    assert!(error.to_string().contains("multiple cache outputs"));
+        .expect("output outside the cache must fail");
+    assert!(error.to_string().contains("escapes cache root"));
+}
+
+#[test]
+fn import_output_index_reports_a_missing_recorded_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join("cache");
+    let missing = cache_dir.join("desktop/missing.texture");
+    let id = AssetId::new();
+    record_import_output(&cache_dir, "desktop", id, &missing);
+
+    let error = ImportOutputIndex::load(&cache_dir, "desktop")
+        .err()
+        .expect("a missing recorded output must fail");
+    let message = error.to_string();
+    assert!(message.contains(&id.to_string()), "error: {message}");
+    assert!(message.contains("is missing"), "error: {message}");
+    assert!(message.contains("missing.texture"), "error: {message}");
+}
+
+#[test]
+fn import_output_index_rejects_a_tampered_recorded_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join("cache");
+    let id = AssetId::new();
+    let output = write_import_output(
+        &cache_dir,
+        "desktop",
+        id,
+        "artifact.texture",
+        b"original",
+    );
+    std::fs::write(&output, b"tampered").unwrap();
+
+    let error = ImportOutputIndex::load(&cache_dir, "desktop")
+        .err()
+        .expect("a hash-mismatched output must fail");
+    assert!(error.to_string().contains("failed exact cache validation"));
+}
+
+#[test]
+fn import_output_index_rejects_another_profile_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join("cache");
+    let id = AssetId::new();
+    let mobile_output = cache_dir.join("mobile/artifact.texture");
+    std::fs::create_dir_all(mobile_output.parent().unwrap()).unwrap();
+    std::fs::write(&mobile_output, b"mobile").unwrap();
+    record_import_output(&cache_dir, "desktop", id, &mobile_output);
+
+    let error = ImportOutputIndex::load(&cache_dir, "desktop")
+        .err()
+        .expect("a cross-profile output must fail");
+    assert!(error.to_string().contains("outside active profile directory"));
+}
+
+#[test]
+fn import_output_index_requires_the_generated_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = ImportOutputIndex::load(dir.path(), "desktop")
+        .err()
+        .expect("a missing manifest must fail");
+    assert!(error.to_string().contains("failed to read import manifest"));
 }
 
 #[test]
@@ -433,9 +516,7 @@ compression = "brotli"
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx)
-        .unwrap_err()
-        .to_string();
+    let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
     assert!(err.contains("invalid compression"), "error: {err}");
 }
 
@@ -468,13 +549,10 @@ compression = "lz4"
     )
     .unwrap();
     let cache_dir = project_dir.join(".acacia-cache");
-    std::fs::create_dir_all(&cache_dir).unwrap();
-    std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+    write_import_output(&cache_dir, "desktop", id, "labeled.asset", b"data");
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx)
-        .unwrap_err()
-        .to_string();
+    let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
     assert!(err.contains("assets.registry"), "error: {err}");
 }
 

@@ -161,7 +161,10 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::profile_cache_path;
+    use acacia_asset::{
+        hash_file, profile_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
+        ImportRecord, ManifestOutput,
+    };
     use acacia_core::AssetId;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
     use uuid::Uuid;
@@ -273,6 +276,34 @@ mod tests {
         world
     }
 
+    fn write_manifest_output(cache_dir: &Path, id: AssetId, output_path: &Path) {
+        let mut manifest = ImportManifest::new();
+        manifest
+            .upsert(ImportRecord {
+                source_path: "assets/hero.glb".to_string(),
+                profile_name: "desktop".to_string(),
+                importer_id: "test.model".to_string(),
+                algorithm_version: "1".to_string(),
+                input_fingerprint: "test-fingerprint".to_string(),
+                fingerprint_inputs: Vec::<FingerprintInput>::new(),
+                dependency_snapshots: Vec::<DependencySnapshot>::new(),
+                outputs: vec![ManifestOutput {
+                    asset_id: id,
+                    subasset: Some("node.acacia".to_string()),
+                    type_name: "Node".to_string(),
+                    output_path: output_path.to_string_lossy().to_string(),
+                    output_hash: hash_file(output_path).unwrap(),
+                    dependencies: Vec::new(),
+                }],
+            })
+            .unwrap();
+        std::fs::write(
+            cache_dir.join("import.manifest"),
+            manifest.to_toml().unwrap(),
+        )
+        .unwrap();
+    }
+
     /// A model's `#`-fragment sub-asset lives only in the import cache, never at a
     /// literal path. The viewport/thumbnail canonicalize path must resolve it
     /// through the registry rather than ENOENT on the fragment path.
@@ -291,6 +322,11 @@ mod tests {
             toml::to_string_pretty(&single_root_node_file("Hero")).unwrap(),
         )
         .unwrap();
+        write_manifest_output(
+            &project_import_cache_dir(project.path()),
+            subasset_id,
+            &cache_path,
+        );
         std::fs::write(
             project.path().join("assets.registry"),
             format!(

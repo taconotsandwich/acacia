@@ -337,14 +337,31 @@ fn project_assets_report_import_lifecycle_state() {
     }));
 
     let mut manifest = ImportManifest::new();
-    manifest.update(ManifestEntry {
-        asset_id: registered.id.parse().unwrap(),
-        profile_name: "desktop".to_string(),
-        input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-        output_hash: "cached-node_asset-v1".to_string(),
-        dependencies: Vec::new(),
-    });
-    std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
+    let asset_id = registered.id.parse().unwrap();
+    let output_path = project_dir
+        .join(".acacia-cache/imports/desktop")
+        .join(format!("{asset_id}.asset"));
+    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
+    std::fs::write(&output_path, "node_asset-v1").unwrap();
+    manifest
+        .upsert(ImportRecord {
+            source_path: "assets/custom/player.txt".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "copy".to_string(),
+            algorithm_version: "v1".to_string(),
+            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![ManifestOutput {
+                asset_id,
+                subasset: None,
+                type_name: "TextAsset".to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(&output_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
     std::fs::write(
         project_dir.join(".acacia-cache/imports/import.manifest"),
         manifest.to_toml().unwrap(),
@@ -356,6 +373,28 @@ fn project_assets_report_import_lifecycle_state() {
         .unwrap()
         .unwrap();
     assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
+
+    std::fs::write(&output_path, "tampered-cache").unwrap();
+    refresh_project_assets(&mut state).unwrap();
+    let tampered = state
+        .snapshot()
+        .assets
+        .into_iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap();
+    assert_eq!(
+        tampered.lifecycle_state,
+        AssetLifecycleState::ImportStale
+    );
+    std::fs::write(&output_path, "node_asset-v1").unwrap();
+    refresh_project_assets(&mut state).unwrap();
+    let repaired = state
+        .snapshot()
+        .assets
+        .into_iter()
+        .find(|asset| asset.path == "assets/custom/player.txt")
+        .unwrap();
+    assert_eq!(repaired.lifecycle_state, AssetLifecycleState::Imported);
 
     std::fs::write(&asset_path, "node_asset-changed").unwrap();
     let mut reopened = EditorState::default();

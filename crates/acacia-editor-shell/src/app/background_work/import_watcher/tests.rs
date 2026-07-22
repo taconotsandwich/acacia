@@ -1,9 +1,12 @@
 use super::*;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use acacia_core::AssetId;
-use acacia_editor::project::ProjectImportOutcome;
+use acacia_editor::project::{
+    ProjectArtifactChange, ProjectArtifactChangeKind, ProjectImportOutcome,
+};
 use acacia_editor::state::AssetEntry;
 
 fn exts(list: &[&str]) -> HashSet<String> {
@@ -227,26 +230,6 @@ fn classify_fires_for_importable_extensions() {
 }
 
 #[test]
-fn classify_routes_sidecars_to_model_source() {
-    let importable = exts(&["fbx", "gltf", "glb", "obj"]);
-    assert_eq!(
-        classify_event("assets/hero.fbximport", &importable),
-        EventClass::Sidecar(vec!["assets/hero.fbx".to_string()])
-    );
-    assert_eq!(
-        classify_event("assets/hero.gltfimport", &importable),
-        EventClass::Sidecar(vec![
-            "assets/hero.gltf".to_string(),
-            "assets/hero.glb".to_string()
-        ])
-    );
-    assert_eq!(
-        classify_event("assets/prop.objimport", &importable),
-        EventClass::Sidecar(vec!["assets/prop.obj".to_string()])
-    );
-}
-
-#[test]
 fn external_input_events_reimport_every_owner() {
     let importable = exts(&["gltf", "obj"]);
     let dependency_index = HashMap::from([(
@@ -267,7 +250,6 @@ fn external_input_events_reimport_every_owner() {
             EventState::Present,
             &importable,
             &dependency_index,
-            |_| false,
         ),
         expected
     );
@@ -277,7 +259,6 @@ fn external_input_events_reimport_every_owner() {
             EventState::Removed,
             &importable,
             &dependency_index,
-            |_| false,
         ),
         expected
     );
@@ -297,7 +278,6 @@ fn importable_external_input_reimports_itself_and_owners() {
             EventState::Present,
             &importable,
             &dependency_index,
-            |_| false,
         ),
         vec![
             "assets/models/hero.gltf".to_string(),
@@ -307,19 +287,71 @@ fn importable_external_input_reimports_itself_and_owners() {
 }
 
 #[test]
-fn removed_model_sidecar_reimports_existing_source() {
-    let importable = exts(&["gltf", "glb"]);
+fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
+    let importable = exts(&["wav", "png", "fbx", "gltf", "glb", "obj"]);
+    let cases = [
+        ("assets/music.wav.audioimport", "assets/music.wav"),
+        ("assets/hero.png.spriteimport", "assets/hero.png"),
+        ("assets/height.png.terrainimport", "assets/height.png"),
+        ("assets/hero.fbximport", "assets/hero.fbx"),
+        ("assets/scene.gltfimport", "assets/scene.gltf"),
+        ("assets/prop.objimport", "assets/prop.obj"),
+    ];
+    let dependency_index = cases
+        .iter()
+        .map(|(sidecar, owner)| ((*sidecar).to_string(), vec![(*owner).to_string()]))
+        .collect();
 
-    assert_eq!(
-        event_import_targets(
-            "assets/hero.gltfimport",
-            EventState::Removed,
-            &importable,
-            &HashMap::new(),
-            |candidate| candidate == "assets/hero.gltf",
-        ),
-        vec!["assets/hero.gltf".to_string()]
-    );
+    for (sidecar, owner) in cases {
+        assert_eq!(classify_event(sidecar, &importable), EventClass::Ignore);
+        assert_eq!(
+            event_import_targets(sidecar, EventState::Present, &importable, &dependency_index,),
+            vec![owner.to_string()]
+        );
+        assert_eq!(
+            event_import_targets(sidecar, EventState::Removed, &importable, &dependency_index,),
+            vec![owner.to_string()]
+        );
+    }
+}
+
+#[test]
+fn project_analyzers_index_missing_generic_sidecars() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    std::fs::write(
+        project_dir.path().join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-audio\", \"acacia-terrain\", \"acacia-import-gltf\", \"acacia-import-fbx\", \"acacia-import-obj\"]\n",
+    )
+    .expect("write project manifest");
+    let assets_dir = project_dir.path().join("assets");
+    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
+    for source in [
+        "MUSIC.WAV",
+        "hero.png",
+        "scene.gltf",
+        "character.fbx",
+        "prop.obj",
+    ] {
+        std::fs::write(assets_dir.join(source), []).expect("write source");
+    }
+
+    let index = acacia_editor::project::project_import_dependency_index(project_dir.path())
+        .expect("build project dependency index");
+
+    for (sidecar, owner) in [
+        ("assets/MUSIC.WAV.audioimport", "assets/MUSIC.WAV"),
+        ("assets/hero.png.spriteimport", "assets/hero.png"),
+        ("assets/hero.png.terrainimport", "assets/hero.png"),
+        ("assets/scene.gltfimport", "assets/scene.gltf"),
+        ("assets/character.fbximport", "assets/character.fbx"),
+        ("assets/prop.objimport", "assets/prop.obj"),
+    ] {
+        assert_eq!(
+            index.get(sidecar),
+            Some(&vec![owner.to_string()]),
+            "missing analyzer owner for {sidecar}"
+        );
+    }
 }
 
 #[test]
@@ -331,7 +363,6 @@ fn removed_primary_source_is_not_queued_for_import() {
         EventState::Removed,
         &importable,
         &HashMap::new(),
-        |_| false,
     )
     .is_empty());
 }
@@ -369,9 +400,58 @@ fn labels_and_messages_read_naturally() {
         asset_id: acacia_core::AssetId::new(),
         importer_id: "fbx".to_string(),
         source_path: "assets/models/hero.fbx".to_string(),
-        skipped: false,
+        executed: true,
+        artifacts: Vec::new(),
     }];
     assert_eq!(completed_message(&single), "Auto-imported hero.fbx.");
+}
+
+#[test]
+fn import_outcomes_report_every_changed_and_removed_artifact() {
+    let primary = AssetId::new();
+    let added_subasset = AssetId::new();
+    let removed_subasset = AssetId::new();
+    let unchanged_subasset = AssetId::new();
+    let artifact = |kind, asset_id, subasset: Option<&str>| ProjectArtifactChange {
+        kind,
+        asset_id,
+        subasset: subasset.map(str::to_string),
+        type_name: "TestAsset".to_string(),
+        output_path: PathBuf::from(format!("/cache/{asset_id}.asset")),
+        output_hash: "hash".to_string(),
+        dependencies: Vec::new(),
+    };
+    let outcomes = vec![ProjectImportOutcome {
+        asset_id: primary,
+        importer_id: "test".to_string(),
+        source_path: "assets/model.test".to_string(),
+        executed: true,
+        artifacts: vec![
+            artifact(ProjectArtifactChangeKind::Updated, primary, None),
+            artifact(
+                ProjectArtifactChangeKind::Added,
+                added_subasset,
+                Some("mesh/body"),
+            ),
+            artifact(
+                ProjectArtifactChangeKind::Removed,
+                removed_subasset,
+                Some("mesh/old"),
+            ),
+            artifact(
+                ProjectArtifactChangeKind::Unchanged,
+                unchanged_subasset,
+                Some("mesh/static"),
+            ),
+        ],
+    }];
+
+    let changes = import_outcome_changes(&outcomes);
+
+    assert_eq!(changes.changed.len(), 2);
+    assert!(changes.changed.contains(&primary));
+    assert!(changes.changed.contains(&added_subasset));
+    assert_eq!(changes.removed, vec![removed_subasset]);
 }
 
 #[test]

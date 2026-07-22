@@ -1,5 +1,37 @@
 use super::*;
 
+fn write_fragment_manifest(
+    cache_dir: &std::path::Path,
+    asset_id: acacia_core::AssetId,
+    output_path: &std::path::Path,
+) {
+    let mut manifest = acacia_asset::ImportManifest::new();
+    manifest
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/hero.glb".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "test.model".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-fingerprint".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id,
+                subasset: Some("node.acacia".to_string()),
+                type_name: "Node".to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(output_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    std::fs::write(
+        cache_dir.join("import.manifest"),
+        manifest.to_toml().unwrap(),
+    )
+    .unwrap();
+}
+
 #[test]
 fn default_state_is_empty_and_honest() {
     let snapshot = EditorState::default().snapshot();
@@ -251,6 +283,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         toml::to_string(&typed_node_asset_file(10.0)).unwrap(),
     )
     .unwrap();
+    write_fragment_manifest(&cache_dir, fragment_id, &cache_path);
 
     let mut state = EditorState::default();
     state.set_project("Project", project.path().to_string_lossy(), "Ready");
@@ -289,6 +322,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         toml::to_string(&typed_node_asset_file(20.0)).unwrap(),
     )
     .unwrap();
+    write_fragment_manifest(&cache_dir, fragment_id, &cache_path);
     state.set_assets_preserving_history(vec![AssetEntry::new(
         fragment_id.to_string(),
         "hero",

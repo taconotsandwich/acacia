@@ -2,11 +2,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
-use acacia_editor::project::ProjectImportOutcome;
+use acacia_editor::project::{ProjectArtifactChangeKind, ProjectImportOutcome};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
-
-use super::MODEL_SIDECARS;
 
 pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
 
@@ -108,6 +106,7 @@ pub(super) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, Stri
         .collect()
 }
 
+#[cfg(test)]
 pub(super) fn imported_asset_changes(
     before: &[AssetEntry],
     after: &[AssetEntry],
@@ -150,13 +149,30 @@ pub(super) fn imported_asset_changes(
     changes
 }
 
-/// How a filesystem event routes: ignore it, import this path, or reimport the
-/// model source(s) a settings sidecar belongs to.
+pub(super) fn import_outcome_changes(outcomes: &[ProjectImportOutcome]) -> ImportedAssetChanges {
+    let mut changes = ImportedAssetChanges::default();
+    for artifact in outcomes.iter().flat_map(|outcome| &outcome.artifacts) {
+        match artifact.kind {
+            ProjectArtifactChangeKind::Added | ProjectArtifactChangeKind::Updated => {
+                changes.changed.push(artifact.asset_id);
+            }
+            ProjectArtifactChangeKind::Removed => changes.removed.push(artifact.asset_id),
+            ProjectArtifactChangeKind::Unchanged => {}
+        }
+    }
+    changes.changed.sort_by_key(ToString::to_string);
+    changes.changed.dedup();
+    changes.removed.sort_by_key(ToString::to_string);
+    changes.removed.dedup();
+    changes
+}
+
+/// How a filesystem event routes before analyzer-declared dependencies are
+/// applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum EventClass {
     Ignore,
     Import(String),
-    Sidecar(Vec<String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,14 +299,6 @@ pub(super) fn extension_of(rel_path: &str) -> Option<String> {
     Some(ext.to_lowercase())
 }
 
-/// Replace a path's final extension (`hero.gltfimport` + `glb` -> `hero.glb`).
-pub(super) fn replace_extension(rel_path: &str, new_ext: &str) -> String {
-    match rel_path.rsplit_once('.') {
-        Some((stem, _)) => format!("{stem}.{new_ext}"),
-        None => format!("{rel_path}.{new_ext}"),
-    }
-}
-
 /// Registry/output artifacts, hidden files, and editor temp / atomic-rename
 /// scratch files that must never trigger an import.
 pub(super) fn is_ignored_path(rel_path: &str) -> bool {
@@ -325,14 +333,6 @@ pub(super) fn classify_event(rel_path: &str, importable_exts: &HashSet<String>) 
     let Some(ext) = extension_of(rel_path) else {
         return EventClass::Ignore;
     };
-    if let Some((_, model_exts)) = MODEL_SIDECARS.iter().find(|(sidecar, _)| *sidecar == ext) {
-        let candidates = model_exts
-            .iter()
-            .filter(|model_ext| importable_exts.contains(**model_ext))
-            .map(|model_ext| replace_extension(rel_path, model_ext))
-            .collect();
-        return EventClass::Sidecar(candidates);
-    }
     if importable_exts.contains(&ext) {
         return EventClass::Import(rel_path.to_string());
     }
@@ -345,13 +345,12 @@ pub(super) fn event_import_targets(
     state: EventState,
     importable_exts: &HashSet<String>,
     dependency_index: &ImportDependencyIndex,
-    source_exists: impl FnMut(&str) -> bool,
 ) -> Vec<String> {
     if is_ignored_path(rel_path) {
         return Vec::new();
     }
 
-    let mut targets = direct_event_targets(rel_path, state, importable_exts, source_exists);
+    let mut targets = direct_event_targets(rel_path, state, importable_exts);
     if let Some(owners) = dependency_index.get(rel_path) {
         targets.extend(owners.iter().cloned());
     }
@@ -364,7 +363,6 @@ pub(super) fn direct_event_targets(
     rel_path: &str,
     state: EventState,
     importable_exts: &HashSet<String>,
-    mut source_exists: impl FnMut(&str) -> bool,
 ) -> Vec<String> {
     let mut targets = Vec::new();
     match classify_event(rel_path, importable_exts) {
@@ -373,13 +371,6 @@ pub(super) fn direct_event_targets(
             if state == EventState::Present {
                 targets.push(target);
             }
-        }
-        EventClass::Sidecar(candidates) => {
-            targets.extend(
-                candidates
-                    .into_iter()
-                    .filter(|candidate| source_exists(candidate)),
-            );
         }
     }
     targets.sort();

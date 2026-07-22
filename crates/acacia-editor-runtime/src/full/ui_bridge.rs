@@ -92,8 +92,12 @@ pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &P
 
     let loader = acacia_ui::UIDocumentLoader;
     let mut loaded = 0;
+    let cache_dir = acacia_asset::project_import_cache_dir(project_root);
     for asset_id in pending {
-        let Some(bytes) = read_html_source_from_registry(project_root, asset_id) else {
+        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, "desktop", asset_id)
+            .ok()
+            .flatten()
+        else {
             continue;
         };
         let mut ctx = LoadContext::new(asset_id);
@@ -113,24 +117,4 @@ pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &P
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 pub(super) fn hydrate_documents_from_project(_world: &mut World, _project_root: &Path) -> usize {
     0
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
-    let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
-    let entry = registry.lookup(id)?;
-    let ext = Path::new(&entry.path)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    if ext != "html" {
-        return None;
-    }
-    let source = entry
-        .key
-        .as_ref()
-        .filter(|key| key.scheme() == "project")
-        .map(|key| project_root.join(key.path_without_scheme()))
-        .unwrap_or_else(|| project_root.join(&entry.path));
-    std::fs::read(source).ok()
 }

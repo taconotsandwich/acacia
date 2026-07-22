@@ -116,47 +116,36 @@ impl AssetDatabaseState {
         let Ok(contents) = std::fs::read_to_string(manifest_path) else {
             return;
         };
-        let Ok(value) = toml::from_str::<acacia_binary::Value>(&contents) else {
-            return;
-        };
-        let Some(entries) = value
-            .get("entries")
-            .and_then(acacia_binary::Value::as_array)
-        else {
+        let Ok(manifest) = acacia_asset::ImportManifest::from_toml(&contents) else {
             return;
         };
 
-        for entry in entries {
-            let Some(asset_id) = entry.get("asset_id").and_then(acacia_binary::Value::as_str)
-            else {
-                continue;
-            };
-            let Some(dependencies) = entry
-                .get("dependencies")
-                .and_then(acacia_binary::Value::as_array)
-            else {
-                continue;
-            };
+        for record in manifest
+            .all_records()
+            .filter(|record| record.profile_name == "desktop")
+        {
+            for output in &record.outputs {
+                let asset_id = output.asset_id.to_string();
+                let mut dependency_ids: Vec<String> = output
+                    .dependencies
+                    .iter()
+                    .map(ToString::to_string)
+                    .filter(|id| self.by_id.contains_key(id))
+                    .collect();
+                normalize_strings(&mut dependency_ids);
 
-            let mut dependency_ids: Vec<String> = dependencies
-                .iter()
-                .filter_map(acacia_binary::Value::as_str)
-                .filter(|id| self.by_id.contains_key(*id))
-                .map(str::to_string)
-                .collect();
-            normalize_strings(&mut dependency_ids);
+                if dependency_ids.is_empty() {
+                    continue;
+                }
 
-            if dependency_ids.is_empty() {
-                continue;
-            }
-
-            self.dependencies_by_id
-                .insert(asset_id.to_string(), dependency_ids.clone());
-            for dependency_id in dependency_ids {
-                self.dependents_by_id
-                    .entry(dependency_id)
-                    .or_default()
-                    .push(asset_id.to_string());
+                self.dependencies_by_id
+                    .insert(asset_id.clone(), dependency_ids.clone());
+                for dependency_id in dependency_ids {
+                    self.dependents_by_id
+                        .entry(dependency_id)
+                        .or_default()
+                        .push(asset_id.clone());
+                }
             }
         }
 

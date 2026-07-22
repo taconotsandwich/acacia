@@ -23,19 +23,15 @@ impl Resource for DirectHydratedMaterialIds {}
 /// `AssetServer` catalog, which exists exclusively in built runtime data. A
 /// fresh project has no catalog, so its materials never reach the viewport's
 /// `MaterialStore` and every referenced material is skipped each frame. This
-/// loads `.acaciadata` material bytes directly into the store, routing by the
-/// `type = "..."` header so draw-list collection picks the right pass - the
-/// same way meshes hydrate straight from the import cache.
+/// loads compiled material artifacts directly into the store, routing by the
+/// `type = "..."` header so draw-list collection picks the right pass.
 ///
-/// `resolve` returns the raw `.acaciadata` bytes for a material id (the shell
-/// tries the import cache, then the project's `assets.registry` source path).
-/// Materials already present in the store are left untouched.
+/// `resolve` returns the exact imported artifact for a material id. Materials
+/// already present in the store are left untouched.
 ///
-/// `resolve_texture` returns the raw texture bytes for a referenced texture id
-/// (the shell tries the `.tex` import cache, then `.bin`, then the source image
-/// named by `assets.registry`). It is used to hydrate each freshly inserted
-/// material's texture dependencies so the renderer binds real textures instead
-/// of the white fallback.
+/// `resolve_texture` returns the exact imported artifact for a referenced
+/// texture id. It hydrates each freshly inserted material's dependencies so the
+/// renderer binds real textures instead of the white fallback.
 pub fn hydrate_material_assets(
     world: &mut World,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
@@ -186,7 +182,7 @@ fn material_texture_handles(
     ]
 }
 
-/// Parse the `type = "..."` header from `.acaciadata` bytes, load the matching
+/// Parse the `type = "..."` header from compiled material bytes, load the matching
 /// material variant, and insert it into the world's `MaterialStore` under
 /// `asset_id`. Returns the texture dependencies the loader recorded (the ids of
 /// every referenced texture), or `None` when no material was inserted.
@@ -230,12 +226,10 @@ fn insert_material_from_bytes(
     inserted.then_some(ctx.dependencies)
 }
 
-/// Read the `type` envelope key from `.acaciadata` material bytes. Returns
-/// `None` when the bytes are not UTF-8, not valid TOML, or carry no `type`.
+/// Read the `type` envelope key from a compiled material artifact.
 fn material_type_header(bytes: &[u8]) -> Option<String> {
-    let text = std::str::from_utf8(bytes).ok()?;
-    let table: acacia_binary::Table = toml::from_str(text).ok()?;
-    table
+    let value = acacia_binary::binary_value::decode(bytes).ok()?;
+    value
         .get("type")
         .and_then(|value| value.as_str())
         .map(str::to_string)
@@ -246,6 +240,11 @@ mod tests {
     use super::*;
     use acacia_image::ImageFormat;
     use acacia_material::PbrMaterial;
+
+    fn material_artifact(source: &str) -> Vec<u8> {
+        let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
+        acacia_binary::binary_value::encode(&value)
+    }
 
     fn world_with_material_renderer(material_id: AssetId) -> World {
         let mut world = World::new();
@@ -263,21 +262,19 @@ mod tests {
     }
 
     fn pbr_material_with_albedo(texture_id: AssetId) -> Vec<u8> {
-        format!(
+        material_artifact(&format!(
             "type = \"acacia.material.pbr\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              albedo_texture = \"{texture_id}\"\n"
-        )
-        .into_bytes()
+        ))
     }
 
     fn pbr_material_with_anisotropy(texture_id: AssetId) -> Vec<u8> {
-        format!(
+        material_artifact(&format!(
             "type = \"acacia.material.pbr\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              anisotropy_texture = \"{texture_id}\"\n"
-        )
-        .into_bytes()
+        ))
     }
 
     fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
@@ -478,8 +475,9 @@ mod tests {
     #[test]
     fn untextured_material_hydrates_without_textures() {
         let material_id = AssetId::new();
-        let material_bytes =
-            b"type = \"acacia.material.unlit\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n".to_vec();
+        let material_bytes = material_artifact(
+            "type = \"acacia.material.unlit\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+        );
         let mut world = world_with_material_renderer(material_id);
 
         let loaded = hydrate_material_assets(
