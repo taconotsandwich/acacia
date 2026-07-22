@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use acacia_asset::{project_import_cache_dir, PlatformProfile};
-use acacia_import::ImporterRegistry;
+use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
@@ -33,9 +33,14 @@ pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
     let engine_packages = manifest.resolve_engine_packages()?;
     // Apply texture-format default from the profile name so the CLI selects
     // a sensible compressor (BC for desktop, ASTC for mobile, ETC2 for web).
-    let mut pipeline = ImporterRegistry::with_profile_and_filter(profile.clone(), |package| {
-        engine_packages.contains(package)
-    })
+    let mut pipeline = project_importer_registry(
+        project,
+        &manifest,
+        profile.clone(),
+        HostPluginRole::Client,
+        |package| engine_packages.contains(package),
+    )
+    .map_err(|error| CliError::Other(error.to_string()))?
     .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;

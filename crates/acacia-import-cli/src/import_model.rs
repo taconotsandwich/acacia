@@ -18,7 +18,7 @@ use std::str::FromStr;
 
 use acacia_asset::{project_import_cache_dir, AssetKey};
 use acacia_core::AssetId;
-use acacia_import::ImporterRegistry;
+use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
@@ -116,9 +116,14 @@ pub fn cmd_import_model(
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?;
 
-    let mut pipeline = ImporterRegistry::with_profile_and_filter(Default::default(), |package| {
-        engine_packages.contains(package)
-    })
+    let mut pipeline = project_importer_registry(
+        project_dir,
+        &manifest,
+        Default::default(),
+        HostPluginRole::Client,
+        |package| engine_packages.contains(package),
+    )
+    .map_err(|error| CliError::Other(error.to_string()))?
     .into_pipeline(&asset_dir, &cache_dir);
     pipeline.load_state()?;
 
@@ -126,8 +131,8 @@ pub fn cmd_import_model(
     let mut imported_textures = BTreeMap::new();
     for sidecar in &staged.staged_sidecars {
         if supported_texture_extension(&sidecar.staged_path) {
-            let asset_id = pipeline.import_file_force(&sidecar.staged_path)?;
-            imported_sidecar_ids.push(asset_id);
+            let outcome = pipeline.import_file_force(&sidecar.staged_path)?;
+            imported_sidecar_ids.push(outcome.asset_id);
             let staged_relative_path =
                 sidecar.staged_path.strip_prefix(&asset_dir).map_err(|_| {
                     CliError::Other(format!(
@@ -145,7 +150,7 @@ pub fn cmd_import_model(
         }
     }
     write_model_import_settings(&staged.staged_path, &imported_textures)?;
-    let asset_id = pipeline.import_file_force(&staged.staged_path)?;
+    let asset_id = pipeline.import_file_force(&staged.staged_path)?.asset_id;
     pipeline.save_state()?;
 
     Ok(ImportModelReport {
