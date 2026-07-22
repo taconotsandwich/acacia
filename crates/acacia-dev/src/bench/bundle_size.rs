@@ -14,10 +14,11 @@ use super::registry::BenchmarkTarget;
 /// The reference scaffold: the 2d-minimal template pinned to the size
 /// campaign's config-A engine package set.
 const SCAFFOLD_TEMPLATE: &str = "2d-minimal";
-const CONFIG_A_PACKAGES: [&str; 6] = [
+const CONFIG_A_PACKAGES: [&str; 7] = [
     "acacia-input",
     "acacia-render",
     "acacia-render2d",
+    "acacia-script-rs",
     "acacia-window",
     "acacia-platform-build",
     "acacia-platform-macos",
