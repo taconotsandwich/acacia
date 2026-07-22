@@ -116,7 +116,7 @@ fn platform_plugins_register_video_player_descriptor() {
         "acacia-audio",
         "acacia-video",
     ]);
-    plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
+    plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
 
     let registry = app
         .world

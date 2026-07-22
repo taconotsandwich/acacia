@@ -171,17 +171,14 @@ impl AcaciaApp {
     /// Extra surface texture-usage flags for the active render mode. Headless
     /// frame capture reads the primary window's presented texture back to the
     /// CPU, which requires `COPY_SRC`; every other surface stays present-only.
-    #[cfg(not(target_arch = "wasm32"))]
     fn surface_extra_usage(&self, id: AcaciaWindowId) -> TextureUsages {
-        if id == PRIMARY_WINDOW_ID && self.capture.is_some() {
-            TextureUsages::COPY_SRC
-        } else {
-            TextureUsages::empty()
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+        {
+            if id == PRIMARY_WINDOW_ID && self.capture.is_some() {
+                return TextureUsages::COPY_SRC;
+            }
         }
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn surface_extra_usage(&self, _id: AcaciaWindowId) -> TextureUsages {
+        let _ = id;
         TextureUsages::empty()
     }
 

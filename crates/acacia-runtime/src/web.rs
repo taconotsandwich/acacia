@@ -116,20 +116,14 @@ async fn build_web_app(
     .await?;
     let (app, ()) = run_owned_web_boot(App::new(), |app| {
         app.add_plugins(DefaultPlugins);
-        // `add_2d_render_pipeline` / `add_2d_tail_plugins` (and the `RenderCorePlugin`
-        // setup that pairs with them) only exist under `acacia-render2d`; folding the
+        // `add_2d_render_pipeline` / `add_2d_tail_plugins` only exist under
+        // `acacia-render2d`; folding the
         // feature check into the flag itself keeps a render2d-off web build (e.g. the
         // stock render3d scaffold) statically on the standard path below regardless
         // of what `is_2d_only()` reports, mirroring the native gate in
         // `plugins::pipeline::add_platform_plugins_for_config`.
         let web_2d_only = cfg!(feature = "acacia-render2d") && config.is_2d_only();
-        if web_2d_only {
-            plugins::base::add_platform_plugins_before_render_core(app, &config);
-            #[cfg(feature = "acacia-render2d")]
-            app.add_plugin(acacia_render::RenderCorePlugin);
-        } else {
-            plugins::base::add_platform_plugins_before_gpu(app, &config);
-        }
+        plugins::base::add_platform_plugins_before_gpu(app, &config);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
         if web_2d_only {
             #[cfg(feature = "acacia-render2d")]

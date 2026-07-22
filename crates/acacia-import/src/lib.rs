@@ -48,23 +48,23 @@ pub mod systems;
 pub mod terrain_data_importer;
 #[cfg(feature = "acacia-terrain")]
 pub mod terrain_settings;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tile_data_importer;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tiled_map;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tiled_map_importer;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 mod tiled_object;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tiled_tileset;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 mod tiled_tileset_emit;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tileset_importer;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tileset_settings;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub mod tileset_slicing;
 #[cfg(feature = "acacia-ui")]
 pub mod ui_document_importer;
@@ -115,29 +115,29 @@ pub use systems::poll_watcher_system;
 pub use terrain_data_importer::{TerrainTileImporter, TERRAIN_TILE_IMPORTER_V1};
 #[cfg(feature = "acacia-terrain")]
 pub use terrain_settings::{TerrainHeightmapFormat, TerrainImportRole, TerrainImportSettings};
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tile_data_importer::TileDataImporter;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tiled_map::{
     from_str as tiled_from_str, from_tmj_str, from_tmx_str, EmbeddedTileset, Layer, ObjectLayer,
     ObjectShape, Orientation, PropertyValue, RenderOrder, TileDef, TileLayer, TiledMap,
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_FINGERPRINT};
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tiled_tileset::{
     from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
 };
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_FINGERPRINT};
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tileset_settings::{
     merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,
     TileOverride, TilesetColorSpace, TilesetFilter, TilesetImportSettings, TilesetSettingsError,
     TilesetSliceSettings, TilesetTextureSettings, TilesetWrap,
 };
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-tilemap")]
 pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
 #[cfg(feature = "acacia-ui")]
 pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_V1};

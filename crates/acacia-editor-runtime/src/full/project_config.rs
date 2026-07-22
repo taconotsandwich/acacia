@@ -99,8 +99,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-physics2d") {
         _app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
     }
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    if packages.contains("acacia-render2d") {
+    #[cfg(feature = "editor-package-acacia-tilemap")]
+    if packages.contains("acacia-tilemap") {
         _app.add_plugin(acacia_tilemap::TilemapPlugin);
     }
 

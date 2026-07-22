@@ -60,7 +60,7 @@ fn default_world_has_camera_and_renderable() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_render::RenderGraphPlugin);
+    app.add_plugin(acacia_render::Render3DPlugin);
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
     ensure_visible_world(&mut app);

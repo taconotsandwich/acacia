@@ -75,7 +75,7 @@ fn skip_or_fail(message: String) {
     }
 }
 
-fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
+fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a acacia_binary::Value> {
     world.nodes[0]
         .scripts
         .get("RuntimeApiProbe")
@@ -84,20 +84,20 @@ fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
 
 fn string_field(world: &NodeFile, name: &str) -> String {
     sfield(world, name)
-        .and_then(toml::Value::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .unwrap_or_default()
         .to_string()
 }
 
 fn bool_field(world: &NodeFile, name: &str) -> bool {
     sfield(world, name)
-        .and_then(toml::Value::as_bool)
+        .and_then(acacia_binary::Value::as_bool)
         .unwrap_or(false)
 }
 
 fn int_field(world: &NodeFile, name: &str) -> i64 {
     sfield(world, name)
-        .and_then(toml::Value::as_integer)
+        .and_then(acacia_binary::Value::as_integer)
         .unwrap_or(0)
 }
 

@@ -352,13 +352,13 @@ pub(crate) fn ensure_visible_world(app: &mut App) {
         });
         #[cfg(not(feature = "acacia-render2d"))]
         let has_sprite = false;
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-tilemap")]
         let has_tilemap = app.world.all_entities().any(|entity| {
             app.world
                 .get_component::<acacia_tilemap::Tilemap>(entity)
                 .is_some()
         });
-        #[cfg(not(feature = "acacia-render2d"))]
+        #[cfg(not(feature = "acacia-tilemap"))]
         let has_tilemap = false;
 
         // 2D worlds own their own camera + renderer set (`Camera2D` +

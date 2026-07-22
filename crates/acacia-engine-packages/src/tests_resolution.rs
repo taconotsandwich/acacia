@@ -21,8 +21,9 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         server_runtime_cargo_features_for_package("acacia-script-cs"),
         &["scripting"]
     );
+    assert!(server_runtime_cargo_features_for_package("acacia-render2d").is_empty());
     assert_eq!(
-        server_runtime_cargo_features_for_package("acacia-render2d"),
+        server_runtime_cargo_features_for_package("acacia-tilemap"),
         &["internal-server-tilemap"]
     );
     assert_eq!(
@@ -44,6 +45,7 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
     for presentation in [
         "acacia-input",
         "acacia-render",
+        "acacia-render2d",
         "acacia-light2d",
         "acacia-render3d",
         "acacia-ui",
@@ -164,16 +166,26 @@ fn bundled_profiles_do_not_list_required_packages() {
 }
 
 #[test]
-fn render2d_package_owns_tilemap_but_not_lighting_runtime() {
+fn tilemap_is_opt_in_and_depends_on_render2d() {
     let resolved = resolve_engine_packages(["acacia-render2d"]).unwrap();
     assert!(resolved.contains("acacia-render"));
     assert!(resolved.contains("acacia-render2d"));
+    assert!(!resolved.contains("acacia-tilemap"));
     assert!(!resolved.contains("acacia-light2d"));
 
     let shared_features = runtime_cargo_features_for_package("acacia-render");
     assert!(shared_features.contains(&"acacia-render"));
     let features = runtime_cargo_features_for_package("acacia-render2d");
     assert_eq!(features, ["acacia-render2d"]);
+
+    let with_tilemap = resolve_engine_packages(["acacia-tilemap"]).unwrap();
+    assert!(with_tilemap.contains("acacia-render"));
+    assert!(with_tilemap.contains("acacia-render2d"));
+    assert!(with_tilemap.contains("acacia-tilemap"));
+    assert_eq!(
+        runtime_cargo_features_for_package("acacia-tilemap"),
+        ["acacia-tilemap"]
+    );
 }
 
 #[test]

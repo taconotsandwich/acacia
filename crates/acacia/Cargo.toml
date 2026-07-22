@@ -14,12 +14,12 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-input = { path = "../acacia-input", default-features = false }
 acacia-light = { path = "../acacia-light" }
 acacia-light2d = { path = "../acacia-light2d" }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
-acacia-render = { path = "../acacia-render" }
+acacia-render = { path = "../acacia-render", features = ["render3d"] }
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-vfx = { path = "../acacia-vfx" }

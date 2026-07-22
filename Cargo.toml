@@ -164,7 +164,7 @@ aes-gcm = { version = "=0.11.0", default-features = false, features = ["aes", "a
 hmac = { version = "=0.13.0", features = ["zeroize"] }
 sha2 = { version = "=0.11.0", features = ["zeroize"] }
 zeroize = "=1.9.0"
-winit = "=0.30.13"
+winit = { version = "=0.30.13", default-features = false }
 semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
 dirs = "=6.0.0"

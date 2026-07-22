@@ -182,8 +182,8 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
         "2D editor play must preserve authored SpriteRenderer2D components"
     );
     assert!(
-        registry.get_by_name("Tilemap").is_some(),
-        "2D editor play must preserve authored Tilemap components"
+        registry.get_by_name("Tilemap").is_none(),
+        "2D editor play must not install tilemap components without the tilemap package"
     );
     assert!(
         app.world
@@ -191,6 +191,26 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
             .is_some(),
         "2D editor play must install sprite runtime resources"
     );
+}
+
+#[cfg(feature = "editor-package-acacia-tilemap")]
+#[test]
+fn project_tilemap_package_registers_tilemap_runtime() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"[engine.packages]
+enabled = ["acacia-tilemap"]
+"#,
+    )
+    .unwrap();
+
+    let mut app = RuntimePlayBackend::build_scripting_app();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
+
+    let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+    assert!(registry.get_by_name("SpriteRenderer2D").is_some());
+    assert!(registry.get_by_name("Tilemap").is_some());
 }
 
 #[test]

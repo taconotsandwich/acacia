@@ -5,8 +5,8 @@ use acacia::input::{InputPlugin, InputResource};
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
 use acacia::render::{
-    Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph,
-    RenderGraphPlugin, RenderPipeline,
+    Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin, RenderGraph,
+    RenderPipeline,
 };
 use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
@@ -21,7 +21,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
-    app.add_plugin(RenderGraphPlugin);
+    app.add_plugin(Render3DPlugin);
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);

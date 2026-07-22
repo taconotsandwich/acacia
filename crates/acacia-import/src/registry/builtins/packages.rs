@@ -14,6 +14,8 @@ const PACKAGE_RENDER: &str = "acacia-render";
 #[cfg(feature = "acacia-graph")]
 const PACKAGE_GRAPH: &str = "acacia-graph";
 const PACKAGE_RENDER2D: &str = "acacia-render2d";
+#[cfg(feature = "acacia-tilemap")]
+const PACKAGE_TILEMAP: &str = "acacia-tilemap";
 #[cfg(feature = "acacia-render3d")]
 const PACKAGE_RENDER3D: &str = "acacia-render3d";
 #[cfg(feature = "acacia-import-gltf")]
@@ -51,6 +53,8 @@ pub(super) fn register_enabled_importers(
     register_acaciadata_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-render2d")]
     register_render2d_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-tilemap")]
+    register_tilemap_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-terrain")]
     register_terrain_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-ui")]
@@ -59,6 +63,7 @@ pub(super) fn register_enabled_importers(
     #[cfg(not(any(
         feature = "acacia-render",
         feature = "acacia-render2d",
+        feature = "acacia-tilemap",
         feature = "acacia-render3d",
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",
@@ -187,6 +192,16 @@ fn register_render2d_importers(
     registry.register_builtin(crate::sprite_atlas_importer::SpriteAtlasImporter);
     registry.register_builtin(crate::sprite_sheet_importer::SpriteSheetImporter);
     registry.register_builtin(crate::aseprite_importer::AsepriteImporter);
+}
+
+#[cfg(feature = "acacia-tilemap")]
+fn register_tilemap_importers(
+    registry: &mut ImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_TILEMAP) {
+        return;
+    }
     registry.register_builtin(crate::tileset_importer::TilesetImporter);
     registry.register_builtin(crate::tiled_map_importer::TiledMapImporter);
     registry.register_builtin(crate::tile_data_importer::TileDataImporter);

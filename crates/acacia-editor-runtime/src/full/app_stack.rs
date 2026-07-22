@@ -15,8 +15,13 @@ use acacia_node::NodePlugin;
 use acacia_physics2d_rapier::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::RenderGraphPlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_render::Render3DPlugin;
+#[cfg(all(
+    feature = "editor-package-acacia-render",
+    not(feature = "editor-package-acacia-render3d")
+))]
+use acacia_render::RenderCorePlugin;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
@@ -51,7 +56,10 @@ pub(super) fn build_render_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
-    app.add_plugin(RenderGraphPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    app.add_plugin(Render3DPlugin);
+    #[cfg(not(feature = "editor-package-acacia-render3d"))]
+    app.add_plugin(RenderCorePlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]

@@ -15,7 +15,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
             capture: crate::capture::FrameCapture::from_env(),
             #[cfg(not(target_arch = "wasm32"))]
             touch_slots: [None; MAX_FINGERS],

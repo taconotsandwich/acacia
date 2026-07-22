@@ -8,6 +8,7 @@ edition = "2021"
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+frame-capture = ["dep:png", "dep:pollster"]
 
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs" }
@@ -19,15 +20,21 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # the provider-agnostic input plugin.
 acacia-input = { path = "../acacia-input", default-features = false }
 acacia-render = { path = "../acacia-render" }
-winit = { workspace = true, features = ["android-native-activity"] }
+winit = { workspace = true, default-features = false, features = ["rwh_06"] }
 thiserror.workspace = true
 tracing.workspace = true
 
 # Headless frame capture (env-gated ACACIA_CAPTURE_*) encodes the CPU readback
 # to PNG. Native-only: the web path renders to a live canvas, never to a file.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-png = "=0.18.1"
-pollster.workspace = true
+png = { version = "=0.18.1", optional = true }
+pollster = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, default-features = false, features = ["android-native-activity", "rwh_06"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { workspace = true, default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "wayland-csd-adwaita", "x11"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

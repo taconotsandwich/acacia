@@ -15,6 +15,31 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
         toml::to_string_pretty(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
+    let mut import_manifest = acacia_asset::ImportManifest::new();
+    import_manifest
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/hero.glb".to_string(),
+            profile_name: "desktop".to_string(),
+            importer_id: "test-model".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "test-model".to_string(),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id: subasset_id,
+                subasset: Some("node.acacia".to_string()),
+                type_name: "Node".to_string(),
+                output_path: cache_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(&cache_path).unwrap(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    std::fs::write(
+        project_import_cache_dir(project.path()).join("import.manifest"),
+        import_manifest.to_toml().unwrap(),
+    )
+    .unwrap();
     std::fs::write(
         project.path().join("assets.registry"),
         format!(

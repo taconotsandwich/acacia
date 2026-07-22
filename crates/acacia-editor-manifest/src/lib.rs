@@ -27,7 +27,7 @@ use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-light2d")]
 use acacia_light2d::Light2DPlugin;
 #[cfg(any(
     feature = "editor-package-acacia-navigation2d",
@@ -39,13 +39,13 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics2d_rapier::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::RenderGraphPlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_render::Render3DPlugin;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render2d::SpritePlugin;
 #[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::UiPlugin;
@@ -68,8 +68,8 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // Layers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-render")]
-    app.add_plugin(RenderGraphPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    app.add_plugin(Render3DPlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(Physics3DPlugin);
     #[cfg(feature = "editor-package-acacia-cloth")]
@@ -109,7 +109,7 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
-    // (`SpriteRenderPlugin`, `TilemapRenderPlugin`; `Light2DPlugin::try_init_gpu`
+    // (`Render2DPlugin`, `TilemapRenderPlugin`; `Light2DPlugin::try_init_gpu`
     // no-ops without a `GpuDevice`). Without these, the editor's Add Component
     // picker and node presets could attach ZERO 2D components.
     //
@@ -127,11 +127,11 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(Physics2DPlugin);
     // Tilemap (Tilemap).
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-tilemap")]
     app.add_plugin(TilemapPlugin);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-light2d")]
     app.add_plugin(Light2DPlugin);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
     // UI resources and registers the UICanvas descriptor without requiring a
@@ -210,7 +210,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "acacia-animation",
 
         "Tilemap" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
-            "acacia-render2d"
+            "acacia-tilemap"
         }
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {

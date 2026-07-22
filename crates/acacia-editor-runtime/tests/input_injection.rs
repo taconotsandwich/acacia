@@ -83,7 +83,7 @@ fn skip_or_fail(message: String) {
     }
 }
 
-fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
+fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a acacia_binary::Value> {
     world.nodes[0]
         .scripts
         .get("InputProbe")

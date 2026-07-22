@@ -181,7 +181,7 @@ struct AcaciaApp {
     /// screenshot. Drives a CPU readback of the primary window's presented
     /// frame to a PNG, then exits. Native-only (the web path renders to a
     /// live canvas).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
     capture: Option<crate::capture::FrameCapture>,
     /// Maps each active platform touch contact id to a stable finger slot for
     /// the contact's lifetime. Native (iOS/Android) only; the web path keeps its

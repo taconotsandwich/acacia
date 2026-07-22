@@ -111,7 +111,7 @@ impl AcaciaApp {
             // Headless frame capture (native only): copy the freshly rendered
             // swapchain texture back to the CPU before presenting it, then
             // exit once the requested frame has been written.
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
             let exit_after_capture = match (
                 self.capture.as_mut(),
                 self.app.world.get_resource::<GpuDevice>(),
@@ -124,7 +124,7 @@ impl AcaciaApp {
                 eprintln!("failed to present surface frame: {err}");
             }
 
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
             if exit_after_capture {
                 event_loop.exit();
             }

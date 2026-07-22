@@ -344,6 +344,7 @@ mod tests {
     #[cfg(all(
         feature = "acacia-render",
         feature = "acacia-render2d",
+        feature = "acacia-tilemap",
         feature = "acacia-render3d",
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",

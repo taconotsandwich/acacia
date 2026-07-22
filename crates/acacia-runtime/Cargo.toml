@@ -20,10 +20,18 @@ path = "src/main.rs"
 # `acacia-script-cs` engine package (which re-adds `scripting` explicitly). This
 # feature name and its entries are produced by the engine-package generator from
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
-default = ["scripting", "runtime-codecs", "gamepad", "hot-reload", "env-filter"]
+default = [
+    "scripting",
+    "runtime-codecs",
+    "content-lz4",
+    "gamepad",
+    "hot-reload",
+    "env-filter",
+]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
+    "dep:acacia-scripting-core",
     "acacia-script-cs/dotnet",
     "acacia-node/scripting",
 ]
@@ -38,6 +46,10 @@ scripting = [
 # to acacia-image declares `default-features = false`, so this entry is the
 # single switch that turns the `image` crate on or off in a game build.
 runtime-codecs = ["acacia-image?/codecs"]
+# Exactly one packed-content decoder is selected by acacia-build. `none`
+# selects neither feature, so a player cannot carry dormant codec libraries.
+content-lz4 = ["acacia-loader/lz4"]
+content-zstd = ["acacia-loader/zstd"]
 # Gamepad (gilrs) support: weak forward, acacia-input is only in the graph
 # when the acacia-input package is enabled. The runtime-graph edges to
 # acacia-input declare `default-features = false`, so this entry is the single
@@ -99,8 +111,8 @@ acacia-input = [
     "dep:acacia-input",
     "acacia-script-cs?/acacia-input",
 ]
-internal-core2d = ["acacia-script-cs?/internal-core2d"]
-internal-core3d = ["acacia-script-cs?/internal-core3d"]
+internal-core2d = ["acacia-node/dimension-2d", "acacia-script-cs?/internal-core2d"]
+internal-core3d = ["acacia-node/dimension-3d", "acacia-script-cs?/internal-core3d"]
 # Dedicated-server data/simulation slices for packages whose ordinary runtime
 # features also install presentation systems. These names are selected by the
 # engine-package catalog and are never exposed as user-facing build switches.
@@ -124,8 +136,6 @@ acacia-render = [
     "acacia-core",
     "dep:acacia-gpu",
     "dep:acacia-image",
-    "dep:acacia-material",
-    "dep:acacia-mesh",
     "dep:acacia-render",
     "dep:acacia-shader",
     "acacia-script-cs?/acacia-render",
@@ -133,14 +143,15 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/render",
     "internal-core2d",
     "acacia-script-cs?/acacia-render2d",
 ]
 acacia-render3d = [
     "acacia-render",
     "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "acacia-render/render3d",
     "internal-core3d",
     "acacia-animation?/runtime-render",
     "acacia-script-cs?/acacia-render3d",
@@ -236,6 +247,7 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
+    "acacia-render3d",
     "dep:acacia-video",
     "acacia-render",
     "acacia-script-cs?/acacia-video",
@@ -285,6 +297,7 @@ acacia-window = [
 scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
+    "dep:acacia-scripting-core",
     "dep:serde_json",
     "acacia-node/scripting",
 ]
@@ -292,6 +305,12 @@ acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-view-ui",
     "acacia-script-cs?/acacia-graph",
+]
+acacia-tilemap = [
+    "acacia-render2d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/render",
+    "acacia-script-cs?/acacia-tilemap",
 ]
 
 [dependencies]
@@ -317,7 +336,7 @@ acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
@@ -337,7 +356,7 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }

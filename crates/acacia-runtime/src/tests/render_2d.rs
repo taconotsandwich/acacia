@@ -95,8 +95,46 @@ fn runtime_2d_group_registers_unified_render2d_feature() {
     );
     assert!(
         !features.contains(&"acacia::tilemap"),
-        "runtime 2D group should not register a separate tilemap render feature; features: {features:?}"
+        "sprite-only 2D runtime should not register a tilemap render feature; features: {features:?}"
     );
+    #[cfg(feature = "acacia-tilemap")]
+    assert!(app
+        .world
+        .component_registry()
+        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap>())
+        .is_none());
+}
+
+#[cfg(all(
+    feature = "acacia-render2d",
+    feature = "acacia-tilemap",
+    not(feature = "server")
+))]
+#[test]
+fn tilemap_package_installs_the_integrated_2d_feature() {
+    let mut config = runtime_2d_config();
+    config.engine_packages.push("acacia-tilemap".to_string());
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_resource(acacia_render::RenderPipeline::new());
+    plugins::packages::apply_runtime_config(&mut app, &config);
+
+    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+    assert_eq!(
+        features
+            .iter()
+            .filter(|id| **id == "acacia::render2d")
+            .count(),
+        1
+    );
+    assert!(!features.contains(&"acacia::tilemap"));
+    assert!(app
+        .world
+        .component_registry()
+        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap>())
+        .is_some());
 }
 
 #[cfg(all(
@@ -111,8 +149,7 @@ fn runtime_2d_only_tail_targets_graph_output() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
-    app.add_plugin(acacia_render::RenderCorePlugin);
+    plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     plugins::render::add_2d_render_pipeline(&mut app);
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);

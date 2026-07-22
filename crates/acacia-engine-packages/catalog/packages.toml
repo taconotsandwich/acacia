@@ -26,7 +26,7 @@ crates = []
 runtime_features = ["scripting"]
 server_runtime_features = ["scripting"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-cs", "acacia-script-cs/dotnet", "acacia-node/scripting"]
+runtime_feature_entries = ["dep:acacia-script-cs", "dep:acacia-scripting-core", "acacia-script-cs/dotnet", "acacia-node/scripting"]
 
 [[packages]]
 id = "acacia-script-rs"
@@ -38,7 +38,7 @@ requires = ["acacia-core"]
 crates = []
 runtime_features = ["scripting-rs"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-rs", "dep:serde_json", "acacia-node/scripting"]
+runtime_feature_entries = ["dep:acacia-script-rs", "dep:acacia-scripting-core", "dep:serde_json", "acacia-node/scripting"]
 
 [[packages]]
 id = "acacia-editor"
@@ -78,22 +78,22 @@ editor_shell_feature_entries = ["dep:acacia-input", "acacia-editor?/editor-packa
 [[packages]]
 id = "acacia-render"
 display_name = "Rendering"
-description = "Shared renderer, viewport authoring view modes, render graph, GPU resources, meshes, materials, and images."
+description = "Shared render graph, GPU resources, shader delivery, render targets, and images."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-core"]
-crates = ["acacia-render", "acacia-gpu", "acacia-material", "acacia-mesh", "acacia-line", "acacia-post", "acacia-shader", "acacia-gizmos"]
+crates = ["acacia-render", "acacia-gpu", "acacia-shader", "acacia-gizmos"]
 runtime_features = ["acacia-render"]
 editor_features = ["editor-package-acacia-render"]
-runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "acacia-script-cs?/acacia-render"]
+runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader", "acacia-script-cs?/acacia-render"]
 import_feature_entries = ["dep:acacia-image", "dep:ctt", "dep:image"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render"]
-scripting_ffi_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "dep:acacia-render", "dep:acacia-shader"]
+scripting_ffi_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader"]
 editor_feature_entries = ["dep:acacia-shader", "acacia-import/acacia-render"]
 editor_manifest_feature_entries = ["dep:acacia-render"]
-editor_runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "acacia-runtime/acacia-render"]
-editor_shell_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:wgpu", "slint/renderer-skia", "slint/unstable-wgpu-29", "acacia-editor?/editor-package-acacia-render", "acacia-editor-manifest/editor-package-acacia-render", "acacia-editor-runtime/editor-package-acacia-render"]
+editor_runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-render", "acacia-runtime/acacia-render"]
+editor_shell_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-rhi-wgpu", "dep:acacia-shader", "dep:acacia-shader-aot", "dep:wgpu", "slint/renderer-skia", "slint/unstable-wgpu-29", "acacia-editor?/editor-package-acacia-render", "acacia-editor-manifest/editor-package-acacia-render", "acacia-editor-runtime/editor-package-acacia-render"]
 
 [[packages]]
 id = "acacia-window"
@@ -118,22 +118,42 @@ editor_shell_feature_entries = ["dep:acacia-window", "acacia-editor?/editor-pack
 [[packages]]
 id = "acacia-render2d"
 display_name = "2D Rendering"
-description = "2D renderer, sprites, tilemaps, Camera2D, and 2D materials."
+description = "2D renderer, sprites, Camera2D, and 2D materials."
+kind = "optional"
+domain = "feature"
+server_runtime_features = []
+requires = ["acacia-render"]
+crates = ["acacia-render2d"]
+runtime_features = ["acacia-render2d"]
+editor_features = ["editor-package-acacia-render2d"]
+runtime_feature_entries = ["dep:acacia-render2d", "internal-core2d", "acacia-script-cs?/acacia-render2d"]
+import_feature_entries = ["dep:acacia-render2d", "dep:asefile", "dep:crunch", "dep:earcutr", "dep:glob"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-render2d"]
+scripting_ffi_feature_entries = ["dep:acacia-render2d", "internal-core2d"]
+editor_feature_entries = ["acacia-import/acacia-render2d"]
+editor_manifest_feature_entries = ["dep:acacia-render2d"]
+editor_runtime_feature_entries = ["dep:acacia-render2d", "acacia-runtime/acacia-render2d"]
+editor_shell_feature_entries = ["dep:acacia-render2d", "acacia-editor?/editor-package-acacia-render2d", "acacia-editor-manifest/editor-package-acacia-render2d", "acacia-editor-runtime/editor-package-acacia-render2d"]
+
+[[packages]]
+id = "acacia-tilemap"
+display_name = "Tilemaps"
+description = "2D tile grids, tilesets, Tiled import, rendering, and optional collider generation."
 kind = "optional"
 domain = "feature"
 server_runtime_features = ["internal-server-tilemap"]
-requires = ["acacia-render"]
-crates = ["acacia-render2d", "acacia-tilemap"]
-runtime_features = ["acacia-render2d"]
-editor_features = ["editor-package-acacia-render2d"]
-runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-tilemap/render", "internal-core2d", "acacia-script-cs?/acacia-render2d"]
-import_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "dep:asefile", "dep:base64", "dep:crunch", "dep:earcutr", "dep:flate2", "dep:glob", "dep:quick-xml", "dep:zstd"]
-scripting_feature_entries = ["acacia-scripting-ffi/acacia-render2d"]
-scripting_ffi_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "internal-core2d"]
-editor_feature_entries = ["acacia-import/acacia-render2d"]
-editor_manifest_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap"]
-editor_runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-runtime/acacia-render2d"]
-editor_shell_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-editor?/editor-package-acacia-render2d", "acacia-editor-manifest/editor-package-acacia-render2d", "acacia-editor-runtime/editor-package-acacia-render2d"]
+requires = ["acacia-render2d"]
+crates = ["acacia-tilemap"]
+runtime_features = ["acacia-tilemap"]
+editor_features = ["editor-package-acacia-tilemap"]
+runtime_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render", "acacia-script-cs?/acacia-tilemap"]
+import_feature_entries = ["dep:acacia-tilemap", "dep:base64", "dep:flate2", "dep:quick-xml", "dep:zstd"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-tilemap"]
+scripting_ffi_feature_entries = ["dep:acacia-tilemap"]
+editor_feature_entries = ["acacia-import/acacia-tilemap"]
+editor_manifest_feature_entries = ["dep:acacia-tilemap"]
+editor_runtime_feature_entries = ["dep:acacia-tilemap", "acacia-runtime/acacia-tilemap"]
+editor_shell_feature_entries = ["dep:acacia-tilemap", "acacia-editor?/editor-package-acacia-tilemap", "acacia-editor-manifest/editor-package-acacia-tilemap", "acacia-editor-runtime/editor-package-acacia-tilemap"]
 
 [[packages]]
 id = "acacia-light2d"
@@ -162,16 +182,16 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-render"]
-crates = ["acacia-light", "acacia-mesh", "acacia-skybox"]
+crates = ["acacia-light", "acacia-line", "acacia-material", "acacia-mesh", "acacia-post", "acacia-skybox"]
 runtime_features = ["acacia-render3d"]
 editor_features = ["editor-package-acacia-render3d"]
-runtime_feature_entries = ["dep:acacia-line", "internal-core3d", "acacia-animation?/runtime-render", "acacia-script-cs?/acacia-render3d"]
+runtime_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-render/render3d", "internal-core3d", "acacia-animation?/runtime-render", "acacia-script-cs?/acacia-render3d"]
 import_feature_entries = []
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render3d"]
-scripting_ffi_feature_entries = ["internal-core3d"]
+scripting_ffi_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "acacia-render/render3d", "internal-core3d"]
 editor_feature_entries = ["dep:acacia-light", "dep:acacia-mesh", "acacia-import/acacia-render3d"]
-editor_runtime_feature_entries = ["dep:acacia-line", "acacia-animation?/runtime-render", "acacia-runtime/acacia-render3d"]
-editor_shell_feature_entries = ["dep:acacia-line", "acacia-animation?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
+editor_runtime_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-animation?/runtime-render", "acacia-runtime/acacia-render3d"]
+editor_shell_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-animation?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
 
 [[packages]]
 id = "acacia-import-gltf"
@@ -304,14 +324,14 @@ description = "Video assets, playback components, video textures, UI output, wor
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
-requires = ["acacia-ui", "acacia-audio"]
+requires = ["acacia-ui", "acacia-audio", "acacia-render3d"]
 crates = ["acacia-video"]
 runtime_features = ["acacia-video"]
 editor_features = ["editor-package-acacia-video"]
 runtime_feature_entries = ["dep:acacia-video", "acacia-render", "acacia-script-cs?/acacia-video"]
 import_feature_entries = ["dep:acacia-video"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-video"]
-scripting_ffi_feature_entries = ["dep:acacia-video"]
+scripting_ffi_feature_entries = ["dep:acacia-material", "dep:acacia-video"]
 editor_feature_entries = ["dep:acacia-video", "acacia-import/acacia-video"]
 editor_manifest_feature_entries = ["dep:acacia-video"]
 editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-video"]
