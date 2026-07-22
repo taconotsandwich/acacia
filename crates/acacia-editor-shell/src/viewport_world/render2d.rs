@@ -10,7 +10,7 @@ pub fn add_plugins(app: &mut App) {
 pub fn remove_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}
 
 pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_tilemap::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
         "ldr",
     )));
 }

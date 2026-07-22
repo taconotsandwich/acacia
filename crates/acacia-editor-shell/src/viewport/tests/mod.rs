@@ -6,7 +6,9 @@ use super::gizmo_2d::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
 ))]
 use super::picking2d_geometry::canvas2d_world_hit;
 #[cfg(feature = "editor-package-acacia-render2d")]
-use super::picking2d_geometry::{sprite_world_hit, world_to_cell};
+use super::picking2d_geometry::sprite_world_hit;
+#[cfg(feature = "editor-package-acacia-tilemap")]
+use super::picking2d_geometry::world_to_cell;
 use super::*;
 use acacia_core::AssetId;
 #[cfg(feature = "editor-package-acacia-render2d")]
@@ -91,6 +93,7 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
 
 mod asset_hydration;
 mod canvas_picking;
+#[cfg(feature = "editor-package-acacia-tilemap")]
 mod cell_geometry;
 mod display_and_camera;
 mod gizmo;
@@ -98,14 +101,17 @@ mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;
 mod sprite_picking;
+#[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
 mod ui_selection;
 
 use canvas_picking::world_to_pixel;
 use gizmo::node_at;
+#[cfg(feature = "editor-package-acacia-tilemap")]
+use runtime_ui::loaded_tileset_2d;
 use runtime_ui::{
-    drive_preview_ui_systems, loaded_atlas_2d, loaded_sprite_2d, loaded_tileset_2d,
-    loaded_ui_document, preview_canvas_state, preview_dom_index, preview_normalized_center,
-    screen_camera_canvas, screen_space_canvas, spawn_sprite_node, unloaded_sprite_2d,
-    world_space_canvas, PREVIEW_PICK_FIXTURE,
+    drive_preview_ui_systems, loaded_atlas_2d, loaded_sprite_2d, loaded_ui_document,
+    preview_canvas_state, preview_dom_index, preview_normalized_center, screen_camera_canvas,
+    screen_space_canvas, spawn_sprite_node, unloaded_sprite_2d, world_space_canvas,
+    PREVIEW_PICK_FIXTURE,
 };

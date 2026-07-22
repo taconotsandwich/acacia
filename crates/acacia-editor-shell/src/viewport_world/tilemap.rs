@@ -4,7 +4,7 @@ use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(acacia_tilemap::TilemapPlugin);
-    app.add_plugin(acacia_tilemap::TilemapRenderPrepPlugin);
+    app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
 }
 
 pub fn remove_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}

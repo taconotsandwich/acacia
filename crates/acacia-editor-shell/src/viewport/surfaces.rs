@@ -1,8 +1,8 @@
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_render::camera::Camera3D;
 use acacia_render::components::MeshFilter;
+use acacia_render::Camera3D;
 
 #[path = "surfaces/editor_2d.rs"]
 mod editor_2d;
@@ -20,12 +20,22 @@ impl ViewportRenderer {
                 .world
                 .iter_all_instances::<acacia_render2d::SpriteRenderer2D>()
                 .is_empty()
-            || !self
-                .app
-                .world
-                .iter_all_instances::<acacia_tilemap::Tilemap>()
-                .is_empty()
+            || self.has_tilemap_surface()
             || self.has_world_space_canvas2d()
+    }
+
+    #[cfg(feature = "editor-package-acacia-tilemap")]
+    fn has_tilemap_surface(&self) -> bool {
+        !self
+            .app
+            .world
+            .iter_all_instances::<acacia_tilemap::Tilemap>()
+            .is_empty()
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-tilemap"))]
+    fn has_tilemap_surface(&self) -> bool {
+        false
     }
 
     #[cfg(not(feature = "editor-package-acacia-render2d"))]

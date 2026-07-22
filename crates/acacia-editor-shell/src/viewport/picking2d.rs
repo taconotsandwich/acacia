@@ -6,7 +6,9 @@ use glam::Vec2;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking2d_geometry::canvas2d_world_hit;
-use super::picking2d_geometry::{sprite_world_hit, tilemap_world_hit};
+use super::picking2d_geometry::sprite_world_hit;
+#[cfg(feature = "editor-package-acacia-tilemap")]
+use super::picking2d_geometry::tilemap_world_hit;
 use super::ViewportRenderer;
 
 /// Draw-order key for 2D picking. Larger means drawn later (visually on top),
@@ -112,6 +114,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-tilemap")]
     for (entity, tilemap) in renderer
         .app
         .world
@@ -195,6 +198,7 @@ fn resolve_pick_sprite(
 /// Resolve the tilemap's tile size in pixels through its tileset, mirroring the
 /// render path's canonical-handle fallback. Returns `None` when the tileset
 /// asset is not loaded.
+#[cfg(feature = "editor-package-acacia-tilemap")]
 fn resolve_pick_tile_size(
     renderer: &ViewportRenderer,
     tilemap: &acacia_tilemap::Tilemap,

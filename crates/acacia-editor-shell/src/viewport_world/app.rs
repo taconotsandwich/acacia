@@ -4,16 +4,20 @@ use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
+#[cfg(feature = "editor-package-acacia-render")]
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::OnceLock;
 
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::render2d;
+#[cfg(feature = "editor-package-acacia-tilemap")]
+use super::tilemap;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
 #[cfg(feature = "editor-package-acacia-video")]
 use super::video;
 use super::{pipeline, render3d};
-#[cfg(feature = "editor-package-acacia-render2d")]
-use super::{render2d, tilemap};
 
 #[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
@@ -23,7 +27,8 @@ pub fn build_editor_viewport_app() -> App {
 #[cfg(test)]
 pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| GpuDevice::new(None).ok()).clone()
+    GPU.get_or_init(|| crate::app::create_editor_gpu().ok())
+        .clone()
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
@@ -35,6 +40,13 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
+    #[cfg(feature = "editor-package-acacia-render")]
+    app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::new(
+        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
+            "ACACIA_EDITOR_SHADER_LIBRARY_PATH"
+        )))
+        .expect("editor shader library must be a valid baked artifact"),
+    )));
     render3d::add_plugins(&mut app);
     #[cfg(all(
         feature = "editor-package-acacia-animation",
@@ -52,7 +64,7 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
     super::navigation::add_plugin(&mut app);
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-tilemap")]
     tilemap::add_plugins(&mut app);
     // In-world video registers the authoring component and data systems.
     #[cfg(feature = "editor-package-acacia-video")]

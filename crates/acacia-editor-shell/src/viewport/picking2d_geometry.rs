@@ -65,6 +65,7 @@ pub(super) fn sprite_world_hit(
 /// Map a world-space point to the in-bounds grid cell that owns it, for either
 /// tilemap projection. This is the single inverse of the render path's
 /// cell-to-world placement, shared by every world-to-cell consumer.
+#[cfg(feature = "editor-package-acacia-tilemap")]
 pub(super) fn world_to_cell(
     world_pt: Vec2,
     origin: Vec2,
@@ -100,6 +101,7 @@ pub(super) fn world_to_cell(
 /// Test whether world-space point `world_pt` lands on an occupied tile of a
 /// tilemap layer. The clicked cell is resolved by [`world_to_cell`] and the
 /// test reports a hit only when that cell is in bounds and occupied.
+#[cfg(feature = "editor-package-acacia-tilemap")]
 pub(super) fn tilemap_world_hit(
     world_pt: Vec2,
     origin: Vec2,

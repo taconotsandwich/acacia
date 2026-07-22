@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::components::MeshFilter;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render::ScreenSize;
+use acacia_render::{Camera3D, Projection};
 #[cfg(feature = "editor-package-acacia-render2d")]
 use glam::Vec2;
 use glam::{Mat4, Vec3};

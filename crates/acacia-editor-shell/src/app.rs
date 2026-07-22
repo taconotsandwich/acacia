@@ -36,6 +36,8 @@ mod floating_windows;
 mod game_view;
 mod game_view_input;
 mod gpu_context;
+#[cfg(all(test, feature = "editor-package-acacia-render"))]
+pub(crate) use gpu_context::create_editor_gpu;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_actions;
 #[cfg(feature = "editor-package-acacia-graph")]

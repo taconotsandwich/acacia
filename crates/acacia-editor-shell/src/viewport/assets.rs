@@ -42,11 +42,14 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
         for id in refs.anim_clips {
             server.load::<acacia_render2d::AnimationClip2D>(id);
         }
-        for id in refs.tilesets {
-            server.load::<acacia_tilemap::Tileset>(id);
-        }
-        for id in refs.tile_data {
-            server.load::<acacia_tilemap::TileData>(id);
+        #[cfg(feature = "editor-package-acacia-tilemap")]
+        {
+            for id in refs.tilesets {
+                server.load::<acacia_tilemap::Tileset>(id);
+            }
+            for id in refs.tile_data {
+                server.load::<acacia_tilemap::TileData>(id);
+            }
         }
     }
 }
@@ -77,8 +80,11 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
             &refs.anim_clips,
             &mut status,
         );
-        count_asset_states::<acacia_tilemap::Tileset>(server, &refs.tilesets, &mut status);
-        count_asset_states::<acacia_tilemap::TileData>(server, &refs.tile_data, &mut status);
+        #[cfg(feature = "editor-package-acacia-tilemap")]
+        {
+            count_asset_states::<acacia_tilemap::Tileset>(server, &refs.tilesets, &mut status);
+            count_asset_states::<acacia_tilemap::TileData>(server, &refs.tile_data, &mut status);
+        }
         status
     }
 }
@@ -101,9 +107,12 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     for (_, animator) in world.iter_all_instances::<acacia_render2d::Animator2D>() {
         push_asset_id(&mut refs.anim_clips, animator.animation().id());
     }
-    for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
-        push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
-        push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
+    #[cfg(feature = "editor-package-acacia-tilemap")]
+    {
+        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
+            push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
+            push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
+        }
     }
     refs
 }

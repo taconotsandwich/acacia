@@ -4,7 +4,7 @@ use acacia_app::ProfilerPlugin;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
-use acacia_render::camera::{Camera3D, CameraClearMode};
+use acacia_render::{Camera3D, CameraClearMode};
 use glam::Vec2;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
@@ -44,7 +44,7 @@ impl ViewportRenderer {
         // profiler panel reads `ProfilerStateRes` back each tick, the same way
         // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.
         app.add_plugin(ProfilerPlugin);
-        // Camera3D is registered by RenderGraphPlugin and GlobalTransform3D by the
+        // Camera3D is registered by Render3DPlugin and GlobalTransform3D by the
         // preview app; both registrations are idempotent.
         app.world.register_component::<Camera3D>("Camera3D");
         app.world

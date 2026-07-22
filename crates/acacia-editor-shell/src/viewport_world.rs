@@ -15,7 +15,7 @@ mod pipeline;
 mod render2d;
 #[path = "viewport_world/render3d.rs"]
 mod render3d;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-tilemap")]
 #[path = "viewport_world/tilemap.rs"]
 mod tilemap;
 #[cfg(feature = "editor-package-acacia-ui")]

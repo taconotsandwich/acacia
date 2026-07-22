@@ -68,6 +68,7 @@ pub(super) fn spawn_sprite_node(
 
 /// Loaded tileset handle with the given pixel tile size. Tile defs are
 /// irrelevant to whole-layer picking, so the list is empty.
+#[cfg(feature = "editor-package-acacia-tilemap")]
 pub(super) fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset> {
     let tileset = acacia_tilemap::Tileset {
         atlas: loaded_atlas_2d(),

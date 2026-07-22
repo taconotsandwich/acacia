@@ -62,10 +62,6 @@ impl ViewportRenderer {
                 .iter_all_instances::<acacia_render2d::Camera2D>()
                 .len();
             stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
-            stats.prepared_tilemaps = world
-                .get_resource::<acacia_tilemap::TilemapPreparedFrame>()
-                .map(|frame| frame.len())
-                .unwrap_or_default();
             stats.sprite_render_resources = world
                 .get_resource::<acacia_render2d::SpriteRenderResources>()
                 .is_some();
@@ -78,9 +74,16 @@ impl ViewportRenderer {
             stats.sprite_instance_buffer = world
                 .get_resource::<acacia_render2d::SpriteInstanceBuffer>()
                 .is_some();
-            stats.tilemap_render_resources = world
-                .get_resource::<acacia_tilemap::TilemapRenderResources>()
-                .is_some();
+            #[cfg(feature = "editor-package-acacia-tilemap")]
+            {
+                stats.prepared_tilemaps = world
+                    .get_resource::<acacia_tilemap::TilemapPreparedFrame>()
+                    .map(|frame| frame.len())
+                    .unwrap_or_default();
+                stats.tilemap_render_resources = world
+                    .get_resource::<acacia_tilemap::TilemapRenderResources>()
+                    .is_some();
+            }
         }
         #[cfg(feature = "editor-package-acacia-render2d")]
         {
@@ -110,30 +113,33 @@ impl ViewportRenderer {
                         .count();
                 }
             }
-            if let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>() {
-                stats.prepared_tile_cells = frame
-                    .tilemaps
-                    .iter()
-                    .map(|tilemap| tilemap.visible_cell_count())
-                    .sum();
-                stats.prepared_nonzero_tiles = frame
-                    .tilemaps
-                    .iter()
-                    .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                    .filter(|tile| **tile != 0)
-                    .count();
-                stats.prepared_tile_atlases = frame
-                    .tilemaps
-                    .iter()
-                    .filter(|tilemap| tilemap.atlas_texture.is_some())
-                    .count();
-                if let Some(textures) = world.get_resource::<TextureStore>() {
-                    stats.prepared_tile_viewable_atlases = frame
+            #[cfg(feature = "editor-package-acacia-tilemap")]
+            {
+                if let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>() {
+                    stats.prepared_tile_cells = frame
                         .tilemaps
                         .iter()
-                        .filter_map(|tilemap| tilemap.atlas_texture)
-                        .filter(|texture| textures.view(*texture).is_ok())
+                        .map(|tilemap| tilemap.visible_cell_count())
+                        .sum();
+                    stats.prepared_nonzero_tiles = frame
+                        .tilemaps
+                        .iter()
+                        .flat_map(|tilemap| tilemap.tile_buffer.iter())
+                        .filter(|tile| **tile != 0)
                         .count();
+                    stats.prepared_tile_atlases = frame
+                        .tilemaps
+                        .iter()
+                        .filter(|tilemap| tilemap.atlas_texture.is_some())
+                        .count();
+                    if let Some(textures) = world.get_resource::<TextureStore>() {
+                        stats.prepared_tile_viewable_atlases = frame
+                            .tilemaps
+                            .iter()
+                            .filter_map(|tilemap| tilemap.atlas_texture)
+                            .filter(|texture| textures.view(*texture).is_ok())
+                            .count();
+                    }
                 }
             }
 
@@ -153,19 +159,24 @@ impl ViewportRenderer {
                 }
             }
 
-            for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
-                stats.tilemaps += 1;
-                let tileset_id = tilemap.tileset().id();
-                if server.is_some_and(|server| server.has_catalog_entry(tileset_id)) {
-                    stats.tile_catalog_hits += 1;
-                }
-                let loaded = tilemap.tileset().get().is_some()
-                    || server
-                        .and_then(|server| server.get_handle::<acacia_tilemap::Tileset>(tileset_id))
-                        .and_then(|handle| handle.get())
-                        .is_some();
-                if loaded {
-                    stats.tile_loaded += 1;
+            #[cfg(feature = "editor-package-acacia-tilemap")]
+            {
+                for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
+                    stats.tilemaps += 1;
+                    let tileset_id = tilemap.tileset().id();
+                    if server.is_some_and(|server| server.has_catalog_entry(tileset_id)) {
+                        stats.tile_catalog_hits += 1;
+                    }
+                    let loaded = tilemap.tileset().get().is_some()
+                        || server
+                            .and_then(|server| {
+                                server.get_handle::<acacia_tilemap::Tileset>(tileset_id)
+                            })
+                            .and_then(|handle| handle.get())
+                            .is_some();
+                    if loaded {
+                        stats.tile_loaded += 1;
+                    }
                 }
             }
         }

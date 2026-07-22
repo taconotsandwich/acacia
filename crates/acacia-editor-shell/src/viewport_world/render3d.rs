@@ -1,12 +1,12 @@
 use acacia_app::App;
 use acacia_gpu::GpuPlugin;
 use acacia_material::{CompositeFeature, TonemapFeature, UnlitPlugin};
-use acacia_render::{ImmediateOverlayFeature, RenderGraphPlugin};
+use acacia_render::{ImmediateOverlayFeature, Render3DPlugin};
 
 use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
-    app.add_plugin(RenderGraphPlugin);
+    app.add_plugin(Render3DPlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]

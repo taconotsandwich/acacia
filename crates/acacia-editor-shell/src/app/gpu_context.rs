@@ -1,5 +1,18 @@
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_gpu::GpuDevice;
+use std::sync::Arc;
+
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_gpu::{GpuDevice, GraphicsConfig};
+
+#[cfg(feature = "editor-package-acacia-render")]
+pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
+    GpuDevice::new_with_backend_factory(
+        None,
+        &GraphicsConfig::default(),
+        "wgpu",
+        Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+    )
+}
 
 pub(super) struct EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
@@ -22,7 +35,7 @@ impl EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
     fn initialize_gpu() -> Result<Option<Self>, slint::PlatformError> {
         slint::BackendSelector::new().select()?;
-        let gpu = match GpuDevice::new(None) {
+        let gpu = match create_editor_gpu() {
             Ok(gpu) => gpu,
             Err(err) => {
                 tracing::warn!(

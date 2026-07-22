@@ -1,5 +1,5 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::camera::Camera3D;
+use acacia_render::Camera3D;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render::ScreenSize;
 

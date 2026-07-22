@@ -134,11 +134,36 @@ mod gpu_tests {
     use std::time::Duration;
     use uuid::Uuid;
 
-    /// A scaffold-style untextured unlit material (renders non-blank regardless
-    /// of lighting), mirroring the shape `default.acaciadata` carries.
-    const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlit\"\n\n\
-         base_color = [1.0, 1.0, 1.0, 1.0]\n\
-         alpha_mode = \"opaque\"\n";
+    fn default_unlit_material() -> Vec<u8> {
+        let mut material = acacia_binary::Table::new();
+        material.insert(
+            "type".to_string(),
+            acacia_binary::Value::String("acacia.material.unlit".to_string()),
+        );
+        material.insert(
+            "base_color".to_string(),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(1.0),
+                acacia_binary::Value::Float(1.0),
+                acacia_binary::Value::Float(1.0),
+                acacia_binary::Value::Float(1.0),
+            ]),
+        );
+        material.insert(
+            "alpha_mode".to_string(),
+            acacia_binary::Value::String("opaque".to_string()),
+        );
+        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(material))
+    }
+
+    fn editor_renderer() -> Option<ViewportRenderer> {
+        let gpu = crate::app::create_editor_gpu().ok()?;
+        Some(ViewportRenderer::new_with_gpu(
+            THUMBNAIL_RENDER_SIZE,
+            THUMBNAIL_RENDER_SIZE,
+            gpu,
+        ))
+    }
 
     fn write_fragment_manifest(
         cache_dir: &std::path::Path,
@@ -230,13 +255,12 @@ mod gpu_tests {
     /// End-to-end GPU coverage: the framed thumbnail world (a real mesh + unlit
     /// material under `thumbnail_camera_node`/`thumbnail_light_node`) rendered
     /// through `render_runtime` must produce a non-blank frame. Exercises the
-    /// real Metal readback path here. Skips cleanly if no GPU device is available.
+    /// editor-selected RHI readback path. Skips cleanly if no GPU device is available.
     #[test]
     fn framed_model_thumbnail_renders_non_blank() {
-        let mut renderer = ViewportRenderer::new(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
-        if !renderer.gpu_ready() {
+        let Some(mut renderer) = editor_renderer() else {
             return;
-        }
+        };
 
         let dir = tempfile::tempdir().unwrap();
         let cache_dir = dir.path().join("desktop");
@@ -247,7 +271,7 @@ mod gpu_tests {
         let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
         let material_path = cache_dir.join(format!("{material_id}.materialdata"));
         std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
-        std::fs::write(&material_path, DEFAULT_UNLIT_ACACIADATA).unwrap();
+        std::fs::write(&material_path, default_unlit_material()).unwrap();
         write_manifest_output(
             dir.path(),
             &format!("assets/{mesh_id}.source"),
@@ -370,10 +394,9 @@ mod gpu_tests {
     /// Skips cleanly if no GPU device is available.
     #[test]
     fn framed_fragment_instance_thumbnail_renders_non_blank() {
-        let mut renderer = ViewportRenderer::new(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
-        if !renderer.gpu_ready() {
+        let Some(mut renderer) = editor_renderer() else {
             return;
-        }
+        };
 
         let project = tempfile::tempdir().unwrap();
         // The per-profile import cache doubles as the renderer's mesh cache dir.
@@ -386,7 +409,7 @@ mod gpu_tests {
         let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
         let material_path = cache_dir.join(format!("{material_id}.materialdata"));
         std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
-        std::fs::write(&material_path, DEFAULT_UNLIT_ACACIADATA).unwrap();
+        std::fs::write(&material_path, default_unlit_material()).unwrap();
         let import_cache_dir = project_import_cache_dir(project.path());
         write_manifest_output(
             &import_cache_dir,

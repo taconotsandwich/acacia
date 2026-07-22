@@ -1,6 +1,6 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::camera::{Camera3D, Projection};
 use acacia_render::components::MeshFilter;
+use acacia_render::{Camera3D, Projection};
 use glam::{Mat4, Vec3};
 
 use super::drawing::{draw_line, project_world_point};
