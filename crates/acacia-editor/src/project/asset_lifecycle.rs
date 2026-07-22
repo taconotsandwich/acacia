@@ -51,13 +51,23 @@ pub(crate) fn load_asset_registry_with_scan(
     if changed {
         write_asset_registry(&registry_path, &registry)?;
     }
-    asset_entries_from_registry(project_dir, &registry, scan)
+    let scan_context = match scan {
+        AssetLifecycleScan::Fast => AssetLifecycleScanContext::Fast,
+        AssetLifecycleScan::Full => AssetLifecycleScanContext::Full(&importers),
+    };
+    asset_entries_from_registry_with_context(project_dir, &registry, scan_context)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum AssetLifecycleScan {
     Fast,
     Full,
+}
+
+#[derive(Clone, Copy)]
+enum AssetLifecycleScanContext<'a> {
+    Fast,
+    Full(&'a ImporterRegistry),
 }
 
 pub(crate) fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<String> {
@@ -371,6 +381,28 @@ pub(crate) fn asset_entries_from_registry(
     registry: &AssetRegistry,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    match scan {
+        AssetLifecycleScan::Fast => asset_entries_from_registry_with_context(
+            project_dir,
+            registry,
+            AssetLifecycleScanContext::Fast,
+        ),
+        AssetLifecycleScan::Full => {
+            let importers = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+            asset_entries_from_registry_with_context(
+                project_dir,
+                registry,
+                AssetLifecycleScanContext::Full(&importers),
+            )
+        }
+    }
+}
+
+fn asset_entries_from_registry_with_context(
+    project_dir: &Path,
+    registry: &AssetRegistry,
+    scan: AssetLifecycleScanContext<'_>,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let import_manifest = read_import_manifest(project_dir)?;
     // The harvested data-asset schema is read once per registry rebuild (mirroring
     // the import manifest) and reused for every entry. A missing/invalid manifest
@@ -381,7 +413,7 @@ pub(crate) fn asset_entries_from_registry(
         .all_entries()
         .iter()
         .map(|entry| {
-            asset_entry_from_registry_entry(
+            asset_entry_from_registry_entry_with_context(
                 project_dir,
                 entry,
                 &import_manifest,
@@ -414,6 +446,34 @@ pub(crate) fn asset_entry_from_registry_entry(
     import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScan,
+) -> Result<AssetEntry, EditorProjectError> {
+    match scan {
+        AssetLifecycleScan::Fast => asset_entry_from_registry_entry_with_context(
+            project_dir,
+            entry,
+            import_manifest,
+            data_manifest,
+            AssetLifecycleScanContext::Fast,
+        ),
+        AssetLifecycleScan::Full => {
+            let importers = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+            asset_entry_from_registry_entry_with_context(
+                project_dir,
+                entry,
+                import_manifest,
+                data_manifest,
+                AssetLifecycleScanContext::Full(&importers),
+            )
+        }
+    }
+}
+
+fn asset_entry_from_registry_entry_with_context(
+    project_dir: &Path,
+    entry: &RegistryEntry,
+    import_manifest: &ImportManifest,
+    data_manifest: &DataAssetManifest,
+    scan: AssetLifecycleScanContext<'_>,
 ) -> Result<AssetEntry, EditorProjectError> {
     let path = entry.path.clone();
     let kind = entry
@@ -474,7 +534,7 @@ fn asset_lifecycle_state(
     project_dir: &Path,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
-    scan: AssetLifecycleScan,
+    scan: AssetLifecycleScanContext<'_>,
 ) -> Result<AssetLifecycleState, EditorProjectError> {
     let source_path = source_path_from_registry_path(&entry.path);
     let Some(source_file) = resolve_asset_source_file(project_dir, &source_path)? else {
@@ -487,11 +547,10 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::Registered);
     };
 
-    if scan == AssetLifecycleScan::Fast {
-        return Ok(AssetLifecycleState::Imported);
-    }
-
-    let importers = importer_registry_for_project(project_dir, active_profile.clone())?;
+    let importers = match scan {
+        AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
+        AssetLifecycleScanContext::Full(importers) => importers,
+    };
     if !importers.has_importer_for_file(&source_file) {
         return Ok(AssetLifecycleState::ImportStale);
     }

@@ -1,9 +1,13 @@
 use super::*;
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_import::CopyImporter;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
 
 struct DependencyImporter;
 
@@ -163,4 +167,98 @@ fn project_importable_extensions_respect_enabled_packages() {
     let audio_extensions =
         project_importable_extensions(audio_project.path()).expect("resolve audio catalog");
     assert!(audio_extensions.contains(&"wav".to_string()));
+}
+
+struct LifecycleImporter {
+    analyses: Arc<AtomicUsize>,
+}
+
+impl Importer for LifecycleImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata::new(
+            "test-lifecycle",
+            "v1",
+            "acacia-core",
+            ["lifecycletest"],
+            ImportStage::Source,
+        )
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("lifecycle");
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(&ctx.source_path, &output_path)?;
+        let output_hash = hash_file(&output_path)?;
+        Ok(ImportResult::single(
+            ctx.asset_id,
+            "LifecycleAsset",
+            output_path.to_string_lossy(),
+            output_hash,
+            Vec::new(),
+        ))
+    }
+
+    fn analyze(
+        &self,
+        _source: &Path,
+        _asset_dir: &Path,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        self.analyses.fetch_add(1, Ordering::Relaxed);
+        Ok(ImportAnalysis::default())
+    }
+}
+
+#[test]
+fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    write_manifest(project_dir.path(), &[]);
+    let assets_dir = project_dir.path().join("assets");
+    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
+    let sources = [
+        assets_dir.join("first.lifecycletest"),
+        assets_dir.join("second.lifecycletest"),
+    ];
+    for source in &sources {
+        std::fs::write(source, source.to_string_lossy().as_bytes()).expect("write source");
+    }
+
+    let mut import_registry = ImporterRegistry::new();
+    import_registry
+        .register(LifecycleImporter {
+            analyses: Arc::new(AtomicUsize::new(0)),
+        })
+        .expect("register lifecycle importer");
+    let cache_dir = project_import_cache_dir(project_dir.path());
+    let mut pipeline = import_registry.into_pipeline(&assets_dir, &cache_dir);
+    for source in &sources {
+        pipeline
+            .import_file(source)
+            .expect("import lifecycle source");
+    }
+    pipeline.save_state().expect("save imported state");
+
+    let registry = read_asset_registry(&project_dir.path().join("assets.registry"))
+        .expect("read imported registry");
+    let analyses = Arc::new(AtomicUsize::new(0));
+    let mut scan_registry = ImporterRegistry::new();
+    scan_registry
+        .register(LifecycleImporter {
+            analyses: Arc::clone(&analyses),
+        })
+        .expect("register scan importer");
+
+    let entries = asset_entries_from_registry_with_context(
+        project_dir.path(),
+        &registry,
+        AssetLifecycleScanContext::Full(&scan_registry),
+    )
+    .expect("run full lifecycle scan");
+
+    assert_eq!(entries.len(), 2);
+    assert!(entries
+        .iter()
+        .all(|entry| entry.lifecycle_state == AssetLifecycleState::Imported));
+    assert_eq!(analyses.load(Ordering::Relaxed), 2);
 }
