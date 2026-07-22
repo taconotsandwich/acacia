@@ -132,8 +132,8 @@ mod tests {
     fn extensions_include_gltf_and_glb() {
         let importer = GltfImporter::default();
         let exts = importer.metadata().extensions;
-        assert!(exts.contains(&"gltf"));
-        assert!(exts.contains(&"glb"));
+        assert!(exts.iter().any(|extension| extension == "gltf"));
+        assert!(exts.iter().any(|extension| extension == "glb"));
     }
 
     #[test]

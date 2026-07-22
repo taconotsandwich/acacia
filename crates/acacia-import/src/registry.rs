@@ -247,6 +247,14 @@ mod tests {
     use crate::image_importer::ImageImporter;
     use std::path::PathBuf;
 
+    fn supports_extension(importer: &dyn Importer, extension: &str) -> bool {
+        importer
+            .metadata()
+            .extensions
+            .iter()
+            .any(|candidate| candidate == extension)
+    }
+
     #[test]
     fn builtins_registration_is_split_by_package_domain() {
         let builtins_src = include_str!("registry/builtins.rs");
@@ -308,13 +316,13 @@ mod tests {
             .register(GltfImporter::default())
             .expect("register glTF importer");
         let importer = registry.resolve(Path::new("model.glb")).unwrap();
-        assert!(importer.metadata().extensions.contains(&"glb"));
-        assert!(importer.metadata().extensions.contains(&"gltf"));
+        assert!(supports_extension(importer, "glb"));
+        assert!(supports_extension(importer, "gltf"));
         assert_eq!(
             registry
                 .resolve_by_id("gltf")
                 .map(|importer| importer.metadata().id),
-            Ok("gltf")
+            Ok("gltf".to_owned())
         );
     }
 
@@ -329,7 +337,7 @@ mod tests {
             .register(ImageImporter::default())
             .expect("register image importer");
         let importer = registry.resolve(Path::new("photo.PNG")).unwrap();
-        assert!(importer.metadata().extensions.contains(&"png"));
+        assert!(supports_extension(importer, "png"));
     }
 
     #[cfg(all(
@@ -349,48 +357,45 @@ mod tests {
         let registry = ImporterRegistry::with_defaults();
 
         let glb = registry.resolve(Path::new("a.glb")).unwrap();
-        assert!(glb.metadata().extensions.contains(&"glb"));
+        assert!(supports_extension(glb, "glb"));
 
         let fbx = registry.resolve(Path::new("character.fbx")).unwrap();
-        assert!(fbx.metadata().extensions.contains(&"fbx"));
+        assert!(supports_extension(fbx, "fbx"));
 
         let obj = registry.resolve(Path::new("prop.obj")).unwrap();
-        assert!(obj.metadata().extensions.contains(&"obj"));
+        assert!(supports_extension(obj, "obj"));
         assert_eq!(
             registry
                 .resolve_by_id("obj")
                 .map(|importer| importer.metadata().id),
-            Ok("obj")
+            Ok("obj".to_owned())
         );
 
         let png = registry.resolve(Path::new("b.png")).unwrap();
-        assert!(png.metadata().extensions.contains(&"png"));
+        assert!(supports_extension(png, "png"));
 
         let hdr = registry.resolve(Path::new("sky.hdr")).unwrap();
-        assert!(hdr.metadata().extensions.contains(&"hdr"));
+        assert!(supports_extension(hdr, "hdr"));
 
         let txt = registry.resolve(Path::new("c.txt")).unwrap();
-        assert!(txt.metadata().extensions.contains(&"txt"));
+        assert!(supports_extension(txt, "txt"));
 
         let wgsl = registry.resolve(Path::new("d.wgsl")).unwrap();
-        assert!(wgsl.metadata().extensions.contains(&"wgsl"));
+        assert!(supports_extension(wgsl, "wgsl"));
 
         let wav = registry.resolve(Path::new("e.wav")).unwrap();
-        assert!(wav.metadata().extensions.contains(&"wav"));
+        assert!(supports_extension(wav, "wav"));
 
         let ogg = registry.resolve(Path::new("f.ogg")).unwrap();
-        assert!(ogg.metadata().extensions.contains(&"ogg"));
+        assert!(supports_extension(ogg, "ogg"));
 
         let tileset_import = registry
             .resolve(Path::new("terrain.tilesetimport"))
             .unwrap();
-        assert!(tileset_import
-            .metadata()
-            .extensions
-            .contains(&"tilesetimport"));
+        assert!(supports_extension(tileset_import, "tilesetimport"));
 
         let tmx = registry.resolve(Path::new("level.tmx")).unwrap();
-        assert!(tmx.metadata().extensions.contains(&"tmx"));
+        assert!(supports_extension(tmx, "tmx"));
         assert_eq!(
             tmx.metadata().algorithm_version,
             crate::TILED_MAP_IMPORTER_FINGERPRINT,
@@ -398,7 +403,7 @@ mod tests {
         );
 
         let terrain = registry.resolve(Path::new("world.terrain-tile")).unwrap();
-        assert!(terrain.metadata().extensions.contains(&"terrain-tile"));
+        assert!(supports_extension(terrain, "terrain-tile"));
         assert_eq!(
             terrain.metadata().algorithm_version,
             crate::TERRAIN_TILE_IMPORTER_V1,
@@ -406,7 +411,7 @@ mod tests {
         );
 
         let tmj = registry.resolve(Path::new("level.tmj")).unwrap();
-        assert!(tmj.metadata().extensions.contains(&"tmj"));
+        assert!(supports_extension(tmj, "tmj"));
         assert_eq!(
             tmj.metadata().algorithm_version,
             crate::TILED_MAP_IMPORTER_FINGERPRINT,
@@ -414,7 +419,7 @@ mod tests {
         );
 
         let html = registry.resolve(Path::new("ui/hud.html")).unwrap();
-        assert!(html.metadata().extensions.contains(&"html"));
+        assert!(supports_extension(html, "html"));
         assert_eq!(
             html.metadata().algorithm_version,
             crate::UI_DOCUMENT_IMPORTER_V1,

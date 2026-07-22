@@ -188,7 +188,11 @@ fn registry_routes_acaciadata_to_typed_data_importer() {
 fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
     let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
-    assert!(importer.metadata().extensions.contains(&"spriteatlas"));
+    assert!(importer
+        .metadata()
+        .extensions
+        .iter()
+        .any(|extension| extension == "spriteatlas"));
 }
 
 /// Build an `ImportPipeline` from the registry helper and confirm it still

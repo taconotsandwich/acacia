@@ -296,15 +296,15 @@ mod tests {
     fn extensions_include_all_image_formats() {
         let importer = ImageImporter::default();
         let exts = importer.metadata().extensions;
-        assert!(exts.contains(&"png"));
-        assert!(exts.contains(&"jpg"));
-        assert!(exts.contains(&"jpeg"));
-        assert!(exts.contains(&"tga"));
-        assert!(exts.contains(&"bmp"));
-        assert!(exts.contains(&"hdr"));
-        assert!(exts.contains(&"webp"));
-        assert!(exts.contains(&"gif"));
-        assert!(exts.contains(&"tiff"));
+        assert!(exts.iter().any(|extension| extension == "png"));
+        assert!(exts.iter().any(|extension| extension == "jpg"));
+        assert!(exts.iter().any(|extension| extension == "jpeg"));
+        assert!(exts.iter().any(|extension| extension == "tga"));
+        assert!(exts.iter().any(|extension| extension == "bmp"));
+        assert!(exts.iter().any(|extension| extension == "hdr"));
+        assert!(exts.iter().any(|extension| extension == "webp"));
+        assert!(exts.iter().any(|extension| extension == "gif"));
+        assert!(exts.iter().any(|extension| extension == "tiff"));
     }
 
     #[test]

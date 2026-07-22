@@ -289,8 +289,8 @@ mod tests {
     fn extensions_contains_wav_and_ogg() {
         let importer = AudioImporter;
         let exts = importer.metadata().extensions;
-        assert!(exts.contains(&"wav"));
-        assert!(exts.contains(&"ogg"));
+        assert!(exts.iter().any(|extension| extension == "wav"));
+        assert!(exts.iter().any(|extension| extension == "ogg"));
     }
 
     #[test]
