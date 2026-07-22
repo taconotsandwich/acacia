@@ -84,7 +84,8 @@ pub fn build_shader_library(
     build_prepared_shader_library(variants, backends)
 }
 
-pub fn build_engine_and_project_shader_library(
+pub fn build_player_shader_library(
+    engine_registries: &[CrateRegistry],
     project: &[ProjectShaderSource],
     content_variants: &[ComposedVariant],
     backends: &[ShaderBackend],
@@ -131,8 +132,7 @@ pub fn build_engine_and_project_shader_library(
         built_project.push(BuiltProjectShader { library_key, asset });
     }
 
-    let mut variants =
-        prepare_variants(ENGINE_SHADER_REGISTRIES).map_err(ShaderLibraryBuildError::new)?;
+    let mut variants = prepare_variants(engine_registries).map_err(ShaderLibraryBuildError::new)?;
     let mut unique_content = Vec::<ComposedVariant>::new();
     for variant in content_variants {
         if let Some(existing) = unique_content.iter().find(|existing| {
@@ -444,7 +444,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         ];
 
         let (library, built) =
-            build_engine_and_project_shader_library(&sources, &[], &[ShaderBackend::Wgpu]).unwrap();
+            build_player_shader_library(&[], &sources, &[], &[ShaderBackend::Wgpu]).unwrap();
         let root = built
             .iter()
             .find(|shader| shader.library_key == "project://root")
@@ -488,15 +488,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 source: SOURCE.to_string(),
             },
         ];
-        assert!(build_engine_and_project_shader_library(
-            &duplicate_key,
-            &[],
-            &[ShaderBackend::Wgpu]
-        )
-        .err()
-        .expect("duplicate library key must fail")
-        .to_string()
-        .contains("library key"));
+        assert!(
+            build_player_shader_library(&[], &duplicate_key, &[], &[ShaderBackend::Wgpu])
+                .err()
+                .expect("duplicate library key must fail")
+                .to_string()
+                .contains("library key")
+        );
 
         let duplicate_path = [
             ProjectShaderSource {
@@ -510,15 +508,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 source: SOURCE.to_string(),
             },
         ];
-        assert!(build_engine_and_project_shader_library(
-            &duplicate_path,
-            &[],
-            &[ShaderBackend::Wgpu]
-        )
-        .err()
-        .expect("duplicate virtual path must fail")
-        .to_string()
-        .contains("shader path"));
+        assert!(
+            build_player_shader_library(&[], &duplicate_path, &[], &[ShaderBackend::Wgpu])
+                .err()
+                .expect("duplicate virtual path must fail")
+                .to_string()
+                .contains("shader path")
+        );
     }
 
     #[test]
@@ -536,7 +532,7 @@ fn main() {
 "#
             .to_string(),
         }];
-        let error = build_engine_and_project_shader_library(&project, &[], &[ShaderBackend::Wgpu])
+        let error = build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu])
             .err()
             .expect("sampler-backed ComputeShader must fail");
 
@@ -552,8 +548,7 @@ fn main() {
             source: SOURCE.to_string(),
         }];
         let (library, built) =
-            build_engine_and_project_shader_library(&project, &[], &[ShaderBackend::Metal])
-                .unwrap();
+            build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal]).unwrap();
         let asset = built[0].asset.as_ref().unwrap();
         let project_package = library.package(asset.key()).unwrap();
         assert!(project_package.artifact(BackendId::WGPU).is_none());

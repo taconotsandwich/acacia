@@ -7,9 +7,9 @@ use super::native_plugins::{
     staticlib_filename_for_target,
 };
 use super::runtime::{
-    build_features_cargo_features, remove_runtime_build_receipt, runtime_target_abi_matches_host,
-    write_runtime_build_receipt, RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
-    RUNTIME_BUILD_RECEIPT_V1,
+    build_features_cargo_features, content_compression_cargo_feature, remove_runtime_build_receipt,
+    runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
+    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_V1,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;

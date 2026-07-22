@@ -113,6 +113,36 @@ fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
 }
 
 #[test]
+fn packed_content_compiles_exactly_its_selected_decoder() {
+    use acacia_project::manifest::{BuildReleaseSection, PackCompression};
+
+    let mut release = BuildReleaseSection::default();
+    release.pack_compression = PackCompression::None;
+    assert_eq!(
+        content_compression_cargo_feature(&release, BuildProfile::Release),
+        None
+    );
+
+    release.pack_compression = PackCompression::Lz4;
+    assert_eq!(
+        content_compression_cargo_feature(&release, BuildProfile::Release),
+        Some("content-lz4")
+    );
+
+    release.pack_compression = PackCompression::Zstd;
+    assert_eq!(
+        content_compression_cargo_feature(&release, BuildProfile::Release),
+        Some("content-zstd")
+    );
+
+    release.pack_compression = PackCompression::None;
+    assert_eq!(
+        content_compression_cargo_feature(&release, BuildProfile::Dev),
+        Some("content-lz4")
+    );
+}
+
+#[test]
 fn gamepad_knob_strips_the_feature_from_release_builds_only() {
     let features = BuildFeaturesSection {
         gamepad: false,
@@ -197,6 +227,7 @@ fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
 fn server_runtime_features_replace_presentation_with_simulation_data() {
     let packages = acacia_engine_packages::resolve_engine_packages([
         "acacia-light2d",
+        "acacia-tilemap",
         "acacia-ui",
         "acacia-timeline",
         "acacia-physics2d",

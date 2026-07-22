@@ -37,7 +37,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["sh
 
 # Parses authored particle-effect documents at pack time so their derived
 # particle_sim define sets can be validated.
-toml.workspace = true
+toml = { workspace = true, features = ["parse"] }
 
 # Bind-layout reflection records serialized next to the emitted artifacts.
 serde.workspace = true

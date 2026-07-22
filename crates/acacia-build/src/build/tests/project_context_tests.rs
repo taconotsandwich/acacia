@@ -82,7 +82,7 @@ name = "network-game"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-light2d", "acacia-timeline", "acacia-physics2d", "acacia-net"]
+enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physics2d", "acacia-net"]
 "#,
     )
     .unwrap();

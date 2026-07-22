@@ -8,7 +8,9 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
-use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
+use acacia_project::manifest::{
+    BuildFeaturesSection, BuildReleaseSection, PackCompression, TracingLevel,
+};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -114,6 +116,11 @@ pub(super) fn step_compile_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) =
+        content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
+    {
+        features.push(feature.to_string());
+    }
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
@@ -401,6 +408,24 @@ pub(super) fn build_features_cargo_features(
         }
     }
     list
+}
+
+/// Select the one decoder matching the content groups emitted for this build.
+/// `none` intentionally has no Cargo feature and therefore no codec dependency.
+pub(super) fn content_compression_cargo_feature(
+    release: &BuildReleaseSection,
+    profile: BuildProfile,
+) -> Option<&'static str> {
+    let compression = if profile == BuildProfile::Dev {
+        PackCompression::Lz4
+    } else {
+        release.pack_compression
+    };
+    match compression {
+        PackCompression::None => None,
+        PackCompression::Lz4 => Some("content-lz4"),
+        PackCompression::Zstd => Some("content-zstd"),
+    }
 }
 
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that

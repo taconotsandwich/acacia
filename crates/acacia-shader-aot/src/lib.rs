@@ -26,6 +26,7 @@
 mod emit;
 mod package;
 mod project;
+mod selection;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -40,13 +41,14 @@ pub use emit::{
     TextureSampleType, TextureViewDimension, VariantReflection,
 };
 pub use package::{
-    build_engine_and_project_shader_library, build_engine_shader_library, build_shader_library,
+    build_engine_shader_library, build_player_shader_library, build_shader_library,
     BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError,
 };
 pub use project::{
     compose_particle_effect_variant, compose_particle_sim_variant, compose_project_shader,
     validate_wgsl_source, ProjectShaderSource,
 };
+pub use selection::player_shader_registries;
 
 /// One crate's shader registry: `(crate name, its declared variant sets)`.
 pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);

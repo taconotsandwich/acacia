@@ -1,5 +1,14 @@
 // Build-time shader compilation and packed particle-effect validation.
 
+fn write_empty_import_manifest(project_dir: &std::path::Path) {
+    std::fs::create_dir_all(project_dir.join(".acacia-cache")).unwrap();
+    std::fs::write(
+        project_dir.join(".acacia-cache/import.manifest"),
+        acacia_asset::ImportManifest::new().to_toml().unwrap(),
+    )
+    .unwrap();
+}
+
 /// Minimal manifest with no labels or content groups: every asset lands in
 /// the default group, which the shader-validation hook must still cover.
 fn write_shader_test_manifest(project_dir: &std::path::Path) {
@@ -17,7 +26,7 @@ enabled = ["acacia-render"]
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache")).unwrap();
+    write_empty_import_manifest(project_dir);
 }
 
 /// One `[[assets]]` registry block with an explicit type name, for asset
@@ -76,6 +85,41 @@ fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>,
 #[test]
 fn engine_shader_corpus_step_passes() {
     step_validate_engine_shaders().expect("engine shader corpus must validate");
+}
+
+#[test]
+fn player_shader_library_follows_resolved_engine_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "shader-selection-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render2d"]
+"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    write_empty_import_manifest(project_dir);
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = step_build_shader_library(&ctx).unwrap();
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("2D player shader library")).unwrap(),
+    )
+    .unwrap();
+    let names = library
+        .iter()
+        .map(|(key, _)| key.shader.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+
+    assert_eq!(library.len(), 2);
+    assert_eq!(names, std::collections::BTreeSet::from(["sprite"]));
 }
 
 /// A project shader is replaced by immutable metadata that points into the

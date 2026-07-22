@@ -87,9 +87,12 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
     };
     let backends = [backend];
+    let engine_registries =
+        acacia_shader_aot::player_shader_registries(ctx.engine_packages.enabled());
 
     eprintln!("building baked shader library for {}...", backend.name());
-    let (library, built_project) = acacia_shader_aot::build_engine_and_project_shader_library(
+    let (library, built_project) = acacia_shader_aot::build_player_shader_library(
+        &engine_registries,
         &inputs.sources,
         &inputs.content_variants,
         &backends,

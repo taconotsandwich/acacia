@@ -33,9 +33,9 @@ use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
-        build_features_cargo_features, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, snapshot_host_runtime_artifact,
-        write_runtime_build_receipt,
+        build_features_cargo_features, content_compression_cargo_feature,
+        remove_runtime_build_receipt, runtime_cargo_features_for_build,
+        snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -95,6 +95,11 @@ pub(super) fn compile_inline_host_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) =
+        content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
+    {
+        features.push(feature.to_string());
+    }
     generate_inline_host_crate(plugin, &host_dir, &features, &ctx.manifest.build.release)?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
