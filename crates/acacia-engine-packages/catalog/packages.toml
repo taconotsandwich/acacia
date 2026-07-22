@@ -27,6 +27,7 @@ runtime_features = ["scripting"]
 server_runtime_features = ["scripting"]
 editor_features = []
 runtime_feature_entries = ["dep:acacia-script-cs", "acacia-script-cs/dotnet", "acacia-node/scripting"]
+scripting_ffi_feature_entries = ["acacia-node/scripting"]
 
 [[packages]]
 id = "acacia-script-rs"
@@ -86,8 +87,8 @@ requires = ["acacia-core"]
 crates = ["acacia-render", "acacia-gpu", "acacia-material", "acacia-mesh", "acacia-line", "acacia-post", "acacia-shader", "acacia-gizmos"]
 runtime_features = ["acacia-render"]
 editor_features = ["editor-package-acacia-render"]
-runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "acacia-script-cs?/acacia-render"]
-import_feature_entries = ["dep:acacia-image", "dep:ctt", "dep:image"]
+runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:acacia-shader", "acacia-script-cs?/acacia-render"]
+import_feature_entries = ["dep:acacia-image", "dep:image", "acacia-import-support/texture"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render"]
 scripting_ffi_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "dep:acacia-render", "dep:acacia-shader"]
 editor_feature_entries = ["dep:acacia-shader", "acacia-import/acacia-render"]
@@ -127,13 +128,29 @@ crates = ["acacia-render2d", "acacia-tilemap"]
 runtime_features = ["acacia-render2d"]
 editor_features = ["editor-package-acacia-render2d"]
 runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-tilemap/render", "internal-core2d", "acacia-script-cs?/acacia-render2d"]
-import_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "dep:asefile", "dep:base64", "dep:crunch", "dep:earcutr", "dep:flate2", "dep:glob", "dep:quick-xml", "dep:zstd"]
+import_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "dep:base64", "dep:crunch", "dep:flate2", "dep:glob", "dep:quick-xml", "dep:zstd", "acacia-import-support/sprite"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render2d"]
 scripting_ffi_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "internal-core2d"]
 editor_feature_entries = ["acacia-import/acacia-render2d"]
 editor_manifest_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap"]
 editor_runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-runtime/acacia-render2d"]
 editor_shell_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-editor?/editor-package-acacia-render2d", "acacia-editor-manifest/editor-package-acacia-render2d", "acacia-editor-runtime/editor-package-acacia-render2d"]
+
+[[packages]]
+id = "acacia-import-aseprite"
+display_name = "Aseprite Import"
+description = "Editor and build-time import for native Aseprite documents."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-render2d"]
+crates = ["acacia-aseprite"]
+runtime_features = []
+import_features = ["acacia-import-aseprite"]
+editor_features = ["editor-package-acacia-import-aseprite"]
+editor_shell_features = ["editor-package-acacia-import-aseprite"]
+import_feature_entries = ["dep:acacia-aseprite"]
+editor_feature_entries = ["dep:acacia-aseprite", "acacia-import/acacia-import-aseprite"]
+editor_shell_feature_entries = ["acacia-import/acacia-import-aseprite", "acacia-editor?/editor-package-acacia-import-aseprite", "acacia-editor-manifest/editor-package-acacia-import-aseprite", "acacia-editor-runtime/editor-package-acacia-import-aseprite"]
 
 [[packages]]
 id = "acacia-light2d"

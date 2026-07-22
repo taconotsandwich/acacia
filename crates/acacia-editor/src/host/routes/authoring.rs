@@ -7,7 +7,7 @@ use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHo
         feature = "editor-package-acacia-navigation3d"
     )),
     not(feature = "editor-package-acacia-render3d"),
-    not(feature = "editor-package-acacia-render")
+    not(feature = "editor-package-acacia-graph")
 ))]
 use acacia_editor_protocol::EditorHostErrorKind;
 
@@ -18,7 +18,7 @@ mod lighting;
     feature = "editor-package-acacia-navigation3d"
 ))]
 mod navigation;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-graph")]
 mod shader_graph;
 
 pub(in crate::host) fn dispatch(
@@ -45,12 +45,10 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringLightingBakeProbes => {
             unavailable("engine package 'acacia-render3d'")
         }
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-graph")]
         AuthoringRoute::AuthoringShaderGraphCompile => _host.shader_graph_compile_route(_request),
-        #[cfg(not(feature = "editor-package-acacia-render"))]
-        AuthoringRoute::AuthoringShaderGraphCompile => {
-            unavailable("engine package 'acacia-render'")
-        }
+        #[cfg(not(feature = "editor-package-acacia-graph"))]
+        AuthoringRoute::AuthoringShaderGraphCompile => unavailable("engine package 'acacia-graph'"),
     }
 }
 
@@ -60,7 +58,7 @@ pub(in crate::host) fn dispatch(
         feature = "editor-package-acacia-navigation3d"
     )),
     not(feature = "editor-package-acacia-render3d"),
-    not(feature = "editor-package-acacia-render")
+    not(feature = "editor-package-acacia-graph")
 ))]
 fn unavailable(requirement: &str) -> EditorHostResponse {
     EditorHostResponse::error(

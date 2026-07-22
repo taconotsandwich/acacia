@@ -27,7 +27,7 @@ use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-light2d")]
 use acacia_light2d::Light2DPlugin;
 #[cfg(any(
     feature = "editor-package-acacia-navigation2d",
@@ -131,7 +131,7 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     app.add_plugin(TilemapPlugin);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-light2d")]
     app.add_plugin(Light2DPlugin);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
     // UI resources and registers the UICanvas descriptor without requiring a
@@ -209,9 +209,11 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "RootMotionDelta" => "acacia-animation",
         "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "acacia-animation",
 
-        "Tilemap" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
-            "acacia-render2d"
-        }
+        "Tilemap"
+        | "TilemapAnimator"
+        | "TilemapHydrationState"
+        | "TilemapColliderState"
+        | "TilemapColliderChild" => "acacia-render2d",
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             "acacia-render2d"
@@ -255,6 +257,7 @@ const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("SpriteRenderer2D", "Sprite", "Sprite"),
     ("Tilemap", "Tileset", "Tileset"),
     ("Tilemap", "TileData", "TileData"),
+    ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
 ];
 
 /// Thread the expected asset kind onto the 2D-family `AssetRef` fields harvested

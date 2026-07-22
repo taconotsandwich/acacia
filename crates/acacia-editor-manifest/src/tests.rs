@@ -128,6 +128,7 @@ fn builtin_manifest_contains_2d_components() {
         ("ParallaxLayer", ComponentCategory::Rendering),
         // Tilemap (rendering).
         ("Tilemap", ComponentCategory::Rendering),
+        ("TilemapAnimator", ComponentCategory::Rendering),
         // 2D physics.
         ("Rigidbody2D", ComponentCategory::Physics),
         ("Collider2D", ComponentCategory::Physics),
@@ -203,6 +204,7 @@ fn manifest_types_2d_asset_ref_fields() {
         ("SpriteRenderer2D", "Sprite", "Sprite"),
         ("Tilemap", "Tileset", "Tileset"),
         ("Tilemap", "TileData", "TileData"),
+        ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
     ];
 
     for (component_name, field_name, asset_type) in expected {
@@ -286,6 +288,7 @@ fn builtin_manifest_carries_component_dimensions() {
         // 2D renderers / physics / lights require a 2D node.
         ("SpriteRenderer2D", ComponentDimension::Requires2D),
         ("Tilemap", ComponentDimension::Requires2D),
+        ("TilemapAnimator", ComponentDimension::Requires2D),
         ("Camera2D", ComponentDimension::Requires2D),
         ("Rigidbody2D", ComponentDimension::Requires2D),
         ("PointLight2D", ComponentDimension::Requires2D),

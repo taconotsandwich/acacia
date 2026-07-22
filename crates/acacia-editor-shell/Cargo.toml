@@ -92,6 +92,7 @@ tracing = { workspace = true }
 # here even though the workspace pin leaves it off for game builds.
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 pollster.workspace = true
+wgpu = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.4"
@@ -116,6 +117,7 @@ default = [
     "editor-package-acacia-render",
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
+    "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-import-gltf",
@@ -155,7 +157,9 @@ editor-package-acacia-render = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render",
+    "dep:wgpu",
     "slint/renderer-skia",
+    "slint/unstable-wgpu-29",
     "acacia-editor?/editor-package-acacia-render",
     "acacia-editor-manifest/editor-package-acacia-render",
     "acacia-editor-runtime/editor-package-acacia-render",
@@ -167,6 +171,13 @@ editor-package-acacia-render2d = [
     "acacia-editor?/editor-package-acacia-render2d",
     "acacia-editor-manifest/editor-package-acacia-render2d",
     "acacia-editor-runtime/editor-package-acacia-render2d",
+]
+editor-package-acacia-import-aseprite = [
+    "editor-package-acacia-render2d",
+    "acacia-import/acacia-import-aseprite",
+    "acacia-editor?/editor-package-acacia-import-aseprite",
+    "acacia-editor-manifest/editor-package-acacia-import-aseprite",
+    "acacia-editor-runtime/editor-package-acacia-import-aseprite",
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",

@@ -22,6 +22,8 @@ const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
 const PACKAGE_IMPORT_FBX: &str = "acacia-import-fbx";
 #[cfg(feature = "acacia-import-obj")]
 const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
+#[cfg(feature = "acacia-import-aseprite")]
+const PACKAGE_IMPORT_ASEPRITE: &str = "acacia-import-aseprite";
 #[cfg(feature = "acacia-terrain")]
 const PACKAGE_TERRAIN: &str = "acacia-terrain";
 #[cfg(feature = "acacia-ui")]
@@ -44,6 +46,8 @@ pub(super) fn register_enabled_importers(
     register_fbx_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-import-obj")]
     register_obj_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-aseprite")]
+    register_aseprite_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
@@ -63,6 +67,7 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",
         feature = "acacia-import-obj",
+        feature = "acacia-import-aseprite",
         feature = "acacia-audio",
         feature = "acacia-video",
         feature = "acacia-terrain",
@@ -87,7 +92,7 @@ fn register_render_importers(
     }
     registry.register_builtin(crate::image_importer::ImageImporter {
         max_texture_size: profile.max_texture_size,
-        texture_format: crate::compression::profile_texture_format(profile),
+        texture_format: acacia_import_support::compression::profile_texture_format(profile),
         ..crate::image_importer::ImageImporter::default()
     });
     registry.register_builtin(crate::shader_importer::ShaderImporter);
@@ -126,6 +131,16 @@ fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl 
 fn register_obj_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
         registry.register_builtin(crate::obj_importer::ObjImporter);
+    }
+}
+
+#[cfg(feature = "acacia-import-aseprite")]
+fn register_aseprite_importer(
+    registry: &mut ImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_IMPORT_ASEPRITE) {
+        registry.register_builtin(acacia_aseprite::AsepriteImporter);
     }
 }
 
@@ -186,7 +201,6 @@ fn register_render2d_importers(
     }
     registry.register_builtin(crate::sprite_atlas_importer::SpriteAtlasImporter);
     registry.register_builtin(crate::sprite_sheet_importer::SpriteSheetImporter);
-    registry.register_builtin(crate::aseprite_importer::AsepriteImporter);
     registry.register_builtin(crate::tileset_importer::TilesetImporter);
     registry.register_builtin(crate::tiled_map_importer::TiledMapImporter);
     registry.register_builtin(crate::tile_data_importer::TileDataImporter);

@@ -21,6 +21,7 @@ pub(crate) fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
 
 /// Coerce a host value to a 4-component vector (a list of exactly 4 numbers).
 #[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
     match value {
         EditorHostValue::List(items) if items.len() == 4 => {

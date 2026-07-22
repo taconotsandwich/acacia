@@ -461,9 +461,9 @@ fn command_host_values_are_split_from_snapshot_values() {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-graph")]
 #[test]
-fn shader_graph_compile_route_accepts_render_color_vector_args() {
+fn shader_graph_compile_route_accepts_graph_color_vector_args() {
     fn numbers(values: [f64; 4]) -> EditorHostValue {
         EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
     }

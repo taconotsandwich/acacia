@@ -137,7 +137,10 @@ acacia-window = [
     "internal-window",
 ]
 acacia-http = ["acacia-core"]
-scripting = ["acacia-core", "acacia-node/scripting"]
+scripting = [
+    "acacia-core",
+    "acacia-node/scripting",
+]
 scripting-rs = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
 
