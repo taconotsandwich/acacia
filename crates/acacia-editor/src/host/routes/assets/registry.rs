@@ -1,5 +1,6 @@
 use crate::session::EditorSession;
 use acacia_asset::PlatformProfile;
+use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::host::importer_descriptor_value;
@@ -22,14 +23,23 @@ pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostRespons
             return EditorHostResponse::error(EditorHostErrorKind::Project, err.to_string());
         }
     };
+    let registry = match project_importer_registry(
+        std::path::Path::new(project_path),
+        &manifest,
+        PlatformProfile::default(),
+        HostPluginRole::Client,
+        |package| packages.contains(package),
+    ) {
+        Ok(registry) => registry,
+        Err(err) => {
+            return EditorHostResponse::error(EditorHostErrorKind::Project, err.to_string());
+        }
+    };
     EditorHostResponse::success(Some(EditorHostValue::List(
-        acacia_import::ImporterRegistry::with_profile_and_filter(
-            PlatformProfile::default(),
-            |package| packages.contains(package),
-        )
-        .descriptors()
-        .into_iter()
-        .map(importer_descriptor_value)
-        .collect(),
+        registry
+            .descriptors()
+            .into_iter()
+            .map(importer_descriptor_value)
+            .collect(),
     )))
 }

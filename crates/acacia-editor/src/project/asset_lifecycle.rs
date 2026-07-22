@@ -7,8 +7,8 @@ use acacia_asset::{
     ImportManifest, PlatformProfile,
 };
 use acacia_import::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, ImportOptions, ImportOutcome,
-    ImporterRegistry,
+    compose_importer_fingerprint_salt, compute_input_fingerprint, project_importer_registry,
+    HostPluginRole, ImportOptions, ImportOutcome, ImporterRegistry,
 };
 use acacia_project::manifest::ProjectManifest;
 
@@ -327,10 +327,14 @@ fn importer_registry_for_project(
 ) -> Result<ImporterRegistry, EditorProjectError> {
     let manifest = ProjectManifest::load(project_dir)?;
     let packages = manifest.resolve_engine_packages()?;
-    Ok(ImporterRegistry::with_profile_and_filter(
+    project_importer_registry(
+        project_dir,
+        &manifest,
         profile,
+        HostPluginRole::Client,
         |package| packages.contains(package),
-    ))
+    )
+    .map_err(Into::into)
 }
 
 fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {

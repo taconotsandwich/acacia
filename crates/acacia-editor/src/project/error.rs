@@ -200,6 +200,9 @@ pub enum EditorProjectError {
     #[error("failed to encode asset: {0}")]
     AssetEncodeFailed(String),
 
+    #[error(transparent)]
+    ImporterCatalog(#[from] acacia_import::ProjectImporterCatalogError),
+
     #[error("player build failed: {0}")]
     PlayerBuildFailed(String),
 
