@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     resolve_node_instance_source, AssetRegistry, ImportManifest, NodeInstanceAsset,
 };
-use acacia_import::ImporterRegistry;
+use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
@@ -56,6 +56,21 @@ fn csharp_namespace_from_project_name(name: &str) -> String {
 pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
+    let platform_profile = ctx.target.platform_profile();
+    let role = if ctx.is_server() {
+        HostPluginRole::Server
+    } else {
+        HostPluginRole::Client
+    };
+    let importer_registry = project_importer_registry(
+        &ctx.project_dir,
+        &ctx.manifest,
+        platform_profile.clone(),
+        role,
+        |package| ctx.engine_packages.contains(package),
+    )
+    .map_err(|error| CliError::Other(error.to_string()))?;
+
     if !ctx.asset_dir.exists() {
         std::fs::create_dir_all(&ctx.cache_dir)?;
         let manifest = ImportManifest::new().to_toml().map_err(|error| {
@@ -66,12 +81,11 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
         return Ok(());
     }
 
-    let platform_profile = ctx.target.platform_profile();
-    let mut pipeline =
-        ImporterRegistry::with_profile_and_filter(platform_profile.clone(), |package| {
-            ctx.engine_packages.contains(package)
-        })
-        .into_pipeline_with_profile(&ctx.asset_dir, &ctx.cache_dir, platform_profile);
+    let mut pipeline = importer_registry.into_pipeline_with_profile(
+        &ctx.asset_dir,
+        &ctx.cache_dir,
+        platform_profile,
+    );
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;
