@@ -45,13 +45,15 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
     // required for the runtime to be selectable at all; the resolved managed
     // payload is byte-identical under `dist`, which only changes the native
     // runtime's cargo profile.
-    cmd_build_with_size_report(
+    cmd_build_with_options(
         &project_dir,
         BuildProfile::Release,
         host,
         BuildRole::Client,
-        SizeReportOptions::default(),
-        Some(ManagedRuntimeRequest::NativeAot),
+        BuildOptions {
+            managed_mode: Some(ManagedRuntimeRequest::NativeAot),
+            ..BuildOptions::default()
+        },
     )
     .expect("desktop NativeAOT build should succeed");
 

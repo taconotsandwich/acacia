@@ -6,8 +6,8 @@ use clap::{Parser, Subcommand};
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    cmd_build_with_size_report, validate_dlc, BuildRole, ManagedRuntimeRequest, SizeReportOptions,
-    DEFAULT_SIZE_CAP_BYTES,
+    cmd_build_with_options, validate_dlc, BuildOptions, BuildRole, ManagedRuntimeRequest,
+    SizeReportOptions, DEFAULT_SIZE_REFERENCE_BYTES,
 };
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
@@ -57,15 +57,18 @@ enum Commands {
         #[arg(long, requires = "dlc")]
         validate_against: Option<PathBuf>,
 
-        /// Print the full per-component bundle size report table after the
-        /// build. The one-line summary always prints regardless.
+        /// Print the per-component bundle size report after the build.
         #[arg(long)]
         size_report: bool,
 
-        /// Size cap in bytes the bundle total is measured against. Report only;
-        /// exceeding it never fails the build.
-        #[arg(long, default_value_t = DEFAULT_SIZE_CAP_BYTES)]
-        size_cap: u64,
+        /// Informational size reference in bytes used to calculate the bundle
+        /// delta. It never changes whether the build succeeds.
+        #[arg(
+            long,
+            default_value_t = DEFAULT_SIZE_REFERENCE_BYTES,
+            requires = "size_report"
+        )]
+        size_reference: u64,
 
         /// Override the managed scripting runtime: `coreclr` or `nativeaot`.
         /// Takes precedence over `[scripting].runtime` in acacia.toml. Valid
@@ -317,7 +320,7 @@ fn main() {
             dlc,
             validate_against,
             size_report,
-            size_cap,
+            size_reference,
             managed_mode,
         } => {
             if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
@@ -375,19 +378,14 @@ fn main() {
                     },
                     None => None,
                 };
-                let size_options = SizeReportOptions {
-                    full_table: size_report,
-                    cap_bytes: size_cap,
-                };
-                cmd_build_with_size_report(
-                    &project,
-                    profile,
-                    target,
-                    role,
-                    size_options,
+                let build_options = BuildOptions {
+                    size_report: size_report.then_some(SizeReportOptions {
+                        reference_bytes: size_reference,
+                    }),
                     managed_mode,
-                )
-                .map_err(Into::into)
+                };
+                cmd_build_with_options(&project, profile, target, role, build_options)
+                    .map_err(Into::into)
             }
         }
 

@@ -14,23 +14,20 @@ use std::path::{Path, PathBuf};
 use super::BuildContext;
 use crate::platform::TargetPlatform;
 
-/// Default submission size cap in bytes (1440 KiB), the value the contest uses.
-pub const DEFAULT_SIZE_CAP_BYTES: u64 = 1_474_560;
+/// Default contest size reference in bytes (1440 KiB).
+pub const DEFAULT_SIZE_REFERENCE_BYTES: u64 = 1_474_560;
 
 /// Options controlling the size report emitted at the end of a build.
 #[derive(Clone, Copy, Debug)]
 pub struct SizeReportOptions {
-    /// Print the full per-component and per-group table, not just the summary.
-    pub full_table: bool,
-    /// Size cap in bytes the bundle total is measured against for the summary.
-    pub cap_bytes: u64,
+    /// Informational size reference used to calculate the bundle delta.
+    pub reference_bytes: u64,
 }
 
 impl Default for SizeReportOptions {
     fn default() -> Self {
         Self {
-            full_table: false,
-            cap_bytes: DEFAULT_SIZE_CAP_BYTES,
+            reference_bytes: DEFAULT_SIZE_REFERENCE_BYTES,
         }
     }
 }
@@ -74,10 +71,7 @@ pub(super) fn step_size_report(ctx: &BuildContext, bundle_dir: &Path, options: &
         }
     };
 
-    if options.full_table {
-        print_full_table(&scan, options);
-    }
-    print_summary(&scan, options);
+    print_full_table(&scan, options);
 }
 
 /// Locate the executable, scripts, and data paths for whichever layout the
@@ -206,19 +200,6 @@ fn collect_groups_inner(
     Ok(())
 }
 
-fn print_summary(scan: &BundleScan, options: &SizeReportOptions) {
-    let cap_percent = percent_of(scan.total_bytes, options.cap_bytes);
-    eprintln!(
-        "bundle size: {} (exe {}, scripts {}, data {}) — {:.0}% of {} B cap",
-        format_bytes(scan.total_bytes),
-        format_bytes(scan.exe_bytes),
-        format_bytes(scan.scripts_bytes),
-        format_bytes(scan.data_bytes),
-        cap_percent,
-        group_digits(options.cap_bytes),
-    );
-}
-
 fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
     eprintln!("bundle size report: {}", scan.root.display());
 
@@ -240,8 +221,8 @@ fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
         bytes_w = bytes_w.max(group_digits(*bytes).len());
         human_w = human_w.max(format_bytes(*bytes).len());
     }
-    bytes_w = bytes_w.max(group_digits(options.cap_bytes).len());
-    human_w = human_w.max(format_bytes(options.cap_bytes).len());
+    bytes_w = bytes_w.max(group_digits(options.reference_bytes).len());
+    human_w = human_w.max(format_bytes(options.reference_bytes).len());
 
     eprintln!(
         "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}  {:>7}",
@@ -265,24 +246,24 @@ fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
     );
     eprintln!(
         "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}",
-        "cap",
-        group_digits(options.cap_bytes),
-        format_bytes(options.cap_bytes),
+        "reference",
+        group_digits(options.reference_bytes),
+        format_bytes(options.reference_bytes),
     );
 
-    if scan.total_bytes > options.cap_bytes {
-        let over = scan.total_bytes - options.cap_bytes;
+    if scan.total_bytes >= options.reference_bytes {
+        let delta = scan.total_bytes - options.reference_bytes;
         eprintln!(
-            "  status: OVER cap by {} ({})",
-            group_digits(over),
-            format_bytes(over),
+            "  reference delta: +{} (+{})",
+            group_digits(delta),
+            format_bytes(delta),
         );
     } else {
-        let under = options.cap_bytes - scan.total_bytes;
+        let delta = options.reference_bytes - scan.total_bytes;
         eprintln!(
-            "  status: under cap by {} ({})",
-            group_digits(under),
-            format_bytes(under),
+            "  reference delta: -{} (-{})",
+            group_digits(delta),
+            format_bytes(delta),
         );
     }
 }
@@ -296,7 +277,8 @@ fn percent_of(part: u64, whole: u64) -> f64 {
 }
 
 /// Human-readable size using decimal (1000-based) units, matching how the size
-/// cap is normally quoted. One decimal place above bytes, whole bytes below.
+/// reference is normally quoted. One decimal place above bytes, whole bytes
+/// below.
 fn format_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     if bytes < 1000 {

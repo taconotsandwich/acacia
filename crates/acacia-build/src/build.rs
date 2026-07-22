@@ -116,7 +116,7 @@ use shader_validation::step_build_shader_library;
 #[cfg(test)]
 use shader_validation::step_validate_engine_shaders;
 use size_report::step_size_report;
-pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
+pub use size_report::{SizeReportOptions, DEFAULT_SIZE_REFERENCE_BYTES};
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
@@ -126,29 +126,30 @@ use web_bridge::emit_web_browser_exports_cs;
 #[cfg(test)]
 use web_bundle::{copy_web_public_assets, write_web_bundle_files};
 
+#[derive(Clone, Debug, Default)]
+pub struct BuildOptions {
+    /// Optional informational bundle-size report. Normal builds do not scan
+    /// bundle bytes.
+    pub size_report: Option<SizeReportOptions>,
+    /// Optional managed-runtime override for supported release targets.
+    pub managed_mode: Option<ManagedRuntimeRequest>,
+}
+
 pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     role: BuildRole,
 ) -> Result<(), CliError> {
-    cmd_build_with_size_report(
-        project_dir,
-        profile,
-        target,
-        role,
-        SizeReportOptions::default(),
-        None,
-    )
+    cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
 
-pub fn cmd_build_with_size_report(
+pub fn cmd_build_with_options(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     role: BuildRole,
-    size_options: SizeReportOptions,
-    managed_mode: Option<ManagedRuntimeRequest>,
+    options: BuildOptions,
 ) -> Result<(), CliError> {
     if role.is_server() && !target.supports_server_build() {
         return Err(CliError::Other(format!(
@@ -166,7 +167,7 @@ pub fn cmd_build_with_size_report(
     // device, and dev-profile builds where the runtime is fixed. The manifest
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.
-    if let Some(mode) = managed_mode {
+    if let Some(mode) = options.managed_mode {
         validate_managed_mode_override(ctx.target, ctx.profile, mode)
             .map_err(|err| CliError::Other(err.to_string()))?;
         ctx.managed_mode_override = Some(mode);
@@ -208,7 +209,9 @@ pub fn cmd_build_with_size_report(
     let bundle_dir = step_bundle(&ctx, &linked_dir)?;
 
     eprintln!("build output: {}", ctx.build_dir.display());
-    step_size_report(&ctx, &bundle_dir, &size_options);
+    if let Some(size_options) = options.size_report.as_ref() {
+        step_size_report(&ctx, &bundle_dir, size_options);
+    }
     Ok(())
 }
 
