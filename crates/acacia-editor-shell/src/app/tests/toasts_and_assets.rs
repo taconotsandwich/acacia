@@ -110,10 +110,12 @@ fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
 
 /// INVARIANT (findings E4, N18): every place the Assets panel renders a
 /// direct-child asset count -- the folder-pane tree, the list-view child-folder
-/// row, and the grid-view folder tile -- must go through the shared
-/// `Theme.asset-count-label` pure function so "1 asset" / "N assets" reads
-/// identically everywhere, instead of three independently hand-rolled ternaries
-/// (one of which, the grid tile, used to render the ungrammatical "1 assets").
+/// row, and the grid-view folder-tile hover tooltip -- must go through the
+/// shared `Theme.asset-count-label` pure function so "1 asset" / "N assets"
+/// reads identically everywhere, instead of three independently hand-rolled
+/// ternaries (one of which, the grid tile, used to render the ungrammatical
+/// "1 assets"). The grid tile's count moved off its (now single-line) caption
+/// into the tile tooltip, but still routes through the same helper.
 #[test]
 fn asset_counts_share_the_singular_plural_theme_helper() {
     let theme_src = include_str!("../../../ui/theme.slint");
@@ -128,8 +130,8 @@ fn asset_counts_share_the_singular_plural_theme_helper() {
     assert_eq!(
         assets_src.matches("Theme.asset-count-label(").count(),
         3,
-        "the folder-pane row, list-view child-folder row, and grid-view folder \
-         tile must all call Theme.asset-count-label"
+        "the folder-pane row, list-view child-folder row, and grid-view \
+         folder-tile tooltip must all call Theme.asset-count-label"
     );
 
     // Tombstones: none of the old hand-rolled formats survive.
@@ -146,11 +148,11 @@ fn asset_counts_share_the_singular_plural_theme_helper() {
         "the grid-view folder tile must not hand-roll its own (buggy) pluralization"
     );
 
-    // The grid tile keeps its separate zero-state "Folder" caption (not part of
-    // the E4 bug); the other two rows keep their empty zero-state.
+    // The grid tile's hover tooltip keeps its separate zero-state "Folder" text
+    // (not part of the E4 bug); the other two rows keep their empty zero-state.
     assert!(
         assets_src.contains("Theme.asset-count-label(folder.asset-count) : \"Folder\""),
-        "the grid-view folder tile must keep its zero-state \"Folder\" caption"
+        "the grid-view folder-tile tooltip must keep its zero-state \"Folder\" text"
     );
 }
 
@@ -306,9 +308,11 @@ fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once(
 }
 
 /// INVARIANT (finding E28, tooltip half): asset name labels that elide under
-/// truncation (both the grid tile caption and the list-view row label) must
+/// truncation (the grid asset-tile caption and the list-view row label) must
 /// show the untruncated name in a hover tooltip, mirroring hierarchy.slint's
-/// existing TooltipBubble-per-row pattern.
+/// existing TooltipBubble-per-row pattern. The grid folder tile carries its own
+/// hover tooltip too, since collapsing to a single caption line moved the
+/// folder's direct-child count off the tile and into that tooltip.
 #[test]
 fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
     let assets_src = super::assets_ui_source();
@@ -319,14 +323,21 @@ fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
     );
     assert_eq!(
         assets_src.matches("TooltipBubble {").count(),
-        2,
-        "exactly two TooltipBubble instances: one for the grid tile name, one \
-         for the list-view row name"
+        3,
+        "exactly three TooltipBubble instances: the grid asset-tile name, the \
+         grid folder tile's count/\"Folder\" caption, and the list-view row name"
     );
     assert_eq!(
         assets_src.matches("shown: grid-touch.has-hover").count(),
         1,
-        "the grid tile's name tooltip must show while its tile is hovered"
+        "the grid asset tile's name tooltip must show while its tile is hovered"
+    );
+    assert_eq!(
+        assets_src
+            .matches("shown: folder-grid-touch.has-hover")
+            .count(),
+        1,
+        "the grid folder tile's tooltip must show while its tile is hovered"
     );
     assert_eq!(
         assets_src.matches("shown: list-touch.has-hover").count(),

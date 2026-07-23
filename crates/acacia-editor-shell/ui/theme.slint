@@ -541,8 +541,11 @@ export global Theme {
     out property <length> asset-summary-height: 28px;
     out property <length> asset-tile-w: 88px;
     out property <length> asset-tile-preview: 56px;
-    // Fixed caption/meta block below the tile preview.
-    out property <length> asset-tile-caption-block: 48px;
+    // Fixed single-line caption block below the tile preview: sized to exactly
+    // one 18px name row plus the VerticalLayout's 6px top/bottom padding and one
+    // 4px spacing gap, minus the (2 * spacing-tight) the tile-h formula already
+    // adds — i.e. 6 + 4 + 18 + 6 - 8 = 26px, so tile-h has zero clip and zero slack.
+    out property <length> asset-tile-caption-block: 26px;
     out property <length> asset-list-thumb-size: 18px;
 
     // Format a direct asset count as a proper singular/plural caption ("1 asset" /
