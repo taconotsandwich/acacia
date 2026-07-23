@@ -1,7 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, FlatSlider, IconTextRow } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, FlatSlider } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -64,13 +64,10 @@ export component AssetsPanel inherits Rectangle {
                         padding-left: Theme.content-inset + row.depth * Theme.indent-step;
                         padding-right: Theme.content-inset;
                         spacing: Theme.spacing-norm;
-                        IconTextRow {
-                            icon: Icons.folder;
+                        AlignedText {
                             text: row.name;
-                            content-color: Theme.text;
-                            icon-size: Theme.icon-size;
+                            color: Theme.text;
                             label-font-size: Theme.font-label;
-                            gap: 5px;
                             horizontal-stretch: 1;
                         }
                         AlignedText {
