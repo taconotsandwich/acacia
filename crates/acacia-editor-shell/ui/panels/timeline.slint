@@ -1,6 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { ControlLogic } from "../logic.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon } from "../primitives.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
@@ -49,12 +50,6 @@ export component TimelinePanel inherits Rectangle {
     property <length> lanes-top: root.header-height + root.ruler-height;
     property <length> lanes-height:
         max(root.height - root.lanes-top - Theme.status-height, 0px);
-
-    // Convert a pixel delta to a seconds delta. length / (length-per-second)
-    // yields a unitless float = seconds.
-    pure function px-to-seconds(delta: length) -> float {
-        return delta / root.px-per-second;
-    }
 
     PanelScopeHeader {
         x: 0;
@@ -177,8 +172,8 @@ export component TimelinePanel inherits Rectangle {
                 : MouseCursor.default;
             moved => {
                 if (self.pressed && EditorBridge.timeline-playback-enabled) {
-                    EditorBridge.timeline-playhead-s = clamp(
-                        root.px-to-seconds(self.mouse-x),
+                    EditorBridge.timeline-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.timeline-duration-s);
                     EditorActions.timeline-scrub(EditorBridge.timeline-playhead-s);
                 }
@@ -187,8 +182,8 @@ export component TimelinePanel inherits Rectangle {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down
                     && EditorBridge.timeline-playback-enabled) {
-                    EditorBridge.timeline-playhead-s = clamp(
-                        root.px-to-seconds(self.mouse-x),
+                    EditorBridge.timeline-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.timeline-duration-s);
                     EditorActions.timeline-scrub(EditorBridge.timeline-playhead-s);
                 }
@@ -387,9 +382,10 @@ export component TimelinePanel inherits Rectangle {
                             && EditorBridge.timeline-drag-mode == 0) {
                             EditorBridge.timeline-drag-start-s = max(
                                 EditorBridge.timeline-drag-origin-start-s
-                                    + root.px-to-seconds(self.absolute-position.x
+                                    + (self.absolute-position.x
                                         + self.mouse-x
-                                        - EditorBridge.timeline-drag-anchor-x),
+                                        - EditorBridge.timeline-drag-anchor-x)
+                                        / root.px-per-second,
                                 0);
                         }
                     }
@@ -442,9 +438,10 @@ export component TimelinePanel inherits Rectangle {
                                 && EditorBridge.timeline-drag-mode == 1) {
                                 EditorBridge.timeline-drag-start-s = clamp(
                                     EditorBridge.timeline-drag-origin-start-s
-                                        + root.px-to-seconds(self.absolute-position.x
+                                        + (self.absolute-position.x
                                             + self.mouse-x
-                                            - EditorBridge.timeline-drag-anchor-x),
+                                            - EditorBridge.timeline-drag-anchor-x)
+                                            / root.px-per-second,
                                     0,
                                     EditorBridge.timeline-drag-origin-start-s
                                         + EditorBridge.timeline-drag-origin-duration-s
@@ -502,9 +499,10 @@ export component TimelinePanel inherits Rectangle {
                                 && EditorBridge.timeline-drag-mode == 2) {
                                 EditorBridge.timeline-drag-duration-s = max(
                                     EditorBridge.timeline-drag-origin-duration-s
-                                        + root.px-to-seconds(self.absolute-position.x
+                                        + (self.absolute-position.x
                                             + self.mouse-x
-                                            - EditorBridge.timeline-drag-anchor-x),
+                                            - EditorBridge.timeline-drag-anchor-x)
+                                            / root.px-per-second,
                                     root.min-clip-duration);
                             }
                         }

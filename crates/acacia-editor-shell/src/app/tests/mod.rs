@@ -188,6 +188,7 @@ mod play_presentation;
 mod play_sessions;
 mod production_modules;
 mod project_paths;
+mod scrubber_source;
 mod selection;
 mod session_authority;
 mod settings_dispatch;

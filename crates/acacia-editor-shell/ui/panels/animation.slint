@@ -1,6 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { ControlLogic } from "../logic.slint";
 import { FlatButton, FlatField, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 // Animation panel: one selected clip, shown as property lanes and keys.
@@ -153,16 +154,16 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    EditorBridge.animation-playhead-s = clamp(
-                        self.mouse-x / root.px-per-second,
+                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.animation-duration-s);
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    EditorBridge.animation-playhead-s = clamp(
-                        self.mouse-x / root.px-per-second,
+                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.animation-duration-s);
                 }
             }
@@ -327,16 +328,16 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    EditorBridge.animation-playhead-s = clamp(
-                        self.mouse-x / root.px-per-second,
+                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.animation-duration-s);
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    EditorBridge.animation-playhead-s = clamp(
-                        self.mouse-x / root.px-per-second,
+                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                        self.mouse-x, 0px, root.px-per-second,
                         0, EditorBridge.animation-duration-s);
                 }
             }
