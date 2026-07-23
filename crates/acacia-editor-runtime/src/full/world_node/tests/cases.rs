@@ -8,7 +8,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let project = tempfile::tempdir().unwrap();
     let subasset_id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, "desktop", subasset_id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), subasset_id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(
         &cache_path,
@@ -19,7 +19,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     manifest
         .upsert(ImportRecord {
             source_path: "assets/hero.glb".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -44,7 +44,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     import_manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/hero.glb".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test-model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-model".to_string(),

@@ -114,16 +114,16 @@ pub(crate) fn import_graph(
     })?;
 
     let mut target = GraphTargetProfile {
-        name: ctx.active_profile.name.clone(),
+        name: ctx.target.cache_key(),
         ..Default::default()
     };
     target.properties.insert(
         "profile_fingerprint".to_owned(),
-        toml::Value::String(ctx.active_profile.fingerprint()),
+        toml::Value::String(ctx.target.fingerprint()),
     );
     target.properties.insert(
         "max_texture_size".to_owned(),
-        toml::Value::Integer(i64::from(ctx.active_profile.max_texture_size)),
+        toml::Value::Integer(i64::from(ctx.target.max_texture_size())),
     );
 
     let mut resolver = ImportGraphAssetResolver {

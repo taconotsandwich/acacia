@@ -133,7 +133,7 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "tint.shader-source",
         CLEAN_WGSL.as_bytes(),
@@ -173,7 +173,7 @@ fn pack_fails_on_broken_wgsl_asset() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "broken.shader-source",
         b"fn oops( -> f32 {\n    return 1.0;\n}\n",
@@ -233,14 +233,14 @@ compression = "lz4"
     let cache_dir = project_dir.join(".acacia-cache");
     write_import_output(
         &cache_dir,
-        "desktop",
+        &test_target_key(),
         id_root,
         "gray.shader-source",
         b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
     );
     write_import_output(
         &cache_dir,
-        "desktop",
+        &test_target_key(),
         id_common,
         "common.shader-source",
         b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
@@ -278,7 +278,7 @@ fn pack_fails_on_unresolved_wgsl_import() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "root.shader-source",
         b"#import \"nope.wgsl\"\n",
@@ -309,7 +309,7 @@ fn pack_bakes_exact_particle_effect_variant() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "sparks.particle-source",
         EFFECT_TOML.as_bytes(),
@@ -350,7 +350,7 @@ fn pack_fails_on_unparseable_particle_effect() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "bad.particle-source",
         b"spawn_rate = \"not a number\"\n",

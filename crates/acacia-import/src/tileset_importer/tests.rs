@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{ImportContext, PlatformProfile};
+use acacia_asset::{ImportContext, ImportTarget};
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_tilemap::loader::TilesetLoader;
@@ -52,7 +52,7 @@ cell_size = [16, 16]
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
 
     let result = TilesetImporter
         .import(&mut ctx)
@@ -139,7 +139,7 @@ walkable = false
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
 
     let result = TilesetImporter
         .import(&mut ctx)
@@ -211,7 +211,7 @@ anchor = [32.0, 176.0]
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
 
     let result = TilesetImporter
         .import(&mut ctx)
@@ -264,7 +264,7 @@ rect = [0, 0, 16, 16]
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
 
     let err = match TilesetImporter.import(&mut ctx) {
         Ok(_) => panic!("import must fail without cell_size"),
@@ -369,7 +369,7 @@ fn missing_source_image_returns_error() {
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
 
     let err = TilesetImporter
         .import(&mut ctx)
@@ -414,7 +414,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
                 .to_string(),
             cache_dir.to_string_lossy().to_string(),
         );
-        ctx.active_profile = PlatformProfile::default();
+        ctx.target = ImportTarget::default();
         ctx
     };
 

@@ -306,7 +306,7 @@ scale = [1.0, 1.0, 1.0]
     let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();
     write_node_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         subasset_id,
         "hero-node.bin",
         &imported_bytes,

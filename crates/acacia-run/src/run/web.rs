@@ -6,7 +6,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, BuildRole, TargetPlatform};
+use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 
 use crate::error::RunError as CliError;
 
@@ -17,8 +17,13 @@ pub(super) fn run_web(
     port: Option<u16>,
     open_browser: bool,
 ) -> Result<(), CliError> {
-    cmd_build(project_dir, profile, TargetPlatform::Web, BuildRole::Client)
-        .map_err(CliError::from)?;
+    cmd_build(
+        project_dir,
+        profile,
+        TargetPlatform::Web,
+        ImportRole::Client,
+    )
+    .map_err(CliError::from)?;
 
     let bundle_dir = project_dir
         .join("build")

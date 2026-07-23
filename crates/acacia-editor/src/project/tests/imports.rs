@@ -14,8 +14,10 @@ fn project_assets_ignore_noncanonical_manifest_path() {
         .unwrap();
 
     let asset_id: AssetId = registered.id.parse().unwrap();
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     let output_path = project_dir
-        .join(".acacia-cache/imports/desktop")
+        .join(".acacia-cache/imports")
+        .join(&target_key)
         .join(asset_id.to_string())
         .to_string_lossy()
         .to_string();
@@ -31,7 +33,7 @@ fn project_assets_ignore_noncanonical_manifest_path() {
     noncanonical_manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/player.txt".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: target_key.clone(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: "stale-fingerprint".to_string(),
@@ -44,7 +46,7 @@ fn project_assets_ignore_noncanonical_manifest_path() {
     imports_manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/player.txt".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: target_key,
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
@@ -129,7 +131,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/multi.txt".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: acacia_asset::ImportTarget::default().cache_key(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: "stale-fingerprint".to_string(),
@@ -145,7 +147,8 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 subasset,
                 type_name: type_name.to_string(),
                 output_path: project_dir
-                    .join(".acacia-cache/imports/desktop")
+                    .join(".acacia-cache/imports")
+                    .join(acacia_asset::ImportTarget::default().cache_key())
                     .join(asset_id.to_string())
                     .to_string_lossy()
                     .to_string(),

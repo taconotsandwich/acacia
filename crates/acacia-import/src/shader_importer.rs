@@ -37,7 +37,7 @@ impl Importer for ShaderImporter {
             ));
         }
 
-        // Compose the per-profile cache directory from `ctx.cache_path` and
+        // Compose the target cache directory from `ctx.cache_path` and
         // swap the default `.bin` extension for `.shader`.
         let cache_bin = ctx.cache_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);

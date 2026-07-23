@@ -1,6 +1,5 @@
 use crate::sprite_settings::SidecarCompression;
-use acacia_asset::profile::TextureFormatOverride;
-use acacia_asset::PlatformProfile;
+use acacia_asset::{ImportTarget, TextureFormatOverride};
 use ctt::encoders::Encoder;
 use ctt::{
     AlphaMode, ColorSpace, Container, ConvertSettings, Format, Image, PipelineOutput, Surface,
@@ -174,7 +173,7 @@ pub fn resize_linear_rgba(
     out
 }
 
-/// Compress a single mip level of RGBA8 data according to the platform profile.
+/// Compress a single mip level of RGBA8 data according to the import target.
 ///
 /// Returns the compressed data and the format identifier for the ATEX header.
 /// Compression uses block encoders at import time, so runtime texture upload
@@ -361,16 +360,6 @@ pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
     }
 }
 
-/// Resolve which texture format to use for a given profile name.
-pub fn format_for_profile(profile_name: &str) -> TextureFormatOverride {
-    match profile_name {
-        "desktop" | "windows" | "linux" | "macos" => TextureFormatOverride::Bc,
-        "mobile" | "android" | "ios" => TextureFormatOverride::Astc,
-        "web" => TextureFormatOverride::Original,
-        _ => TextureFormatOverride::Original,
-    }
-}
-
 /// Resolve the effective texture format: the per-image `.spriteimport` sidecar
 /// `[texture].compression` wins when present (`none` forces uncompressed RGBA8,
 /// `auto` defers to the profile/importer default, explicit codecs are honored),
@@ -414,12 +403,8 @@ pub fn resolve_texture_format(
 /// profile's default codec (`format_for_profile`), otherwise the explicit
 /// profile format wins. Shared so a model's embedded texture compresses to the
 /// same format a loose image file would under the same profile.
-pub fn profile_texture_format(profile: &PlatformProfile) -> TextureFormatOverride {
-    if matches!(profile.texture_format, TextureFormatOverride::Original) {
-        format_for_profile(&profile.name)
-    } else {
-        profile.texture_format
-    }
+pub fn target_texture_format(target: &ImportTarget) -> TextureFormatOverride {
+    target.texture_format()
 }
 
 /// One baked texture: the ATEX container byte stream plus the RGBA8 pixels

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     import_record_outputs_are_valid, project_import_cache_dir, project_import_manifest_path,
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, PlatformProfile,
+    ImportManifest, ImportTarget,
 };
 use acacia_import::{
     compose_importer_fingerprint_salt, compute_input_fingerprint, project_importer_registry,
@@ -43,7 +43,7 @@ pub(crate) fn load_asset_registry_with_scan(
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
-    let importers = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+    let importers = importer_registry_for_project(project_dir)?;
     let mut changed = false;
     if reconcile_source_assets(project_dir, &mut registry, &importers)? {
         changed = true;
@@ -211,8 +211,8 @@ pub(crate) fn import_project_file(
     let assets_dir = project_dir.join("assets");
     let registry_path = project_dir.join("assets.registry");
     let manifest_path = project_import_manifest_path(project_dir);
-    let mut pipeline = importer_registry_for_project(project_dir, PlatformProfile::default())?
-        .into_pipeline(&assets_dir, &cache_dir);
+    let mut pipeline =
+        importer_registry_for_project(project_dir)?.into_pipeline(&assets_dir, &cache_dir);
     pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
     let outcome = pipeline.import_file_with_options(
         source_file,
@@ -233,7 +233,7 @@ pub(crate) fn import_project_file(
 pub fn project_importable_extensions(
     project_dir: &Path,
 ) -> Result<Vec<String>, EditorProjectError> {
-    let registry = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+    let registry = importer_registry_for_project(project_dir)?;
     let mut extensions: Vec<String> = registry
         .descriptors()
         .into_iter()
@@ -248,7 +248,7 @@ pub fn project_importable_extensions(
 pub fn project_import_dependency_index(
     project_dir: &Path,
 ) -> Result<HashMap<String, Vec<String>>, EditorProjectError> {
-    let registry = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+    let registry = importer_registry_for_project(project_dir)?;
     import_dependency_index_for_registry(project_dir, &registry)
 }
 
@@ -333,17 +333,12 @@ fn project_relative_import_path(project_dir: &Path, path: &Path) -> Option<Strin
 
 fn importer_registry_for_project(
     project_dir: &Path,
-    profile: PlatformProfile,
 ) -> Result<ImporterRegistry, EditorProjectError> {
     let manifest = ProjectManifest::load(project_dir)?;
     let packages = manifest.resolve_engine_packages()?;
-    project_importer_registry(
-        project_dir,
-        &manifest,
-        profile,
-        HostPluginRole::Client,
-        |package| packages.contains(package),
-    )
+    project_importer_registry(project_dir, &manifest, HostPluginRole::Client, |package| {
+        packages.contains(package)
+    })
     .map_err(Into::into)
 }
 
@@ -388,7 +383,7 @@ pub(crate) fn asset_entries_from_registry(
             AssetLifecycleScanContext::Fast,
         ),
         AssetLifecycleScan::Full => {
-            let importers = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+            let importers = importer_registry_for_project(project_dir)?;
             asset_entries_from_registry_with_context(
                 project_dir,
                 registry,
@@ -456,7 +451,7 @@ pub(crate) fn asset_entry_from_registry_entry(
             AssetLifecycleScanContext::Fast,
         ),
         AssetLifecycleScan::Full => {
-            let importers = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+            let importers = importer_registry_for_project(project_dir)?;
             asset_entry_from_registry_entry_with_context(
                 project_dir,
                 entry,
@@ -487,7 +482,7 @@ fn asset_entry_from_registry_entry_with_context(
         .unwrap_or_default();
     let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
-        .record_for_output(entry.id, &PlatformProfile::default().name)
+        .record_for_output(entry.id, &ImportTarget::default().cache_key())
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
@@ -541,8 +536,8 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::SourceMissing);
     };
 
-    let active_profile = PlatformProfile::default();
-    let Some(import_record) = import_manifest.record_for_output(entry.id, &active_profile.name)
+    let target = ImportTarget::default();
+    let Some(import_record) = import_manifest.record_for_output(entry.id, &target.cache_key())
     else {
         return Ok(AssetLifecycleState::Registered);
     };
@@ -573,7 +568,7 @@ fn asset_lifecycle_state(
         &source_file,
         &fingerprint_inputs,
         &importer_fingerprint_salt,
-        &active_profile,
+        &target,
     )?;
     if current_fingerprint != import_record.input_fingerprint {
         return Ok(AssetLifecycleState::ImportStale);
@@ -581,7 +576,7 @@ fn asset_lifecycle_state(
 
     let dependencies_match = import_record.dependency_snapshots.iter().all(|snapshot| {
         import_manifest
-            .output_for_profile(snapshot.asset_id, &active_profile.name)
+            .output_for_profile(snapshot.asset_id, &target.cache_key())
             .map(|output| output.output_hash.as_str())
             == snapshot.output_hash.as_deref()
     });

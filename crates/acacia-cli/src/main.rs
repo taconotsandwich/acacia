@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    cmd_build_with_options, validate_dlc, BuildOptions, BuildRole, ManagedRuntimeRequest,
+    cmd_build_with_options, validate_dlc, BuildOptions, ImportRole, ManagedRuntimeRequest,
     SizeReportOptions, DEFAULT_SIZE_REFERENCE_BYTES,
 };
 #[cfg(any(feature = "build", feature = "run"))]
@@ -162,17 +162,17 @@ enum Commands {
         project: PathBuf,
     },
 
-    /// Import every asset in `<project>/assets` for the given platform profile.
-    /// Writes cached artifacts under `<project>/.acacia-cache/imports/<profile>/`
+    /// Import every asset in `<project>/assets` for the exact target.
+    /// Writes cached artifacts under `<project>/.acacia-cache/imports/<target>/`
     /// and updates `assets.registry` + `import.manifest`.
     #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).
         project: PathBuf,
 
-        /// Platform profile to import for: `desktop` (default), `mobile`, `web`.
-        #[arg(long, default_value = "desktop")]
-        profile: String,
+        /// Exact target platform to import for.
+        #[arg(long, default_value_t = default_import_target())]
+        target: String,
     },
 
     /// Manage package dependencies.
@@ -204,6 +204,11 @@ fn template_help() -> String {
         })
         .unwrap_or_else(|_| "unavailable".to_string());
     format!("Exact project template id. Valid template ids: {live_ids}.")
+}
+
+#[cfg(feature = "import")]
+fn default_import_target() -> String {
+    acacia_asset::ImportTarget::editor().platform().to_string()
 }
 
 #[derive(Subcommand)]
@@ -364,9 +369,9 @@ fn main() {
                     None => TargetPlatform::detect_host(),
                 };
                 let role = if server {
-                    BuildRole::Server
+                    ImportRole::Server
                 } else {
-                    BuildRole::Client
+                    ImportRole::Client
                 };
                 let managed_mode = match managed_mode {
                     Some(value) => match value.parse::<ManagedRuntimeRequest>() {
@@ -452,7 +457,7 @@ fn main() {
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
         #[cfg(feature = "import")]
-        Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
+        Commands::Import { project, target } => cmd_import(&project, &target).map_err(Into::into),
 
         #[cfg(feature = "import")]
         Commands::ImportModel { path, project } => cmd_import_model(&project, &path)

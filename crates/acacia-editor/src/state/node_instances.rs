@@ -3,8 +3,7 @@ use std::path::Path;
 
 use acacia_api_desc::DescriptorId;
 use acacia_api_manifest::DescriptorManifest;
-#[cfg(test)]
-use acacia_asset::PlatformProfile;
+use acacia_asset::ImportTarget;
 use acacia_asset::{
     project_import_cache_dir, resolve_node_instance_source, NodeInstanceAsset,
     ResolvedNodeInstanceSource,
@@ -121,10 +120,11 @@ impl NodeInstanceResolver for EditorResolver<'_> {
                 })
                 .collect();
             let cache_dir = project_import_cache_dir(Path::new(self.project_path));
+            let target_key = ImportTarget::default().cache_key();
             let source = resolve_node_instance_source(
                 Path::new(self.project_path),
                 &cache_dir,
-                "desktop",
+                &target_key,
                 &entries,
                 source_path,
             )

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_asset::{AssetRegistry, ImportManifest, Importer, PlatformProfile};
+use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget, Importer};
 use acacia_core::AssetId;
 
 use crate::registry::{ImporterRegistrationError, ImporterRegistry};
@@ -30,7 +30,7 @@ pub struct ImportPipeline {
     importer_registry: ImporterRegistry,
     cache_dir: PathBuf,
     asset_dir: PathBuf,
-    active_profile: PlatformProfile,
+    target: ImportTarget,
 }
 
 impl acacia_ecs::Resource for ImportPipeline {}
@@ -82,31 +82,24 @@ impl ImportOutcome {
 }
 
 impl ImportPipeline {
-    /// Construct a pipeline with the default `desktop` platform profile.
+    /// Construct a pipeline for the editor host target.
     pub fn new(asset_dir: impl Into<PathBuf>, cache_dir: impl Into<PathBuf>) -> Self {
-        Self::with_profile(asset_dir, cache_dir, PlatformProfile::default())
+        Self::with_target(asset_dir, cache_dir, ImportTarget::default())
     }
 
-    /// Construct a pipeline targeting a specific profile. The cache directory
-    /// is split per profile, so building for `desktop` and `mobile` from the
-    /// same project produces disjoint artifact sets.
-    pub fn with_profile(
+    /// Construct a pipeline targeting an exact import configuration.
+    pub fn with_target(
         asset_dir: impl Into<PathBuf>,
         cache_dir: impl Into<PathBuf>,
-        active_profile: PlatformProfile,
+        target: ImportTarget,
     ) -> Self {
-        Self::with_importer_registry(
-            asset_dir,
-            cache_dir,
-            active_profile,
-            ImporterRegistry::new(),
-        )
+        Self::with_importer_registry(asset_dir, cache_dir, target, ImporterRegistry::new())
     }
 
     pub(crate) fn with_importer_registry(
         asset_dir: impl Into<PathBuf>,
         cache_dir: impl Into<PathBuf>,
-        active_profile: PlatformProfile,
+        target: ImportTarget,
         importer_registry: ImporterRegistry,
     ) -> Self {
         Self {
@@ -115,7 +108,7 @@ impl ImportPipeline {
             importer_registry,
             cache_dir: cache_dir.into(),
             asset_dir: asset_dir.into(),
-            active_profile,
+            target,
         }
     }
 
@@ -130,13 +123,13 @@ impl ImportPipeline {
         &self.asset_dir
     }
 
-    pub fn active_profile(&self) -> &PlatformProfile {
-        &self.active_profile
+    pub fn target(&self) -> &ImportTarget {
+        &self.target
     }
 
     pub fn output_path(&self, id: AssetId) -> Option<PathBuf> {
         self.manifest
-            .output_for_profile(id, &self.active_profile.name)
+            .output_for_profile(id, &self.target.cache_key())
             .map(|output| PathBuf::from(&output.output_path))
     }
 

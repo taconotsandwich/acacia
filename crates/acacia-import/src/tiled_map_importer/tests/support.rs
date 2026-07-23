@@ -23,7 +23,7 @@ pub(super) fn make_ctx(source: &std::path::Path, cache_dir: &std::path::Path) ->
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     ctx
 }
 

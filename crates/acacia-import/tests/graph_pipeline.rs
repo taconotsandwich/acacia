@@ -1,6 +1,5 @@
 #![cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
 
-use acacia_asset::PlatformProfile;
 use acacia_graph::{
     descriptor, EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
     GraphSourceDocument, GraphValue, NodeId, PortCapacity, PortDirection, PortId,
@@ -101,8 +100,8 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
         .collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
-    let mut pipeline = ImporterRegistry::with_profile(PlatformProfile::default())
-        .into_pipeline(project.path(), cache.path());
+    let mut pipeline =
+        ImporterRegistry::with_defaults().into_pipeline(project.path(), cache.path());
     let asset_id = pipeline
         .import_file(&source_path)
         .expect("Graph imports")
@@ -153,10 +152,7 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
     let source_path = project.path().join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
-    let mut pipeline =
-        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
-            package != "acacia-graph"
-        })
+    let mut pipeline = ImporterRegistry::with_package_filter(|package| package != "acacia-graph")
         .into_pipeline(project.path(), cache.path());
     let error = pipeline
         .import_file(&source_path)
@@ -175,10 +171,7 @@ fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
     let source_path = project.path().join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
-    let mut pipeline =
-        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
-            package != "acacia-render"
-        })
+    let mut pipeline = ImporterRegistry::with_package_filter(|package| package != "acacia-render")
         .into_pipeline(project.path(), cache.path());
     let error = pipeline
         .import_file(&source_path)

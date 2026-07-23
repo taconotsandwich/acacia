@@ -56,7 +56,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
         map_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let result = TiledMapImporter
         .import(&mut ctx)
         .expect("map import succeeds");

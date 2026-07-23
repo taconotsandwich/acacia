@@ -37,7 +37,7 @@ impl ImportPipeline {
         registry_path: &Path,
         manifest_path: &Path,
     ) -> Result<(), AssetRegistryError> {
-        acacia_asset::validate_profile_cache_key(&self.active_profile.name)?;
+        acacia_asset::validate_target_cache_key(&self.target.cache_key())?;
         if registry_path.exists() {
             let contents = std::fs::read_to_string(registry_path)?;
             self.registry = AssetRegistry::from_toml(&contents)?;
@@ -52,7 +52,7 @@ impl ImportPipeline {
                     ..
                 }) => {
                     self.manifest = ImportManifest::new();
-                    clear_generated_cache(manifest_path, &self.active_profile.name)?;
+                    clear_generated_cache(manifest_path, &self.target.cache_key())?;
                 }
                 Err(error) => return Err(error),
             }
@@ -65,7 +65,7 @@ impl ImportPipeline {
         registry_path: &Path,
         manifest_path: &Path,
     ) -> Result<(), AssetRegistryError> {
-        acacia_asset::validate_profile_cache_key(&self.active_profile.name)?;
+        acacia_asset::validate_target_cache_key(&self.target.cache_key())?;
         write_file_atomically(registry_path, self.registry.to_toml()?.as_bytes())?;
         write_file_atomically(manifest_path, self.manifest.to_toml()?.as_bytes())?;
 

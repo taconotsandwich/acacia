@@ -11,7 +11,7 @@ use acacia_asset::{
 /// skins, animation clips, and materials into typed import outputs. An
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
 /// injected so embedded textures are compressed through the same ATEX pipeline
-/// standalone image files get, keyed to the active platform profile.
+/// standalone image files get, keyed to the exact import target.
 #[derive(Debug, Clone, Copy)]
 pub struct FbxImporter {
     animation_enabled: bool,
@@ -45,8 +45,7 @@ impl Importer for FbxImporter {
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let encoder =
-            crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
         acacia_fbx::FbxImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,
@@ -139,7 +138,8 @@ Connections:  {
         let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
         let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
 
-        let cache_path = cache_dir.join("desktop").join(format!("{asset_id}.bin"));
+        let target_key = pipeline.target().cache_key();
+        let cache_path = cache_dir.join(&target_key).join(format!("{asset_id}.bin"));
         assert!(
             cache_path.exists(),
             "FBX import must write canonical cache file at {}",
@@ -147,7 +147,7 @@ Connections:  {
         );
         let manifest_output = pipeline
             .manifest()
-            .output_for_profile(asset_id, "desktop")
+            .output_for_profile(asset_id, &target_key)
             .expect("manifest output should be recorded");
         assert_eq!(
             manifest_output.output_hash,

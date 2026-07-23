@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 
 use crate::error::AssetRegistryError;
-use crate::profile::PlatformProfile;
+use crate::target::ImportTarget;
 use crate::uri::AssetKey;
 
 /// Context passed to importers when they execute.
@@ -18,17 +18,17 @@ pub struct ImportContext {
     pub asset_ids_by_path: HashMap<String, AssetId>,
     /// Extra files contributing to the composite input fingerprint.
     pub fingerprint_inputs: Vec<PathBuf>,
-    /// The active platform profile for this import.
-    pub active_profile: PlatformProfile,
+    pub target: ImportTarget,
 }
 
-/// Default cache file path for `asset_id` under `cache_dir`, keyed by `profile_name`:
-/// `{cache_dir}/{profile_name}/{asset_id}.bin`.
+/// Default cache file path for `asset_id` under `cache_dir`, keyed by the exact target.
 ///
 /// Importers use this as an output starting point and may choose another
 /// extension. Consumers resolve the exact emitted path from `ImportManifest`.
-pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetId) -> PathBuf {
-    cache_dir.join(profile_name).join(format!("{asset_id}.bin"))
+pub fn target_cache_path(cache_dir: &Path, target: &ImportTarget, asset_id: AssetId) -> PathBuf {
+    cache_dir
+        .join(target.cache_key())
+        .join(format!("{asset_id}.bin"))
 }
 
 /// The editor-facing import cache root for a project:
@@ -47,7 +47,7 @@ pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetI
 ///   per build target. The two never share files.
 ///
 /// Every writer and reader of the editor-facing cache must derive its root
-/// from this helper (and per-asset files via [`profile_cache_path`]) so the
+/// from this helper (and per-asset files via [`target_cache_path`]) so the
 /// layout cannot drift between them.
 pub fn project_import_cache_dir(project_root: &Path) -> PathBuf {
     project_root.join(".acacia-cache").join("imports")
@@ -61,9 +61,7 @@ pub fn project_import_manifest_path(project_root: &Path) -> PathBuf {
 }
 
 impl ImportContext {
-    /// Construct an `ImportContext` with the new fields defaulted to empty
-    /// inputs and the `desktop` platform profile. Useful for tests and
-    /// single-file importer entry points that do not need profile customization.
+    /// Construct an `ImportContext` with empty inputs and the editor host target.
     pub fn new(
         asset_id: AssetId,
         source_path: impl Into<String>,
@@ -78,7 +76,7 @@ impl ImportContext {
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
             fingerprint_inputs: Vec::new(),
-            active_profile: PlatformProfile::default(),
+            target: ImportTarget::default(),
         }
     }
 
@@ -91,17 +89,13 @@ impl ImportContext {
         }
     }
 
-    /// Cache file path for `asset_id`, keyed by the active platform profile so
-    /// `desktop` and `mobile` builds do not collide. Subassets resolve to
-    /// the same per-profile directory.
+    /// Cache file path for `asset_id`, keyed by the exact target so different
+    /// target configurations do not collide. Subassets resolve to
+    /// the same target directory.
     pub fn cache_path(&self, asset_id: AssetId) -> String {
-        profile_cache_path(
-            Path::new(&self.cache_dir),
-            &self.active_profile.name,
-            asset_id,
-        )
-        .to_string_lossy()
-        .to_string()
+        target_cache_path(Path::new(&self.cache_dir), &self.target, asset_id)
+            .to_string_lossy()
+            .to_string()
     }
 
     pub fn subasset_id(&self, fragment: &str) -> AssetId {
@@ -308,28 +302,31 @@ mod tests {
         assert_eq!(ctx.cache_dir, ".acacia-cache");
         assert!(ctx.dependencies.is_empty());
         assert!(ctx.fingerprint_inputs.is_empty());
-        assert_eq!(ctx.active_profile.name, "desktop");
+        assert_eq!(ctx.target.role(), crate::ImportRole::Editor);
     }
 
     #[test]
-    fn import_context_cache_path_includes_profile_directory() {
+    fn import_context_cache_path_includes_target_directory() {
         let id = AssetId::new();
         let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
         let path = ctx.cache_path(id);
         assert!(
-            path.contains("/desktop/"),
-            "cache path must contain the profile name: {path}"
+            path.contains(&format!("/{}/", ctx.target.cache_key())),
+            "cache path must contain the exact target key: {path}"
         );
     }
 
     #[test]
-    fn profile_cache_path_joins_dir_profile_and_id() {
+    fn target_cache_path_joins_dir_target_and_id() {
         let id = AssetId::new();
-        let path = profile_cache_path(Path::new("/tmp/cache"), "mobile", id);
+        let target = ImportTarget::standard("android", crate::ImportRole::Client).unwrap();
+        let path = target_cache_path(Path::new("/tmp/cache"), &target, id);
         assert_eq!(
             path,
-            PathBuf::from(format!("/tmp/cache/mobile/{id}.bin")),
-            "helper must join {{cache_dir}}/{{profile}}/{{id}}.bin"
+            PathBuf::from(format!(
+                "/tmp/cache/p7_android-a7_aarch64-rclient-fastc-m2048/{id}.bin"
+            )),
+            "helper must join the cache root, exact target key, and asset id"
         );
     }
 
@@ -349,8 +346,14 @@ mod tests {
         );
         let id = AssetId::new();
         assert_eq!(
-            profile_cache_path(&project_import_cache_dir(root), "desktop", id),
-            PathBuf::from(format!("/proj/.acacia-cache/imports/desktop/{id}.bin"))
+            target_cache_path(
+                &project_import_cache_dir(root),
+                &ImportTarget::default(),
+                id
+            ),
+            project_import_cache_dir(root)
+                .join(ImportTarget::default().cache_key())
+                .join(format!("{id}.bin"))
         );
     }
 
@@ -360,7 +363,7 @@ mod tests {
         let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
         assert_eq!(
             ctx.cache_path(id),
-            profile_cache_path(Path::new("/tmp/cache"), &ctx.active_profile.name, id)
+            target_cache_path(Path::new("/tmp/cache"), &ctx.target, id)
                 .to_string_lossy()
                 .to_string(),
             "cache_path must be identical to the shared join"

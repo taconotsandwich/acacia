@@ -28,7 +28,7 @@ impl Importer for MeshImporter {
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        // `ctx.cache_path` carries the per-profile subdirectory.
+        // `ctx.cache_path` carries the exact-target subdirectory.
         let output_path_str = ctx.cache_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {

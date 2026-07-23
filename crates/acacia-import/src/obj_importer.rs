@@ -12,7 +12,7 @@ use acacia_asset::{
 /// through the shared model-import pipeline. An
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
 /// injected so a model's textures are compressed through the same ATEX pipeline
-/// standalone image files get, keyed to the active platform profile.
+/// standalone image files get, keyed to the exact import target.
 pub struct ObjImporter;
 
 impl Importer for ObjImporter {
@@ -27,8 +27,7 @@ impl Importer for ObjImporter {
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let encoder =
-            crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 
@@ -105,6 +104,9 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
         );
+        ctx.target =
+            acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
+                .unwrap();
         let result = ObjImporter.import(&mut ctx).expect("obj import");
 
         // The diffuse map is emitted as an ATEX sub-asset whose fragment carries
@@ -123,8 +125,8 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             "texture must be an ATEX container, not raw PNG"
         );
 
-        // It loads through the runtime image loader, compressed to the desktop
-        // profile's codec (BC7).
+        // It loads through the runtime image loader, compressed to the target's
+        // codec (BC7).
         let mut load_ctx = LoadContext::new(texture.asset_id);
         load_ctx.extension = Some("tex".to_string());
         let image = acacia_image::ImageLoader

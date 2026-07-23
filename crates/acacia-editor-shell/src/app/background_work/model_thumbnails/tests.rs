@@ -125,8 +125,8 @@ mod gpu_tests {
     use super::super::super::THUMBNAIL_RENDER_SIZE;
     use super::*;
     use acacia_asset::{
-        hash_file, profile_cache_path, project_import_cache_dir, ImportManifest, ImportRecord,
-        ManifestOutput,
+        hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
+        ImportTarget, ManifestOutput,
     };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
@@ -197,7 +197,7 @@ mod gpu_tests {
         manifest
             .upsert(ImportRecord {
                 source_path: source_path.to_string(),
-                profile_name: "desktop".to_string(),
+                profile_name: ImportTarget::default().cache_key(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
                 input_fingerprint: "test-fingerprint".to_string(),
@@ -263,7 +263,7 @@ mod gpu_tests {
         };
 
         let dir = tempfile::tempdir().unwrap();
-        let cache_dir = dir.path().join("desktop");
+        let cache_dir = dir.path().join(ImportTarget::default().cache_key());
         std::fs::create_dir_all(&cache_dir).unwrap();
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
@@ -400,7 +400,8 @@ mod gpu_tests {
 
         let project = tempfile::tempdir().unwrap();
         // The per-profile import cache doubles as the renderer's mesh cache dir.
-        let cache_dir = project_import_cache_dir(project.path()).join("desktop");
+        let cache_dir =
+            project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
         std::fs::create_dir_all(&cache_dir).unwrap();
 
         let mesh_id = AssetId::new();
@@ -431,7 +432,8 @@ mod gpu_tests {
         // Plant the imported sub-asset node file at its import-cache path and
         // register its fragment path, exactly as the model import pipeline would.
         let subasset_id = AssetId::new();
-        let fragment_output = profile_cache_path(&import_cache_dir, "desktop", subasset_id);
+        let fragment_output =
+            target_cache_path(&import_cache_dir, &ImportTarget::default(), subasset_id);
         std::fs::write(
             &fragment_output,
             acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id))

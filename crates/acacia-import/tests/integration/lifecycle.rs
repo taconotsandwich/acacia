@@ -9,7 +9,7 @@ fn handle_invalidation_on_delete_causes_stale_error() {
     let source = asset_dir.join("transient.txt");
     fs::write(&source, b"content to delete").expect("write transient.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -38,7 +38,7 @@ fn import_pipeline_verify_cache() {
     let content = b"cache verification payload";
     fs::write(asset_dir.join("payload.txt"), content).expect("write payload.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -78,7 +78,7 @@ fn rename_source_tracking_distinct_ids_per_path() {
     fs::write(asset_dir.join("a.txt"), content).expect("write a.txt");
     fs::write(asset_dir.join("b.txt"), content).expect("write b.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -127,7 +127,7 @@ fn import_manifest_snapshot() {
     fs::write(asset_dir.join("texture.json"), b"{\"w\":256,\"h\":256}")
         .expect("write texture.json");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -194,7 +194,7 @@ fn corrupt_file_import_error() {
     let corrupt_path = asset_dir.join("corrupt.glb");
     fs::write(&corrupt_path, &garbage).expect("write corrupt.glb");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -225,7 +225,7 @@ fn large_file_import_succeeds() {
     let large_content: Vec<u8> = (0u8..=255).cycle().take(1024 * 1024).collect();
     fs::write(asset_dir.join("large.txt"), &large_content).expect("write large.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -263,7 +263,7 @@ fn delete_source_stale_detection() {
     let source = asset_dir.join("item.txt");
     fs::write(&source, b"some content").expect("write item.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -300,7 +300,7 @@ fn delete_source_manifest_cleanup() {
     fs::write(asset_dir.join("keep.txt"), b"keep this").expect("write keep.txt");
     fs::write(asset_dir.join("delete_me.txt"), b"delete this").expect("write delete_me.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -317,11 +317,12 @@ fn delete_source_manifest_cleanup() {
         id_deleted,
     );
     assert!(PathBuf::from(&deleted_output.output_path).is_file());
+    let target_key = pipeline.target().cache_key();
 
     assert!(
         pipeline
             .manifest()
-            .get_for_profile("assets/delete_me.txt", "desktop")
+            .get_for_profile("assets/delete_me.txt", &target_key)
             .is_some(),
         "manifest must have an entry for the file before deletion"
     );
@@ -331,7 +332,7 @@ fn delete_source_manifest_cleanup() {
     assert!(
         pipeline
             .manifest()
-            .get_for_profile("assets/delete_me.txt", "desktop")
+            .get_for_profile("assets/delete_me.txt", &target_key)
             .is_some(),
         "manifest must still contain the entry for the deleted file (no automatic cleanup)"
     );
@@ -340,7 +341,7 @@ fn delete_source_manifest_cleanup() {
     assert!(
         fresh_manifest.needs_reimport(
             "assets/delete_me.txt",
-            "desktop",
+            &target_key,
             "copy",
             "v1",
             "anyhash"

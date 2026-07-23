@@ -45,8 +45,9 @@ enabled = []
         &std::fs::read_to_string(ctx.cache_dir.join("import.manifest")).unwrap(),
     )
     .unwrap();
+    let target_key = ctx.target.import_target(ctx.role).cache_key();
     let output = import_manifest
-        .output_for_profile(fixed_id, "desktop")
+        .output_for_profile(fixed_id, &target_key)
         .expect("import manifest records the preassigned asset output");
     assert!(Path::new(&output.output_path).is_file());
     let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();

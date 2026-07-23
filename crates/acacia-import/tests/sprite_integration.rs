@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::AnimationClip3D;
-use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_asset::{ImportContext, ImportRole, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};

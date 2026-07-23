@@ -7,8 +7,8 @@ pub mod importer;
 pub mod kind;
 pub mod manifest;
 pub mod node_instance;
-pub mod profile;
 pub mod registry;
+pub mod target;
 pub mod uri;
 
 #[cfg(any(feature = "authoring", test))]
@@ -23,7 +23,7 @@ pub use group::{
 };
 pub use hash::{hash_bytes, hash_file};
 pub use importer::{
-    profile_cache_path, project_import_cache_dir, project_import_manifest_path, ImportAnalysis,
+    project_import_cache_dir, project_import_manifest_path, target_cache_path, ImportAnalysis,
     ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
@@ -36,7 +36,6 @@ pub use manifest::{
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 pub use node_instance::{NodeInstanceAsset, ResolvedNodeInstanceSource};
-pub use profile::validate_profile_cache_key;
-pub use profile::{PlatformProfile, TextureFormatOverride};
 pub use registry::{AssetRegistry, RegistryEntry};
+pub use target::{validate_target_cache_key, ImportRole, ImportTarget, TextureFormatOverride};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

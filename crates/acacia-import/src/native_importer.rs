@@ -97,9 +97,9 @@ impl NativeImporterAdapter {
             asset_ids_by_path,
             fingerprint_inputs,
             active_profile: NativeImportProfile {
-                name: ctx.active_profile.name.clone(),
-                texture_format: texture_format_to_wire(ctx.active_profile.texture_format),
-                max_texture_size: ctx.active_profile.max_texture_size,
+                name: ctx.target.cache_key(),
+                texture_format: texture_format_to_wire(ctx.target.texture_format()),
+                max_texture_size: ctx.target.max_texture_size(),
             },
         })
     }

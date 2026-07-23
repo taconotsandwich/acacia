@@ -94,11 +94,12 @@ fn host_route_asset_job_undo_workflow() {
         ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
     let host_asset_id = asset_id.parse().unwrap();
     let dependency_asset_id = dependency_id.parse().unwrap();
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     let dependency_hash = import_manifest
-        .output_for_profile(dependency_asset_id, "desktop")
+        .output_for_profile(dependency_asset_id, &target_key)
         .map(|output| output.output_hash.clone());
     let mut host_record = import_manifest
-        .record_for_output(host_asset_id, "desktop")
+        .record_for_output(host_asset_id, &target_key)
         .unwrap()
         .clone();
     host_record.dependency_snapshots = vec![DependencySnapshot {

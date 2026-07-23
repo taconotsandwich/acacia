@@ -6,15 +6,15 @@ use acacia_core::AssetId;
 
 pub(super) struct CacheWriteTransaction {
     cache_dir: PathBuf,
-    profile_name: String,
+    target_key: String,
     root: PathBuf,
     output_root: PathBuf,
 }
 
 impl CacheWriteTransaction {
-    pub(super) fn new(cache_dir: &Path, profile_name: &str) -> Result<Self, AssetRegistryError> {
-        acacia_asset::validate_profile_cache_key(profile_name)?;
-        validate_cache_profile_root(cache_dir, profile_name)?;
+    pub(super) fn new(cache_dir: &Path, target_key: &str) -> Result<Self, AssetRegistryError> {
+        acacia_asset::validate_target_cache_key(target_key)?;
+        validate_cache_target_root(cache_dir, target_key)?;
         let root = cache_dir
             .join(".import-staging")
             .join(AssetId::new().to_string());
@@ -22,7 +22,7 @@ impl CacheWriteTransaction {
         std::fs::create_dir_all(&output_root)?;
         Ok(Self {
             cache_dir: cache_dir.to_path_buf(),
-            profile_name: profile_name.to_string(),
+            target_key: target_key.to_string(),
             root,
             output_root,
         })
@@ -50,20 +50,18 @@ impl CacheWriteTransaction {
                 staged_path.display()
             )));
         }
-        let profile_relative = relative_path
-            .strip_prefix(&self.profile_name)
-            .map_err(|_| {
-                AssetRegistryError::Import(format!(
-                    "importer output {} is outside active profile '{}'",
-                    staged_path.display(),
-                    self.profile_name
-                ))
-            })?;
-        if profile_relative.as_os_str().is_empty() {
-            return Err(AssetRegistryError::Import(format!(
-                "importer output {} does not identify an artifact under active profile '{}'",
+        let target_relative = relative_path.strip_prefix(&self.target_key).map_err(|_| {
+            AssetRegistryError::Import(format!(
+                "importer output {} is outside active target '{}'",
                 staged_path.display(),
-                self.profile_name
+                self.target_key
+            ))
+        })?;
+        if target_relative.as_os_str().is_empty() {
+            return Err(AssetRegistryError::Import(format!(
+                "importer output {} does not identify an artifact under active target '{}'",
+                staged_path.display(),
+                self.target_key
             )));
         }
         let metadata = std::fs::symlink_metadata(staged_path)?;
@@ -89,7 +87,7 @@ impl CacheWriteTransaction {
         staged_outputs: &[(PathBuf, PathBuf)],
         stale_outputs: &[PathBuf],
     ) -> Result<(), AssetRegistryError> {
-        validate_cache_profile_root(&self.cache_dir, &self.profile_name)?;
+        validate_cache_target_root(&self.cache_dir, &self.target_key)?;
         let backup_root = self.root.join("backups");
         std::fs::create_dir_all(&backup_root)?;
 
@@ -98,10 +96,10 @@ impl CacheWriteTransaction {
             .map(|(_, final_path)| final_path.as_path())
             .collect();
         for final_path in &final_paths {
-            validate_cache_output_path(&self.cache_dir, &self.profile_name, final_path)?;
+            validate_cache_output_path(&self.cache_dir, &self.target_key, final_path)?;
         }
         for stale_path in stale_outputs {
-            validate_cache_output_path(&self.cache_dir, &self.profile_name, stale_path)?;
+            validate_cache_output_path(&self.cache_dir, &self.target_key, stale_path)?;
         }
 
         let mut backups = Vec::new();
@@ -147,16 +145,16 @@ impl CacheWriteTransaction {
     }
 }
 
-fn validate_cache_profile_root(
+fn validate_cache_target_root(
     cache_dir: &Path,
-    profile_name: &str,
+    target_key: &str,
 ) -> Result<(), AssetRegistryError> {
-    let profile_dir = cache_dir.join(profile_name);
-    match std::fs::symlink_metadata(&profile_dir) {
+    let target_dir = cache_dir.join(target_key);
+    match std::fs::symlink_metadata(&target_dir) {
         Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
         Ok(_) => Err(AssetRegistryError::Import(format!(
-            "active profile cache root {} is not a regular directory",
-            profile_dir.display()
+            "active target cache root {} is not a regular directory",
+            target_dir.display()
         ))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error.into()),
@@ -165,15 +163,15 @@ fn validate_cache_profile_root(
 
 fn validate_cache_output_path(
     cache_dir: &Path,
-    profile_name: &str,
+    target_key: &str,
     output_path: &Path,
 ) -> Result<(), AssetRegistryError> {
-    let profile_dir = cache_dir.join(profile_name);
-    let relative = output_path.strip_prefix(&profile_dir).map_err(|_| {
+    let target_dir = cache_dir.join(target_key);
+    let relative = output_path.strip_prefix(&target_dir).map_err(|_| {
         AssetRegistryError::Import(format!(
-            "cache output {} is outside active profile {}",
+            "cache output {} is outside active target {}",
             output_path.display(),
-            profile_dir.display()
+            target_dir.display()
         ))
     })?;
     if relative.as_os_str().is_empty()
@@ -187,7 +185,7 @@ fn validate_cache_output_path(
         return Err(AssetRegistryError::Import(format!(
             "cache output {} is not a confined artifact path under {}",
             output_path.display(),
-            profile_dir.display()
+            target_dir.display()
         )));
     }
 
@@ -276,33 +274,35 @@ fn remove_path(path: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    const TEST_TARGET: &str = "p5_linux-a6_x86_64-rclient-fbc-m4096";
+
     #[test]
-    fn final_path_requires_the_active_profile_directory() {
+    fn final_path_requires_the_active_target_directory() {
         let cache = tempfile::tempdir().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), "desktop").unwrap();
-        let staged = transaction.output_root().join("mobile/artifact.bin");
+        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
+        let staged = transaction.output_root().join("other-target/artifact.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         std::fs::write(&staged, b"mobile").unwrap();
 
         let error = transaction
             .final_path(&staged)
-            .expect_err("cross-profile output must fail");
-        assert!(error.to_string().contains("outside active profile"));
+            .expect_err("cross-target output must fail");
+        assert!(error.to_string().contains("outside active target"));
     }
 
     #[test]
     fn commit_never_treats_a_stale_directory_as_an_artifact() {
         let cache = tempfile::tempdir().unwrap();
-        let retained = cache.path().join("desktop/shared/retained.bin");
+        let retained = cache.path().join(TEST_TARGET).join("shared/retained.bin");
         std::fs::create_dir_all(retained.parent().unwrap()).unwrap();
         std::fs::write(&retained, b"retained").unwrap();
 
-        let transaction = CacheWriteTransaction::new(cache.path(), "desktop").unwrap();
-        let staged = transaction.output_root().join("desktop/new.bin");
+        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
+        let staged = transaction.output_root().join(TEST_TARGET).join("new.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         std::fs::write(&staged, b"new").unwrap();
         let final_path = transaction.final_path(&staged).unwrap();
-        let stale_directory = cache.path().join("desktop/shared");
+        let stale_directory = cache.path().join(TEST_TARGET).join("shared");
 
         transaction
             .commit(&[(staged, final_path)], &[stale_directory])
@@ -317,8 +317,8 @@ mod tests {
 
         let cache = tempfile::tempdir().unwrap();
         let outside = tempfile::NamedTempFile::new().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), "desktop").unwrap();
-        let staged = transaction.output_root().join("desktop/link.bin");
+        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
+        let staged = transaction.output_root().join(TEST_TARGET).join("link.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         symlink(outside.path(), &staged).unwrap();
 
@@ -330,17 +330,17 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn transaction_rejects_a_symlinked_profile_root() {
+    fn transaction_rejects_a_symlinked_target_root() {
         use std::os::unix::fs::symlink;
 
         let cache = tempfile::tempdir().unwrap();
         let target = cache.path().join("target");
         std::fs::create_dir_all(&target).unwrap();
-        symlink(&target, cache.path().join("desktop")).unwrap();
+        symlink(&target, cache.path().join(TEST_TARGET)).unwrap();
 
-        let error = CacheWriteTransaction::new(cache.path(), "desktop")
+        let error = CacheWriteTransaction::new(cache.path(), TEST_TARGET)
             .err()
-            .expect("symlinked profile roots must fail before import execution");
+            .expect("symlinked target roots must fail before import execution");
         assert!(error.to_string().contains("not a regular directory"));
     }
 
@@ -351,11 +351,11 @@ mod tests {
 
         let cache = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), "desktop").unwrap();
-        let staged_profile = transaction.output_root().join("desktop");
-        std::fs::create_dir_all(&staged_profile).unwrap();
-        symlink(outside.path(), staged_profile.join("linked")).unwrap();
-        let staged = staged_profile.join("linked/artifact.bin");
+        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
+        let staged_target = transaction.output_root().join(TEST_TARGET);
+        std::fs::create_dir_all(&staged_target).unwrap();
+        symlink(outside.path(), staged_target.join("linked")).unwrap();
+        let staged = staged_target.join("linked/artifact.bin");
         std::fs::write(&staged, b"outside").unwrap();
 
         let error = transaction

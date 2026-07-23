@@ -147,8 +147,8 @@ pub struct ViewportRenderer {
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     entity_to_node: HashMap<Entity, String>,
-    /// The project's per-profile mesh import cache directory
-    /// (`<project>/.acacia-cache/imports/<profile>`), set by the shell once the
+    /// The project's exact-target mesh import cache directory
+    /// (`<project>/.acacia-cache/imports/<target>`), set by the shell once the
     /// project is known. When absent, mesh references remain unresolved.
     mesh_cache_dir: Option<PathBuf>,
     /// The project root directory, set by the shell alongside `mesh_cache_dir`.

@@ -93,8 +93,9 @@ pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &P
     let loader = acacia_ui::UIDocumentLoader;
     let mut loaded = 0;
     let cache_dir = acacia_asset::project_import_cache_dir(project_root);
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     for asset_id in pending {
-        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, "desktop", asset_id)
+        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, &target_key, asset_id)
             .ok()
             .flatten()
         else {

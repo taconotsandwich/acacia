@@ -277,7 +277,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let height_entry = pipeline
         .manifest()
-        .output_for_profile(height_id, &pipeline.active_profile().name)
+        .output_for_profile(height_id, &pipeline.target().cache_key())
         .expect("heightmap manifest");
     assert_eq!(height_entry.output_hash, hash_bytes(&expected_tile));
 
@@ -288,7 +288,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let terrain_entry = pipeline
         .manifest()
-        .output_for_profile(terrain_id, &pipeline.active_profile().name)
+        .output_for_profile(terrain_id, &pipeline.target().cache_key())
         .expect("terrain manifest");
     assert_eq!(terrain_entry.output_hash, hash_bytes(terrain_payload));
 
@@ -395,7 +395,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
     pipeline.import_all().expect("first run");
     let fp_before = pipeline
         .manifest()
-        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
+        .get_for_profile("assets/height.png", &pipeline.target().cache_key())
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -408,7 +408,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
+        .get_for_profile("assets/height.png", &pipeline.target().cache_key())
         .expect("manifest entry")
         .input_fingerprint
         .clone();

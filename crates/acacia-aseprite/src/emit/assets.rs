@@ -4,7 +4,7 @@ use std::path::Path;
 use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
-    bake_atex_texture, profile_texture_format, InputColorSpace,
+    bake_atex_texture, target_texture_format, InputColorSpace,
 };
 use acacia_import_support::sprite_emit::{
     cache_path_for_subasset, emit_sprite_outputs, encode_stored, sprite_fragment,
@@ -82,8 +82,8 @@ fn emit_sprite_pages(
             rgba,
             page.width,
             page.height,
-            ctx.active_profile.max_texture_size,
-            profile_texture_format(&ctx.active_profile),
+            ctx.target.max_texture_size(),
+            target_texture_format(&ctx.target),
             true,
             InputColorSpace::Srgb,
         )

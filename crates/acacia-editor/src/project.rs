@@ -3,7 +3,7 @@ use acacia_asset::AssetKey;
 #[cfg(test)]
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, PlatformProfile,
+    ImportManifest, ImportTarget,
 };
 #[cfg(test)]
 use acacia_core::AssetId;

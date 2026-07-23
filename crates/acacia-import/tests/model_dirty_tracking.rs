@@ -21,7 +21,7 @@ use std::path::PathBuf;
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-use acacia_asset::{Importer, PlatformProfile};
+use acacia_asset::{ImportTarget, Importer};
 use acacia_core::AssetId;
 #[cfg(all(
     feature = "acacia-import-gltf",
@@ -89,7 +89,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .id;
     let fp_initial = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after first import")
         .input_fingerprint
         .clone();
@@ -112,7 +112,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     pipeline.import_all().expect("reimport after mtl edit");
     let fp_after_mtl = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after mtl edit")
         .input_fingerprint
         .clone();
@@ -136,7 +136,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .expect("reimport after sidecar create");
     let fp_after_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after sidecar create")
         .input_fingerprint
         .clone();
@@ -182,7 +182,7 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
     let dir = make_temp_dir("version");
     let source = dir.join("tri.obj");
     fs::write(&source, CUBE_OBJ).expect("write obj");
-    let profile = PlatformProfile::default();
+    let profile = ImportTarget::default();
     let inputs: Vec<PathBuf> = Vec::new();
     let static_mode = compute_input_fingerprint(&source, &inputs, "v1-static", &profile)
         .expect("static V1 fingerprint");

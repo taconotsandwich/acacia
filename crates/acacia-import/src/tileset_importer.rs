@@ -35,10 +35,10 @@ use crate::tileset_settings::{
     TilesetFormatOverride, TilesetImportSettings, TilesetTextureSettings, TilesetWrap,
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
-use acacia_asset::profile::TextureFormatOverride;
+use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, format_for_profile, premultiply_srgb_bytes, resolve_texture_format,
-    InputColorSpace, ATEX_MAGIC, ATEX_V1,
+    compress_mip, premultiply_srgb_bytes, resolve_texture_format, InputColorSpace, ATEX_MAGIC,
+    ATEX_V1,
 };
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use acacia_import_support::sprite_slicing::SpriteEmission;
@@ -83,7 +83,7 @@ impl Importer for TilesetImporter {
 
         // Step 1: parse the descriptor TOML.
         let text = fs::read_to_string(&source_path)?;
-        let settings = merge_with_defaults(&text, &ctx.active_profile.name).map_err(|err| {
+        let settings = merge_with_defaults(&text, ctx.target.platform()).map_err(|err| {
             AssetRegistryError::Import(format!(
                 "failed to parse tileset descriptor '{}': {err}",
                 source_path.display()
@@ -413,15 +413,8 @@ fn resolve_tileset_texture_format(
         Some(TilesetFormatOverride::Astc) => TextureFormatOverride::Astc,
         Some(TilesetFormatOverride::Etc2) => TextureFormatOverride::Etc2,
         None => {
-            let profile_default = if matches!(
-                ctx.active_profile.texture_format,
-                TextureFormatOverride::Original
-            ) {
-                format_for_profile(&ctx.active_profile.name)
-            } else {
-                ctx.active_profile.texture_format
-            };
-            resolve_texture_format(profile_default, profile_default, None)
+            let target_default = ctx.target.texture_format();
+            resolve_texture_format(target_default, target_default, None)
         }
     }
 }

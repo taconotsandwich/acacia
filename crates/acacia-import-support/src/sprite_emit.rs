@@ -84,7 +84,7 @@ pub struct StoredSpriteCommon {
     pub normal_map: Option<AssetId>,
 }
 
-/// Write the sprites + atlas to per-profile cache files and return the
+/// Write the sprites and atlas to exact-target cache files and return the
 /// `ImportOutput` records (sprites first, then the atlas). The atlas references
 /// the caller-supplied `texture_id`, which may be a primary texture or a page
 /// subasset.

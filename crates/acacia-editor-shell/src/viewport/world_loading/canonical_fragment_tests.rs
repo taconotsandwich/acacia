@@ -4,8 +4,8 @@ mod animation;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_file, profile_cache_path, project_import_cache_dir, ImportManifest, ImportRecord,
-    ManifestOutput,
+    hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
+    ImportTarget, ManifestOutput,
 };
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
@@ -54,7 +54,7 @@ fn write_manifest_output(
     manifest
         .upsert(ImportRecord {
             source_path: source_path.to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -199,7 +199,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     }
 
     let project = tempfile::tempdir().unwrap();
-    let cache_dir = project_import_cache_dir(project.path()).join("desktop");
+    let cache_dir =
+        project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let crate_mesh_id = AssetId::new();
@@ -249,7 +250,11 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     // Plant the fragment bytes at their import-cache path and register the
     // fragment path, exactly as the model import pipeline would.
     let fragment_asset_id = AssetId::new();
-    let fragment_output = profile_cache_path(&import_cache_dir, "desktop", fragment_asset_id);
+    let fragment_output = target_cache_path(
+        &import_cache_dir,
+        &ImportTarget::default(),
+        fragment_asset_id,
+    );
     std::fs::write(
         &fragment_output,
         acacia_node::binary::write_binary(&canonical_crate_fragment(

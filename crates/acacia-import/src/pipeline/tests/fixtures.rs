@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
     project_import_cache_dir, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult,
-    ImportStage, Importer, ImporterMetadata, PlatformProfile,
+    ImportStage, Importer, ImporterMetadata,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -13,6 +13,10 @@ fn make_temp_dir() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("acacia-test-{}", id));
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
+}
+
+fn default_target_cache_key() -> String {
+    acacia_asset::ImportTarget::default().cache_key()
 }
 
 struct MultiOutputImporter;
@@ -234,22 +238,22 @@ impl Importer for FailingAfterWriteImporter {
     }
 }
 
-struct CrossProfileOutputImporter;
+struct CrossTargetOutputImporter;
 
-impl Importer for CrossProfileOutputImporter {
+impl Importer for CrossTargetOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
-        test_importer_metadata("test-cross-profile-output", &["crossprofile"])
+        test_importer_metadata("test-cross-target-output", &["crosstarget"])
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = PathBuf::from(&ctx.cache_dir).join("mobile/artifact.bin");
+        let output_path = PathBuf::from(&ctx.cache_dir).join("other-target/artifact.bin");
         std::fs::create_dir_all(output_path.parent().unwrap())?;
-        std::fs::write(&output_path, b"wrong profile")?;
+        std::fs::write(&output_path, b"wrong target")?;
         Ok(ImportResult::single(
             ctx.asset_id,
             "BinaryAsset",
             output_path.to_string_lossy(),
-            acacia_asset::hash_bytes(b"wrong profile"),
+            acacia_asset::hash_bytes(b"wrong target"),
             Vec::new(),
         ))
     }

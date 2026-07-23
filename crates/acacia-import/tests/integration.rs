@@ -1,7 +1,10 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_bytes, AssetRegistry, ImportManifest, ImportRecord, ManifestOutput};
+use acacia_asset::{
+    hash_bytes, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
+    ManifestOutput,
+};
 use acacia_core::AssetId;
 use acacia_import::{CopyImporter, ImportPipeline};
 
@@ -13,11 +16,17 @@ fn make_temp_dir(label: &str) -> PathBuf {
     dir
 }
 
+fn test_pipeline(asset_dir: &Path, cache_dir: &Path) -> ImportPipeline {
+    let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
+    ImportPipeline::with_target(asset_dir, cache_dir, target)
+}
+
 fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {
+    let target_key = pipeline.target().cache_key();
     pipeline
         .manifest()
-        .get_for_profile(source_path, "desktop")
-        .unwrap_or_else(|| panic!("manifest record for {source_path} (desktop)"))
+        .get_for_profile(source_path, &target_key)
+        .unwrap_or_else(|| panic!("manifest record for {source_path} ({target_key})"))
 }
 
 fn primary_output(record: &ImportRecord, asset_id: AssetId) -> &ManifestOutput {

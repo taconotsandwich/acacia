@@ -60,7 +60,7 @@ fn rust_static_scripts_pack_and_link_without_managed_artifacts() {
     // graph (inline single-plugin release static); a cross-compile instead
     // force-links a prebuilt `staticlib`. Either way no dylib is staged and the
     // plugin's `_acacia_scripts_v1` getter lands in the host export trie.
-    cmd_build(&project_dir, BuildProfile::Release, host, BuildRole::Client)
+    cmd_build(&project_dir, BuildProfile::Release, host, ImportRole::Client)
         .expect("C#-free Rust-static release build should succeed");
 
     let ctx = BuildContext::new(&project_dir, BuildProfile::Release, host)

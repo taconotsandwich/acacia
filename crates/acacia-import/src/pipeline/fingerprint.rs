@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, hash_file, AssetRegistryError, FingerprintInput, ImporterMetadata, PlatformProfile,
+    hash_bytes, hash_file, AssetRegistryError, FingerprintInput, ImportTarget, ImporterMetadata,
 };
 
 pub(super) struct ComputedFingerprint {
@@ -25,16 +25,16 @@ pub fn compute_input_fingerprint(
     source_path: &Path,
     fingerprint_inputs: &[PathBuf],
     importer_salt: &str,
-    profile: &PlatformProfile,
+    target: &ImportTarget,
 ) -> Result<String, AssetRegistryError> {
-    Ok(compute_fingerprint(source_path, fingerprint_inputs, importer_salt, profile)?.value)
+    Ok(compute_fingerprint(source_path, fingerprint_inputs, importer_salt, target)?.value)
 }
 
 pub(super) fn compute_fingerprint(
     source_path: &Path,
     fingerprint_inputs: &[PathBuf],
     importer_salt: &str,
-    profile: &PlatformProfile,
+    target: &ImportTarget,
 ) -> Result<ComputedFingerprint, AssetRegistryError> {
     let source_hash = hash_file(source_path)?;
     let mut composite = String::new();
@@ -70,8 +70,8 @@ pub(super) fn compute_fingerprint(
     composite.push_str("ver:");
     composite.push_str(importer_salt);
     composite.push('|');
-    composite.push_str("profile:");
-    composite.push_str(&profile.fingerprint());
+    composite.push_str("target:");
+    composite.push_str(&target.fingerprint());
     Ok(ComputedFingerprint {
         value: hash_bytes(composite.as_bytes()),
         inputs,

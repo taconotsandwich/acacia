@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::TextureFormatOverride;
 
 #[test]
 fn parse_all_valid_platforms() {
@@ -240,25 +241,40 @@ fn unknown_profile_lists_valid_profiles() {
 }
 
 #[test]
-fn platform_profile_desktop() {
-    let profile = TargetPlatform::Windows.platform_profile();
-    assert_eq!(profile.name, "desktop");
-    assert_eq!(profile.texture_format, TextureFormatOverride::Bc);
-    assert_eq!(TargetPlatform::SteamOS.platform_profile().name, "steamos");
-    assert_eq!(TargetPlatform::Fedora.platform_profile().name, "fedora");
-    assert_eq!(TargetPlatform::Ubuntu.platform_profile().name, "ubuntu");
+fn desktop_platforms_produce_exact_targets() {
+    let target = TargetPlatform::Windows.import_target(ImportRole::Client);
+    assert_eq!(target.platform(), "windows");
+    assert_eq!(target.texture_format(), TextureFormatOverride::Bc);
+    assert_eq!(
+        TargetPlatform::SteamOS
+            .import_target(ImportRole::Client)
+            .platform(),
+        "steamos"
+    );
+    assert_eq!(
+        TargetPlatform::Fedora
+            .import_target(ImportRole::Client)
+            .platform(),
+        "fedora"
+    );
+    assert_eq!(
+        TargetPlatform::Ubuntu
+            .import_target(ImportRole::Client)
+            .platform(),
+        "ubuntu"
+    );
 }
 
 #[test]
-fn platform_profile_mobile() {
-    let profile = TargetPlatform::Android.platform_profile();
-    assert_eq!(profile.name, "android");
-    assert_eq!(profile.texture_format, TextureFormatOverride::Astc);
+fn mobile_platform_produces_exact_target() {
+    let target = TargetPlatform::Android.import_target(ImportRole::Client);
+    assert_eq!(target.platform(), "android");
+    assert_eq!(target.texture_format(), TextureFormatOverride::Astc);
 }
 
 #[test]
-fn platform_profile_web() {
-    let profile = TargetPlatform::Web.platform_profile();
-    assert_eq!(profile.name, "web");
-    assert_eq!(profile.texture_format, TextureFormatOverride::Original);
+fn web_platform_produces_exact_target() {
+    let target = TargetPlatform::Web.import_target(ImportRole::Client);
+    assert_eq!(target.platform(), "web");
+    assert_eq!(target.texture_format(), TextureFormatOverride::Original);
 }

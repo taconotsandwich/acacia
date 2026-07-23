@@ -22,7 +22,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
         );
-        c.active_profile = PlatformProfile::default();
+        c.target = ImportTarget::default();
         c
     };
 

@@ -46,8 +46,8 @@ fn player_build_args_maps_options_to_cli_flags() {
 }
 
 fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> String {
-    let active_profile = PlatformProfile::default();
-    let importers = ImporterRegistry::with_profile(active_profile.clone());
+    let target = ImportTarget::default();
+    let importers = ImporterRegistry::with_defaults();
     let importer = importers.resolve(source_file).unwrap();
     let fingerprint_inputs = importer
         .analyze(source_file, &project_dir.join("assets"))
@@ -59,7 +59,7 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
         source_file,
         &fingerprint_inputs,
         &identity_salt,
-        &active_profile,
+        &target,
     )
     .unwrap()
 }

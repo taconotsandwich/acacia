@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acacia_build::bundle::sanitize_identifier;
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, BuildRole, TargetPlatform};
+use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
@@ -27,7 +27,7 @@ pub(super) fn run_ios_simulator(
         project_dir,
         profile,
         TargetPlatform::IosSimulator,
-        BuildRole::Client,
+        ImportRole::Client,
     )
     .map_err(CliError::from)?;
 

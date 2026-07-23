@@ -136,24 +136,22 @@ fn etc2_format_outputs_gpu_blocks() {
 }
 
 #[test]
-fn format_for_profile_desktop_returns_bc() {
-    assert_eq!(format_for_profile("desktop"), TextureFormatOverride::Bc);
+fn standard_desktop_target_uses_bc() {
+    let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
+    assert_eq!(target_texture_format(&target), TextureFormatOverride::Bc);
 }
 
 #[test]
-fn format_for_profile_mobile_returns_astc() {
-    assert_eq!(format_for_profile("mobile"), TextureFormatOverride::Astc);
+fn standard_mobile_target_uses_astc() {
+    let target = ImportTarget::standard("android", acacia_asset::ImportRole::Client).unwrap();
+    assert_eq!(target_texture_format(&target), TextureFormatOverride::Astc);
 }
 
 #[test]
-fn format_for_profile_web_returns_uncompressed() {
-    assert_eq!(format_for_profile("web"), TextureFormatOverride::Original);
-}
-
-#[test]
-fn format_for_profile_unknown_returns_original() {
+fn standard_web_target_is_uncompressed() {
+    let target = ImportTarget::standard("web", acacia_asset::ImportRole::Client).unwrap();
     assert_eq!(
-        format_for_profile("unknown"),
+        target_texture_format(&target),
         TextureFormatOverride::Original
     );
 }

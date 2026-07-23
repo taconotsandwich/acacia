@@ -444,14 +444,18 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
         .expect("node output");
 
     // Location contract with the editor's node-instance resolver: the emitter
-    // must land the node bytes exactly where `profile_cache_path` (the canonical
+    // must land the node bytes exactly where `target_cache_path` (the canonical
     // `{cache_dir}/{profile}/{asset_id}.bin` join, which the resolver reads for
     // `#node.acacia` fragment paths) says they live.
     let node_id = AssetId::subasset(asset_id, "node.acacia");
     assert_eq!(node_output.asset_id, node_id);
     assert_eq!(
         std::path::Path::new(&node_output.output_path),
-        acacia_asset::profile_cache_path(&cache_dir, "desktop", node_id),
+        acacia_asset::target_cache_path(
+            &cache_dir,
+            &acacia_asset::ImportTarget::default(),
+            node_id
+        ),
         "node.acacia bytes must be written at the canonical per-profile cache path"
     );
 

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ImportRole;
 use acacia_engine_packages::{
     host_platform_package_id, platform_build_target, platform_build_targets,
     resolve_engine_packages, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
@@ -8,18 +9,6 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::BuildError as CliError;
 use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BuildRole {
-    Client,
-    Server,
-}
-
-impl BuildRole {
-    pub fn is_server(self) -> bool {
-        matches!(self, Self::Server)
-    }
-}
 
 fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
     packages.requested().iter().any(|package| {
@@ -43,7 +32,7 @@ pub struct BuildContext {
     /// Selects the client or dedicated-server product. The semantic project
     /// package set stays intact; the package catalog selects a headless native
     /// feature for each package so simulation data cannot disappear silently.
-    pub role: BuildRole,
+    pub role: ImportRole,
     /// Output paths (data-dir-relative) for native plugin dylibs produced
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
@@ -78,7 +67,7 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
     ) -> Result<Self, CliError> {
-        Self::new_for_role(project_dir, profile, target, BuildRole::Client)
+        Self::new_for_role(project_dir, profile, target, ImportRole::Client)
     }
 
     pub fn new_server(
@@ -86,14 +75,14 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
     ) -> Result<Self, CliError> {
-        Self::new_for_role(project_dir, profile, target, BuildRole::Server)
+        Self::new_for_role(project_dir, profile, target, ImportRole::Server)
     }
 
     fn new_for_role(
         project_dir: &Path,
         profile: BuildProfile,
         target: TargetPlatform,
-        role: BuildRole,
+        role: ImportRole,
     ) -> Result<Self, CliError> {
         // Resolve the project directory to an absolute path ONCE, before any path
         // is derived from it. Every downstream path (build_dir, cache_dir,
@@ -128,10 +117,10 @@ impl BuildContext {
             .join("build")
             .join(target.as_str())
             .join(profile.cargo_profile());
-        if role.is_server() {
+        if role == ImportRole::Server {
             build_dir.push("server");
         }
-        let cache_dir = if role.is_server() {
+        let cache_dir = if role == ImportRole::Server {
             project_dir.join(".acacia-cache/server")
         } else {
             project_dir.join(".acacia-cache")
@@ -166,7 +155,7 @@ impl BuildContext {
     }
 
     pub fn is_server(&self) -> bool {
-        self.role.is_server()
+        self.role == ImportRole::Server
     }
 
     pub fn linked_executable_path(&self) -> Option<PathBuf> {

@@ -9,7 +9,7 @@ fn write_fragment_manifest(
     manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/hero.glb".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: acacia_asset::ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -276,7 +276,11 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     let fragment_id = acacia_core::AssetId::new();
     let fragment_path = "assets/hero.glb#node.acacia";
     let cache_dir = acacia_asset::project_import_cache_dir(project.path());
-    let cache_path = acacia_asset::profile_cache_path(&cache_dir, "desktop", fragment_id);
+    let cache_path = acacia_asset::target_cache_path(
+        &cache_dir,
+        &acacia_asset::ImportTarget::default(),
+        fragment_id,
+    );
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(
         &cache_path,

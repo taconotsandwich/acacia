@@ -126,7 +126,7 @@ fn server_build_rejects_non_desktop_targets_before_building() {
         dir.path(),
         BuildProfile::Dev,
         TargetPlatform::Web,
-        BuildRole::Server,
+        ImportRole::Server,
     )
     .unwrap_err();
 

@@ -164,7 +164,7 @@ impl Importer for AudioImporter {
         //   [4] data length (u32 LE)
         //   [N] original encoded audio data
         //
-        // The pipeline keys the cache directory by platform profile, so we
+        // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
         let output_path_str = ctx.cache_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();

@@ -74,7 +74,7 @@ mod tests {
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
             fingerprint_inputs: Vec::new(),
-            active_profile: Default::default(),
+            target: Default::default(),
         }
     }
 

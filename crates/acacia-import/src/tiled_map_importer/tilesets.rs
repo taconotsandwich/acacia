@@ -8,10 +8,7 @@ use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{
     emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
 };
-use acacia_asset::profile::TextureFormatOverride;
-use acacia_import_support::compression::{
-    format_for_profile, resolve_texture_format, InputColorSpace,
-};
+use acacia_import_support::compression::{resolve_texture_format, InputColorSpace};
 use acacia_import_support::sprite_settings::SpriteImportSettings;
 
 use super::tile_layers::TilesetInfo;
@@ -131,20 +128,13 @@ fn texture_settings(
     ctx: &ImportContext,
     image_path: &Path,
 ) -> Result<TiledTilesetTextureSettings, AssetRegistryError> {
-    let profile_default = if matches!(
-        ctx.active_profile.texture_format,
-        TextureFormatOverride::Original
-    ) {
-        format_for_profile(&ctx.active_profile.name)
-    } else {
-        ctx.active_profile.texture_format
-    };
+    let target_default = ctx.target.texture_format();
     let sidecar_compression = SpriteImportSettings::load_for_source(image_path)?
-        .map(|settings| settings.resolve_for_profile(&ctx.active_profile.name))
+        .map(|settings| settings.resolve_for_profile(ctx.target.platform()))
         .and_then(|settings| settings.texture.compression);
 
     Ok(TiledTilesetTextureSettings {
-        format: resolve_texture_format(profile_default, profile_default, sidecar_compression),
+        format: resolve_texture_format(target_default, target_default, sidecar_compression),
         input_color_space: InputColorSpace::Srgb,
         stored_color_space: acacia_render2d::sprite_asset::ColorSpace::Srgb,
         premultiplied: true,

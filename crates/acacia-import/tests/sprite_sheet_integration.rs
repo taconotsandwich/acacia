@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_asset::{ImportContext, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
@@ -37,7 +37,7 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
         cache_dir.to_string_lossy().to_string(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let result = SpriteSheetImporter
         .import(&mut ctx)
         .expect("spritesheet import should succeed");
@@ -279,7 +279,7 @@ metadata = "sheet.json"
         cache_dir.to_string_lossy().to_string(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let _ = SpriteSheetImporter
         .import(&mut ctx)
         .expect("import should succeed");

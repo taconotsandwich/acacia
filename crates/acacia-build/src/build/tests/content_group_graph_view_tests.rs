@@ -55,7 +55,7 @@ compression = "none"
     ] {
         write_import_output(
             &cache_dir,
-            "desktop",
+            &test_target_key(),
             id,
             &format!("graph-{id}.artifact"),
             bytes,
@@ -152,7 +152,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
     std::fs::write(source_dir.join("source.css"), "source").unwrap();
     write_import_output(
         &cache_dir,
-        "desktop",
+        &test_target_key(),
         view_id,
         "view.generated",
         br#"<link rel="stylesheet" href="recorded.css">"#,
@@ -183,7 +183,7 @@ type_name = "TextAsset"
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, "desktop").unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, &test_target_key()).unwrap();
 
     let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,
@@ -227,7 +227,7 @@ labels = ["graph-view:acacia.test"]
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, "desktop").unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, &test_target_key()).unwrap();
 
     let error = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,

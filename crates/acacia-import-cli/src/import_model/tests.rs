@@ -220,9 +220,10 @@ albedo_texture = "textures/hair.png"
             .expect("the model import registers a node sub-asset by fragment path")
             .clone();
 
-        let expected = acacia_asset::profile_cache_path(
+        let target = acacia_asset::ImportTarget::default();
+        let expected = acacia_asset::target_cache_path(
             &project_import_cache_dir(project.path()),
-            "desktop",
+            &target,
             node_entry.id,
         );
         assert!(
@@ -235,7 +236,11 @@ albedo_texture = "textures/hair.png"
             "the import manifest must land in the editor import cache"
         );
         assert!(
-            !project.path().join(".acacia-cache/desktop").exists(),
+            !project
+                .path()
+                .join(".acacia-cache")
+                .join(target.cache_key())
+                .exists(),
             "import-model must not write into the build cache layout"
         );
     }

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier};
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, BuildRole, TargetPlatform};
+use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
@@ -22,7 +22,7 @@ pub(super) fn run_android(
         project_dir,
         profile,
         TargetPlatform::Android,
-        BuildRole::Client,
+        ImportRole::Client,
     )
     .map_err(CliError::from)?;
 

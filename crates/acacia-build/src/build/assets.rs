@@ -57,20 +57,17 @@ fn csharp_namespace_from_project_name(name: &str) -> String {
 pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
-    let platform_profile = ctx.target.platform_profile();
+    let import_target = ctx.target.import_target(ctx.role);
     let role = if ctx.is_server() {
         HostPluginRole::Server
     } else {
         HostPluginRole::Client
     };
-    let importer_registry = project_importer_registry(
-        &ctx.project_dir,
-        &ctx.manifest,
-        platform_profile.clone(),
-        role,
-        |package| ctx.engine_packages.contains(package),
-    )
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    let importer_registry =
+        project_importer_registry(&ctx.project_dir, &ctx.manifest, role, |package| {
+            ctx.engine_packages.contains(package)
+        })
+        .map_err(|error| CliError::Other(error.to_string()))?;
 
     if !ctx.asset_dir.exists() {
         std::fs::create_dir_all(&ctx.cache_dir)?;
@@ -82,11 +79,8 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
         return Ok(());
     }
 
-    let mut pipeline = importer_registry.into_pipeline_with_profile(
-        &ctx.asset_dir,
-        &ctx.cache_dir,
-        platform_profile,
-    );
+    let mut pipeline =
+        importer_registry.into_pipeline_with_target(&ctx.asset_dir, &ctx.cache_dir, import_target);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;
@@ -237,7 +231,7 @@ fn pack_node_file(
     let mut resolver = ProjectRegistryResolver::new(
         &ctx.project_dir,
         ctx.cache_dir.clone(),
-        ctx.target.platform_profile().name,
+        ctx.target.import_target(ctx.role).cache_key(),
     );
     let expansion = match field_map {
         Some(field_map) => {

@@ -250,7 +250,7 @@ fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(),
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{hash_file, DependencySnapshot, FingerprintInput, ImportRecord, PlatformProfile};
+    use crate::{hash_file, DependencySnapshot, FingerprintInput, ImportRecord, ImportTarget};
 
     fn assets<'a>(id: AssetId, path: &'a str) -> Vec<NodeInstanceAsset<'a>> {
         vec![NodeInstanceAsset { id, path }]
@@ -374,22 +374,17 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
         let id = AssetId::new();
-        let cache_path = cache_dir.join("desktop/model-node.acacia");
+        let target_key = ImportTarget::default().cache_key();
+        let cache_path = cache_dir.join(&target_key).join("model-node.acacia");
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         let packed = b"packed-fragment";
         std::fs::write(&cache_path, packed).unwrap();
-        write_manifest_output(
-            &cache_dir,
-            &PlatformProfile::default().name,
-            id,
-            "Node",
-            &cache_path,
-        );
+        write_manifest_output(&cache_dir, &target_key, id, "Node", &cache_path);
 
         let source = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target_key,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
         )
@@ -411,7 +406,7 @@ mod tests {
         std::fs::write(&cache_path, packed).unwrap();
         write_manifest_output(
             &cache_dir,
-            &PlatformProfile::default().name,
+            &ImportTarget::default().cache_key(),
             id,
             "Node",
             &cache_path,

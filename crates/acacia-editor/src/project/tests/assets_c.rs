@@ -338,15 +338,17 @@ fn project_assets_report_import_lifecycle_state() {
 
     let mut manifest = ImportManifest::new();
     let asset_id = registered.id.parse().unwrap();
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     let output_path = project_dir
-        .join(".acacia-cache/imports/desktop")
+        .join(".acacia-cache/imports")
+        .join(&target_key)
         .join(format!("{asset_id}.asset"));
     std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
     std::fs::write(&output_path, "node_asset-v1").unwrap();
     manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/player.txt".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: target_key,
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),

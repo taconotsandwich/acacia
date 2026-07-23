@@ -41,7 +41,7 @@ pub fn poll_watcher_system(
 
                 if let Some(record) = pipeline
                     .manifest()
-                    .get_for_profile(&registry_path, &pipeline.active_profile().name)
+                    .get_for_profile(&registry_path, &pipeline.target().cache_key())
                 {
                     for output in &record.outputs {
                         server.mark_missing(output.asset_id);

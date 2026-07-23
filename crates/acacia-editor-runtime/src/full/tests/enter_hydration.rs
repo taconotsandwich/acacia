@@ -28,15 +28,16 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     )
     .unwrap();
     let cache_dir = acacia_asset::project_import_cache_dir(project.path());
-    let profile_dir = cache_dir.join("desktop");
-    std::fs::create_dir_all(&profile_dir).unwrap();
-    let output_path = profile_dir.join(format!("{asset_id}.uidocdata"));
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
+    let target_dir = cache_dir.join(&target_key);
+    std::fs::create_dir_all(&target_dir).unwrap();
+    let output_path = target_dir.join(format!("{asset_id}.uidocdata"));
     std::fs::copy(ui_dir.join("hud.html"), &output_path).unwrap();
     let mut import_manifest = acacia_asset::ImportManifest::new();
     import_manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/ui/hud.html".to_string(),
-            profile_name: "desktop".to_string(),
+            profile_name: target_key,
             importer_id: "ui-document".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-ui-document".to_string(),

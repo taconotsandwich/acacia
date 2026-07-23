@@ -1,10 +1,10 @@
 use super::*;
 use std::path::Path;
 
-fn profile_cache_dir(cache_root: &Path) -> PathBuf {
-    let profile_dir = cache_root.join("desktop");
-    std::fs::create_dir_all(&profile_dir).unwrap();
-    profile_dir
+fn target_cache_dir(cache_root: &Path) -> PathBuf {
+    let target_dir = cache_root.join(acacia_asset::ImportTarget::default().cache_key());
+    std::fs::create_dir_all(&target_dir).unwrap();
+    target_dir
 }
 
 fn record_import_output(cache_root: &Path, id: AssetId, output_path: &Path, type_name: &str) {
@@ -18,7 +18,7 @@ fn record_import_output(cache_root: &Path, id: AssetId, output_path: &Path, type
     manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: format!("assets/{id}.source"),
-            profile_name: "desktop".to_string(),
+            profile_name: acacia_asset::ImportTarget::default().cache_key(),
             importer_id: "test.viewport".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: format!("input-{id}"),
@@ -42,7 +42,7 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
     // End-to-end: a world node referencing a mesh asset whose ACM bytes sit in
     // the import cache must hydrate the real geometry.
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
     let expected = sphere.positions.len();
@@ -112,7 +112,7 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
 #[test]
 fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let first = cube_mesh();
     let second = sphere_mesh(32, 16);
@@ -184,7 +184,7 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
 #[test]
 fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let lod_id = AssetId::subasset(mesh_id, "lod/0");
     let first_lod = plane_mesh();
@@ -320,7 +320,7 @@ fn set_world_hydrates_materials_from_the_import_cache() {
     // A material whose `.acaciadata` bytes sit in the import cache must reach
     // the `MaterialStore` without any built runtime catalog.
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
     let material_path = cache.join(format!("{material_id}.materialdata"));
     let material_bytes = material_artifact(DEFAULT_UNLIT_ACACIADATA);
@@ -351,7 +351,7 @@ fn set_world_hydrates_materials_from_the_import_cache() {
 #[test]
 fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
     let material_path = cache.join(format!("{material_id}.materialdata"));
     std::fs::write(
@@ -405,7 +405,7 @@ fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
 #[test]
 fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
     let texture_id = AssetId::new();
     let material_path = cache.join(format!("{material_id}.materialdata"));
@@ -451,7 +451,7 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
 #[test]
 fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = profile_cache_dir(dir.path());
+    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
     let material_path = cache.join(format!("{material_id}.materialdata"));
     std::fs::write(
@@ -506,7 +506,10 @@ fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() 
 #[test]
 fn exact_import_output_wins_over_the_acaciadata_source() {
     let project = tempfile::tempdir().unwrap();
-    let cache = project.path().join(".acacia-cache/imports/desktop");
+    let cache = project
+        .path()
+        .join(".acacia-cache/imports")
+        .join(acacia_asset::ImportTarget::default().cache_key());
     std::fs::create_dir_all(&cache).unwrap();
 
     let material_id = AssetId::new();

@@ -76,6 +76,7 @@ mod web_bridge;
 mod web_bundle;
 #[path = "build/web_managed.rs"]
 mod web_managed;
+pub use acacia_asset::ImportRole;
 use assets::{
     reset_build_data_dir, step_generate_project_audio_buses, step_import,
     step_merge_package_assets, step_pack_nodes,
@@ -85,7 +86,7 @@ use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 use context::validate_platform_build_package;
-pub use context::{BuildContext, BuildRole};
+pub use context::BuildContext;
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
@@ -138,7 +139,7 @@ pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: BuildRole,
+    role: ImportRole,
 ) -> Result<(), CliError> {
     cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
@@ -147,10 +148,15 @@ pub fn cmd_build_with_options(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: BuildRole,
+    role: ImportRole,
     options: BuildOptions,
 ) -> Result<(), CliError> {
-    if role.is_server() && !target.supports_server_build() {
+    if role == ImportRole::Editor {
+        return Err(CliError::Other(
+            "editor import role cannot produce a player build".to_string(),
+        ));
+    }
+    if role == ImportRole::Server && !target.supports_server_build() {
         return Err(CliError::Other(format!(
             "target '{}' does not support dedicated server builds",
             target.package_token()
@@ -158,8 +164,9 @@ pub fn cmd_build_with_options(
     }
 
     let mut ctx = match role {
-        BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
-        BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Client => BuildContext::new(project_dir, profile, target)?,
+        ImportRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,

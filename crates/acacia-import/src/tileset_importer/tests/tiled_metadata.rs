@@ -63,7 +63,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let result = TilesetImporter
         .import(&mut ctx)
         .expect("import nested TSJ tileset");

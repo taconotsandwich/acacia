@@ -14,7 +14,7 @@ use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{resolve_image_dimensions, TileDef, TiledTileset};
-use acacia_asset::profile::TextureFormatOverride;
+use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
     compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
