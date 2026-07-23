@@ -16,7 +16,7 @@ crate-type = ["rlib", "cdylib"]
 [features]
 # Game-layer modules.
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
-replication = ["dep:acacia-scripting-core"]
+replication = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.

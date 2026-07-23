@@ -242,6 +242,12 @@ mod tests {
     fn register_default_validators_populates_registry() {
         let mut reg = ValidatorRegistry::new();
         register_default_validators(&mut reg);
+        // The 3D transform validator is only registered when `dimension-3d`
+        // is selected; the dimension-neutral Velocity and Health validators
+        // always register.
+        #[cfg(feature = "dimension-3d")]
         assert_eq!(reg.len(), 3);
+        #[cfg(not(feature = "dimension-3d"))]
+        assert_eq!(reg.len(), 2);
     }
 }
