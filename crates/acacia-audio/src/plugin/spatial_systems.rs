@@ -23,9 +23,9 @@ use crate::voice::source::VoiceSource;
 
 #[derive(Default)]
 pub(super) struct AudioCleanupScratch {
-    alive_entities: HashSet<Entity>,
-    alive_sources: HashSet<AudioSourceKey>,
-    dead_entries: Vec<AudioSourceKey>,
+    pub(super) alive_entities: HashSet<Entity>,
+    pub(super) alive_sources: HashSet<AudioSourceKey>,
+    pub(super) dead_entries: Vec<AudioSourceKey>,
 }
 
 impl acacia_ecs::Resource for AudioCleanupScratch {}

@@ -1,7 +1,9 @@
 use super::*;
-use crate::components::AudioSource3D;
+use crate::components::{AudioSource3D, AudioSourceSettings};
+use crate::spatial::ListenerState;
+use crate::state::{AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache};
 use crate::{VoiceId, VoicePool};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_node::{
     load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
