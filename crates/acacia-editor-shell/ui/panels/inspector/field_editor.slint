@@ -31,17 +31,21 @@ export component FieldEditorRow inherits Rectangle {
     property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
     property <length> label-y: root.stacked-value ? 3px : root.control-y;
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
-    property <length> label-column: root.width < 520px ? 118px : 132px;
+    // Proportional label/value split (Unity/Godot-style): the label column tracks
+    // roughly a third of the row width, clamped so it neither collapses on a
+    // narrow inspector nor starves the value widget on a wide one.
+    property <length> label-column: Math.max(90px, Math.min(150px, root.width * 0.34));
     // One inset for every target type: the label column must not jump when the
     // selection moves between a node, an asset, and the project settings. Field
-    // rows indent one step past the shared content inset so their labels read as
-    // nested under the section header (whose chevron sits at content-inset).
-    property <length> leading-padding: Theme.content-inset + 6px;
+    // rows indent one step past the shared content inset (via label-x) so their
+    // labels read as nested under the section header (whose chevron sits at
+    // content-inset).
+    property <length> leading-padding: Theme.content-inset;
     property <length> gutter-x: root.leading-padding;
     property <length> label-x: root.leading-padding + 6px;
     property <length> value-x: root.stacked-value
         ? root.leading-padding + 8px
-        : root.label-x + root.label-column + 10px;
+        : root.label-x + root.label-column + 6px;
     // Array element rows (array-index >= 0) reserve a right-side strip for the
     // move-up / move-down / remove structure buttons; the value area shrinks to
     // make room. The "array-header" row's add button sits in the value strip
@@ -57,7 +61,7 @@ export component FieldEditorRow inherits Rectangle {
     property <length> action-width: root.array-element-row
         ? root.structure-strip-width + 8px
         : (root.item.is-overridden ? 26px : 0px);
-    property <length> value-width: Math.max(0px, root.width - root.value-x - 10px - root.action-width);
+    property <length> value-width: Math.max(0px, root.width - root.value-x - 6px - root.action-width);
     // Left edge of the structure strip, flush with the right side of the value
     // area (which already shrank by `action-width`). The buttons share the field
     // widgets' top/bottom edges by sitting at `control-y` with field height.

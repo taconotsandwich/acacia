@@ -401,7 +401,7 @@ fn all_panel_insets_use_content_inset() {
     for needle in [
         "property <length> checkbox-x: Theme.content-inset;",
         "property <length> chevron-x: Theme.content-inset;",
-        "property <length> leading-padding: Theme.content-inset + 6px;",
+        "property <length> leading-padding: Theme.content-inset;",
     ] {
         assert!(
             inspector_src.contains(needle),
