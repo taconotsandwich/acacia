@@ -1,20 +1,50 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportAnalyzeRequest, ImportValidateSettingsRequest};
+use acacia_asset::{AssetRegistryError, ImportValidateSettingsRequest};
 
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub(super) fn discover_importable_files(&self) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    pub(super) fn discover_importable_files(&mut self) -> Result<Vec<PathBuf>, AssetRegistryError> {
+        let before_registry = self.registry.clone();
+        let result = self.discover_importable_files_transaction();
+        if result.is_err() {
+            self.registry = before_registry;
+        }
+        result
+    }
+
+    fn discover_importable_files_transaction(
+        &mut self,
+    ) -> Result<Vec<PathBuf>, AssetRegistryError> {
         let files = collect_files(&self.asset_dir)?;
         let mut importable_files = files
             .into_iter()
             .filter(|file_path| self.has_importer_for_path(file_path))
             .collect::<Vec<_>>();
 
+        let mut registered_candidates = Vec::new();
+        for file_path in &importable_files {
+            let registry_path = self.registry_asset_path(file_path)?;
+            if self.registry.lookup_by_path(&registry_path).is_none() {
+                self.register_imported_source(file_path, &registry_path)?;
+                let asset_id = self
+                    .registry
+                    .lookup_by_path(&registry_path)
+                    .expect("the imported source was registered")
+                    .id();
+                registered_candidates.push((file_path.clone(), asset_id));
+            }
+        }
+
         let claimed_inputs = self.claimed_importer_inputs(&importable_files)?;
         importable_files.retain(|path| !claimed_inputs.contains(path));
+        for (path, asset_id) in registered_candidates {
+            if claimed_inputs.contains(&path) {
+                let _ = self.registry.remove(asset_id);
+            }
+        }
 
         importable_files.sort_by(|a, b| {
             self.import_stage(a)
@@ -31,20 +61,21 @@ impl ImportPipeline {
     ) -> Result<HashSet<PathBuf>, AssetRegistryError> {
         let mut claimed = HashSet::new();
         for file_path in importable_files {
-            let registry_path = self.registry_asset_path(file_path);
-            let binding = match self.registry.lookup_by_path(&registry_path) {
-                Some(entry) => {
-                    self.importer_registry.validate_registry_entry(entry)?;
-                    entry.importer().cloned().ok_or_else(|| {
-                        AssetRegistryError::Import(format!(
-                            "importable source '{registry_path}' is missing its importer binding"
-                        ))
-                    })?
-                }
-                None => self
-                    .importer_registry
-                    .default_binding_for_source(file_path)?,
-            };
+            let registry_path = self.registry_asset_path(file_path)?;
+            let entry = self
+                .registry
+                .lookup_by_path(&registry_path)
+                .ok_or_else(|| {
+                    AssetRegistryError::Import(format!(
+                        "registered import source '{registry_path}' is missing"
+                    ))
+                })?;
+            self.importer_registry.validate_registry_entry(entry)?;
+            let binding = entry.importer().cloned().ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "importable source '{registry_path}' is missing its importer binding"
+                ))
+            })?;
             let importer = self
                 .importer_registry
                 .resolve_by_id(binding.importer_id())
@@ -53,12 +84,9 @@ impl ImportPipeline {
             importer.validate_settings(&ImportValidateSettingsRequest {
                 settings: settings.clone(),
             })?;
-            let analysis = importer.analyze(&ImportAnalyzeRequest {
-                source_path: file_path.to_string_lossy().to_string(),
-                asset_dir: self.asset_dir.to_string_lossy().to_string(),
-                settings,
-                target: self.target.clone(),
-            })?;
+            let request = self.analyze_request(entry.id(), &registry_path, file_path, settings)?;
+            let analysis = importer.analyze(&request)?;
+            analysis.validate_for(&request)?;
             for source in analysis.claimed_sources() {
                 if source != file_path {
                     claimed.insert(source.clone());

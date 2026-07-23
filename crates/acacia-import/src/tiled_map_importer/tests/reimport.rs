@@ -17,21 +17,19 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     let asset_id = AssetId::new();
     let make_ctx_fn = || {
-        let mut c = crate::test_support::execute_request(
+        crate::test_support::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        c.target = ImportTarget::default();
-        c
+        )
     };
 
-    let mut ctx1 = make_ctx_fn();
-    let result1 = TiledMapImporter.execute(&mut ctx1).expect("first import");
+    let ctx1 = make_ctx_fn();
+    let result1 = TiledMapImporter.execute(&ctx1).expect("first import");
 
-    let mut ctx2 = make_ctx_fn();
-    let result2 = TiledMapImporter.execute(&mut ctx2).expect("second import");
+    let ctx2 = make_ctx_fn();
+    let result2 = TiledMapImporter.execute(&ctx2).expect("second import");
 
     assert_eq!(
         acacia_asset::hash_file(Path::new(&result1.outputs[0].output_path)).unwrap(),
@@ -81,15 +79,13 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
 
     let asset_id = AssetId::new();
     let import = || {
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TiledMapImporter
-            .execute(&mut ctx)
-            .expect("import external map")
+        TiledMapImporter.execute(&ctx).expect("import external map")
     };
     let first = import();
     let second = import();

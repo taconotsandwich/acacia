@@ -42,8 +42,8 @@ impl Importer for FbxImporter {
         )
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target());
         acacia_fbx::FbxImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,
@@ -187,15 +187,13 @@ Connections:  {
         let source = asset_dir.join("triangle.fbx");
         fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = FbxImporter::default()
-            .execute(&mut ctx)
-            .expect("import fbx");
+        let result = FbxImporter::default().execute(&ctx).expect("import fbx");
         assert!(Path::new(&result.outputs[0].output_path).exists());
         assert!(result.outputs[0].output_path.ends_with(".bin"));
 
@@ -208,7 +206,7 @@ Connections:  {
         let cache_dir = make_temp_dir("static-cache");
         let source =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/skinned.fbx");
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -216,7 +214,7 @@ Connections:  {
         );
 
         let result = FbxImporter::new(false)
-            .execute(&mut ctx)
+            .execute(&ctx)
             .expect("import static FBX through animation-capable binary");
 
         assert_eq!(

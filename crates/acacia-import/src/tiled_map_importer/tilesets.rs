@@ -9,7 +9,7 @@ use crate::tiled_tileset_emit::{
     emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
 };
 use acacia_import_support::compression::{resolve_texture_format, InputColorSpace};
-use acacia_import_support::sprite_settings::SpriteImportSettings;
+use acacia_import_support::sprite_settings::{sidecar_path, SpriteImportSettings};
 
 use super::tile_layers::TilesetInfo;
 
@@ -20,7 +20,7 @@ pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf
     for reference in &map.tilesets {
         match reference {
             TilesetRef::Embedded { tileset, .. } => {
-                push_unique(&mut inputs, map_dir.join(&tileset.image.source));
+                push_image_inputs(&mut inputs, map_dir.join(&tileset.image.source));
             }
             TilesetRef::External { source, .. } => {
                 let metadata_path = map_dir.join(source);
@@ -35,7 +35,7 @@ pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf
                     .parent()
                     .unwrap_or(Path::new("."))
                     .join(tileset.image.source);
-                push_unique(&mut inputs, image_path);
+                push_image_inputs(&mut inputs, image_path);
             }
         }
     }
@@ -44,7 +44,7 @@ pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf
 }
 
 pub(super) fn emit(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     map_path: &Path,
     map: &TiledMap,
 ) -> Result<(Vec<ImportOutput>, Vec<TilesetInfo>), AssetRegistryError> {
@@ -99,7 +99,7 @@ pub(super) fn emit(
 }
 
 fn emit_one(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     first_gid: u32,
     tileset: &TiledTileset,
     image_path: &Path,
@@ -127,9 +127,9 @@ fn texture_settings(
     ctx: &ImportExecuteRequest,
     image_path: &Path,
 ) -> Result<TiledTilesetTextureSettings, AssetRegistryError> {
-    let target_default = ctx.target.texture_format();
+    let target_default = ctx.target().texture_format();
     let sidecar_compression = SpriteImportSettings::load_for_source(image_path)?
-        .map(|settings| settings.resolve_for_profile(ctx.target.platform()))
+        .map(|settings| settings.resolve_for_profile(ctx.target().platform()))
         .and_then(|settings| settings.texture.compression);
 
     Ok(TiledTilesetTextureSettings {
@@ -141,6 +141,13 @@ fn texture_settings(
         filter: acacia_render2d::sprite_asset::SpriteFilter::Nearest,
         wrap: acacia_render2d::sprite_asset::SpriteWrap::Clamp,
     })
+}
+
+fn push_image_inputs(inputs: &mut Vec<PathBuf>, image_path: PathBuf) {
+    push_unique(inputs, image_path.clone());
+    if let Some(settings_path) = sidecar_path(&image_path) {
+        push_unique(inputs, settings_path);
+    }
 }
 
 fn push_unique(inputs: &mut Vec<PathBuf>, path: PathBuf) {

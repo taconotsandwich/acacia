@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::importer::Importer;
 use crate::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings};
 
+mod execute;
+mod path_scope;
+pub use execute::{ImportExecuteRequest, ImportExecuteRequestError};
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImportValidateSettingsRequest {
@@ -14,12 +18,190 @@ pub struct ImportValidateSettingsRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(
+    try_from = "ImportAnalyzeRequestFields",
+    into = "ImportAnalyzeRequestFields"
+)]
 pub struct ImportAnalyzeRequest {
-    pub source_path: String,
-    pub asset_dir: String,
-    pub settings: ImporterSettings,
-    pub target: ImportTarget,
+    asset_id: AssetId,
+    source_key: AssetKey,
+    source_path: String,
+    asset_root: String,
+    settings: ImporterSettings,
+    target: ImportTarget,
+    asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ImportAnalyzeRequestFields {
+    asset_id: AssetId,
+    source_key: AssetKey,
+    source_path: String,
+    asset_root: String,
+    settings: ImporterSettings,
+    target: ImportTarget,
+    asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
+}
+
+impl ImportAnalyzeRequest {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        asset_id: AssetId,
+        source_key: AssetKey,
+        source_path: impl Into<String>,
+        asset_root: impl Into<String>,
+        settings: ImporterSettings,
+        target: ImportTarget,
+        asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
+    ) -> Result<Self, ImportAnalyzeRequestError> {
+        let request = Self {
+            asset_id,
+            source_key,
+            source_path: source_path.into(),
+            asset_root: asset_root.into(),
+            settings,
+            target,
+            asset_ids_by_key,
+        };
+        request.validate()?;
+        Ok(request)
+    }
+
+    pub fn asset_id(&self) -> AssetId {
+        self.asset_id
+    }
+
+    pub fn source_key(&self) -> &AssetKey {
+        &self.source_key
+    }
+
+    pub fn source_path(&self) -> &str {
+        &self.source_path
+    }
+
+    pub fn asset_root(&self) -> &str {
+        &self.asset_root
+    }
+
+    pub fn settings(&self) -> &ImporterSettings {
+        &self.settings
+    }
+
+    pub fn target(&self) -> &ImportTarget {
+        &self.target
+    }
+
+    pub fn asset_ids_by_key(&self) -> &BTreeMap<AssetKey, AssetId> {
+        &self.asset_ids_by_key
+    }
+
+    pub fn resolve_asset_reference(&self, reference: &str) -> Option<AssetId> {
+        if let Ok(asset_id) = reference.parse::<AssetId>() {
+            return self
+                .asset_ids_by_key
+                .values()
+                .any(|known| *known == asset_id)
+                .then_some(asset_id);
+        }
+        let key = AssetKey::parse(reference).ok()?;
+        let Some(fragment) = key.fragment() else {
+            return self.asset_ids_by_key.get(&key).copied();
+        };
+        let source = reference.split_once('#')?.0;
+        let source_key = AssetKey::parse(source).ok()?;
+        let source_id = self.asset_ids_by_key.get(&source_key).copied()?;
+        Some(AssetId::subasset(source_id, fragment))
+    }
+
+    fn validate(&self) -> Result<(), ImportAnalyzeRequestError> {
+        if self.source_path.is_empty() {
+            return Err(ImportAnalyzeRequestError::EmptySourcePath);
+        }
+        if self.asset_root.is_empty() {
+            return Err(ImportAnalyzeRequestError::EmptyAssetRoot);
+        }
+        path_scope::validate_scoped_path(Path::new(&self.source_path), Path::new(&self.asset_root))
+            .map_err(|reason| ImportAnalyzeRequestError::InvalidSourcePath {
+                source_path: PathBuf::from(&self.source_path),
+                asset_root: PathBuf::from(&self.asset_root),
+                reason,
+            })?;
+        if self.source_key.fragment().is_some() {
+            return Err(ImportAnalyzeRequestError::SourceHasFragment {
+                source_key: self.source_key.to_string(),
+            });
+        }
+        match self.asset_ids_by_key.get(&self.source_key) {
+            Some(asset_id) if *asset_id == self.asset_id => Ok(()),
+            Some(asset_id) => Err(ImportAnalyzeRequestError::SourceAssetIdMismatch {
+                source_key: self.source_key.to_string(),
+                expected: self.asset_id,
+                actual: *asset_id,
+            }),
+            None => Err(ImportAnalyzeRequestError::MissingSourceIdentity {
+                source_key: self.source_key.to_string(),
+            }),
+        }
+    }
+}
+
+impl TryFrom<ImportAnalyzeRequestFields> for ImportAnalyzeRequest {
+    type Error = ImportAnalyzeRequestError;
+
+    fn try_from(fields: ImportAnalyzeRequestFields) -> Result<Self, Self::Error> {
+        Self::new(
+            fields.asset_id,
+            fields.source_key,
+            fields.source_path,
+            fields.asset_root,
+            fields.settings,
+            fields.target,
+            fields.asset_ids_by_key,
+        )
+    }
+}
+
+impl From<ImportAnalyzeRequest> for ImportAnalyzeRequestFields {
+    fn from(request: ImportAnalyzeRequest) -> Self {
+        Self {
+            asset_id: request.asset_id,
+            source_key: request.source_key,
+            source_path: request.source_path,
+            asset_root: request.asset_root,
+            settings: request.settings,
+            target: request.target,
+            asset_ids_by_key: request.asset_ids_by_key,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ImportAnalyzeRequestError {
+    #[error("import analysis source path must not be empty")]
+    EmptySourcePath,
+    #[error("import analysis asset root must not be empty")]
+    EmptyAssetRoot,
+    #[error(
+        "import analysis source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}"
+    )]
+    InvalidSourcePath {
+        source_path: PathBuf,
+        asset_root: PathBuf,
+        reason: &'static str,
+    },
+    #[error("import analysis source key `{source_key}` must not contain a fragment")]
+    SourceHasFragment { source_key: String },
+    #[error("import analysis asset map is missing source identity `{source_key}`")]
+    MissingSourceIdentity { source_key: String },
+    #[error(
+        "import analysis source identity `{source_key}` maps to {actual}, expected {expected}"
+    )]
+    SourceAssetIdMismatch {
+        source_key: String,
+        expected: AssetId,
+        actual: AssetId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +210,7 @@ pub struct ImportAnalysis {
     fingerprint_inputs: Vec<PathBuf>,
     claimed_sources: Vec<PathBuf>,
     external_asset_dependencies: Vec<AssetId>,
+    resolved_asset_references: BTreeMap<String, AssetId>,
     identity_salt: String,
 }
 
@@ -37,12 +220,19 @@ struct ImportAnalysisFields {
     fingerprint_inputs: Vec<PathBuf>,
     claimed_sources: Vec<PathBuf>,
     external_asset_dependencies: Vec<AssetId>,
+    resolved_asset_references: BTreeMap<String, AssetId>,
     identity_salt: String,
 }
 
 impl ImportAnalysis {
     pub fn new(identity_salt: impl Into<String>) -> Result<Self, ImportAnalysisError> {
-        Self::from_parts(identity_salt.into(), Vec::new(), Vec::new(), Vec::new())
+        Self::from_parts(
+            identity_salt.into(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            BTreeMap::new(),
+        )
     }
 
     pub fn with_fingerprint_inputs(
@@ -54,6 +244,7 @@ impl ImportAnalysis {
             fingerprint_inputs,
             self.claimed_sources,
             self.external_asset_dependencies,
+            self.resolved_asset_references,
         )
     }
 
@@ -66,6 +257,7 @@ impl ImportAnalysis {
             self.fingerprint_inputs,
             claimed_sources,
             self.external_asset_dependencies,
+            self.resolved_asset_references,
         )
     }
 
@@ -78,6 +270,52 @@ impl ImportAnalysis {
             self.fingerprint_inputs,
             self.claimed_sources,
             dependencies,
+            self.resolved_asset_references,
+        )
+    }
+
+    pub fn with_resolved_asset_reference_map(
+        self,
+        references: BTreeMap<String, AssetId>,
+    ) -> Result<Self, ImportAnalysisError> {
+        Self::from_parts(
+            self.identity_salt,
+            self.fingerprint_inputs,
+            self.claimed_sources,
+            self.external_asset_dependencies,
+            references,
+        )
+    }
+
+    pub fn with_resolved_asset_references<I, S>(
+        self,
+        request: &ImportAnalyzeRequest,
+        references: I,
+    ) -> Result<Self, ImportAnalysisError>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut resolved = self.resolved_asset_references;
+        let mut dependencies = self.external_asset_dependencies;
+        for reference in references {
+            let reference = reference.into();
+            let asset_id = request.resolve_asset_reference(&reference).ok_or_else(|| {
+                ImportAnalysisError::UnresolvedAssetReference {
+                    reference: reference.clone(),
+                }
+            })?;
+            resolved.insert(reference, asset_id);
+            if !dependencies.contains(&asset_id) {
+                dependencies.push(asset_id);
+            }
+        }
+        Self::from_parts(
+            self.identity_salt,
+            self.fingerprint_inputs,
+            self.claimed_sources,
+            dependencies,
+            resolved,
         )
     }
 
@@ -90,6 +328,7 @@ impl ImportAnalysis {
             self.fingerprint_inputs,
             self.claimed_sources,
             self.external_asset_dependencies,
+            self.resolved_asset_references,
         )
     }
 
@@ -105,18 +344,70 @@ impl ImportAnalysis {
         &self.external_asset_dependencies
     }
 
+    pub fn resolved_asset_references(&self) -> &BTreeMap<String, AssetId> {
+        &self.resolved_asset_references
+    }
+
     pub fn identity_salt(&self) -> &str {
         &self.identity_salt
     }
 
-    pub fn validate(&self) -> Result<(), ImportAnalysisError> {
+    pub fn validate_for(&self, request: &ImportAnalyzeRequest) -> Result<(), ImportAnalysisError> {
         Self::from_parts(
             self.identity_salt.clone(),
             self.fingerprint_inputs.clone(),
             self.claimed_sources.clone(),
             self.external_asset_dependencies.clone(),
-        )
-        .map(|_| ())
+            self.resolved_asset_references.clone(),
+        )?;
+        let asset_root = Path::new(request.asset_root());
+        for path in &self.fingerprint_inputs {
+            path_scope::validate_scoped_path(path, asset_root).map_err(|reason| {
+                ImportAnalysisError::InvalidFilesystemInput {
+                    path: path.clone(),
+                    asset_root: asset_root.to_path_buf(),
+                    reason,
+                }
+            })?;
+        }
+        for asset_id in &self.external_asset_dependencies {
+            if *asset_id == request.asset_id {
+                return Err(ImportAnalysisError::SourceDependsOnItself {
+                    asset_id: *asset_id,
+                });
+            }
+            if !request
+                .asset_ids_by_key
+                .values()
+                .any(|known| known == asset_id)
+                && !self
+                    .resolved_asset_references
+                    .values()
+                    .any(|resolved| resolved == asset_id)
+            {
+                return Err(ImportAnalysisError::UnknownExternalAssetDependency {
+                    asset_id: *asset_id,
+                });
+            }
+        }
+        for (reference, asset_id) in &self.resolved_asset_references {
+            match request.resolve_asset_reference(reference) {
+                Some(resolved) if resolved == *asset_id => {}
+                Some(resolved) => {
+                    return Err(ImportAnalysisError::ResolvedReferenceMismatch {
+                        reference: reference.clone(),
+                        declared: *asset_id,
+                        resolved,
+                    });
+                }
+                None => {
+                    return Err(ImportAnalysisError::UnresolvedAssetReference {
+                        reference: reference.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     fn from_parts(
@@ -124,6 +415,7 @@ impl ImportAnalysis {
         mut fingerprint_inputs: Vec<PathBuf>,
         mut claimed_sources: Vec<PathBuf>,
         mut dependencies: Vec<AssetId>,
+        resolved_asset_references: BTreeMap<String, AssetId>,
     ) -> Result<Self, ImportAnalysisError> {
         if identity_salt.is_empty() {
             return Err(ImportAnalysisError::EmptyIdentitySalt);
@@ -136,6 +428,9 @@ impl ImportAnalysis {
         reject_duplicate_paths(&claimed_sources, |path| {
             ImportAnalysisError::DuplicateClaimedSource { path }
         })?;
+        fingerprint_inputs.extend(claimed_sources.iter().cloned());
+        fingerprint_inputs.sort();
+        fingerprint_inputs.dedup();
         dependencies.sort_by_key(|asset_id| asset_id.uuid());
         for pair in dependencies.windows(2) {
             if pair[0] == pair[1] {
@@ -144,10 +439,25 @@ impl ImportAnalysis {
                 });
             }
         }
+        for (reference, asset_id) in &resolved_asset_references {
+            if reference.is_empty() {
+                return Err(ImportAnalysisError::EmptyResolvedAssetReference);
+            }
+            if dependencies
+                .binary_search_by_key(&asset_id.uuid(), AssetId::uuid)
+                .is_err()
+            {
+                return Err(ImportAnalysisError::ReferenceDependencyNotDeclared {
+                    reference: reference.clone(),
+                    asset_id: *asset_id,
+                });
+            }
+        }
         Ok(Self {
             fingerprint_inputs,
             claimed_sources,
             external_asset_dependencies: dependencies,
+            resolved_asset_references,
             identity_salt,
         })
     }
@@ -162,6 +472,7 @@ impl TryFrom<ImportAnalysisFields> for ImportAnalysis {
             fields.fingerprint_inputs,
             fields.claimed_sources,
             fields.external_asset_dependencies,
+            fields.resolved_asset_references,
         )
     }
 }
@@ -172,6 +483,7 @@ impl From<ImportAnalysis> for ImportAnalysisFields {
             fingerprint_inputs: analysis.fingerprint_inputs,
             claimed_sources: analysis.claimed_sources,
             external_asset_dependencies: analysis.external_asset_dependencies,
+            resolved_asset_references: analysis.resolved_asset_references,
             identity_salt: analysis.identity_salt,
         }
     }
@@ -185,8 +497,39 @@ pub enum ImportAnalysisError {
     DuplicateFingerprintInput { path: PathBuf },
     #[error("import analysis claims source `{path}` more than once")]
     DuplicateClaimedSource { path: PathBuf },
+    #[error(
+        "import analysis filesystem input `{path}` is invalid for asset root `{asset_root}`: {reason}"
+    )]
+    InvalidFilesystemInput {
+        path: PathBuf,
+        asset_root: PathBuf,
+        reason: &'static str,
+    },
     #[error("import analysis declares asset dependency `{asset_id}` more than once")]
     DuplicateExternalAssetDependency { asset_id: AssetId },
+    #[error("import analysis source asset `{asset_id}` cannot depend on itself")]
+    SourceDependsOnItself { asset_id: AssetId },
+    #[error("import analysis declares unknown external asset dependency `{asset_id}`")]
+    UnknownExternalAssetDependency { asset_id: AssetId },
+    #[error("import analysis contains an empty resolved asset reference")]
+    EmptyResolvedAssetReference,
+    #[error(
+        "import analysis resolves `{reference}` to {asset_id} without declaring it as a dependency"
+    )]
+    ReferenceDependencyNotDeclared {
+        reference: String,
+        asset_id: AssetId,
+    },
+    #[error("import analysis could not resolve declared asset reference `{reference}`")]
+    UnresolvedAssetReference { reference: String },
+    #[error(
+        "import analysis declares reference `{reference}` as {declared}, but the project map resolves it to {resolved}"
+    )]
+    ResolvedReferenceMismatch {
+        reference: String,
+        declared: AssetId,
+        resolved: AssetId,
+    },
 }
 
 fn reject_duplicate_paths(
@@ -199,188 +542,6 @@ fn reject_duplicate_paths(
         }
     }
     Ok(())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportExecuteRequestFields",
-    into = "ImportExecuteRequestFields"
-)]
-pub struct ImportExecuteRequest {
-    pub asset_id: AssetId,
-    pub source_path: String,
-    pub output_dir: String,
-    pub dependencies: Vec<AssetId>,
-    pub asset_dir: String,
-    pub source_key: AssetKey,
-    pub asset_ids_by_path: BTreeMap<AssetKey, AssetId>,
-    pub settings: ImporterSettings,
-    pub target: ImportTarget,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct ImportExecuteRequestFields {
-    asset_id: AssetId,
-    source_path: String,
-    output_dir: String,
-    dependencies: Vec<AssetId>,
-    asset_dir: String,
-    source_key: AssetKey,
-    asset_ids_by_path: BTreeMap<AssetKey, AssetId>,
-    settings: ImporterSettings,
-    target: ImportTarget,
-}
-
-impl ImportExecuteRequest {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        asset_id: AssetId,
-        source_path: impl Into<String>,
-        output_dir: impl Into<String>,
-        asset_dir: impl Into<String>,
-        source_key: AssetKey,
-        asset_ids_by_path: BTreeMap<AssetKey, AssetId>,
-        settings: ImporterSettings,
-        target: ImportTarget,
-    ) -> Result<Self, ImportExecuteRequestError> {
-        let request = Self {
-            asset_id,
-            source_path: source_path.into(),
-            output_dir: output_dir.into(),
-            dependencies: Vec::new(),
-            asset_dir: asset_dir.into(),
-            source_key,
-            asset_ids_by_path,
-            settings,
-            target,
-        };
-        request.validate()?;
-        Ok(request)
-    }
-
-    pub fn validate(&self) -> Result<(), ImportExecuteRequestError> {
-        if self.source_path.is_empty() {
-            return Err(ImportExecuteRequestError::EmptySourcePath);
-        }
-        if self.output_dir.is_empty() {
-            return Err(ImportExecuteRequestError::EmptyOutputDirectory);
-        }
-        if self.asset_dir.is_empty() {
-            return Err(ImportExecuteRequestError::EmptyAssetDirectory);
-        }
-        if self.source_key.fragment().is_some() {
-            return Err(ImportExecuteRequestError::SourceHasFragment {
-                source_key: self.source_key.to_string(),
-            });
-        }
-        match self.asset_ids_by_path.get(&self.source_key) {
-            Some(asset_id) if *asset_id == self.asset_id => {}
-            Some(asset_id) => {
-                return Err(ImportExecuteRequestError::SourceAssetIdMismatch {
-                    source_key: self.source_key.to_string(),
-                    expected: self.asset_id,
-                    actual: *asset_id,
-                })
-            }
-            None => {
-                return Err(ImportExecuteRequestError::MissingSourceIdentity {
-                    source_key: self.source_key.to_string(),
-                })
-            }
-        }
-        Ok(())
-    }
-
-    pub fn output_path(&self, asset_id: AssetId) -> String {
-        Path::new(&self.output_dir)
-            .join(format!("{asset_id}.bin"))
-            .to_string_lossy()
-            .to_string()
-    }
-
-    pub fn subasset_id(&self, fragment: &str) -> Result<AssetId, ImportExecuteRequestError> {
-        let key = self.source_key.with_subasset(fragment).map_err(|source| {
-            ImportExecuteRequestError::InvalidSubassetFragment {
-                fragment: fragment.to_string(),
-                source,
-            }
-        })?;
-        let canonical_fragment = key
-            .fragment()
-            .expect("with_subasset must produce a fragment");
-        Ok(AssetId::subasset(self.asset_id, canonical_fragment))
-    }
-
-    pub fn resolve_asset_reference(&self, reference: &str) -> Option<AssetId> {
-        if let Ok(asset_id) = reference.parse::<AssetId>() {
-            return Some(asset_id);
-        }
-
-        let key = AssetKey::parse(reference).ok()?;
-        self.asset_ids_by_path.get(&key).copied()
-    }
-}
-
-impl TryFrom<ImportExecuteRequestFields> for ImportExecuteRequest {
-    type Error = ImportExecuteRequestError;
-
-    fn try_from(fields: ImportExecuteRequestFields) -> Result<Self, Self::Error> {
-        let request = Self {
-            asset_id: fields.asset_id,
-            source_path: fields.source_path,
-            output_dir: fields.output_dir,
-            dependencies: fields.dependencies,
-            asset_dir: fields.asset_dir,
-            source_key: fields.source_key,
-            asset_ids_by_path: fields.asset_ids_by_path,
-            settings: fields.settings,
-            target: fields.target,
-        };
-        request.validate()?;
-        Ok(request)
-    }
-}
-
-impl From<ImportExecuteRequest> for ImportExecuteRequestFields {
-    fn from(request: ImportExecuteRequest) -> Self {
-        Self {
-            asset_id: request.asset_id,
-            source_path: request.source_path,
-            output_dir: request.output_dir,
-            dependencies: request.dependencies,
-            asset_dir: request.asset_dir,
-            source_key: request.source_key,
-            asset_ids_by_path: request.asset_ids_by_path,
-            settings: request.settings,
-            target: request.target,
-        }
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ImportExecuteRequestError {
-    #[error("import execute source path must not be empty")]
-    EmptySourcePath,
-    #[error("import execute output directory must not be empty")]
-    EmptyOutputDirectory,
-    #[error("import execute asset directory must not be empty")]
-    EmptyAssetDirectory,
-    #[error("import execute source key `{source_key}` must not contain a fragment")]
-    SourceHasFragment { source_key: String },
-    #[error("import execute subasset fragment `{fragment}` is invalid: {source}")]
-    InvalidSubassetFragment {
-        fragment: String,
-        source: crate::AssetUriError,
-    },
-    #[error("import execute asset map is missing source identity `{source_key}`")]
-    MissingSourceIdentity { source_key: String },
-    #[error("import execute source identity `{source_key}` maps to {actual}, expected {expected}")]
-    SourceAssetIdMismatch {
-        source_key: String,
-        expected: AssetId,
-        actual: AssetId,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -454,116 +615,18 @@ pub fn invoke_importer(
             Ok(ImporterResponse::SettingsValidated)
         }
         ImporterRequest::Analyze(request) => {
-            importer.analyze(&request).map(ImporterResponse::Analyzed)
+            let analysis = importer.analyze(&request)?;
+            analysis.validate_for(&request)?;
+            Ok(ImporterResponse::Analyzed(analysis))
         }
-        ImporterRequest::Execute(mut request) => importer
-            .execute(&mut request)
-            .map(ImporterResponse::Executed),
+        ImporterRequest::Execute(request) => {
+            let result = importer.execute(&request)?;
+            request.validate_result(&result)?;
+            Ok(ImporterResponse::Executed(result))
+        }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn execute_request(source_id: AssetId, source_path: &str) -> ImportExecuteRequest {
-        let source_key = AssetKey::project("assets/source.bin").unwrap();
-        let asset_ids_by_path = BTreeMap::from([(source_key.clone(), source_id)]);
-        ImportExecuteRequest::new(
-            source_id,
-            source_path,
-            "/tmp/output",
-            "/project",
-            source_key,
-            asset_ids_by_path,
-            ImporterSettings::empty(),
-            ImportTarget::default(),
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn execute_request_derives_subasset_id_from_source_identity_and_canonical_fragment() {
-        let source_id = AssetId::new();
-        let request = execute_request(source_id, "/project/assets/source.bin");
-
-        assert_eq!(
-            request.subasset_id("material/0.acaciadata").unwrap(),
-            AssetId::subasset(source_id, "material/0.acaciadata")
-        );
-    }
-
-    #[test]
-    fn action_roundtrip_preserves_execute_request() {
-        let request = ImporterRequest::Execute(execute_request(
-            AssetId::new(),
-            "/project/assets/source.bin",
-        ));
-        let encoded = serde_json::to_vec(&request).unwrap();
-        let decoded: ImporterRequest = serde_json::from_slice(&encoded).unwrap();
-        assert_eq!(decoded, request);
-    }
-
-    #[test]
-    fn analysis_canonicalizes_all_declared_inputs() {
-        let first_dependency = AssetId::new();
-        let second_dependency = AssetId::new();
-        let analysis = ImportAnalysis::new("algorithm")
-            .unwrap()
-            .with_fingerprint_inputs(vec![PathBuf::from("z"), PathBuf::from("a")])
-            .unwrap()
-            .with_claimed_sources(vec![PathBuf::from("secondary"), PathBuf::from("primary")])
-            .unwrap()
-            .with_external_asset_dependencies(vec![second_dependency, first_dependency])
-            .unwrap();
-
-        assert_eq!(
-            analysis.fingerprint_inputs(),
-            &[PathBuf::from("a"), PathBuf::from("z")]
-        );
-        assert_eq!(
-            analysis.claimed_sources(),
-            &[PathBuf::from("primary"), PathBuf::from("secondary")]
-        );
-        assert!(analysis
-            .external_asset_dependencies()
-            .windows(2)
-            .all(|pair| pair[0].uuid() < pair[1].uuid()));
-    }
-
-    #[test]
-    fn analysis_rejects_empty_identity_and_duplicate_declarations() {
-        assert_eq!(
-            ImportAnalysis::new("").unwrap_err(),
-            ImportAnalysisError::EmptyIdentitySalt
-        );
-        assert_eq!(
-            ImportAnalysis::new("algorithm")
-                .unwrap()
-                .with_fingerprint_inputs(vec![PathBuf::from("same"), PathBuf::from("same")])
-                .unwrap_err(),
-            ImportAnalysisError::DuplicateFingerprintInput {
-                path: PathBuf::from("same")
-            }
-        );
-        let dependency = AssetId::new();
-        assert_eq!(
-            ImportAnalysis::new("algorithm")
-                .unwrap()
-                .with_external_asset_dependencies(vec![dependency, dependency])
-                .unwrap_err(),
-            ImportAnalysisError::DuplicateExternalAssetDependency {
-                asset_id: dependency
-            }
-        );
-    }
-
-    #[test]
-    fn action_rejects_unknown_fields() {
-        let encoded = br#"{
-            "action":"validate_settings",
-            "request":{"settings":{},"unexpected":true}
-        }"#;
-        assert!(serde_json::from_slice::<ImporterRequest>(encoded).is_err());
-    }
-}
+#[path = "import_action/tests.rs"]
+mod tests;

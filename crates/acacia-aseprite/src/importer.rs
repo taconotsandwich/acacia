@@ -33,8 +33,8 @@ impl Importer for AsepriteImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
-        let asset_dir = Path::new(&request.asset_dir);
+        let source = Path::new(request.source_path());
+        let asset_dir = Path::new(request.asset_root());
         let sidecar = aseprite_sidecar_path(source).ok_or_else(|| {
             AssetRegistryError::Import(format!(
                 "Aseprite source '{}' has no file name",
@@ -50,9 +50,9 @@ impl Importer for AsepriteImporter {
             .with_claimed_sources(vec![sidecar])?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
-        let asset_dir = PathBuf::from(&ctx.asset_dir);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
+        let asset_dir = PathBuf::from(ctx.asset_root());
         let bytes = fs::read(&source_path).map_err(|source| {
             asset_error(AsepriteError::Io {
                 path: source_path.clone(),

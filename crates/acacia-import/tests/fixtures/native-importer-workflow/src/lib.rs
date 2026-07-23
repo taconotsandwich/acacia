@@ -53,17 +53,17 @@ impl Importer for WorkflowImporter {
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         ANALYZED.store(true, Ordering::Release);
         Ok(
-            ImportAnalysis::new(format!("native-workflow:{}", request.source_path))?
+            ImportAnalysis::new(format!("native-workflow:{}", request.source_path()))?
                 .with_fingerprint_inputs(vec![PathBuf::from(format!(
                     "{}.fingerprint",
-                    request.source_path
+                    request.source_path()
                 ))])?,
         )
     }
 
     fn execute(
         &self,
-        request: &mut ImportExecuteRequest,
+        request: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !ANALYZED.load(Ordering::Acquire) {
             return Err(AssetRegistryError::Import(
@@ -71,12 +71,12 @@ impl Importer for WorkflowImporter {
             ));
         }
 
-        let source = std::fs::read(&request.source_path)?;
-        let output_path = request.output_path(request.asset_id);
+        let source = std::fs::read(request.source_path())?;
+        let output_path = request.output_path(request.asset_id());
         std::fs::write(&output_path, source)?;
 
         Ok(ImportResult::single(
-            request.asset_id,
+            request.asset_id(),
             "NativeWorkflowAsset",
             output_path,
             Vec::new(),

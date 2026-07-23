@@ -21,17 +21,17 @@ pub(super) fn emit_primary(
     settings: &AsepriteImportSettings,
     assets: &EmittedAssets,
 ) -> Result<ImportOutput, AsepriteError> {
-    let source_name = Path::new(&ctx.source_path)
+    let source_name = Path::new(ctx.source_path())
         .file_stem()
         .and_then(|stem| stem.to_str())
         .ok_or_else(|| {
             AsepriteError::Import(format!(
                 "Aseprite source '{}' has no UTF-8 file stem",
-                ctx.source_path
+                ctx.source_path()
             ))
         })?
         .to_string();
-    let root_id = stable_node_id(ctx.asset_id, "root");
+    let root_id = stable_node_id(ctx.asset_id(), "root");
     let mut root_components = Table::new();
     let (sprite_key, sprite_payload) = component_payload(
         "acacia.render2d.SpriteRenderer2D",
@@ -93,7 +93,7 @@ pub(super) fn emit_primary(
                 .uuid
                 .map(|bytes| Uuid::from_bytes(bytes).to_string())
                 .unwrap_or_else(|| format!("index/{index:04}"));
-            stable_node_id(ctx.asset_id, &format!("layer/{basis}"))
+            stable_node_id(ctx.asset_id(), &format!("layer/{basis}"))
         })
         .collect::<Vec<_>>();
     let parents = layer_parents(document)?;
@@ -129,7 +129,7 @@ pub(super) fn emit_primary(
 
     let node_file = NodeFile {
         header: NodeHeader {
-            id: stable_node_id(ctx.asset_id, "file"),
+            id: stable_node_id(ctx.asset_id(), "file"),
             name: source_name,
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
@@ -138,11 +138,11 @@ pub(super) fn emit_primary(
     };
     let node_bytes = acacia_node::binary::write_binary(&node_file)
         .map_err(|error| AsepriteError::Import(format!("Node packing failed: {error}")))?;
-    let cache = ctx.output_path(ctx.asset_id);
+    let cache = ctx.output_path(ctx.asset_id());
     let parent = Path::new(&cache)
         .parent()
         .ok_or_else(|| AsepriteError::Import("primary cache path has no parent".to_string()))?;
-    let node_path = parent.join(format!("{}.acacia", ctx.asset_id));
+    let node_path = parent.join(format!("{}.acacia", ctx.asset_id()));
     let node_path_string = node_path.to_string_lossy().to_string();
     write_file(&node_path_string, &node_bytes)?;
     let mut dependencies = vec![assets.first_frame_sprite, assets.default_animation];
@@ -152,7 +152,7 @@ pub(super) fn emit_primary(
     dependencies.sort_unstable_by_key(|id| id.to_string());
     dependencies.dedup();
     let primary = ImportOutput {
-        asset_id: ctx.asset_id,
+        asset_id: ctx.asset_id(),
         subasset: None,
         type_name: "Node".to_string(),
         output_path: node_path_string,

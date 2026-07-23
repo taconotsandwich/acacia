@@ -6,7 +6,9 @@ use std::collections::HashMap;
 
 use acacia_animation::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
+use acacia_asset::{
+    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+};
 use acacia_core::AssetId;
 use acacia_model_import::{
     emit_model, CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
@@ -172,25 +174,27 @@ fn execute_request(asset_id: AssetId, cache_dir: &std::path::Path) -> ImportExec
     let target = acacia_asset::ImportTarget::default();
     let output_dir = cache_dir.join(target.cache_key());
     std::fs::create_dir_all(&output_dir).unwrap();
-    ImportExecuteRequest::new(
+    let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
-        "/models/Hero.fbx",
-        output_dir.to_string_lossy().into_owned(),
-        "/models",
         source_key.clone(),
-        [(source_key, asset_id)].into_iter().collect(),
+        "/models/Hero.fbx",
+        "/models",
         acacia_asset::ImporterSettings::empty(),
         target,
+        [(source_key, asset_id)].into_iter().collect(),
     )
-    .unwrap()
+    .unwrap();
+    let analysis = ImportAnalysis::new("test").unwrap();
+    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
+        .unwrap()
 }
 
 fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {
     let cache = tempfile::tempdir().unwrap();
     let cache_dir = cache.path().to_path_buf();
     let asset_id = AssetId::new();
-    let mut ctx = execute_request(asset_id, &cache_dir);
-    let result = emit_model(&mut ctx, doc, settings, &PassthroughEncoder).unwrap();
+    let ctx = execute_request(asset_id, &cache_dir);
+    let result = emit_model(&ctx, doc, settings, &PassthroughEncoder).unwrap();
     // Keep the cache dir alive for the duration of the assertions.
     std::mem::forget(cache);
     Emitted {

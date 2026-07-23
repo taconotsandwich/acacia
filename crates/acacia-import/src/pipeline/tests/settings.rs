@@ -43,28 +43,28 @@ impl Importer for SettingsProbeImporter {
         request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let schema = self.settings_schema();
-        schema.validate(&request.settings)?;
-        *self.analyzed_settings.lock().unwrap() = Some(request.settings.canonical_bytes());
+        schema.validate(request.settings())?;
+        *self.analyzed_settings.lock().unwrap() = Some(request.settings().canonical_bytes());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let schema = self.settings_schema();
-        schema.validate(&ctx.settings)?;
-        let bytes = ctx.settings.canonical_bytes();
+        schema.validate(ctx.settings())?;
+        let bytes = ctx.settings().canonical_bytes();
         if self.analyzed_settings.lock().unwrap().as_deref() != Some(bytes.as_slice()) {
             return Err(AssetRegistryError::Import(
                 "execution did not receive analysis settings".to_owned(),
             ));
         }
-        let bytes = ctx.settings.canonical_bytes();
-        let output_path = ctx.output_path(ctx.asset_id);
+        let bytes = ctx.settings().canonical_bytes();
+        let output_path = ctx.output_path(ctx.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
         }
         fs::write(&output_path, &bytes)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "SettingsProbe",
             output_path,
             Vec::new(),

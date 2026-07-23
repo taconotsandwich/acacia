@@ -74,6 +74,24 @@ impl Default for ModelImportSettings {
     }
 }
 
+impl ModelImportSettings {
+    pub fn asset_references(&self) -> Vec<String> {
+        let mut references = self
+            .textures
+            .values()
+            .map(|reference| reference.trim())
+            .filter(|reference| !reference.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        for material in self.materials.values() {
+            references.extend(material.asset_references().map(str::to_owned));
+        }
+        references.sort();
+        references.dedup();
+        references
+    }
+}
+
 /// Per-material sidecar overrides. Mirrors the `.fbximport` `[materials.*]`
 /// schema exactly.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -107,6 +125,27 @@ pub struct MaterialSettingsFile {
     pub rim_width: Option<f32>,
     pub outline_width: Option<f32>,
     pub double_sided: Option<bool>,
+}
+
+impl MaterialSettingsFile {
+    fn asset_references(&self) -> impl Iterator<Item = &str> {
+        [
+            self.albedo_texture.as_deref(),
+            self.normal_texture.as_deref(),
+            self.shade_texture.as_deref(),
+            self.shade_mask_texture.as_deref(),
+            self.matcap_texture.as_deref(),
+            self.matcap_mask_texture.as_deref(),
+            self.metallic_roughness_texture.as_deref(),
+            self.occlusion_texture.as_deref(),
+            self.emissive_texture.as_deref(),
+            self.alpha_texture.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|reference| !reference.is_empty())
+    }
 }
 
 /// Serde-friendly mirror of `acacia_mesh::LodGenConfig` (which is not itself
@@ -264,5 +303,34 @@ double_sided = true
     fn cubic_spline_mode_parses() {
         let settings: ModelImportSettings = toml::from_str("cubic_spline = \"keyframes\"").unwrap();
         assert_eq!(settings.cubic_spline, CubicSplineMode::Keyframes);
+    }
+
+    #[test]
+    fn asset_references_include_texture_and_material_slots_without_empty_defaults() {
+        let mut settings = ModelImportSettings::default();
+        settings.textures.insert(
+            "albedo.png".to_owned(),
+            " project://assets/albedo.png ".to_owned(),
+        );
+        settings
+            .textures
+            .insert("unused.png".to_owned(), " ".to_owned());
+        settings.materials.insert(
+            "Body".to_owned(),
+            MaterialSettingsFile {
+                albedo_texture: Some("project://assets/albedo.png".to_owned()),
+                normal_texture: Some(" project://assets/normal.png ".to_owned()),
+                emissive_texture: Some(String::new()),
+                ..MaterialSettingsFile::default()
+            },
+        );
+
+        assert_eq!(
+            settings.asset_references(),
+            [
+                "project://assets/albedo.png".to_owned(),
+                "project://assets/normal.png".to_owned(),
+            ]
+        );
     }
 }

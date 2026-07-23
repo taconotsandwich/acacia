@@ -40,9 +40,9 @@ impl Importer for TerrainTileImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
-        let output_path_str = ctx.output_path(ctx.asset_id);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -61,10 +61,10 @@ impl Importer for TerrainTileImporter {
         }
 
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "TerrainTileData".to_string(),
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -115,9 +115,9 @@ pub(crate) fn terrain_fingerprint_inputs(source: &Path) -> Vec<PathBuf> {
 }
 
 pub(crate) fn try_import_terrain_source_image(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
 ) -> Result<Option<ImportResult>, AssetRegistryError> {
-    let source = Path::new(&ctx.source_path).to_path_buf();
+    let source = Path::new(ctx.source_path()).to_path_buf();
     let Some(settings) = TerrainImportSettings::load_for_source(&source)? else {
         return Ok(None);
     };
@@ -161,7 +161,7 @@ pub(crate) fn try_import_terrain_source_image(
     .map_err(import_err)?;
     let hole_threshold = settings.hole_threshold.unwrap_or(127);
 
-    let output_path_str = ctx.output_path(ctx.asset_id);
+    let output_path_str = ctx.output_path(ctx.asset_id());
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -199,10 +199,10 @@ pub(crate) fn try_import_terrain_source_image(
     let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
     fs::write(&output_path, &bytes)?;
     Ok(Some(ImportResult::single(
-        ctx.asset_id,
+        ctx.asset_id(),
         "TerrainTileData".to_string(),
         output_path.to_string_lossy().to_string(),
-        std::mem::take(&mut ctx.dependencies),
+        ctx.dependencies().to_vec(),
     )))
 }
 
@@ -272,7 +272,7 @@ fn import_split_tiles(
         let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
 
         let (tile_asset_id, subasset) = if i == 0 {
-            (ctx.asset_id, None)
+            (ctx.asset_id(), None)
         } else {
             let fragment = format!("tile/x{x}-y{y}.terrain-tile");
             (ctx.subasset_id(&fragment)?, Some(fragment))
@@ -339,8 +339,8 @@ mod tests {
         )
         .expect("sidecar");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let err = match try_import_terrain_source_image(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let err = match try_import_terrain_source_image(&ctx) {
             Err(err) => err,
             Ok(_) => panic!("only-min sidecar must fail to import"),
         };
@@ -367,8 +367,8 @@ mod tests {
         )
         .expect("sidecar");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let err = match try_import_terrain_source_image(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let err = match try_import_terrain_source_image(&ctx) {
             Err(err) => err,
             Ok(_) => panic!("only-max sidecar must fail to import"),
         };
@@ -396,8 +396,8 @@ mod tests {
         )
         .expect("sidecar");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = try_import_terrain_source_image(&mut ctx)
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = try_import_terrain_source_image(&ctx)
             .expect("import")
             .expect("terrain result");
         let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
@@ -438,8 +438,8 @@ mod tests {
         )
         .expect("sidecar");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = try_import_terrain_source_image(&mut ctx)
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = try_import_terrain_source_image(&ctx)
             .expect("import")
             .expect("terrain result");
         let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
@@ -473,8 +473,8 @@ mod tests {
         let cache_dir = temp();
         let source = asset_dir.join("world-x0-y0.terrain-tile");
         fs::write(&source, b"payload").expect("write source");
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = TerrainTileImporter.execute(&mut ctx).expect("import");
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = TerrainTileImporter.execute(&ctx).expect("import");
         assert_eq!(result.outputs[0].type_name, "TerrainTileData");
     }
 }

@@ -79,7 +79,7 @@ struct AssetIds {
 }
 
 pub(crate) fn emit_tiled_tileset_assets(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     tileset: &TiledTileset,
     image_path: &Path,
     scope: &TiledTilesetAssetScope,
@@ -103,7 +103,7 @@ pub(crate) fn emit_tiled_tileset_assets(
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
     let ids = asset_ids(ctx, scope)?;
-    let cache_bin = ctx.output_path(ctx.asset_id);
+    let cache_bin = ctx.output_path(ctx.asset_id());
     let cache_parent = Path::new(&cache_bin)
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
@@ -162,7 +162,7 @@ fn asset_ids(
 ) -> Result<AssetIds, AssetRegistryError> {
     let texture_id = match scope.texture_fragment.as_deref() {
         Some(fragment) => ctx.subasset_id(fragment)?,
-        None => ctx.asset_id,
+        None => ctx.asset_id(),
     };
     Ok(AssetIds {
         texture_id,

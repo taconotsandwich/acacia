@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer};
+use acacia_asset::{
+    AssetKey, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer,
+};
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
@@ -36,19 +38,25 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
     let cache_dir = temp_dir("cache");
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/test.spritesheet").unwrap();
-    let mut ctx = ImportExecuteRequest::new(
+    let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
-        descriptor.to_string_lossy(),
-        cache_dir.to_string_lossy(),
-        asset_dir.to_string_lossy(),
         source_key.clone(),
-        BTreeMap::from([(source_key, asset_id)]),
+        descriptor.to_string_lossy(),
+        asset_dir.to_string_lossy(),
         acacia_asset::ImporterSettings::empty(),
         ImportTarget::default(),
+        BTreeMap::from([(source_key, asset_id)]),
+    )
+    .unwrap();
+    let analysis = ImportAnalysis::new("test").unwrap();
+    let ctx = ImportExecuteRequest::from_analysis(
+        &analyze_request,
+        &analysis,
+        cache_dir.to_string_lossy(),
     )
     .unwrap();
     let result = SpriteSheetImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("spritesheet import should succeed");
     let _ = cache_dir;
     result
@@ -284,27 +292,27 @@ metadata = "sheet.json"
     let cache_dir = temp_dir("inputs-cache");
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
-    let mut ctx = ImportExecuteRequest::new(
+    let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
-        descriptor.to_string_lossy(),
-        cache_dir.to_string_lossy(),
-        asset_dir.to_string_lossy(),
         source_key.clone(),
-        BTreeMap::from([(source_key, asset_id)]),
+        descriptor.to_string_lossy(),
+        asset_dir.to_string_lossy(),
         acacia_asset::ImporterSettings::empty(),
         ImportTarget::default(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let analysis = SpriteSheetImporter
-        .analyze(&ImportAnalyzeRequest {
-            source_path: descriptor.to_string_lossy().to_string(),
-            asset_dir: asset_dir.to_string_lossy().to_string(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        })
+        .analyze(&analyze_request)
         .expect("analyze spritesheet");
+    let ctx = ImportExecuteRequest::from_analysis(
+        &analyze_request,
+        &analysis,
+        cache_dir.to_string_lossy(),
+    )
+    .unwrap();
     let _ = SpriteSheetImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import should succeed");
 
     // Both image and metadata files must be recorded so editing them forces

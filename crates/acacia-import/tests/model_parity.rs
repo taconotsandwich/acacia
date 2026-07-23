@@ -103,19 +103,23 @@ fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
     let source = fixtures_dir().join(file);
     let asset_id = AssetId::new();
     let source_key = AssetKey::project(format!("assets/{file}")).unwrap();
-    let mut ctx = ImportExecuteRequest::new(
+    let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
         asset_id,
-        source.to_string_lossy(),
-        cache.to_string_lossy(),
-        fixtures_dir().to_string_lossy(),
         source_key.clone(),
-        BTreeMap::from([(source_key, asset_id)]),
-        acacia_asset::ImporterSettings::empty(),
+        source.to_string_lossy(),
+        fixtures_dir().to_string_lossy(),
+        importer.settings_schema().defaults(),
         ImportTarget::default(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
+    let analysis = importer.analyze(&analyze_request).unwrap();
+    analysis.validate_for(&analyze_request).unwrap();
+    let ctx =
+        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, cache.to_string_lossy())
+            .unwrap();
     let result = importer
-        .execute(&mut ctx)
+        .execute(&ctx)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
 
     let twin = Twin {

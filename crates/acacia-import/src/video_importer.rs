@@ -54,8 +54,8 @@ impl Importer for VideoImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         let bytes = fs::read(source)?;
         if bytes.is_empty() {
             return Err(AssetRegistryError::Import(
@@ -66,17 +66,17 @@ impl Importer for VideoImporter {
         let clip = decode_clip(&bytes)?;
         let baked = write_baked(&clip);
 
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::write(&output_path, &baked)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "VideoClip",
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -160,13 +160,13 @@ mod tests {
         let source_file = source_dir.join("clip.gif");
         fs::write(&source_file, gif_bytes(&[[255, 0, 0], [0, 255, 0]])).expect("write source");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = VideoImporter.execute(&mut ctx).expect("import succeeds");
+        let result = VideoImporter.execute(&ctx).expect("import succeeds");
         assert_eq!(result.outputs[0].type_name, "VideoClip");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached blob");
@@ -188,13 +188,13 @@ mod tests {
         let source_file = source_dir.join("empty.avi");
         fs::write(&source_file, b"").expect("write source");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        assert!(VideoImporter.execute(&mut ctx).is_err());
+        assert!(VideoImporter.execute(&ctx).is_err());
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

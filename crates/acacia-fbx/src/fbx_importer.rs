@@ -33,14 +33,14 @@ pub const FBX_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 pub struct FbxImporter;
 
 impl FbxImporter {
-    /// Import the FBX at `ctx.source_path`, encoding embedded textures through
+    /// Import the FBX at `ctx.source_path()`, encoding embedded textures through
     /// `texture_encoder`. The [`Importer`] impl defaults to
     /// [`PassthroughEncoder`] (embedded bytes written verbatim); the asset
     /// pipeline injects an ATEX encoder so embedded textures are compressed
     /// like standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
@@ -48,11 +48,11 @@ impl FbxImporter {
 
     pub fn import_with_encoder_and_animation(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
         animation_enabled: bool,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = PathBuf::from(&ctx.source_path);
+        let source = PathBuf::from(ctx.source_path());
         let mut raw = load_sidecar(&source)?;
         if !animation_enabled || !cfg!(feature = "animation") {
             raw.import_animations = false;
@@ -89,7 +89,7 @@ impl Importer for FbxImporter {
         acacia_model_import::model_import_settings_schema()
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
@@ -97,11 +97,13 @@ impl Importer for FbxImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
+        let source = Path::new(request.source_path());
         let sidecar = fbx_import_settings_path(source);
+        let settings = load_sidecar(source)?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_fingerprint_inputs(model_input_files(source))?
-            .with_claimed_sources(vec![sidecar])?)
+            .with_claimed_sources(vec![sidecar])?
+            .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
 

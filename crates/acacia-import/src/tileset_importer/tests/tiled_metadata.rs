@@ -59,15 +59,14 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     assert_eq!(analysis.fingerprint_inputs(), expected_inputs.as_slice());
 
     let asset_id = AssetId::new();
-    let mut ctx = crate::test_support::execute_request(
+    let ctx = crate::test_support::execute_request(
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    ctx.target = ImportTarget::default();
     let result = TilesetImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import nested TSJ tileset");
 
     assert_eq!(
@@ -165,15 +164,13 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let mut ctx = crate::test_support::execute_request(
+    let ctx = crate::test_support::execute_request(
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TilesetImporter
-        .execute(&mut ctx)
-        .expect("import TSX tileset");
+    let result = TilesetImporter.execute(&ctx).expect("import TSX tileset");
 
     for type_name in ["Texture", "TextureAtlas", "Tileset"] {
         assert!(
@@ -239,13 +236,13 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
 
     let asset_id = AssetId::new();
     let import = || {
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             descriptor_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TilesetImporter.execute(&mut ctx).expect("import metadata")
+        TilesetImporter.execute(&ctx).expect("import metadata")
     };
     let first = import();
     let second = import();
@@ -293,14 +290,14 @@ fn standalone_image_collection_error_is_explicit() {
     )
     .expect("write descriptor");
 
-    let mut ctx = crate::test_support::execute_request(
+    let ctx = crate::test_support::execute_request(
         AssetId::new(),
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
     let error = TilesetImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .err()
         .expect("image collection should fail");
     assert!(error.to_string().contains("image-collection tilesets"));

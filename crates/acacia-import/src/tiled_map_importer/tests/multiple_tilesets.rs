@@ -64,9 +64,9 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, TMJ_TWO_TILESETS_ONE_LAYER).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import should succeed");
 
     // Two TileData outputs: one for each tileset that contributed.
@@ -308,10 +308,8 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     )
     .expect("write mixed map");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&mut ctx)
-        .expect("import mixed map");
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx).expect("import mixed map");
     assert_eq!(
         result
             .outputs

@@ -38,20 +38,20 @@ impl Importer for MeshImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         // `ctx.cache_path` carries the exact-target subdirectory.
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::copy(source, &output_path)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "Mesh".to_string(),
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -71,13 +71,13 @@ mod tests {
         fs::write(&source, &bytes).unwrap();
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source.to_string_lossy().to_string(),
             cache.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = MeshImporter.execute(&mut ctx).expect("import");
+        let result = MeshImporter.execute(&ctx).expect("import");
         assert_eq!(result.outputs[0].type_name, "Mesh");
         assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), bytes);
 

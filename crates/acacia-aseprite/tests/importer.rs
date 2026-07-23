@@ -3,7 +3,8 @@ use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    ImportExecuteRequest, ImportRole, ImportTarget, Importer, TextureFormatOverride,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
+    ImporterSettings, TextureFormatOverride,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -28,12 +29,12 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
     let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, fixture).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.execute(&mut context).unwrap();
+    let context = context(&source, project.path(), cache.path());
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     assert_eq!(result.outputs[0].type_name, "Node");
-    assert_eq!(result.outputs[0].asset_id, context.asset_id);
+    assert_eq!(result.outputs[0].asset_id, context.asset_id());
     assert!(result.outputs[0].subasset.is_none());
     assert_eq!(
         result
@@ -48,7 +49,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .iter()
         .all(|output| output.type_name != "BinaryAsset"));
     assert!(result.outputs.iter().all(|output| {
-        Path::new(&output.output_path).starts_with(cache.path().join(context.target.cache_key()))
+        Path::new(&output.output_path).starts_with(cache.path().join(context.target().cache_key()))
     }));
 
     let fragments = result
@@ -97,14 +98,13 @@ fn analyzer_claims_only_the_exact_sidecar() {
     let project = TempDir::new().unwrap();
     let source = project.path().join("hero.ase");
     fs::write(&source, two_frame_fixture()).unwrap();
-    let analysis = AsepriteImporter
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: source.to_string_lossy().into_owned(),
-            asset_dir: project.path().to_string_lossy().into_owned(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        })
-        .unwrap();
+    let request = analyze_request(
+        &source,
+        project.path(),
+        ImportTarget::default(),
+        AsepriteImporter.settings_schema().defaults(),
+    );
+    let analysis = AsepriteImporter.analyze(&request).unwrap();
     let sidecar = project.path().join("hero.ase.asepriteimport");
     assert_eq!(analysis.claimed_sources(), std::slice::from_ref(&sidecar));
     assert_eq!(analysis.fingerprint_inputs(), [sidecar]);
@@ -124,8 +124,8 @@ fn profile_limit_produces_deterministic_multiple_pages() {
         6,
     )
     .unwrap();
-    let mut context = context_with_target(&source, project.path(), cache.path(), target);
-    let first = AsepriteImporter.execute(&mut context).unwrap();
+    let context = context_with_target(&source, project.path(), cache.path(), target);
+    let first = AsepriteImporter.execute(&context).unwrap();
     let page_fragments = first
         .outputs
         .iter()
@@ -144,7 +144,7 @@ fn profile_limit_produces_deterministic_multiple_pages() {
             )
         })
         .collect::<Vec<_>>();
-    let second = AsepriteImporter.execute(&mut context).unwrap();
+    let second = AsepriteImporter.execute(&context).unwrap();
     let second_bytes = second
         .outputs
         .iter()
@@ -164,8 +164,8 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     let cache = TempDir::new().unwrap();
     let source = project.path().join("map.aseprite");
     fs::write(&source, tilemap_fixture()).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.execute(&mut context).unwrap();
+    let context = context(&source, project.path(), cache.path());
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     let tile_data_output = result
@@ -302,8 +302,8 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let cache = TempDir::new().unwrap();
     let source = project.path().join("sparse-map.aseprite");
     fs::write(&source, sparse_tilemap_fixture()).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.execute(&mut context).unwrap();
+    let context = context(&source, project.path(), cache.path());
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     let frame_zero = result
@@ -396,7 +396,13 @@ fn integer_field(fields: &Table, descriptor_key: &str, field: &str) -> i64 {
 }
 
 fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportExecuteRequest {
-    context_with_target(source, asset_dir, cache, ImportTarget::default())
+    context_with_target_and_settings(
+        source,
+        asset_dir,
+        cache,
+        ImportTarget::default(),
+        AsepriteImporter.settings_schema().defaults(),
+    )
 }
 
 fn context_with_target(
@@ -405,18 +411,49 @@ fn context_with_target(
     cache: &Path,
     target: ImportTarget,
 ) -> ImportExecuteRequest {
+    context_with_target_and_settings(
+        source,
+        asset_dir,
+        cache,
+        target,
+        AsepriteImporter.settings_schema().defaults(),
+    )
+}
+
+fn context_with_target_and_settings(
+    source: &Path,
+    asset_dir: &Path,
+    cache: &Path,
+    target: ImportTarget,
+    settings: ImporterSettings,
+) -> ImportExecuteRequest {
+    let request = analyze_request(source, asset_dir, target.clone(), settings);
+    let analysis = AsepriteImporter.analyze(&request).unwrap();
+    ImportExecuteRequest::from_analysis(
+        &request,
+        &analysis,
+        cache.join(target.cache_key()).to_string_lossy(),
+    )
+    .unwrap()
+}
+
+fn analyze_request(
+    source: &Path,
+    asset_dir: &Path,
+    target: ImportTarget,
+    settings: ImporterSettings,
+) -> ImportAnalyzeRequest {
     let asset_id = AssetId::new();
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
-    ImportExecuteRequest::new(
+    ImportAnalyzeRequest::new(
         asset_id,
-        source.to_string_lossy(),
-        cache.join(target.cache_key()).to_string_lossy(),
-        asset_dir.to_string_lossy(),
         source_key.clone(),
-        [(source_key, asset_id)].into_iter().collect(),
-        acacia_asset::ImporterSettings::empty(),
+        source.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        settings,
         target,
+        [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap()
 }

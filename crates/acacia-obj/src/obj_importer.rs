@@ -35,17 +35,17 @@ pub const OBJ_IMPORTER_V1: &str = "v1";
 pub struct ObjImporter;
 
 impl ObjImporter {
-    /// Import the OBJ at `ctx.source_path`, encoding textures through
+    /// Import the OBJ at `ctx.source_path()`, encoding textures through
     /// `texture_encoder`. The [`Importer`] impl defaults to
     /// [`PassthroughEncoder`] (bytes written verbatim); the asset pipeline
     /// injects an ATEX encoder so a model's textures are compressed like
     /// standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = PathBuf::from(&ctx.source_path);
+        let source = PathBuf::from(ctx.source_path());
         let raw = load_sidecar(&source)?;
         let resolved = ResolvedSettings::resolve(&raw, ctx, "OBJ")?;
 
@@ -75,7 +75,7 @@ impl Importer for ObjImporter {
         acacia_model_import::model_import_settings_schema()
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
@@ -83,11 +83,13 @@ impl Importer for ObjImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
+        let source = Path::new(request.source_path());
         let sidecar = obj_import_settings_path(source);
+        let settings = load_sidecar(source)?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_fingerprint_inputs(model_input_files(source))?
-            .with_claimed_sources(vec![sidecar])?)
+            .with_claimed_sources(vec![sidecar])?
+            .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
 
@@ -266,6 +268,21 @@ fn resolve_texture_path(base: Option<&Path>, texture: &ufbx::Texture) -> Option<
 mod tests {
     use super::*;
 
+    fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
+        let asset_id = acacia_core::AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/test.obj").unwrap();
+        ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            source.to_string_lossy(),
+            asset_root.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap()
+    }
+
     #[test]
     fn referenced_mtl_files_reads_mtllib_lines() {
         let obj = b"mtllib cube.mtl\no Cube\nmtllib extra.mtl cube.mtl\nv 0 0 0\n";
@@ -362,12 +379,7 @@ mod tests {
         fs::write(&mtl, "newmtl Material\n").expect("write mtl");
 
         let analysis = ObjImporter
-            .analyze(&ImportAnalyzeRequest {
-                source_path: obj.to_string_lossy().to_string(),
-                asset_dir: dir.path().to_string_lossy().to_string(),
-                settings: acacia_asset::ImporterSettings::empty(),
-                target: acacia_asset::ImportTarget::default(),
-            })
+            .analyze(&analyze_request(&obj, dir.path()))
             .expect("analyze OBJ");
         assert_eq!(
             analysis.claimed_sources(),

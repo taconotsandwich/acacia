@@ -33,9 +33,9 @@ impl Importer for CopyImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
-        let output_path_str = ctx.output_path(ctx.asset_id);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -52,10 +52,10 @@ impl Importer for CopyImporter {
             _ => "BinaryAsset".to_string(),
         };
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             type_name,
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -96,8 +96,8 @@ mod tests {
         ] {
             let source = asset_dir.join(file_name);
             fs::write(&source, b"payload").expect("write source");
-            let mut ctx = make_ctx(&cache_dir, &source);
-            let result = CopyImporter.execute(&mut ctx).expect("import");
+            let ctx = make_ctx(&cache_dir, &source);
+            let result = CopyImporter.execute(&ctx).expect("import");
             assert_eq!(result.outputs[0].type_name, expected_type);
         }
     }

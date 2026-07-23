@@ -51,16 +51,13 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     fs::write(&map_path, serde_json::to_vec(&map).expect("serialize map")).expect("write map");
 
     let asset_id = AssetId::new();
-    let mut ctx = crate::test_support::execute_request(
+    let ctx = crate::test_support::execute_request(
         asset_id,
         map_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    ctx.target = ImportTarget::default();
-    let result = TiledMapImporter
-        .execute(&mut ctx)
-        .expect("map import succeeds");
+    let result = TiledMapImporter.execute(&ctx).expect("map import succeeds");
 
     let node_output = result
         .outputs

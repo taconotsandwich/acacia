@@ -22,7 +22,7 @@ pub(crate) fn emit_import(
     let items = packing::sprite_items(document, &frames)?;
     let pages = packing::pack_items(
         &items,
-        ctx.target.max_texture_size(),
+        ctx.target().max_texture_size(),
         settings.atlas_padding,
     )?;
     let assets = assets::emit_assets(ctx, document, &frames, &items, &pages, settings)?;

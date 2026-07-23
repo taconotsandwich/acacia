@@ -69,7 +69,13 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
 
     let expected_metadata = map_dir.join("../tilesets/world/terrain.tsj");
     let expected_image = map_dir.join("../tilesets/world/../../images/terrain.png");
-    let mut expected_inputs = vec![expected_metadata.clone(), expected_image.clone()];
+    let expected_image_settings =
+        acacia_import_support::sprite_settings::sidecar_path(&expected_image).unwrap();
+    let mut expected_inputs = vec![
+        expected_metadata.clone(),
+        expected_image.clone(),
+        expected_image_settings,
+    ];
     expected_inputs.sort();
     let analysis = TiledMapImporter
         .analyze(&crate::test_support::analyze_request(
@@ -79,9 +85,9 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         .expect("analyze Tiled map");
     assert_eq!(analysis.fingerprint_inputs(), expected_inputs.as_slice());
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import external-only TMJ");
 
     assert_eq!(
@@ -128,7 +134,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     );
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
-    let mut load_ctx = LoadContext::new(ctx.asset_id);
+    let mut load_ctx = LoadContext::new(ctx.asset_id());
     let tileset = TilesetLoader
         .load(&bytes, &mut load_ctx)
         .expect("load emitted tileset");
@@ -205,9 +211,9 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     )
     .expect("write TMX");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import external-only TMX");
     assert!(result
         .outputs
@@ -254,9 +260,9 @@ fn malformed_external_tileset_reports_metadata_path() {
     )
     .expect("write map");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let error = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .err()
         .expect("malformed external metadata should fail");
     let message = error.to_string();

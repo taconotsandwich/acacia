@@ -31,14 +31,14 @@ pub const GLTF_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 pub struct GltfImporter;
 
 impl GltfImporter {
-    /// Import the glTF/GLB at `ctx.source_path`, encoding embedded textures
+    /// Import the glTF/GLB at `ctx.source_path()`, encoding embedded textures
     /// through `texture_encoder`. The [`Importer`] impl defaults to
     /// [`PassthroughEncoder`] (embedded bytes written verbatim); the asset
     /// pipeline injects an ATEX encoder so embedded textures are compressed
     /// like standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
@@ -46,11 +46,11 @@ impl GltfImporter {
 
     pub fn import_with_encoder_and_animation(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
         animation_enabled: bool,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = PathBuf::from(&ctx.source_path);
+        let source = PathBuf::from(ctx.source_path());
         let mut raw = load_sidecar(&source)?;
         if !animation_enabled || !cfg!(feature = "animation") {
             raw.import_animations = false;
@@ -112,7 +112,7 @@ impl Importer for GltfImporter {
         acacia_model_import::model_import_settings_schema()
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
@@ -120,11 +120,13 @@ impl Importer for GltfImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
+        let source = Path::new(request.source_path());
         let sidecar = gltf_import_settings_path(source);
+        let settings = load_sidecar(source)?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_fingerprint_inputs(model_input_files(source))?
-            .with_claimed_sources(vec![sidecar])?)
+            .with_claimed_sources(vec![sidecar])?
+            .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
 
@@ -328,6 +330,21 @@ fn hex_value(byte: u8) -> Option<u8> {
 mod tests {
     use super::*;
 
+    fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
+        let asset_id = acacia_core::AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/test.gltf").unwrap();
+        ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            source.to_string_lossy(),
+            asset_root.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap()
+    }
+
     #[test]
     fn extensions_are_ordered_gltf_then_glb() {
         assert_eq!(GltfImporter.metadata().extensions, &["gltf", "glb"]);
@@ -410,30 +427,97 @@ mod tests {
         )
         .expect("write gltf");
 
-        let without_sidecar = model_input_files(&gltf);
+        let inputs = model_input_files(&gltf);
+        let sidecar = gltf_import_settings_path(&gltf);
         assert!(
-            without_sidecar.contains(&gltf_import_settings_path(&gltf)),
-            "absent sidecar must still be fingerprinted: {without_sidecar:?}"
+            inputs.contains(&sidecar),
+            "absent sidecar must still be fingerprinted: {inputs:?}"
         );
         assert!(
-            without_sidecar.contains(&dir.path().join("missing.bin")),
-            "missing buffer must still be listed: {without_sidecar:?}"
+            inputs.contains(&dir.path().join("missing.bin")),
+            "missing buffer must still be listed: {inputs:?}"
         );
 
         let analysis = GltfImporter
-            .analyze(&ImportAnalyzeRequest {
-                source_path: gltf.to_string_lossy().to_string(),
-                asset_dir: dir.path().to_string_lossy().to_string(),
-                settings: acacia_asset::ImporterSettings::empty(),
-                target: acacia_asset::ImportTarget::default(),
-            })
+            .analyze(&analyze_request(&gltf, dir.path()))
             .expect("analyze glTF");
-        assert_eq!(
-            analysis.claimed_sources(),
-            vec![gltf_import_settings_path(&gltf)]
-        );
+        assert_eq!(analysis.claimed_sources(), vec![sidecar]);
         assert!(!analysis
             .claimed_sources()
             .contains(&dir.path().join("missing.bin")));
+    }
+
+    fn write_texture_sidecar(source: &Path, reference: &str) {
+        fs::write(
+            gltf_import_settings_path(source),
+            format!("[textures]\n\"albedo.png\" = \"{reference}\"\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn analysis_declares_model_sidecar_texture_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("model.gltf");
+        let source_id = acacia_core::AssetId::new();
+        let texture_id = acacia_core::AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
+        let texture_key = acacia_asset::AssetKey::project("assets/albedo.png").unwrap();
+        let reference = texture_key.as_str().to_owned();
+        write_texture_sidecar(&source, &reference);
+        let request = ImportAnalyzeRequest::new(
+            source_id,
+            source_key.clone(),
+            source.to_string_lossy(),
+            dir.path().to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, source_id), (texture_key, texture_id)]
+                .into_iter()
+                .collect(),
+        )
+        .unwrap();
+
+        let analysis = GltfImporter.analyze(&request).unwrap();
+        analysis.validate_for(&request).unwrap();
+        assert_eq!(
+            analysis.resolved_asset_references().get(&reference),
+            Some(&texture_id)
+        );
+        assert_eq!(analysis.external_asset_dependencies(), &[texture_id]);
+
+        let execute =
+            acacia_asset::ImportExecuteRequest::from_analysis(&request, &analysis, "/tmp").unwrap();
+        assert_eq!(
+            execute.resolve_asset_reference(&reference),
+            Some(texture_id)
+        );
+        assert_eq!(
+            execute.resolve_asset_reference("project://assets/undeclared.png"),
+            None
+        );
+    }
+
+    #[test]
+    fn analysis_rejects_unknown_model_sidecar_texture_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("model.gltf");
+        let source_id = acacia_core::AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
+        let reference = "project://assets/missing.png";
+        write_texture_sidecar(&source, reference);
+        let request = ImportAnalyzeRequest::new(
+            source_id,
+            source_key.clone(),
+            source.to_string_lossy(),
+            dir.path().to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, source_id)].into_iter().collect(),
+        )
+        .unwrap();
+
+        let error = GltfImporter.analyze(&request).unwrap_err();
+        assert!(error.to_string().contains(reference));
     }
 }

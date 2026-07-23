@@ -26,9 +26,9 @@ fn infinite_map_returns_error() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, map_json).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let err = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .err()
         .expect("infinite map should fail");
 
@@ -62,9 +62,9 @@ fn infinite_map_returns_error_tmx() {
     let map_path = dir.join("level.tmx");
     fs::write(&map_path, map_tmx).expect("write tmx");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let err = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .err()
         .expect("infinite TMX map should fail");
 

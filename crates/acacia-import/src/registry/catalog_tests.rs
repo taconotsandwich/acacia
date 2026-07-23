@@ -58,7 +58,7 @@ impl Importer for CatalogImporter {
         )?)
     }
 
-    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, _ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         panic!("catalog tests never execute importers")
     }
 }

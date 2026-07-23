@@ -70,7 +70,8 @@ pub(crate) mod test_support {
     use std::path::Path;
 
     use acacia_asset::{
-        AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImporterSettings,
+        AssetKey, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget,
+        ImporterSettings,
     };
     use acacia_core::AssetId;
 
@@ -81,36 +82,61 @@ pub(crate) mod test_support {
         settings: ImporterSettings,
     ) -> ImportExecuteRequest {
         let source_path = source_path.into();
-        let asset_dir = Path::new(&source_path)
+        let asset_root = Path::new(&source_path)
             .parent()
             .unwrap_or_else(|| Path::new("."))
             .to_string_lossy()
             .to_string();
-        let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
-        let asset_ids_by_path = BTreeMap::from([(source_key.clone(), asset_id)]);
-        ImportExecuteRequest::new(
+        execute_request_for(
             asset_id,
             source_path,
             output_dir,
-            asset_dir,
-            source_key,
-            asset_ids_by_path,
+            asset_root,
             settings,
             ImportTarget::default(),
         )
-        .unwrap()
+    }
+
+    pub(crate) fn execute_request_for(
+        asset_id: AssetId,
+        source_path: impl Into<String>,
+        output_dir: impl Into<String>,
+        asset_root: impl Into<String>,
+        settings: ImporterSettings,
+        target: ImportTarget,
+    ) -> ImportExecuteRequest {
+        let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
+        let asset_ids_by_key = BTreeMap::from([(source_key.clone(), asset_id)]);
+        let analyze_request = ImportAnalyzeRequest::new(
+            asset_id,
+            source_key,
+            source_path,
+            asset_root.into(),
+            settings,
+            target,
+            asset_ids_by_key,
+        )
+        .unwrap();
+        let analysis = ImportAnalysis::new("test-fixture").unwrap();
+        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir).unwrap()
     }
 
     pub(crate) fn analyze_request(
         source_path: impl Into<String>,
         asset_dir: impl Into<String>,
     ) -> ImportAnalyzeRequest {
-        ImportAnalyzeRequest {
-            source_path: source_path.into(),
-            asset_dir: asset_dir.into(),
-            settings: ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        }
+        let asset_id = AssetId::new();
+        let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
+        ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            source_path,
+            asset_dir,
+            ImporterSettings::empty(),
+            ImportTarget::default(),
+            BTreeMap::from([(source_key, asset_id)]),
+        )
+        .unwrap()
     }
 }
 

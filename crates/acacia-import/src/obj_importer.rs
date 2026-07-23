@@ -24,8 +24,8 @@ impl Importer for ObjImporter {
         )
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target());
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 
@@ -100,16 +100,16 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
         fs::write(source_dir.join("diffuse.png"), tiny_png()).expect("write png");
 
         let source = source_dir.join("cube.obj");
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request_for(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            source_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        ctx.target =
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
-                .unwrap();
-        let result = ObjImporter.execute(&mut ctx).expect("obj import");
+                .unwrap(),
+        );
+        let result = ObjImporter.execute(&ctx).expect("obj import");
 
         // The diffuse map is emitted as an ATEX sub-asset whose fragment carries
         // the `.tex` extension instead of the source `.png`.

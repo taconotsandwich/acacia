@@ -1,22 +1,28 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportExecuteRequest;
+    use acacia_asset::{ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest};
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
     fn execute_request(source: &str) -> ImportExecuteRequest {
         let asset_id = AssetId::new();
         let source_key =
             acacia_asset::AssetKey::project(format!("assets/{source}")).unwrap();
-        ImportExecuteRequest::new(
+        let request = ImportAnalyzeRequest::new(
             asset_id,
+            source_key.clone(),
             source,
             std::env::temp_dir().to_string_lossy().into_owned(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            source_key.clone(),
-            [(source_key, asset_id)].into_iter().collect(),
             acacia_asset::ImporterSettings::empty(),
             acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap();
+        let analysis = ImportAnalysis::new("test").unwrap();
+        ImportExecuteRequest::from_analysis(
+            &request,
+            &analysis,
+            std::env::temp_dir().to_string_lossy(),
         )
         .unwrap()
     }

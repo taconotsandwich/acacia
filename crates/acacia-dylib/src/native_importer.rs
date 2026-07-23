@@ -310,10 +310,7 @@ impl Importer for LoadedNativeImporter {
         }
     }
 
-    fn execute(
-        &self,
-        request: &mut ImportExecuteRequest,
-    ) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         match self.invoke_for_importer(ImporterRequest::Execute(request.clone()))? {
             ImporterResponse::Executed(result) => Ok(result),
             response => Err(self.unexpected_response("execute", response)),

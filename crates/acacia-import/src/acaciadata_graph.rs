@@ -7,13 +7,14 @@
 //! loads for authoring. When the source's domain has no registered compiler the
 //! import fails explicitly rather than copying the topology through.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult,
+    AssetRegistryError, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportTarget,
 };
 use acacia_core::AssetId;
 use acacia_graph::{
@@ -61,7 +62,7 @@ pub(crate) fn graph_fingerprint_salt(
 
 struct ImportGraphAssetResolver<'a> {
     source_asset: AssetId,
-    known_assets: &'a BTreeMap<AssetKey, AssetId>,
+    known_assets: &'a HashSet<AssetId>,
 }
 
 impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
@@ -82,7 +83,7 @@ impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
                 message: "a Graph cannot depend on its own authored source".to_owned(),
             });
         }
-        if !self.known_assets.values().any(|known| *known == asset) {
+        if !self.known_assets.contains(&asset) {
             return Err(GraphAssetResolveError::Unresolved {
                 asset,
                 message: "the asset id is not present in the project registry".to_owned(),
@@ -92,41 +93,100 @@ impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
     }
 }
 
+pub(crate) fn analyze_graph_dependencies(
+    request: &ImportAnalyzeRequest,
+    compilers: &GraphCompilerRegistry,
+) -> Result<Vec<AssetId>, AssetRegistryError> {
+    let source_path = request.source_path();
+    let bytes = fs::read(source_path)?;
+    let source = GraphSourceDocument::parse(&bytes).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to parse Graph source '{source_path}': {error}"
+        ))
+    })?;
+    let domain = &source.graph().domain.key;
+    let compiler = compilers.get(domain).ok_or_else(|| {
+        AssetRegistryError::Import(format!(
+            "Graph source '{source_path}' uses domain '{domain}' but no Graph compiler is registered"
+        ))
+    })?;
+    let known_assets = request
+        .asset_ids_by_key()
+        .values()
+        .copied()
+        .collect::<HashSet<_>>();
+    let mut resolver = ImportGraphAssetResolver {
+        source_asset: request.asset_id(),
+        known_assets: &known_assets,
+    };
+    let target = graph_target(request.target());
+    let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
+    let compile_result = compiler.compile(source.graph(), &mut compile_context);
+    let (context_dependencies, context_diagnostics) = compile_context.finish();
+    let output = compile_result.map_err(|failure| {
+        graph_compile_failure(source_path, domain.as_str(), failure, &context_diagnostics)
+    })?;
+    if context_diagnostics.has_errors() {
+        return Err(AssetRegistryError::Import(format!(
+            "Graph compilation of '{source_path}' for domain '{domain}' reported errors: {}",
+            graph_diagnostics_summary(&context_diagnostics)
+        )));
+    }
+    let mut dependencies = context_dependencies;
+    dependencies.extend(output.dependencies);
+    dependencies.sort_by_key(AssetId::uuid);
+    dependencies.dedup();
+    for dependency in &dependencies {
+        if !known_assets.contains(dependency) {
+            return Err(AssetRegistryError::Import(format!(
+                "Graph source '{source_path}' emitted dependency {dependency} outside the project registry"
+            )));
+        }
+    }
+    Ok(dependencies)
+}
+
+fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
+    let mut graph_target = GraphTargetProfile {
+        name: target.cache_key(),
+        ..Default::default()
+    };
+    graph_target.properties.insert(
+        "profile_fingerprint".to_owned(),
+        toml::Value::String(target.fingerprint()),
+    );
+    graph_target.properties.insert(
+        "max_texture_size".to_owned(),
+        toml::Value::Integer(i64::from(target.max_texture_size())),
+    );
+    graph_target
+}
+
 pub(crate) fn import_graph(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     compilers: &GraphCompilerRegistry,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let bytes = fs::read(&ctx.source_path)?;
+    let bytes = fs::read(&ctx.source_path())?;
     let source = GraphSourceDocument::parse(&bytes).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to parse Graph source '{}': {error}",
-            ctx.source_path
+            ctx.source_path()
         ))
     })?;
     let domain = &source.graph().domain.key;
     let compiler = compilers.get(domain).ok_or_else(|| {
         AssetRegistryError::Import(format!(
             "Graph source '{}' uses domain '{}' but no Graph compiler is registered",
-            ctx.source_path, domain
+            ctx.source_path(),
+            domain
         ))
     })?;
 
-    let mut target = GraphTargetProfile {
-        name: ctx.target.cache_key(),
-        ..Default::default()
-    };
-    target.properties.insert(
-        "profile_fingerprint".to_owned(),
-        toml::Value::String(ctx.target.fingerprint()),
-    );
-    target.properties.insert(
-        "max_texture_size".to_owned(),
-        toml::Value::Integer(i64::from(ctx.target.max_texture_size())),
-    );
-
+    let target = graph_target(ctx.target());
+    let known_assets = ctx.dependencies().iter().copied().collect();
     let mut resolver = ImportGraphAssetResolver {
-        source_asset: ctx.asset_id,
-        known_assets: &ctx.asset_ids_by_path,
+        source_asset: ctx.asset_id(),
+        known_assets: &known_assets,
     };
     let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
@@ -136,7 +196,7 @@ pub(crate) fn import_graph(
         Ok(output) => output,
         Err(failure) => {
             return Err(graph_compile_failure(
-                &ctx.source_path,
+                &ctx.source_path(),
                 domain.as_str(),
                 failure,
                 &context_diagnostics,
@@ -146,24 +206,28 @@ pub(crate) fn import_graph(
     if context_diagnostics.has_errors() {
         return Err(AssetRegistryError::Import(format!(
             "Graph compilation of '{}' for domain '{}' reported errors: {}",
-            ctx.source_path,
+            ctx.source_path(),
             domain,
             graph_diagnostics_summary(&context_diagnostics)
         )));
     }
 
-    append_graph_view_output(&source, &ctx.source_path, &mut output)?;
+    append_graph_view_output(&source, &ctx.source_path(), &mut output)?;
 
-    validate_graph_compile_output(&ctx.source_path, &output)?;
+    validate_graph_compile_output(&ctx.source_path(), &output)?;
 
-    let mut dependencies = std::mem::take(&mut ctx.dependencies);
-    dependencies.extend(context_dependencies);
-    dependencies.extend(output.dependencies.iter().copied());
-    let mut seen_dependencies = HashSet::new();
-    dependencies.retain(|dependency| seen_dependencies.insert(*dependency));
-    dependencies.sort_by_key(AssetId::uuid);
+    let mut executed_dependencies = context_dependencies;
+    executed_dependencies.extend(output.dependencies.iter().copied());
+    executed_dependencies.sort_by_key(AssetId::uuid);
+    executed_dependencies.dedup();
+    if executed_dependencies != ctx.dependencies() {
+        return Err(AssetRegistryError::Import(format!(
+            "Graph execution of '{}' used dependencies not matching its analysis",
+            ctx.source_path()
+        )));
+    }
 
-    install_graph_outputs(ctx, output, dependencies)
+    install_graph_outputs(ctx, output, executed_dependencies)
 }
 
 fn graph_compile_failure(
@@ -279,7 +343,7 @@ fn install_graph_outputs(
     output: GraphCompileOutput,
     dependencies: Vec<AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let primary_path = PathBuf::from(ctx.output_path(ctx.asset_id));
+    let primary_path = PathBuf::from(ctx.output_path(ctx.asset_id()));
     let parent = primary_path
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("Graph cache path has no parent".to_owned()))?
@@ -293,7 +357,7 @@ fn install_graph_outputs(
         final_path: primary_path,
         backup_path: None,
         bytes: output.bytes,
-        asset_id: ctx.asset_id,
+        asset_id: ctx.asset_id(),
         subasset: None,
         type_name: output.type_name,
     });

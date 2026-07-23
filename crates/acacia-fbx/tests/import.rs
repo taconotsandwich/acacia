@@ -18,7 +18,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult, Importer};
+use acacia_asset::{
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
+};
 use acacia_core::AssetId;
 use acacia_fbx::FbxImporter;
 use acacia_node::NodeFile;
@@ -40,38 +42,37 @@ struct Imported {
 }
 
 fn import_context(asset_id: AssetId, source: &Path, cache: &Path) -> ImportExecuteRequest {
+    let request = analyze_request(asset_id, source);
+    let analysis = FbxImporter.analyze(&request).unwrap();
+    ImportExecuteRequest::from_analysis(&request, &analysis, cache.to_string_lossy()).unwrap()
+}
+
+fn analyze_request(asset_id: AssetId, source: &Path) -> ImportAnalyzeRequest {
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
-    ImportExecuteRequest::new(
+    ImportAnalyzeRequest::new(
         asset_id,
-        source.to_string_lossy().into_owned(),
-        cache.to_string_lossy().into_owned(),
-        source.parent().unwrap().to_string_lossy().into_owned(),
         source_key.clone(),
-        [(source_key, asset_id)].into_iter().collect(),
+        source.to_string_lossy().into_owned(),
+        source.parent().unwrap().to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
+        [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap()
 }
 
 fn analyze(source: &Path) -> acacia_asset::ImportAnalysis {
-    FbxImporter
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: source.to_string_lossy().into_owned(),
-            asset_dir: source.parent().unwrap().to_string_lossy().into_owned(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: acacia_asset::ImportTarget::default(),
-        })
-        .unwrap()
+    let request = analyze_request(AssetId::new(), source);
+    FbxImporter.analyze(&request).unwrap()
 }
 
 fn import_path(source: &Path) -> Imported {
     let cache = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
-    let mut ctx = import_context(asset_id, source, cache.path());
+    let ctx = import_context(asset_id, source, cache.path());
     let result = FbxImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("fixture import should succeed");
     Imported {
         #[cfg(feature = "animation")]

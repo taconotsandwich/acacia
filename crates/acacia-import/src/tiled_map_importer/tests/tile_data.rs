@@ -15,8 +15,8 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, TMJ_TWO_TILE_LAYERS).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.execute(&mut ctx).expect("import");
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx).expect("import");
 
     // Find the TileData output for the first tile layer (ground).
     let tiledata_output = result
@@ -111,8 +111,8 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, map_json).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.execute(&mut ctx).expect("import");
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx).expect("import");
 
     let tiledata_output = result
         .outputs
@@ -183,8 +183,8 @@ fn every_tiled_flip_combination_is_retained() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, serde_json::to_vec(&map_json).unwrap()).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.execute(&mut ctx).expect("import");
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx).expect("import");
     let output = result
         .outputs
         .iter()
@@ -260,8 +260,8 @@ fn unknown_gid_outside_first_tileset_range_is_rejected() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, map_json).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let error = match TiledMapImporter.execute(&mut ctx) {
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let error = match TiledMapImporter.execute(&ctx) {
         Ok(_) => panic!("unknown GID must fail"),
         Err(error) => error,
     };
@@ -303,8 +303,8 @@ fn tmx_layers_without_id_are_rejected() {
     let map_path = dir.join("level.tmx");
     fs::write(&map_path, map_xml).expect("write tmx");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let error = match TiledMapImporter.execute(&mut ctx) {
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let error = match TiledMapImporter.execute(&ctx) {
         Ok(_) => panic!("missing layer ids must be rejected"),
         Err(error) => error,
     };
@@ -340,9 +340,9 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     let map_path = dir.join("level.tmx");
     fs::write(&map_path, map_xml).expect("write tmx");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("import should succeed");
 
     let tiledata_output = result

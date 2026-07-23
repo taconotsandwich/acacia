@@ -32,15 +32,15 @@ impl Importer for NewFormatImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = std::fs::read(&ctx.source_path)?;
-        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id)).with_extension("newdata");
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = std::fs::read(&ctx.source_path())?;
+        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id())).with_extension("newdata");
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&output_path, source)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "NewAsset",
             output_path.to_string_lossy(),
             Vec::new(),
@@ -72,7 +72,7 @@ impl Importer for CollidingImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, _ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         unreachable!("a colliding importer must never enter the catalog")
     }
 }

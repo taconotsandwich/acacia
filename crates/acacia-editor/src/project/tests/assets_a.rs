@@ -49,15 +49,28 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
     let target = ImportTarget::default();
     let importers = ImporterRegistry::with_defaults();
     let importer = importers.resolve(source_file).unwrap();
-    let settings = acacia_asset::ImporterSettings::empty();
+    let settings = importer.settings_schema().defaults();
+    let asset_id = acacia_core::AssetId::new();
+    let relative = source_file
+        .strip_prefix(project_dir)
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/");
+    let source_key = acacia_asset::AssetKey::project(relative).unwrap();
+    let request = acacia_asset::ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        source_file.to_string_lossy(),
+        project_dir.join("assets").to_string_lossy(),
+        settings.clone(),
+        target.clone(),
+        [(source_key, asset_id)].into_iter().collect(),
+    )
+    .unwrap();
     let analysis = importer
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: source_file.to_string_lossy().to_string(),
-            asset_dir: project_dir.join("assets").to_string_lossy().to_string(),
-            settings: settings.clone(),
-            target: target.clone(),
-        })
+        .analyze(&request)
         .unwrap();
+    analysis.validate_for(&request).unwrap();
     let identity_salt = compose_importer_fingerprint_salt(
         &importer.metadata(),
         &settings,

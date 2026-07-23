@@ -220,12 +220,7 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
     let (_dir, gltf, buffer, image) = stage_external_gltf();
 
     let analysis = GltfImporter
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: gltf.to_string_lossy().into_owned(),
-            asset_dir: gltf.parent().unwrap().to_string_lossy().into_owned(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: acacia_asset::ImportTarget::default(),
-        })
+        .analyze(&analyze_request(&gltf))
         .expect("analyze external-file glTF");
     let mut registered = analysis.fingerprint_inputs().to_vec();
     registered.sort();

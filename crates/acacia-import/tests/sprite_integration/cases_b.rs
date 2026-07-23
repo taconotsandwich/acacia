@@ -1,11 +1,8 @@
-/// Importing the same PNG with desktop vs mobile profiles must produce
-/// distinct textures and reflect the platform override.
 #[test]
 fn platform_override_changes_texture_format_and_size() {
     let asset_dir = temp_dir("platover");
     let cache_dir = temp_dir("platover-cache");
     let source = asset_dir.join("hero.png");
-    // 8x8 -> within both desktop (4096) and mobile (1024) caps.
     write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
     fs::write(
         asset_dir.join("hero.png.spriteimport"),
@@ -19,16 +16,11 @@ texture.max_size = 1024
 texture.compression = "astc4x4"
 "#,
     )
-    .expect("sidecar");
+    .expect("sprite settings");
 
     let desktop_importer = ImageImporter::default();
-    let mobile_importer = ImageImporter {
-        max_texture_size: 4096,
-        texture_format: acacia_asset::TextureFormatOverride::Original,
-        premultiply: true,
-        input_color_space: acacia_import_support::compression::InputColorSpace::Srgb,
-    };
-    let mut ctx_desktop = execute_request(
+    let mobile_importer = ImageImporter::default();
+    let ctx_desktop = execute_request(
         AssetId::new(),
         &source,
         &cache_dir,
@@ -36,9 +28,9 @@ texture.compression = "astc4x4"
         "assets/hero.png",
         ImportTarget::default(),
     );
-    let result_desktop = desktop_importer.execute(&mut ctx_desktop).expect("desktop");
+    let result_desktop = desktop_importer.execute(&ctx_desktop).expect("desktop");
 
-    let mut ctx_mobile = execute_request(
+    let ctx_mobile = execute_request(
         AssetId::new(),
         &source,
         &cache_dir,
@@ -46,7 +38,7 @@ texture.compression = "astc4x4"
         "assets/hero.png",
         ImportTarget::standard("android", ImportRole::Client).unwrap(),
     );
-    let result_mobile = mobile_importer.execute(&mut ctx_mobile).expect("mobile");
+    let result_mobile = mobile_importer.execute(&ctx_mobile).expect("mobile");
 
     let desktop_output = result_desktop
         .outputs
@@ -65,7 +57,7 @@ texture.compression = "astc4x4"
     let mobile_format = u32::from_le_bytes(mobile_tex[16..20].try_into().expect("mobile fmt"));
     assert_ne!(
         desktop_format, mobile_format,
-        "[platform.mobile] override must select a different texture format"
+        "platform override must select a different texture format"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -101,24 +93,26 @@ path = "ui/*.png"
     )
     .expect("atlas file");
 
-    let mut ctx = execute_request(
-        AssetId::new(),
-        &atlas_path,
-        &cache,
-        &project,
-        "assets/buttons.spriteatlas",
+    let asset_id = AssetId::new();
+    let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
+    let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        atlas_path.to_string_lossy(),
+        project.to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
         ImportTarget::default(),
-    );
+        BTreeMap::from([(source_key, asset_id)]),
+    )
+    .unwrap();
     let analysis = SpriteAtlasImporter
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: atlas_path.to_string_lossy().to_string(),
-            asset_dir: project.to_string_lossy().to_string(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        })
+        .analyze(&analyze_request)
         .expect("analyze atlas");
+    let ctx =
+        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, cache.to_string_lossy())
+            .unwrap();
 
-    let result = SpriteAtlasImporter.execute(&mut ctx).expect("atlas");
+    let result = SpriteAtlasImporter.execute(&ctx).expect("atlas");
     let atlas_path = result
         .outputs
         .iter()
@@ -179,7 +173,7 @@ name = "idle_1"
 rect = [16, 0, 16, 16]
 "#,
     )
-    .expect("hero sidecar");
+    .expect("sprite settings");
 
     let anim_path = asset_dir.join("anims/hero_walk.acaciadata");
     fs::write(

@@ -263,10 +263,7 @@ impl AcaciaDataImporter {
         self
     }
 
-    fn import_graph(
-        &self,
-        ctx: &mut ImportExecuteRequest,
-    ) -> Result<ImportResult, AssetRegistryError> {
+    fn import_graph(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         #[cfg(feature = "acacia-graph")]
         {
             crate::acaciadata_graph::import_graph(ctx, &self.graph_compilers)
@@ -279,7 +276,7 @@ impl AcaciaDataImporter {
 
     fn import_animation_clip_2d(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.render2d_enabled {
             return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d");
@@ -296,7 +293,7 @@ impl AcaciaDataImporter {
 
     fn import_animation_clip_3d(
         &self,
-        ctx: &mut ImportExecuteRequest,
+        ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation_enabled {
             return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation");
@@ -336,32 +333,15 @@ impl Importer for AcaciaDataImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        // The default salt is the importer version. A `Graph` source additionally
-        // selects a domain compiler, so its salt folds in the authored domain and
-        // that compiler's version — a compiler bump then invalidates an otherwise
-        // unchanged source. Other typed envelopes are fully described by the
-        // importer version and their type discriminator.
-        let source = Path::new(&request.source_path);
-        let type_name = read_acaciadata_type_header(source)?;
-        let selected = match type_name.as_str() {
-            #[cfg(feature = "acacia-graph")]
-            "Graph" => format!(
-                "handler:Graph:{}",
-                crate::acaciadata_graph::graph_fingerprint_salt(&self.graph_compilers, source)?
-            ),
-            other => format!("type:{other}"),
-        };
-        Ok(ImportAnalysis::new(format!(
-            "{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"
-        ))?)
+        analysis::analyze(self, request)
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         match read_acaciadata_type_header(source)?.as_str() {
             "AnimationClip2D" => self.import_animation_clip_2d(ctx),
             "AnimationClip3D" => self.import_animation_clip_3d(ctx),
@@ -372,26 +352,26 @@ impl Importer for AcaciaDataImporter {
 }
 
 fn bake_typed_acaciadata(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     type_name: String,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let source = Path::new(&ctx.source_path);
+    let source = Path::new(ctx.source_path());
     let text = fs::read_to_string(source)?;
     let value = toml::from_str::<acacia_binary::Value>(&text).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
+        AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
     })?;
     let bytes = acacia_binary::binary_value::encode(&value);
-    let output_path_str = ctx.output_path(ctx.asset_id);
+    let output_path_str = ctx.output_path(ctx.asset_id());
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
     }
     fs::write(&output_path, &bytes)?;
     Ok(ImportResult::single(
-        ctx.asset_id,
+        ctx.asset_id(),
         type_name,
         output_path.to_string_lossy().to_string(),
-        std::mem::take(&mut ctx.dependencies),
+        ctx.dependencies().to_vec(),
     ))
 }
 
@@ -402,34 +382,34 @@ fn unsupported_typed_acaciadata(
 ) -> Result<ImportResult, AssetRegistryError> {
     Err(AssetRegistryError::Import(format!(
         "{} requires engine package {package} to import {type_name}",
-        ctx.source_path
+        ctx.source_path()
     )))
 }
 
 #[cfg(feature = "acacia-render2d")]
 fn import_animation_clip_2d(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(&ctx.source_path)?;
+    let text = fs::read_to_string(&ctx.source_path())?;
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path))
+        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
     if file.type_name != "AnimationClip2D" {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip2D",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     if file.schema != ANIMATION_CLIP_2D_SCHEMA {
         return Err(AssetRegistryError::Import(format!(
             "{} schema must be {ANIMATION_CLIP_2D_SCHEMA}",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     if file.frames.is_empty() {
         return Err(AssetRegistryError::Import(format!(
             "{} contains no [[frames]] entries",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     let mut frame_ids = Vec::with_capacity(file.frames.len());
@@ -438,15 +418,15 @@ fn import_animation_clip_2d(
         let id = ctx.resolve_asset_reference(&frame.sprite).ok_or_else(|| {
             AssetRegistryError::Import(format!(
                 "{} could not resolve frame reference '{}'",
-                ctx.source_path, frame.sprite
+                ctx.source_path(),
+                frame.sprite
             ))
         })?;
-        ctx.dependencies.push(id);
         frame_ids.push(id);
         if !(frame.duration.is_finite() && frame.duration > 0.0) {
             return Err(AssetRegistryError::Import(format!(
                 "{} frame duration must be finite and > 0",
-                ctx.source_path
+                ctx.source_path()
             )));
         }
         frame_durations.push(frame.duration);
@@ -459,14 +439,14 @@ fn import_animation_clip_2d(
         frame_offsets.push(elapsed);
     }
     playback_cycle_duration(&frame_offsets, file.direction).ok_or_else(|| {
-        AssetRegistryError::Import(format!("{} direction period is invalid", ctx.source_path))
+        AssetRegistryError::Import(format!("{} direction period is invalid", ctx.source_path()))
     })?;
     if file.repeat_count != 0
         && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none()
     {
         return Err(AssetRegistryError::Import(format!(
             "{} playback duration must be finite",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
 
@@ -480,40 +460,40 @@ fn import_animation_clip_2d(
     let bytes = encode_stored(&stored).map_err(|err| {
         AssetRegistryError::Import(format!("failed to serialize AnimationClip2D: {err}"))
     })?;
-    let dependencies = std::mem::take(&mut ctx.dependencies);
+    let dependencies = ctx.dependencies().to_vec();
     write_single_output(ctx, "AnimationClip2D", "sprite-anim", &bytes, dependencies)
 }
 
 #[cfg(feature = "acacia-animation")]
 fn import_animation_clip_3d(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(&ctx.source_path)?;
+    let text = fs::read_to_string(&ctx.source_path())?;
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path))
+        AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
     if file.type_name != "AnimationClip3D" {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip3D",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     if file.schema != ANIMATION_CLIP_3D_SCHEMA_V1 {
         return Err(AssetRegistryError::Import(format!(
             "{} schema must be {ANIMATION_CLIP_3D_SCHEMA_V1}",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     if !(file.duration.is_finite() && file.duration >= 0.0) {
         return Err(AssetRegistryError::Import(format!(
             "{} duration must be finite and >= 0",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
     if !(file.sample_rate.is_finite() && file.sample_rate > 0.0) {
         return Err(AssetRegistryError::Import(format!(
             "{} sample_rate must be finite and > 0",
-            ctx.source_path
+            ctx.source_path()
         )));
     }
 
@@ -530,17 +510,17 @@ fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 track.translations,
                 &format!("{prefix}.translations"),
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 track.rotations,
                 &format!("{prefix}.rotations"),
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
             scales: animation_curve_vec3_from_document(
                 track.scales,
                 &format!("{prefix}.scales"),
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
         });
     }
@@ -549,7 +529,7 @@ fn import_animation_clip_3d(
         if track.target_name.trim().is_empty() {
             return Err(AssetRegistryError::Import(format!(
                 "{} {prefix}.target_name must not be empty",
-                ctx.source_path
+                ctx.source_path()
             )));
         }
         clip.morph_tracks.push(MorphTrack {
@@ -557,7 +537,7 @@ fn import_animation_clip_3d(
             weights: animation_curve_f32_from_document(
                 track.weights,
                 &format!("{prefix}.weights"),
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
         });
     }
@@ -566,19 +546,19 @@ fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 root_motion.translations,
                 "root_motion.translations",
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 root_motion.rotations,
                 "root_motion.rotations",
-                &ctx.source_path,
+                &ctx.source_path(),
             )?,
         });
     }
     let bytes = bincode::serialize(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;
-    let dependencies = std::mem::take(&mut ctx.dependencies);
+    let dependencies = ctx.dependencies().to_vec();
     write_single_output(ctx, "AnimationClip3D", "animclip", &bytes, dependencies)
 }
 
@@ -590,17 +570,17 @@ fn write_single_output(
     bytes: &[u8],
     dependencies: Vec<AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let cache_bin = ctx.output_path(ctx.asset_id);
+    let cache_bin = ctx.output_path(ctx.asset_id());
     let cache_bin_path = Path::new(&cache_bin);
     let cache_parent = cache_bin_path.parent().ok_or_else(|| {
         AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
     })?;
     fs::create_dir_all(cache_parent)?;
-    let output_path = cache_parent.join(format!("{}.{}", ctx.asset_id, extension));
+    let output_path = cache_parent.join(format!("{}.{}", ctx.asset_id(), extension));
     fs::write(&output_path, bytes)?;
     Ok(ImportResult {
         outputs: vec![ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: type_name.to_string(),
             output_path: output_path.to_string_lossy().to_string(),
@@ -611,3 +591,5 @@ fn write_single_output(
 
 #[cfg(test)]
 mod tests;
+
+mod analysis;

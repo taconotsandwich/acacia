@@ -321,7 +321,7 @@ pub(super) fn emit_tilesets(
         })?;
         let source = crate::composite::decode_image(document, 0, image, false)?;
         let mut sheet =
-            build_native_tileset_sheet(&source, tileset, plan, ctx.target.max_texture_size())?;
+            build_native_tileset_sheet(&source, tileset, plan, ctx.target().max_texture_size())?;
         let texture_fragment = format!("tileset/{index:04}/texture.tex");
         let texture_id = derived_asset_id(ctx, &texture_fragment)?;
         let rgba = std::mem::take(&mut sheet.rgba);
@@ -329,8 +329,8 @@ pub(super) fn emit_tilesets(
             rgba,
             sheet.width,
             sheet.height,
-            ctx.target.max_texture_size(),
-            target_texture_format(&ctx.target),
+            ctx.target().max_texture_size(),
+            target_texture_format(ctx.target()),
             true,
             InputColorSpace::Srgb,
         )

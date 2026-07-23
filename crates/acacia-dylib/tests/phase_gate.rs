@@ -102,6 +102,26 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     assert!(catalog_entry.settings_schema().fields().is_empty());
 
     let source = source_path.to_string_lossy().into_owned();
+    let asset_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        .parse()
+        .expect("asset id");
+    let dependency_id = "11111111-2222-3333-4444-555555555555"
+        .parse()
+        .expect("dependency id");
+    let source_key = AssetKey::project("assets/source.fixture").expect("canonical source key");
+    let dependency_key =
+        AssetKey::project("assets/dependency.fixture").expect("canonical dependency key");
+    let target = ImportTarget::default();
+    let analyze_request = ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        source.clone(),
+        temp.path().to_string_lossy(),
+        ImporterSettings::empty(),
+        target.clone(),
+        BTreeMap::from([(source_key, asset_id), (dependency_key, dependency_id)]),
+    )
+    .expect("strict analyze request");
     assert_eq!(
         importer
             .invoke(&ImporterRequest::ValidateSettings(
@@ -113,12 +133,7 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
         ImporterResponse::SettingsValidated
     );
     let analyze_response = importer
-        .invoke(&ImporterRequest::Analyze(ImportAnalyzeRequest {
-            source_path: source.clone(),
-            asset_dir: temp.path().to_string_lossy().into_owned(),
-            settings: ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        }))
+        .invoke(&ImporterRequest::Analyze(analyze_request.clone()))
         .expect("invoke analyze");
     let ImporterResponse::Analyzed(analysis) = analyze_response else {
         panic!("analyze action returned the wrong response");
@@ -135,28 +150,14 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     drop(library);
     assert!(!registry.is_loaded("test_plugin"));
 
-    let asset_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-        .parse()
-        .expect("asset id");
-    let dependency_id = "11111111-2222-3333-4444-555555555555"
-        .parse()
-        .expect("dependency id");
-    let source_key = AssetKey::project("assets/source.fixture").expect("canonical source key");
-    let target = ImportTarget::default();
     let output_dir = cache_dir.join(target.cache_key());
     std::fs::create_dir_all(&output_dir).expect("create target output directory");
-    let mut execute_request = ImportExecuteRequest::new(
-        asset_id,
-        source,
-        output_dir.to_string_lossy().into_owned(),
-        temp.path().to_string_lossy().into_owned(),
-        source_key.clone(),
-        BTreeMap::from([(source_key, asset_id)]),
-        ImporterSettings::empty(),
-        target,
+    let execute_request = ImportExecuteRequest::from_analysis(
+        &analyze_request,
+        &analysis,
+        output_dir.to_string_lossy(),
     )
     .expect("strict execute request");
-    execute_request.dependencies = vec![dependency_id];
     let execute_response = importer
         .invoke(&ImporterRequest::Execute(execute_request))
         .expect("invoke execute after registry unload");

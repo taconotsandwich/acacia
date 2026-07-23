@@ -122,7 +122,7 @@ mod tests {
         let source = source_dir.join("texture.png");
         fs::write(&source, png).expect("write source png");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -134,7 +134,7 @@ mod tests {
             premultiply: true,
             input_color_space: space,
         }
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("standalone import");
         let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone .tex");
 

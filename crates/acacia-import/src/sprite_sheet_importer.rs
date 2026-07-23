@@ -95,7 +95,7 @@ impl Importer for SpriteSheetImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
+        let source = Path::new(request.source_path());
         let text = fs::read_to_string(source)?;
         let descriptor = toml::from_str::<SpriteSheetDescriptor>(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -117,8 +117,8 @@ impl Importer for SpriteSheetImporter {
         )
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
         let descriptor_dir = source_path
             .parent()
             .map(|p| p.to_path_buf())
@@ -216,7 +216,7 @@ impl Importer for SpriteSheetImporter {
 
         // Encode the source PNG as an ATEX texture (single mip, premultiplied,
         // sRGB). Matches the per-atlas defaults used by the .spriteatlas path.
-        let texture_format = ctx.target.texture_format();
+        let texture_format = ctx.target().texture_format();
         let mut working_bytes = rgba.as_raw().to_vec();
         premultiply_srgb_bytes(&mut working_bytes);
         let mip = compress_mip(
@@ -229,13 +229,13 @@ impl Importer for SpriteSheetImporter {
         .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.output_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id());
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let texture_path = cache_parent.join(format!("{}.tex", ctx.asset_id));
+        let texture_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut tex_data: Vec<u8> = Vec::new();
         tex_data.extend_from_slice(ATEX_MAGIC);
@@ -250,7 +250,7 @@ impl Importer for SpriteSheetImporter {
         fs::write(&texture_path, &tex_data)?;
 
         let primary = ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: texture_path.to_string_lossy().to_string(),
@@ -267,7 +267,7 @@ impl Importer for SpriteSheetImporter {
         };
         let mut sprite_and_atlas = emit_sprite_outputs(
             ctx,
-            ctx.asset_id,
+            ctx.asset_id(),
             "atlas.atlas",
             image_w,
             image_h,

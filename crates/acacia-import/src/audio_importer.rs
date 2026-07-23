@@ -129,7 +129,7 @@ impl Importer for AudioImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
+        let source = Path::new(request.source_path());
         let Some(sidecar) = audio_sidecar_path(source) else {
             return Ok(ImportAnalysis::new(self.metadata().algorithm_version)?);
         };
@@ -138,8 +138,8 @@ impl Importer for AudioImporter {
             .with_claimed_sources(vec![sidecar])?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         let ext = source
             .extension()
             .and_then(|extension| extension.to_str())
@@ -200,7 +200,7 @@ impl Importer for AudioImporter {
         //
         // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -221,10 +221,10 @@ impl Importer for AudioImporter {
 
         fs::write(&output_path, &data)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "AudioClip",
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -365,16 +365,14 @@ mod tests {
         fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = AudioImporter
-            .execute(&mut ctx)
-            .expect("import should succeed");
+        let result = AudioImporter.execute(&ctx).expect("import should succeed");
 
         assert!(result.outputs[0].output_path.ends_with(".bin"));
 
@@ -407,15 +405,13 @@ mod tests {
         let source_file = source_dir.join("sound.WAV");
         fs::write(&source_file, generate_wav_bytes(44_100, 1, 16)).expect("write source");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = AudioImporter
-            .execute(&mut ctx)
-            .expect("uppercase WAV imports");
+        let result = AudioImporter.execute(&ctx).expect("uppercase WAV imports");
 
         assert_eq!(result.outputs[0].type_name, "AudioClip");
         fs::remove_dir_all(source_dir).ok();
@@ -436,16 +432,14 @@ mod tests {
         .expect("write sidecar");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = AudioImporter
-            .execute(&mut ctx)
-            .expect("import should succeed");
+        let result = AudioImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
@@ -464,14 +458,14 @@ mod tests {
         fs::write(&source_file, b"OggS\x00\x02\x00\x00").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = AudioImporter.execute(&mut ctx);
+        let result = AudioImporter.execute(&ctx);
         assert!(
             result.is_err(),
             "invalid Ogg should fail metadata inspection"
@@ -515,14 +509,14 @@ mod tests {
         fs::write(&source_file, b"").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = AudioImporter.execute(&mut ctx);
+        let result = AudioImporter.execute(&ctx);
         assert!(result.is_err(), "empty audio should fail");
 
         fs::remove_dir_all(&source_dir).ok();

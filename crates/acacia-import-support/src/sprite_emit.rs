@@ -216,15 +216,21 @@ mod tests {
         let temp = tempfile::tempdir().expect("create cache directory");
         let texture_id = AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/sprites/hero.png").unwrap();
-        let ctx = ImportExecuteRequest::new(
+        let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
             texture_id,
+            source_key.clone(),
             "sprites/hero.png",
             temp.path().to_string_lossy(),
-            temp.path().to_string_lossy(),
-            source_key.clone(),
-            [(source_key, texture_id)].into_iter().collect(),
             acacia_asset::ImporterSettings::empty(),
             acacia_asset::ImportTarget::default(),
+            [(source_key, texture_id)].into_iter().collect(),
+        )
+        .unwrap();
+        let analysis = acacia_asset::ImportAnalysis::new("test").unwrap();
+        let ctx = ImportExecuteRequest::from_analysis(
+            &analyze_request,
+            &analysis,
+            temp.path().to_string_lossy(),
         )
         .unwrap();
         let emissions = [SpriteEmission {

@@ -83,8 +83,8 @@ fn emit_sprite_pages(
             rgba,
             page.width,
             page.height,
-            ctx.target.max_texture_size(),
-            target_texture_format(&ctx.target),
+            ctx.target().max_texture_size(),
+            target_texture_format(ctx.target()),
             true,
             InputColorSpace::Srgb,
         )

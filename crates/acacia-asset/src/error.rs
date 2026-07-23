@@ -1,4 +1,3 @@
-#[cfg(any(feature = "authoring", test))]
 use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
@@ -19,6 +18,13 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
+    #[error(
+        "import source path `{source_path}` is not normalized within asset root `{asset_root}`"
+    )]
+    InvalidImportSourcePath {
+        source_path: PathBuf,
+        asset_root: PathBuf,
+    },
     #[cfg(any(feature = "authoring", test))]
     #[error("project import writer is already active at {path}")]
     ImportWriterContended { path: PathBuf },
@@ -69,6 +75,13 @@ impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryErro
 #[cfg(any(feature = "authoring", test))]
 impl From<crate::import_action::ImportAnalysisError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportAnalysisError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportAnalyzeRequestError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportAnalyzeRequestError) -> Self {
         Self::Import(error.to_string())
     }
 }

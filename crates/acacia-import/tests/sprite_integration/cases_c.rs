@@ -1,7 +1,3 @@
-/// `[texture].sibling_normal` in a `.spriteimport` sidecar must resolve to
-/// the companion image's AssetId and land on every emitted `StoredSprite`'s
-/// `normal_map` field — proving the sidecar->import->cache wiring for
-/// `acacia-light2d` normal-mapped sprites.
 #[test]
 fn sibling_normal_sidecar_populates_stored_sprite_normal_map() {
     let project = temp_dir("normal-project");
@@ -23,10 +19,9 @@ sibling_normal = "project://assets/textures/hero_n.png"
 mode = "single"
 "#,
     )
-    .expect("sidecar");
+    .expect("sprite settings");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache);
     pipeline.import_all().expect("pipeline import");
 
     let normal_id = pipeline
@@ -39,37 +34,23 @@ mode = "single"
         .lookup_by_path("assets/textures/hero.png#sprite/single.sprite")
         .expect("sprite entry")
         .id();
-
     let manifest_output = pipeline
         .manifest()
         .output_for_profile(sprite_id, &pipeline.target().cache_key())
         .expect("sprite manifest output");
-    assert!(
-        manifest_output.dependencies.contains(&normal_id),
-        "sprite manifest should depend on the normal map"
-    );
+    assert!(manifest_output.dependencies.contains(&normal_id));
 
     let sprite_bytes = fs::read(&manifest_output.output_path).expect("read sprite cache");
     let stored: StoredSprite = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
     )
     .expect("parse sprite value");
-    assert_eq!(
-        stored.normal_map,
-        Some(normal_id),
-        "StoredSprite.normal_map must hold the normal map's AssetId"
-    );
+    assert_eq!(stored.normal_map, Some(normal_id));
 
     fs::remove_dir_all(&project).ok();
     fs::remove_dir_all(&cache).ok();
 }
 
-/// A `.spriteatlas` source resolves its inputs via globs declared in the
-/// descriptor. The pre-flight fingerprint check in the pipeline must
-/// pre-resolve those same globs (via `Importer::analyze`) so a
-/// no-op reimport finds zero stale assets. Without that override the
-/// importer would re-run on every invocation because pre-flight inputs
-/// would be empty while the manifest entry includes every resolved PNG.
 #[test]
 fn spriteatlas_no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("atlas-noop");
@@ -93,8 +74,7 @@ path = "ui/buttons/*.png"
     )
     .expect("descriptor");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(
@@ -106,8 +86,6 @@ path = "ui/buttons/*.png"
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Re-running the pipeline against the same project with an unchanged PNG +
-/// sidecar must not redo work (composite fingerprint stable).
 #[test]
 fn no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("noop");
@@ -116,15 +94,11 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     fs::write(
         asset_dir.join("plain.png.spriteimport"),
-        r#"
-[sprite]
-mode = "single"
-"#,
+        "[sprite]\nmode = \"single\"\n",
     )
-    .expect("sidecar");
+    .expect("sprite settings");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(stale.is_empty(), "no assets should be stale: {stale:?}");
@@ -133,8 +107,6 @@ mode = "single"
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Touching the `.spriteimport` sidecar must trigger reimport via the
-/// composite-fingerprint mechanism the pipeline established in Step 1.
 #[test]
 fn editing_sidecar_triggers_reimport() {
     let asset_dir = temp_dir("sidecar-edit");
@@ -142,10 +114,9 @@ fn editing_sidecar_triggers_reimport() {
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     let sidecar = asset_dir.join("plain.png.spriteimport");
-    fs::write(&sidecar, "[sprite]\nmode = \"single\"\n").expect("sidecar v1");
+    fs::write(&sidecar, "[sprite]\nmode = \"single\"\n").expect("sprite settings v1");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let target_key = pipeline.target().cache_key();
     let fp_before = pipeline
@@ -159,7 +130,7 @@ fn editing_sidecar_triggers_reimport() {
         &sidecar,
         "[sprite]\nmode = \"grid\"\n\n[sprite.grid]\ncell_size = [2, 2]\n",
     )
-    .expect("updated sidecar");
+    .expect("updated sprite settings");
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
@@ -167,16 +138,12 @@ fn editing_sidecar_triggers_reimport() {
         .expect("manifest entry")
         .input_fingerprint
         .clone();
-    assert_ne!(
-        fp_before, fp_after,
-        "sidecar edit should change fingerprint"
-    );
+    assert_ne!(fp_before, fp_after);
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Sanity check that `.acaciadata` is wired through the typed data importer.
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
     let registry = ImporterRegistry::with_defaults();
@@ -184,7 +151,6 @@ fn registry_routes_acaciadata_to_typed_data_importer() {
     assert_eq!(importer.metadata().id, "acaciadata");
 }
 
-/// Sanity check that `.spriteatlas` is wired through the default registry.
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
@@ -196,8 +162,6 @@ fn registry_routes_spriteatlas_to_atlas_importer() {
         .any(|extension| extension == "spriteatlas"));
 }
 
-/// Build an `ImportPipeline` from the registry helper and confirm it still
-/// works for both new and existing assets.
 #[test]
 fn import_pipeline_from_registry_runs_full_set() {
     let asset_dir = temp_dir("pipe");

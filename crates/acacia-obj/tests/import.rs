@@ -10,7 +10,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult, Importer};
+use acacia_asset::{
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
+};
 use acacia_core::AssetId;
 use acacia_node::NodeFile;
 use acacia_obj::ObjImporter;
@@ -35,27 +37,22 @@ fn import_obj(name: &str) -> Imported {
     let cache = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{name}")).unwrap();
-    let mut ctx = ImportExecuteRequest::new(
+    let request = ImportAnalyzeRequest::new(
         asset_id,
-        source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        fixtures_dir().to_string_lossy().into_owned(),
         source_key.clone(),
-        [(source_key, asset_id)].into_iter().collect(),
+        source.to_string_lossy().into_owned(),
+        fixtures_dir().to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
+        [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap();
-    let analysis = ObjImporter
-        .analyze(&acacia_asset::ImportAnalyzeRequest {
-            source_path: source.to_string_lossy().into_owned(),
-            asset_dir: fixtures_dir().to_string_lossy().into_owned(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: acacia_asset::ImportTarget::default(),
-        })
-        .expect("analyze fixture");
+    let analysis = ObjImporter.analyze(&request).expect("analyze fixture");
+    let ctx =
+        ImportExecuteRequest::from_analysis(&request, &analysis, cache.path().to_string_lossy())
+            .unwrap();
     let result = ObjImporter
-        .execute(&mut ctx)
+        .execute(&ctx)
         .expect("fixture import should succeed");
     Imported {
         result,

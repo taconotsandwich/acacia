@@ -458,10 +458,7 @@ pub trait Importer: Send + Sync + 'static {
     fn analyze(&self, request: &ImportAnalyzeRequest)
         -> Result<ImportAnalysis, AssetRegistryError>;
 
-    fn execute(
-        &self,
-        request: &mut ImportExecuteRequest,
-    ) -> Result<ImportResult, AssetRegistryError>;
+    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError>;
 }
 
 #[cfg(test)]
@@ -499,18 +496,18 @@ mod tests {
 
         fn execute(
             &self,
-            request: &mut ImportExecuteRequest,
+            request: &ImportExecuteRequest,
         ) -> Result<ImportResult, AssetRegistryError> {
-            let source = std::fs::read(&request.source_path)?;
-            let output_path = format!("{}/{}.out", request.output_dir, request.asset_id);
-            std::fs::create_dir_all(&request.output_dir)?;
+            let source = std::fs::read(request.source_path())?;
+            let output_path = format!("{}/{}.out", request.output_dir(), request.asset_id());
+            std::fs::create_dir_all(request.output_dir())?;
             let mut f = std::fs::File::create(&output_path)?;
             f.write_all(&source)?;
             Ok(ImportResult::single(
-                request.asset_id,
+                request.asset_id(),
                 "BinaryAsset",
                 output_path,
-                request.dependencies.clone(),
+                request.dependencies().to_vec(),
             ))
         }
     }
@@ -520,32 +517,49 @@ mod tests {
         source_path: &str,
         output_dir: &str,
         source_key: AssetKey,
-        mut asset_ids_by_path: BTreeMap<AssetKey, AssetId>,
+        mut asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
     ) -> ImportExecuteRequest {
-        asset_ids_by_path.insert(source_key.clone(), asset_id);
-        ImportExecuteRequest::new(
+        asset_ids_by_key.insert(source_key.clone(), asset_id);
+        let references = asset_ids_by_key
+            .keys()
+            .filter(|key| *key != &source_key)
+            .map(ToString::to_string)
+            .collect::<Vec<_>>();
+        let analyze_request = ImportAnalyzeRequest::new(
             asset_id,
-            source_path,
-            output_dir,
-            "/project",
             source_key,
-            asset_ids_by_path,
+            source_path,
+            "/project",
             ImporterSettings::empty(),
             ImportTarget::default(),
+            asset_ids_by_key,
         )
-        .unwrap()
+        .unwrap();
+        let analysis = ImportAnalysis::new("test")
+            .unwrap()
+            .with_resolved_asset_references(&analyze_request, references)
+            .unwrap();
+        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir).unwrap()
     }
 
     #[test]
     fn importer_analysis_contains_explicit_identity_salt() {
         let importer = CopyImporter;
+        let asset_id = AssetId::new();
+        let source_key = AssetKey::project("assets/anything.bin").unwrap();
         let analysis = importer
-            .analyze(&ImportAnalyzeRequest {
-                source_path: "/tmp/anything.bin".to_string(),
-                asset_dir: "/tmp".to_string(),
-                settings: importer.settings_schema().defaults(),
-                target: ImportTarget::default(),
-            })
+            .analyze(
+                &ImportAnalyzeRequest::new(
+                    asset_id,
+                    source_key.clone(),
+                    "/tmp/anything.bin",
+                    "/tmp",
+                    importer.settings_schema().defaults(),
+                    ImportTarget::default(),
+                    BTreeMap::from([(source_key, asset_id)]),
+                )
+                .unwrap(),
+            )
             .unwrap();
         assert_eq!(analysis.identity_salt(), "1");
         assert!(analysis.fingerprint_inputs().is_empty());
@@ -561,10 +575,10 @@ mod tests {
             AssetKey::project("assets/test.bin").unwrap(),
             BTreeMap::new(),
         );
-        assert_eq!(request.source_path, "assets/test.bin");
-        assert_eq!(request.output_dir, ".acacia-cache");
-        assert!(request.dependencies.is_empty());
-        assert_eq!(request.target.role(), crate::ImportRole::Editor);
+        assert_eq!(request.source_path(), "assets/test.bin");
+        assert_eq!(request.output_dir(), ".acacia-cache");
+        assert!(request.dependencies().is_empty());
+        assert_eq!(request.target().role(), crate::ImportRole::Editor);
     }
 
     #[test]
@@ -653,7 +667,7 @@ mod tests {
     }
 
     #[test]
-    fn execute_request_resolves_only_canonical_asset_references() {
+    fn execute_request_resolves_the_analysis_declared_canonical_reference() {
         let source_id = AssetId::new();
         let source_key = AssetKey::project("assets/models/hero.fbx").unwrap();
         let texture_id = AssetId::new();
@@ -668,19 +682,6 @@ mod tests {
 
         assert_eq!(
             request.resolve_asset_reference("project://assets/textures/hair.png"),
-            Some(texture_id)
-        );
-        assert_eq!(
-            request.resolve_asset_reference("/project/assets/textures/hair.png"),
-            None
-        );
-        assert_eq!(
-            request.resolve_asset_reference("assets/textures/hair.png"),
-            None
-        );
-        assert_eq!(request.resolve_asset_reference("textures/hair.png"), None);
-        assert_eq!(
-            request.resolve_asset_reference(&texture_id.to_string()),
             Some(texture_id)
         );
     }

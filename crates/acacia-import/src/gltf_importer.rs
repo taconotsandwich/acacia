@@ -41,8 +41,8 @@ impl Importer for GltfImporter {
         )
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target());
         acacia_gltf::GltfImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,
@@ -147,7 +147,7 @@ mod tests {
         fs::write(&source_file, build_triangle_glb()).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -155,7 +155,7 @@ mod tests {
         );
 
         let result = GltfImporter::default()
-            .execute(&mut ctx)
+            .execute(&ctx)
             .expect("import should succeed");
 
         assert!(
@@ -178,14 +178,14 @@ mod tests {
         fs::write(&source_file, b"not valid glb data").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = GltfImporter::default().execute(&mut ctx);
+        let result = GltfImporter::default().execute(&ctx);
         assert!(result.is_err(), "invalid GLB should produce an error");
 
         fs::remove_dir_all(&source_dir).ok();
@@ -197,14 +197,14 @@ mod tests {
         let cache_dir = make_temp_dir();
         let source_file = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf");
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
         let result = GltfImporter::new(false)
-            .execute(&mut ctx)
+            .execute(&ctx)
             .expect("import static glTF through animation-capable binary");
 
         assert_eq!(
@@ -321,17 +321,17 @@ mod tests {
         let source_file = source_dir.join("textured.glb");
         fs::write(&source_file, build_textured_glb(&tiny_png())).expect("write source");
 
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request_for(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            source_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        ctx.target =
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
-                .unwrap();
+                .unwrap(),
+        );
         let result = GltfImporter::default()
-            .execute(&mut ctx)
+            .execute(&ctx)
             .expect("textured glTF import");
 
         // The embedded texture is emitted as an ATEX sub-asset whose fragment

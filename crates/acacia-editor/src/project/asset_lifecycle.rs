@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     import_record_outputs_are_valid, project_import_cache_dir, project_import_manifest_path,
     registry::{AssetRegistry, RegistryEntry},
-    ImportAnalyzeRequest, ImportManifest, ImportTarget, ImportValidateSettingsRequest,
+    ImportManifest, ImportTarget, ImportValidateSettingsRequest,
 };
 use acacia_import::{
     compose_importer_fingerprint_salt, compute_input_fingerprint, ImportOptions, ImportOutcome,
@@ -35,6 +35,9 @@ pub(crate) use registry_io::{
     importer_registry_for_project, read_asset_registry, register_project_source_asset,
     validate_asset_registry_for_project, write_asset_registry,
 };
+#[path = "asset_lifecycle/import_analysis.rs"]
+mod import_analysis;
+use import_analysis::project_analyze_request;
 
 pub(crate) fn load_asset_registry(
     project_dir: &Path,
@@ -300,12 +303,17 @@ fn import_dependency_index_for_registry(
         importer.validate_settings(&ImportValidateSettingsRequest {
             settings: binding.settings().clone(),
         })?;
-        let analysis = importer.analyze(&ImportAnalyzeRequest {
-            source_path: source.to_string_lossy().to_string(),
-            asset_dir: assets_dir.to_string_lossy().to_string(),
-            settings: binding.settings().clone(),
-            target: ImportTarget::default(),
-        })?;
+        let request = project_analyze_request(
+            project_dir,
+            &source_path,
+            &source,
+            binding.settings().clone(),
+            ImportTarget::default(),
+        )?;
+        let analysis = importer.analyze(&request)?;
+        analysis
+            .validate_for(&request)
+            .map_err(acacia_asset::AssetRegistryError::from)?;
         for input in analysis
             .fingerprint_inputs()
             .iter()
@@ -561,12 +569,17 @@ fn asset_lifecycle_state(
     importer.validate_settings(&ImportValidateSettingsRequest {
         settings: binding.settings().clone(),
     })?;
-    let analysis = importer.analyze(&ImportAnalyzeRequest {
-        source_path: source_file.to_string_lossy().to_string(),
-        asset_dir: project_dir.join("assets").to_string_lossy().to_string(),
-        settings: binding.settings().clone(),
-        target: target.clone(),
-    })?;
+    let request = project_analyze_request(
+        project_dir,
+        &source_path,
+        &source_file,
+        binding.settings().clone(),
+        target.clone(),
+    )?;
+    let analysis = importer.analyze(&request)?;
+    analysis
+        .validate_for(&request)
+        .map_err(acacia_asset::AssetRegistryError::from)?;
     let importer_fingerprint_salt =
         compose_importer_fingerprint_salt(&metadata, binding.settings(), analysis.identity_salt());
     let current_fingerprint = compute_input_fingerprint(

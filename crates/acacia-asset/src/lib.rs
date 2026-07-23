@@ -36,8 +36,8 @@ pub use hash::{hash_bytes, hash_file};
 #[cfg(any(feature = "authoring", test))]
 pub use import_action::{
     invoke_importer, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportResult,
-    ImportValidateSettingsRequest, ImporterRequest, ImporterResponse,
+    ImportAnalyzeRequestError, ImportExecuteRequest, ImportExecuteRequestError, ImportOutput,
+    ImportResult, ImportValidateSettingsRequest, ImporterRequest, ImporterResponse,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer::{

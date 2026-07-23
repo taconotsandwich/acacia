@@ -46,10 +46,10 @@ impl Importer for UIDocumentImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
 
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -57,10 +57,10 @@ impl Importer for UIDocumentImporter {
         fs::copy(source, &output_path)?;
 
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "UIDocument",
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -97,8 +97,8 @@ mod tests {
         let html = b"<html><body><div id=\"root\">hi</div></body></html>";
         fs::write(&source, html).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match UIDocumentImporter.execute(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match UIDocumentImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };

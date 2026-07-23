@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     hash_file, import_record_outputs_are_valid, AssetKey, AssetRegistryError, DependencySnapshot,
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
+    ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
     ImportValidateSettingsRequest, ManifestOutput,
 };
 use acacia_core::AssetId;
@@ -19,7 +19,7 @@ impl ImportPipeline {
         let importable_files = self.discover_importable_files()?;
 
         for file_path in &importable_files {
-            let registry_path = self.registry_asset_path(file_path);
+            let registry_path = self.registry_asset_path(file_path)?;
             self.register_imported_source(file_path, &registry_path)?;
         }
 
@@ -77,11 +77,17 @@ impl ImportPipeline {
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
         self.ensure_writer_lease()?;
-        let relative_path = self.relative_asset_path(path);
-        let registry_path = self.registry_asset_path(path);
+        let relative_path = self.relative_asset_path(path)?;
+        let registry_path = self.registry_asset_path(path)?;
         let before_registry = self.registry.clone();
+        let before_manifest = self.manifest.clone();
         let setup = (|| {
             let binding = self.register_imported_source(path, &registry_path)?;
+            let asset_id = self
+                .registry
+                .lookup_by_path(&registry_path)
+                .expect("the imported source was registered before analysis")
+                .id();
             let importer_id = binding.importer_id().to_owned();
             let settings = binding.settings().clone();
             let metadata = self
@@ -101,12 +107,9 @@ impl ImportPipeline {
                         metadata.id
                     ))
                 })?;
-            let analysis = importer.analyze(&ImportAnalyzeRequest {
-                source_path: path.to_string_lossy().to_string(),
-                asset_dir: self.asset_dir.to_string_lossy().to_string(),
-                settings: settings.clone(),
-                target: self.target.clone(),
-            })?;
+            let request = self.analyze_request(asset_id, &registry_path, path, settings.clone())?;
+            let analysis = importer.analyze(&request)?;
+            analysis.validate_for(&request)?;
             let identity_salt =
                 compose_importer_fingerprint_salt(&metadata, &settings, analysis.identity_salt());
             let preflight = compute_fingerprint(
@@ -115,30 +118,41 @@ impl ImportPipeline {
                 &identity_salt,
                 &self.target,
             )?;
-            Ok::<_, AssetRegistryError>((importer_id, metadata, settings, analysis, preflight))
+            let previous_record = self
+                .manifest
+                .get_for_profile(&registry_path, &self.target.cache_key())
+                .cloned();
+            let previous_outputs_valid = match previous_record.as_ref() {
+                Some(record) => self.recorded_outputs_are_valid(record)?,
+                None => false,
+            };
+            Ok::<_, AssetRegistryError>((
+                asset_id,
+                importer_id,
+                metadata,
+                settings,
+                analysis,
+                preflight,
+                previous_record,
+                previous_outputs_valid,
+            ))
         })();
-        let (importer_id, metadata, settings, analysis, preflight) = match setup {
+        let (
+            asset_id,
+            importer_id,
+            metadata,
+            settings,
+            analysis,
+            preflight,
+            previous_record,
+            previous_outputs_valid,
+        ) = match setup {
             Ok(setup) => setup,
             Err(error) => {
                 self.registry = before_registry;
+                self.manifest = before_manifest;
                 return Err(error);
             }
-        };
-
-        let before_manifest = self.manifest.clone();
-        let asset_id = self
-            .registry
-            .lookup_by_path(&registry_path)
-            .expect("the imported source was registered before analysis")
-            .id();
-        let previous_record = self
-            .manifest
-            .get_for_profile(&registry_path, &self.target.cache_key())
-            .cloned();
-
-        let previous_outputs_valid = match previous_record.as_ref() {
-            Some(record) => self.recorded_outputs_are_valid(record)?,
-            None => false,
         };
         if !options.force
             && !self.manifest.needs_reimport(
@@ -176,22 +190,15 @@ impl ImportPipeline {
                 .join(self.target.cache_key());
             std::fs::create_dir_all(&target_cache_dir)?;
 
-            let source_key = AssetKey::project(&registry_path)
-                .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
-            let mut ctx = ImportExecuteRequest::new(
-                asset_id,
-                path.to_string_lossy().to_string(),
-                target_cache_dir.to_string_lossy().to_string(),
-                self.asset_dir.to_string_lossy().to_string(),
-                source_key,
-                self.asset_ids_by_path(),
-                settings,
-                self.target.clone(),
+            let analyze_request = self.analyze_request(asset_id, &registry_path, path, settings)?;
+            let ctx = ImportExecuteRequest::from_analysis(
+                &analyze_request,
+                &analysis,
+                target_cache_dir.to_string_lossy(),
             )?;
-            ctx.dependencies = analysis.external_asset_dependencies().to_vec();
 
-            let import_result: ImportResult =
-                self.importer_by_id(&importer_id)?.execute(&mut ctx)?;
+            let import_result: ImportResult = self.importer_by_id(&importer_id)?.execute(&ctx)?;
+            ctx.validate_result(&import_result)?;
             if import_result.outputs.is_empty() {
                 return Err(AssetRegistryError::Import(format!(
                     "importer produced no outputs for {}",

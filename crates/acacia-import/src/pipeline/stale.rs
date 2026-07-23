@@ -1,4 +1,4 @@
-use acacia_asset::{AssetRegistryError, ImportAnalyzeRequest, ImportValidateSettingsRequest};
+use acacia_asset::{AssetRegistryError, ImportValidateSettingsRequest};
 use acacia_core::AssetId;
 
 use super::paths::source_path_from_registry_path;
@@ -34,12 +34,14 @@ impl ImportPipeline {
             importer.validate_settings(&ImportValidateSettingsRequest {
                 settings: binding.settings().clone(),
             })?;
-            let analysis = importer.analyze(&ImportAnalyzeRequest {
-                source_path: full_path.to_string_lossy().to_string(),
-                asset_dir: self.asset_dir.to_string_lossy().to_string(),
-                settings: binding.settings().clone(),
-                target: self.target.clone(),
-            })?;
+            let request = self.analyze_request(
+                entry.id(),
+                entry.path(),
+                &full_path,
+                binding.settings().clone(),
+            )?;
+            let analysis = importer.analyze(&request)?;
+            analysis.validate_for(&request)?;
             let identity_salt = compose_importer_fingerprint_salt(
                 &metadata,
                 binding.settings(),

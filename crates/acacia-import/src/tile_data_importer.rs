@@ -43,8 +43,8 @@ impl Importer for TileDataImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         let source_bytes = fs::read(source)?;
         acacia_tilemap::TileData::from_bytes(&source_bytes).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -53,7 +53,7 @@ impl Importer for TileDataImporter {
             ))
         })?;
 
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -61,10 +61,10 @@ impl Importer for TileDataImporter {
         fs::copy(source, &output_path)?;
 
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "TileData",
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -106,8 +106,8 @@ mod tests {
         .to_bytes();
         fs::write(&source, &bytes).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match TileDataImporter.execute(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match TileDataImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };
@@ -128,8 +128,8 @@ mod tests {
         let source = asset_dir.join("grid.tile-data");
         fs::write(&source, [1u8, 0]).expect("write two-byte payload");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let err = match TileDataImporter.execute(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let err = match TileDataImporter.execute(&ctx) {
             Ok(_) => panic!("two-byte payload should fail"),
             Err(err) => err,
         };

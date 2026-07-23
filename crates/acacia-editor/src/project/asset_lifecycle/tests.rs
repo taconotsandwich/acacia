@@ -44,7 +44,7 @@ impl Importer for DependencyImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, _ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         panic!("dependency index tests do not import assets")
     }
 
@@ -52,7 +52,7 @@ impl Importer for DependencyImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let asset_dir = Path::new(&request.asset_dir);
+        let asset_dir = Path::new(request.asset_root());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_fingerprint_inputs(vec![asset_dir.join("shared.bin")])?
             .with_claimed_sources(vec![asset_dir.join("missing.claimed")])?)
@@ -219,14 +219,15 @@ impl Importer for LifecycleImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id)).with_extension("lifecycle");
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let output_path =
+            PathBuf::from(ctx.output_path(ctx.asset_id())).with_extension("lifecycle");
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::copy(&ctx.source_path, &output_path)?;
+        std::fs::copy(&ctx.source_path(), &output_path)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "LifecycleAsset",
             output_path.to_string_lossy(),
             Vec::new(),

@@ -176,12 +176,20 @@ fn action_payload_codecs_are_unframed_and_strict() {
 
 #[test]
 fn operation_match_accepts_only_the_response_for_the_invoked_action() {
-    let request = ImporterRequest::Analyze(ImportAnalyzeRequest {
-        source_path: "/project/assets/model.fbx".to_string(),
-        asset_dir: "/project".to_string(),
-        settings: ImporterSettings::empty(),
-        target: ImportTarget::default(),
-    });
+    let source_key = acacia_asset::AssetKey::project("assets/model.fbx").unwrap();
+    let asset_id = source_key.deterministic_id();
+    let request = ImporterRequest::Analyze(
+        ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            "/project/assets/model.fbx",
+            "/project",
+            ImporterSettings::empty(),
+            ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap(),
+    );
     let response = ImporterResponse::Analyzed(ImportAnalysis::new("model-v1").unwrap());
     validate_operation_match(&request, &response).unwrap();
 

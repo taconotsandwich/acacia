@@ -13,7 +13,7 @@ impl ImportPipeline {
     ) -> Result<AssetId, AssetRegistryError> {
         let before_registry = self.registry.clone();
         let result = (|| {
-            let registry_path = self.registry_asset_path(path);
+            let registry_path = self.registry_asset_path(path)?;
             self.register_imported_source(path, &registry_path)?;
             let id = self
                 .registry

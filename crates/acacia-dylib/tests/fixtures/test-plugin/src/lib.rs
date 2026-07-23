@@ -59,26 +59,30 @@ impl Importer for FixtureImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(
-            ImportAnalysis::new(format!("fixture:{}", request.source_path))?
+            ImportAnalysis::new(format!("fixture:{}", request.source_path()))?
                 .with_fingerprint_inputs(vec![PathBuf::from(format!(
                     "{}.dependency",
-                    request.source_path
-                ))])?,
+                    request.source_path()
+                ))])?
+                .with_resolved_asset_references(
+                    request,
+                    ["project://assets/dependency.fixture"],
+                )?,
         )
     }
 
     fn execute(
         &self,
-        request: &mut ImportExecuteRequest,
+        request: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = request.output_path(request.asset_id);
-        let source = std::fs::read(&request.source_path)?;
+        let output_path = request.output_path(request.asset_id());
+        let source = std::fs::read(request.source_path())?;
         std::fs::write(&output_path, source)?;
         Ok(ImportResult::single(
-            request.asset_id,
+            request.asset_id(),
             "FixtureNativeAsset",
             output_path,
-            request.dependencies.clone(),
+            request.dependencies().to_vec(),
         ))
     }
 }

@@ -51,7 +51,7 @@ use acacia_mesh::{
 /// Only `settings.generate_node` and `settings.lod` are consumed here; every
 /// other setting shapes the document upstream in the frontend.
 pub fn emit_model(
-    ctx: &mut ImportExecuteRequest,
+    ctx: &ImportExecuteRequest,
     doc: &ModelDocument,
     settings: &ModelImportSettings,
     texture_encoder: &dyn TextureEncoder,
@@ -59,7 +59,7 @@ pub fn emit_model(
     // The pipeline routes outputs through `ctx.cache_path`, which includes the
     // active profile name. Create the on-disk directory from any cache path's
     // parent.
-    let primary_cache_path = ctx.output_path(ctx.asset_id);
+    let primary_cache_path = ctx.output_path(ctx.asset_id());
     if let Some(parent) = Path::new(&primary_cache_path).parent() {
         fs::create_dir_all(parent)?;
     }
@@ -118,7 +118,7 @@ pub fn emit_model(
         for (index, model_mesh) in doc.meshes.iter().enumerate() {
             let (asset_id, subasset) = if index == 0 {
                 primary_written = true;
-                (ctx.asset_id, None)
+                (ctx.asset_id(), None)
             } else {
                 let fragment = format!("mesh/{index}.mesh");
                 (ctx.subasset_id(&fragment)?, Some(fragment))
@@ -158,7 +158,7 @@ pub fn emit_model(
                 encode_mesh_with_lod_refs(&base, &thresholds)
             };
             let mut dependencies = if index == 0 {
-                std::mem::take(&mut ctx.dependencies)
+                ctx.dependencies().to_vec()
             } else {
                 Vec::new()
             };
@@ -185,7 +185,7 @@ pub fn emit_model(
         let skeleton_id = if primary_written {
             ctx.subasset_id("skeleton.acskeleton")?
         } else {
-            ctx.asset_id
+            ctx.asset_id()
         };
         let skeleton = build_skeleton(model_skeleton);
         let bone_count = skeleton.bone_count;
@@ -195,7 +195,7 @@ pub fn emit_model(
             (skeleton_id, Some("skeleton.acskeleton".to_string()))
         } else {
             primary_written = true;
-            (ctx.asset_id, None)
+            (ctx.asset_id(), None)
         };
         outputs.push(write_output(
             ctx,
@@ -332,7 +332,7 @@ pub fn emit_model(
             (ctx.subasset_id(&fragment)?, Some(fragment))
         } else {
             primary_written = true;
-            (ctx.asset_id, None)
+            (ctx.asset_id(), None)
         };
         material_ids.push(asset_id);
         outputs.push(write_output(
@@ -362,13 +362,13 @@ pub fn emit_model(
     }
 
     if settings.generate_node {
-        let source_name = Path::new(&ctx.source_path)
+        let source_name = Path::new(ctx.source_path())
             .file_stem()
             .and_then(|stem| stem.to_str())
             .unwrap_or("Model")
             .to_string();
         if let Some(node_bytes) = build_node_file(
-            ctx.asset_id,
+            ctx.asset_id(),
             doc,
             &source_name,
             &mesh_ids,
@@ -380,9 +380,9 @@ pub fn emit_model(
             let node_id = if primary_written {
                 ctx.subasset_id("node.acacia")?
             } else {
-                ctx.asset_id
+                ctx.asset_id()
             };
-            let subasset = if node_id == ctx.asset_id {
+            let subasset = if node_id == ctx.asset_id() {
                 None
             } else {
                 Some("node.acacia".to_string())

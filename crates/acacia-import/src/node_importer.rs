@@ -40,28 +40,28 @@ impl Importer for NodeImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
 
-        let output_path_str = ctx.output_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         let source_text = fs::read_to_string(source)?;
         let node = acacia_node::parse_node_file(&source_text).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
+            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
         })?;
         let bytes = acacia_node::binary::write_binary(&node).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path))
+            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path()))
         })?;
         fs::write(&output_path, &bytes)?;
 
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "Node",
             output_path.to_string_lossy().to_string(),
-            std::mem::take(&mut ctx.dependencies),
+            ctx.dependencies().to_vec(),
         ))
     }
 }
@@ -98,8 +98,8 @@ mod tests {
         let toml = b"[node_file]\nid = \"00000000-0000-0000-0000-000000000000\"\nname = \"fixture\"\nformat_version = 1\n\n[[node]]\nid = \"00000000-0000-0000-0000-000000000001\"\nname = \"Root\"\ndimension = \"2d\"\n";
         fs::write(&source, toml).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match NodeImporter.execute(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match NodeImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };

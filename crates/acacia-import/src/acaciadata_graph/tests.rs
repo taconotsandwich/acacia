@@ -79,23 +79,23 @@ fn graph_context(temp: &TempDir) -> ImportExecuteRequest {
 fn graph_is_reserved_even_without_a_domain_compiler() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
-    let mut context = graph_context(&temp);
+    let context = graph_context(&temp);
     let importer = AcaciaDataImporter::default();
 
     let error = importer
-        .execute(&mut context)
+        .execute(&context)
         .err()
         .expect("Graph import must fail without a compiler")
         .to_string();
     assert!(error.contains("no Graph compiler is registered"), "{error}");
-    assert!(!Path::new(&context.output_path(context.asset_id)).exists());
+    assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }
 
 #[test]
 fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
-    let mut context = graph_context(&temp);
+    let context = graph_context(&temp);
     let importer = importer_with(FakeCompiler {
         version: "fake-1",
         bytes: b"compiled-wgsl",
@@ -103,7 +103,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
         authoring_type: false,
     });
 
-    let result = importer.execute(&mut context).unwrap();
+    let result = importer.execute(&context).unwrap();
     assert_eq!(result.outputs.len(), 3);
     assert_eq!(result.outputs[0].type_name, "Shader");
     assert_eq!(
@@ -134,7 +134,7 @@ fn graph_fingerprint_includes_selected_domain_compiler_version() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
     let context = graph_context(&temp);
-    let source = Path::new(&context.source_path);
+    let source = Path::new(context.source_path());
     let one = importer_with(FakeCompiler {
         version: "fake-1",
         bytes: b"one",
@@ -149,7 +149,7 @@ fn graph_fingerprint_includes_selected_domain_compiler_version() {
     });
 
     let request =
-        crate::test_support::analyze_request(source.to_string_lossy(), &context.asset_dir);
+        crate::test_support::analyze_request(source.to_string_lossy(), context.asset_root());
     let one_analysis = one.analyze(&request).unwrap();
     let two_analysis = two.analyze(&request).unwrap();
     let one_salt = one_analysis.identity_salt();
@@ -163,14 +163,14 @@ fn graph_fingerprint_includes_selected_domain_compiler_version() {
 fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
-    let mut context = graph_context(&temp);
+    let context = graph_context(&temp);
     let good = importer_with(FakeCompiler {
         version: "good",
         bytes: b"last-good",
         failure: false,
         authoring_type: false,
     });
-    let result = good.execute(&mut context).unwrap();
+    let result = good.execute(&context).unwrap();
     let primary_path = result.outputs[0].output_path.clone();
 
     let failing = importer_with(FakeCompiler {
@@ -180,7 +180,7 @@ fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
         authoring_type: false,
     });
     let error = failing
-        .execute(&mut context)
+        .execute(&context)
         .err()
         .expect("fake compiler must fail")
         .to_string();
@@ -192,8 +192,8 @@ fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
 fn compiler_cannot_publish_graph_as_a_runtime_type() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
-    let mut context = graph_context(&temp);
-    let primary_path = context.output_path(context.asset_id);
+    let context = graph_context(&temp);
+    let primary_path = context.output_path(context.asset_id());
     fs::create_dir_all(Path::new(&primary_path).parent().unwrap()).unwrap();
     fs::write(&primary_path, b"existing").unwrap();
     let importer = importer_with(FakeCompiler {
@@ -204,7 +204,7 @@ fn compiler_cannot_publish_graph_as_a_runtime_type() {
     });
 
     let error = importer
-        .execute(&mut context)
+        .execute(&context)
         .err()
         .expect("Graph runtime type must be rejected")
         .to_string();
@@ -219,15 +219,15 @@ fn compiler_cannot_publish_graph_as_a_runtime_type() {
 fn wrong_graph_schema_never_falls_through_to_copy() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
-    let mut context = graph_context(&temp);
+    let context = graph_context(&temp);
     let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
         .unwrap()
         .replace("acacia.graph.v1", "acacia.graph.v999");
-    fs::write(&context.source_path, invalid).unwrap();
+    fs::write(context.source_path(), invalid).unwrap();
     let importer = AcaciaDataImporter::default();
 
     let error = importer
-        .execute(&mut context)
+        .execute(&context)
         .err()
         .expect("wrong Graph schema must fail")
         .to_string();
@@ -235,5 +235,5 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
         error.contains("schema must be 'acacia.graph.v1'"),
         "{error}"
     );
-    assert!(!Path::new(&context.output_path(context.asset_id)).exists());
+    assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

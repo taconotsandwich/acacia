@@ -26,10 +26,23 @@ fn discovery_orders_image_sources_before_referencing_acaciadata() {
     fs::create_dir_all(&texture_dir).expect("texture dir");
     let animation_path = animation_dir.join("clip.acaciadata");
     let texture_path = texture_dir.join("sheet.png");
-    fs::write(&animation_path, b"type = \"AnimationClip2D\"").expect("animation source");
+    fs::write(
+        &animation_path,
+        br#"type = "AnimationClip2D"
+schema = "acacia.animation_clip_2d"
+repeat_count = 0
+direction = "forward"
+
+[[frames]]
+sprite = "project://assets/textures/sheet.png#sprite/idle.sprite"
+duration = 1.0
+"#,
+    )
+    .expect("animation source");
     fs::write(&texture_path, b"texture").expect("image source");
 
-    let pipeline = crate::ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline =
+        crate::ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     let discovered = pipeline
         .discover_importable_files()
         .expect("discover importable files");

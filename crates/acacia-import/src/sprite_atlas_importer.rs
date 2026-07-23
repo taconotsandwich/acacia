@@ -99,8 +99,8 @@ impl Importer for SpriteAtlasImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let source = Path::new(&request.source_path);
-        let asset_dir = Path::new(&request.asset_dir);
+        let source = Path::new(request.source_path());
+        let asset_dir = Path::new(request.asset_root());
         let text = fs::read_to_string(source)?;
         let file = toml::from_str::<SpriteAtlasFile>(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -108,7 +108,7 @@ impl Importer for SpriteAtlasImporter {
                 source.display()
             ))
         })?;
-        let fingerprint_inputs = resolve_sources(asset_dir, source, &file.atlas.sources)?
+        let fingerprint_inputs = resolve_sources(asset_dir, &file.atlas.sources)?
             .into_iter()
             .map(|(path, _meta)| path)
             .collect();
@@ -116,8 +116,8 @@ impl Importer for SpriteAtlasImporter {
             .with_fingerprint_inputs(fingerprint_inputs)?)
     }
 
-    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
         let text = fs::read_to_string(&source_path)?;
         let file: SpriteAtlasFile = toml::from_str(&text).map_err(|err| {
             AssetRegistryError::Import(format!(
@@ -126,11 +126,9 @@ impl Importer for SpriteAtlasImporter {
             ))
         })?;
 
-        let project_root = PathBuf::from(&ctx.asset_dir);
+        let asset_root = PathBuf::from(ctx.asset_root());
 
-        // Resolve sources (with glob expansion). Sort for deterministic
-        // ordering across runs.
-        let resolved_sources = resolve_sources(&project_root, &source_path, &file.atlas.sources)?;
+        let resolved_sources = resolve_sources(&asset_root, &file.atlas.sources)?;
         if resolved_sources.is_empty() {
             return Err(AssetRegistryError::Import(format!(
                 "atlas '{}' resolved zero source images",
@@ -258,7 +256,7 @@ impl Importer for SpriteAtlasImporter {
 
         // Write the packed image as a 1-mip ATEX texture (no mip chain for
         // atlases by default — atlases are nominally rendered 1:1).
-        let texture_format = resolve_format(compression, &ctx.target.texture_format());
+        let texture_format = resolve_format(compression, &ctx.target().texture_format());
         let input_space = match color_space {
             SidecarColorSpace::Linear => InputColorSpace::Linear,
             SidecarColorSpace::Srgb => InputColorSpace::Srgb,
@@ -275,13 +273,13 @@ impl Importer for SpriteAtlasImporter {
             .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.output_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id());
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("atlas cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let output_path = cache_parent.join(format!("{}.tex", ctx.asset_id));
+        let output_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut data: Vec<u8> = Vec::new();
         data.extend_from_slice(ATEX_MAGIC);
@@ -296,7 +294,7 @@ impl Importer for SpriteAtlasImporter {
         fs::write(&output_path, &data)?;
 
         let primary = acacia_asset::ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: output_path.to_string_lossy().to_string(),
@@ -314,7 +312,7 @@ impl Importer for SpriteAtlasImporter {
         };
         let mut sub = emit_sprite_outputs(
             ctx,
-            ctx.asset_id,
+            ctx.asset_id(),
             "atlas.atlas",
             page_w,
             page_h,
@@ -369,47 +367,49 @@ fn alpha_bounds(rgba: &RgbaImage, w: u32, h: u32) -> Option<([u32; 2], [u32; 2])
 }
 
 fn resolve_sources(
-    project_root: &Path,
-    source_path: &Path,
+    asset_root: &Path,
     sources: &[AtlasSource],
 ) -> Result<Vec<(PathBuf, AtlasSource)>, AssetRegistryError> {
     let mut out: Vec<(PathBuf, AtlasSource)> = Vec::new();
     let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
-    let descriptor_dir = source_path
-        .parent()
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("."));
     for source in sources {
-        // Glob roots: prefer the project root if the descriptor sits inside
-        // it, otherwise fall back to the descriptor's directory.
-        let candidate_roots = [project_root.to_path_buf(), descriptor_dir.clone()];
+        let source_pattern = Path::new(&source.path);
+        if source_pattern.as_os_str().is_empty()
+            || source_pattern.is_absolute()
+            || source_pattern.components().any(|component| {
+                matches!(
+                    component,
+                    std::path::Component::Prefix(_)
+                        | std::path::Component::RootDir
+                        | std::path::Component::CurDir
+                        | std::path::Component::ParentDir
+                )
+            })
+        {
+            return Err(AssetRegistryError::Import(format!(
+                "atlas source '{}' must be a normalized asset-root-relative pattern",
+                source.path
+            )));
+        }
+        let pattern_path = asset_root.join(source_pattern);
+        let pattern = pattern_path.to_string_lossy().to_string();
         let mut matched = Vec::new();
-        for root in &candidate_roots {
-            let pattern_path = root.join(&source.path);
-            let pattern = pattern_path.to_string_lossy().to_string();
-            match glob::glob(&pattern) {
-                Ok(iter) => {
-                    for entry in iter {
-                        let path = entry.map_err(|err| {
-                            AssetRegistryError::Import(format!(
-                                "atlas glob '{}' error: {err}",
-                                pattern
-                            ))
-                        })?;
-                        if path.is_file() {
-                            matched.push(path);
-                        }
+        match glob::glob(&pattern) {
+            Ok(iter) => {
+                for entry in iter {
+                    let path = entry.map_err(|err| {
+                        AssetRegistryError::Import(format!("atlas glob '{}' error: {err}", pattern))
+                    })?;
+                    if path.is_file() {
+                        matched.push(path);
                     }
                 }
-                Err(err) => {
-                    return Err(AssetRegistryError::Import(format!(
-                        "atlas glob '{}' invalid: {err}",
-                        pattern
-                    )));
-                }
             }
-            if !matched.is_empty() {
-                break;
+            Err(err) => {
+                return Err(AssetRegistryError::Import(format!(
+                    "atlas glob '{}' invalid: {err}",
+                    pattern
+                )));
             }
         }
         if matched.is_empty() {
@@ -420,8 +420,7 @@ fn resolve_sources(
         }
         matched.sort();
         for path in matched {
-            let canonical = path.clone();
-            if seen.insert(canonical.clone()) {
+            if seen.insert(path.clone()) {
                 let mut meta = AtlasSource {
                     path: source.path.clone(),
                     id: source.id.clone(),
@@ -435,7 +434,7 @@ fn resolve_sources(
                         .and_then(|s| s.to_str())
                         .map(|s| s.to_string());
                 }
-                out.push((canonical, meta));
+                out.push((path, meta));
             }
         }
     }
@@ -489,6 +488,42 @@ mod tests {
     }
 
     #[test]
+    fn strict_import_input_paths_reject_atlas_absolute_and_parent_paths() {
+        let asset_root = make_temp_dir();
+        for pattern in ["/outside/*.png", "../outside/*.png"] {
+            let source = AtlasSource {
+                path: pattern.to_owned(),
+                ..AtlasSource::default()
+            };
+            let error = resolve_sources(&asset_root, &[source]).unwrap_err();
+            assert!(error
+                .to_string()
+                .contains("must be a normalized asset-root-relative pattern"));
+        }
+        fs::remove_dir_all(asset_root).ok();
+    }
+
+    #[test]
+    fn strict_import_input_paths_do_not_fall_back_to_atlas_descriptor_directory() {
+        let asset_root = make_temp_dir();
+        let descriptor_images = asset_root.join("descriptors/images");
+        fs::create_dir_all(&descriptor_images).expect("descriptor image dir");
+        write_solid_png(
+            &descriptor_images.join("button.png"),
+            1,
+            1,
+            [255, 255, 255, 255],
+        );
+        let source = AtlasSource {
+            path: "images/*.png".to_owned(),
+            ..AtlasSource::default()
+        };
+
+        assert!(resolve_sources(&asset_root, &[source]).is_err());
+        fs::remove_dir_all(asset_root).ok();
+    }
+
+    #[test]
     fn pack_four_pngs_fits_and_no_overlap() {
         let project_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
@@ -516,17 +551,17 @@ path = "ui/*.png"
         .expect("write atlas");
 
         let asset_id = AssetId::new();
-        let mut ctx = crate::test_support::execute_request(
+        let ctx = crate::test_support::execute_request_for(
             asset_id,
             atlas_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            project_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
+            ImportTarget::default(),
         );
-        ctx.asset_dir = project_dir.to_string_lossy().to_string();
-        ctx.target = ImportTarget::default();
 
         let result = SpriteAtlasImporter
-            .execute(&mut ctx)
+            .execute(&ctx)
             .expect("atlas import should succeed");
 
         // 1 image + 4 sprites + 1 atlas = 6 outputs.

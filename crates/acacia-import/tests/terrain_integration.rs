@@ -1,14 +1,5 @@
 #![cfg(feature = "acacia-terrain")]
 
-//! Integration tests for the terrain source-image import path.
-//!
-//! Covers the `.terrainimport` sidecar routing added in the terrain import
-//! wiring: sidecar-declared heightmaps (with companion splatmap / hole-mask /
-//! detail-density images) converting through `acacia_terrain_import`, split
-//! mode emitting subasset tiles, the `.terrain-tile` copy-through path, and the
-//! fingerprint behaviour (no-op reimport stays silent, sidecar edits
-//! reimport). Mirrors `sprite_integration.rs`'s shape.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,6 +22,26 @@ fn temp_dir(label: &str) -> PathBuf {
     path
 }
 
+fn analyze_request(
+    asset_id: AssetId,
+    source: &Path,
+    asset_dir: &Path,
+    source_registry_path: &str,
+    target: ImportTarget,
+) -> ImportAnalyzeRequest {
+    let source_key = AssetKey::project(source_registry_path).unwrap();
+    ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        source.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        ImageImporter::default().settings_schema().defaults(),
+        target,
+        BTreeMap::from([(source_key, asset_id)]),
+    )
+    .unwrap()
+}
+
 fn execute_request(
     asset_id: AssetId,
     source: &Path,
@@ -39,19 +50,13 @@ fn execute_request(
     source_registry_path: &str,
     target: ImportTarget,
 ) -> ImportExecuteRequest {
-    let source_key = AssetKey::project(source_registry_path).unwrap();
-    let asset_ids_by_path = BTreeMap::from([(source_key.clone(), asset_id)]);
-    ImportExecuteRequest::new(
-        asset_id,
-        source.to_string_lossy(),
-        output_dir.to_string_lossy(),
-        asset_dir.to_string_lossy(),
-        source_key,
-        asset_ids_by_path,
-        acacia_asset::ImporterSettings::empty(),
-        target,
-    )
-    .unwrap()
+    let analyze_request =
+        analyze_request(asset_id, source, asset_dir, source_registry_path, target);
+    let analysis = ImageImporter::default()
+        .analyze(&analyze_request)
+        .expect("analyze terrain image");
+    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
+        .unwrap()
 }
 
 fn write_luma_png(path: &Path, size: u32, pixel: impl Fn(u32, u32) -> u8) {
@@ -79,8 +84,6 @@ fn open(path: &Path) -> image::DynamicImage {
     image::open(path).expect("open fixture image")
 }
 
-/// A sidecar with a non-heightmap role must fall through to the ordinary
-/// texture pipeline: the terrain path only claims declared heightmaps.
 #[test]
 fn non_heightmap_role_sidecar_falls_through_to_texture() {
     let asset_dir = temp_dir("fallthrough");
@@ -91,10 +94,9 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
         asset_dir.join("splat.png.terrainimport"),
         "role = \"splatmap\"\nresolution = 4\ntile_world_size = 3.0\nheight_range = [0.0, 1.0]\n",
     )
-    .expect("sidecar");
+    .expect("terrain settings");
 
-    let importer = ImageImporter::default();
-    let mut ctx = execute_request(
+    let ctx = execute_request(
         AssetId::new(),
         &source,
         &cache_dir,
@@ -102,7 +104,7 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
         "assets/splat.png",
         ImportTarget::default(),
     );
-    let result = importer.execute(&mut ctx).expect("import");
+    let result = ImageImporter::default().execute(&ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "Texture");
 
@@ -110,9 +112,6 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// A heightmap sidecar with companion images converts through
-/// `acacia_terrain_import::import_tile`; the emitted blob must be
-/// byte-identical to calling the library directly.
 #[test]
 fn heightmap_sidecar_converts_source_image_to_terrain_tile() {
     let asset_dir = temp_dir("heightmap");
@@ -143,26 +142,26 @@ holes = "holes.png"
 detail_density = "detail.png"
 "#,
     )
-    .expect("sidecar");
+    .expect("terrain settings");
 
-    let importer = ImageImporter::default();
-    let mut ctx = execute_request(
-        AssetId::new(),
+    let asset_id = AssetId::new();
+    let analyze_request = analyze_request(
+        asset_id,
         &source,
-        &cache_dir,
         &asset_dir,
         "assets/height.png",
         ImportTarget::default(),
     );
-    let analysis = importer
-        .analyze(&ImportAnalyzeRequest {
-            source_path: source.to_string_lossy().to_string(),
-            asset_dir: asset_dir.to_string_lossy().to_string(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: ImportTarget::default(),
-        })
+    let analysis = ImageImporter::default()
+        .analyze(&analyze_request)
         .expect("analyze terrain heightmap");
-    let result = importer.execute(&mut ctx).expect("import");
+    let ctx = ImportExecuteRequest::from_analysis(
+        &analyze_request,
+        &analysis,
+        cache_dir.to_string_lossy(),
+    )
+    .unwrap();
+    let result = ImageImporter::default().execute(&ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "TerrainTileData");
 
@@ -181,33 +180,20 @@ detail_density = "detail.png"
     })
     .expect("direct import_tile");
     let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
-    assert_eq!(
-        written, expected,
-        "pipeline blob differs from direct library call"
-    );
+    assert_eq!(written, expected);
     assert_eq!(
         acacia_asset::hash_file(Path::new(&result.outputs[0].output_path)).unwrap(),
         hash_bytes(&expected)
     );
-
-    // Companion images must land in the fingerprint inputs so edits to them
-    // trigger reimport.
     for companion in ["splat0.png", "holes.png", "detail.png"] {
         let path = asset_dir.join(companion);
-        assert!(
-            analysis.fingerprint_inputs().contains(&path),
-            "{companion} missing from analysis fingerprint inputs"
-        );
+        assert!(analysis.fingerprint_inputs().contains(&path));
     }
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Split mode: a 9x9 master with `split = 2` emits four resolution-5 tiles.
-/// Tile (0, 0) is the primary output (source asset id, no fragment); the
-/// rest are `tile/xX-yY.terrain-tile` subassets. Every blob must match the direct
-/// `split_master_image` + `import_tile` sequence.
 #[test]
 fn split_sidecar_emits_primary_and_subasset_tiles() {
     let asset_dir = temp_dir("split");
@@ -221,11 +207,10 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         source.with_file_name("master.png.terrainimport"),
         "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\nsplit = 2\n",
     )
-    .expect("sidecar");
+    .expect("terrain settings");
 
-    let importer = ImageImporter::default();
     let source_id = AssetId::new();
-    let mut ctx = execute_request(
+    let ctx = execute_request(
         source_id,
         &source,
         &cache_dir,
@@ -233,7 +218,7 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         "assets/master.png",
         ImportTarget::default(),
     );
-    let result = importer.execute(&mut ctx).expect("import");
+    let result = ImageImporter::default().execute(&ctx).expect("import");
     assert_eq!(result.outputs.len(), (split * split) as usize);
     assert_eq!(result.outputs[0].asset_id, source_id);
     assert_eq!(result.outputs[0].subasset, None);
@@ -257,7 +242,6 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
             detail_density: None,
         })
         .expect("direct import_tile");
-
         let output = &result.outputs[i];
         assert_eq!(output.type_name, "TerrainTileData");
         if i > 0 {
@@ -266,20 +250,13 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
                 Some(format!("tile/x{x}-y{y}.terrain-tile").as_str())
             );
         }
-        let written = fs::read(&output.output_path).expect("read tile blob");
-        assert_eq!(
-            written, expected,
-            "tile ({x}, {y}) differs from direct library call"
-        );
+        assert_eq!(fs::read(&output.output_path).expect("read tile"), expected);
     }
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Full pipeline round trip: a sidecar-declared heightmap converts to a
-/// terrain-tile blob and a pre-encoded `.terrain-tile` file copies through
-/// unchanged, both landing in the manifest with the expected hashes.
 #[test]
 fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
     let asset_dir = temp_dir("pipeline");
@@ -295,13 +272,12 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         terrain_dir.join("height.png.terrainimport"),
         "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\n",
     )
-    .expect("sidecar");
+    .expect("terrain settings");
     let terrain_payload = b"pre-encoded terrain tile blob";
     fs::write(asset_dir.join("world-x0-y0.terrain-tile"), terrain_payload)
         .expect("terrain tile file");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("pipeline import");
 
     let expected_tile = acacia_terrain_import::import_tile(TileImportInput {
@@ -321,7 +297,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
     let height_id = pipeline
         .registry()
         .lookup_by_path("assets/terrain/height.png")
-        .expect("heightmap registry entry")
+        .expect("heightmap entry")
         .id();
     let height_entry = pipeline
         .manifest()
@@ -332,7 +308,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
     let terrain_id = pipeline
         .registry()
         .lookup_by_path("assets/world-x0-y0.terrain-tile")
-        .expect("terrain tile registry entry")
+        .expect("terrain tile entry")
         .id();
     let terrain_entry = pipeline
         .manifest()
@@ -344,16 +320,12 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// A sidecar setting only one of `r32_min_height` / `r32_max_height` must
-/// fail the import instead of silently dropping the partial pair (the two
-/// fields are all-or-nothing, matching the `acacia-terrain-import` CLI's
-/// `--r32-min-height` / `--r32-max-height` validation).
 #[test]
 fn partial_r32_height_range_sidecar_fails_import() {
     let asset_dir = temp_dir("r32-partial");
     let cache_dir = temp_dir("r32-partial-cache");
     let resolution = 5u32;
-    for (case, sidecar_body) in [
+    for (case, settings_body) in [
         (
             "only-min",
             "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
@@ -367,14 +339,12 @@ fn partial_r32_height_range_sidecar_fails_import() {
         write_luma_png(&source, resolution, |x, y| ((x + y * 5) * 9) as u8);
         fs::write(
             source.with_file_name(format!("height-{case}.png.terrainimport")),
-            sidecar_body,
+            settings_body,
         )
-        .expect("sidecar");
+        .expect("terrain settings");
 
-        let importer = ImageImporter::default();
-        let source_registry_path =
-            format!("assets/height-{case}.png");
-        let mut ctx = execute_request(
+        let source_registry_path = format!("assets/height-{case}.png");
+        let ctx = execute_request(
             AssetId::new(),
             &source,
             &cache_dir,
@@ -382,25 +352,19 @@ fn partial_r32_height_range_sidecar_fails_import() {
             &source_registry_path,
             ImportTarget::default(),
         );
-        let err = match importer.execute(&mut ctx) {
+        let err = match ImageImporter::default().execute(&ctx) {
             Err(err) => err,
-            Ok(_) => panic!("{case} sidecar must fail to import"),
+            Ok(_) => panic!("{case} terrain settings must fail to import"),
         };
-        let message = err.to_string();
-        assert!(
-            message.contains("--r32-min-height and --r32-max-height must be finite with max >= min"),
-            "{case}: unexpected message: {message}"
-        );
+        assert!(err.to_string().contains(
+            "--r32-min-height and --r32-max-height must be finite with max >= min"
+        ));
     }
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Re-running the pipeline with unchanged heightmap + sidecar + companions
-/// must not redo work. Guards the `analyze` pre-resolution rule:
-/// without pre-declaring the companion images, the pre-flight fingerprint
-/// would never match the manifest entry and every run would reimport.
 #[test]
 fn no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("noop");
@@ -414,10 +378,9 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
         asset_dir.join("height.png.terrainimport"),
         "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\nsplatmaps = [\"splat0.png\"]\n",
     )
-    .expect("sidecar");
+    .expect("terrain settings");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(stale.is_empty(), "no assets should be stale: {stale:?}");
@@ -426,8 +389,6 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Editing the `.terrainimport` sidecar must change the composite input
-/// fingerprint and trigger reimport.
 #[test]
 fn editing_terrain_sidecar_triggers_reimport() {
     let asset_dir = temp_dir("sidecar-edit");
@@ -441,10 +402,9 @@ fn editing_terrain_sidecar_triggers_reimport() {
         &sidecar,
         "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\n",
     )
-    .expect("sidecar v1");
+    .expect("terrain settings v1");
 
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let fp_before = pipeline
         .manifest()
@@ -457,7 +417,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
         &sidecar,
         "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\ntile_x = 1\ntile_y = 2\n",
     )
-    .expect("updated sidecar");
+    .expect("updated terrain settings");
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
@@ -465,10 +425,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
         .expect("manifest entry")
         .input_fingerprint
         .clone();
-    assert_ne!(
-        fp_before, fp_after,
-        "sidecar edit should change fingerprint"
-    );
+    assert_ne!(fp_before, fp_after);
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
