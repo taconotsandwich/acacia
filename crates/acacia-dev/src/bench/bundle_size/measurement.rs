@@ -55,14 +55,10 @@ pub(super) fn measure(project_dir: &Path) -> Result<BundleMeasurement, String> {
                 app.join(&executable).display()
             )
         })?;
-    let shader = measure_shader_library(
-        &project_dir
-            .join("build")
-            .join("macos")
-            .join("release")
-            .join("shaders.acsl"),
-    )?;
-    let runtime_graph = verify_runtime_graph(project_dir)?;
+    let target = host_target()?;
+    let release_dir = project_dir.join("build").join(&target).join("release");
+    let shader = measure_shader_library(&release_dir.join("shaders.acsl"))?;
+    let runtime_graph = verify_runtime_graph(project_dir, target, &release_dir)?;
     let report_dir = project_dir.join("measurements");
     let crate_contributions = crate_contributions::measure(
         &runtime_graph.host_dir,
@@ -265,12 +261,12 @@ fn measure_shader_library(path: &Path) -> Result<ShaderLibraryMeasurement, Strin
     })
 }
 
-fn verify_runtime_graph(project_dir: &Path) -> Result<RuntimeGraphProof, String> {
-    let host_dir = project_dir
-        .join("build")
-        .join("macos")
-        .join("release")
-        .join("runtime-host");
+fn verify_runtime_graph(
+    project_dir: &Path,
+    target: String,
+    release_dir: &Path,
+) -> Result<RuntimeGraphProof, String> {
+    let host_dir = release_dir.join("runtime-host");
     let manifest_path = host_dir.join("Cargo.toml");
     let manifest = fs::read_to_string(&manifest_path).map_err(|error| {
         format!(
@@ -279,7 +275,6 @@ fn verify_runtime_graph(project_dir: &Path) -> Result<RuntimeGraphProof, String>
         )
     })?;
     validate_runtime_host_manifest(&manifest)?;
-    let target = host_target()?;
     let output = Command::new("cargo")
         .current_dir(&host_dir)
         .args([
