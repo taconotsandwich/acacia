@@ -37,7 +37,7 @@ impl AcaciaApp {
         app: AppOwner,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
         canvas: web_sys::HtmlCanvasElement,
-        primary_surface: Surface<'static>,
+        primary_surface: Surface,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {

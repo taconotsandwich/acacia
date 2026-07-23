@@ -30,7 +30,7 @@ pub fn run(app: App) -> Result<(), WinitError> {
 pub fn run_web(
     app: App,
     canvas: web_sys::HtmlCanvasElement,
-    primary_surface: Surface<'static>,
+    primary_surface: Surface,
 ) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
     let event_loop = match EventLoop::<AcaciaEvent>::with_user_event().build() {
@@ -164,7 +164,7 @@ fn run_with_event_loop_and_canvas(
     mut app: AppOwner,
     event_loop: EventLoop<AcaciaEvent>,
     canvas: web_sys::HtmlCanvasElement,
-    primary_surface: Surface<'static>,
+    primary_surface: Surface,
 ) -> Result<(), WinitError> {
     let input_queue = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
