@@ -178,6 +178,13 @@ fn render_editor_screenshot() {
             "PatrolRoute",
             &["4", "0", "3"],
         ),
+        // Trailing inline action band (Add Component for this single node),
+        // matching the production sink that appends it as the last row.
+        InspectorRow {
+            editor_kind: s("inspector-actions"),
+            array_index: -1,
+            ..Default::default()
+        },
     ]));
 
     window.set_size(slint::PhysicalSize::new(W, H));
@@ -530,6 +537,12 @@ fn render_editor_screenshot() {
         mat_field("Alpha Mode", "alpha_mode", "Opaque", "text"),
         mat_field("Albedo Texture", "albedo_texture", "Marble.png", "asset"),
         mat_field("Double Sided", "double_sided", "false", "bool"),
+        // Trailing inline action band (Open / Reimport for this asset target).
+        InspectorRow {
+            editor_kind: s("inspector-actions"),
+            array_index: -1,
+            ..Default::default()
+        },
     ]));
     dock.push_models(&ui);
     capture("editor-material-inspector.png");

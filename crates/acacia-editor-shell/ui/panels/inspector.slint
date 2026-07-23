@@ -1,24 +1,19 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
-import { Icons } from "../icons.slint";
-import { FlatButton } from "../widgets.slint";
 import { Tooltips } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
-import { InspectorText } from "inspector/primitives.slint";
 import { InspectorHeader } from "inspector/headers.slint";
 import { InspectorDataRow } from "inspector/rows.slint";
-import { ComponentPickerButton } from "inspector/picker.slint";
 
 export component InspectorPanel inherits Rectangle {
-    property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
     property <length> header-height: root.asset-target ? (Theme.toolbar-height + Theme.inspector-asset-meta-height) : Theme.toolbar-height;
-    property <length> footer-height: Theme.inspector-footer-height;
-    property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
+    // The action band (Add Component / Open+Reimport) is no longer a bottom-
+    // pinned footer -- it rides the content flow as the last inspector row
+    // (see rows.slint's "inspector-actions" delegate), so the ListView now
+    // extends to the panel bottom and there is no footer height to reserve.
     property <length> content-y: root.header-height;
-    property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
-    property <length> content-height: Math.max(0px, root.content-bottom - root.content-y);
+    property <length> content-height: Math.max(0px, root.height - root.content-y);
 
     background: Theme.panel-bg;
 
@@ -88,88 +83,6 @@ export component InspectorPanel inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 overflow: elide;
-            }
-        }
-    }
-
-    if root.node-target: Rectangle {
-        x: 0;
-        y: Math.max(0px, root.height - root.footer-height);
-        width: 100%;
-        height: root.footer-height;
-        background: Theme.header-bg;
-
-        Rectangle {
-            y: 0;
-            height: 1px;
-            background: Theme.border;
-        }
-
-        HorizontalLayout {
-            width: parent.width;
-            height: parent.height;
-            padding-left: Theme.content-inset;
-            padding-right: Theme.content-inset;
-            padding-top: 6px;
-            padding-bottom: 6px;
-
-            if EditorBridge.inspector-selection-count <= 1: ComponentPickerButton {
-                horizontal-stretch: 1;
-            }
-
-            if EditorBridge.inspector-selection-count > 1: InspectorText {
-                horizontal-stretch: 1;
-                height: 26px;
-                text: "Component editing disabled for multi-selection";
-                content-color: Theme.dim-text;
-                text-size: Theme.font-caption;
-                align: center;
-            }
-        }
-    }
-
-    if root.asset-target: Rectangle {
-        x: 0;
-        y: Math.max(0px, root.height - root.footer-height);
-        width: 100%;
-        height: root.footer-height;
-        background: Theme.header-bg;
-
-        Rectangle {
-            y: 0;
-            height: 1px;
-            background: Theme.border;
-        }
-
-        HorizontalLayout {
-            width: parent.width;
-            height: parent.height;
-            padding-left: Theme.content-inset;
-            padding-right: Theme.content-inset;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            spacing: 6px;
-
-            FlatButton {
-                icon: Icons.open-external;
-                tooltip: "Open the selected asset";
-                tooltip-above: true;
-                control-height: Theme.field-height;
-                enabled: EditorBridge.has-asset-selection;
-                clicked => {
-                    EditorActions.open-asset();
-                }
-            }
-
-            FlatButton {
-                icon: Icons.reimport;
-                tooltip: "Reimport the selected asset";
-                tooltip-above: true;
-                control-height: Theme.field-height;
-                enabled: EditorBridge.has-asset-selection;
-                clicked => {
-                    EditorActions.reimport-asset();
-                }
             }
         }
     }

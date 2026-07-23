@@ -113,6 +113,13 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     }
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let _ = ui_rows;
+    // Trailing action band, formerly a bottom-pinned footer. It now rides the
+    // ListView as the last row (Slint 1.17 forbids any static/`if` child beside
+    // the single `for`, so the band must be a real model row). The delegate
+    // (`inspector-actions` in rows.slint) reads the live target type/selection
+    // to render Add Component / the multi-select notice / Open+Reimport, and
+    // collapses to a 0px no-op for every non-node/non-asset target.
+    rows.push(blank_inspector_row("inspector-actions"));
     set_inspector_rows_preserving(bridge, rows);
     bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
     bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));
