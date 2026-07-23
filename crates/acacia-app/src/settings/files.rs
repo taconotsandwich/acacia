@@ -7,6 +7,37 @@ pub(super) struct SettingsScan {
     pub errors: Vec<String>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SettingsScanError {
+    errors: Vec<String>,
+}
+
+impl SettingsScanError {
+    pub fn errors(&self) -> &[String] {
+        &self.errors
+    }
+}
+
+impl std::fmt::Display for SettingsScanError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.errors.join("; "))
+    }
+}
+
+impl std::error::Error for SettingsScanError {}
+
+impl SettingsScan {
+    fn into_result(self) -> Result<Vec<SettingsFile>, SettingsScanError> {
+        if self.errors.is_empty() {
+            Ok(self.files)
+        } else {
+            Err(SettingsScanError {
+                errors: self.errors,
+            })
+        }
+    }
+}
+
 /// Physical scope of a project-owned settings file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingsScope {
@@ -37,6 +68,7 @@ impl SettingsScope {
 }
 
 /// A loaded `.acaciadata` file from a project-owned settings scope.
+#[derive(Debug)]
 pub struct SettingsFile {
     pub scope: SettingsScope,
     pub key: String,
@@ -62,12 +94,8 @@ pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, String> {
 
 /// Scan runtime-authoritative project and player settings directories.
 /// Missing directories are not errors. User scope is editor-only.
-pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
-    let scan = scan_settings_dir_report(project_path);
-    for error in scan.errors {
-        tracing::warn!("{error}");
-    }
-    scan.files
+pub fn scan_settings_dir(project_path: &Path) -> Result<Vec<SettingsFile>, SettingsScanError> {
+    scan_settings_dir_report(project_path).into_result()
 }
 
 pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
@@ -76,12 +104,10 @@ pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
 
 /// Scan authored project settings for editor play and inspection.
 #[cfg(any(feature = "authoring", test))]
-pub fn scan_authored_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
-    let scan = scan_authored_settings_dir_report(project_path);
-    for error in scan.errors {
-        tracing::warn!("{error}");
-    }
-    scan.files
+pub fn scan_authored_settings_dir(
+    project_path: &Path,
+) -> Result<Vec<SettingsFile>, SettingsScanError> {
+    scan_authored_settings_dir_report(project_path).into_result()
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -124,10 +150,22 @@ fn scan_settings_dir_with(
             if path.extension().and_then(|extension| extension.to_str()) != Some("acaciadata") {
                 continue;
             }
-            let Some(key) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            let Some(stem) = path.file_stem() else {
+                errors.push(format!("Settings file {} has no file stem", path.display()));
                 continue;
             };
-            if key.is_empty() {
+            let Some(key) = stem.to_str() else {
+                errors.push(format!(
+                    "Settings file {} has a non-UTF-8 file stem",
+                    path.display()
+                ));
+                continue;
+            };
+            if key.trim().is_empty() {
+                errors.push(format!(
+                    "Settings file {} has an empty file stem",
+                    path.display()
+                ));
                 continue;
             }
 

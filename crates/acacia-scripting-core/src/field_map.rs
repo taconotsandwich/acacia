@@ -76,6 +76,104 @@ pub use array_element::{
 
 pub use resource::{load_named_field_map, parse_named_field_map, FieldMapResource};
 
+use crate::script_reference_fields::{
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+    ScriptReferenceValueShape,
+};
+
+pub fn replace_script_reference_fields(
+    registry: &mut ScriptReferenceFieldRegistry,
+    previous: Option<&FieldMapResource>,
+    next: &FieldMapResource,
+) -> Result<(), String> {
+    let mut replacement = registry.clone();
+    if let Some(previous) = previous {
+        for script_name in previous.script_names() {
+            replacement.remove_script(script_name);
+        }
+    }
+    for (script_name, entry) in next.named_script_types() {
+        replacement.register_script(script_name, script_reference_fields(entry))?;
+    }
+    *registry = replacement;
+    Ok(())
+}
+
+fn script_reference_fields(entry: &FieldBlobEntry) -> Vec<ScriptReferenceField> {
+    let mut fields = entry
+        .fields
+        .iter()
+        .filter(|field| field.type_tag == FIELD_TAG_NODE_REF)
+        .map(|field| ScriptReferenceField::direct(field.name.clone()))
+        .collect::<Vec<_>>();
+
+    fields.extend(entry.dynamic_fields.iter().filter_map(|field| {
+        let shape = match field.kind {
+            DynamicFieldKind::Scalar => ScriptReferenceFieldShape::Value(
+                script_reference_value_shape(field.value_tag, &field.value_layout)?,
+            ),
+            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+                ScriptReferenceFieldShape::Sequence(script_reference_value_shape(
+                    field.element_tag,
+                    &field.element_layout,
+                )?)
+            }
+            DynamicFieldKind::Dictionary => {
+                let key = script_reference_value_shape(field.key_tag, &field.key_layout);
+                let value = script_reference_value_shape(field.value_tag, &field.value_layout);
+                if key.is_none() && value.is_none() {
+                    return None;
+                }
+                ScriptReferenceFieldShape::Dictionary { key, value }
+            }
+        };
+        Some(ScriptReferenceField {
+            name: field.name.clone(),
+            shape,
+        })
+    }));
+    fields
+}
+
+pub(super) fn script_reference_shape_for_dynamic_field(
+    field: &DynamicFieldEntry,
+) -> Option<ScriptReferenceFieldShape> {
+    match field.kind {
+        DynamicFieldKind::Scalar => Some(ScriptReferenceFieldShape::Value(
+            script_reference_value_shape(field.value_tag, &field.value_layout)?,
+        )),
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+            Some(ScriptReferenceFieldShape::Sequence(
+                script_reference_value_shape(field.element_tag, &field.element_layout)?,
+            ))
+        }
+        DynamicFieldKind::Dictionary => {
+            let key = script_reference_value_shape(field.key_tag, &field.key_layout);
+            let value = script_reference_value_shape(field.value_tag, &field.value_layout);
+            (key.is_some() || value.is_some())
+                .then_some(ScriptReferenceFieldShape::Dictionary { key, value })
+        }
+    }
+}
+
+fn script_reference_value_shape(
+    tag: u8,
+    layout: &[AggregateLeaf],
+) -> Option<ScriptReferenceValueShape> {
+    if tag == FIELD_TAG_NODE_REF {
+        return Some(ScriptReferenceValueShape::Direct);
+    }
+    if tag != DYNAMIC_TAG_AGGREGATE {
+        return None;
+    }
+    let paths = layout
+        .iter()
+        .filter(|leaf| leaf.tag == FIELD_TAG_NODE_REF)
+        .map(|leaf| leaf.path.clone())
+        .collect::<Vec<_>>();
+    (!paths.is_empty()).then_some(ScriptReferenceValueShape::Nested(paths))
+}
+
 /// Recompute the canonical v1 script packet layout fingerprint for one entry.
 /// Writers and synthetic fixtures use this to seal metadata before shipping it;
 /// runtime readers still require and validate the shipped value.

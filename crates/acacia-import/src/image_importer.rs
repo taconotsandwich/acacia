@@ -3,10 +3,8 @@ use std::path::Path;
 
 use acacia_asset::{
     hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    Importer, ImporterMetadata, TextureFormatOverride,
 };
-
-use acacia_asset::profile::TextureFormatOverride;
 use acacia_import_support::compression::{
     bake_atex_texture, resolve_texture_format, InputColorSpace,
 };
@@ -63,10 +61,15 @@ impl Importer for ImageImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let mut analysis = ImportAnalysis::default();
         if let Some(sidecar) = sidecar_path(source) {
@@ -103,15 +106,12 @@ impl Importer for ImageImporter {
         let sidecar = SpriteImportSettings::load_for_source(Path::new(&ctx.source_path))?;
         let resolved = sidecar
             .as_ref()
-            .map(|s| s.resolve_for_profile(&ctx.active_profile.name));
+            .map(|s| s.resolve_for_profile(ctx.target.platform()));
 
         // Profile-driven overrides win over importer-default settings. The
-        // pipeline threads the active profile through `ctx.active_profile`.
+        // pipeline threads the exact target through `ctx.target`.
         // Sidecar `[texture]` max_size further narrows the cap, if specified.
-        let mut max_size = ctx
-            .active_profile
-            .max_texture_size
-            .min(self.max_texture_size);
+        let mut max_size = ctx.target.max_texture_size().min(self.max_texture_size);
         if let Some(resolved) = resolved.as_ref() {
             if let Some(sidecar_cap) = resolved.texture.max_size {
                 max_size = max_size.min(sidecar_cap);
@@ -119,7 +119,7 @@ impl Importer for ImageImporter {
         }
         let texture_format = resolve_texture_format(
             self.texture_format,
-            ctx.active_profile.texture_format,
+            ctx.target.texture_format(),
             resolved.as_ref().and_then(|r| r.texture.compression),
         );
         // Effective sidecar color-space: explicit setting wins. If the image
@@ -169,7 +169,7 @@ impl Importer for ImageImporter {
         #[cfg(feature = "acacia-render2d")]
         let (w, h) = (baked.width, baked.height);
 
-        // Resolve the per-profile cache file. Per-profile keying lives in
+        // Resolve the exact-target cache file. Target keying lives in
         // `ImportContext::cache_path`. We override the `.bin` extension with
         // `.tex` to match the ATEX format convention.
         let cache_bin = ctx.cache_path(ctx.asset_id);
@@ -327,7 +327,11 @@ mod tests {
         let source = Path::new("/project/assets/hero.png");
         let sidecar = Path::new("/project/assets/hero.png.spriteimport").to_path_buf();
         let analysis = ImageImporter::default()
-            .analyze(source, Path::new("/project/assets"))
+            .analyze(
+                source,
+                Path::new("/project/assets"),
+                &acacia_asset::ImporterSettings::empty(),
+            )
             .expect("analyze image");
         assert!(analysis.fingerprint_inputs.contains(&sidecar));
         assert!(analysis.claimed_sources.contains(&sidecar));
@@ -347,6 +351,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -383,6 +388,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -411,6 +417,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -443,6 +450,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -480,6 +488,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let importer = ImageImporter {
@@ -514,6 +523,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let importer = ImageImporter {

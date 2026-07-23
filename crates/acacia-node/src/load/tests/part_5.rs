@@ -7,6 +7,11 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
     PendingScriptFields::register(&mut world);
     NodeInstance::register(&mut world);
     NodeInstanceSource::register(&mut world);
+    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    reference_fields
+        .register_script("game::Enemy", Vec::new())
+        .unwrap();
+    world.insert_resource(reference_fields);
     let registry = setup_registry();
 
     // Prototype carries a native (Rust) `<crate>::<Type>` script; no field map
@@ -110,7 +115,7 @@ speed = 9
 #[test]
 fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
     let mut registry = NodeComponentRegistry::new();
-    let descriptor = ComponentDescriptor::new(
+    let descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.node.Speed").expect("valid descriptor key"),
         "Speed",
         "Speed",

@@ -127,6 +127,18 @@ impl FieldMapResource {
         self.entries.values()
     }
 
+    pub fn script_names(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.name_to_id.keys().map(String::as_str)
+    }
+
+    pub fn named_script_types(&self) -> impl Iterator<Item = (&str, &FieldBlobEntry)> {
+        self.name_to_id.iter().filter_map(|(name, type_id)| {
+            self.entries
+                .get(type_id)
+                .map(|entry| (name.as_str(), entry))
+        })
+    }
+
     pub(crate) fn reference_contracts(&self) -> impl ExactSizeIterator<Item = &ReferenceContract> {
         self.reference_contracts.iter()
     }

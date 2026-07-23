@@ -19,6 +19,7 @@ const FUNCTION_CONSTANT_ID_SIZE: usize = 4;
 const BAKED_CONSTANT_SIZE: usize = 12;
 
 #[must_use = "encoded ABI bytes must be stored in ShaderArtifact::backend_abi"]
+#[cfg(any(feature = "authoring", test))]
 pub fn encode_metal_backend_abi(abi: &MetalBackendAbi) -> Result<Vec<u8>, MetalAbiError> {
     validate(abi)?;
     let mut writer = Writer::default();
@@ -98,6 +99,7 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
     Ok(abi)
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn encode_entry(writer: &mut Writer, entry: &MetalEntryPointAbi) -> Result<(), MetalAbiError> {
     writer.u64(entry.id.namespace());
     writer.u64(entry.id.local());
@@ -223,6 +225,7 @@ fn decode_entry(reader: &mut Reader<'_>) -> Result<MetalEntryPointAbi, MetalAbiE
     })
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn encode_baked_constant(writer: &mut Writer, constant: PipelineConstant) {
     writer.u32(constant.id);
     let (tag, bits) = match constant.value {
@@ -480,11 +483,13 @@ const fn decode_slot(value: u16) -> Option<u16> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Default)]
 struct Writer {
     output: Vec<u8>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Writer {
     fn bytes(&mut self, value: &[u8]) {
         self.output.extend_from_slice(value);

@@ -77,7 +77,8 @@ impl MetalDevice {
         descriptor: &BufferDescriptor,
     ) -> RhiResult<BufferHandle> {
         validate_buffer_descriptor(descriptor, self.info.capabilities.limits.max_buffer_size)?;
-        let options = buffer_resource_options(descriptor.memory);
+        let address_space = self.info.address_space.value().copied();
+        let options = buffer_resource_options(descriptor.memory, address_space);
         let value = self
             .native
             .newBufferWithLength_options(descriptor.size as usize, options)
@@ -109,7 +110,8 @@ impl MetalDevice {
             native.setMipmapLevelCount(descriptor.mip_level_count as usize);
             native.setSampleCount(descriptor.sample_count as usize);
         }
-        native.setStorageMode(texture_storage_mode(descriptor.memory));
+        let address_space = self.info.address_space.value().copied();
+        native.setStorageMode(texture_storage_mode(descriptor.memory, address_space));
         native.setUsage(texture_usage(descriptor));
         let value = self
             .native

@@ -3,12 +3,13 @@ use std::fmt;
 
 use acacia_core::Entity;
 use acacia_derive::Component;
-use glam::{Quat, Vec3};
 use smallvec::SmallVec;
 
 use crate::command::Bundle;
 use crate::disable::{Disabled, DisabledByParent};
+#[cfg(feature = "dimension-2d")]
 use crate::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
 
@@ -223,12 +224,14 @@ impl World {
         }
     }
 
-    fn mark_hierarchy_transform_dirty(&mut self, entity: Entity) {
-        if self.get_component::<LocalTransform2D>(entity).is_some() {
-            let _ = self.get_component_mut::<LocalTransform2D>(entity);
+    fn mark_hierarchy_transform_dirty(&mut self, _entity: Entity) {
+        #[cfg(feature = "dimension-2d")]
+        if self.get_component::<LocalTransform2D>(_entity).is_some() {
+            let _ = self.get_component_mut::<LocalTransform2D>(_entity);
         }
-        if self.get_component::<LocalTransform3D>(entity).is_some() {
-            let _ = self.get_component_mut::<LocalTransform3D>(entity);
+        #[cfg(feature = "dimension-3d")]
+        if self.get_component::<LocalTransform3D>(_entity).is_some() {
+            let _ = self.get_component_mut::<LocalTransform3D>(_entity);
         }
     }
 
@@ -236,8 +239,6 @@ impl World {
     /// cloned subtree, or `None` if `source` is dead.
     ///
     /// - `parent`: if `Some`, the clone is attached as a child.
-    /// - `transform_override`: if `Some`, overrides the clone's position and rotation.
-    ///
     /// Component data is cloned via `clone_fn` when available, or raw memcpy
     /// otherwise. The `Parent` and `Children` components are NOT copied from the
     /// source — they are rebuilt to reflect the cloned hierarchy.
@@ -245,7 +246,31 @@ impl World {
         &mut self,
         source: Entity,
         parent: Option<Entity>,
-        transform_override: Option<(Vec3, Quat)>,
+    ) -> Option<Entity> {
+        self.clone_entity_recursive_with(source, parent, |_, _| {})
+    }
+
+    #[cfg(feature = "dimension-3d")]
+    pub fn clone_entity_recursive_with_transform_3d(
+        &mut self,
+        source: Entity,
+        parent: Option<Entity>,
+        position: glam::Vec3,
+        rotation: glam::Quat,
+    ) -> Option<Entity> {
+        self.clone_entity_recursive_with(source, parent, move |world, root| {
+            if let Some(transform) = world.get_component_mut::<LocalTransform3D>(root) {
+                transform.position = position;
+                transform.rotation = rotation;
+            }
+        })
+    }
+
+    fn clone_entity_recursive_with(
+        &mut self,
+        source: Entity,
+        parent: Option<Entity>,
+        update_root: impl FnOnce(&mut World, Entity),
     ) -> Option<Entity> {
         if !self.is_alive(source) {
             return None;
@@ -254,13 +279,7 @@ impl World {
         let _scope = RecursiveCloneScopeGuard::new(self);
         let cloned_root = self.clone_single_entity(source);
 
-        // Apply transform override on the root clone.
-        if let Some((pos, rot)) = transform_override {
-            if let Some(lt) = self.get_component_mut::<LocalTransform3D>(cloned_root) {
-                lt.position = pos;
-                lt.rotation = rot;
-            }
-        }
+        update_root(self, cloned_root);
 
         // Set parent on root clone.
         if let Some(p) = parent {
@@ -321,12 +340,7 @@ impl World {
     /// The root's `Parent`/`Children` edges are not copied from `source`
     /// (hierarchy is rebuilt); attach the clone under a parent with a separate
     /// `set_parent`. Descendants are cloned as fresh entities.
-    pub fn clone_entity_recursive_into(
-        &mut self,
-        source: Entity,
-        root: Entity,
-        transform_override: Option<(Vec3, Quat)>,
-    ) -> Option<Entity> {
+    pub fn clone_entity_recursive_into(&mut self, source: Entity, root: Entity) -> Option<Entity> {
         if !self.is_alive(source) || !self.is_alive(root) {
             return None;
         }
@@ -337,14 +351,6 @@ impl World {
         // components onto it; a no-op for an already-materialized entity.
         self.flush_reserved_entity(root);
         self.clone_components_onto(source, root);
-
-        // Apply transform override on the root clone.
-        if let Some((pos, rot)) = transform_override {
-            if let Some(lt) = self.get_component_mut::<LocalTransform3D>(root) {
-                lt.position = pos;
-                lt.rotation = rot;
-            }
-        }
 
         let mut visited = HashSet::from([source]);
         let mut stack: Vec<(Entity, Entity)> = self

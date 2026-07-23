@@ -84,7 +84,7 @@ pub struct StoredSpriteCommon {
     pub normal_map: Option<AssetId>,
 }
 
-/// Write the sprites + atlas to per-profile cache files and return the
+/// Write the sprites and atlas to exact-target cache files and return the
 /// `ImportOutput` records (sprites first, then the atlas). The atlas references
 /// the caller-supplied `texture_id`, which may be a primary texture or a page
 /// subasset.
@@ -223,6 +223,7 @@ mod tests {
             texture_id,
             "sprites/hero.png",
             temp.path().to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let emissions = [SpriteEmission {
             id_basis: "idle/0".to_string(),

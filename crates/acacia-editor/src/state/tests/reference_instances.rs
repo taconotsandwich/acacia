@@ -386,7 +386,7 @@ fn direct_reference_script_picker_writes_the_script_table_and_rejects_non_role_p
         type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
         callback_mask: 0,
         dimension: ScriptDimension::General,
-        fields: vec![FieldDescriptor::new(
+        fields: vec![acacia_api_desc::field_descriptor!(
             "target",
             "Target",
             FieldType::Reference { contract },

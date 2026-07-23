@@ -2,15 +2,15 @@
 ///
 /// Unlike `load_node`, each entity receives a fresh UUID (via `assign_id`)
 /// so the same source node asset can be instantiated multiple times without collisions.
-/// An optional `root_transform` overrides the transform of root entities.
+/// An optional root placement overrides the transform of the root entity.
 #[cfg(any(feature = "authoring", test))]
 pub fn instantiate_node_asset(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
 ) -> Result<NodeLoadResult, NodeError> {
-    instantiate_node_asset_internal(world, registry, toml_str, root_transform, None)
+    instantiate_node_asset_internal(world, registry, toml_str, root_placement, None)
         .map(|result| result.load)
 }
 
@@ -18,7 +18,7 @@ pub fn instantiate_node_file(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
 ) -> Result<NodeLoadResult, NodeError> {
     // No raw TOML on this path, so explicit-3d presence is unavailable;
     // disagreement detection that depends on an explicit `[node.transform_3d]`
@@ -28,7 +28,7 @@ pub fn instantiate_node_file(
         registry,
         node_file.clone(),
         &HashSet::new(),
-        root_transform,
+        root_placement,
         None,
     )
     .map(|result| result.load)
@@ -39,17 +39,17 @@ pub fn instantiate_node_asset_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
-    instantiate_node_asset_internal(world, registry, toml_str, root_transform, source_path)
+    instantiate_node_asset_internal(world, registry, toml_str, root_placement, source_path)
 }
 
 pub fn instantiate_node_file_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     // See `instantiate_node_file`: no raw TOML, so no explicit-3d presence set.
@@ -58,7 +58,7 @@ pub fn instantiate_node_file_with_sources(
         registry,
         node_file.clone(),
         &HashSet::new(),
-        root_transform,
+        root_placement,
         source_path,
     )
 }
@@ -68,7 +68,7 @@ fn instantiate_node_asset_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
     toml_str: &str,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     let explicit_3d = explicit_transform_3d_ids(toml_str);
@@ -78,7 +78,7 @@ fn instantiate_node_asset_internal(
         registry,
         node_file,
         &explicit_3d,
-        root_transform,
+        root_placement,
         source_path,
     )
 }
@@ -88,10 +88,10 @@ fn instantiate_node_file_internal(
     registry: &NodeComponentRegistry,
     node_file: NodeFile,
     explicit_3d: &HashSet<Uuid>,
-    root_transform: Option<LocalTransform3D>,
+    root_placement: Option<NodeRootPlacement>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     let mut node_file = {
         let mut node_file = node_file;
         if let Some(field_map) =
@@ -101,20 +101,16 @@ fn instantiate_node_file_internal(
         }
         node_file
     };
-    #[cfg(not(feature = "scripting"))]
+    #[cfg(not(feature = "managed-scripting"))]
     let mut node_file = node_file;
 
     crate::policy::apply_node_load_policy(world, &mut node_file);
 
-    #[cfg(feature = "scripting")]
-    let prepared_reference_tables =
-        prepare_reference_tables(world, registry, &mut node_file.nodes)?;
-    #[cfg(feature = "scripting")]
-    let mut reference_tables = prepared_reference_tables.tables;
-    #[cfg(feature = "scripting")]
-    let reference_warnings = prepared_reference_tables.warnings;
-    #[cfg(not(feature = "scripting"))]
+    #[cfg(feature = "managed-scripting")]
+    let mut reference_tables = prepare_reference_tables(world, registry, &mut node_file.nodes)?;
+    #[cfg(not(feature = "managed-scripting"))]
     reject_reference_tables_without_scripting(&node_file.nodes)?;
+    validate_script_tables(&node_file.nodes)?;
     validate_unique_node_ids(&node_file.nodes)?;
     validate_parent_refs(&node_file.nodes)?;
     // Resolve authoritative per-node dimensions and reject strict-hierarchy edge
@@ -129,10 +125,7 @@ fn instantiate_node_file_internal(
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     let mut root_entities = Vec::new();
-    #[cfg(feature = "scripting")]
-    let mut warnings = reference_warnings;
-    #[cfg(not(feature = "scripting"))]
-    let mut warnings: Vec<String> = Vec::new();
+    let warnings: Vec<String> = Vec::new();
 
     // First pass: spawn entities and assign fresh UUIDs.
     for node in &sorted_nodes {
@@ -155,20 +148,24 @@ fn instantiate_node_file_internal(
         let is_root = node.parent.is_none();
 
         // Stamp the authoritative dimension marker from the resolved map and
-        // attach matching transform component(s). The `root_transform` override
-        // is a 3D-root affordance; general nodes carry no transform of any kind.
+        // attach matching transform components. General nodes carry no transform.
         let dimension = dims[&node.id];
 
-        // Root placement (root_transform / WorldPose) is only meaningful for a
-        // 3D-rooted asset. A general root has no transform to place, and a 2D
-        // placement override is not part of this API; both fail loudly rather
-        // than dropping the caller's intent.
-        if is_root && root_transform.is_some() && dimension != NodeDimension::D3 {
-            despawn_entities(world, &all_entities);
-            return Err(NodeError::InvalidRootPlacement {
-                node: node.id,
-                root_kind: dimension.as_serialized_key().to_string(),
-            });
+        if is_root {
+            let placement_matches = match root_placement {
+                None => true,
+                #[cfg(feature = "dimension-2d")]
+                Some(NodeRootPlacement::D2(_)) => dimension == NodeDimension::D2,
+                #[cfg(feature = "dimension-3d")]
+                Some(NodeRootPlacement::D3(_)) => dimension == NodeDimension::D3,
+            };
+            if !placement_matches {
+                despawn_entities(world, &all_entities);
+                return Err(NodeError::InvalidRootPlacement {
+                    node: node.id,
+                    root_kind: dimension.as_serialized_key().to_string(),
+                });
+            }
         }
 
         world.register_component::<NodeDimension>("NodeDimension");
@@ -179,11 +176,36 @@ fn instantiate_node_file_internal(
                 #[cfg(feature = "dimension-2d")]
                 {
                     let t2 = node.transform_2d.clone().unwrap_or_default();
-                    let local_2d = match local_transform_2d_from_data(node.id, &t2) {
-                        Ok(local) => local,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
+                    let local_2d = if is_root {
+                        match root_placement {
+                            Some(NodeRootPlacement::D2(transform)) => {
+                                match validate_root_transform_2d_override(node.id, transform) {
+                                    Ok(transform) => transform,
+                                    Err(err) => {
+                                        despawn_entities(world, &all_entities);
+                                        return Err(err);
+                                    }
+                                }
+                            }
+                            #[cfg(feature = "dimension-3d")]
+                            Some(NodeRootPlacement::D3(_)) => {
+                                unreachable!("placement was validated")
+                            }
+                            None => match local_transform_2d_from_data(node.id, &t2) {
+                                Ok(local) => local,
+                                Err(err) => {
+                                    despawn_entities(world, &all_entities);
+                                    return Err(err);
+                                }
+                            },
+                        }
+                    } else {
+                        match local_transform_2d_from_data(node.id, &t2) {
+                            Ok(local) => local,
+                            Err(err) => {
+                                despawn_entities(world, &all_entities);
+                                return Err(err);
+                            }
                         }
                     };
                     world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -199,8 +221,8 @@ fn instantiate_node_file_internal(
                 {
                     let t3 = node.transform_3d.clone().unwrap_or_default();
                     let local_transform = if is_root {
-                        if let Some(t) = root_transform {
-                            match validate_root_transform_override(node.id, t) {
+                        if let Some(NodeRootPlacement::D3(transform)) = root_placement {
+                            match validate_root_transform_override(node.id, transform) {
                                 Ok(local_transform) => local_transform,
                                 Err(err) => {
                                     despawn_entities(world, &all_entities);
@@ -321,7 +343,7 @@ fn instantiate_node_file_internal(
         .collect();
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     if let Err(err) =
         attach_reference_tables(world, &sorted_nodes, &uuid_to_entity, &mut reference_tables)
     {
@@ -342,25 +364,27 @@ fn instantiate_node_file_internal(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                let Some(script_table) = value.as_table() else {
-                    warnings.push(format!(
-                        "Script fields for {} on node {} are not a table and were ignored",
-                        script_name, node.id
-                    ));
-                    continue;
-                };
+                let script_table = value
+                    .as_table()
+                    .expect("script tables were validated before spawning");
                 let enabled = script_table_enabled(script_table);
-                let mut value = acacia_binary::Value::Table(script_fields_without_metadata(script_table));
-                remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
+                let mut value =
+                    acacia_binary::Value::Table(script_fields_without_metadata(script_table));
+                if let Err(err) = remap_node_ref_fields(
+                    world,
+                    node.id,
+                    script_name,
+                    &mut value,
+                    &authoring_to_new,
+                ) {
+                    despawn_entities(world, &all_entities);
+                    return Err(err);
+                }
                 let fields = value
                     .as_table()
                     .expect("script reference remapping preserves the field table");
                 let payload = acacia_scripting_core::field_tlv::encode_value_table(fields);
-                pending.insert_authored_fields_with_enabled(
-                    script_name.clone(),
-                    payload,
-                    enabled,
-                );
+                pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }
             if !pending.scripts.is_empty() {
                 PendingScriptFields::register(world);
@@ -368,22 +392,12 @@ fn instantiate_node_file_internal(
             }
         }
     }
-    // Without the `scripting` feature there is nothing to stage script tables
-    // into; surface the dropped data instead of silently discarding it.
-    #[cfg(not(feature = "scripting"))]
-    for node in &sorted_nodes {
-        if !node.scripts.is_empty() {
-            warnings.push(format!(
-                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
-                node.id
-            ));
-        }
-    }
-
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
     world.propagate_active_hierarchy();
+    #[cfg(feature = "dimension-3d")]
     world.propagate_transforms_3d();
+    #[cfg(feature = "dimension-2d")]
     world.propagate_transforms_2d();
 
     for warning in &warnings {

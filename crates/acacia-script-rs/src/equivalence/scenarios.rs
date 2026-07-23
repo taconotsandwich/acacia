@@ -1,6 +1,6 @@
 //! The core equivalence scenarios: for each, the *same* program is run declared
 //! and exclusive and the two end-worlds are asserted bit-identical. Together they
-//! cover every declared-arm operation the final v1 surface enables - component
+//! cover every declared-arm operation the declared surface enables - component
 //! read/write (own and cross-entity), resource read, the deferred structural
 //! commands (`set_parent` / `destroy` / `destroy_delayed` / `set_enabled`), the
 //! `find_node` / `resolve_node` lookups, and the full Start / enabled / mask

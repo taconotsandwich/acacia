@@ -17,6 +17,11 @@ use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
 use std::fmt;
 
+#[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+compile_error!(
+    "native-plugin-dylib and native-plugin-embedded are mutually exclusive runtime products"
+);
+
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
 // which references every API-described `#[no_mangle]` export so the linker
 // keeps it available for managed P/Invoke resolution. Regenerate with
@@ -44,17 +49,6 @@ mod logging;
     )
 ))]
 mod managed_scripts;
-// The editor-facing native behaviour manifest for Rust scripts. Extracts the
-// attach list + per-script `#[field]`s from a wired host-side registry and writes
-// `native_behavior_manifest.json` beside the C# manifests; gated on the native
-// scripting host (the editor reads the persisted JSON with its own mirror structs).
-#[cfg(feature = "scripting-rs")]
-mod native_manifest;
-// Native-plugin loading for editor play sessions. Native-only (rides the native
-// plugin vehicle); reuses the standalone boot's registration + S8 script wiring
-// and honors the reload-safety invariant across the editor's per-session App.
-#[cfg(not(target_arch = "wasm32"))]
-mod native_play_plugins;
 #[cfg(all(
     feature = "scripting",
     any(
@@ -74,10 +68,10 @@ mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
 mod project_time;
-// Boot wiring for native Rust-script plugins. Native-only (rides the native
-// plugin vehicle); the module is internally cfg-gated on `scripting-rs` and
-// provides no-op stubs when that feature is off.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+mod server_loop;
+// Boot wiring exists only in a player that selected the Rust scripting package.
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
 mod rust_scripts;
 #[cfg(any(
     test,
@@ -107,12 +101,11 @@ mod web_settings;
 mod web;
 mod world_boot;
 
-#[cfg(not(target_arch = "wasm32"))]
-use asset_data::discover_data_dir;
 pub(crate) use config::RuntimeConfig;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
 pub(crate) use error::RuntimeError;
+#[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
 
@@ -240,8 +233,8 @@ pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
     teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use native_play_plugins::setup_native_play_plugins;
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+pub use rust_scripts::NativeScriptHost;
 #[cfg(all(
     target_arch = "wasm32",
     feature = "acacia-render",
@@ -250,45 +243,145 @@ pub use native_play_plugins::setup_native_play_plugins;
 ))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
 
-#[cfg(all(
-    feature = "scripting",
-    any(
-        not(target_arch = "wasm32"),
-        all(
-            target_arch = "wasm32",
-            feature = "acacia-render",
-            feature = "internal-window",
-            not(feature = "server")
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
         )
     )
 ))]
-struct PendingManagedScriptAttachPass;
+struct PendingScriptAttachPass;
 
-#[cfg(all(
-    feature = "scripting",
-    any(
-        not(target_arch = "wasm32"),
-        all(
-            target_arch = "wasm32",
-            feature = "acacia-render",
-            feature = "internal-window",
-            not(feature = "server")
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
         )
     )
 ))]
-pub fn install_pending_managed_script_attach_pass(app: &mut App) {
-    if app
-        .schedule
-        .insert_marker::<PendingManagedScriptAttachPass>()
+pub fn install_pending_script_attach_pass(app: &mut App) {
+    if app.schedule.insert_marker::<PendingScriptAttachPass>() {
+        app.add_exclusive_system(acacia_ecs::Phase::PostRender, |world| {
+            if let Err(error) = route_pending_scripts(world) {
+                panic!("{error}");
+            }
+        });
+    }
+}
+
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    )
+))]
+fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), String> {
+    #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+    rust_scripts::route_pending_native_scripts(world)?;
+
+    #[cfg(all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    ))]
     {
-        app.add_exclusive_system(
-            acacia_ecs::Phase::PostRender,
-            pending_scripts::attach_pending_managed_scripts,
-        );
+        let report = pending_scripts::attach_pending_managed_scripts_report(world);
+        if report.failed > 0 {
+            let details = if report.failed_details.is_empty() {
+                report.attempted_names.join(", ")
+            } else {
+                report.failed_details.join("; ")
+            };
+            return Err(format!(
+                "failed to attach {}/{} authored managed scripts: {details}",
+                report.failed, report.attempted
+            ));
+        }
+    }
+
+    reject_unrouted_script_fields(world)
+}
+
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    )
+))]
+fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
+    let component_id =
+        acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
+    let owners = world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>();
+    let mut failures = Vec::new();
+    for (entity, ptr) in world.iter_component_by_id(component_id) {
+        // SAFETY: this column id is the concrete `PendingScriptFields` type id.
+        let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
+        let node = world
+            .get_entity_id(entity)
+            .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
+        for script_name in pending.scripts.keys() {
+            let reason = if owners.is_some_and(|owners| owners.contains_script(script_name)) {
+                "its selected script host did not consume it"
+            } else {
+                "no selected script host owns it"
+            };
+            failures.push(format!("{script_name} on node {node}: {reason}"));
+        }
+    }
+    failures.sort();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "authored script fields remain after every selected script router: {}",
+            failures.join("; ")
+        ))
     }
 }
 
 pub fn build_app() -> App {
+    #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
     let mut app = App::new();
     #[cfg(not(feature = "server"))]
@@ -299,17 +392,16 @@ pub fn build_app() -> App {
     world_boot::install_server_node_load_policy(&mut app);
     #[cfg(not(target_arch = "wasm32"))]
     {
-        // Resolve packages before assembling render plugins so a 2D-only
-        // project can skip the 3D material pipelines entirely.
-        // Those pipelines bind up to 6 descriptor sets, exceeding the
-        // `maxBoundDescriptorSets` minimum of 4 that mobile Vulkan -- and the
-        // Android emulator's SwiftShader device -- enforce. Mirrors the 2D-only
-        // branch of `build_web_app`.
-        let config = discover_data_dir()
-            .map(|dir| RuntimeConfig::load(&dir).unwrap_or_default())
-            .unwrap_or_default();
-        plugins::add_platform_plugins_for_config(&mut app, &config);
-        project_boot::boot_project(&mut app);
+        if let Some((data_dir, config)) = project_boot::load_project(&mut app) {
+            // Resolve packages before assembling render plugins so a 2D-only
+            // project can skip the 3D material pipelines entirely.
+            // Those pipelines bind up to 6 descriptor sets, exceeding the
+            // `maxBoundDescriptorSets` minimum of 4 that mobile Vulkan -- and
+            // the Android emulator's SwiftShader device -- enforce. Mirrors
+            // the 2D-only branch of `build_web_app`.
+            plugins::add_platform_plugins_for_config(&mut app, &config);
+            project_boot::boot_project(&mut app, &data_dir, config);
+        }
     }
     #[cfg(target_arch = "wasm32")]
     add_platform_plugins(&mut app);
@@ -387,6 +479,19 @@ fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
 pub fn run_headless_once() -> Result<i32, HeadlessRunError> {
     let app = prepare_app_for_execution(build_app()).map_err(HeadlessRunError::from)?;
     run_headless_app_once(app).map_err(HeadlessRunError::Shutdown)
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+pub fn run_server() -> Result<i32, String> {
+    init_logging();
+    let report = server_loop::run(build_app()).map_err(|error| error.to_string())?;
+    tracing::info!(
+        ticks = report.ticks,
+        dropped_ticks = report.dropped_ticks,
+        exit_code = report.exit_code,
+        "dedicated server stopped"
+    );
+    Ok(report.exit_code)
 }
 
 #[cfg(target_arch = "wasm32")]

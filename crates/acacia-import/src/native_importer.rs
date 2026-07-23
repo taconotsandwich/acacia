@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata, TextureFormatOverride,
+    ImportStage, Importer, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    TextureFormatOverride,
 };
 use acacia_dylib::{
     decode_native_importer_message, encode_native_importer_message, DylibError,
@@ -96,10 +97,11 @@ impl NativeImporterAdapter {
             source_relative_path: ctx.source_relative_path.clone(),
             asset_ids_by_path,
             fingerprint_inputs,
+            settings: ctx.settings.clone(),
             active_profile: NativeImportProfile {
-                name: ctx.active_profile.name.clone(),
-                texture_format: texture_format_to_wire(ctx.active_profile.texture_format),
-                max_texture_size: ctx.active_profile.max_texture_size,
+                name: ctx.target.cache_key(),
+                texture_format: texture_format_to_wire(ctx.target.texture_format()),
+                max_texture_size: ctx.target.max_texture_size(),
             },
         })
     }
@@ -172,10 +174,15 @@ impl Importer for NativeImporterAdapter {
         self.metadata.clone()
     }
 
+    fn settings_schema(&self) -> ImporterSettingsSchema {
+        ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        settings: &ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let request = NativeAnalyzeRequest {
             source: path_to_wire(source, || {
@@ -184,6 +191,7 @@ impl Importer for NativeImporterAdapter {
             asset_dir: path_to_wire(asset_dir, || {
                 self.error("analyze", "asset directory is not valid UTF-8")
             })?,
+            settings: settings.clone(),
         };
         let result: NativeAnalyzeResult =
             self.invoke("analyze", &request, LoadedNativeImporter::invoke_analyze)?;

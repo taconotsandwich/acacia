@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AssetRegistryError;
-use crate::validate_profile_cache_key;
+use crate::validate_target_cache_key;
 
 pub const IMPORT_MANIFEST_SCHEMA: u32 = 2;
 
@@ -22,7 +22,7 @@ impl ManifestKey {
         profile_name: impl Into<String>,
     ) -> Result<Self, AssetRegistryError> {
         let profile_name = profile_name.into();
-        validate_profile_cache_key(&profile_name)?;
+        validate_target_cache_key(&profile_name)?;
         Ok(Self {
             source_path: normalize_manifest_path(source_path.as_ref())?,
             profile_name,
@@ -336,7 +336,7 @@ pub fn read_import_output(
     profile_name: &str,
     asset_id: AssetId,
 ) -> Result<Option<Vec<u8>>, AssetRegistryError> {
-    validate_profile_cache_key(profile_name)?;
+    validate_target_cache_key(profile_name)?;
     let manifest_path = cache_dir.join("import.manifest");
     let manifest = ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path)?)?;
     let Some(record) = manifest.record_for_output(asset_id, profile_name) else {
@@ -365,7 +365,7 @@ pub fn import_record_outputs_are_valid(
     cache_dir: &Path,
     record: &ImportRecord,
 ) -> Result<bool, AssetRegistryError> {
-    validate_profile_cache_key(&record.profile_name)?;
+    validate_target_cache_key(&record.profile_name)?;
     if record.outputs.is_empty() {
         return Ok(false);
     }
@@ -454,7 +454,7 @@ pub fn normalize_manifest_path(path: &str) -> Result<String, AssetRegistryError>
 
 fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRegistryError> {
     record.source_path = normalize_manifest_path(&record.source_path)?;
-    validate_profile_cache_key(&record.profile_name)?;
+    validate_target_cache_key(&record.profile_name)?;
     validate_canonical_value("manifest importer_id", &record.importer_id)?;
     validate_canonical_value("manifest algorithm_version", &record.algorithm_version)?;
     validate_canonical_value("manifest input_fingerprint", &record.input_fingerprint)?;

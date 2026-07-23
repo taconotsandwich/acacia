@@ -168,7 +168,6 @@ fn test_world() -> acacia_ecs::World {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: free_two_script_response,
-        apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
         acacia_script_cs::systems::run_script_dispatch_scope_dyn,

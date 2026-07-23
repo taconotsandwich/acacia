@@ -151,10 +151,10 @@ fn flags_attributed_u32_maps_to_layer_mask_kind() {
     // A bare `U32` is the digit-only integer field; the SAME `U32` carrying
     // the `Flags` marker becomes the layer-mask checklist. A non-U32 field
     // with a stray `Flags` attribute is not a mask and is left to its type.
-    let plain = FieldDescriptor::new("count", "Count", FieldType::U32);
+    let plain = acacia_api_desc::field_descriptor!("count", "Count", FieldType::U32);
     assert_eq!(editor_kind_for_descriptor_field(&plain).0, "int");
 
-    let mut mask = FieldDescriptor::new("layers", "Layers", FieldType::U32);
+    let mut mask = acacia_api_desc::field_descriptor!("layers", "Layers", FieldType::U32);
     mask.attributes
         .push(acacia_api_desc::FieldAttribute::marker("Flags"));
     assert_eq!(editor_kind_for_descriptor_field(&mask).0, "flags");
@@ -163,7 +163,7 @@ fn flags_attributed_u32_maps_to_layer_mask_kind() {
         "mask stays editable"
     );
 
-    let mut not_a_mask = FieldDescriptor::new("name", "Name", FieldType::String);
+    let mut not_a_mask = acacia_api_desc::field_descriptor!("name", "Name", FieldType::String);
     not_a_mask
         .attributes
         .push(acacia_api_desc::FieldAttribute::marker("Flags"));
@@ -175,13 +175,13 @@ fn flags_attribute_names_reads_marker_and_explicit_names() {
     // A bare marker yields an empty names list (the inspector falls back to
     // project-authored layer names); an explicit `[Flags(names: [...])]` field
     // surfaces its names. A field with no `Flags` attribute yields `None`.
-    let mut marker = FieldDescriptor::new("bits", "Bits", FieldType::U32);
+    let mut marker = acacia_api_desc::field_descriptor!("bits", "Bits", FieldType::U32);
     marker
         .attributes
         .push(acacia_api_desc::FieldAttribute::marker("Flags"));
     assert_eq!(flags_attribute_names(&marker), Some(Vec::new()));
 
-    let mut named = FieldDescriptor::new("bits", "Bits", FieldType::U32);
+    let mut named = acacia_api_desc::field_descriptor!("bits", "Bits", FieldType::U32);
     named.attributes.push(acacia_api_desc::FieldAttribute {
         name: "Flags".to_string(),
         arguments: serde_json::json!({ "names": ["A", "B"] }),
@@ -191,7 +191,7 @@ fn flags_attribute_names_reads_marker_and_explicit_names() {
         Some(vec!["A".to_string(), "B".to_string()])
     );
 
-    let plain = FieldDescriptor::new("count", "Count", FieldType::U32);
+    let plain = acacia_api_desc::field_descriptor!("count", "Count", FieldType::U32);
     assert_eq!(flags_attribute_names(&plain), None);
 }
 
@@ -271,7 +271,7 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
     )
     .unwrap();
 
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.MaskSample").unwrap(),
         "MaskSample",
         "Mask Sample",
@@ -279,14 +279,16 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    let mut layers = FieldDescriptor::new("layers", "Layers", FieldType::U32);
+    let mut layers = acacia_api_desc::field_descriptor!("layers", "Layers", FieldType::U32);
     layers
         .attributes
         .push(acacia_api_desc::FieldAttribute::marker("Flags"));
     descriptor.fields.push(layers);
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("count", "Count", FieldType::U32));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "count",
+        "Count",
+        FieldType::U32
+    ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 

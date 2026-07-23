@@ -208,10 +208,11 @@ impl RenderGraph {
 
     /// Configure the render-pass sample count for graph-managed attachments.
     pub fn set_sample_count(&mut self, sample_count: u32) {
-        self.sample_count = match sample_count {
-            1 | 2 | 4 | 8 => sample_count,
-            _ => 1,
-        };
+        assert!(
+            matches!(sample_count, 1 | 2 | 4 | 8),
+            "sample_count must be one of 1, 2, 4, or 8, found {sample_count}"
+        );
+        self.sample_count = sample_count;
     }
 
     /// Current render-pass sample count.
@@ -375,12 +376,17 @@ mod tests {
     }
 
     #[test]
-    fn sample_count_accepts_supported_values_and_resets_invalid_values() {
+    fn sample_count_accepts_supported_values() {
         let mut graph = RenderGraph::new(1920, 1080);
         graph.set_sample_count(4);
         assert_eq!(graph.sample_count(), 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "sample_count must be one of 1, 2, 4, or 8")]
+    fn sample_count_rejects_unsupported_values() {
+        let mut graph = RenderGraph::new(1920, 1080);
         graph.set_sample_count(3);
-        assert_eq!(graph.sample_count(), 1);
     }
 
     #[test]

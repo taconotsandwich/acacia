@@ -12,10 +12,9 @@
 //! The value tree is format-neutral. Authored text is converted before this
 //! boundary, so player builds do not carry TOML's DOM, parser, or writer.
 
-use crate::binary_io::{
-    read_bool, read_f64, read_i64, read_str32, read_u16, read_u32, write_bool, write_f64,
-    write_i64, write_str32, write_u16, write_u32,
-};
+use crate::binary_io::{read_bool, read_f64, read_i64, read_str32, read_u16, read_u32};
+#[cfg(any(feature = "authoring", test))]
+use crate::binary_io::{write_bool, write_f64, write_i64, write_str32, write_u16, write_u32};
 use crate::{Table, Value};
 
 // ---------------------------------------------------------------------------
@@ -39,6 +38,7 @@ const TAG_TABLE: u8 = 6;
 // ---------------------------------------------------------------------------
 
 /// Encode a [`Value`] into the length-prefixed binary format.
+#[cfg(any(feature = "authoring", test))]
 pub fn encode(value: &Value) -> Vec<u8> {
     let mut buf = Vec::new();
     buf.extend_from_slice(&MAGIC);
@@ -81,6 +81,7 @@ pub fn decode(bytes: &[u8]) -> Result<Value, crate::BinaryError> {
 // Recursive value codec
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 fn write_value(buf: &mut Vec<u8>, value: &Value) {
     match value {
         Value::String(s) => {

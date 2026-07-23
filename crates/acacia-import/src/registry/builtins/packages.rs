@@ -1,4 +1,3 @@
-use acacia_asset::PlatformProfile;
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
@@ -35,11 +34,10 @@ const PACKAGE_VIDEO: &str = "acacia-video";
 
 pub(super) fn register_enabled_importers(
     registry: &mut ImporterRegistry,
-    profile: &PlatformProfile,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     #[cfg(feature = "acacia-render")]
-    register_render_importers(registry, profile, &package_enabled);
+    register_render_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-render3d")]
     register_render3d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-import-gltf")]
@@ -81,7 +79,6 @@ pub(super) fn register_enabled_importers(
     )))]
     {
         let _ = registry;
-        let _ = profile;
         let _ = &package_enabled;
     }
 }
@@ -89,17 +86,12 @@ pub(super) fn register_enabled_importers(
 #[cfg(feature = "acacia-render")]
 fn register_render_importers(
     registry: &mut ImporterRegistry,
-    profile: &PlatformProfile,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    registry.register_builtin(crate::image_importer::ImageImporter {
-        max_texture_size: profile.max_texture_size,
-        texture_format: acacia_import_support::compression::profile_texture_format(profile),
-        ..crate::image_importer::ImageImporter::default()
-    });
+    registry.register_builtin(crate::image_importer::ImageImporter::default());
     registry.register_builtin(crate::shader_importer::ShaderImporter);
 }
 

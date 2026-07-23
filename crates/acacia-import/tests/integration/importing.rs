@@ -15,7 +15,7 @@ fn import_modify_reimport_only_changed() {
     fs::write(&path_a, b"content of A").expect("write data_a.txt");
     fs::write(&path_b, b"content of B").expect("write data_b.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -163,7 +163,7 @@ fn import_all_creates_registry_and_manifest() {
     fs::write(asset_dir.join("beta.json"), b"{\"key\":\"value\"}").expect("write beta.json");
     fs::write(asset_dir.join("gamma.toml"), b"key = \"value\"").expect("write gamma.toml");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -217,13 +217,14 @@ fn import_all_creates_registry_and_manifest() {
 
     let restored_manifest =
         ImportManifest::from_toml(&manifest_toml).expect("manifest from_toml round-trip");
+    let target_key = pipeline.target().cache_key();
 
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
         let original = import_record(&pipeline, &source_path);
         let restored = restored_manifest
-            .get_for_profile(&source_path, "desktop")
-            .expect("restored source/profile record");
+            .get_for_profile(&source_path, &target_key)
+            .expect("restored source/target record");
         assert_eq!(
             original, restored,
             "complete record must survive round-trip for {}",
@@ -255,7 +256,7 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         fs::write(asset_dir.join(name), bytes).expect("write binary source");
     }
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");
@@ -296,7 +297,7 @@ fn asset_id_stable_on_reimport_same_content() {
     let content = b"deterministic content for hash stability test";
     fs::write(asset_dir.join("stable.txt"), content).expect("write stable.txt");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
     pipeline
         .register_importer(CopyImporter)
         .expect("register copy importer");

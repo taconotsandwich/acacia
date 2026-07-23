@@ -5,8 +5,8 @@ use crate::resource::TextureFormatCapabilities;
 
 /// Stable numeric identity for a compiled backend.
 ///
-/// User-facing configuration maps names such as `metal` and `wgpu` to these
-/// values; the RHI does not own configuration parsing.
+/// The build-selected platform backend publishes this identity; game
+/// configuration does not select or switch backends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]
 pub struct BackendId(u64);
@@ -306,7 +306,6 @@ pub enum DevicePreference {
 pub enum SoftwareAdapterPolicy {
     #[default]
     Forbid,
-    AllowFallback,
     Require,
 }
 
@@ -314,7 +313,6 @@ pub enum SoftwareAdapterPolicy {
 pub struct AdapterSelection {
     pub preference: DevicePreference,
     pub software: SoftwareAdapterPolicy,
-    pub forced_adapter_index: Option<u32>,
 }
 
 impl Default for AdapterSelection {
@@ -322,7 +320,6 @@ impl Default for AdapterSelection {
         Self {
             preference: DevicePreference::Auto,
             software: SoftwareAdapterPolicy::Forbid,
-            forced_adapter_index: None,
         }
     }
 }

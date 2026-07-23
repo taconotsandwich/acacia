@@ -4,10 +4,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use acacia_core::AssetId;
-use acacia_editor::project::{
-    ProjectArtifactChange, ProjectArtifactChangeKind, ProjectImportOutcome,
-};
 use acacia_editor::state::AssetEntry;
+use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome};
 
 fn exts(list: &[&str]) -> HashSet<String> {
     list.iter().map(|e| e.to_string()).collect()
@@ -443,7 +441,7 @@ fn labels_and_messages_read_naturally() {
         auto_import_label(&["a.fbx".to_string(), "b.png".to_string()]),
         "Auto-import 2 assets"
     );
-    let single = vec![ProjectImportOutcome {
+    let single = vec![ImportOutcome {
         asset_id: acacia_core::AssetId::new(),
         importer_id: "fbx".to_string(),
         source_path: "assets/models/hero.fbx".to_string(),
@@ -459,7 +457,7 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
     let added_subasset = AssetId::new();
     let removed_subasset = AssetId::new();
     let unchanged_subasset = AssetId::new();
-    let artifact = |kind, asset_id, subasset: Option<&str>| ProjectArtifactChange {
+    let artifact = |kind, asset_id, subasset: Option<&str>| ArtifactChange {
         kind,
         asset_id,
         subasset: subasset.map(str::to_string),
@@ -468,25 +466,21 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
         output_hash: "hash".to_string(),
         dependencies: Vec::new(),
     };
-    let outcomes = vec![ProjectImportOutcome {
+    let outcomes = vec![ImportOutcome {
         asset_id: primary,
         importer_id: "test".to_string(),
         source_path: "assets/model.test".to_string(),
         executed: true,
         artifacts: vec![
-            artifact(ProjectArtifactChangeKind::Updated, primary, None),
+            artifact(ArtifactChangeKind::Updated, primary, None),
+            artifact(ArtifactChangeKind::Added, added_subasset, Some("mesh/body")),
             artifact(
-                ProjectArtifactChangeKind::Added,
-                added_subasset,
-                Some("mesh/body"),
-            ),
-            artifact(
-                ProjectArtifactChangeKind::Removed,
+                ArtifactChangeKind::Removed,
                 removed_subasset,
                 Some("mesh/old"),
             ),
             artifact(
-                ProjectArtifactChangeKind::Unchanged,
+                ArtifactChangeKind::Unchanged,
                 unchanged_subasset,
                 Some("mesh/static"),
             ),

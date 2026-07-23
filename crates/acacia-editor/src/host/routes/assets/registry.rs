@@ -1,5 +1,4 @@
 use crate::session::EditorSession;
-use acacia_asset::PlatformProfile;
 use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
@@ -26,7 +25,6 @@ pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostRespons
     let registry = match project_importer_registry(
         std::path::Path::new(project_path),
         &manifest,
-        PlatformProfile::default(),
         HostPluginRole::Client,
         |package| packages.contains(package),
     ) {

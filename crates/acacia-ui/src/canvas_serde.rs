@@ -90,17 +90,22 @@ fn validate_world_placement_component(
     world: &acacia_ecs::World,
     placement: acacia_core::Entity,
 ) -> Result<(), NodeError> {
+    #[cfg(feature = "dimension-2d")]
     if world
         .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
         .is_some()
-        || world
-            .get_component::<acacia_ecs::LocalTransform3D>(placement)
-            .is_some()
+    {
+        return Ok(());
+    }
+    #[cfg(feature = "dimension-3d")]
+    if world
+        .get_component::<acacia_ecs::LocalTransform3D>(placement)
+        .is_some()
     {
         return Ok(());
     }
     Err(ui_canvas_deserialize_error(
-        "WorldPlacement must reference a 2D or 3D node",
+        "WorldPlacement must reference a node in an enabled dimension",
     ))
 }
 
@@ -156,8 +161,11 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<UICanvas>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let canvas = world.get_component::<UICanvas>(entity)?;
+        let Some(canvas) = world.get_component::<UICanvas>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Document".into(),
@@ -247,7 +255,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             "FaceCamera".into(),
             acacia_binary::Value::Boolean(canvas.face_camera),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -380,6 +388,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut table = acacia_binary::Table::new();
         table.insert(
@@ -429,10 +438,10 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert("DepthTest".into(), acacia_binary::Value::Boolean(true));
         table.insert("FaceCamera".into(), acacia_binary::Value::Boolean(false));
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     }));
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.ui.Canvas").unwrap(),
         "UICanvas",
         "UI Canvas",
@@ -444,74 +453,69 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentDimension::Any,
     );
     component_descriptor.fields = vec![
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "Document",
             "Document",
             desc::FieldType::AssetRef { asset_type: None },
         ),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "RenderMode",
             "Render Mode",
-            desc::FieldType::Enum {
-                variants: vec![
-                    "ScreenSpaceOverlay".to_string(),
-                    "ScreenSpaceCamera".to_string(),
-                    "WorldSpace".to_string(),
-                ],
-            },
+            desc::enum_field_type!(vec![
+                "ScreenSpaceOverlay".to_string(),
+                "ScreenSpaceCamera".to_string(),
+                "WorldSpace".to_string(),
+            ]),
         ),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "ScaleMode",
             "Scale Mode",
-            desc::FieldType::Enum {
-                variants: vec![
-                    "ConstantPixelSize".to_string(),
-                    "ScaleWithScreenSize".to_string(),
-                ],
-            },
+            desc::enum_field_type!(vec![
+                "ConstantPixelSize".to_string(),
+                "ScaleWithScreenSize".to_string(),
+            ]),
         ),
-        desc::FieldDescriptor::new("TargetWindow", "Target Window", desc::FieldType::U64),
-        desc::FieldDescriptor::new("SortOrder", "Sort Order", desc::FieldType::I32),
-        desc::FieldDescriptor::new("TargetCamera", "Target Camera", desc::FieldType::EntityRef),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!("TargetWindow", "Target Window", desc::FieldType::U64),
+        desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32),
+        desc::field_descriptor!("TargetCamera", "Target Camera", desc::FieldType::EntityRef),
+        desc::field_descriptor!(
             "WorldPlacement",
             "World Placement",
             desc::FieldType::EntityRef,
         ),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "ReferenceResolution",
             "Reference Resolution",
             desc::FieldType::Vec2,
         ),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "ScreenMatchMode",
             "Screen Match Mode",
-            desc::FieldType::Enum {
-                variants: vec![
-                    "MatchWidthOrHeight".to_string(),
-                    "Expand".to_string(),
-                    "Shrink".to_string(),
-                ],
-            },
+            desc::enum_field_type!(vec![
+                "MatchWidthOrHeight".to_string(),
+                "Expand".to_string(),
+                "Shrink".to_string(),
+            ]),
         ),
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "MatchWidthOrHeight",
             "Match Width Or Height",
             desc::FieldType::F32,
         ),
-        desc::FieldDescriptor::new("PixelsPerUnit", "Pixels Per Unit", desc::FieldType::F32),
-        desc::FieldDescriptor::new("WorldSize", "World Size", desc::FieldType::Vec2),
-        desc::FieldDescriptor::new("DepthTest", "Depth Test", desc::FieldType::Bool),
-        desc::FieldDescriptor::new("FaceCamera", "Face Camera", desc::FieldType::Bool),
+        desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", desc::FieldType::F32),
+        desc::field_descriptor!("WorldSize", "World Size", desc::FieldType::Vec2),
+        desc::field_descriptor!("DepthTest", "Depth Test", desc::FieldType::Bool),
+        desc::field_descriptor!("FaceCamera", "Face Camera", desc::FieldType::Bool),
     ];
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         "UICanvas",
         component_descriptor,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }

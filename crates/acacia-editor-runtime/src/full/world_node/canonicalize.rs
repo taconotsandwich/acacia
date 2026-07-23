@@ -40,7 +40,7 @@ pub(in crate::full) fn canonicalize_file(
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
         project_import_cache_dir(project_root),
-        "desktop".to_string(),
+        acacia_asset::ImportTarget::default().cache_key(),
     );
     let expansion = match field_map {
         Some(field_map) => {

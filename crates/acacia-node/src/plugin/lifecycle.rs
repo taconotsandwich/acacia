@@ -175,15 +175,12 @@ fn collect_asset_refs_from_fields(
         if !field.visibility.serializable {
             continue;
         }
-
         let mut path = prefix.clone();
         path.push(field.name.clone());
-
         if let desc::FieldType::Table { fields } = &field.ty {
             collect_asset_refs_from_fields(component_key, fields, path, stable_fields, refs, seen)?;
             continue;
         }
-
         let field_id = desc::FieldId::from_component_field(component_key, &path.join("."));
         if let Some(value) = stable_fields.get(&field_id.to_string()) {
             collect_asset_refs_from_value(&field.ty, value, refs, seen).map_err(|message| {
@@ -213,7 +210,7 @@ fn collect_asset_refs_from_value(
             }
             let id = text
                 .parse::<AssetId>()
-                .map_err(|err| format!("asset reference must be a valid asset id: {err}"))?;
+                .map_err(|error| format!("asset reference must be a valid asset id: {error}"))?;
             if id != AssetId::NIL && seen.insert(id) {
                 refs.push(id);
             }

@@ -25,6 +25,7 @@ default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
+    "editor-package-acacia-compute",
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
@@ -142,17 +143,18 @@ editor-package-acacia-tilemap = [
     "editor-package-acacia-render2d",
     "acacia-import/acacia-tilemap",
 ]
+editor-package-acacia-compute = ["editor-package-acacia-render"]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-graph = { path = "../acacia-graph", optional = true }

@@ -262,7 +262,7 @@ fn load_save_state_round_trip() {
 
     let manifest_entry = pipeline2
         .manifest()
-        .get_for_profile("assets/round_trip.txt", "desktop")
+        .get_for_profile("assets/round_trip.txt", &default_target_cache_key())
         .expect("manifest record after load");
     assert!(!manifest_entry.input_fingerprint.is_empty());
 
@@ -271,7 +271,7 @@ fn load_save_state_round_trip() {
             .manifest()
             .needs_reimport(
                 "assets/round_trip.txt",
-                "desktop",
+                &default_target_cache_key(),
                 "copy",
                 "v1",
                 &manifest_entry.input_fingerprint,
@@ -309,7 +309,9 @@ fn load_state_resets_schema_one_manifest_and_cache_but_preserves_registry_identi
     let cache_dir = project_import_cache_dir(&project_dir);
     let registry_path = project_dir.join("assets.registry");
     let manifest_path = cache_dir.join("import.manifest");
-    let generated_artifact = cache_dir.join("desktop").join("stale.bin");
+    let generated_artifact = cache_dir
+        .join(default_target_cache_key())
+        .join("stale.bin");
     let unrelated_cache_file = cache_dir.join("unrelated.keep");
     fs::create_dir_all(&asset_dir).expect("create asset dir");
     fs::create_dir_all(generated_artifact.parent().expect("artifact parent"))
@@ -397,7 +399,9 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
+    let cache_file = cache_dir
+        .join(default_target_cache_key())
+        .join(format!("{}.bin", id));
     assert!(cache_file.exists(), "material cache file should exist");
 
     let cached = fs::read(&cache_file).expect("read cache");

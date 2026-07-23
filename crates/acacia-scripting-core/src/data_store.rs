@@ -13,13 +13,23 @@ pub struct DataAssetEntry {
 /// Stores loaded data assets indexed by asset ID.
 pub struct DataAssetStore {
     pub by_id: HashMap<String, DataAssetEntry>,
+    registered_types: HashMap<String, u64>,
 }
 
 impl DataAssetStore {
     pub fn new() -> Self {
         Self {
             by_id: HashMap::new(),
+            registered_types: HashMap::new(),
         }
+    }
+
+    pub fn register_type(&mut self, type_id: u64, name: String) {
+        self.registered_types.insert(name, type_id);
+    }
+
+    pub fn registered_type_id(&self, name: &str) -> Option<u64> {
+        self.registered_types.get(name).copied()
     }
 
     pub fn insert(&mut self, entry: DataAssetEntry) {
@@ -111,5 +121,14 @@ mod tests {
     fn default_is_empty() {
         let store: DataAssetStore = Default::default();
         assert!(store.is_empty());
+    }
+
+    #[test]
+    fn registered_data_types_are_exact() {
+        let mut store = DataAssetStore::new();
+        store.register_type(42, "ManagedStats".to_string());
+
+        assert_eq!(store.registered_type_id("ManagedStats"), Some(42));
+        assert_eq!(store.registered_type_id("managedstats"), None);
     }
 }

@@ -8,8 +8,8 @@ use serde::Deserialize;
 mod build_config;
 mod graphics_config;
 pub use build_config::{
-    BuildFeaturesSection, BuildReleaseSection, Lto, OptLevel, PackCompression, PanicStrategy,
-    StripMode, TracingLevel,
+    BuildFeaturesSection, BuildReleaseSection, Lto, OptLevel, PackCompression, StripMode,
+    TracingLevel,
 };
 pub use graphics_config::{
     GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,

@@ -1,17 +1,22 @@
 mod codec;
 
+#[cfg(feature = "compute")]
 use std::collections::HashSet;
 use std::fmt;
 
 use acacia_core::{Asset, Resource};
+#[cfg(feature = "compute")]
 use acacia_gpu::{
     ComputeKernelDescriptor, ComputeShaderPackage, ComputeStorageBufferLayout,
     ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
 };
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use crate::{ShaderLibrary, VariantKey};
+#[cfg(feature = "compute")]
+use crate::ShaderLibrary;
+use crate::VariantKey;
 
+#[cfg(feature = "compute")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComputeShaderMetadata {
     kernels: Vec<ComputeKernelDescriptor>,
@@ -22,6 +27,7 @@ pub struct ComputeShaderMetadata {
     uniform_size: usize,
 }
 
+#[cfg(feature = "compute")]
 impl ComputeShaderMetadata {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -78,22 +84,37 @@ impl ComputeShaderMetadata {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShaderAsset {
     key: VariantKey,
+    #[cfg(feature = "compute")]
     compute: Option<ComputeShaderMetadata>,
 }
 
 impl ShaderAsset {
-    pub fn new(key: VariantKey, compute: Option<ComputeShaderMetadata>) -> Self {
-        Self { key, compute }
+    pub fn new(key: VariantKey) -> Self {
+        Self {
+            key,
+            #[cfg(feature = "compute")]
+            compute: None,
+        }
+    }
+
+    #[cfg(feature = "compute")]
+    pub fn with_compute(key: VariantKey, compute: ComputeShaderMetadata) -> Self {
+        Self {
+            key,
+            compute: Some(compute),
+        }
     }
 
     pub fn key(&self) -> &VariantKey {
         &self.key
     }
 
+    #[cfg(feature = "compute")]
     pub fn compute(&self) -> Option<&ComputeShaderMetadata> {
         self.compute.as_ref()
     }
 
+    #[cfg(feature = "compute")]
     pub fn compute_package(&self, library: &ShaderLibrary) -> Result<ComputeShaderPackage, String> {
         let metadata = self
             .compute
@@ -115,6 +136,7 @@ impl ShaderAsset {
         .map_err(|error| error.to_string())
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Result<Vec<u8>, ShaderAssetCodecError> {
         codec::encode(self)
     }
@@ -163,6 +185,7 @@ impl fmt::Display for ShaderAssetCodecError {
 impl std::error::Error for ShaderAssetCodecError {}
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(feature = "compute")]
 fn validate_metadata(
     kernels: &[ComputeKernelDescriptor],
     uniforms: &[ComputeUniformField],
@@ -258,9 +281,15 @@ mod tests {
     use super::*;
 
     fn fixture() -> ShaderAsset {
-        ShaderAsset::new(
-            VariantKey::new("project://shader", BTreeSet::new()),
-            Some(
+        let key = VariantKey::new("project://shader", BTreeSet::new());
+        #[cfg(not(feature = "compute"))]
+        {
+            ShaderAsset::new(key)
+        }
+        #[cfg(feature = "compute")]
+        {
+            ShaderAsset::with_compute(
+                key,
                 ComputeShaderMetadata::new(
                     vec![ComputeKernelDescriptor {
                         name: "main".to_string(),
@@ -278,8 +307,8 @@ mod tests {
                     0,
                 )
                 .unwrap(),
-            ),
-        )
+            )
+        }
     }
 
     #[test]
@@ -296,6 +325,16 @@ mod tests {
         assert!(ShaderAsset::decode(b"@compute fn main() {}").is_err());
     }
 
+    #[cfg(not(feature = "compute"))]
+    #[test]
+    fn base_decoder_rejects_compute_metadata() {
+        let mut encoded = fixture().encode().unwrap();
+        *encoded.last_mut().unwrap() = 1;
+        let error = ShaderAsset::decode(&encoded).unwrap_err();
+        assert!(error.to_string().contains("compute capability"));
+    }
+
+    #[cfg(feature = "compute")]
     #[test]
     fn overlapping_uniform_metadata_is_rejected() {
         let error = ComputeShaderMetadata::new(

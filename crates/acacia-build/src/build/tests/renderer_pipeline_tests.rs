@@ -1,0 +1,188 @@
+// Renderer-pipeline bake validation: which authored render features a build may
+// bake, and the packages it must enable to honor them at runtime. Included into
+// the same `build::tests` module as `runtime_manifest_tests.rs`, so it reuses
+// that fragment's `write_settings_file` / `decode_runtime_manifest` helpers.
+
+const RENDERER_ASSET_ID: &str = "1b90585d-16a8-4d97-b2a2-816aa7b422bc";
+const RENDER2D_FEATURE_ID: &str = "a0a4fa2d-fd81-4db4-9feb-d4f8c8fce7c6";
+const UI_OVERLAY_FEATURE_ID: &str = "d78501c8-6036-4ff5-9aba-40461c15663b";
+const COMPOSITE_FEATURE_ID: &str = "83e9e13d-6e88-48ab-b164-c6d928ff0dc9";
+
+/// Author a Camera2D renderer project: an `acacia.toml` enabling `packages`, an
+/// asset registry mapping every feature id, the three feature `.acaciadata`
+/// files (render2d, ui_overlay, composite), and a renderer that references the
+/// given `feature_ids`, selected as the project's default 2D renderer.
+fn write_2d_renderer_project(project_dir: &std::path::Path, packages: &str, feature_ids: &[&str]) {
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            r#"
+[project]
+name = "renderer-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [{packages}]
+"#
+        ),
+    )
+    .unwrap();
+
+    let asset_entry = |id: &str, path: &str, type_name: &str| {
+        format!(
+            "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n"
+        )
+    };
+    let registry = format!(
+        "schema = 1\n{}{}{}{}",
+        asset_entry(
+            RENDERER_ASSET_ID,
+            "rendering/default_renderer.acaciadata",
+            "AcaciaRenderer2DAsset"
+        ),
+        asset_entry(
+            RENDER2D_FEATURE_ID,
+            "rendering/feature_render2d.acaciadata",
+            "AcaciaRender2DFeature"
+        ),
+        asset_entry(
+            UI_OVERLAY_FEATURE_ID,
+            "rendering/feature_ui_overlay.acaciadata",
+            "AcaciaUiOverlayFeature"
+        ),
+        asset_entry(
+            COMPOSITE_FEATURE_ID,
+            "rendering/feature_composite.acaciadata",
+            "AcaciaCompositeFeature"
+        ),
+    );
+    std::fs::write(project_dir.join("assets.registry"), registry).unwrap();
+
+    write_settings_file(
+        project_dir,
+        "rendering/feature_render2d.acaciadata",
+        "type = \"AcaciaRender2DFeature\"\norder = 10\n",
+    );
+    write_settings_file(
+        project_dir,
+        "rendering/feature_composite.acaciadata",
+        "type = \"AcaciaCompositeFeature\"\norder = 20\n",
+    );
+    write_settings_file(
+        project_dir,
+        "rendering/feature_ui_overlay.acaciadata",
+        "type = \"AcaciaUiOverlayFeature\"\norder = 30\n",
+    );
+
+    let refs = feature_ids
+        .iter()
+        .map(|id| format!("\"{id}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    write_settings_file(
+        project_dir,
+        "rendering/default_renderer.acaciadata",
+        &format!("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [{refs}]\n"),
+    );
+
+    write_settings_file(
+        project_dir,
+        "settings/project/render_pipeline.acaciadata",
+        &format!(
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\n"
+        ),
+    );
+}
+
+#[test]
+fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_2d_renderer_project(
+        project_dir,
+        "\"acacia-render2d\", \"acacia-ui\", \"acacia-script-cs\"",
+        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(
+        manifest.renderer_pipeline.is_some(),
+        "a 2D build authoring only render2d + ui_overlay should bake a renderer payload"
+    );
+}
+
+#[test]
+fn renderer_pipeline_rejects_3d_feature_in_2d_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_2d_renderer_project(
+        project_dir,
+        "\"acacia-render2d\", \"acacia-ui\", \"acacia-script-cs\"",
+        &[
+            RENDER2D_FEATURE_ID,
+            UI_OVERLAY_FEATURE_ID,
+            COMPOSITE_FEATURE_ID,
+        ],
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let err = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
+    assert!(
+        err.contains("acacia::composite"),
+        "error should name the offending feature: {err}"
+    );
+    assert!(
+        err.contains("acacia-render3d"),
+        "error should name the missing implementing package: {err}"
+    );
+}
+
+#[test]
+fn renderer_pipeline_requires_scripting_applier_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_2d_renderer_project(
+        project_dir,
+        "\"acacia-render2d\", \"acacia-ui\"",
+        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let err = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
+    assert!(
+        err.contains("acacia-script-cs"),
+        "error should name the missing applier package: {err}"
+    );
+}
+
+#[test]
+fn renderer_pipeline_absent_bakes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "renderer-less"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render2d", "acacia-script-cs"]
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(
+        manifest.renderer_pipeline.is_none(),
+        "a project that authors no renderer must bake no payload"
+    );
+}

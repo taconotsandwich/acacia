@@ -21,18 +21,26 @@ impl ImportPipeline {
                 continue;
             };
             let metadata = importer.metadata();
-            let analysis = importer.analyze(&full_path, &self.asset_dir)?;
+            let schema = importer.settings_schema();
+            let settings = schema.defaults();
+            schema.validate(&settings).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "importer '{}' has invalid default settings: {error}",
+                    metadata.id
+                ))
+            })?;
+            let analysis = importer.analyze(&full_path, &self.asset_dir, &settings)?;
             let source_salt = importer.fingerprint_salt(&full_path)?;
             let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
             let fingerprint = compute_input_fingerprint(
                 &full_path,
                 &analysis.fingerprint_inputs,
                 &identity_salt,
-                &self.active_profile,
+                &self.target,
             )?;
             let record = self
                 .manifest
-                .get_for_profile(&entry.path, &self.active_profile.name);
+                .get_for_profile(&entry.path, &self.target.cache_key());
             let record_valid = match record {
                 Some(record) => {
                     self.primary_output_matches(record, entry.id)
@@ -43,7 +51,7 @@ impl ImportPipeline {
             };
             let needs_reimport = self.manifest.needs_reimport(
                 &entry.path,
-                &self.active_profile.name,
+                &self.target.cache_key(),
                 &metadata.id,
                 &metadata.algorithm_version,
                 &fingerprint,

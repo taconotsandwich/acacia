@@ -197,7 +197,7 @@ where
 }
 
 fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopError> {
-    if let Some(failure) = app.world.get_resource::<acacia_runtime::StartupFailure>() {
+    if let Some(failure) = app.world.get_resource::<crate::StartupFailure>() {
         return Err(ServerLoopError::Startup(failure.summary()));
     }
 

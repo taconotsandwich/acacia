@@ -20,8 +20,11 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         return;
     }
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let graph = world.get_component::<GraphView>(entity)?;
+        let Some(graph) = world.get_component::<GraphView>(entity) else {
+            return Ok(None);
+        };
         let interactive = world
             .get_component::<GraphViewUi>(entity)
             .map(GraphViewUi::interactive)
@@ -35,7 +38,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Interactive".to_owned(),
             acacia_binary::Value::Boolean(interactive),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -64,6 +67,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: acacia_node::DefaultFn = Arc::new(|| {
         let mut table = acacia_binary::Table::new();
         table.insert(
@@ -74,10 +78,10 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Interactive".to_owned(),
             acacia_binary::Value::Boolean(true),
         );
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     });
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.graph.GraphView").expect("static descriptor key"),
         COMPONENT_NAME,
         "Graph View",
@@ -86,7 +90,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentDimension::Any,
     );
     component_descriptor.fields = vec![
-        desc::FieldDescriptor::new(
+        desc::field_descriptor!(
             "Asset",
             "Graph View Asset",
             desc::FieldType::AssetRef {
@@ -95,18 +99,19 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
                 )),
             },
         ),
-        desc::FieldDescriptor::new("Interactive", "Interactive", desc::FieldType::Bool),
+        desc::field_descriptor!("Interactive", "Interactive", desc::FieldType::Bool),
     ];
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         COMPONENT_NAME,
         component_descriptor,
         ComponentTypeId::of::<GraphView>(),
-        serialize_fn,
         deserialize_fn,
-        Some(default_fn),
         vec!["UICanvas"],
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, Some(default_fn));
+    registry.register_custom(descriptor);
 }
 
 fn deserialize_error(message: impl Into<String>) -> NodeError {

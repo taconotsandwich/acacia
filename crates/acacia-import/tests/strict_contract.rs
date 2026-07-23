@@ -21,6 +21,10 @@ impl Importer for NewFormatImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = std::fs::read(&ctx.source_path)?;
         let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("newdata");
@@ -50,6 +54,10 @@ impl Importer for CollidingImporter {
             ["NEWFMT"],
             ImportStage::Source,
         )
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -92,12 +100,14 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
 
 #[test]
 fn public_pipeline_reimports_when_an_exact_output_disappears() {
-    let assets = tempfile::tempdir().unwrap();
-    let cache = tempfile::tempdir().unwrap();
-    let source = assets.path().join("example.NEWFMT");
+    let project = tempfile::tempdir().unwrap();
+    let assets = project.path().join("assets");
+    let cache = project.path().join(".acacia-cache/imports");
+    std::fs::create_dir_all(&assets).unwrap();
+    let source = assets.join("example.NEWFMT");
     std::fs::write(&source, b"compiled content").unwrap();
 
-    let mut pipeline = ImportPipeline::new(assets.path(), cache.path());
+    let mut pipeline = ImportPipeline::new(&assets, &cache);
     pipeline.register_importer(NewFormatImporter).unwrap();
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);

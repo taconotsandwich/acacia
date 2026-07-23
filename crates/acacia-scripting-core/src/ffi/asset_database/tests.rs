@@ -343,6 +343,7 @@ fn dependency_queries_use_manifest_and_registry_files() {
 
     let material_id = "550e8400-e29b-41d4-a716-446655440001";
     let texture_id = "550e8400-e29b-41d4-a716-446655440002";
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     std::fs::write(
         project_dir.join("assets.registry"),
         format!(
@@ -374,7 +375,7 @@ schema = 2
 
 [[records]]
 source_path = "assets/materials/hero.mat"
-profile_name = "desktop"
+profile_name = "{target_key}"
 importer_id = "test.material"
 algorithm_version = "1"
 input_fingerprint = "material"
@@ -393,7 +394,7 @@ dependencies = ["{texture_id}"]
 
 [[records]]
 source_path = "assets/textures/hero.png"
-profile_name = "desktop"
+profile_name = "{target_key}"
 importer_id = "test.texture"
 algorithm_version = "1"
 input_fingerprint = "texture"

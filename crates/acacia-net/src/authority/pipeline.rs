@@ -325,7 +325,7 @@ pub fn run_validation_once(world: &mut World, dt: f32) {
     run_validation(world, dt, 50.0, 100.0, 1000.0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-3d"))]
 mod tests {
     use super::*;
     use crate::authority::components::{Health, Velocity};

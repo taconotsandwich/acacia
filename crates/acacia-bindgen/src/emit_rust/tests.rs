@@ -257,6 +257,56 @@ fn behavior_exports_infer_behavior_package() {
 }
 
 #[test]
+fn spatial_audio_exports_require_the_matching_dimension() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_audio_source2d_add"
+            package = "acacia-audio"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_audio_listener3d_get_volume"
+            package = "acacia-audio"
+            returns = "f32"
+
+            [[functions]]
+            name = "acacia_audio_play_at_2d"
+            package = "acacia-audio"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_audio_play_at"
+            package = "acacia-audio"
+            returns = "StatusCode"
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core2d\"))]\n        fn acacia_audio_source2d_add();"
+    ));
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core3d\"))]\n        fn acacia_audio_listener3d_get_volume();"
+    ));
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core2d\"))]\n        fn acacia_audio_play_at_2d();"
+    ));
+    assert!(output.contains(
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core3d\"))]\n        fn acacia_audio_play_at();"
+    ));
+}
+
+#[test]
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
         "acacia_material_get_color",
@@ -264,6 +314,17 @@ fn three_dimensional_render_exports_infer_render3d_package() {
         "acacia_render_pipeline_get_feature_count",
     ] {
         assert_eq!(inferred_ffi_package(name), Some("acacia-render3d"));
+    }
+}
+
+#[test]
+fn compute_exports_infer_compute_package() {
+    for name in [
+        "acacia_compute_buffer_create",
+        "acacia_compute_shader_dispatch",
+        "acacia_readback_request",
+    ] {
+        assert_eq!(inferred_ffi_package(name), Some("acacia-compute"));
     }
 }
 

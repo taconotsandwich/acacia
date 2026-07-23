@@ -129,103 +129,12 @@ pub fn remap_dynamic_node_refs(
     field: &DynamicFieldEntry,
     mut remap: impl FnMut(&str) -> Option<String>,
 ) {
-    match field.kind {
-        DynamicFieldKind::Scalar => {
-            remap_role_value(value, field.value_tag, &field.value_layout, &mut remap)
-        }
-        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
-            if let Some(items) = value.as_array_mut() {
-                for item in items {
-                    remap_role_value(item, field.element_tag, &field.element_layout, &mut remap);
-                }
-            }
-        }
-        DynamicFieldKind::Dictionary => match value {
-            acacia_binary::Value::Table(entries) => {
-                for (_, entry_value) in entries.iter_mut() {
-                    remap_role_value(
-                        entry_value,
-                        field.value_tag,
-                        &field.value_layout,
-                        &mut remap,
-                    );
-                }
-            }
-            acacia_binary::Value::Array(rows) => {
-                for row in rows {
-                    if let Some(row) = row.as_table_mut() {
-                        if let Some(key) = row.get_mut(DICTIONARY_KEY_FIELD) {
-                            remap_role_value(key, field.key_tag, &field.key_layout, &mut remap);
-                        }
-                        if let Some(value) = row.get_mut(DICTIONARY_VALUE_FIELD) {
-                            remap_role_value(
-                                value,
-                                field.value_tag,
-                                &field.value_layout,
-                                &mut remap,
-                            );
-                        }
-                        continue;
-                    }
-                    let Some(pair) = row.as_array_mut() else {
-                        continue;
-                    };
-                    if pair.len() != 2 {
-                        continue;
-                    }
-                    let (key, value) = pair.split_at_mut(1);
-                    remap_role_value(&mut key[0], field.key_tag, &field.key_layout, &mut remap);
-                    remap_role_value(
-                        &mut value[0],
-                        field.value_tag,
-                        &field.value_layout,
-                        &mut remap,
-                    );
-                }
-            }
-            _ => {}
-        },
-    }
-}
-
-fn remap_role_value(
-    value: &mut acacia_binary::Value,
-    tag: u8,
-    layout: &[AggregateLeaf],
-    remap: &mut impl FnMut(&str) -> Option<String>,
-) {
-    if tag == FIELD_TAG_NODE_REF {
-        if let acacia_binary::Value::String(stored) = value {
-            if let Some(replacement) = remap(stored) {
-                *stored = replacement;
-            }
-        }
+    let Some(shape) = super::script_reference_shape_for_dynamic_field(field) else {
         return;
-    }
-    if tag != DYNAMIC_TAG_AGGREGATE {
-        return;
-    }
-    for leaf in layout {
-        if leaf.tag != FIELD_TAG_NODE_REF {
-            continue;
-        }
-        let Some(leaf_value) = dotted_value_mut(value, &leaf.path) else {
-            continue;
-        };
-        if let acacia_binary::Value::String(stored) = leaf_value {
-            if let Some(replacement) = remap(stored) {
-                *stored = replacement;
-            }
-        }
-    }
+    };
+    crate::script_reference_fields::remap_reference_field_value(
+        value,
+        &shape,
+        &mut remap,
+    );
 }
-
-fn dotted_value_mut<'a>(value: &'a mut acacia_binary::Value, path: &str) -> Option<&'a mut acacia_binary::Value> {
-    let table = value.as_table_mut()?;
-    if table.contains_key(path) {
-        return table.get_mut(path);
-    }
-    let (head, tail) = path.split_once('.')?;
-    dotted_value_mut(table.get_mut(head)?, tail)
-}
-

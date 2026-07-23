@@ -93,6 +93,10 @@ impl Importer for FbxImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
@@ -101,6 +105,7 @@ impl Importer for FbxImporter {
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = fbx_import_settings_path(source);
         Ok(ImportAnalysis {

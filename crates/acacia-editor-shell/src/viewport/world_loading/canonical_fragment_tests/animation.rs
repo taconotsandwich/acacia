@@ -4,7 +4,7 @@ use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
 use acacia_animation::skeleton::{BoneTransform, Skeleton};
 use acacia_animation::skinning::{Skin, SkinInfluence};
-use acacia_asset::{profile_cache_path, project_import_cache_dir};
+use acacia_asset::{project_import_cache_dir, target_cache_path, ImportTarget};
 use acacia_core::AssetId;
 use acacia_node::{remap_descendant_id, NodeFile, NodeHeader, NodeSettings};
 use glam::Mat4;
@@ -95,7 +95,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
 
     let project = tempfile::tempdir().unwrap();
     let cache_root = project_import_cache_dir(project.path());
-    let cache_dir = cache_root.join("desktop");
+    let cache_dir = cache_root.join(ImportTarget::default().cache_key());
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let skeleton_id = AssetId::new();
@@ -186,7 +186,8 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         ],
     };
     let fragment_asset_id = AssetId::new();
-    let fragment_output = profile_cache_path(&cache_root, "desktop", fragment_asset_id);
+    let fragment_output =
+        target_cache_path(&cache_root, &ImportTarget::default(), fragment_asset_id);
     std::fs::write(
         &fragment_output,
         acacia_node::binary::write_binary(&fragment).unwrap(),

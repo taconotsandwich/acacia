@@ -133,7 +133,6 @@ macro_rules! eq_record {
             slots,
             [$cr, $cw, $rr, $rw],
             EMPTY_FIELDS,
-            &[],
         )
     }};
 }

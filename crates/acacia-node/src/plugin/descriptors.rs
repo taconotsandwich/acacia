@@ -14,16 +14,6 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
         return;
     }
 
-    let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
-        let layers = world.get_component::<Layers>(entity)?;
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "mask".to_string(),
-            acacia_binary::Value::Integer(layers.0 as i64),
-        );
-        Some(acacia_binary::Value::Table(table))
-    });
-
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
         let table = value
             .as_table()
@@ -48,42 +38,50 @@ pub fn register_layers_node_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.core.Layers").unwrap(),
         "Layers",
         "Layers",
         desc::ComponentCategory::Core,
         desc::ComponentClassification::authoring(),
-        // A layer mask is dimension-agnostic data; it works on any node.
         desc::ComponentDimension::Any,
     );
-    let mut mask_field = desc::FieldDescriptor::new("mask", "Mask", desc::FieldType::U32);
-    // The membership mask is a 32-bit layer bitmask: the `Flags` attribute drives
-    // the inspector's layer-mask checklist (decoding authored layer names) rather
-    // than a raw integer field. The same attribute name backs the C# `[Flags]`
-    // script-field mapping, so both share one widget.
-    mask_field
-        .attributes
-        .push(desc::FieldAttribute::marker("Flags"));
+    let mask_field = desc::field_descriptor!("mask", "Mask", desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let mask_field = {
+        let mut mask_field = mask_field;
+        mask_field
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        mask_field
+    };
     component_descriptor.fields.push(mask_field);
-
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         "Layers",
         component_descriptor,
         ComponentTypeId::of::<Layers>(),
-        serialize_fn,
         deserialize_fn,
-        None,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = {
+        let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
+            let Some(layers) = world.get_component::<Layers>(entity) else {
+                return Ok(None);
+            };
+            let mut table = acacia_binary::Table::new();
+            table.insert(
+                "mask".to_string(),
+                acacia_binary::Value::Integer(layers.0 as i64),
+            );
+            Ok(Some(acacia_binary::Value::Table(table)))
+        });
+        descriptor.with_authoring(serialize_fn, None)
+    };
+    registry.register_custom(descriptor);
 }
 
 pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegistry) {
-    let serialize_fn = Arc::new(|world: &World, entity: Entity| {
-        world
-            .get_component::<Disabled>(entity)
-            .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new()))
-    });
     let deserialize_fn = Arc::new(
         |world: &mut World, entity: Entity, value: &acacia_binary::Value| {
             if !value.is_table() {
@@ -96,22 +94,31 @@ pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegi
             Ok(())
         },
     );
-    let component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.core.Disabled".to_string())
-            .expect("disabled descriptor key is valid"),
+    let key = acacia_api_desc::DescriptorKey::new("acacia.core.Disabled".to_string())
+        .expect("disabled descriptor key is valid");
+    let component_descriptor = desc::component_descriptor!(
+        key,
         "Disabled",
         "Disabled",
         desc::ComponentCategory::Custom("node".to_string()),
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
     );
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         "acacia.core.Disabled",
         component_descriptor,
         ComponentTypeId::of::<Disabled>(),
-        serialize_fn,
         deserialize_fn,
-        None,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = {
+        let serialize_fn = Arc::new(|world: &World, entity: Entity| {
+            Ok(world
+                .get_component::<Disabled>(entity)
+                .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new())))
+        });
+        descriptor.with_authoring(serialize_fn, None)
+    };
+    registry.register_custom(descriptor);
 }

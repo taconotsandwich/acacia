@@ -5,6 +5,7 @@ edition = "2021"
 
 [features]
 default = ["particles2d", "particles3d", "physics-2d", "physics-3d"]
+authoring = ["acacia-api-desc/authoring", "acacia-node/authoring"]
 particles2d = ["dep:acacia-render2d"]
 particles3d = ["dep:acacia-mesh", "acacia-render/render3d"]
 # 2D particle collision against the physics world. Off unless the

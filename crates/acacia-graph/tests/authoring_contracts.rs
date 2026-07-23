@@ -1,7 +1,4 @@
-use acacia_graph::{
-    GraphElementId, GraphFragment, GraphMigration, GraphMigrationError, GraphMigrationResult,
-    GraphMigrationScope, GraphSourceDocument, GRAPH_CLIPBOARD_MIME,
-};
+use acacia_graph::{GraphElementId, GraphFragment, GraphSourceDocument, GRAPH_CLIPBOARD_MIME};
 
 const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
 
@@ -83,48 +80,4 @@ fn from_selection_captures_named_elements_and_both_endpoint_edges() {
     assert!(noise.variables.is_empty());
     assert!(noise.groups.is_empty());
     assert!(noise.notes.is_empty());
-}
-
-struct BumpDomainVersion;
-
-impl GraphMigration for BumpDomainVersion {
-    fn scope(&self) -> GraphMigrationScope {
-        GraphMigrationScope::Domain(acacia_graph::descriptor("acacia.test").unwrap())
-    }
-
-    fn source_version(&self) -> u32 {
-        1
-    }
-
-    fn target_version(&self) -> u32 {
-        2
-    }
-
-    fn migrate(
-        &self,
-        graph: &acacia_graph::GraphDocument,
-    ) -> Result<GraphMigrationResult, GraphMigrationError> {
-        if graph.domain_version != self.source_version() {
-            return Err(GraphMigrationError::VersionMismatch {
-                expected: self.source_version(),
-                actual: graph.domain_version,
-            });
-        }
-        let mut document = graph.clone();
-        document.domain_version = self.target_version();
-        Ok(GraphMigrationResult {
-            document,
-            notes: vec!["domain version advanced".to_string()],
-        })
-    }
-}
-
-#[test]
-fn migration_is_pure_and_does_not_change_source_bytes() {
-    let source = GraphSourceDocument::parse(RICH).unwrap();
-    let before = source.source_bytes().to_vec();
-    let migrated = BumpDomainVersion.migrate(source.graph()).unwrap();
-    assert_eq!(migrated.document.domain_version, 2);
-    assert_eq!(source.graph().domain_version, 1);
-    assert_eq!(source.source_bytes(), before);
 }

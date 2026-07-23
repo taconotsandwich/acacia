@@ -81,7 +81,7 @@ impl RenderPipelineFrame<'_> {
         self.graph
             .set_viewport_rect(viewport.x, viewport.y, viewport.width, viewport.height);
         self.graph
-            .set_sample_count(self.target_settings.valid_sample_count());
+            .set_sample_count(self.target_settings.sample_count());
         let color_clear = if viewport_covers_target(viewport, output_width, output_height) {
             output.color_clear
         } else {

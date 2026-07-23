@@ -59,6 +59,10 @@ fn load_scanned_settings(
     let mut report = SettingsLoadReport {
         errors: scan.errors,
     };
+    if !report.is_success() {
+        report.log_errors();
+        return report;
+    }
     report.extend(load_matching_settings_tables(
         world,
         scan.files
@@ -103,25 +107,68 @@ fn load_matching_settings_tables(
     world: &mut acacia_ecs::World,
     files: impl IntoIterator<Item = (Option<SettingsScope>, String, Table)>,
 ) -> SettingsLoadReport {
+    let files = files.into_iter().collect::<Vec<_>>();
     let Some(registry) = world.get_resource::<SettingsRegistry>() else {
-        return SettingsLoadReport::default();
+        if files.is_empty() {
+            return SettingsLoadReport::default();
+        }
+        return SettingsLoadReport {
+            errors: files
+                .into_iter()
+                .map(|(scope, key, _)| {
+                    let scope = scope
+                        .map(SettingsScope::directory_name)
+                        .unwrap_or("unspecified");
+                    format!(
+                        "Cannot load settings '{key}' from scope '{scope}': no SettingsRegistry is installed"
+                    )
+                })
+                .collect(),
+        };
     };
 
-    let to_load: Vec<_> = files
-        .into_iter()
-        .filter_map(|(scope, key, table)| {
-            let descriptor = registry.descriptors.iter().find(|descriptor| {
-                descriptor.key == key && scope.is_none_or(|scope| descriptor.scope == scope)
-            })?;
-            Some((descriptor.load_fn, key, table))
-        })
-        .collect();
-
+    let mut to_load = Vec::with_capacity(files.len());
     let mut errors = Vec::new();
-    for (load, key, table) in to_load {
-        if let Err(error) = load(world, &table) {
-            errors.push(format!("Failed to load settings '{key}': {error}"));
+    for (scope, key, table) in files {
+        if key.trim().is_empty() {
+            errors.push("Cannot load settings with an empty key".to_string());
+            continue;
         }
+        let Some(descriptor) = registry.get(&key) else {
+            errors.push(format!(
+                "Cannot load settings '{key}': no registered settings provider owns that key"
+            ));
+            continue;
+        };
+        if let Some(scope) = scope {
+            if descriptor.scope != scope {
+                errors.push(format!(
+                    "Cannot load settings '{key}' from scope '{}': its provider requires scope '{}'",
+                    scope.directory_name(),
+                    descriptor.scope.directory_name()
+                ));
+                continue;
+            }
+        }
+        to_load.push((descriptor.prepare_fn, key, table));
+    }
+    if !errors.is_empty() {
+        return SettingsLoadReport { errors };
+    }
+
+    let mut prepared = Vec::with_capacity(to_load.len());
+    for (prepare, key, table) in to_load {
+        match prepare(world, &table) {
+            Ok(apply) => prepared.push(apply),
+            Err(error) => errors.push(format!("Failed to load settings '{key}': {error}")),
+        }
+    }
+    if !errors.is_empty() {
+        return SettingsLoadReport { errors };
+    }
+
+    for apply in prepared {
+        apply(world);
     }
 
     SettingsLoadReport { errors }

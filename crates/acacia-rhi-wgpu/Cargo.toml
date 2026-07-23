@@ -3,6 +3,10 @@ name = "acacia-rhi-wgpu"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+authoring = []
+
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
 naga = { version = "=29.0.4", features = ["wgsl-in"] }

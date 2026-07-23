@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_asset::{ImportContext, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
@@ -15,7 +15,9 @@ use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-render2d-spritesheet-int-{label}-{id}"));
+    let path = std::env::temp_dir()
+        .join(format!("acacia-render2d-spritesheet-int-{label}-{id}"))
+        .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }
@@ -35,9 +37,10 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
         AssetId::new(),
         descriptor.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let result = SpriteSheetImporter
         .import(&mut ctx)
         .expect("spritesheet import should succeed");
@@ -277,9 +280,10 @@ metadata = "sheet.json"
         AssetId::new(),
         descriptor.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let _ = SpriteSheetImporter
         .import(&mut ctx)
         .expect("import should succeed");

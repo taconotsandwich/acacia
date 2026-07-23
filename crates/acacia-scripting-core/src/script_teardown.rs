@@ -25,14 +25,18 @@
 //! detached script leaves no live entry to find, so detach followed by despawn
 //! cannot dispatch teardown twice.
 
+#[cfg(feature = "managed")]
 mod lifecycle;
+#[cfg(feature = "managed")]
 mod references;
 mod retirement;
 
+#[cfg(feature = "managed")]
 pub use lifecycle::{
     collect_entity_script_teardown, fire_entity_script_teardown, fire_script_teardown,
     fire_subtree_script_teardown, EntityScriptTeardown,
 };
+#[cfg(feature = "managed")]
 pub use references::{
     discard_all_reference_handles, drain_all_reference_handles, fire_entity_reference_teardown,
 };
@@ -42,5 +46,5 @@ pub use retirement::{
     with_script_attachment_retiring, with_script_entity_retiring, ScriptTeardownObserverInstalled,
 };
 
-#[cfg(test)]
+#[cfg(all(test, feature = "managed"))]
 mod tests;

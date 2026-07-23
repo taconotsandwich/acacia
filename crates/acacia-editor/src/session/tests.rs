@@ -46,7 +46,7 @@ mod settings_animation;
 mod workflows_nodes;
 
 fn audio_listener_session() -> (EditorSession, String) {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
         "AudioListener",
         "Audio Listener",
@@ -54,9 +54,11 @@ fn audio_listener_session() -> (EditorSession, String) {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "volume",
+        "Volume",
+        FieldType::F32
+    ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 
@@ -96,7 +98,7 @@ fn transform_session() -> (EditorSession, String) {
 /// register the descriptors they reference here.
 fn preset_session() -> (EditorSession, usize) {
     fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
-        ComponentDescriptor::new(
+        acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),
             name,
             name,
@@ -124,7 +126,7 @@ fn preset_session() -> (EditorSession, usize) {
 
 fn preset_session_with_temp_dir() -> (tempfile::TempDir, EditorSession, usize) {
     fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
-        ComponentDescriptor::new(
+        acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),
             name,
             name,

@@ -67,7 +67,9 @@ fn copy_importer_copies_to_cache() {
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let expected_cache_file = cache_dir.join("desktop").join(format!("{}.bin", id));
+    let expected_cache_file = cache_dir
+        .join(default_target_cache_key())
+        .join(format!("{}.bin", id));
     assert!(expected_cache_file.exists(), "cache file should exist");
 
     let cached_content = fs::read(&expected_cache_file).expect("read cache");
@@ -78,24 +80,24 @@ fn copy_importer_copies_to_cache() {
 }
 
 #[test]
-fn import_rejects_an_output_outside_the_active_profile() {
+fn import_rejects_an_output_outside_the_active_target() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
-    let source_path = asset_dir.join("asset.crossprofile");
+    let source_path = asset_dir.join("asset.crosstarget");
     fs::write(&source_path, b"source").expect("write source");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
     pipeline
-        .register_importer(CrossProfileOutputImporter)
-        .expect("register cross-profile importer");
+        .register_importer(CrossTargetOutputImporter)
+        .expect("register cross-target importer");
     let error = pipeline
         .import_file(&source_path)
-        .expect_err("cross-profile output must fail");
+        .expect_err("cross-target output must fail");
 
-    assert!(error.to_string().contains("outside active profile"));
+    assert!(error.to_string().contains("outside active target"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
-    assert!(!cache_dir.join("mobile/artifact.bin").exists());
+    assert!(!cache_dir.join("other-target/artifact.bin").exists());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -160,22 +162,23 @@ fn import_file_records_typed_subasset_outputs() {
         .expect("material subasset registry entry");
     assert_eq!(material_entry.type_name.as_deref(), Some("Material"));
 
+    let target_key = default_target_cache_key();
     assert!(cache_dir
-        .join("desktop")
+        .join(&target_key)
         .join(format!("{}.bin", primary_id))
         .exists());
     assert!(cache_dir
-        .join("desktop")
+        .join(&target_key)
         .join(format!("{}.bin", material_entry.id))
         .exists());
     assert!(pipeline
         .manifest()
-        .output_for_profile(primary_id, "desktop")
+        .output_for_profile(primary_id, &target_key)
         .is_some());
     assert_eq!(
         pipeline
             .manifest()
-            .output_for_profile(material_entry.id, "desktop")
+            .output_for_profile(material_entry.id, &target_key)
             .expect("material manifest output")
             .dependencies,
         vec![primary_id]
@@ -245,14 +248,15 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .lookup_by_path(child_path)
         .expect("child registry entry")
         .id;
-    let child_cache = cache_dir.join("desktop").join(format!("{child_id}.tex"));
+    let target_key = default_target_cache_key();
+    let child_cache = cache_dir.join(&target_key).join(format!("{child_id}.tex"));
     let unrelated_child_id = pipeline
         .registry()
         .lookup_by_path("assets/other.shrink#child/0.tex")
         .expect("unrelated child")
         .id;
     let unrelated_cache = cache_dir
-        .join("desktop")
+        .join(&target_key)
         .join(format!("{unrelated_child_id}.tex"));
     assert!(child_cache.exists());
     assert!(unrelated_cache.exists());
@@ -264,7 +268,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     assert!(pipeline.registry().lookup(child_id).is_some());
     assert!(pipeline
         .manifest()
-        .output_for_profile(child_id, "desktop")
+        .output_for_profile(child_id, &target_key)
         .is_some());
     assert!(child_cache.exists());
 
@@ -277,14 +281,14 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     assert!(pipeline.registry().lookup_by_path(child_path).is_none());
     assert!(pipeline
         .manifest()
-        .output_for_profile(child_id, "desktop")
+        .output_for_profile(child_id, &target_key)
         .is_none());
-    assert!(!child_cache.exists(), "non-bin desktop artifact is removed");
+    assert!(!child_cache.exists(), "non-bin target artifact is removed");
 
     assert!(pipeline.registry().lookup(unrelated_child_id).is_some());
     assert!(pipeline
         .manifest()
-        .output_for_profile(unrelated_child_id, "desktop")
+        .output_for_profile(unrelated_child_id, &target_key)
         .is_some());
     assert!(unrelated_cache.exists(), "unrelated source cache survives");
 
@@ -294,9 +298,10 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
 
 #[test]
 fn import_file_preserves_canonical_registry_subasset_identity() {
-    let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
-    let state_dir = make_temp_dir();
+    let project_dir = make_temp_dir();
+    let asset_dir = project_dir.join("assets");
+    let cache_dir = project_dir.join(".acacia-cache/test");
+    fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_id = acacia_core::AssetId::new();
     let subasset_id = acacia_core::AssetId::new();
@@ -322,8 +327,8 @@ type_name = "Material"
 labels = []
 "#
     );
-    let registry_path = state_dir.join("assets.registry");
-    let manifest_path = state_dir.join("import.manifest");
+    let registry_path = project_dir.join("assets.registry");
+    let manifest_path = project_dir.join("import.manifest");
     fs::write(&registry_path, registry_toml).expect("write registry");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
@@ -346,13 +351,12 @@ labels = []
         .expect("material subasset registry entry");
     assert_eq!(material_entry.id, subasset_id);
     assert!(cache_dir
-        .join("desktop")
+        .join(default_target_cache_key())
         .join(format!("{subasset_id}.bin"))
         .exists());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
-    fs::remove_dir_all(&state_dir).ok();
+    drop(pipeline);
+    fs::remove_dir_all(&project_dir).ok();
 }
 
 #[test]
@@ -387,7 +391,7 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
     assert_eq!(
         pipeline
             .manifest()
-            .output_for_profile(model_id, "desktop")
+            .output_for_profile(model_id, &default_target_cache_key())
             .expect("model manifest output")
             .dependencies,
         vec![texture_id]
@@ -415,7 +419,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
 
     let fp_after_first = pipeline
         .manifest()
-        .get_for_profile("assets/data.txt", "desktop")
+        .get_for_profile("assets/data.txt", &default_target_cache_key())
         .expect("manifest record")
         .input_fingerprint
         .clone();
@@ -426,7 +430,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
 
     let fp_after_second = pipeline
         .manifest()
-        .get_for_profile("assets/data.txt", "desktop")
+        .get_for_profile("assets/data.txt", &default_target_cache_key())
         .expect("manifest record after second import")
         .input_fingerprint
         .clone();
@@ -457,7 +461,7 @@ fn reimport_triggered_when_source_changed() {
     let id = first[0].asset_id;
     let fp_after_first = pipeline
         .manifest()
-        .get_for_profile("assets/changing.txt", "desktop")
+        .get_for_profile("assets/changing.txt", &default_target_cache_key())
         .expect("record")
         .input_fingerprint
         .clone();
@@ -467,7 +471,7 @@ fn reimport_triggered_when_source_changed() {
     pipeline.import_all().expect("second import");
     let fp_after_second = pipeline
         .manifest()
-        .get_for_profile("assets/changing.txt", "desktop")
+        .get_for_profile("assets/changing.txt", &default_target_cache_key())
         .expect("record after second")
         .input_fingerprint
         .clone();
@@ -477,8 +481,12 @@ fn reimport_triggered_when_source_changed() {
         "fingerprint should change after source modification"
     );
 
-    let cached =
-        fs::read(cache_dir.join("desktop").join(format!("{}.bin", id))).expect("read cache");
+    let cached = fs::read(
+        cache_dir
+            .join(default_target_cache_key())
+            .join(format!("{}.bin", id)),
+    )
+    .expect("read cache");
     assert_eq!(cached, b"modified content");
 
     fs::remove_dir_all(&asset_dir).ok();

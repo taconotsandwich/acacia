@@ -1,9 +1,10 @@
 pub mod api;
 pub mod bind_group_store;
-pub mod blit_queue;
 pub mod buffer_pool;
 pub mod buffer_store;
+#[cfg(feature = "compute")]
 pub mod compute_buffer;
+#[cfg(feature = "compute")]
 pub mod compute_shader;
 pub mod device;
 pub mod error;
@@ -12,6 +13,7 @@ pub mod pipeline_cache;
 pub mod plugin;
 pub mod readback;
 pub mod render_texture;
+mod runtime_info;
 pub mod runtime_texture;
 pub mod sampler_cache;
 mod selection;
@@ -42,12 +44,13 @@ pub use api::{
     VertexFormat, VertexStepMode, COPY_BYTES_PER_ROW_ALIGNMENT,
 };
 pub use bind_group_store::{BindGroupEntry, BindGroupStore};
-pub use blit_queue::{BlitQueue, PendingBlit};
 pub use buffer_pool::BufferPool;
 pub use buffer_store::{BufferDescriptor, BufferStore};
+#[cfg(feature = "compute")]
 pub use compute_buffer::{
     ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType,
 };
+#[cfg(feature = "compute")]
 pub use compute_shader::{
     execute_compute_dispatches, ComputeDispatchContext, ComputeDispatchError, ComputeDispatchQueue,
     ComputeKernel, ComputeKernelDescriptor, ComputeShaderEntry, ComputeShaderHandle,
@@ -64,13 +67,16 @@ pub use handle::{
 pub use pipeline_cache::{
     ComputePipelineDescriptor, FragmentState, PipelineCache, RenderPipelineDescriptor, VertexState,
 };
+#[cfg(feature = "compute")]
+pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
-pub use readback::{
-    read_texture_rgba8, ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus,
-};
+pub use readback::read_texture_rgba8;
+#[cfg(feature = "compute")]
+pub use readback::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
 pub use render_texture::{
     RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget,
 };
+pub use runtime_info::GraphicsRuntimeInfo;
 pub use runtime_texture::{
     FilterMode, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureWrapMode,
 };

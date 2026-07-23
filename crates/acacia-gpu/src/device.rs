@@ -4,10 +4,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::Resource;
+#[cfg(any(feature = "editor-backend", test))]
+use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
     AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryIntent, PollMode, RhiBackendFactory, RhiDevice, SharedSurfaceTarget, SubmissionId,
-    SubmissionProgress, TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
+    MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
+    TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
 };
 
 use crate::api::{
@@ -61,6 +63,7 @@ impl GpuDevice {
         Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 
+    #[cfg(any(feature = "editor-backend", test))]
     pub fn new_with_backend_factory(
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
@@ -75,6 +78,7 @@ impl GpuDevice {
         ))
     }
 
+    #[cfg(any(feature = "editor-backend", test))]
     pub async fn new_async_with_backend_factory(
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
@@ -443,17 +447,22 @@ impl GpuDevice {
             return Ok(Vec::new());
         }
         if buffer.usage().contains(BufferUsages::MAP_READ) {
-            if let Some(required) = after {
-                let result = self
-                    .raw
-                    .read_buffer(BufferReadback {
-                        buffer: buffer.raw(),
-                        range,
-                        after: required,
-                    })
-                    .await;
-                return self.checked(result);
-            }
+            let required = after
+                .or(*self.latest_submission.lock().unwrap())
+                .ok_or_else(|| {
+                    GpuError::Command(
+                        "mapped buffer readback requires submitted GPU work".to_string(),
+                    )
+                })?;
+            let result = self
+                .raw
+                .read_buffer(BufferReadback {
+                    buffer: buffer.raw(),
+                    range,
+                    after: required,
+                })
+                .await;
+            return self.checked(result);
         }
         if !buffer.usage().contains(BufferUsages::COPY_SRC) {
             return Err(GpuError::Command(

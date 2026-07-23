@@ -1,102 +1,42 @@
 use super::*;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
 #[test]
-fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
-    static SOURCE_KIND: AtomicUsize = AtomicUsize::new(usize::MAX);
-
-    unsafe extern "C" fn fake_enter(
-        _buf_ptr: *const u8,
-        _buf_len: i32,
-        _out_buf_ptr: *mut *mut u8,
-        _out_buf_len: *mut i32,
-    ) -> i32 {
-        0
-    }
-    unsafe extern "C" fn fake_apply(source_kind: i32) -> i32 {
-        APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
-        SOURCE_KIND.store(source_kind as usize, Ordering::SeqCst);
-        0
-    }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
-
-    APPLY_CALLS.store(0, Ordering::SeqCst);
-    SOURCE_KIND.store(usize::MAX, Ordering::SeqCst);
-    let config = runtime_2d_config();
+fn absent_renderer_payload_is_a_noop() {
+    // A project that never authored a camera renderer bakes no payload. The
+    // boot merge must leave the plugin-assembled default pipeline untouched
+    // and succeed without a RenderPipeline resource present.
+    let config = RuntimeConfig {
+        renderer_pipeline: None,
+        ..RuntimeConfig::default()
+    };
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
-        enter: fake_enter,
-        begin_generation: noop_managed_play_transition,
-        begin_exit: noop_managed_play_transition,
-        exit: noop_managed_play_transition,
-        free: fake_free,
-        apply_project_renderer: Some(fake_apply),
-    });
 
-    apply_project_renderer_merge(&mut world, &config);
-
-    assert_eq!(
-        APPLY_CALLS.load(Ordering::SeqCst),
-        1,
-        "2D-only runtimes must merge the authored Camera2D renderer into the 2D pipeline"
-    );
-    assert_eq!(
-        SOURCE_KIND.load(Ordering::SeqCst),
-        1,
-        "2D-only runtimes must request the Camera2D renderer"
-    );
+    apply_project_renderer_merge(&mut world, &config)
+        .expect("absent renderer payload must be a no-op");
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
 #[test]
-fn runtime_3d_applies_project_renderer_merge() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
-    static SOURCE_KIND: AtomicUsize = AtomicUsize::new(usize::MAX);
-
-    unsafe extern "C" fn fake_enter(
-        _buf_ptr: *const u8,
-        _buf_len: i32,
-        _out_buf_ptr: *mut *mut u8,
-        _out_buf_len: *mut i32,
-    ) -> i32 {
-        0
-    }
-    unsafe extern "C" fn fake_apply(source_kind: i32) -> i32 {
-        APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
-        SOURCE_KIND.store(source_kind as usize, Ordering::SeqCst);
-        0
-    }
-    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
-
-    APPLY_CALLS.store(0, Ordering::SeqCst);
-    SOURCE_KIND.store(usize::MAX, Ordering::SeqCst);
-    let config = runtime_3d_config();
+fn malformed_renderer_payload_is_a_startup_error() {
+    // A corrupt baked payload must abort boot with a Startup error rather than
+    // silently dropping the authored renderer. `0xFF` is not a valid binary
+    // value tag, so decoding fails before the pipeline is ever applied.
+    let config = RuntimeConfig {
+        renderer_pipeline: Some(vec![0xFF, 0x00, 0x13, 0x37]),
+        ..RuntimeConfig::default()
+    };
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
-        enter: fake_enter,
-        begin_generation: noop_managed_play_transition,
-        begin_exit: noop_managed_play_transition,
-        exit: noop_managed_play_transition,
-        free: fake_free,
-        apply_project_renderer: Some(fake_apply),
-    });
 
-    apply_project_renderer_merge(&mut world, &config);
-
-    assert_eq!(
-        APPLY_CALLS.load(Ordering::SeqCst),
-        1,
-        "3D runtimes must still merge the authored renderer asset"
+    let error = apply_project_renderer_merge(&mut world, &config)
+        .expect_err("a malformed renderer payload must fail boot");
+    assert!(
+        matches!(error, RuntimeError::Startup(_)),
+        "a malformed renderer payload must surface as a Startup error, got {error:?}"
     );
-    assert_eq!(
-        SOURCE_KIND.load(Ordering::SeqCst),
-        0,
-        "3D runtimes must request the Camera3D renderer"
+    assert!(
+        error.to_string().contains("malformed"),
+        "the Startup error must name the malformed payload, got {error}"
     );
 }
 

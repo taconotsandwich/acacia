@@ -29,8 +29,11 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
 
     let type_id = ComponentTypeId::of::<SpriteRenderer2D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let r = world.get_component::<SpriteRenderer2D>(entity)?;
+        let Some(r) = world.get_component::<SpriteRenderer2D>(entity) else {
+            return Ok(None);
+        };
         let mut t = acacia_binary::Table::new();
         t.insert(
             "Sprite".into(),
@@ -78,7 +81,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "UseAssetPivot".into(),
             acacia_binary::Value::Boolean(r.flags.get(FLAG_USE_ASSET_PIVOT)),
         );
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -148,6 +151,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert(
@@ -166,92 +170,96 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("FlipX".into(), acacia_binary::Value::Boolean(false));
         t.insert("FlipY".into(), acacia_binary::Value::Boolean(false));
         t.insert("UseAssetPivot".into(), acacia_binary::Value::Boolean(true));
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
-        SCHEMA_NAME,
-        SCHEMA_NAME,
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires2D,
-    );
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Sprite",
-        "Sprite",
-        desc::FieldType::AssetRef { asset_type: None },
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "PivotX",
-        "Pivot X",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "PivotY",
-        "Pivot Y",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ColorR",
-        "Color R",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ColorG",
-        "Color G",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ColorB",
-        "Color B",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ColorA",
-        "Color A",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "SortLayer",
-        "Sort Layer",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "OrderInLayer",
-        "Order In Layer",
-        desc::FieldType::I32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Visible",
-        "Visible",
-        desc::FieldType::Bool,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "FlipX",
-        "Flip X",
-        desc::FieldType::Bool,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "FlipY",
-        "Flip Y",
-        desc::FieldType::Bool,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "UseAssetPivot",
-        "Use Asset Pivot",
-        desc::FieldType::Bool,
-    ));
+    let cd = {
+        let mut cd = desc::component_descriptor!(
+            desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
+            SCHEMA_NAME,
+            SCHEMA_NAME,
+            desc::ComponentCategory::Rendering,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Requires2D,
+        );
+        cd.fields.push(desc::field_descriptor!(
+            "Sprite",
+            "Sprite",
+            desc::FieldType::AssetRef { asset_type: None },
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "PivotX",
+            "Pivot X",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "PivotY",
+            "Pivot Y",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ColorR",
+            "Color R",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ColorG",
+            "Color G",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ColorB",
+            "Color B",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ColorA",
+            "Color A",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "SortLayer",
+            "Sort Layer",
+            desc::FieldType::U32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "OrderInLayer",
+            "Order In Layer",
+            desc::FieldType::I32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "Visible",
+            "Visible",
+            desc::FieldType::Bool,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FlipX",
+            "Flip X",
+            desc::FieldType::Bool,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FlipY",
+            "Flip Y",
+            desc::FieldType::Bool,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "UseAssetPivot",
+            "Use Asset Pivot",
+            desc::FieldType::Bool,
+        ));
+        cd
+    };
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 #[cfg(test)]
@@ -277,7 +285,7 @@ mod tests {
         world.add_component(e, r);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();

@@ -144,7 +144,8 @@ fn configure_project_assets_for_renderer(
         return;
     };
     renderer.set_mesh_cache_dir(
-        acacia_asset::project_import_cache_dir(&open_project_root).join("desktop"),
+        acacia_asset::project_import_cache_dir(&open_project_root)
+            .join(acacia_asset::ImportTarget::default().cache_key()),
     );
     renderer.set_project_root(open_project_root.clone());
     if let Err(err) = configure_viewport_project_assets(renderer, &open_project_root) {

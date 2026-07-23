@@ -9,7 +9,11 @@ fn save_simple_hierarchy() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Speed>(
         "Speed",
-        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!(
+            "value",
+            "Value",
+            FieldType::F32
+        )],
     );
     let speed_component_key = registry
         .get_by_name("Speed")

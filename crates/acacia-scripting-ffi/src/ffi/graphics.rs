@@ -1,6 +1,6 @@
 use acacia_gpu::{
-    AdapterInfo, Fact, FactQuality, GpuDevice, GraphicsCapabilities, GraphicsLimits, LinkedBackend,
-    MemoryHeapInfo, QueueInfo, SelectionDiagnostics, SelectionOutcome,
+    AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, GraphicsRuntimeInfo,
+    LinkedBackend, MemoryHeapInfo, QueueInfo, SelectionOutcome,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
@@ -101,16 +101,12 @@ struct SelectionOutcomeSnapshot<'a> {
 }
 
 impl<'a> GraphicsSnapshot<'a> {
-    fn new(
-        active_backend: &'a LinkedBackend,
-        adapter: &'a AdapterInfo,
-        diagnostics: &'a SelectionDiagnostics,
-    ) -> Self {
+    fn new(info: &'a GraphicsRuntimeInfo) -> Self {
         Self {
-            active_backend: backend_snapshot(active_backend),
-            adapter: adapter_snapshot(adapter),
-            selection_attempts: diagnostics
-                .attempts
+            active_backend: backend_snapshot(info.active_backend()),
+            adapter: adapter_snapshot(info.adapter()),
+            selection_attempts: info
+                .selection_attempts()
                 .iter()
                 .map(|attempt| SelectionAttemptSnapshot {
                     backend: backend_snapshot(&attempt.backend),
@@ -221,11 +217,6 @@ fn outcome_snapshot(outcome: &SelectionOutcome) -> SelectionOutcomeSnapshot<'_> 
             detail: None,
             reported_backend_id: None,
         },
-        SelectionOutcome::RejectedByAdapterIndex => SelectionOutcomeSnapshot {
-            kind: "rejected_by_adapter_index",
-            detail: None,
-            reported_backend_id: None,
-        },
         SelectionOutcome::MissingRequirements => SelectionOutcomeSnapshot {
             kind: "missing_requirements",
             detail: None,
@@ -244,12 +235,8 @@ fn outcome_snapshot(outcome: &SelectionOutcome) -> SelectionOutcomeSnapshot<'_> 
     }
 }
 
-fn encode_snapshot(gpu: &GpuDevice) -> Result<Vec<u8>, serde_json::Error> {
-    serde_json::to_vec(&GraphicsSnapshot::new(
-        gpu.backend(),
-        gpu.adapter_info(),
-        gpu.selection_diagnostics(),
-    ))
+fn encode_snapshot(info: &GraphicsRuntimeInfo) -> Result<Vec<u8>, serde_json::Error> {
+    serde_json::to_vec(&GraphicsSnapshot::new(info))
 }
 
 fn copy_snapshot(bytes: &[u8], out_buf: *mut u8, buf_len: i32) -> i32 {
@@ -272,14 +259,14 @@ fn copy_snapshot(bytes: &[u8], out_buf: *mut u8, buf_len: i32) -> i32 {
 
 #[no_mangle]
 pub extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
-    match access::read_resource::<GpuDevice, _>(|gpu| encode_snapshot(gpu)) {
+    match access::read_resource::<GraphicsRuntimeInfo, _>(encode_snapshot) {
         Ok(Ok(bytes)) => copy_snapshot(&bytes, out_buf, buf_len),
         Ok(Err(error)) => {
             set_last_error(&format!("failed to encode graphics snapshot: {error}"));
             i32::MIN
         }
         Err(_) => {
-            set_last_error("graphics device is unavailable");
+            set_last_error("graphics runtime info is unavailable");
             i32::MIN
         }
     }

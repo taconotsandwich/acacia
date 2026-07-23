@@ -26,7 +26,9 @@ fn register_and_round_trip() {
 
     // Serialize
     let descriptor = registry.get_by_name("TestHealth").unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .unwrap();
 
     // Deserialize into a new entity
     let entity2 = world.spawn();
@@ -46,7 +48,9 @@ fn serialize_returns_none_for_missing_component() {
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("TestHealth").unwrap();
-    assert!((descriptor.serialize_fn)(&world, entity).is_none());
+    assert!((descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .is_none());
 }
 
 #[test]
@@ -67,7 +71,7 @@ fn custom_descriptor() {
     let descriptor = NodeComponentDescriptor {
         name: "Custom",
         descriptor: default_descriptor_ref_for_component("Custom"),
-        component_descriptor: ComponentDescriptor::new(
+        component_descriptor: acacia_api_desc::component_descriptor!(
             default_descriptor_key_for_component("Custom"),
             "Custom",
             "Custom",
@@ -76,9 +80,9 @@ fn custom_descriptor() {
             ComponentDimension::Any,
         ),
         type_id: ComponentTypeId::of::<TestHealth>(),
-        serialize_fn: Arc::new(|_world, _entity| {
-            Some(acacia_binary::Value::String("custom".into()))
-        }),
+        serialize_fn: Some(Arc::new(|_world, _entity| {
+            Ok(Some(acacia_binary::Value::String("custom".into())))
+        })),
         deserialize_fn: Arc::new(|_world, _entity, _value| Ok(())),
         default_fn: None,
         requires: Vec::new(),
@@ -107,7 +111,7 @@ fn register_with_default_provides_default_fn() {
         .default_fn
         .as_ref()
         .expect("should have default_fn");
-    let value = default_fn();
+    let value = default_fn().unwrap();
 
     let table = value.as_table().expect("default should be a table");
     assert_eq!(table.get("value").unwrap().as_integer(), Some(0));
@@ -120,6 +124,41 @@ fn register_without_default_has_none() {
 
     let descriptor = registry.get_by_name("TestHealth").unwrap();
     assert!(descriptor.default_fn.is_none());
+}
+
+#[derive(Deserialize, Default)]
+struct FailingSerialize;
+
+impl Serialize for FailingSerialize {
+    fn serialize<S>(&self, _serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        Err(serde::ser::Error::custom(
+            "intentional serialization failure",
+        ))
+    }
+}
+
+#[test]
+fn generated_authoring_functions_propagate_serialization_errors() {
+    let mut world = World::new();
+    world.register_component::<FailingSerialize>("FailingSerialize");
+    let entity = world.spawn();
+    world.add_component(entity, FailingSerialize);
+
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_runtime_with_default::<FailingSerialize>("FailingSerialize");
+    let descriptor = registry.get_by_name("FailingSerialize").unwrap();
+
+    assert!(matches!(
+        descriptor.serialize_fn.as_ref().unwrap()(&world, entity),
+        Err(NodeError::ComponentSerialize { .. })
+    ));
+    assert!(matches!(
+        descriptor.default_fn.as_ref().unwrap()(),
+        Err(NodeError::ComponentSerialize { .. })
+    ));
 }
 
 #[test]

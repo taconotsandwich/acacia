@@ -121,14 +121,6 @@ pub type ManagedPlayBeginGenerationFn = unsafe extern "C" fn() -> i32;
 /// Callback invoked by native code to free buffers allocated by play mode enter.
 pub type ManagedPlayFreeFn = unsafe extern "C" fn(ptr: *mut u8);
 
-/// Callback invoked once at startup to merge the project's authored renderer
-/// asset additively onto the plugin-assembled pipeline. Returns 0 on success
-/// (including the no-renderer no-op) and non-zero on failure.
-///
-/// The argument is the managed `AcaciaRenderSourceKind` numeric value:
-/// `0 = Camera3D`, `1 = Camera2D`.
-pub type ManagedApplyProjectRendererFn = unsafe extern "C" fn(source_kind: i32) -> i32;
-
 /// Holds managed play-mode callback function pointers. The regular lifecycle
 /// callbacks still flow through [`ScriptDispatcher`].
 #[derive(Clone, Copy)]
@@ -138,10 +130,6 @@ pub struct ManagedPlayDispatcher {
     pub begin_exit: ManagedPlayBeginExitFn,
     pub exit: ManagedPlayExitFn,
     pub free: ManagedPlayFreeFn,
-    /// Present for CoreCLR/NativeAOT play sessions. Explicitly `None` only for
-    /// hosts that do not own native project-renderer merging, such as web glue
-    /// and minimal test dispatchers.
-    pub apply_project_renderer: Option<ManagedApplyProjectRendererFn>,
 }
 
 impl Resource for ManagedPlayDispatcher {}

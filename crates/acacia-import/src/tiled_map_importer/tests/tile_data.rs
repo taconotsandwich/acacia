@@ -218,7 +218,7 @@ fn every_tiled_flip_combination_is_retained() {
 // -----------------------------------------------------------------------
 
 #[test]
-fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
+fn unknown_gid_outside_first_tileset_range_is_rejected() {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
@@ -261,24 +261,11 @@ fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
     fs::write(&map_path, map_json).expect("write tmj");
 
     let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.import(&mut ctx).expect("import");
-
-    let tiledata_output = result
-        .outputs
-        .iter()
-        .find(|o| o.type_name == "TileData")
-        .expect("TileData output");
-
-    let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
-    let mut lctx = LoadContext::new(AssetId::new());
-    let tile_data = TileDataLoader.load(&bytes, &mut lctx).expect("load");
-
-    // GID 1 -> local 0; GID 99 -> empty (out of range).
-    assert_eq!(
-        tile_data.tiles,
-        vec![TileCell::new(0), TileCell::EMPTY],
-        "out-of-range GID should decode to an empty cell"
-    );
+    let error = match TiledMapImporter.import(&mut ctx) {
+        Ok(_) => panic!("unknown GID must fail"),
+        Err(error) => error,
+    };
+    assert!(error.to_string().contains("unresolved tile GID 99"));
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

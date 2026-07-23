@@ -22,8 +22,9 @@ pub(super) fn make_ctx(source: &std::path::Path, cache_dir: &std::path::Path) ->
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     ctx
 }
 

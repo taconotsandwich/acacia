@@ -17,6 +17,7 @@ use crate::serde_helpers::field_error;
 const SCHEMA_NAME: &str = "ShadowCaster2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.ShadowCaster2D";
 
+#[cfg(any(feature = "authoring", test))]
 fn vec2_to_toml(v: Vec2) -> acacia_binary::Value {
     acacia_binary::Value::Array(vec![
         acacia_binary::Value::Float(v.x as f64),
@@ -55,12 +56,15 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
 
     let type_id = ComponentTypeId::of::<ShadowCaster2D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let c = world.get_component::<ShadowCaster2D>(entity)?;
+        let Some(c) = world.get_component::<ShadowCaster2D>(entity) else {
+            return Ok(None);
+        };
         let shape_array = c.shape.iter().copied().map(vec2_to_toml).collect();
         let mut t = acacia_binary::Table::new();
         t.insert("Shape".into(), acacia_binary::Value::Array(shape_array));
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -89,13 +93,14 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert("Shape".into(), acacia_binary::Value::Array(Vec::new()));
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
+    let mut cd = desc::component_descriptor!(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
         SCHEMA_NAME,
@@ -103,7 +108,7 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
     );
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "Shape",
         "Shape",
         desc::FieldType::Array {
@@ -111,15 +116,16 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
         },
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 #[cfg(test)]
@@ -138,7 +144,7 @@ mod tests {
         world.add_component(e, ShadowCaster2D::default());
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
@@ -167,7 +173,7 @@ mod tests {
         );
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 

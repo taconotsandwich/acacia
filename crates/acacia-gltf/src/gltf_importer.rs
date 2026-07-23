@@ -116,6 +116,10 @@ impl Importer for GltfImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
@@ -124,6 +128,7 @@ impl Importer for GltfImporter {
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = gltf_import_settings_path(source);
         Ok(ImportAnalysis {
@@ -426,7 +431,7 @@ mod tests {
         );
 
         let analysis = GltfImporter
-            .analyze(&gltf, dir.path())
+            .analyze(&gltf, dir.path(), &acacia_asset::ImporterSettings::empty())
             .expect("analyze glTF");
         assert_eq!(
             analysis.claimed_sources,

@@ -24,7 +24,6 @@ impl GraphicsDevicePreference {
 pub enum GraphicsSoftwareAdapterPolicy {
     #[default]
     Forbid,
-    AllowFallback,
     Require,
 }
 
@@ -32,7 +31,6 @@ impl GraphicsSoftwareAdapterPolicy {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Forbid => "forbid",
-            Self::AllowFallback => "allow_fallback",
             Self::Require => "require",
         }
     }
@@ -45,8 +43,6 @@ pub struct GraphicsSection {
     pub device_preference: GraphicsDevicePreference,
     #[serde(default)]
     pub software_adapter: GraphicsSoftwareAdapterPolicy,
-    #[serde(default)]
-    pub adapter_index: Option<u32>,
 }
 
 impl Default for GraphicsSection {
@@ -54,7 +50,6 @@ impl Default for GraphicsSection {
         Self {
             device_preference: GraphicsDevicePreference::Auto,
             software_adapter: GraphicsSoftwareAdapterPolicy::Forbid,
-            adapter_index: None,
         }
     }
 }
@@ -71,6 +66,5 @@ mod tests {
             section.software_adapter,
             GraphicsSoftwareAdapterPolicy::Forbid
         );
-        assert_eq!(section.adapter_index, None);
     }
 }

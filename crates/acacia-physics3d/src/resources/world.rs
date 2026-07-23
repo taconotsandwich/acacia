@@ -211,8 +211,11 @@ impl PhysicsWorld3D {
         self.backend.apply_force_entry(entry);
     }
 
-    /// Advance the simulation by one fixed step at the validated config.
+    /// Advance the simulation by one fixed step.
     pub fn step(&mut self, config: &Physics3DConfig) {
+        config
+            .validate()
+            .unwrap_or_else(|error| panic!("invalid Physics3DConfig: {error}"));
         self.backend.step(config);
     }
 

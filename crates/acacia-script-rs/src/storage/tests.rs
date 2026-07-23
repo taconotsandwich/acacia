@@ -10,7 +10,7 @@ use std::alloc::alloc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
@@ -21,13 +21,12 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
         [None; 8],
         [EMPTY_ACCESS; 4],
         EMPTY_FIELDS,
-        &[],
     )
 }
 
 fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
     ScriptManifest {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
     }
@@ -242,7 +241,7 @@ fn prototype_clone_deep_copies_heap_state() {
     // Instantiate the prototype: the engine clones its columns, invoking our
     // clone thunk as the dynamic component's `clone_fn`.
     let clone = world
-        .clone_entity_recursive(proto, None, None)
+        .clone_entity_recursive(proto, None)
         .expect("prototype clone");
     assert_ne!(clone, proto);
 

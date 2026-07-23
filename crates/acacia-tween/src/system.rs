@@ -205,7 +205,7 @@ pub fn tween_system_exclusive(world: &mut World) {
     tween_system_tick(world, delta);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-2d"))]
 mod tests {
     use super::*;
     use crate::ease::EaseKind;

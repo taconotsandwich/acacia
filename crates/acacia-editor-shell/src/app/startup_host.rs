@@ -17,7 +17,7 @@ pub(super) fn build_startup_editor(
         Err(err) => {
             let mut session = EditorSession::new();
             session.set_component_manifest_resolver(resolve_component_manifest_for_project);
-            session.set_component_manifest(build_builtin_manifest());
+            session.set_component_manifest(build_builtin_manifest()?);
             session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {err}"),
                 "project",
@@ -54,7 +54,7 @@ fn resolve_component_manifest_for_project(
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|err| err.to_string())?;
-    Ok(build_builtin_manifest_for_packages(&packages))
+    build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
 }
 
 /// Resolve the startup project. A positional CLI path wins for direct shell

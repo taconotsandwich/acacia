@@ -1,5 +1,7 @@
 //! Runtime integration gates for build-time baked shaders.
 
+#![cfg(feature = "compute")]
+
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -81,7 +83,7 @@ fn fixture() -> (ShaderAsset, Arc<ShaderLibrary>) {
         0,
     )
     .unwrap();
-    (ShaderAsset::new(key, Some(metadata)), library)
+    (ShaderAsset::with_compute(key, metadata), library)
 }
 
 #[test]

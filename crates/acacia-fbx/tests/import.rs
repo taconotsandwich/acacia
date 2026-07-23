@@ -46,6 +46,7 @@ fn import_path(source: &Path) -> Imported {
         asset_id,
         source.to_string_lossy().into_owned(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = FbxImporter
         .import(&mut ctx)
@@ -329,6 +330,7 @@ fn import_capturing_inputs(source: &Path) -> (ImportResult, Vec<PathBuf>, TempDi
         AssetId::new(),
         source.to_string_lossy().into_owned(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = FbxImporter.import(&mut ctx).expect("import should succeed");
     (result, ctx.fingerprint_inputs.clone(), cache)
@@ -434,7 +436,7 @@ fn fbx_analysis_claims_sidecar_but_not_external_texture() {
     );
 
     let analysis = FbxImporter
-        .analyze(&model, dir.path())
+        .analyze(&model, dir.path(), &acacia_asset::ImporterSettings::empty())
         .expect("analyze FBX");
     assert_eq!(analysis.claimed_sources, vec![sidecar]);
     assert!(!analysis.claimed_sources.contains(&texture));

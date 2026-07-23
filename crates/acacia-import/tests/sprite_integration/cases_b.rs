@@ -32,19 +32,18 @@ texture.compression = "astc4x4"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
-    ctx_desktop.active_profile = PlatformProfile::default();
+    ctx_desktop.target = ImportTarget::default();
     let result_desktop = desktop_importer.import(&mut ctx_desktop).expect("desktop");
 
     let mut ctx_mobile = ImportContext::new(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
-    ctx_mobile.active_profile = PlatformProfile {
-        name: "mobile".to_string(),
-        ..PlatformProfile::default()
-    };
+    ctx_mobile.target = ImportTarget::standard("android", ImportRole::Client).unwrap();
     let result_mobile = mobile_importer.import(&mut ctx_mobile).expect("mobile");
 
     let desktop_output = result_desktop
@@ -104,6 +103,7 @@ path = "ui/*.png"
         AssetId::new(),
         atlas_path.to_string_lossy().to_string(),
         cache.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(project.to_string_lossy().to_string());
 
@@ -214,7 +214,7 @@ duration = 0.25
         .id;
     let manifest_output = pipeline
         .manifest()
-        .output_for_profile(anim_id, "desktop")
+        .output_for_profile(anim_id, &pipeline.target().cache_key())
         .expect("animation manifest output");
     assert!(manifest_output.dependencies.contains(&idle0_id));
     assert!(manifest_output.dependencies.contains(&idle1_id));
@@ -319,7 +319,7 @@ value = 1.0
         .id;
     let animation_output = pipeline
         .manifest()
-        .output_for_profile(animation_id, "desktop")
+        .output_for_profile(animation_id, &pipeline.target().cache_key())
         .expect("3D animation manifest output");
     let bytes = fs::read(&animation_output.output_path).expect("read animclip");
     let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");

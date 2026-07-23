@@ -2,13 +2,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    resolve_node_instance_source, AssetRegistry, ImportManifest, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
+    resolve_node_instance_source, AssetRegistry, NodeInstanceAsset, ResolvedNodeInstanceSource,
 };
-use acacia_import::{project_importer_registry, HostPluginRole};
+use acacia_import::{project_importer_registry, write_empty_import_manifest, HostPluginRole};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
-use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
+use acacia_scripting_core::{
+    field_map::{load_named_field_map, replace_script_reference_fields, FieldMapResource},
+    ScriptReferenceFieldRegistry,
+};
 
 use super::runtime_manifest::validated_startup_world_path;
 use super::{fs::walk_files, BuildContext, CliError};
@@ -57,36 +59,26 @@ fn csharp_namespace_from_project_name(name: &str) -> String {
 pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
-    let platform_profile = ctx.target.platform_profile();
+    let import_target = ctx.target.import_target(ctx.role);
     let role = if ctx.is_server() {
         HostPluginRole::Server
     } else {
         HostPluginRole::Client
     };
-    let importer_registry = project_importer_registry(
-        &ctx.project_dir,
-        &ctx.manifest,
-        platform_profile.clone(),
-        role,
-        |package| ctx.engine_packages.contains(package),
-    )
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    let importer_registry =
+        project_importer_registry(&ctx.project_dir, &ctx.manifest, role, |package| {
+            ctx.engine_packages.contains(package)
+        })
+        .map_err(|error| CliError::Other(error.to_string()))?;
 
     if !ctx.asset_dir.exists() {
-        std::fs::create_dir_all(&ctx.cache_dir)?;
-        let manifest = ImportManifest::new().to_toml().map_err(|error| {
-            CliError::Other(format!("failed to create import manifest: {error}"))
-        })?;
-        std::fs::write(ctx.cache_dir.join("import.manifest"), manifest)?;
+        write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir)?;
         eprintln!("  no assets/ directory, wrote an empty import manifest");
         return Ok(());
     }
 
-    let mut pipeline = importer_registry.into_pipeline_with_profile(
-        &ctx.asset_dir,
-        &ctx.cache_dir,
-        platform_profile,
-    );
+    let mut pipeline =
+        importer_registry.into_pipeline_with_target(&ctx.asset_dir, &ctx.cache_dir, import_target);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;
@@ -192,9 +184,19 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 }
 
 pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 6/14: packing nodes...");
+    eprintln!("step 10/14: packing nodes...");
 
     let field_map = load_build_field_map(ctx)?;
+    let mut script_references = ctx.script_reference_fields.clone();
+    if let Some(field_map) = field_map.as_ref() {
+        replace_script_reference_fields(&mut script_references, None, field_map).map_err(
+            |error| {
+                CliError::Other(format!(
+                    "compiled script metadata conflicts with another selected script host: {error}"
+                ))
+            },
+        )?;
+    }
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -202,7 +204,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path = pack_node_file(ctx, &entry, field_map.as_ref())?;
+                let out_path = pack_node_file(ctx, &entry, field_map.as_ref(), &script_references)?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -214,7 +216,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_path = startup_world_source_path(ctx, startup_world)?;
-        let out_path = pack_node_file(ctx, &startup_path, field_map.as_ref())?;
+        let out_path = pack_node_file(ctx, &startup_path, field_map.as_ref(), &script_references)?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }
@@ -228,6 +230,7 @@ fn pack_node_file(
     ctx: &BuildContext,
     source_path: &Path,
     field_map: Option<&FieldMapResource>,
+    script_references: &ScriptReferenceFieldRegistry,
 ) -> Result<PathBuf, CliError> {
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
@@ -237,7 +240,7 @@ fn pack_node_file(
     let mut resolver = ProjectRegistryResolver::new(
         &ctx.project_dir,
         ctx.cache_dir.clone(),
-        ctx.target.platform_profile().name,
+        ctx.target.import_target(ctx.role).cache_key(),
     );
     let expansion = match field_map {
         Some(field_map) => {
@@ -245,25 +248,15 @@ fn pack_node_file(
         }
         None => expand_all_instances(tree_file, &mut resolver),
     };
-    let (tree_file, _) = expansion
+    let (mut tree_file, instances) = expansion
         .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
-    // Only *managed* (C#) scripts need the compiled field_map.bin to pack.
-    // Native (Rust) `<crate>::<Type>` scripts carry schema-less TOML that is
-    // typed at attach time from the plugin blob, so a C#-free project packs them
-    // without any managed artifacts.
-    if field_map.is_none() {
-        let managed_script = tree_file.nodes.iter().find_map(|node| {
-            node.scripts
-                .keys()
-                .find(|name| !acacia_node::is_native_script_name(name))
-        });
-        if let Some(managed_script) = managed_script {
-            return Err(CliError::Other(format!(
-                "cannot pack node file {} with managed (C#) script '{managed_script}' without compiled field_map.bin; compile the project scripts first (native `<crate>::<Type>` scripts pack without it)",
+    acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references)
+        .map_err(|error| {
+            CliError::Other(format!(
+                "failed to resolve authored script fields in {}: {error}",
                 source_path.display()
-            )));
-        }
-    }
+            ))
+        })?;
     let mut out_path = ctx
         .build_dir
         .join("data")

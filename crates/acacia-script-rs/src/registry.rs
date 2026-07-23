@@ -28,23 +28,27 @@
 use std::collections::HashMap;
 
 use acacia_ecs::{Access, ComponentTypeId};
-use acacia_scripting_core::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::{
+    CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
+};
 
 use crate::abi::{
-    AccessList, CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
-    FieldMeta, ScriptManifest, ScriptRecord, SCRIPT_ABI_V1,
+    CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
+    ScriptManifest, SCRIPT_ABI_REVISION,
 };
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
 mod error;
+mod manifest;
 
 pub use error::RegistryError;
+use manifest::{build_entry, callback_index};
 
 /// One authored `#[field]`'s host-side metadata: the safe mirror of a
-/// [`FieldMeta`]. The editor's native behaviour manifest is built from these
-/// so each carries the field's authored key and its
-/// validated [`FieldKind`].
+/// [`crate::abi::FieldMeta`]. The editor's native behaviour manifest is built
+/// from these so each carries the field's authored key and its validated
+/// [`FieldKind`].
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ScriptFieldInfo {
     /// The field's authored key (the struct member name).
@@ -133,7 +137,7 @@ impl ForeignClaims for ForeignClaimTable {
 }
 
 /// A registered Rust script type: the safe host-side mirror of one
-/// [`ScriptRecord`]. Holds no per-instance state.
+/// [`crate::abi::ScriptRecord`]. Holds no per-instance state.
 pub struct ScriptTypeEntry {
     name: ScriptName,
     type_id: ScriptTypeId,
@@ -150,7 +154,6 @@ pub struct ScriptTypeEntry {
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
-    default_fields: Vec<u8>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -233,12 +236,6 @@ impl ScriptTypeEntry {
         &self.fields
     }
 
-    /// The default-field payload of a freshly `Default`-constructed instance's
-    /// `#[field]`s. Empty means the script has no fields.
-    pub fn default_fields(&self) -> &[u8] {
-        &self.default_fields
-    }
-
     /// Whether the script declares no access on any axis (an *exclusive*
     /// script). Used by the scheduler to select exclusive execution.
     pub fn is_exclusive(&self) -> bool {
@@ -305,6 +302,22 @@ impl NativeScriptRegistry {
         self.by_id.values()
     }
 
+    pub fn script_reference_fields(&self) -> Result<ScriptReferenceFieldRegistry, String> {
+        let mut references = ScriptReferenceFieldRegistry::new();
+        let mut entries = self.iter().collect::<Vec<_>>();
+        entries.sort_unstable_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
+        for script in entries {
+            let fields = script
+                .fields()
+                .iter()
+                .filter(|field| field.kind == FieldKind::NodeRef)
+                .map(|field| ScriptReferenceField::direct(field.name.clone()))
+                .collect();
+            references.register_script(script.name().as_str(), fields)?;
+        }
+        Ok(references)
+    }
+
     /// Register every script declared in `manifest`.
     ///
     /// `foreign` is the optional cross-language collision seam (boot wiring passes
@@ -313,8 +326,9 @@ impl NativeScriptRegistry {
     ///
     /// # Safety
     ///
-    /// `manifest` must be a valid ABI-`v1` manifest for the duration of the
-    /// call: `records` points to `record_count` initialized [`ScriptRecord`]s;
+    /// `manifest` must use the current ABI revision for the duration of the
+    /// call: `records` points to `record_count` initialized
+    /// [`crate::abi::ScriptRecord`]s;
     /// each `name_ptr`/access-name pointer references `len` valid UTF-8 bytes
     /// that outlive the call; and the recorded thunks are the real ABI thunks.
     /// This function only *reads* the manifest - it never invokes a thunk - so
@@ -324,10 +338,10 @@ impl NativeScriptRegistry {
         manifest: &ScriptManifest,
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<(), RegistryError> {
-        if manifest.abi_version != SCRIPT_ABI_V1 {
-            return Err(RegistryError::AbiVersionMismatch {
-                expected: SCRIPT_ABI_V1,
-                found: manifest.abi_version,
+        if manifest.abi_revision != SCRIPT_ABI_REVISION {
+            return Err(RegistryError::AbiRevisionMismatch {
+                expected: SCRIPT_ABI_REVISION,
+                found: manifest.abi_revision,
             });
         }
         if manifest.record_count == 0 {
@@ -420,228 +434,6 @@ impl NativeScriptRegistry {
             None => Err(RegistryError::NotRegistered { id: script }),
         }
     }
-}
-
-/// Canonical array index for a callback, matching [`Callback::ALL`] order.
-const fn callback_index(cb: Callback) -> usize {
-    match cb {
-        Callback::Awake => 0,
-        Callback::OnEnable => 1,
-        Callback::Start => 2,
-        Callback::Update => 3,
-        Callback::FixedUpdate => 4,
-        Callback::LateUpdate => 5,
-        Callback::OnDisable => 6,
-        Callback::OnDestroy => 7,
-    }
-}
-
-/// The record's thunk slot for `cb`.
-fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
-    match cb {
-        Callback::Awake => record.awake,
-        Callback::OnEnable => record.on_enable,
-        Callback::Start => record.start,
-        Callback::Update => record.update,
-        Callback::FixedUpdate => record.fixed_update,
-        Callback::LateUpdate => record.late_update,
-        Callback::OnDisable => record.on_disable,
-        Callback::OnDestroy => record.on_destroy,
-    }
-}
-
-/// Validate one record and build its safe host-side entry.
-///
-/// # Safety
-///
-/// `record`'s name and access-name pointers must reference valid UTF-8 bytes for
-/// their stated lengths (per [`NativeScriptRegistry::register_manifest`]).
-unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, RegistryError> {
-    // SAFETY: caller guarantees name_ptr/name_len describe valid bytes.
-    let name_str =
-        unsafe { read_manifest_str(record.name_ptr, record.name_len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: "script name pointer is null or not valid UTF-8".to_owned(),
-            }
-        })?;
-    let name = ScriptName::parse(&name_str).map_err(|source| RegistryError::InvalidName {
-        raw: name_str.clone(),
-        source,
-    })?;
-
-    // Mask must agree with the null-ness of every thunk slot, both directions.
-    let mask = CallbackMask(record.callback_mask);
-    let mut callbacks: [Option<CallbackThunk>; 8] = [None; 8];
-    for cb in Callback::ALL {
-        let mask_declares = mask.has(cb.mask_bit());
-        let slot = record_slot(record, cb);
-        let thunk_present = slot.is_some();
-        if mask_declares != thunk_present {
-            return Err(RegistryError::MaskThunkMismatch {
-                script: name.as_str().to_owned(),
-                callback: cb,
-                mask_declares,
-                thunk_present,
-            });
-        }
-        callbacks[callback_index(cb)] = slot;
-    }
-
-    // SAFETY: caller guarantees each access list's names/len describe valid
-    // bytes; each helper checks its own count/null invariants.
-    let component_reads = unsafe { read_access_list(&record.component_reads) }?;
-    let component_writes = unsafe { read_access_list(&record.component_writes) }?;
-    let resource_reads = unsafe { read_access_list(&record.resource_reads) }?;
-    let resource_writes = unsafe { read_access_list(&record.resource_writes) }?;
-
-    // SAFETY: caller guarantees the field-metadata array and default payload
-    // pointers describe valid bytes for their stated lengths; the helpers check
-    // their own count/len invariants and validate each kind.
-    let fields = unsafe { read_field_metas(record, name.as_str()) }?;
-    let default_fields =
-        unsafe { read_manifest_bytes(record.default_fields_ptr, record.default_fields_len) }
-            .ok_or_else(|| RegistryError::MalformedManifest {
-                reason: format!("script `{}` default-field payload is null", name.as_str()),
-            })?;
-    if !default_fields.is_empty() {
-        acacia_scripting_core::field_tlv::decode_fields(&default_fields).map_err(|error| {
-            RegistryError::MalformedManifest {
-                reason: format!(
-                    "script `{}` default-field payload is invalid: {error}",
-                    name.as_str()
-                ),
-            }
-        })?;
-    }
-
-    let type_id = name.type_id();
-    Ok(ScriptTypeEntry {
-        name,
-        type_id,
-        callback_mask: mask,
-        size: record.size,
-        align: record.align,
-        construct: record.construct,
-        drop_in_place: record.drop_in_place,
-        clone: record.clone,
-        deserialize: record.deserialize,
-        callbacks,
-        component_reads,
-        component_writes,
-        resource_reads,
-        resource_writes,
-        fields,
-        default_fields,
-        component_type_id: None,
-        resolved_access: None,
-    })
-}
-
-/// Read a record's authored-field metadata into owned [`ScriptFieldInfo`]s,
-/// validating every [`FieldKind`] discriminant.
-///
-/// # Safety
-///
-/// `record.fields` must point to `record.field_count` valid [`FieldMeta`]s whose
-/// name spans are valid UTF-8 (per [`NativeScriptRegistry::register_manifest`]).
-unsafe fn read_field_metas(
-    record: &ScriptRecord,
-    script: &str,
-) -> Result<Vec<ScriptFieldInfo>, RegistryError> {
-    if record.field_count == 0 {
-        return Ok(Vec::new());
-    }
-    if record.fields.is_null() {
-        return Err(RegistryError::MalformedManifest {
-            reason: format!("script `{script}` field_count > 0 but fields pointer is null"),
-        });
-    }
-    // SAFETY: caller guarantees `fields` points to `field_count` valid FieldMetas.
-    let metas: &[FieldMeta] =
-        unsafe { std::slice::from_raw_parts(record.fields, record.field_count) };
-    let mut out = Vec::with_capacity(metas.len());
-    for meta in metas {
-        // SAFETY: each FieldMeta's name span is valid UTF-8 per contract.
-        let name = unsafe { read_manifest_str(meta.name_ptr, meta.name_len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: format!("script `{script}` field name is null or not valid UTF-8"),
-            }
-        })?;
-        let kind =
-            FieldKind::from_u32(meta.kind).ok_or_else(|| RegistryError::MalformedManifest {
-                reason: format!(
-                    "script `{script}` field `{name}` has unknown field kind {}",
-                    meta.kind
-                ),
-            })?;
-        out.push(ScriptFieldInfo { name, kind });
-    }
-    Ok(out)
-}
-
-/// Copy a `(ptr, len)` UTF-8 span into an owned `String`. `len == 0` yields the
-/// empty string. Returns `None` for a null pointer (with `len > 0`) or invalid
-/// UTF-8.
-///
-/// # Safety
-///
-/// When `len > 0`, `ptr` must point to `len` readable bytes.
-unsafe fn read_manifest_str(ptr: *const u8, len: usize) -> Option<String> {
-    if len == 0 {
-        return Some(String::new());
-    }
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: caller guarantees `ptr` is valid for `len` bytes.
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
-    std::str::from_utf8(bytes).ok().map(|s| s.to_owned())
-}
-
-/// Copy a `(ptr, len)` byte span into owned storage. `len == 0` yields an empty
-/// vector. Returns `None` only for a null pointer paired with a non-zero length.
-///
-/// # Safety
-///
-/// When `len > 0`, `ptr` must point to `len` readable bytes.
-unsafe fn read_manifest_bytes(ptr: *const u8, len: usize) -> Option<Vec<u8>> {
-    if len == 0 {
-        return Some(Vec::new());
-    }
-    if ptr.is_null() {
-        return None;
-    }
-    Some(unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec())
-}
-
-/// Read a declared-access list into an owned `Vec<String>`.
-///
-/// # Safety
-///
-/// `list.names` must point to `list.count` valid [`crate::abi::AccessName`]s
-/// whose byte spans are valid UTF-8.
-unsafe fn read_access_list(list: &AccessList) -> Result<Vec<String>, RegistryError> {
-    if list.count == 0 {
-        return Ok(Vec::new());
-    }
-    if list.names.is_null() {
-        return Err(RegistryError::MalformedManifest {
-            reason: "access list count > 0 but names pointer is null".to_owned(),
-        });
-    }
-    // SAFETY: caller guarantees `names` points to `count` valid AccessNames.
-    let names = unsafe { std::slice::from_raw_parts(list.names, list.count) };
-    let mut out = Vec::with_capacity(names.len());
-    for entry in names {
-        // SAFETY: each AccessName's ptr/len describes valid bytes per contract.
-        let name = unsafe { read_manifest_str(entry.ptr, entry.len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: "declared-access name is null or not valid UTF-8".to_owned(),
-            }
-        })?;
-        out.push(name);
-    }
-    Ok(out)
 }
 
 #[cfg(test)]

@@ -14,7 +14,7 @@ use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 use super::*;
 use crate::abi::{
     AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, ScriptManifest, ScriptRecord,
-    SCRIPT_ABI_V1,
+    SCRIPT_ABI_REVISION,
 };
 use crate::callbacks::Update;
 use crate::ctx::{ComponentIds, ScriptCtx};
@@ -87,8 +87,6 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         resource_writes: AccessList::EMPTY,
         fields: std::ptr::null(),
         field_count: 0,
-        default_fields_ptr: std::ptr::null(),
-        default_fields_len: 0,
     }
 }
 
@@ -103,7 +101,7 @@ fn mover_record(name: &'static str) -> ScriptRecord {
 
 fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
     ScriptManifest {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
     }

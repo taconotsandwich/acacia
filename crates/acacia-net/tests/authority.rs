@@ -18,7 +18,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_ecs::{LocalTransform3D, World};
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::LocalTransform3D;
+use acacia_ecs::World;
 use acacia_net::{
     AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin,
     NetworkCredentials, NetworkSession, QuicLocalDevelopmentIdentity, RejectReason,
@@ -33,6 +35,7 @@ use glam::Vec3;
 // 1) NetworkOwner allows multi-entity per ConnectionId.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn network_owner_supports_multi_entity_per_connection() {
     use acacia_net::authority::run_validation_once;
@@ -80,6 +83,7 @@ fn network_owner_supports_multi_entity_per_connection() {
 // 2) LocalTransform3D speed-hack rejection.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn local_transform_speed_hack_rejected() {
     use acacia_net::authority::run_validation_once;

@@ -112,7 +112,7 @@ fn any_overridden(value: &EditorHostValue) -> bool {
 }
 
 fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorManifest {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.HeadlessEmitter").unwrap(),
         "HeadlessEmitter",
         "Headless Emitter",
@@ -120,7 +120,7 @@ fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorMani
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
+    let mut gain = acacia_api_desc::field_descriptor!("gain", "Gain", FieldType::F32);
     gain.default_value = Some(DescriptorValue::new(0.75));
     descriptor.fields.push(gain);
     // The real editor resolves the package-filtered builtin manifest for the
@@ -131,7 +131,8 @@ fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorMani
     let packages = manifest
         .resolve_engine_packages()
         .expect("fixture project packages must resolve");
-    let mut manifest = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages);
+    let mut manifest =
+        acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).unwrap();
     manifest.components.push(descriptor);
     manifest
 }

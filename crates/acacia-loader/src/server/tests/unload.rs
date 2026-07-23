@@ -383,6 +383,7 @@ fn mark_missing_untracked_asset_is_noop() {
     assert!(server.drain_events().is_empty());
 }
 
+#[cfg(feature = "development")]
 #[test]
 fn load_uri_resolves_and_loads() {
     let project_dir = std::env::temp_dir().join(format!("acacia-uri-test-{}", std::process::id()));
@@ -404,6 +405,7 @@ fn load_uri_resolves_and_loads() {
     let _ = std::fs::remove_dir_all(&project_dir);
 }
 
+#[cfg(feature = "development")]
 #[test]
 fn load_uri_invalid_scheme_fails() {
     let server = AssetServer::new();

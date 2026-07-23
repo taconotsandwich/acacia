@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-model-import = { path = "../acacia-model-import" }
 glam = { workspace = true }

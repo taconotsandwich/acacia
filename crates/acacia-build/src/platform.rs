@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use acacia_asset::profile::{PlatformProfile, TextureFormatOverride};
+use acacia_asset::{ImportRole, ImportTarget};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
@@ -195,62 +195,19 @@ impl TargetPlatform {
     }
 
     pub fn detect_host() -> Self {
-        #[cfg(target_os = "macos")]
-        {
-            Self::MacOS
-        }
-        #[cfg(target_os = "linux")]
-        {
-            Self::Linux
-        }
-        #[cfg(target_os = "windows")]
-        {
-            Self::Windows
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-        {
-            Self::Linux
+        match ImportTarget::editor().platform() {
+            "windows" => Self::Windows,
+            "linux" => Self::Linux,
+            "macos" => Self::MacOS,
+            unsupported => {
+                panic!("unsupported native build host '{unsupported}'")
+            }
         }
     }
 
-    pub fn platform_profile(&self) -> PlatformProfile {
-        match self {
-            Self::Windows | Self::Linux | Self::MacOS => PlatformProfile {
-                name: "desktop".to_string(),
-                texture_format: TextureFormatOverride::Bc,
-                max_texture_size: 4096,
-            },
-            Self::SteamOS => PlatformProfile {
-                name: "steamos".to_string(),
-                texture_format: TextureFormatOverride::Bc,
-                max_texture_size: 4096,
-            },
-            Self::Fedora => PlatformProfile {
-                name: "fedora".to_string(),
-                texture_format: TextureFormatOverride::Bc,
-                max_texture_size: 4096,
-            },
-            Self::Ubuntu => PlatformProfile {
-                name: "ubuntu".to_string(),
-                texture_format: TextureFormatOverride::Bc,
-                max_texture_size: 4096,
-            },
-            Self::Android => PlatformProfile {
-                name: "android".to_string(),
-                texture_format: TextureFormatOverride::Astc,
-                max_texture_size: 2048,
-            },
-            Self::Ios | Self::IosSimulator => PlatformProfile {
-                name: "ios".to_string(),
-                texture_format: TextureFormatOverride::Astc,
-                max_texture_size: 4096,
-            },
-            Self::Web => PlatformProfile {
-                name: "web".to_string(),
-                texture_format: TextureFormatOverride::Original,
-                max_texture_size: 4096,
-            },
-        }
+    pub fn import_target(&self, role: ImportRole) -> ImportTarget {
+        ImportTarget::standard(self.package_token(), role)
+            .expect("build target platform must have one exact import target")
     }
 
     pub fn as_str(&self) -> &'static str {

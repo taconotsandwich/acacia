@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::PlatformProfile;
 use acacia_dylib::{DylibError, FunctionRegistry};
 use acacia_project::{
     manifest::ProjectManifest,
@@ -39,14 +38,13 @@ pub enum ProjectImporterCatalogError {
 pub fn project_importer_registry<F>(
     project_dir: &Path,
     manifest: &ProjectManifest,
-    profile: PlatformProfile,
     role: HostPluginRole,
     is_package_enabled: F,
 ) -> Result<ImporterRegistry, ProjectImporterCatalogError>
 where
     F: Fn(&str) -> bool,
 {
-    let mut registry = ImporterRegistry::with_profile_and_filter(profile, is_package_enabled);
+    let mut registry = ImporterRegistry::with_package_filter(is_package_enabled);
     let artifacts = prepare_host_importer_artifacts(project_dir, manifest, role)?;
     let mut libraries = FunctionRegistry::new();
 

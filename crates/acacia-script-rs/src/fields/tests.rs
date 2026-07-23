@@ -5,7 +5,7 @@
 //! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
-use acacia_scripting_core::field_tlv::encode_value_table;
+use acacia_scripting_core::field_tlv::{encode_value_table, AuthoredValue};
 
 /// Author fields as TOML and encode them to the TLV payload the runtime stages.
 fn tlv(toml_text: &str) -> Vec<u8> {
@@ -159,7 +159,7 @@ fn wrong_typed_field_reports_field_type_mismatch() {
     assert_eq!(demo.speed, 1.0);
 }
 
-// ---- FieldValue::KIND and binary defaults ----------------------------------
+// ---- FieldValue::KIND ------------------------------------------------------
 
 #[test]
 fn field_kinds_match_their_types() {
@@ -179,49 +179,13 @@ fn field_kinds_match_their_types() {
     );
 }
 
-/// Assert `read_authored(to_authored_value(value)) == Some(value)` - the write side
-/// is the exact inverse of the read side, so a default serialized here decodes
-/// back to the same value at play time.
-fn assert_round_trips<V>(value: V)
-where
-    V: FieldValue + PartialEq + std::fmt::Debug,
-{
+#[test]
+fn a_u64_beyond_i64_reads_from_its_canonical_decimal_string() {
+    let big = u64::MAX;
     let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
         "k".to_owned(),
-        value.to_authored_value(),
+        AuthoredValue::Str(big.to_string()),
     )]);
-    let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
-    let read = <V as FieldValue>::read_authored(&fields, "k").expect("read");
-    assert_eq!(read, Some(value));
-}
-
-#[test]
-fn scalar_and_vector_binary_values_round_trip() {
-    assert_round_trips(true);
-    assert_round_trips(-9i8);
-    assert_round_trips(1234i32);
-    assert_round_trips(-5_000_000_000i64);
-    assert_round_trips(250u8);
-    assert_round_trips(4_000_000_000u32);
-    assert_round_trips(1.5f32);
-    assert_round_trips(-2.25f64);
-    assert_round_trips('z');
-    assert_round_trips("hello".to_owned());
-    assert_round_trips(Vec2::new(1.0, 2.0));
-    assert_round_trips(Vec3::new(1.0, 2.0, 3.0));
-    assert_round_trips(Vec4::new(1.0, 2.0, 3.0, 4.0));
-    assert_round_trips(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0));
-}
-
-#[test]
-fn a_u64_beyond_i64_survives_as_a_string() {
-    // Payload integers are i64; a value past i64::MAX must serialize as a decimal
-    // string and read back to the same u64 (never silently truncate).
-    let big = u64::MAX;
-    assert!(u64::try_from(i64::MAX).is_ok());
-    let value = big.to_authored_value();
-    assert!(matches!(value, AuthoredValue::Str(_)));
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[("k".to_owned(), value)]);
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     assert_eq!(
         <u64 as FieldValue>::read_authored(&fields, "k").unwrap(),
@@ -236,11 +200,11 @@ struct TestAsset;
 impl acacia_core::Resource for TestAsset {}
 
 #[test]
-fn node_ref_reads_an_authored_uuid_and_round_trips() {
+fn node_ref_reads_an_authored_uuid() {
     let id = Uuid::from_u128(0x1234_5678_9abc_def0_1122_3344_5566_7788);
     let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
         "k".to_owned(),
-        NodeRef::from_uuid(id).to_authored_value(),
+        AuthoredValue::Str(id.to_string()),
     )]);
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
@@ -251,13 +215,7 @@ fn node_ref_reads_an_authored_uuid_and_round_trips() {
 }
 
 #[test]
-fn an_unset_node_ref_writes_empty_and_reads_back_unset() {
-    // The default (unset) NodeRef serializes to the empty string, which reads
-    // back as the nil (unset) reference - an explicit "no target".
-    assert_eq!(
-        NodeRef::UNSET.to_authored_value(),
-        AuthoredValue::Str(String::new())
-    );
+fn an_empty_node_ref_reads_as_explicitly_unset() {
     let fields = parse("k = \"\"\n");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
         .unwrap()
@@ -291,44 +249,17 @@ fn a_malformed_reference_uuid_is_a_type_mismatch() {
 }
 
 #[test]
-fn asset_ref_reads_an_authored_uuid_and_round_trips() {
+fn asset_ref_reads_an_authored_uuid() {
     let id = Uuid::from_u128(0xdead_beef_dead_beef_dead_beef_dead_beef);
-    let value = AssetRef::<TestAsset>::from_uuid(id);
-    assert_round_trips(value);
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[(
+        "k".to_owned(),
+        AuthoredValue::Str(id.to_string()),
+    )]);
+    let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
+    let value = <AssetRef<TestAsset> as FieldValue>::read_authored(&fields, "k")
+        .unwrap()
+        .unwrap();
     assert_eq!(value.uuid(), id);
-}
-
-// ---- DefaultFieldsBuilder --------------------------------------------------
-
-#[test]
-fn default_fields_builder_serializes_a_defaults_table() {
-    let mut builder = DefaultFieldsBuilder::new();
-    builder.field("speed", &2.5f32);
-    builder.field("name", &"knob".to_owned());
-    builder.field("target", &NodeRef::UNSET);
-    let bytes = builder.finish();
-
-    let fields = AuthoredScriptFields::parse(bytes).expect("builder emits binary fields");
-    assert_eq!(
-        <f32 as FieldValue>::read_authored(&fields, "speed").unwrap(),
-        Some(2.5)
-    );
-    assert_eq!(
-        <String as FieldValue>::read_authored(&fields, "name").unwrap(),
-        Some("knob".to_owned())
-    );
-    assert!(<NodeRef as FieldValue>::read_authored(&fields, "target")
-        .unwrap()
-        .unwrap()
-        .is_unset());
-}
-
-#[test]
-fn an_empty_default_fields_builder_yields_the_empty_slice() {
-    let bytes = DefaultFieldsBuilder::new().finish();
-    assert!(bytes.is_empty());
-    let payload = acacia_scripting_core::field_tlv::encode_fields(&[]);
-    assert!(AuthoredScriptFields::parse(&payload).unwrap().is_empty());
 }
 
 // ---- Unsupported-type compile error (probe) --------------------------------

@@ -6,7 +6,7 @@ use crate::file::{
 use crate::operation::NodeLoadOpState;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 use crate::save::to_toml_string;
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::FieldType;
 use acacia_app::App;
 #[cfg(feature = "console")]
 use acacia_console::{CommandRegistry, CommandResult};
@@ -39,7 +39,7 @@ fn node_plugin_full_round_trip() {
         let registry = app.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
         );
     }
     app.world
@@ -84,7 +84,7 @@ fn node_plugin_full_round_trip() {
         let registry = app2.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
         );
     }
     app2.world
@@ -355,7 +355,7 @@ fn node_asset_refs_are_collected_from_stable_component_fields() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<CustomComponent>(
         "CustomAssetComponent",
-        vec![FieldDescriptor::new(
+        vec![acacia_api_desc::field_descriptor!(
             "asset",
             "Asset",
             FieldType::AssetRef { asset_type: None },
@@ -365,10 +365,15 @@ fn node_asset_refs_are_collected_from_stable_component_fields() {
     let descriptor = registry.get_by_name("CustomAssetComponent").unwrap();
     let asset = AssetId::new();
     let mut fields = acacia_binary::Table::new();
-    fields.insert("asset".to_string(), acacia_binary::Value::String(asset.to_string()));
-    let payload =
-        encode_component_payload(&descriptor.component_descriptor, acacia_binary::Value::Table(fields))
-            .unwrap();
+    fields.insert(
+        "asset".to_string(),
+        acacia_binary::Value::String(asset.to_string()),
+    );
+    let payload = encode_component_payload(
+        &descriptor.component_descriptor,
+        acacia_binary::Value::Table(fields),
+    )
+    .unwrap();
 
     let mut source = minimal_node_file("Asset Refs");
     let mut node = source.nodes.remove(0);
@@ -402,21 +407,23 @@ fn node_asset_refs_can_use_component_owned_collector() {
     descriptor.display_name = "CustomCollectorComponent".to_string();
 
     let serialize_fn: crate::registry::SerializeFn =
-        Arc::new(|_world, _entity| Some(acacia_binary::Value::Table(acacia_binary::Table::new())));
+        Arc::new(|_world, _entity| {
+            Ok(Some(acacia_binary::Value::Table(
+                acacia_binary::Table::new(),
+            )))
+        });
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|_world, _entity, _value| Ok(()));
     let collected_asset = asset;
-    registry.register_custom(
-        NodeComponentDescriptor::with_component_descriptor(
-            "CustomCollectorComponent",
-            descriptor,
-            ComponentTypeId::of::<CustomComponent>(),
-            serialize_fn,
-            deserialize_fn,
-            None,
-            Vec::new(),
-        )
-        .with_asset_dependency_collector(Arc::new(move |_| Ok(vec![collected_asset]))),
-    );
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
+        "CustomCollectorComponent",
+        descriptor,
+        ComponentTypeId::of::<CustomComponent>(),
+        deserialize_fn,
+        Vec::new(),
+    )
+    .with_authoring(serialize_fn, None)
+    .with_asset_dependency_collector(Arc::new(move |_| Ok(vec![collected_asset])));
+    registry.register_custom(descriptor);
 
     let descriptor = registry.get_by_name("CustomCollectorComponent").unwrap();
     let payload = encode_component_payload(

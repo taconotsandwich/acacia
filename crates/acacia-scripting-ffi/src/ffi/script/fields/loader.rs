@@ -2,10 +2,11 @@ use std::collections::HashSet;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_scripting_core::field_map::{replace_script_reference_fields, FieldMapResource};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
-    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, StatusCode,
+    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields,
+    ScriptReferenceFieldRegistry, StatusCode,
 };
 
 use super::align_up;
@@ -195,10 +196,26 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             }
         }
 
+        let mut reference_fields = world
+            .get_resource::<ScriptReferenceFieldRegistry>()
+            .cloned()
+            .unwrap_or_default();
+        if let Err(error) = replace_script_reference_fields(
+            &mut reference_fields,
+            world.get_resource::<FieldMapResource>(),
+            &fmr,
+        ) {
+            abort_registration_set_in_world(world);
+            return registration_error(format!(
+                "paired script reference metadata cannot be installed: {error}"
+            ));
+        }
+
         let status = validate_and_commit_registration_set(world, &fmr);
         if status != StatusCode::Ok {
             return status;
         }
+        world.insert_resource(reference_fields);
         world.insert_resource(fmr);
 
         StatusCode::Ok

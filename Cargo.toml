@@ -257,35 +257,3 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
-
-# Hot-path crates: keep full `opt-level = 3` even under the size-tuned release
-# global so the smaller-code default never slows the render/physics/ECS inner
-# loops. Mirrors the dev hot-list, plus acacia-mesh (meshing is a shipping hot
-# path too). Kept in lockstep with HOT_PATH_OPT3_PACKAGES in
-# crates/acacia-build/src/build/release_profile.rs.
-[profile.release.package.acacia-ecs]
-opt-level = 3
-[profile.release.package.acacia-render]
-opt-level = 3
-[profile.release.package.acacia-gpu]
-opt-level = 3
-[profile.release.package.acacia-physics3d]
-opt-level = 3
-[profile.release.package.acacia-physics3d-rapier]
-opt-level = 3
-[profile.release.package.acacia-material]
-opt-level = 3
-[profile.release.package.rapier3d]
-opt-level = 3
-[profile.release.package.rapier2d]
-opt-level = 3
-[profile.release.package.acacia-physics2d]
-opt-level = 3
-[profile.release.package.acacia-physics2d-rapier]
-opt-level = 3
-[profile.release.package.acacia-render2d]
-opt-level = 3
-[profile.release.package.acacia-animation]
-opt-level = 3
-[profile.release.package.acacia-mesh]
-opt-level = 3

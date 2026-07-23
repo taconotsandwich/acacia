@@ -1,4 +1,4 @@
-//! The per-callback script context - the world-facing surface v1.
+//! The per-callback script context.
 //!
 //! [`ScriptCtx`] is the single argument threaded through every lifecycle
 //! callback and the whole surface a script programs the world through. It

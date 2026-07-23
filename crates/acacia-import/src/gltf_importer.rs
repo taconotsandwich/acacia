@@ -10,7 +10,7 @@ use acacia_asset::{
 /// Delegates to [`acacia_gltf::GltfImporter`], injecting an
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) so
 /// embedded textures are compressed through the same ATEX pipeline standalone
-/// image files get, keyed to the active platform profile.
+/// image files get, keyed to the exact import target.
 #[derive(Debug, Clone, Copy)]
 pub struct GltfImporter {
     animation_enabled: bool,
@@ -44,8 +44,7 @@ impl Importer for GltfImporter {
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let encoder =
-            crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target);
         acacia_gltf::GltfImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,
@@ -53,12 +52,17 @@ impl Importer for GltfImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        acacia_gltf::GltfImporter.analyze(source, asset_dir)
+        acacia_gltf::GltfImporter.analyze(source, asset_dir, settings)
     }
 }
 
@@ -149,6 +153,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = GltfImporter::default()
@@ -179,6 +184,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = GltfImporter::default().import(&mut ctx);
@@ -197,8 +203,8 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
-
         let result = GltfImporter::new(false)
             .import(&mut ctx)
             .expect("import static glTF through animation-capable binary");
@@ -321,7 +327,11 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
+        ctx.target =
+            acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
+                .unwrap();
         let result = GltfImporter::default()
             .import(&mut ctx)
             .expect("textured glTF import");
@@ -343,7 +353,7 @@ mod tests {
         );
 
         // It loads through the same runtime image loader standalone textures
-        // use, compressed to the desktop profile's codec (BC7).
+        // use, compressed to the target's codec (BC7).
         let mut load_ctx = LoadContext::new(texture.asset_id);
         load_ctx.extension = Some("tex".to_string());
         let image = acacia_image::ImageLoader

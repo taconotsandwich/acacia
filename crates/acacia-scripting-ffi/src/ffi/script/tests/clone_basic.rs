@@ -10,7 +10,7 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
 
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .clone_entity_recursive(acacia_core::Entity::from(source), None)
         .expect("clone succeeds");
 
     // Source keeps its own live managed handle.
@@ -60,7 +60,7 @@ fn despawning_clone_source_tears_down_source_only() {
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "1.0");
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .clone_entity_recursive(acacia_core::Entity::from(source), None)
         .expect("clone succeeds");
     reset_lifecycle_counts();
 
@@ -100,7 +100,7 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
 
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .clone_entity_recursive(acacia_core::Entity::from(source), None)
         .expect("clone succeeds");
 
     world
@@ -157,7 +157,7 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     world.add_component(source_entity, lingering);
 
     let clone = world
-        .clone_entity_recursive(source_entity, None, None)
+        .clone_entity_recursive(source_entity, None)
         .expect("clone succeeds");
 
     let cloned_entry = world
@@ -223,7 +223,7 @@ fn clone_during_registration_gap_preserves_store_state_and_pending_script() {
     world.remove_resource::<ScriptTypeMap>();
 
     let clone = world
-        .clone_entity_recursive(source_entity, None, None)
+        .clone_entity_recursive(source_entity, None)
         .expect("clone succeeds during the registration gap");
 
     let store = world.resource::<ManagedScriptStore>();
@@ -303,7 +303,7 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
     world.add_component(source, pending);
 
     let clone = world
-        .clone_entity_recursive(source, None, None)
+        .clone_entity_recursive(source, None)
         .expect("clone succeeds without script type metadata");
 
     let cloned_entry = world

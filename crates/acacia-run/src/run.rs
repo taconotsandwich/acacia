@@ -12,7 +12,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use acacia_build::cmd_build;
-use acacia_build::{BuildContext, BuildProfile, BuildRole, TargetPlatform};
+use acacia_build::{BuildContext, BuildProfile, ImportRole, TargetPlatform};
 
 use crate::error::RunError as CliError;
 
@@ -71,7 +71,7 @@ pub fn cmd_run_server(
         )));
     }
 
-    cmd_build(project_dir, profile, target, BuildRole::Server).map_err(CliError::from)?;
+    cmd_build(project_dir, profile, target, ImportRole::Server).map_err(CliError::from)?;
     let ctx = BuildContext::new_server(project_dir, profile, target)?;
     let executable = ctx.linked_executable_path().ok_or_else(|| {
         CliError::Other(format!(

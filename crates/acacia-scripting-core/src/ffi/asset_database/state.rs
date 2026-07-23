@@ -120,10 +120,9 @@ impl AssetDatabaseState {
             return;
         };
 
-        for record in manifest
-            .all_records()
-            .filter(|record| record.profile_name == "desktop")
-        {
+        for record in manifest.all_records().filter(|record| {
+            record.profile_name == acacia_asset::ImportTarget::default().cache_key()
+        }) {
             for output in &record.outputs {
                 let asset_id = output.asset_id.to_string();
                 let mut dependency_ids: Vec<String> = output

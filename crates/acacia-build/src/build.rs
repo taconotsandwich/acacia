@@ -14,6 +14,8 @@ mod assets;
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
 mod bundle_step;
+#[path = "build/cargo_graph.rs"]
+mod cargo_graph;
 #[path = "build/cargo_jobs.rs"]
 mod cargo_jobs;
 #[path = "build/content_group_assets.rs"]
@@ -24,12 +26,12 @@ mod content_group_format;
 mod content_groups;
 #[path = "build/context.rs"]
 mod context;
+#[path = "build/embedded_host.rs"]
+mod embedded_host;
 #[path = "build/engine_paths.rs"]
 mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
-#[path = "build/inline_host.rs"]
-mod inline_host;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -76,6 +78,7 @@ mod web_bridge;
 mod web_bundle;
 #[path = "build/web_managed.rs"]
 mod web_managed;
+pub use acacia_asset::ImportRole;
 use assets::{
     reset_build_data_dir, step_generate_project_audio_buses, step_import,
     step_merge_package_assets, step_pack_nodes,
@@ -85,7 +88,7 @@ use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 use context::validate_platform_build_package;
-pub use context::{BuildContext, BuildRole};
+pub use context::BuildContext;
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
@@ -101,8 +104,9 @@ use packages::step_resolve_packages;
 use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
-    acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+    acquire_host_runtime_build_lock, dynamic_plugin_cargo_features,
+    runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+    runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
@@ -138,7 +142,7 @@ pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: BuildRole,
+    role: ImportRole,
 ) -> Result<(), CliError> {
     cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
@@ -147,10 +151,15 @@ pub fn cmd_build_with_options(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: BuildRole,
+    role: ImportRole,
     options: BuildOptions,
 ) -> Result<(), CliError> {
-    if role.is_server() && !target.supports_server_build() {
+    if role == ImportRole::Editor {
+        return Err(CliError::Other(
+            "editor import role cannot produce a player build".to_string(),
+        ));
+    }
+    if role == ImportRole::Server && !target.supports_server_build() {
         return Err(CliError::Other(format!(
             "target '{}' does not support dedicated server builds",
             target.package_token()
@@ -158,8 +167,9 @@ pub fn cmd_build_with_options(
     }
 
     let mut ctx = match role {
-        BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
-        BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Client => BuildContext::new(project_dir, profile, target)?,
+        ImportRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+        ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,
@@ -196,14 +206,14 @@ pub fn cmd_build_with_options(
     step_merge_package_assets(&ctx)?;
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
-    step_pack_nodes(&ctx)?;
     let shaders = step_build_shader_library(&ctx)?;
-    step_pack_content_groups(&ctx, &shaders.project_assets)?;
-    step_generate_catalog(&ctx)?;
     step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
-    let runtime_dir = step_compile_runtime(&ctx, shaders.library_path.as_deref())?;
+    let runtime_dir = step_compile_runtime(&mut ctx, shaders.library_path.as_deref())?;
+    step_pack_nodes(&ctx)?;
+    step_pack_content_groups(&ctx, &shaders.project_assets)?;
+    step_generate_catalog(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
     let bundle_dir = step_bundle(&ctx, &linked_dir)?;
 

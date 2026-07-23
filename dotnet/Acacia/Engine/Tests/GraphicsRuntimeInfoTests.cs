@@ -95,6 +95,10 @@ public sealed class GraphicsRuntimeInfoTests
         Assert.Equal(GraphicsFactQuality.Exact, info.Adapter.AddressSpace.Quality);
         Assert.Equal(GraphicsPowerClass.Variable, info.Adapter.PowerClass.Value);
         Assert.False(info.Adapter.Headless.IsAvailable);
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = info.Adapter.Headless.Value;
+        });
         Assert.Equal(
             GraphicsQueueCapabilities.Graphics
                 | GraphicsQueueCapabilities.Compute
@@ -108,5 +112,14 @@ public sealed class GraphicsRuntimeInfoTests
         Assert.Equal(
             GraphicsSelectionOutcome.Selected,
             Assert.Single(info.SelectionAttempts).Outcome);
+
+        Assert.Throws<InvalidDataException>(() => GraphicsRuntimeInfoJson.Parse(
+            Encoding.UTF8.GetBytes(json.Replace(
+                "\"device_class\":\"external\"",
+                "\"device_class\":\"future\""))));
+        Assert.Throws<InvalidDataException>(() => GraphicsRuntimeInfoJson.Parse(
+            Encoding.UTF8.GetBytes(json.Replace(
+                "\"active_backend\":{\"id\":2,\"name\":\"metal\"}",
+                "\"active_backend\":{\"id\":2,\"name\":null}"))));
     }
 }

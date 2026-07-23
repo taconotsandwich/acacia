@@ -191,6 +191,7 @@ fn build_schedule_preserves_world() {
     assert_eq!(world.resource::<Counter>().value, 20);
 }
 
+#[cfg(feature = "native-plugin-dylib")]
 mod plugin_notifier {
     use std::path::Path;
     use std::sync::Mutex;

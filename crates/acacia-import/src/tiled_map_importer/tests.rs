@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{ImportContext, PlatformProfile};
+use acacia_asset::{ImportContext, ImportTarget};
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_node::file::NodeFile;

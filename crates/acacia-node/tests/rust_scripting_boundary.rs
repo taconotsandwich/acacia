@@ -1,0 +1,117 @@
+use acacia_ecs::World;
+use acacia_node::{
+    ensure_node_runtime, instantiate_node_file_with_sources, NodeComponentRegistry, NodeData,
+    NodeError, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, Transform2DData,
+    NODE_FILE_FORMAT,
+};
+use acacia_scripting_core::{
+    field_tlv, PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry,
+};
+use uuid::Uuid;
+
+const SCRIPT_NAME: &str = "quest::Follow";
+const ASSET_ID: Uuid = Uuid::from_u128(42);
+
+fn node(id: Uuid, parent: Option<Uuid>, scripts: acacia_binary::Table) -> NodeData {
+    NodeData {
+        id,
+        name: String::new(),
+        order: 0,
+        parent,
+        dimension: Some("2d".to_owned()),
+        #[cfg(feature = "dimension-3d")]
+        transform_3d: None,
+        #[cfg(feature = "dimension-2d")]
+        transform_2d: Some(Transform2DData::default()),
+        components: acacia_binary::Table::new(),
+        scripts,
+        refs: SerializedReferenceTable::new(),
+        instance: None,
+        overrides: None,
+    }
+}
+
+fn node_file(root: Uuid, child: Uuid, script_name: &str) -> NodeFile {
+    let mut fields = acacia_binary::Table::new();
+    fields.insert(
+        "target".to_owned(),
+        acacia_binary::Value::String(child.to_string()),
+    );
+    fields.insert(
+        "asset".to_owned(),
+        acacia_binary::Value::String(ASSET_ID.to_string()),
+    );
+    let mut scripts = acacia_binary::Table::new();
+    scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: String::new(),
+            format_version: NODE_FILE_FORMAT,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![
+            node(root, None, scripts),
+            node(child, Some(root), acacia_binary::Table::new()),
+        ],
+    }
+}
+
+#[test]
+fn native_reference_metadata_remaps_reusable_node_targets() {
+    let root = Uuid::new_v4();
+    let child = Uuid::new_v4();
+    let mut world = World::new();
+    ensure_node_runtime(&mut world);
+    let mut reference_fields = ScriptReferenceFieldRegistry::new();
+    reference_fields
+        .register_script(SCRIPT_NAME, vec![ScriptReferenceField::direct("target")])
+        .unwrap();
+    world.insert_resource(reference_fields);
+
+    let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let result = instantiate_node_file_with_sources(
+        &mut world,
+        &registry,
+        &node_file(root, child, SCRIPT_NAME),
+        None,
+        None,
+    )
+    .unwrap();
+
+    let root_entity = result.source_entities[&root];
+    let child_entity = result.source_entities[&child];
+    let expected = world.get_entity_id(child_entity).unwrap().to_string();
+    let pending = world
+        .get_component::<PendingScriptFields>(root_entity)
+        .unwrap();
+    let fields = field_tlv::decode_value_table(&pending.scripts[SCRIPT_NAME]).unwrap();
+    assert_eq!(fields["target"].as_str(), Some(expected.as_str()));
+    assert_eq!(
+        fields["asset"].as_str(),
+        Some(ASSET_ID.to_string().as_str())
+    );
+}
+
+#[test]
+fn reusable_node_rejects_fields_without_a_selected_script_owner() {
+    let root = Uuid::new_v4();
+    let child = Uuid::new_v4();
+    let mut world = World::new();
+    ensure_node_runtime(&mut world);
+    let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+
+    let error = instantiate_node_file_with_sources(
+        &mut world,
+        &registry,
+        &node_file(root, child, "missing::Script"),
+        None,
+        None,
+    )
+    .unwrap_err();
+
+    assert!(matches!(
+        error,
+        NodeError::UnclaimedScriptFields { script, .. } if script == "missing::Script"
+    ));
+}

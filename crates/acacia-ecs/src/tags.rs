@@ -90,36 +90,28 @@ impl Default for LayerNames {
 
 impl Resource for LayerNames {}
 
-/// Authored layer-vs-layer collision matrices, carried from project settings
-/// into the runtime world.
-///
-/// This is a dimension-agnostic bridge resource owned by `acacia-ecs` so the
-/// `acacia-app` settings layer can publish the authored matrices without
-/// depending on the physics crates (which depend on `acacia-app`, not the
-/// reverse). Each physics plugin reads this resource and applies the relevant
-/// matrix into its own `CollisionMatrix` / `CollisionMatrix2D` resource.
-///
-/// Each matrix is 32 rows of `u32` bitmasks: row `i` bit `j` set ⇒ layer `i`
-/// collides with layer `j`. The all-ones default means every layer collides
-/// with every other layer, matching the engine's "collide with everything"
-/// behavior for projects that never touched the matrix.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollisionMatrices {
-    /// 3D collision matrix rows (one `u32` mask per layer).
+    #[cfg(feature = "dimension-3d")]
     pub matrix_3d: [u32; 32],
-    /// 2D collision matrix rows (one `u32` mask per layer).
+    #[cfg(feature = "dimension-2d")]
     pub matrix_2d: [u32; 32],
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl Default for CollisionMatrices {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "dimension-3d")]
             matrix_3d: [u32::MAX; 32],
+            #[cfg(feature = "dimension-2d")]
             matrix_2d: [u32::MAX; 32],
         }
     }
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl Resource for CollisionMatrices {}
 
 /// Human-readable name for an entity. Used by the editor and debug systems.
@@ -230,6 +222,22 @@ mod tests {
         assert_eq!(names.get(1), Some("Gameplay"));
         assert_eq!(names.get(2), None);
         assert_eq!(names.get(3), Some("UI"));
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    #[test]
+    fn collision_matrix_storage_matches_selected_dimensions() {
+        let matrices = CollisionMatrices::default();
+        let selected_matrix_count = usize::from(cfg!(feature = "dimension-2d"))
+            + usize::from(cfg!(feature = "dimension-3d"));
+        assert_eq!(
+            std::mem::size_of::<CollisionMatrices>(),
+            selected_matrix_count * std::mem::size_of::<[u32; 32]>()
+        );
+        #[cfg(feature = "dimension-2d")]
+        assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);
+        #[cfg(feature = "dimension-3d")]
+        assert_eq!(matrices.matrix_3d, [u32::MAX; 32]);
     }
 
     #[test]

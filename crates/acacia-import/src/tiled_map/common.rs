@@ -63,10 +63,16 @@ pub(super) fn parse_render_order(s: &str) -> Result<RenderOrder, TiledParseError
 }
 
 pub(super) fn req_u32(v: &Value, field: &str) -> Result<u32, TiledParseError> {
-    v.get(field)
-        .and_then(|x| x.as_u64())
-        .map(|n| n as u32)
-        .ok_or_else(|| TiledParseError::MissingField(field.to_string()))
+    let value = v
+        .get(field)
+        .ok_or_else(|| TiledParseError::MissingField(field.to_string()))?;
+    value
+        .as_u64()
+        .and_then(|number| u32::try_from(number).ok())
+        .ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
 }
 
 pub(super) fn decode_base64_tile_data(

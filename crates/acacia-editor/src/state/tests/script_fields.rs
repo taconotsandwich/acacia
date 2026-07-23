@@ -8,7 +8,7 @@ fn attach_script_seeds_descriptor_defaults_and_omits_defaultless_fields() {
             field_with_default("speed", FieldType::F32, 3.5_f64),
             field_with_default("loops", FieldType::I32, 2_i64),
             // No default: the key must be omitted from the seeded table.
-            FieldDescriptor::new("target", "target", FieldType::String),
+            acacia_api_desc::field_descriptor!("target", "target", FieldType::String),
         ],
     );
 
@@ -44,7 +44,7 @@ fn script_inspector_fields_are_descriptor_driven_with_default_fallback() {
         vec![
             field_with_default("speed", FieldType::F32, 3.5_f64),
             // No default: renders as the field-type default, editable.
-            FieldDescriptor::new("target", "target", FieldType::String),
+            acacia_api_desc::field_descriptor!("target", "target", FieldType::String),
         ],
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
@@ -78,7 +78,7 @@ fn script_component_reference_row_keeps_component_type_filter() {
     );
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
-        vec![FieldDescriptor::new(
+        vec![acacia_api_desc::field_descriptor!(
             "target",
             "Target",
             FieldType::ComponentRef { component_type },
@@ -109,7 +109,11 @@ fn script_component_reference_row_keeps_component_type_filter() {
 fn set_script_field_writes_defaultless_field_and_is_undoable() {
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
-        vec![FieldDescriptor::new("target", "target", FieldType::String)],
+        vec![acacia_api_desc::field_descriptor!(
+            "target",
+            "target",
+            FieldType::String
+        )],
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
     // Pre-condition: the default-less field is absent from the seeded table,
@@ -280,7 +284,7 @@ fn script_array_insert_appends_element_default_and_materializes_absent_field() {
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
         // No default: the array key is omitted from the seeded table.
-        vec![FieldDescriptor::new(
+        vec![acacia_api_desc::field_descriptor!(
             "scores",
             "scores",
             FieldType::Array {
@@ -443,7 +447,7 @@ fn script_array_edit_round_trips_to_node_file() {
 fn script_array_of_unsupported_element_kind_degrades_to_read_only_row() {
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
-        vec![FieldDescriptor::new(
+        vec![acacia_api_desc::field_descriptor!(
             "grid",
             "grid",
             FieldType::Array {
@@ -541,7 +545,7 @@ fn script_without_manifest_entry_shows_non_blocking_notice() {
 /// to `field_type_default_value` (`Boolean(false)`).
 #[test]
 fn attach_component_seeds_bool_defaults_from_descriptor() {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.DefaultedSample").unwrap(),
         "DefaultedSample",
         "Defaulted Sample",
@@ -549,13 +553,15 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
+    let mut enabled = acacia_api_desc::field_descriptor!("Enabled", "Enabled", FieldType::Bool);
     enabled.default_value = Some(DescriptorValue::new(true));
     descriptor.fields.push(enabled);
     // No default_value: must fall back to field_type_default_value -> false.
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("Hidden", "Hidden", FieldType::Bool));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "Hidden",
+        "Hidden",
+        FieldType::Bool
+    ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 

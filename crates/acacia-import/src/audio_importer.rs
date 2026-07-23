@@ -90,10 +90,15 @@ impl Importer for AudioImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let Some(sidecar) = audio_sidecar_path(source) else {
             return Ok(ImportAnalysis::default());
@@ -164,7 +169,7 @@ impl Importer for AudioImporter {
         //   [4] data length (u32 LE)
         //   [N] original encoded audio data
         //
-        // The pipeline keys the cache directory by platform profile, so we
+        // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
         let output_path_str = ctx.cache_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();
@@ -298,7 +303,11 @@ mod tests {
         let source = Path::new("/project/assets/music.wav");
         let sidecar = Path::new("/project/assets/music.wav.audioimport").to_path_buf();
         let analysis = AudioImporter
-            .analyze(source, Path::new("/project/assets"))
+            .analyze(
+                source,
+                Path::new("/project/assets"),
+                &acacia_asset::ImporterSettings::empty(),
+            )
             .expect("analyze audio");
         assert_eq!(analysis.fingerprint_inputs, vec![sidecar.clone()]);
         assert_eq!(analysis.claimed_sources, vec![sidecar]);
@@ -317,6 +326,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = AudioImporter
@@ -358,6 +368,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = AudioImporter
             .import(&mut ctx)
@@ -386,6 +397,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = AudioImporter
@@ -413,6 +425,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = AudioImporter.import(&mut ctx);
@@ -463,6 +476,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = AudioImporter.import(&mut ctx);

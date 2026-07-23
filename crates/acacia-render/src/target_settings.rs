@@ -12,27 +12,42 @@ pub struct RenderTargetSettings {
     pub sample_count: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+pub enum RenderTargetSettingsError {
+    #[error("render_scale must be finite and greater than zero, found {render_scale}")]
+    InvalidRenderScale { render_scale: f32 },
+    #[error("sample_count must be one of 1, 2, 4, or 8, found {sample_count}")]
+    InvalidSampleCount { sample_count: u32 },
+}
+
 impl RenderTargetSettings {
+    pub fn validate(&self) -> Result<(), RenderTargetSettingsError> {
+        if !self.render_scale.is_finite() || self.render_scale <= 0.0 {
+            return Err(RenderTargetSettingsError::InvalidRenderScale {
+                render_scale: self.render_scale,
+            });
+        }
+        if !matches!(self.sample_count, 1 | 2 | 4 | 8) {
+            return Err(RenderTargetSettingsError::InvalidSampleCount {
+                sample_count: self.sample_count,
+            });
+        }
+        Ok(())
+    }
+
     pub fn scaled_extent(&self, width: u32, height: u32) -> (u32, u32) {
-        let scale = self.valid_render_scale();
+        self.validate()
+            .unwrap_or_else(|error| panic!("invalid render target settings: {error}"));
+        let scale = self.render_scale;
         let scaled_width = ((width.max(1) as f32) * scale).round().max(1.0) as u32;
         let scaled_height = ((height.max(1) as f32) * scale).round().max(1.0) as u32;
         (scaled_width, scaled_height)
     }
 
-    pub fn valid_sample_count(&self) -> u32 {
-        match self.sample_count {
-            1 | 2 | 4 | 8 => self.sample_count,
-            _ => Self::default().sample_count,
-        }
-    }
-
-    fn valid_render_scale(&self) -> f32 {
-        if self.render_scale.is_finite() && self.render_scale > 0.0 {
-            self.render_scale
-        } else {
-            Self::default().render_scale
-        }
+    pub fn sample_count(&self) -> u32 {
+        self.validate()
+            .unwrap_or_else(|error| panic!("invalid render target settings: {error}"));
+        self.sample_count
     }
 }
 
@@ -73,12 +88,15 @@ mod tests {
     }
 
     #[test]
-    fn invalid_render_scale_uses_default() {
+    fn invalid_render_scale_is_rejected() {
         let settings = RenderTargetSettings {
             render_scale: f32::NAN,
             ..Default::default()
         };
-        assert_eq!(settings.scaled_extent(100, 50), (100, 50));
+        assert!(matches!(
+            settings.validate(),
+            Err(RenderTargetSettingsError::InvalidRenderScale { .. })
+        ));
     }
 
     #[test]
@@ -87,22 +105,25 @@ mod tests {
     }
 
     #[test]
-    fn valid_sample_count_accepts_supported_msaa_values() {
+    fn supported_sample_counts_are_returned() {
         for sample_count in [1, 2, 4, 8] {
             let settings = RenderTargetSettings {
                 sample_count,
                 ..Default::default()
             };
-            assert_eq!(settings.valid_sample_count(), sample_count);
+            assert_eq!(settings.sample_count(), sample_count);
         }
     }
 
     #[test]
-    fn invalid_sample_count_uses_default() {
+    fn invalid_sample_count_is_rejected() {
         let settings = RenderTargetSettings {
             sample_count: 3,
             ..Default::default()
         };
-        assert_eq!(settings.valid_sample_count(), 1);
+        assert_eq!(
+            settings.validate(),
+            Err(RenderTargetSettingsError::InvalidSampleCount { sample_count: 3 })
+        );
     }
 }

@@ -24,6 +24,10 @@ impl Importer for ShaderImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let source_text = fs::read_to_string(source)?;
@@ -37,7 +41,7 @@ impl Importer for ShaderImporter {
             ));
         }
 
-        // Compose the per-profile cache directory from `ctx.cache_path` and
+        // Compose the target cache directory from `ctx.cache_path` and
         // swap the default `.bin` extension for `.shader`.
         let cache_bin = ctx.cache_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);
@@ -92,6 +96,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ShaderImporter
@@ -119,6 +124,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ShaderImporter.import(&mut ctx);

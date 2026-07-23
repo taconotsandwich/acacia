@@ -325,42 +325,6 @@ public static class AcaciaRenderPipeline
         ApplyConfigPayload(renderer.ToPipelineConfigPayload());
     }
 
-    /// <summary>
-    /// Merge the authored renderer asset additively into the plugin-assembled
-    /// runtime pipeline (validating, then layering authored features on top of
-    /// the live baseline) instead of replacing it wholesale.
-    /// </summary>
-    public static void ApplyRendererAdditive(AcaciaRendererAsset renderer)
-    {
-        ArgumentNullException.ThrowIfNull(renderer);
-        var errors = renderer.ValidateForAdditiveMerge()
-            .Where(diagnostic => diagnostic.Severity == AcaciaRenderPipelineDiagnosticSeverity.Error)
-            .ToArray();
-        if (errors.Length > 0)
-        {
-            var message = string.Join(
-                Environment.NewLine,
-                errors.Select(error => $"{error.Code}: {error.Message}"));
-            throw new InvalidOperationException($"Renderer asset is invalid:{Environment.NewLine}{message}");
-        }
-
-        ApplyConfigPayloadAdditive(renderer.ToPipelineConfigPayload());
-    }
-
-    /// <summary>
-    /// Apply the project's configured camera renderer asset additively on top
-    /// of the plugin-built pipeline. A clean no-op when the project has no
-    /// renderer configured for the requested source; a loud failure when one is
-    /// configured but cannot be loaded or merged. Invoked once at startup by the runtime.
-    /// </summary>
-    public static void ApplyProjectSettings(AcaciaRenderSourceKind sourceKind)
-    {
-        var renderer = TryLoadProjectCameraRenderer(sourceKind);
-        if (renderer is null)
-            return;
-        ApplyRendererAdditive(renderer);
-    }
-
     public static void ApplyDefaultForward(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload(includeUi));
 
@@ -438,29 +402,6 @@ public static class AcaciaRenderPipeline
                 {
                     throw new InvalidOperationException(
                         NativeErrors.Describe("Failed to apply render pipeline config", status));
-                }
-            }
-        }
-    }
-
-    internal static void ApplyConfigPayloadAdditive(byte[] configPayload)
-    {
-        ArgumentNullException.ThrowIfNull(configPayload);
-        if (configPayload.Length == 0)
-            throw new ArgumentException("Render pipeline config payload cannot be empty.", nameof(configPayload));
-
-        unsafe
-        {
-            fixed (byte* ptr = configPayload)
-            {
-                var status = NativeMethods.acacia_render_pipeline_apply_config_additive(
-                    (IntPtr)ptr,
-                    configPayload.Length);
-                if (status != StatusCode.Ok)
-                {
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe(
-                            "Failed to merge authored render pipeline config", status));
                 }
             }
         }

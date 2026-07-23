@@ -92,12 +92,11 @@ pub fn platform_build_targets() -> &'static [PlatformBuildTargetSpec] {
 /// New-project templates seed this package so a fresh project targets the
 /// host out of the box; profile data stays platform-neutral.
 pub fn host_platform_package_id() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "acacia-platform-windows"
-    } else if cfg!(target_os = "macos") {
-        "acacia-platform-macos"
-    } else {
-        "acacia-platform-linux"
+    match std::env::consts::OS {
+        "windows" => "acacia-platform-windows",
+        "macos" => "acacia-platform-macos",
+        "linux" => "acacia-platform-linux",
+        unsupported => panic!("unsupported project host platform '{unsupported}'"),
     }
 }
 

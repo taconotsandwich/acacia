@@ -1,15 +1,13 @@
 use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::parse_compression;
 use super::native_plugins::{
-    acquire_native_plugin_build_lock, configure_native_plugin_panic_strategy,
-    dylib_filename_for_target, native_plugin_dylib_output_path,
-    native_plugin_staticlib_output_path, snapshot_native_plugin_artifact,
-    staticlib_filename_for_target,
+    acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
+    snapshot_native_plugin_artifact, validate_rust_script_product,
 };
 use super::runtime::{
     build_features_cargo_features, content_compression_cargo_feature, remove_runtime_build_receipt,
     runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
-    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_V1,
+    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
@@ -131,11 +129,12 @@ include!("tests/project_context_tests.rs");
 include!("tests/project_web_tests.rs");
 include!("tests/asset_node_tests.rs");
 include!("tests/runtime_manifest_tests.rs");
+include!("tests/renderer_pipeline_tests.rs");
 include!("tests/managed_runtime_tests.rs");
 include!("tests/link_bundle_tests.rs");
 include!("tests/content_group_tests.rs");
 include!("tests/native_plugin_tests.rs");
 include!("tests/nativeaot_e2e_tests.rs");
-include!("tests/rust_static_e2e_tests.rs");
+include!("tests/rust_embedded_e2e_tests.rs");
 include!("tests/scripting_package_tests.rs");
 include!("tests/shader_validation_tests.rs");

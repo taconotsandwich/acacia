@@ -87,8 +87,8 @@ pub use node_importer::{NodeImporter, NODE_IMPORTER_FINGERPRINT};
 #[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;
 pub use pipeline::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, ArtifactChange,
-    ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
+    compose_importer_fingerprint_salt, compute_input_fingerprint, write_empty_import_manifest,
+    ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::{project_importer_registry, HostPluginRole, ProjectImporterCatalogError};

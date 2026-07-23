@@ -147,7 +147,7 @@ impl SkyboxPipelineRes {
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
-        let sample_count = target_settings.valid_sample_count();
+        let sample_count = target_settings.sample_count();
         let bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("skybox"),
@@ -381,6 +381,6 @@ mod tests {
             sample_count: 3,
             ..Default::default()
         };
-        assert_eq!(settings.valid_sample_count(), 1);
+        assert_eq!(settings.sample_count(), 1);
     }
 }

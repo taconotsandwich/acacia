@@ -1,46 +1,54 @@
+#[cfg(feature = "acacia-render3d")]
 use acacia_material::{
     CompositeFeature, DecalFeature, DeferredLightingFeature, ForwardPlusConfig,
     ForwardPlusLightingFeature, GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature,
     TonemapConfig, TonemapFeature, TransparentFeature,
 };
+#[cfg(feature = "acacia-render3d")]
 use acacia_post::{
     AntiAliasingConfig, AntiAliasingFeature, BloomConfig, BloomFeature, ColorGradingConfig,
     ColorGradingFeature, DepthCopyFeature, HiZBuildFeature, HiZConfig, SsaoConfig, SsaoFeature,
     SsrConfig, SsrFeature,
 };
+use acacia_render::config::RendererContext;
 use acacia_render::RenderFeature;
 #[cfg(feature = "acacia-ui")]
 use acacia_ui_paint::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
 
+// Every concrete feature these helpers configure -- shadows, GPU cull, indirect
+// draw, and the whole material/post stack -- lives behind `acacia-render`'s own
+// `render3d` gate, so none are constructible (and none of these helpers are
+// used) in a render2d-only build.
+#[cfg(feature = "acacia-render3d")]
 use super::settings::{
     anti_aliasing_mode_from_settings, color_grading_mode_from_settings,
     indirect_draw_config_from_settings, setting_bool, setting_f32, setting_f32_in_range,
     setting_non_negative_f32, setting_u32, setting_u32_at_least,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BuiltinFeatureContext {
-    Standard,
-    Renderer2D,
-}
-
-#[cfg(test)]
+#[cfg(all(test, feature = "acacia-render3d"))]
 pub(super) fn builtin_feature(
     id: &str,
     settings: &acacia_binary::Table,
 ) -> Result<Box<dyn RenderFeature>, String> {
-    builtin_feature_with_context(id, settings, BuiltinFeatureContext::Standard)
+    builtin_feature_with_context(id, settings, RendererContext::Standard)
 }
 
 pub(super) fn builtin_feature_with_context(
     id: &str,
     settings: &acacia_binary::Table,
-    _context: BuiltinFeatureContext,
+    _context: RendererContext,
 ) -> Result<Box<dyn RenderFeature>, String> {
+    // Only the 3D feature arms read settings; the 2D-constructible features
+    // (render2d, ui overlays) take none.
+    #[cfg(not(feature = "acacia-render3d"))]
+    let _ = settings;
     match id {
+        #[cfg(feature = "acacia-render3d")]
         "acacia::shadow_csm" => Ok(Box::new(ShadowFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::forward_plus_lighting" => Ok(Box::new(ForwardPlusLightingFeature::with_config(
             ForwardPlusConfig {
                 tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
@@ -53,11 +61,17 @@ pub(super) fn builtin_feature_with_context(
                 )?,
             },
         ))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::opaque_unlit" => Ok(Box::new(OpaqueUnlitFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::transparent" => Ok(Box::new(TransparentFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::gbuffer" => Ok(Box::new(GBufferFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::depth_copy" => Ok(Box::new(DepthCopyFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::decals" => Ok(Box::new(DecalFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::ssao" => Ok(Box::new(SsaoFeature::with_config(SsaoConfig {
             radius: setting_f32(settings, "radius", SsaoConfig::default().radius)?,
             bias: setting_f32(settings, "bias", SsaoConfig::default().bias)?,
@@ -73,8 +87,11 @@ pub(super) fn builtin_feature_with_context(
                 SsaoConfig::default().history_weight,
             )?,
         }))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::deferred_lighting" => Ok(Box::new(DeferredLightingFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::skybox" => Ok(Box::new(SkyboxFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::hiz_build" => Ok(Box::new(HiZBuildFeature::with_config(HiZConfig {
             max_mip_levels: setting_u32(
                 settings,
@@ -82,6 +99,7 @@ pub(super) fn builtin_feature_with_context(
                 HiZConfig::default().max_mip_levels,
             )?,
         }))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::ssr" => Ok(Box::new(SsrFeature::with_config(SsrConfig {
             max_steps: setting_u32(settings, "max_steps", SsrConfig::default().max_steps)?,
             thickness: setting_f32(settings, "thickness", SsrConfig::default().thickness)?,
@@ -93,6 +111,7 @@ pub(super) fn builtin_feature_with_context(
                 SsrConfig::default().history_weight,
             )?,
         }))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::bloom" => Ok(Box::new(BloomFeature::with_config(BloomConfig {
             enabled: true,
             threshold: setting_non_negative_f32(
@@ -119,6 +138,7 @@ pub(super) fn builtin_feature_with_context(
                 1,
             )?,
         }))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::color_grading" => {
             let defaults = ColorGradingConfig::default();
             Ok(Box::new(ColorGradingFeature::with_config(
@@ -132,6 +152,7 @@ pub(super) fn builtin_feature_with_context(
                 },
             )))
         }
+        #[cfg(feature = "acacia-render3d")]
         "acacia::tonemap" => Ok(Box::new(TonemapFeature::with_config(TonemapConfig {
             exposure: setting_non_negative_f32(
                 settings,
@@ -144,6 +165,7 @@ pub(super) fn builtin_feature_with_context(
                 TonemapConfig::default().contrast,
             )?,
         }))),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::anti_aliasing" => {
             let defaults = AntiAliasingConfig::default();
             Ok(Box::new(AntiAliasingFeature::with_config(
@@ -160,8 +182,8 @@ pub(super) fn builtin_feature_with_context(
         ))),
         #[cfg(feature = "acacia-ui")]
         "acacia::ui_overlay" => match _context {
-            BuiltinFeatureContext::Standard => Ok(Box::new(UiOverlayFeature)),
-            BuiltinFeatureContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
+            RendererContext::Standard => Ok(Box::new(UiOverlayFeature)),
+            RendererContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
             ))),
         },
@@ -169,7 +191,9 @@ pub(super) fn builtin_feature_with_context(
         "acacia::ui_screen_camera" => Ok(Box::new(UiScreenCameraFeature)),
         #[cfg(feature = "acacia-ui")]
         "acacia::ui_world_space" => Ok(Box::new(UiWorldSpaceFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::composite" => Ok(Box::new(CompositeFeature)),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::gpu_cull" => Ok(Box::new(acacia_render::GpuCullFeature {
             max_instances: setting_u32(
                 settings,
@@ -187,6 +211,7 @@ pub(super) fn builtin_feature_with_context(
             // variant here.
             ..Default::default()
         })),
+        #[cfg(feature = "acacia-render3d")]
         "acacia::indirect_draw" => Ok(Box::new(acacia_render::IndirectDrawFeature::with_config(
             indirect_draw_config_from_settings(settings)?,
         ))),

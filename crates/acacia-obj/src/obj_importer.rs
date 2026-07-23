@@ -79,6 +79,10 @@ impl Importer for ObjImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
@@ -87,6 +91,7 @@ impl Importer for ObjImporter {
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = obj_import_settings_path(source);
         Ok(ImportAnalysis {
@@ -366,7 +371,9 @@ mod tests {
         fs::write(&obj, "mtllib cube.mtl\nv 0 0 0\n").expect("write obj");
         fs::write(&mtl, "newmtl Material\n").expect("write mtl");
 
-        let analysis = ObjImporter.analyze(&obj, dir.path()).expect("analyze OBJ");
+        let analysis = ObjImporter
+            .analyze(&obj, dir.path(), &acacia_asset::ImporterSettings::empty())
+            .expect("analyze OBJ");
         assert_eq!(
             analysis.claimed_sources,
             vec![obj_import_settings_path(&obj)]

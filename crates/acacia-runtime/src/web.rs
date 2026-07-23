@@ -8,8 +8,6 @@ mod fetch;
 #[path = "web/managed.rs"]
 mod managed;
 
-#[cfg(feature = "scripting")]
-use crate::pending_scripts::attach_pending_managed_scripts;
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
@@ -19,9 +17,11 @@ use crate::{
     logging::init_logging,
     plugins,
     project_time::configure_fixed_timestep,
-    world_boot::{ensure_visible_world, load_startup_node_bytes},
+    world_boot::load_startup_node_bytes,
     RuntimeConfig, RuntimeError,
 };
+#[cfg(feature = "scripting")]
+use crate::{install_pending_script_attach_pass, route_pending_scripts};
 
 use boot_data::load_web_boot_data;
 #[cfg(feature = "scripting")]
@@ -125,6 +125,10 @@ async fn build_web_app(
         let web_2d_only = cfg!(feature = "acacia-render2d") && config.is_2d_only();
         plugins::base::add_platform_plugins_before_gpu(app, &config);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
+        #[cfg(feature = "acacia-compute")]
+        if config.has_package("acacia-compute") {
+            app.add_plugin(acacia_gpu::GpuComputePlugin);
+        }
         if web_2d_only {
             #[cfg(feature = "acacia-render2d")]
             plugins::render::add_2d_render_pipeline(app);
@@ -138,14 +142,17 @@ async fn build_web_app(
         }
         apply_project_name(app, &config);
         #[cfg(feature = "acacia-storage")]
-        if let Err(err) = configure_persistence(app, &config) {
-            tracing::warn!("{err}");
-        }
+        configure_persistence(app, &config).map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
-        acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
-        if let Err(err) = configure_fixed_timestep(app, &config) {
-            tracing::warn!("{err}");
+        let settings_report =
+            acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
+        if !settings_report.is_success() {
+            return Err(RuntimeError::Web(format!(
+                "failed to load project settings: {}",
+                settings_report.summary()
+            )));
         }
+        configure_fixed_timestep(app, &config).map_err(RuntimeError::Web)?;
 
         #[cfg(feature = "scripting")]
         {
@@ -154,29 +161,23 @@ async fn build_web_app(
             }
             let managed_scripts = init_web_managed_scripts(app)?;
             if managed_scripts {
-                acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+                acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None)
+                    .map_err(RuntimeError::Web)?;
             }
         }
         if let Some((path, bytes)) = startup_node {
             load_startup_node_bytes(app, &path, &bytes)?;
             tracing::info!("loaded startup node {path}");
         } else {
-            tracing::info!("no startup node configured; starting default world");
+            tracing::info!("no startup node configured; starting with an empty world");
         }
 
         #[cfg(feature = "scripting")]
         {
-            attach_pending_managed_scripts(&mut app.world);
+            route_pending_scripts(&mut app.world).map_err(RuntimeError::Web)?;
             acacia_script_cs::reconcile_managed_lifecycle_graph(app);
-            // Node assets spawned at runtime (`World.Spawn` from a script) carry the
-            // same `PendingScriptFields` the boot pass above drains; drain again at end
-            // of frame via `PostRender` so their authored scripts attach too.
-            app.add_exclusive_system(
-                acacia_ecs::Phase::PostRender,
-                attach_pending_managed_scripts,
-            );
+            install_pending_script_attach_pass(app);
         }
-        ensure_visible_world(app);
         Ok(())
     })?;
     Ok((app, primary_surface))

@@ -21,7 +21,7 @@ use std::path::PathBuf;
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-use acacia_asset::{Importer, PlatformProfile};
+use acacia_asset::{ImportTarget, Importer};
 use acacia_core::AssetId;
 #[cfg(all(
     feature = "acacia-import-gltf",
@@ -50,7 +50,9 @@ use acacia_import::ImportPipeline;
 use acacia_import::ObjImporter;
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
+    let dir = std::env::temp_dir()
+        .join(format!("acacia-model-dirty-{label}-{}", AssetId::new()))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }
@@ -89,7 +91,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .id;
     let fp_initial = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after first import")
         .input_fingerprint
         .clone();
@@ -112,7 +114,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     pipeline.import_all().expect("reimport after mtl edit");
     let fp_after_mtl = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after mtl edit")
         .input_fingerprint
         .clone();
@@ -136,7 +138,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .expect("reimport after sidecar create");
     let fp_after_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.active_profile().name)
+        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
         .expect("manifest entry after sidecar create")
         .input_fingerprint
         .clone();
@@ -182,7 +184,7 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
     let dir = make_temp_dir("version");
     let source = dir.join("tri.obj");
     fs::write(&source, CUBE_OBJ).expect("write obj");
-    let profile = PlatformProfile::default();
+    let profile = ImportTarget::default();
     let inputs: Vec<PathBuf> = Vec::new();
     let static_mode = compute_input_fingerprint(&source, &inputs, "v1-static", &profile)
         .expect("static V1 fingerprint");
@@ -199,8 +201,10 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
 #[test]
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 fn animation_package_transitions_invalidate_and_replace_model_outputs() {
-    let asset_dir = make_temp_dir("animation-toggle-assets");
-    let cache_dir = make_temp_dir("animation-toggle-cache");
+    let project_dir = make_temp_dir("animation-toggle-project");
+    let asset_dir = project_dir.join("assets");
+    let cache_dir = project_dir.join(".acacia-cache/test");
+    fs::create_dir_all(&asset_dir).expect("create asset directory");
     let source = asset_dir.join("skinned.gltf");
     fs::copy(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -208,7 +212,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         &source,
     )
     .expect("copy skinned glTF fixture");
-    let registry_path = cache_dir.join("assets.registry");
+    let registry_path = project_dir.join("assets.registry");
     let manifest_path = cache_dir.join("import.manifest");
     let animation_types = [
         "Skeleton",
@@ -280,6 +284,6 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
             .is_none_or(|type_name| !animation_types.contains(&type_name))
     }));
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    drop(static_again);
+    fs::remove_dir_all(&project_dir).ok();
 }

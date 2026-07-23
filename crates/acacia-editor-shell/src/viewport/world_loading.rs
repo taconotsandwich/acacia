@@ -21,8 +21,7 @@ use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
     /// Point the viewport at the project's mesh import cache so `set_world` can
-    /// load real geometry. `dir` is the per-profile import directory, e.g.
-    /// `<project>/.acacia-cache/imports/desktop`. Takes effect on the next
+    /// load real geometry. `dir` is the exact-target import directory. Takes effect on the next
     /// `set_world`/`reload_world`.
     pub fn set_mesh_cache_dir(&mut self, dir: PathBuf) {
         self.mesh_cache_dir = Some(dir);

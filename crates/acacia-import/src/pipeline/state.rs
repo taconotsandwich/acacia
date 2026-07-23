@@ -2,7 +2,20 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, AssetRegistryError, ImportManifest};
 
+use super::writer_lease::with_writer_lease;
 use super::ImportPipeline;
+
+pub fn write_empty_import_manifest(
+    project_root: &Path,
+    cache_dir: &Path,
+) -> Result<(), AssetRegistryError> {
+    with_writer_lease(project_root, || {
+        write_file_atomically(
+            &cache_dir.join("import.manifest"),
+            ImportManifest::new().to_toml()?.as_bytes(),
+        )
+    })
+}
 
 impl ImportPipeline {
     /// Load registry from `{project}/assets.registry` and manifest from
@@ -21,7 +34,7 @@ impl ImportPipeline {
 
     /// Save registry to `{project}/assets.registry` and manifest to
     /// `{cache_dir}/import.manifest`.
-    pub fn save_state(&self) -> Result<(), AssetRegistryError> {
+    pub fn save_state(&mut self) -> Result<(), AssetRegistryError> {
         let registry_path = self
             .asset_dir
             .parent()
@@ -37,7 +50,8 @@ impl ImportPipeline {
         registry_path: &Path,
         manifest_path: &Path,
     ) -> Result<(), AssetRegistryError> {
-        acacia_asset::validate_profile_cache_key(&self.active_profile.name)?;
+        self.ensure_writer_lease_for_registry(registry_path)?;
+        acacia_asset::validate_target_cache_key(&self.target.cache_key())?;
         if registry_path.exists() {
             let contents = std::fs::read_to_string(registry_path)?;
             self.registry = AssetRegistry::from_toml(&contents)?;
@@ -52,7 +66,7 @@ impl ImportPipeline {
                     ..
                 }) => {
                     self.manifest = ImportManifest::new();
-                    clear_generated_cache(manifest_path, &self.active_profile.name)?;
+                    clear_generated_cache(manifest_path, &self.target.cache_key())?;
                 }
                 Err(error) => return Err(error),
             }
@@ -61,14 +75,16 @@ impl ImportPipeline {
     }
 
     pub fn save_state_to_paths(
-        &self,
+        &mut self,
         registry_path: &Path,
         manifest_path: &Path,
     ) -> Result<(), AssetRegistryError> {
-        acacia_asset::validate_profile_cache_key(&self.active_profile.name)?;
+        self.ensure_writer_lease_for_registry(registry_path)?;
+        acacia_asset::validate_target_cache_key(&self.target.cache_key())?;
         write_file_atomically(registry_path, self.registry.to_toml()?.as_bytes())?;
         write_file_atomically(manifest_path, self.manifest.to_toml()?.as_bytes())?;
 
+        self.finish_writer_batch();
         Ok(())
     }
 }

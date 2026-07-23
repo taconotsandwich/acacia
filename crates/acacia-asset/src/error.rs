@@ -1,3 +1,6 @@
+#[cfg(any(feature = "authoring", test))]
+use std::path::PathBuf;
+
 #[derive(Debug, thiserror::Error)]
 pub enum AssetRegistryError {
     #[error("I/O error: {0}")]
@@ -16,10 +19,49 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
+    #[cfg(any(feature = "authoring", test))]
+    #[error("project import writer is already active at {path}")]
+    ImportWriterContended { path: PathBuf },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("failed to resolve project root {project_root} for import writer lease: {source}")]
+    ImportWriterLeaseResolve {
+        project_root: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("failed to open project import writer lease at {path}: {source}")]
+    ImportWriterLeaseOpen {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("failed to acquire project import writer lease at {path}: {source}")]
+    ImportWriterLeaseAcquire {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[cfg(any(feature = "authoring", test))]
+    #[error(
+        "project import writer lease scope changed from {held_path} to {requested_path} during one batch"
+    )]
+    ImportWriterLeaseScope {
+        held_path: PathBuf,
+        requested_path: PathBuf,
+    },
     #[error("unsupported {kind} schema version: {version}; expected {expected}")]
     UnsupportedSchema {
         kind: &'static str,
         version: u32,
         expected: u32,
     },
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryError {
+    fn from(error: crate::importer_settings::ImporterSettingsError) -> Self {
+        Self::Import(error.to_string())
+    }
 }

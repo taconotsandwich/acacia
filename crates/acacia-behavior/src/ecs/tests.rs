@@ -106,7 +106,7 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
 
     let cloned = app
         .world
-        .clone_entity_recursive(source, None, None)
+        .clone_entity_recursive(source, None)
         .expect("cloned entity");
 
     assert_eq!(

@@ -7,8 +7,10 @@ mod runtime;
 mod shutdown;
 
 pub use exit::AppExit;
-#[cfg(not(target_arch = "wasm32"))]
-pub use native_plugins::{DylibRegistry, DylibWatcher};
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+pub use native_plugins::DylibRegistry;
+#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+pub use native_plugins::DylibWatcher;
 pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregisterFn};
 pub use runtime::TickPanic;
 pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};

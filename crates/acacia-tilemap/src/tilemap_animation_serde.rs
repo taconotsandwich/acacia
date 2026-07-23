@@ -17,8 +17,11 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
         return;
     }
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let animator = world.get_component::<TilemapAnimator>(entity)?;
+        let Some(animator) = world.get_component::<TilemapAnimator>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Clip".into(),
@@ -32,7 +35,7 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
             "Autoplay".into(),
             acacia_binary::Value::Boolean(animator.autoplay()),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -56,6 +59,7 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut table = acacia_binary::Table::new();
         table.insert(
@@ -64,42 +68,46 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
         );
         table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
         table.insert("Autoplay".into(), acacia_binary::Value::Boolean(false));
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     }));
 
-    let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
-        SCHEMA_NAME,
-        "Tilemap Animator",
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires2D,
-    );
-    descriptor.fields.push(desc::FieldDescriptor::new(
-        "Clip",
-        "Clip",
-        desc::FieldType::AssetRef { asset_type: None },
-    ));
-    descriptor.fields.push(desc::FieldDescriptor::new(
-        "Speed",
-        "Speed",
-        desc::FieldType::F32,
-    ));
-    descriptor.fields.push(desc::FieldDescriptor::new(
-        "Autoplay",
-        "Autoplay",
-        desc::FieldType::Bool,
-    ));
+    let authoring_descriptor = {
+        let mut descriptor = desc::component_descriptor!(
+            desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
+            SCHEMA_NAME,
+            "Tilemap Animator",
+            desc::ComponentCategory::Rendering,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Requires2D,
+        );
+        descriptor.fields.push(desc::field_descriptor!(
+            "Clip",
+            "Clip",
+            desc::FieldType::AssetRef { asset_type: None },
+        ));
+        descriptor.fields.push(desc::field_descriptor!(
+            "Speed",
+            "Speed",
+            desc::FieldType::F32,
+        ));
+        descriptor.fields.push(desc::field_descriptor!(
+            "Autoplay",
+            "Autoplay",
+            desc::FieldType::Bool,
+        ));
+        descriptor
+    };
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
-        descriptor,
+        authoring_descriptor,
         ComponentTypeId::of::<TilemapAnimator>(),
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 fn required_asset_id(table: &acacia_binary::Table, field: &str) -> Result<AssetId, NodeError> {
@@ -167,7 +175,7 @@ mod tests {
         world.add_component(source, animator);
 
         let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let value = (descriptor.serialize_fn)(&world, source).unwrap();
+        let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, source).unwrap().unwrap();
         let loaded = world.spawn();
         (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
         let animator = world.get_component::<TilemapAnimator>(loaded).unwrap();

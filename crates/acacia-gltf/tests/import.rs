@@ -46,6 +46,7 @@ fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryErr
         AssetId::new(),
         source.to_string_lossy().into_owned(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = GltfImporter.import(&mut ctx)?;
     Ok(Imported {
@@ -65,6 +66,7 @@ fn import_bytes(name: &str, bytes: &[u8]) -> Imported {
         AssetId::new(),
         path.to_string_lossy().into_owned(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = GltfImporter
         .import(&mut ctx)

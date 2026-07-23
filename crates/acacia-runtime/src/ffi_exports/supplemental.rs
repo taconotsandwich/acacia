@@ -46,26 +46,42 @@ pub(super) fn retain_supplemental_ffi_exports() {
 #[cfg(feature = "acacia-audio")]
 fn retain_audio_exports() {
     retain!(acacia_script_cs::ffi::audio::acacia_audio_play);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio::acacia_audio_play_at);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio::acacia_audio_play_at_2d);
     retain!(acacia_script_cs::ffi::audio_voice::acacia_audio_voice_set_pan);
     retain!(acacia_script_cs::ffi::audio_voice::acacia_audio_voice_get_pan);
     retain!(acacia_script_cs::ffi::audio_voice::acacia_audio_voice_get_state);
     retain!(acacia_script_cs::ffi::audio_mixer::acacia_audio_mixer_set_bus_paused);
     retain!(acacia_script_cs::ffi::audio_mixer::acacia_audio_mixer_get_bus_paused);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_add);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_play);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_set_sound);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_clear_sound);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_has_sound);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_pause_all);
+    #[cfg(feature = "internal-core3d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source3d_resume_all);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_add);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_play);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_set_sound);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_clear_sound);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_has_sound);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_pause_all);
+    #[cfg(feature = "internal-core2d")]
     retain!(acacia_script_cs::ffi::audio_source::acacia_audio_source2d_resume_all);
 }
 

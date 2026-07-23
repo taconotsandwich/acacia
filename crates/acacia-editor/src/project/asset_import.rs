@@ -1,6 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_core::AssetId;
+use acacia_import::ImportOutcome;
 
 use crate::state::EditorState;
 
@@ -34,59 +35,6 @@ impl ProjectImportOptions {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ProjectImportOutcome {
-    pub asset_id: AssetId,
-    pub importer_id: String,
-    pub source_path: String,
-    pub executed: bool,
-    pub artifacts: Vec<ProjectArtifactChange>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ProjectArtifactChangeKind {
-    Added,
-    Updated,
-    Removed,
-    Unchanged,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ProjectArtifactChange {
-    pub kind: ProjectArtifactChangeKind,
-    pub asset_id: AssetId,
-    pub subasset: Option<String>,
-    pub type_name: String,
-    pub output_path: PathBuf,
-    pub output_hash: String,
-    pub dependencies: Vec<AssetId>,
-}
-
-impl From<acacia_import::ArtifactChangeKind> for ProjectArtifactChangeKind {
-    fn from(kind: acacia_import::ArtifactChangeKind) -> Self {
-        match kind {
-            acacia_import::ArtifactChangeKind::Added => Self::Added,
-            acacia_import::ArtifactChangeKind::Updated => Self::Updated,
-            acacia_import::ArtifactChangeKind::Removed => Self::Removed,
-            acacia_import::ArtifactChangeKind::Unchanged => Self::Unchanged,
-        }
-    }
-}
-
-impl From<acacia_import::ArtifactChange> for ProjectArtifactChange {
-    fn from(change: acacia_import::ArtifactChange) -> Self {
-        Self {
-            kind: change.kind.into(),
-            asset_id: change.asset_id,
-            subasset: change.subasset,
-            type_name: change.type_name,
-            output_path: change.output_path,
-            output_hash: change.output_hash,
-            dependencies: change.dependencies,
-        }
-    }
-}
-
 pub fn import_project_asset(
     state: &mut EditorState,
     path: &str,
@@ -100,7 +48,7 @@ pub fn import_project_asset_with_options(
     state: &mut EditorState,
     path: &str,
     options: ProjectImportOptions,
-) -> Result<ProjectImportOutcome, EditorProjectError> {
+) -> Result<ImportOutcome, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
     let source_file = resolve_asset_source_file(&project_dir, &relative_path)?
@@ -129,7 +77,7 @@ pub fn import_project_file_headless(
     project_dir: &Path,
     source_file: &Path,
     options: ProjectImportOptions,
-) -> Result<ProjectImportOutcome, EditorProjectError> {
+) -> Result<ImportOutcome, EditorProjectError> {
     import_project_file(project_dir, source_file, options)
 }
 
@@ -177,7 +125,7 @@ pub fn reimport_project_asset(
 /// worker reimported in one cycle; it is used only to phrase the console line.
 pub fn apply_background_import_outcome(
     state: &mut EditorState,
-    outcomes: &[ProjectImportOutcome],
+    outcomes: &[ImportOutcome],
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     state.set_assets_preserving_history(load_asset_registry(&project_dir)?);

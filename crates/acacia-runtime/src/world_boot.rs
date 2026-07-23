@@ -15,7 +15,7 @@ pub(crate) fn load_startup_node(
         .as_deref()
         .map(|path| data_dir.join(path))
     else {
-        tracing::info!("no startup node configured; starting default world");
+        tracing::info!("no startup node configured; starting with an empty world");
         return Ok(());
     };
 
@@ -247,205 +247,83 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
     policy
 }
 
-/// Scripting-stripped runtimes have no managed dispatcher to resolve the
-/// project's renderer asset through, so the additive merge is a clean no-op --
-/// exactly the behavior the merge already promises when no renderer resolves.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting")))]
-#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
+/// Apply the project's build-time-compiled renderer onto the plugin-assembled
+/// pipeline. The producer (`acacia-build`) resolves the project's selected
+/// camera renderer asset (2D or 3D) plus its feature assets and bakes the
+/// compiled `PipelineConfig` into the runtime manifest; this decodes that
+/// payload and layers its features onto the live `RenderPipeline` through the
+/// render crate's composition authority. There is no C#-at-boot renderer
+/// resolution -- the managed roundtrip this replaced is gone.
+///
+/// Called once during boot (see `boot_project`), before the startup node and
+/// first frame, and only when the `acacia-render` feature is compiled in: a
+/// renderer-less binary has no pipeline to merge onto. A clean no-op when the
+/// project baked no renderer payload (the plugin default stands). A malformed
+/// payload, an unknown feature id, or a renderer/dimension mismatch is a hard
+/// startup failure.
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
 pub(crate) fn apply_project_renderer_merge(
+    world: &mut acacia_ecs::World,
+    config: &RuntimeConfig,
+) -> Result<(), RuntimeError> {
+    let Some(payload) = config.renderer_pipeline.as_deref() else {
+        return Ok(());
+    };
+    let pipeline = acacia_render::PipelineConfig::from_binary(payload).map_err(|error| {
+        RuntimeError::Startup(format!(
+            "baked renderer pipeline payload is malformed: {error}"
+        ))
+    })?;
+    apply_compiled_renderer(world, &pipeline)
+}
+
+/// Merge a decoded renderer pipeline onto the live pipeline through the render
+/// crate's composition authority (reached via the scripting-FFI feature
+/// builder, the single crate that constructs the concrete downstream features).
+///
+/// Available whenever the build carries scripting plus at least one renderer
+/// package: the feature builder constructs 2D features (render2d, ui overlays)
+/// under `acacia-render2d` and the full 3D stack under `acacia-render3d`, so a
+/// 2D-only player can honor an authored 2D camera renderer.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-render",
+    feature = "scripting",
+    any(feature = "acacia-render2d", feature = "acacia-render3d")
+))]
+fn apply_compiled_renderer(
+    world: &mut acacia_ecs::World,
+    pipeline: &acacia_render::PipelineConfig,
+) -> Result<(), RuntimeError> {
+    acacia_script_cs::ffi::render_pipeline::apply_project_pipeline(world, pipeline)
+        .map_err(RuntimeError::Startup)?;
+    tracing::info!("applied build-compiled project renderer (additive startup merge)");
+    Ok(())
+}
+
+/// Fallback for render-capable builds without the concrete feature builder. The
+/// builder lives in the scripting-FFI crate and needs both `scripting` and a
+/// renderer package (`acacia-render2d` or `acacia-render3d`) to construct any
+/// authored feature; a render-core-only or scripting-less build has neither. A
+/// baked payload cannot be honored here, so surface it as a hard failure rather
+/// than silently dropping the authored renderer.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-render",
+    not(all(
+        feature = "scripting",
+        any(feature = "acacia-render2d", feature = "acacia-render3d")
+    ))
+))]
+fn apply_compiled_renderer(
     _world: &mut acacia_ecs::World,
-    _config: &RuntimeConfig,
-) {
-}
-
-/// Run the additive startup merge once: invoke the managed
-/// `ApplyProjectRenderer` entry, which loads the project's authored camera renderer
-/// asset and merges its features onto the plugin-assembled `RenderPipeline`.
-///
-/// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
-/// its feature assets resolve from the managed `DataBridge` cache without
-/// re-entering FFI) and before the first frame. A clean no-op when the project
-/// has no managed runtime (e.g. headless tests) or no callback resolved. On a
-/// non-zero return the merge failed (unloadable renderer, unknown feature id,
-/// rendering-path mismatch, ...); the managed side already wrote the detail to
-/// stderr, and this surfaces it loudly at `error` level.
-///
-/// Boot only calls this when the `acacia-render` feature is compiled in
-/// (see `boot_project`): a renderer-less binary (headless/server) has no
-/// pipeline to merge onto, and the managed apply entry would call
-/// `acacia_render_pipeline_*` natives that were compiled out. The `dead_code`
-/// allowance covers those builds, where only the tests still exercise this.
-#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
-pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
-    let Some(apply) = world
-        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
-        .and_then(|play| play.apply_project_renderer)
-    else {
-        return;
-    };
-
-    let Some(_world_guard) =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-    else {
-        tracing::error!("failed to enter world pointer while applying the project renderer");
-        return;
-    };
-
-    let source_kind = if config.is_2d_only() { 1 } else { 0 };
-
-    // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
-    // the `(i32) -> i32` signature.
-    let rc = unsafe { apply(source_kind) };
-    if rc == 0 {
-        let source_label = if source_kind == 1 {
-            "Camera2D"
-        } else {
-            "Camera3D"
-        };
-        tracing::info!("applied project {source_label} renderer asset (additive startup merge)");
-    } else {
-        tracing::error!(
-            "project renderer additive merge failed (code {rc}); the authored renderer asset \
-             was not applied -- see the managed error above"
-        );
-    }
-}
-
-pub(crate) fn ensure_visible_world(app: &mut App) {
-    #[cfg(not(feature = "acacia-render3d"))]
-    let _ = app;
-
-    #[cfg(feature = "acacia-render3d")]
-    {
-        let has_camera = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render::Camera3D>(entity)
-                .is_some()
-        });
-        let has_mesh = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render::MeshRenderer>(entity)
-                .is_some()
-        });
-        #[cfg(feature = "acacia-ui")]
-        let has_ui = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_ui::UICanvas>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-ui"))]
-        let has_ui = false;
-        #[cfg(feature = "acacia-render2d")]
-        let has_camera_2d = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render2d::Camera2D>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-render2d"))]
-        let has_camera_2d = false;
-        #[cfg(feature = "acacia-render2d")]
-        let has_sprite = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-render2d"))]
-        let has_sprite = false;
-        #[cfg(feature = "acacia-tilemap")]
-        let has_tilemap = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_tilemap::Tilemap>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-tilemap"))]
-        let has_tilemap = false;
-
-        // 2D worlds own their own camera + renderer set (`Camera2D` +
-        // `SpriteRenderer2D`/`Tilemap`). Don't spawn the 3D default camera or
-        // cube over them; that would composite a placeholder over 2D output.
-        let world_has_2d = has_camera_2d || has_sprite || has_tilemap;
-
-        if !has_camera && !world_has_2d {
-            spawn_default_camera(app);
-        }
-        if !has_mesh && !has_ui && !world_has_2d {
-            spawn_default_cube(app);
-        }
-    }
-}
-
-#[cfg(feature = "acacia-render3d")]
-fn spawn_default_camera(app: &mut App) {
-    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    let transform = acacia_ecs::GlobalTransform3D {
-        position: glam::Vec3::new(0.0, 0.0, 4.0),
-        rotation: glam::Quat::IDENTITY,
-        scale: glam::Vec3::ONE,
-    };
-    app.world.add_component(
-        entity,
-        acacia_ecs::LocalTransform3D {
-            position: transform.position,
-            rotation: transform.rotation,
-            scale: transform.scale,
-        },
-    );
-    app.world.add_component(entity, transform);
-    let camera = acacia_render::Camera3D {
-        clear_mode: acacia_render::CameraClearMode::SolidColor,
-        clear_color: [0.035, 0.04, 0.055, 1.0],
-        ..Default::default()
-    };
-    app.world.add_component(entity, camera);
-}
-
-#[cfg(feature = "acacia-render3d")]
-fn spawn_default_cube(app: &mut App) {
-    let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
-        0xacac_1a00_0000_0000_0000_0000_0000_0001,
-    ));
-    let material_id = acacia_render::MaterialId(acacia_core::AssetId::from_uuid(
-        uuid::Uuid::from_u128(0xacac_1a00_0000_0000_0000_0000_0000_0002),
-    ));
-
-    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(mesh_id);
-    mesh.set_loading();
-    mesh.set_loaded(acacia_mesh::cube_mesh());
-
-    if let Some(materials) = app
-        .world
-        .get_resource_mut::<acacia_material::MaterialStore>()
-    {
-        if !materials.contains(material_id) {
-            materials.insert(
-                material_id,
-                acacia_material::UnlitMaterial {
-                    base_color: [0.2, 0.65, 1.0, 1.0],
-                    ..Default::default()
-                },
-            );
-        }
-    }
-
-    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    app.world.add_component(
-        entity,
-        acacia_render::MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        acacia_render::MeshRenderer {
-            material: material_id,
-            enabled: true,
-            sort_layer: 0,
-            sort_order: 0,
-            casts_shadows: false,
-        },
-    );
+    _pipeline: &acacia_render::PipelineConfig,
+) -> Result<(), RuntimeError> {
+    Err(RuntimeError::Startup(
+        "project baked a renderer pipeline, but this build lacks the render feature builder \
+         (requires scripting plus a renderer package: acacia-render2d or acacia-render3d)"
+            .to_string(),
+    ))
 }
 
 #[cfg(all(test, feature = "server"))]

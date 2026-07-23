@@ -3,11 +3,14 @@ use std::collections::HashMap;
 use acacia_binary::Table;
 #[cfg(test)]
 use acacia_binary::Value;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(feature = "authoring")]
+use serde::Serialize;
 
 /// Generic storage for component data that doesn't have a typed Rust representation.
 /// Each component's data is stored as a format-neutral table keyed by component name.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default)]
+#[cfg_attr(feature = "authoring", derive(Serialize))]
 pub struct DynamicComponents {
     data: HashMap<String, Table>,
 }
@@ -159,6 +162,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "authoring")]
     fn json_roundtrip() {
         let mut dc = DynamicComponents::default();
         dc.set(
@@ -197,6 +201,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "authoring")]
     fn toml_roundtrip() {
         let mut dc = DynamicComponents::default();
         dc.set(

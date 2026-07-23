@@ -21,8 +21,9 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
-        c.active_profile = PlatformProfile::default();
+        c.target = ImportTarget::default();
         c
     };
 
@@ -83,6 +84,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         TiledMapImporter
             .import(&mut ctx)

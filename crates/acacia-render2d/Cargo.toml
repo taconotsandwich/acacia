@@ -9,6 +9,12 @@ default = ["render"]
 # as `acacia-tilemap`. Kept explicit so headless consumers can document that
 # they intentionally depend on the data surface only.
 asset-data = []
+authoring = [
+    "render",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 render = [
     "asset-data",
     "acacia-node/dimension-2d",
@@ -49,6 +55,7 @@ bytemuck = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 insta.workspace = true

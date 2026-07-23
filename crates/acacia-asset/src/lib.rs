@@ -2,13 +2,22 @@
 pub mod acaciadata;
 pub mod error;
 pub mod group;
+#[cfg(any(feature = "authoring", test))]
 pub mod hash;
+#[cfg(any(feature = "authoring", test))]
 pub mod importer;
+#[cfg(any(feature = "authoring", test))]
+pub mod importer_settings;
+#[cfg(any(feature = "authoring", test))]
 pub mod kind;
+#[cfg(any(feature = "authoring", test))]
 pub mod manifest;
+#[cfg(any(feature = "authoring", test))]
 pub mod node_instance;
-pub mod profile;
+#[cfg(any(feature = "authoring", test))]
 pub mod registry;
+#[cfg(any(feature = "authoring", test))]
+pub mod target;
 pub mod uri;
 
 #[cfg(any(feature = "authoring", test))]
@@ -17,26 +26,36 @@ pub use acaciadata::{
     read_type_header as read_acaciadata_type_header,
 };
 pub use error::AssetRegistryError;
-pub use group::{
-    encode_asset_group_v1, AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1,
-    EncodedAssetGroupV1, ASSET_GROUP_V1,
-};
+#[cfg(any(feature = "authoring", test))]
+pub use group::{encode_asset_group_v1, EncodedAssetGroupV1};
+pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET_GROUP_V1};
+#[cfg(any(feature = "authoring", test))]
 pub use hash::{hash_bytes, hash_file};
+#[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    profile_cache_path, project_import_cache_dir, project_import_manifest_path, ImportAnalysis,
+    project_import_cache_dir, project_import_manifest_path, target_cache_path, ImportAnalysis,
     ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
+#[cfg(any(feature = "authoring", test))]
+pub use importer_settings::{
+    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsError, ImporterSettingsSchema,
+};
+#[cfg(any(feature = "authoring", test))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", test))]
 pub use manifest::{import_record_outputs_are_valid, read_import_output};
+#[cfg(any(feature = "authoring", test))]
 pub use manifest::{
     normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
     ManifestKey, ManifestOutput, IMPORT_MANIFEST_SCHEMA,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
+#[cfg(any(feature = "authoring", test))]
 pub use node_instance::{NodeInstanceAsset, ResolvedNodeInstanceSource};
-pub use profile::validate_profile_cache_key;
-pub use profile::{PlatformProfile, TextureFormatOverride};
+#[cfg(any(feature = "authoring", test))]
 pub use registry::{AssetRegistry, RegistryEntry};
+#[cfg(any(feature = "authoring", test))]
+pub use target::{validate_target_cache_key, ImportRole, ImportTarget, TextureFormatOverride};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

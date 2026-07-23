@@ -1,11 +1,9 @@
-use serde::{Deserialize, Serialize};
-
 use crate::{DescriptorError, DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor};
 
-// ---------------------------------------------------------------------------
-// Component descriptors
-// ---------------------------------------------------------------------------
+#[cfg(feature = "authoring")]
+use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ComponentCategory {
@@ -32,8 +30,9 @@ pub enum ComponentCategory {
 /// present, e.g. `UICanvas` world-space mode).
 ///
 /// The model is dimension-open: a future kind (e.g. 4D) is one new variant.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase"))]
 pub enum ComponentDimension {
     /// Functions on any node; the only dimension a general node accepts.
     #[default]
@@ -44,6 +43,7 @@ pub enum ComponentDimension {
     Requires3D,
 }
 
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ComponentClassification {
@@ -54,6 +54,7 @@ pub struct ComponentClassification {
     pub script_visible: bool,
 }
 
+#[cfg(feature = "authoring")]
 impl ComponentClassification {
     pub const fn authoring() -> Self {
         Self {
@@ -86,57 +87,79 @@ impl ComponentClassification {
     }
 }
 
+#[cfg(feature = "authoring")]
 impl Default for ComponentClassification {
     fn default() -> Self {
         Self::authoring()
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "authoring",
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct ComponentDescriptor {
     pub id: DescriptorId,
     pub key: DescriptorKey,
     pub name: String,
+    #[cfg(feature = "authoring")]
     pub display_name: String,
+    #[cfg(feature = "authoring")]
     pub category: ComponentCategory,
+    #[cfg(feature = "authoring")]
     pub classification: ComponentClassification,
     /// The node dimension this component requires. Builtin descriptors classify
     /// this explicitly at construction so omitting it is a compile error.
     pub dimension: ComponentDimension,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "authoring",
+        serde(default, skip_serializing_if = "Vec::is_empty")
+    )]
     pub required: Vec<DescriptorRef>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "authoring",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub layout_hash: Option<u64>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "authoring",
+        serde(default, skip_serializing_if = "Vec::is_empty")
+    )]
     pub fields: Vec<FieldDescriptor>,
 }
 
 impl ComponentDescriptor {
-    /// Construct a component descriptor. `dimension` is required: every builtin
-    /// descriptor must state the node dimension it works on, so omitting it is a
-    /// compile error rather than a silent `Any`. Use `ComponentDimension::Any`
-    /// for components that function without a transform.
-    pub fn new(
-        key: DescriptorKey,
-        name: impl Into<String>,
-        display_name: impl Into<String>,
-        category: ComponentCategory,
-        classification: ComponentClassification,
-        dimension: ComponentDimension,
-    ) -> Self {
+    pub fn new(key: DescriptorKey, name: impl Into<String>, dimension: ComponentDimension) -> Self {
         Self {
             id: key.descriptor_id(),
             key,
             name: name.into(),
-            display_name: display_name.into(),
-            category,
-            classification,
+            #[cfg(feature = "authoring")]
+            display_name: String::new(),
+            #[cfg(feature = "authoring")]
+            category: ComponentCategory::Custom(String::new()),
+            #[cfg(feature = "authoring")]
+            classification: ComponentClassification::default(),
             dimension,
             required: Vec::new(),
             layout_hash: None,
             fields: Vec::new(),
         }
+    }
+
+    #[cfg(feature = "authoring")]
+    pub fn with_authoring(
+        mut self,
+        display_name: impl Into<String>,
+        category: ComponentCategory,
+        classification: ComponentClassification,
+    ) -> Self {
+        self.display_name = display_name.into();
+        self.category = category;
+        self.classification = classification;
+        self
     }
 
     pub fn validate(&self) -> Result<(), DescriptorError> {
@@ -164,4 +187,24 @@ impl ComponentDescriptor {
 
         Ok(())
     }
+}
+
+#[cfg(feature = "authoring")]
+#[macro_export]
+macro_rules! component_descriptor {
+    ($key:expr, $name:expr, $display_name:expr, $category:expr, $classification:expr, $dimension:expr $(,)?) => {
+        $crate::ComponentDescriptor::new($key, $name, $dimension).with_authoring(
+            $display_name,
+            $category,
+            $classification,
+        )
+    };
+}
+
+#[cfg(not(feature = "authoring"))]
+#[macro_export]
+macro_rules! component_descriptor {
+    ($key:expr, $name:expr, $display_name:expr, $category:expr, $classification:expr, $dimension:expr $(,)?) => {
+        $crate::ComponentDescriptor::new($key, $name, $dimension)
+    };
 }

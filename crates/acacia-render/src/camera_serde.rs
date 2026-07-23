@@ -7,6 +7,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use crate::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use crate::camera3d::{Camera3D, Projection};
 
+#[cfg(any(feature = "authoring", test))]
 fn clear_mode_to_str(mode: CameraClearMode) -> &'static str {
     match mode {
         CameraClearMode::Skybox => "Skybox",
@@ -26,6 +27,7 @@ fn clear_mode_from_str(value: &str) -> Option<CameraClearMode> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn render_type_to_str(render_type: CameraRenderType) -> &'static str {
     match render_type {
         CameraRenderType::Base => "Base",
@@ -119,8 +121,11 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<Camera3D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let cam = world.get_component::<Camera3D>(entity)?;
+        let Some(cam) = world.get_component::<Camera3D>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         match cam.projection {
             Projection::Perspective {
@@ -220,7 +225,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             "TargetTexture".into(),
             acacia_binary::Value::Integer(cam.target_texture as i64),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -315,6 +320,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let cam = Camera3D::default();
         let mut table = acacia_binary::Table::new();
@@ -390,10 +396,10 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             "TargetTexture".into(),
             acacia_binary::Value::Integer(cam.target_texture as i64),
         );
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     }));
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
         "Camera3D",
         "Camera3D",
@@ -401,103 +407,93 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
     );
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ProjectionType",
         "Projection",
-        desc::FieldType::Enum {
-            variants: vec!["Perspective".to_string(), "Orthographic".to_string()],
-        },
+        desc::enum_field_type!(vec!["Perspective".to_string(), "Orthographic".to_string(),]),
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
-        "Fov",
-        "FOV",
-        desc::FieldType::F32,
-    ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Fov", "FOV", desc::FieldType::F32,));
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Aspect",
         "Aspect",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "OrthographicSize",
         "Orthographic Size",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Near",
         "Near",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
-        "Far",
-        "Far",
-        desc::FieldType::F32,
-    ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Far", "Far", desc::FieldType::F32,));
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Enabled",
         "Enabled",
         desc::FieldType::Bool,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Priority",
         "Priority",
         desc::FieldType::I32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ClearMode",
         "Clear Mode",
-        desc::FieldType::Enum {
-            variants: vec![
-                "Skybox".to_string(),
-                "SolidColor".to_string(),
-                "DepthOnly".to_string(),
-                "DontClear".to_string(),
-            ],
-        },
+        desc::enum_field_type!(vec![
+            "Skybox".to_string(),
+            "SolidColor".to_string(),
+            "DepthOnly".to_string(),
+            "DontClear".to_string(),
+        ]),
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "RenderType",
         "Render Type",
-        desc::FieldType::Enum {
-            variants: vec!["Base".to_string(), "Overlay".to_string()],
-        },
+        desc::enum_field_type!(vec!["Base".to_string(), "Overlay".to_string()]),
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ClearColorR",
         "Clear Color R",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ClearColorG",
         "Clear Color G",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ClearColorB",
         "Clear Color B",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ClearColorA",
         "Clear Color A",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ViewportX",
         "Viewport X",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ViewportY",
         "Viewport Y",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ViewportWidth",
         "Viewport Width",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "ViewportHeight",
         "Viewport Height",
         desc::FieldType::F32,
@@ -505,32 +501,38 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     component_descriptor
         .fields
         .push(culling_mask_field("CullingMask", "Culling Mask"));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "TargetTexture",
         "Target Texture",
         desc::FieldType::U64,
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         "Camera3D",
         component_descriptor,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 /// Mark a `U32` field as a 32-bit layer bitmask so the inspector renders the
 /// layer-mask checklist (decoding authored layer names, and "All"/"None"
 /// summaries) instead of a raw integer -- mirrors
 /// `acacia_physics3d::node_descriptors::layer_mask_field`.
-fn culling_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    let mut descriptor = desc::FieldDescriptor::new(name, display_name, desc::FieldType::U32);
-    descriptor
-        .attributes
-        .push(desc::FieldAttribute::marker("Flags"));
+fn culling_mask_field(name: &'static str, _display_name: &'static str) -> desc::FieldDescriptor {
+    let descriptor = desc::field_descriptor!(name, _display_name, desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let descriptor = {
+        let mut descriptor = descriptor;
+        descriptor
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        descriptor
+    };
     descriptor
 }
 

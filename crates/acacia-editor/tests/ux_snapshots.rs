@@ -76,7 +76,7 @@ fn test_host(root: &Path) -> SnapshotEditor {
         .set_component_manifest_resolver(resolve_component_manifest_for_project);
     editor
         .session
-        .set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
+        .set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
     editor
 }
 
@@ -88,9 +88,8 @@ fn resolve_component_manifest_for_project(
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|err| err.to_string())?;
-    Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(
-        &packages,
-    ))
+    acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
+        .map_err(|error| error.to_string())
 }
 
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
@@ -279,7 +278,7 @@ fn spatial_only_type() -> EditorHostValue {
 }
 
 fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::DescriptorManifest {
-    let mut actor = ComponentDescriptor::new(
+    let mut actor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.UxActor").unwrap(),
         "UxActor",
         "UX Actor",
@@ -310,12 +309,12 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
         FieldType::Vec3,
         json!([0.0, 1.0, 0.0]),
     ));
-    actor.fields.push(FieldDescriptor::new(
+    actor.fields.push(acacia_api_desc::field_descriptor!(
         "target",
         "Target",
         FieldType::EntityRef,
     ));
-    actor.fields.push(FieldDescriptor::new(
+    actor.fields.push(acacia_api_desc::field_descriptor!(
         "icon",
         "Icon",
         FieldType::AssetRef {
@@ -325,7 +324,7 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
         },
     ));
 
-    let mut spatial = ComponentDescriptor::new(
+    let mut spatial = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.SpatialOnly").unwrap(),
         "SpatialOnly",
         "Spatial Only",
@@ -353,7 +352,7 @@ fn field_with_default(
     ty: FieldType,
     value: impl Into<Value>,
 ) -> FieldDescriptor {
-    let mut field = FieldDescriptor::new(name, display_name, ty);
+    let mut field = acacia_api_desc::field_descriptor!(name, display_name, ty);
     field.default_value = Some(DescriptorValue::new(value.into()));
     field
 }

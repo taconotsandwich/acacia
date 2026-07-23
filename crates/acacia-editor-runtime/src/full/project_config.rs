@@ -2,6 +2,10 @@ use std::path::{Path, PathBuf};
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
+#[cfg(feature = "editor-package-acacia-compute")]
+use acacia_gpu::GpuComputePlugin;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
@@ -35,6 +39,16 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         ))
     })?;
     let _ = &packages;
+    #[cfg(feature = "editor-package-acacia-render")]
+    if packages.contains("acacia-render") {
+        GpuPlugin::try_build(_app).map_err(|err| {
+            PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
+        })?;
+    }
+    #[cfg(feature = "editor-package-acacia-compute")]
+    if packages.contains("acacia-compute") {
+        _app.add_plugin(GpuComputePlugin);
+    }
     // Per-dimension registration: a project that selects only the 3D physics
     // package gets `Physics3DPlugin`, and a 2D-only selection gets only
     // `Physics2DPlugin` (added below). The plugins themselves guard against a
@@ -120,7 +134,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
 ///
 /// Note the parity gap vs. `acacia build`: this loads whatever is already built
 /// under `<crate>/target/debug` and never invokes cargo, so a plugin must be
-/// built (or rebuilt) out-of-band before pressing Play. `setup_native_play_plugins`
+/// built (or rebuilt) out-of-band before pressing Play. The native-play loader
 /// turns a missing artifact into a fatal, actionable error.
 pub(super) fn resolve_native_plugins(
     project_root: &Path,

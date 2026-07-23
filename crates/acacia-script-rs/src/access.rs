@@ -30,7 +30,7 @@
 //!   [`ResourceAccessRegistry`]: a small, host-supplied allowlist mapping the
 //!   canonical name of each script-facing resource to its real
 //!   `TypeId::of::<R>()`. A name absent from it is a hard load error. This keeps
-//!   v1 honest (no synthesized ids) and narrow (a curated, growing set the host
+//!   honest (no synthesized ids) and narrow (a curated, growing set the host
 //!   owns), and mirrors how component names register - without inventing an
 //!   engine-wide resource-name registry.
 //!
@@ -66,7 +66,7 @@ use crate::registry::NativeScriptRegistry;
 /// host builds this from the concrete resource types it chooses to expose to
 /// script access (a curated set that grows), registering each with
 /// [`register`](Self::register). Resolution rejects any declared resource name
-/// that is not present, which is what keeps v1 resource declarations honest: only
+/// that is not present, which keeps resource declarations honest: only
 /// resources the host can actually name resolve, and to their *real* ids.
 #[derive(Default, Clone, Debug)]
 pub struct ResourceAccessRegistry {

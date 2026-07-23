@@ -208,6 +208,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-render" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER")
         }
+        "acacia-compute" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE")
+        }
         "acacia-terrain" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN")
         }

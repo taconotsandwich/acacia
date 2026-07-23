@@ -125,6 +125,16 @@ unsafe extern "C" fn test_load_fn(
     0
 }
 
+unsafe extern "C" fn failing_load_fn(
+    _asset_id_ptr: *const u8,
+    _asset_id_len: i32,
+    _type_id: u64,
+    _payload_ptr: *const u8,
+    _payload_len: i32,
+) -> i32 {
+    1
+}
+
 fn build_server_with(
     entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)],
 ) -> acacia_loader::AssetServer {
@@ -199,6 +209,19 @@ fn reset_for_test() {
     LOAD_CALLS.lock().unwrap().clear();
 }
 
+fn install_test_data_bridge(world: &mut acacia_ecs::World, managed_types: &[&str]) {
+    let mut store = DataAssetStore::new();
+    for (index, name) in managed_types.iter().enumerate() {
+        store.register_type(index as u64 + 1, (*name).to_string());
+    }
+    world.insert_resource(store);
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn),
+        evict: None,
+        reload: None,
+    });
+}
+
 #[test]
 fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
     let _guard = PRE_CACHE_TEST_LOCK
@@ -228,13 +251,9 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(server);
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
 
-    let count = pre_cache_acaciadata(&mut world, None);
+    let count = pre_cache_acaciadata(&mut world, None).unwrap();
     assert_eq!(count, 1, "only the .acaciadata entry should pre-cache");
 
     let calls = LOAD_CALLS.lock().unwrap();
@@ -272,13 +291,9 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(server);
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
 
-    let count = pre_cache_acaciadata(&mut world, Some("startup"));
+    let count = pre_cache_acaciadata(&mut world, Some("startup")).unwrap();
     assert_eq!(count, 1);
 
     let calls = LOAD_CALLS.lock().unwrap();
@@ -287,15 +302,65 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
 }
 
 #[test]
-fn pre_cache_with_no_assetserver_is_noop() {
+fn pre_cache_excludes_unregistered_native_data_types() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let id = acacia_core::AssetId::new();
+    let server = build_server_with(&[(
+        id,
+        "project://assets/native/material.acaciadata",
+        bake("type = \"MobStatsData\"\nhp = 25\n"),
+        vec![],
+    )]);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(server);
+    install_test_data_bridge(&mut world, &[]);
+
+    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), 0);
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_propagates_managed_load_failure() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let id = acacia_core::AssetId::new();
+    let server = build_server_with(&[(
+        id,
+        "project://assets/data/invalid.acaciadata",
+        bake("type = \"MobStatsData\"\nhp = 25\n"),
+        vec![],
+    )]);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(server);
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
+    world.insert_resource(DataDispatcher {
+        load: Some(failing_load_fn),
+        evict: None,
+        reload: None,
+    });
+
+    let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
+    assert!(error.contains(&id.to_string()));
+}
+
+#[test]
+fn pre_cache_requires_an_asset_server() {
     let _guard = PRE_CACHE_TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let mut world = acacia_ecs::World::new();
-    let count = pre_cache_acaciadata(&mut world, None);
-    assert_eq!(count, 0);
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
+    let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
+    assert!(error.contains("requires AssetServer"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
@@ -316,19 +381,15 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
 
     let mut world = acacia_ecs::World::new();
     world.insert_resource(server);
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
 
     let outer_world_ptr = &mut world as *mut acacia_ecs::World;
     assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
         outer_world_ptr
     ));
 
-    let count = pre_cache_acaciadata(&mut world, None);
-    assert_eq!(count, 0, "pre_cache must refuse when world ptr already set");
+    let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
+    assert!(error.contains("outside every script dispatch window"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
@@ -344,7 +405,7 @@ fn pre_cache_project_settings_missing_dir_is_noop() {
     let dir = tempfile::tempdir().unwrap();
     let mut world = acacia_ecs::World::new();
     // No settings/project/ subdirectory exists under the temp data dir.
-    let count = pre_cache_project_settings(&mut world, dir.path());
+    let count = pre_cache_project_settings(&mut world, dir.path()).unwrap();
     assert_eq!(count, 0);
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
@@ -357,43 +418,40 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = dir.path().join("settings/project");
+    let settings_dir = dir.path().join("settings/player");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
-        settings_dir.join("render_pipeline.acaciadata"),
-        bake(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"c21532d2-6a12-49a7-9ce7-aa4cbe8c071c\"\n",
-        ),
+        settings_dir.join("player.acaciadata"),
+        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
     )
     .unwrap();
     // A non-.acaciadata sibling must be ignored.
     std::fs::write(settings_dir.join("notes.txt"), "ignore me").unwrap();
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &["PlayerSettings"]);
 
-    let count = pre_cache_project_settings(&mut world, dir.path());
+    let count = pre_cache_project_settings(&mut world, dir.path()).unwrap();
     assert_eq!(count, 1);
 
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
     // Cached under the stable id the managed `ProjectSettings.Get<T>()` looks
-    // up -- AssetId::from_stable_name("settings://render_pipeline").
+    // up -- AssetId::from_stable_name("settings://player").
     assert_eq!(
         calls[0].0,
-        acacia_core::AssetId::from_stable_name("settings://render_pipeline").to_string()
+        acacia_core::AssetId::from_stable_name("settings://player").to_string()
     );
     let table = decode_table(&calls[0].1);
-    assert_eq!(table["type"].as_str(), Some("AcaciaRenderPipelineAsset"));
-    assert!(table.contains_key("default_camera3d_renderer"));
+    assert_eq!(table["type"].as_str(), Some("PlayerSettings"));
+    assert_eq!(table["default_width"].as_integer(), Some(1280));
 }
 
 #[test]
-fn pre_cache_project_settings_uses_the_registered_native_scope() {
+fn pre_cache_project_settings_rejects_scope_mismatch() {
     let _guard = PRE_CACHE_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -401,17 +459,10 @@ fn pre_cache_project_settings_uses_the_registered_native_scope() {
 
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("settings/project");
-    let player_dir = dir.path().join("settings/player");
     std::fs::create_dir_all(&project_dir).unwrap();
-    std::fs::create_dir_all(&player_dir).unwrap();
     std::fs::write(
         project_dir.join("player.acaciadata"),
         bake("type = \"PlayerSettings\"\ndefault_width = 111\n"),
-    )
-    .unwrap();
-    std::fs::write(
-        player_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettings\"\ndefault_width = 222\n"),
     )
     .unwrap();
 
@@ -419,19 +470,40 @@ fn pre_cache_project_settings_uses_the_registered_native_scope() {
     registry.register::<acacia_app::PlayerConfig>();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(registry);
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    install_test_data_bridge(&mut world, &["PlayerSettings"]);
 
-    assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 1);
-    let calls = LOAD_CALLS.lock().unwrap();
-    assert_eq!(calls.len(), 1);
+    let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
+    assert!(error.contains("requires player scope"));
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_project_settings_excludes_native_only_provider() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = dir.path().join("settings/player");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("player.acaciadata"),
+        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
+    )
+    .unwrap();
+
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &[]);
+
     assert_eq!(
-        decode_table(&calls[0].1)["default_width"].as_integer(),
-        Some(222)
+        pre_cache_project_settings(&mut world, dir.path()).unwrap(),
+        0
     );
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -453,13 +525,10 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
     }
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(DataDispatcher {
-        load: Some(test_load_fn),
-        evict: None,
-        reload: None,
-    });
+    install_test_data_bridge(&mut world, &["CustomSettings"]);
 
-    assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 0);
+    let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
+    assert!(error.contains("duplicate runtime settings key 'custom'"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 

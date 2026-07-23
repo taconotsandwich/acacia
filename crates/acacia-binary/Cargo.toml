@@ -4,13 +4,9 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-authoring = ["dep:toml"]
+default = []
+authoring = []
 
 [dependencies]
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
-toml = { workspace = true, optional = true, features = ["parse", "display"] }
-
-[dev-dependencies]
-toml = { workspace = true, features = ["parse", "display"] }

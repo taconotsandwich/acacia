@@ -54,11 +54,11 @@ scale = [1.0, 1.0, 1.0]
         &mut world,
         &registry,
         toml_str,
-        Some(LocalTransform3D {
+        Some(NodeRootPlacement::D3(LocalTransform3D {
             position: Vec3::new(f32::INFINITY, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
-        }),
+        })),
     );
 
     assert!(matches!(
@@ -267,7 +267,7 @@ fn short_component_alias_is_rejected() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Speed>(
         "SpriteRenderer2D",
-        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
 
     let mut world = World::new();
@@ -340,10 +340,8 @@ Target = [10.0, 0.0, 0.0]
         .expect("entity must have PendingScriptFields");
 
     assert!(pending.scripts.contains_key("EnemyAI"));
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
-        &pending.scripts["EnemyAI"],
-    )
-    .unwrap();
+    let parsed =
+        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(5.0));
 }
 
@@ -391,15 +389,13 @@ enabled = false
     assert!(pending.scripts.contains_key("DisabledAI"));
     assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
     assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
-        &pending.scripts["EnabledAI"],
-    )
-    .unwrap();
+    let parsed =
+        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnabledAI"])
+            .unwrap();
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
-    let parsed = acacia_scripting_core::field_tlv::decode_value_table(
-        &pending.scripts["DisabledAI"],
-    )
-    .unwrap();
+    let parsed =
+        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["DisabledAI"])
+            .unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(7.0));
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
 }

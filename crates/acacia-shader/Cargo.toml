@@ -6,6 +6,7 @@ edition = "2021"
 [features]
 default = []
 authoring = ["dep:naga", "dep:xxhash-rust"]
+compute = ["acacia-gpu/compute"]
 graph-authoring = ["authoring", "dep:acacia-graph"]
 
 [dependencies]
@@ -21,6 +22,12 @@ xxhash-rust = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 insta.workspace = true
 serde_json.workspace = true
+
+[[test]]
+name = "shader_phase_gate"
+path = "tests/shader_phase_gate.rs"
+required-features = ["authoring", "compute"]

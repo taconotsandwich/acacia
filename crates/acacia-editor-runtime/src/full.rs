@@ -41,6 +41,8 @@ mod app_stack;
 mod backend;
 mod input;
 mod logs;
+mod native_manifest;
+mod native_play;
 mod navmesh;
 mod offscreen_render;
 mod project_config;
@@ -224,8 +226,7 @@ impl RuntimePlayBackend {
     /// Rust scripts they carry, returning the loaded package names for the play
     /// log. Prebuilt dev dylibs only (no build-on-play); a missing artifact is a
     /// fatal, actionable [`PlayError`] surfaced through the normal enter-failure
-    /// path. See `project_config::resolve_native_plugins` and
-    /// `acacia_runtime::setup_native_play_plugins`.
+    /// path. See `project_config::resolve_native_plugins`.
     fn load_native_play_plugins(
         app: &mut App,
         project_root: &Path,
@@ -238,8 +239,7 @@ impl RuntimePlayBackend {
         // script-output dir), so a later project load lists these Rust scripts in
         // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
-        acacia_runtime::setup_native_play_plugins(app, &plugins, &scripts_dir)
-            .map_err(PlayError::backend)?;
+        native_play::setup(app, &plugins, &scripts_dir).map_err(PlayError::backend)?;
         Ok(plugins.into_iter().map(|(name, _)| name).collect())
     }
 

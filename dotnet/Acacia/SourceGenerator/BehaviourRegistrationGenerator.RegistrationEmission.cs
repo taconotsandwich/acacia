@@ -338,9 +338,6 @@ namespace Acacia.SourceGenerator
             // (crates/acacia-script-cs/src/hosting/nativeaot/dlopen.rs) must
             // therefore be forwarded here; the engine's own [UnmanagedCallersOnly]
             // twins are never exported from a shared-library publish.
-            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_apply_project_renderer\")]");
-            sb.AppendLine("        public static int NativeApplyProjectRenderer(int sourceKind) => PlayModeRuntime.InvokeApplyProjectRenderer(sourceKind);");
-            sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_register_plugin_library\")]");
             sb.AppendLine("        public static void NativeRegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen) => ScriptBridge.InvokeRegisterPluginLibrary(namePtr, nameLen, pathPtr, pathLen);");
             sb.AppendLine();

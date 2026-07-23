@@ -278,7 +278,7 @@ pub enum ReferenceTableError {
     RevisionExhausted,
     #[error("invalid reference schema: {0}")]
     InvalidSchema(String),
-    #[error("unknown concrete reference type {0:#018x}")]
+    #[error("unknown concrete type ID {0:#018x}")]
     UnknownConcreteType(u64),
     #[error("reference type {full_name:?} ({concrete_type_id:#018x}) is not factory eligible")]
     ReferenceTypeNotFactoryEligible {

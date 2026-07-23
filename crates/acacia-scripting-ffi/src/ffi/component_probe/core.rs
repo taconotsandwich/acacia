@@ -1,17 +1,19 @@
 pub(super) fn exists(
-    world: &acacia_ecs::world::World,
-    entity: acacia_core::Entity,
+    _world: &acacia_ecs::world::World,
+    _entity: acacia_core::Entity,
     kind: u32,
 ) -> Option<bool> {
     match kind {
+        #[cfg(feature = "internal-core3d")]
         33 => Some(
-            world
-                .get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+            _world
+                .get_component::<acacia_ecs::transform3d::LocalTransform3D>(_entity)
                 .is_some(),
         ),
+        #[cfg(feature = "internal-core2d")]
         53 => Some(
-            world
-                .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+            _world
+                .get_component::<acacia_ecs::transform2d::LocalTransform2D>(_entity)
                 .is_some(),
         ),
         _ => None,

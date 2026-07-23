@@ -51,7 +51,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
 
     let clone = app
         .world
-        .clone_entity_recursive(source, None, None)
+        .clone_entity_recursive(source, None)
         .expect("clone managed reference entity");
     let clone_before_attach = managed_reference_table_snapshot(&app.world, clone);
     assert_ne!(clone_before_attach.owner, source_snapshot.owner);

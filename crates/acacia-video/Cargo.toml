@@ -7,6 +7,12 @@ edition = "2021"
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "world", "audio"]
+authoring = [
+    "world",
+    "acacia-api-desc/authoring",
+    "acacia-node/authoring",
+    "acacia-render/authoring",
+]
 ui = ["dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout", "dep:acacia-gpu"]
 # `world` drives video onto an in-world 3D surface: a `VideoPlayer` ECS
 # component uploads frames into a runtime texture and binds it to the entity's

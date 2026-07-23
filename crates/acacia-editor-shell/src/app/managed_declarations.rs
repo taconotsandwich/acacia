@@ -53,12 +53,28 @@ pub(super) fn reload_managed_editor_declarations_after_build(
 ) {
     match load_managed_editor_declarations(Some(script_assembly_path)) {
         Ok(declarations) => {
+            let manifest = session.borrow().component_manifest().cloned();
+            let manifest = match manifest {
+                Some(manifest) => manifest,
+                None => match build_builtin_manifest() {
+                    Ok(manifest) => manifest,
+                    Err(err) => {
+                        push_console_entry_synced(
+                            window,
+                            session,
+                            floating_windows,
+                            ConsoleEntry::warn(
+                                format!(
+                                    "Reloading managed editor plugins after Build Scripts failed: {err}"
+                                ),
+                                "managed editor",
+                            ),
+                        );
+                        return;
+                    }
+                },
+            };
             *managed_editor.borrow_mut() = declarations;
-            let manifest = session
-                .borrow()
-                .component_manifest()
-                .cloned()
-                .unwrap_or_else(build_builtin_manifest);
             let bridge = window.global::<EditorBridge>();
             let declarations = managed_editor.borrow();
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));

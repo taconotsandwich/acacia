@@ -1,7 +1,5 @@
 use std::path::Path;
 
-#[cfg(feature = "acacia-import-aseprite")]
-use acacia_asset::PlatformProfile;
 use acacia_asset::{
     AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
@@ -45,6 +43,10 @@ impl Importer for CatalogImporter {
             self.extensions.iter().copied(),
             ImportStage::Source,
         )
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -214,20 +216,18 @@ fn explicit_unknown_importer_id_is_an_error() {
 #[cfg(feature = "acacia-import-aseprite")]
 #[test]
 fn aseprite_extensions_have_one_independent_package_owner() {
-    let render2d =
-        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
-            matches!(package, "acacia-core" | "acacia-render" | "acacia-render2d")
-        });
+    let render2d = ImporterRegistry::with_package_filter(|package| {
+        matches!(package, "acacia-core" | "acacia-render" | "acacia-render2d")
+    });
     assert!(!render2d.has_importer_for_file(Path::new("hero.ase")));
     assert!(!render2d.has_importer_for_file(Path::new("hero.aseprite")));
 
-    let aseprite =
-        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
-            matches!(
-                package,
-                "acacia-core" | "acacia-render" | "acacia-render2d" | "acacia-import-aseprite"
-            )
-        });
+    let aseprite = ImporterRegistry::with_package_filter(|package| {
+        matches!(
+            package,
+            "acacia-core" | "acacia-render" | "acacia-render2d" | "acacia-import-aseprite"
+        )
+    });
     for source in ["hero.ase", "hero.aseprite"] {
         let metadata = aseprite
             .resolve(Path::new(source))

@@ -1,10 +1,17 @@
 use std::cell::{Cell, RefCell};
 
-use crate::types::{FfiTransform2D, FfiTransform3D};
-use acacia_core::{ComponentTypeId, Entity};
+#[cfg(all(feature = "managed", feature = "dimension-2d"))]
+use crate::types::FfiTransform2D;
+#[cfg(all(feature = "managed", feature = "dimension-3d"))]
+use crate::types::FfiTransform3D;
+#[cfg(feature = "managed")]
+use acacia_core::ComponentTypeId;
+use acacia_core::Entity;
 
+#[cfg(feature = "managed")]
 #[path = "script_commands/overlays.rs"]
 mod overlays;
+#[cfg(feature = "managed")]
 pub use overlays::*;
 #[path = "script_commands/apply.rs"]
 mod apply;
@@ -13,6 +20,7 @@ pub use apply::apply_core_commands;
 /// A deferred command recorded during script dispatch (core ECS operations only).
 #[derive(Debug)]
 pub enum CoreCommand {
+    #[cfg(feature = "managed")]
     Despawn(Entity),
     DespawnRecursive(Entity),
     /// Register a delayed-destroy timer for `entity` at the flush barrier,
@@ -30,12 +38,15 @@ pub enum CoreCommand {
         child: Entity,
         parent: Entity,
     },
+    #[cfg(feature = "managed")]
     RemoveParent(Entity),
+    #[cfg(feature = "managed")]
     InsertComponentById {
         entity: Entity,
         component_id: ComponentTypeId,
         data: Vec<u8>,
     },
+    #[cfg(feature = "managed")]
     RemoveComponentById {
         entity: Entity,
         component_id: ComponentTypeId,
@@ -53,39 +64,48 @@ pub enum CoreCommand {
         source: Entity,
         root: Entity,
     },
+    #[cfg(all(feature = "managed", feature = "dimension-3d"))]
     SetTransform {
         entity: Entity,
         transform: FfiTransform3D,
     },
+    #[cfg(all(feature = "managed", feature = "dimension-3d"))]
     SetPosition {
         entity: Entity,
         position: [f32; 3],
     },
+    #[cfg(all(feature = "managed", feature = "dimension-2d"))]
     SetTransform2D {
         entity: Entity,
         transform: FfiTransform2D,
     },
+    #[cfg(all(feature = "managed", feature = "dimension-2d"))]
     SetPosition2D {
         entity: Entity,
         position: [f32; 2],
     },
+    #[cfg(all(feature = "managed", feature = "dimension-2d"))]
     SetRotation2D {
         entity: Entity,
         rotation: f32,
     },
+    #[cfg(all(feature = "managed", feature = "dimension-2d"))]
     SetCamera2D {
         entity: Entity,
         camera: PendingCamera2D,
     },
+    #[cfg(feature = "managed")]
     SetName {
         entity: Entity,
         name: String,
     },
+    #[cfg(feature = "managed")]
     AddInstanceById {
         entity: Entity,
         component_id: ComponentTypeId,
         data: Vec<u8>,
     },
+    #[cfg(feature = "managed")]
     RemoveInstanceById {
         entity: Entity,
         component_id: ComponentTypeId,
@@ -96,9 +116,11 @@ pub enum CoreCommand {
 thread_local! {
     static DEFERRED_DEPTH: Cell<u32> = const { Cell::new(0) };
     static COMMANDS: RefCell<Vec<CoreCommand>> = const { RefCell::new(Vec::new()) };
+    #[cfg(feature = "managed")]
     static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
 
+#[cfg(feature = "managed")]
 pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
 
 /// Returns `true` if structural FFI calls should be deferred.
@@ -145,11 +167,13 @@ pub fn clear_commands() {
 /// Push a domain-specific deferred world mutation that does not belong in
 /// [`CoreCommand`]. This is used by crates that cannot depend on
 /// `acacia-scripting-ffi`'s domain command enum.
+#[cfg(feature = "managed")]
 pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + 'static) {
     WORLD_COMMANDS.with(|c| c.borrow_mut().push(Box::new(command)));
 }
 
 /// Take all buffered domain-specific world commands, leaving the buffer empty.
+#[cfg(feature = "managed")]
 pub fn take_world_commands() -> Vec<WorldCommand> {
     WORLD_COMMANDS.with(|c| {
         let mut commands = c.borrow_mut();
@@ -160,6 +184,7 @@ pub fn take_world_commands() -> Vec<WorldCommand> {
 }
 
 /// Drop all buffered domain-specific world commands without applying them.
+#[cfg(feature = "managed")]
 pub fn clear_world_commands() {
     WORLD_COMMANDS.with(|c| c.borrow_mut().clear());
 }
@@ -171,12 +196,13 @@ pub fn flush_core_commands(world: &mut acacia_ecs::World) {
 }
 
 /// Flush all buffered domain-specific world commands.
+#[cfg(feature = "managed")]
 pub fn flush_world_commands(world: &mut acacia_ecs::World) {
     for command in take_world_commands() {
         command(world);
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "managed"))]
 #[path = "script_commands/tests.rs"]
 mod tests;

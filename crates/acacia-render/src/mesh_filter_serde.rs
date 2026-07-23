@@ -12,14 +12,17 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "MeshFilter3D";
     let type_id = ComponentTypeId::of::<MeshFilter>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let filter = world.get_component::<MeshFilter>(entity)?;
+        let Some(filter) = world.get_component::<MeshFilter>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Mesh".to_string(),
             acacia_binary::Value::String(filter.mesh.id().to_string()),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -41,16 +44,19 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let mut default_table = acacia_binary::Table::new();
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "Mesh".to_string(),
         acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
-        acacia_binary::Value::Table(default_table.clone())
+        Ok(acacia_binary::Value::Table(default_table.clone()))
     }));
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.render3d.MeshFilter3D").unwrap(),
         schema_name,
         schema_name,
@@ -58,21 +64,22 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
     );
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Mesh",
         "Mesh",
         desc::FieldType::AssetRef { asset_type: None },
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         component_descriptor,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 fn parse_asset_id_field(

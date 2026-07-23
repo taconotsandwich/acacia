@@ -2,10 +2,14 @@
 
 mod expand;
 mod normalize;
+#[cfg(feature = "scripting")]
+mod script_references;
 mod types;
 
 pub use expand::*;
 pub use normalize::*;
+#[cfg(feature = "scripting")]
+pub use script_references::*;
 pub use types::*;
 
 #[cfg(test)]

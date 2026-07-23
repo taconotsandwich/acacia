@@ -4,7 +4,7 @@ use super::*;
 fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     let implementer_name = "Game.EnemyTarget";
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.Owner").unwrap(),
         "Owner",
         "Owner",
@@ -12,7 +12,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {
@@ -34,27 +34,31 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             }],
         },
     };
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "targets",
         "Targets",
         FieldType::Array {
             element: Box::new(reference_type.clone()),
         },
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "aggregate_targets",
         "Aggregate Targets",
         FieldType::Array {
             element: Box::new(FieldType::Table {
                 fields: vec![
-                    FieldDescriptor::new(
+                    acacia_api_desc::field_descriptor!(
                         "Holder",
                         "Holder",
                         FieldType::Table {
-                            fields: vec![FieldDescriptor::new("Target", "Target", reference_type)],
+                            fields: vec![acacia_api_desc::field_descriptor!(
+                                "Target",
+                                "Target",
+                                reference_type
+                            )],
                         },
                     ),
-                    FieldDescriptor::new("Weight", "Weight", FieldType::I32),
+                    acacia_api_desc::field_descriptor!("Weight", "Weight", FieldType::I32),
                 ],
             }),
         },

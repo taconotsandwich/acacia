@@ -323,10 +323,10 @@ internal static class NativeLibraryResolver
             PluginLibraryMap.TryGetValue(libraryName, out path);
         }
 
-        // RELEASE static linking: a plugin compiled as a staticlib is
-        // force-linked into the host executable, so it is registered with the
-        // `@main` token instead of a file path. Resolve it to the host
-        // process, mirroring the `acacia_ffi` path above.
+        // A release embedded-host product links its sole plugin into the host
+        // executable, so it is registered with the `@main` token instead of a
+        // file path. Resolve it to the host process, mirroring the
+        // `acacia_ffi` path above.
         if (path == "@main")
             return NativeLibrary.GetMainProgramHandle();
 

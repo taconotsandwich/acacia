@@ -133,7 +133,6 @@ fn run_pending_destroy_attach_case(mode: u8) {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: pending_destroy_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
     let mut dispatcher = acacia_scripting_core::ScriptDispatcher::new();

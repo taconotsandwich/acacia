@@ -1,18 +1,17 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::file::NodeFile;
 
 /// Component attached to node instance roots, tracking the authored source node path.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NodeInstance {
     pub source_path: String,
 }
 
 /// Source-node metadata for each runtime entity materialized from a node asset.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NodeInstanceSource {
     pub source_path: String,
     pub source_node: Uuid,

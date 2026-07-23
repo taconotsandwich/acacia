@@ -116,15 +116,12 @@ pub fn cmd_import_model(
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?;
 
-    let mut pipeline = project_importer_registry(
-        project_dir,
-        &manifest,
-        Default::default(),
-        HostPluginRole::Client,
-        |package| engine_packages.contains(package),
-    )
-    .map_err(|error| CliError::Other(error.to_string()))?
-    .into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline =
+        project_importer_registry(project_dir, &manifest, HostPluginRole::Client, |package| {
+            engine_packages.contains(package)
+        })
+        .map_err(|error| CliError::Other(error.to_string()))?
+        .into_pipeline(&asset_dir, &cache_dir);
     pipeline.load_state()?;
 
     let mut imported_sidecar_ids = Vec::new();

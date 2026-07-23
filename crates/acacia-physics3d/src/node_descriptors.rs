@@ -13,18 +13,16 @@ pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
                 field(
                     "type",
                     "Type",
-                    desc::FieldType::Enum {
-                        variants: vec![
-                            "Sphere".to_string(),
-                            "Box".to_string(),
-                            "Capsule".to_string(),
-                            "Cylinder".to_string(),
-                            "Cone".to_string(),
-                            "ConvexHull".to_string(),
-                            "TriMesh".to_string(),
-                            "Heightfield".to_string(),
-                        ],
-                    },
+                    desc::enum_field_type!(vec![
+                        "Sphere".to_string(),
+                        "Box".to_string(),
+                        "Capsule".to_string(),
+                        "Cylinder".to_string(),
+                        "Cone".to_string(),
+                        "ConvexHull".to_string(),
+                        "TriMesh".to_string(),
+                        "Heightfield".to_string(),
+                    ]),
                 ),
                 field("radius", "Radius", desc::FieldType::F32),
                 field("half_height", "Half Height", desc::FieldType::F32),
@@ -105,13 +103,11 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
                 field(
                     "body_type",
                     "Body Type",
-                    desc::FieldType::Enum {
-                        variants: vec![
-                            "Dynamic".to_string(),
-                            "Kinematic".to_string(),
-                            "Static".to_string(),
-                        ],
-                    },
+                    desc::enum_field_type!(vec![
+                        "Dynamic".to_string(),
+                        "Kinematic".to_string(),
+                        "Static".to_string(),
+                    ]),
                 ),
                 field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
                 field("linear_damping", "Linear Damping", desc::FieldType::F32),
@@ -158,14 +154,17 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
 
 fn physics_descriptor(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
-    let display_name = dimensioned_component_display_name(name, display_name);
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(format!("acacia.physics3d.{name}")).unwrap(),
         name,
-        display_name,
+        if name.ends_with("2D") || name.ends_with("3D") {
+            name
+        } else {
+            _display_name
+        },
         desc::ComponentCategory::Physics,
         desc::ComponentClassification::authoring(),
         // The 3D physics family (colliders, rigidbody, character controller)
@@ -176,23 +175,12 @@ fn physics_descriptor(
     descriptor
 }
 
-fn dimensioned_component_display_name(
-    name: &'static str,
-    display_name: &'static str,
-) -> &'static str {
-    if name.ends_with("2D") || name.ends_with("3D") {
-        name
-    } else {
-        display_name
-    }
-}
-
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 /// A `u32` collision-layer mask. The `Flags` attribute marks the field as a
@@ -200,10 +188,15 @@ fn field(
 /// authored layer names) instead of a raw integer field. The same attribute
 /// name backs the C# `[Flags]` script-field mapping, so both share one widget.
 fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    let mut descriptor = field(name, display_name, desc::FieldType::U32);
-    descriptor
-        .attributes
-        .push(desc::FieldAttribute::marker("Flags"));
+    let descriptor = field(name, display_name, desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let descriptor = {
+        let mut descriptor = descriptor;
+        descriptor
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        descriptor
+    };
     descriptor
 }
 
@@ -211,14 +204,12 @@ fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::F
     field(
         name,
         display_name,
-        desc::FieldType::Enum {
-            variants: vec![
-                "Average".to_string(),
-                "Minimum".to_string(),
-                "Maximum".to_string(),
-                "Multiply".to_string(),
-            ],
-        },
+        desc::enum_field_type!(vec![
+            "Average".to_string(),
+            "Minimum".to_string(),
+            "Maximum".to_string(),
+            "Multiply".to_string(),
+        ]),
     )
 }
 

@@ -26,11 +26,9 @@
 //! # Scheduling
 //!
 //! [`attach_pending_native_scripts`] is the testable core: hand it a world and a
-//! registry and it runs one pass. Where it runs in the frame - and how the
-//! registry is threaded in - is fixed by [`crate::schedule`] and installed by
-//! the boot wiring: a world-exclusive system at
-//! [`Phase::EarlyUpdate`](crate::schedule::NATIVE_SCRIPT_ATTACH_PHASE), strictly
-//! before the managed attach pass.
+//! registry and it runs one pass. The runtime's shared end-of-frame script
+//! router invokes the native pass before the managed pass, then rejects any
+//! authored script fields neither selected host consumed.
 //!
 //! # SAFETY: the move-out attach pattern
 //!
@@ -313,9 +311,18 @@ unsafe fn init_and_insert(
 fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, name: &str) {
     // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `entity` is the
     // one just iterated/attached, alive here, and uniquely borrowed via `&mut`.
-    if let Some(ptr) = unsafe { world.get_component_ptr_mut_by_id(entity, pending_id) } {
-        let pending = unsafe { &mut *ptr.cast::<PendingScriptFields>() };
-        pending.remove(name);
+    let remove_component =
+        if let Some(ptr) = unsafe { world.get_component_ptr_mut_by_id(entity, pending_id) } {
+            let pending = unsafe { &mut *ptr.cast::<PendingScriptFields>() };
+            pending.remove(name);
+            pending.is_empty()
+        } else {
+            false
+        };
+    if remove_component {
+        world
+            .remove_component_by_id(entity, pending_id)
+            .expect("pending script field component removal must succeed");
     }
 }
 

@@ -41,12 +41,14 @@ pub struct AssetGroupRecordV1 {
     payload_start: usize,
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug)]
 pub struct EncodedAssetGroupV1 {
     bytes: Vec<u8>,
     records: Vec<AssetGroupRecordV1>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl EncodedAssetGroupV1 {
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
@@ -61,6 +63,7 @@ impl EncodedAssetGroupV1 {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn encode_asset_group_v1(
     compression: AssetGroupCompressionV1,
     assets: &[(AssetId, &[u8])],

@@ -2,14 +2,22 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, MaybeUninit};
 
-use acacia_core::{AssetId, Entity};
-use glam::{Quat, Vec2, Vec3};
+#[cfg(feature = "dimension-2d")]
+use acacia_core::AssetId;
+use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use glam::Vec2;
+#[cfg(feature = "dimension-3d")]
+use glam::{Quat, Vec3};
 
-use crate::types::{
-    FfiJoint, FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D,
-};
+#[cfg(feature = "dimension-3d")]
+use crate::types::{FfiJoint, FfiLight, FfiRigidbody3D, FfiTransform3D};
+#[cfg(feature = "dimension-2d")]
+use crate::types::{FfiLight2D, FfiTransform2D};
 
+#[cfg(feature = "dimension-2d")]
 type TilemapTileWrites = HashMap<(u32, u32), Option<u32>>;
+#[cfg(feature = "dimension-2d")]
 type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 
 /// Per-entity pending transform writes for the currently-dispatching script.
@@ -19,6 +27,7 @@ type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 /// value-write variants (`SetPosition`, `SetTransform`) so getters can return
 /// read-your-writes results merged field-wise over the live component.
 #[derive(Debug, Default, Clone, Copy)]
+#[cfg(feature = "dimension-3d")]
 pub struct PendingTransform {
     pub position: Option<Vec3>,
     pub rotation: Option<Quat>,
@@ -32,6 +41,7 @@ pub struct PendingTransform {
 /// current deferred dispatch scope, so the 2D getters can return
 /// read-your-writes results merged field-wise over the live component.
 #[derive(Debug, Default, Clone, Copy)]
+#[cfg(feature = "dimension-2d")]
 pub struct PendingTransform2D {
     pub position: Option<Vec2>,
     pub rotation: Option<f32>,
@@ -48,6 +58,7 @@ pub struct PendingTransform2D {
 /// (the three projection/clear/render enums as their raw `u8`) to keep this
 /// module free of those types; the FFI boundary converts to/from `FfiCamera3D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-3d")]
 pub struct PendingCamera3D {
     pub fov: f32,
     pub aspect: f32,
@@ -81,6 +92,7 @@ pub struct PendingCamera3D {
 /// this module free of those types; the FFI boundary converts to/from
 /// `FfiRigidbody2D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-2d")]
 pub struct PendingRigidbody2D {
     pub gravity_scale: f32,
     pub linear_damping: f32,
@@ -106,6 +118,7 @@ pub struct PendingRigidbody2D {
 /// [`PendingCamera3D`]/[`PendingRigidbody2D`]); the FFI boundary converts to/from
 /// the layout-compatible `FfiCamera2D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-2d")]
 pub struct PendingCamera2D {
     pub zoom: f32,
     pub background_color_r: f32,
@@ -125,6 +138,7 @@ pub struct PendingCamera2D {
 
 /// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-2d")]
 pub struct PendingSpriteRenderer {
     pub sprite: Option<AssetId>,
     pub flip_x: Option<bool>,
@@ -137,6 +151,7 @@ pub struct PendingSpriteRenderer {
 /// script. Whole-component writes fill the component fields; field writes set
 /// only the touched value.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-3d")]
 pub struct PendingMeshRenderer {
     pub material: Option<[u8; 16]>,
     pub sort_order: Option<u16>,
@@ -148,6 +163,7 @@ pub struct PendingMeshRenderer {
 
 /// Per-entity pending `Decal3D` write for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-3d")]
 pub struct PendingDecal {
     pub material: [u8; 16],
     pub priority: i32,
@@ -159,6 +175,7 @@ pub struct PendingDecal {
 /// Per-entity pending `BillboardRenderer3D` write for the
 /// currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[cfg(feature = "dimension-3d")]
 pub struct PendingBillboardRenderer {
     pub material: [u8; 16],
     pub size_x: f32,
@@ -170,58 +187,38 @@ pub struct PendingBillboardRenderer {
 
 thread_local! {
     static OVERLAY_SCOPE_ACTIVE: Cell<bool> = const { Cell::new(false) };
-    /// Phase-wide read-through overlay for successful deferred 3D transform
-    /// writes. Cleared when the managed packet scope ends.
-    static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> =
-        RefCell::new(HashMap::new());
-    /// Phase-wide 2D transform overlay; see [`PendingTransform2D`].
-    static OVERLAY_2D: RefCell<HashMap<Entity, PendingTransform2D>> =
-        RefCell::new(HashMap::new());
-    /// Per-script camera overlay; see [`PendingCamera3D`]. Cleared at every
-    /// script scope boundary.
-    static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
-        RefCell::new(HashMap::new());
-    /// Per-script rigidbody overlay. The only deferred rigidbody value-write
-    /// (`acacia_rigidbody3d_set`) replaces the whole component, so the overlay
-    /// stores the whole pending [`FfiRigidbody3D`]. Cleared at every script
-    /// scope boundary.
-    static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =
-        RefCell::new(HashMap::new());
-    /// Per-script 2D rigidbody overlay; see [`PendingRigidbody2D`]. Cleared at
-    /// every script scope boundary.
-    static RIGIDBODY_2D_OVERLAY: RefCell<HashMap<Entity, PendingRigidbody2D>> =
-        RefCell::new(HashMap::new());
-    /// Per-script 2D camera overlay; see [`PendingCamera2D`]. Cleared at every
-    /// script scope boundary.
-    static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
-        RefCell::new(HashMap::new());
-    /// Per-script sprite-renderer overlay; see [`PendingSpriteRenderer`].
-    static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
-        RefCell::new(HashMap::new());
-    /// Per-script tilemap tile overlay: pending `acacia_tilemap_set_tile`
-    /// writes keyed by cell, `None` meaning "clear the cell". Cleared
-    /// alongside [`OVERLAY`] at every script scope boundary.
-    static TILEMAP_TILE_OVERLAY: RefCell<TilemapTileOverlay> =
-        RefCell::new(HashMap::new());
-    /// Per-script 3D light overlay. The only deferred light value-write
-    /// (`acacia_light_set`) replaces the whole component, so the overlay stores
-    /// the whole pending [`FfiLight`]. Cleared at every script scope boundary.
-    static LIGHT_OVERLAY: RefCell<HashMap<Entity, FfiLight>> = RefCell::new(HashMap::new());
-    /// Per-script 2D light overlay. The only deferred 2D-light value-write
-    /// (`acacia_light2d_set`) replaces the whole component, so the overlay stores
-    /// the whole pending [`FfiLight2D`]. Cleared at every script scope boundary.
-    static LIGHT_2D_OVERLAY: RefCell<HashMap<Entity, FfiLight2D>> = RefCell::new(HashMap::new());
-    /// Per-script 2D shadow-caster overlay. The deferred shadow-caster writes
-    /// (`acacia_shadow_caster2d_set`, `acacia_shadow_caster2d_clear`) replace the
-    /// whole polygon, so the overlay stores the pending vertex buffer. Cleared
-    /// at every script scope boundary.
-    static SHADOW_CASTER_2D_OVERLAY: RefCell<HashMap<Entity, Vec<Vec2>>> =
-        RefCell::new(HashMap::new());
     static BYTE_OVERLAY: RefCell<HashMap<(Entity, &'static str), Vec<u8>>> =
         RefCell::new(HashMap::new());
     static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
     static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
     static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
+}
+
+#[cfg(feature = "dimension-2d")]
+thread_local! {
+    static OVERLAY_2D: RefCell<HashMap<Entity, PendingTransform2D>> =
+        RefCell::new(HashMap::new());
+    static RIGIDBODY_2D_OVERLAY: RefCell<HashMap<Entity, PendingRigidbody2D>> =
+        RefCell::new(HashMap::new());
+    static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
+        RefCell::new(HashMap::new());
+    static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
+        RefCell::new(HashMap::new());
+    static TILEMAP_TILE_OVERLAY: RefCell<TilemapTileOverlay> =
+        RefCell::new(HashMap::new());
+    static LIGHT_2D_OVERLAY: RefCell<HashMap<Entity, FfiLight2D>> = RefCell::new(HashMap::new());
+    static SHADOW_CASTER_2D_OVERLAY: RefCell<HashMap<Entity, Vec<Vec2>>> =
+        RefCell::new(HashMap::new());
+}
+
+#[cfg(feature = "dimension-3d")]
+thread_local! {
+    static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> = RefCell::new(HashMap::new());
+    static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
+        RefCell::new(HashMap::new());
+    static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =
+        RefCell::new(HashMap::new());
+    static LIGHT_OVERLAY: RefCell<HashMap<Entity, FfiLight>> = RefCell::new(HashMap::new());
     static JOINT_OVERLAY: RefCell<HashMap<Entity, Option<FfiJoint>>> = RefCell::new(HashMap::new());
     static MESH_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingMeshRenderer>> =
         RefCell::new(HashMap::new());

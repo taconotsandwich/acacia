@@ -1,9 +1,9 @@
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn,
-    ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    ManagedScriptDispatchPacketFn, ScriptDispatcher,
+    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
+    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
+    ScriptDispatcher,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -52,7 +52,6 @@ pub struct NativeAotRuntime {
     pub play_begin_exit: ManagedPlayBeginExitFn,
     pub play_exit: ManagedPlayExitFn,
     pub play_free: ManagedPlayFreeFn,
-    pub apply_project_renderer: Option<ManagedApplyProjectRendererFn>,
     pub register_plugin_library: Option<RegisterPluginLibraryFn>,
     pub unregister_plugin_library: Option<UnregisterPluginLibraryFn>,
 }
@@ -81,7 +80,6 @@ impl NativeAotRuntime {
             begin_exit: self.play_begin_exit,
             exit: self.play_exit,
             free: self.play_free,
-            apply_project_renderer: self.apply_project_renderer,
         }
     }
 

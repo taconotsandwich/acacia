@@ -126,31 +126,45 @@ fn world_canvas_transform_for_hit(
     let placement = state.world_placement?;
     match view.space {
         acacia_render::RenderViewSpace::World3D => {
-            let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
-            let rotation = if state.face_camera {
-                view.camera_rotation
-            } else {
-                transform.rotation
-            };
-            Some(Mat4::from_scale_rotation_translation(
-                transform.scale,
-                rotation,
-                transform.position,
-            ))
+            #[cfg(feature = "dimension-3d")]
+            {
+                let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
+                let rotation = if state.face_camera {
+                    view.camera_rotation
+                } else {
+                    transform.rotation
+                };
+                Some(Mat4::from_scale_rotation_translation(
+                    transform.scale,
+                    rotation,
+                    transform.position,
+                ))
+            }
+            #[cfg(not(feature = "dimension-3d"))]
+            {
+                None
+            }
         }
         acacia_render::RenderViewSpace::World2D => {
-            let transform =
-                world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
-            let rotation = if state.face_camera {
-                Quat::IDENTITY
-            } else {
-                Quat::from_rotation_z(transform.rotation)
-            };
-            Some(Mat4::from_scale_rotation_translation(
-                Vec3::new(transform.scale.x, transform.scale.y, 1.0),
-                rotation,
-                Vec3::new(transform.position.x, transform.position.y, 0.0),
-            ))
+            #[cfg(feature = "dimension-2d")]
+            {
+                let transform =
+                    world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
+                let rotation = if state.face_camera {
+                    Quat::IDENTITY
+                } else {
+                    Quat::from_rotation_z(transform.rotation)
+                };
+                Some(Mat4::from_scale_rotation_translation(
+                    Vec3::new(transform.scale.x, transform.scale.y, 1.0),
+                    rotation,
+                    Vec3::new(transform.position.x, transform.position.y, 0.0),
+                ))
+            }
+            #[cfg(not(feature = "dimension-2d"))]
+            {
+                None
+            }
         }
     }
 }

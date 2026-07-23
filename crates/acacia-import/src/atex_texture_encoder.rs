@@ -6,13 +6,13 @@
 //! image file gets. The asset pipeline injects [`AtexTextureEncoder`] instead,
 //! routing the same pixels through the shared texture baking
 //! path so a model's embedded texture is byte-identical to the same image
-//! imported as a loose file under the active profile.
+//! imported as a loose file under the exact target.
 
-use acacia_asset::{AssetRegistryError, PlatformProfile, TextureFormatOverride};
+use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
 use acacia_import_support::compression::{
-    bake_atex_texture, profile_texture_format, InputColorSpace,
+    bake_atex_texture, target_texture_format, InputColorSpace,
 };
 
 /// The sub-asset fragment extension a baked texture uses (`texture/{i}.tex`),
@@ -20,7 +20,7 @@ use acacia_import_support::compression::{
 const ATEX_EXTENSION: &str = "tex";
 
 /// Encodes embedded model textures into ATEX containers, tuned to a platform
-/// profile so the output matches a standalone image import.
+/// target so the output matches a standalone image import.
 pub struct AtexTextureEncoder {
     max_size: u32,
     texture_format: TextureFormatOverride,
@@ -29,12 +29,12 @@ pub struct AtexTextureEncoder {
 
 impl AtexTextureEncoder {
     /// Build an encoder whose size cap and codec match a standalone image
-    /// import under `profile`: the profile's size cap and default codec, with
+    /// import under `target`: the target's size cap and default codec, with
     /// premultiplied alpha (the image importer default).
-    pub fn from_profile(profile: &PlatformProfile) -> Self {
+    pub fn from_target(target: &ImportTarget) -> Self {
         Self {
-            max_size: profile.max_texture_size,
-            texture_format: profile_texture_format(profile),
+            max_size: target.max_texture_size(),
+            texture_format: target_texture_format(target),
             premultiply: true,
         }
     }
@@ -116,7 +116,7 @@ mod tests {
 
     /// Run the standalone image importer over `png` with the same effective
     /// settings the encoder derives, and return the written ATEX bytes.
-    fn standalone_atex(png: &[u8], profile: &PlatformProfile, space: InputColorSpace) -> Vec<u8> {
+    fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) -> Vec<u8> {
         let source_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
         let source = source_dir.join("texture.png");
@@ -126,10 +126,11 @@ mod tests {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = ImageImporter {
-            max_texture_size: profile.max_texture_size,
-            texture_format: profile_texture_format(profile),
+            max_texture_size: target.max_texture_size(),
+            texture_format: target_texture_format(target),
             premultiply: true,
             input_color_space: space,
         }
@@ -142,8 +143,8 @@ mod tests {
         bytes
     }
 
-    fn encode(png: &[u8], profile: &PlatformProfile, color_space: ColorSpace) -> EncodedTexture {
-        AtexTextureEncoder::from_profile(profile)
+    fn encode(png: &[u8], target: &ImportTarget, color_space: ColorSpace) -> EncodedTexture {
+        AtexTextureEncoder::from_target(target)
             .encode(TextureEncodeRequest {
                 bytes: png,
                 color_space,
@@ -154,19 +155,19 @@ mod tests {
 
     #[test]
     fn embedded_srgb_matches_standalone_image_import() {
-        let profile = PlatformProfile::default(); // desktop -> BC7
+        let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
         let png = varied_png(8, 8);
 
-        let embedded = encode(&png, &profile, ColorSpace::Srgb);
+        let embedded = encode(&png, &target, ColorSpace::Srgb);
         assert_eq!(embedded.extension, "tex");
 
         // Byte-identical to a loose image import of the same pixels: both paths
         // funnel through the shared `bake_atex_texture`.
-        let standalone = standalone_atex(&png, &profile, InputColorSpace::Srgb);
+        let standalone = standalone_atex(&png, &target, InputColorSpace::Srgb);
         assert_eq!(embedded.bytes, standalone);
 
         // The bytes are a valid ATEX container the runtime image loader reads,
-        // compressed to the profile's codec.
+        // compressed to the target's codec.
         let mut load_ctx = LoadContext::new(AssetId::new());
         load_ctx.extension = Some("tex".to_string());
         let image = ImageLoader
@@ -178,15 +179,15 @@ mod tests {
 
     #[test]
     fn embedded_linear_matches_standalone_and_differs_from_srgb() {
-        let profile = PlatformProfile::default();
+        let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
         let png = varied_png(8, 8);
 
-        let linear = encode(&png, &profile, ColorSpace::Linear);
-        let srgb = encode(&png, &profile, ColorSpace::Srgb);
+        let linear = encode(&png, &target, ColorSpace::Linear);
+        let srgb = encode(&png, &target, ColorSpace::Srgb);
 
         // A linear-hinted slot (normal / metallic-roughness / occlusion) is
         // baked as linear data and matches a standalone linear import.
-        let standalone_linear = standalone_atex(&png, &profile, InputColorSpace::Linear);
+        let standalone_linear = standalone_atex(&png, &target, InputColorSpace::Linear);
         assert_eq!(linear.bytes, standalone_linear);
 
         // The color-space hint actually changes the output: the linear path

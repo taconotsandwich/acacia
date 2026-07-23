@@ -100,13 +100,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_get_paused();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_speed_of_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_listener2d_get_volume();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_listener2d_set_volume();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_listener3d_get_volume();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_listener3d_set_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_muted();
@@ -122,9 +122,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_mixer_set_bus_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_play_at();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_play_at_2d();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_master_volume();
@@ -132,45 +132,45 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_set_paused();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_add();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_clear_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_get();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_has_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_pause_all();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_play();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_resume_all();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_set();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_set_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
         fn acacia_audio_source2d_stop_all();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_add();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_clear_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_get();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_has_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_pause_all();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_play();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_resume_all();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_set();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_set_sound();
-        #[cfg(feature = "acacia-audio")]
+        #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
         fn acacia_audio_source3d_stop_all();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_pan();
@@ -411,35 +411,35 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_component_count();
         fn acacia_component_exists();
         fn acacia_component_first();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_create();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_destroy();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_get_count();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_get_data();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_get_stride();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_set_data();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_destroy();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_dispatch();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_find_kernel();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_instantiate();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_buffer();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_float();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_int();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_texture();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_vector();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_cone_collider_get();
@@ -1173,13 +1173,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_query_begin();
         fn acacia_query_end();
         fn acacia_query_next_archetype();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_readback_get_data();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_readback_poll();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_readback_release();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-compute")]
         fn acacia_readback_request_buffer();
         #[cfg(feature = "acacia-render2d")]
         fn acacia_render2d_atlas_id();
@@ -1205,19 +1205,17 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render2d_sprite_renderer2d_set_sprite();
         #[cfg(feature = "acacia-render2d")]
         fn acacia_render2d_sprite_renderer2d_set_visible();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_apply_config();
-        #[cfg(feature = "acacia-render3d")]
-        fn acacia_render_pipeline_apply_config_additive();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_get_feature_count();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_get_feature_enabled();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_get_feature_id();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_get_feature_name();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
         fn acacia_render_pipeline_set_feature_enabled();
         #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_create();
@@ -1745,13 +1743,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_get_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_speed_of_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_listener2d_get_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_listener2d_set_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_listener3d_get_volume as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_listener3d_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_muted as *const () as usize);
@@ -1767,9 +1765,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_mixer_set_bus_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_play_at as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_play_at_2d as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_master_volume as *const () as usize);
@@ -1777,45 +1775,45 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_set_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_add as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_clear_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_get as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_has_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_pause_all as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_play as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_resume_all as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_set as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_set_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core2d"))]
     black_box(acacia_audio_source2d_stop_all as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_add as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_clear_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_get as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_has_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_pause_all as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_play as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_resume_all as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_set as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_set_sound as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", feature = "internal-core3d"))]
     black_box(acacia_audio_source3d_stop_all as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_pan as *const () as usize);
@@ -2056,35 +2054,35 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
     black_box(acacia_component_first as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_create as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_destroy as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_get_count as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_get_data as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_get_stride as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_set_data as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_destroy as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_dispatch as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_find_kernel as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_instantiate as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_buffer as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_float as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_int as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_texture as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_vector as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cone_collider_get as *const () as usize);
@@ -2818,13 +2816,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_query_begin as *const () as usize);
     black_box(acacia_query_end as *const () as usize);
     black_box(acacia_query_next_archetype as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_get_data as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_poll as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_release as *const () as usize);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_request_buffer as *const () as usize);
     #[cfg(feature = "acacia-render2d")]
     black_box(acacia_render2d_atlas_id as *const () as usize);
@@ -2850,19 +2848,17 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render2d_sprite_renderer2d_set_sprite as *const () as usize);
     #[cfg(feature = "acacia-render2d")]
     black_box(acacia_render2d_sprite_renderer2d_set_visible as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
-    black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_get_feature_id as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_get_feature_name as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
     black_box(acacia_render_pipeline_set_feature_enabled as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_create as *const () as usize);

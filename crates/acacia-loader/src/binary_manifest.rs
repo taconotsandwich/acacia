@@ -7,16 +7,20 @@
 
 use crate::error::AssetError;
 use acacia_binary::binary_io::{
-    read_opt_f32, read_opt_str, read_opt_u32, read_str, read_str_vec, read_u16, read_u32,
-    write_opt_f32, write_opt_str, write_opt_u32, write_str, write_str_vec, write_u16, write_u32,
+    read_opt_f32, read_opt_str, read_str, read_str_vec, read_u16, read_u32,
+};
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::binary_io::{
+    write_opt_f32, write_opt_str, write_str, write_str_vec, write_u16, write_u32,
 };
 
 // ---------------------------------------------------------------------------
 // Binary format constants
 // ---------------------------------------------------------------------------
 
-const MAGIC: [u8; 4] = *b"AMAN";
-const RUNTIME_MANIFEST_V1: u32 = 1;
+const MAGIC: [u8; 4] = *b"ARUN";
+// v2 appends the optional build-time-compiled renderer pipeline payload.
+const RUNTIME_MANIFEST_VERSION: u32 = 2;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -31,6 +35,7 @@ pub enum GraphicsPreference {
 }
 
 impl GraphicsPreference {
+    #[cfg(any(feature = "authoring", test))]
     fn as_u8(self) -> u8 {
         match self {
             GraphicsPreference::Auto => 0,
@@ -55,15 +60,14 @@ impl GraphicsPreference {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SoftwareAdapterPolicy {
     Forbid,
-    AllowFallback,
     Require,
 }
 
 impl SoftwareAdapterPolicy {
+    #[cfg(any(feature = "authoring", test))]
     fn as_u8(self) -> u8 {
         match self {
             SoftwareAdapterPolicy::Forbid => 0,
-            SoftwareAdapterPolicy::AllowFallback => 1,
             SoftwareAdapterPolicy::Require => 2,
         }
     }
@@ -71,7 +75,6 @@ impl SoftwareAdapterPolicy {
     fn from_u8(value: u8) -> Result<Self, AssetError> {
         match value {
             0 => Ok(SoftwareAdapterPolicy::Forbid),
-            1 => Ok(SoftwareAdapterPolicy::AllowFallback),
             2 => Ok(SoftwareAdapterPolicy::Require),
             _ => Err(AssetError::Deserialize(format!(
                 "binary manifest: unknown software adapter policy tag: {value}"
@@ -89,7 +92,6 @@ impl SoftwareAdapterPolicy {
 pub struct GraphicsManifest {
     pub device_preference: GraphicsPreference,
     pub software_adapter: SoftwareAdapterPolicy,
-    pub adapter_index: Option<u32>,
 }
 
 /// Baked runtime manifest stored at `data/runtime.bin`.
@@ -110,11 +112,16 @@ pub struct RuntimeManifest {
     pub persistence_encryption: String,
     pub persistence_integrity: String,
     pub persistence_secret_key_env: Option<String>,
-    pub static_native_plugins: Vec<String>,
-    /// Sorted `(key, value)` native plugin pairs. [`encode`] writes them in the
-    /// given order; the caller is responsible for sorting for deterministic
-    /// output.
+    pub embedded_native_plugins: Vec<String>,
+    /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
+    /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
+    /// The project's selected camera renderer, compiled to a binary
+    /// `acacia_render::PipelineConfig` payload at build time. `None` when the
+    /// project configures no renderer, in which case the runtime keeps the
+    /// plugin-assembled default pipeline. The runtime decodes and merges this
+    /// at boot; there is no C#-at-boot renderer resolution.
+    pub renderer_pipeline: Option<Vec<u8>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -122,11 +129,12 @@ pub struct RuntimeManifest {
 // ---------------------------------------------------------------------------
 
 /// Serialize `manifest` into the binary runtime manifest format.
+#[cfg(any(feature = "authoring", test))]
 pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
     let mut buf: Vec<u8> = Vec::new();
 
     buf.extend_from_slice(&MAGIC);
-    write_u32(&mut buf, RUNTIME_MANIFEST_V1);
+    write_u32(&mut buf, RUNTIME_MANIFEST_VERSION);
 
     write_str(&mut buf, &manifest.project_name);
     write_opt_str(&mut buf, manifest.startup_world.as_deref());
@@ -140,7 +148,7 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
     write_str(&mut buf, &manifest.persistence_encryption);
     write_str(&mut buf, &manifest.persistence_integrity);
     write_opt_str(&mut buf, manifest.persistence_secret_key_env.as_deref());
-    write_str_vec(&mut buf, &manifest.static_native_plugins);
+    write_str_vec(&mut buf, &manifest.embedded_native_plugins);
 
     write_u16(&mut buf, manifest.native_plugins.len() as u16);
     for (key, value) in &manifest.native_plugins {
@@ -148,13 +156,51 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
         write_str(&mut buf, value);
     }
 
+    write_opt_bytes(&mut buf, manifest.renderer_pipeline.as_deref());
+
     buf
 }
 
+/// Write an optional length-prefixed byte blob: a presence bool, then a `u32`
+/// length and the raw bytes when present. Mirrors [`write_opt_str`] for `[u8]`.
+#[cfg(any(feature = "authoring", test))]
+fn write_opt_bytes(buf: &mut Vec<u8>, value: Option<&[u8]>) {
+    match value {
+        Some(bytes) => {
+            buf.push(1);
+            write_u32(buf, bytes.len() as u32);
+            buf.extend_from_slice(bytes);
+        }
+        None => buf.push(0),
+    }
+}
+
+/// Read the optional payload written by [`write_opt_bytes`], bounds-checked.
+fn read_opt_bytes(bytes: &[u8], pos: &mut usize) -> Result<Option<Vec<u8>>, AssetError> {
+    match read_tag(bytes, pos)? {
+        0 => Ok(None),
+        1 => {
+            let len = read_u32(bytes, pos)? as usize;
+            let end = pos.checked_add(len).filter(|end| *end <= bytes.len());
+            let Some(end) = end else {
+                return Err(AssetError::Deserialize(
+                    "binary manifest: renderer pipeline payload length exceeds buffer".to_string(),
+                ));
+            };
+            let payload = bytes[*pos..end].to_vec();
+            *pos = end;
+            Ok(Some(payload))
+        }
+        tag => Err(AssetError::Deserialize(format!(
+            "binary manifest: invalid renderer pipeline presence tag {tag}"
+        ))),
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
 fn encode_graphics(buf: &mut Vec<u8>, graphics: &GraphicsManifest) {
     buf.push(graphics.device_preference.as_u8());
     buf.push(graphics.software_adapter.as_u8());
-    write_opt_u32(buf, graphics.adapter_index);
 }
 
 // ---------------------------------------------------------------------------
@@ -179,9 +225,9 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     }
 
     let version = read_u32(bytes, &mut pos)?;
-    if version != RUNTIME_MANIFEST_V1 {
+    if version != RUNTIME_MANIFEST_VERSION {
         return Err(AssetError::Deserialize(format!(
-            "binary manifest: unsupported version {version}; expected v1"
+            "binary manifest: unsupported version {version}; expected {RUNTIME_MANIFEST_VERSION}"
         )));
     }
 
@@ -197,7 +243,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     let persistence_encryption = read_str(bytes, &mut pos)?.to_owned();
     let persistence_integrity = read_str(bytes, &mut pos)?.to_owned();
     let persistence_secret_key_env = read_opt_str(bytes, &mut pos)?;
-    let static_native_plugins = read_str_vec(bytes, &mut pos)?;
+    let embedded_native_plugins = read_str_vec(bytes, &mut pos)?;
 
     let plugin_count = read_u16(bytes, &mut pos)? as usize;
     let mut native_plugins = Vec::with_capacity(plugin_count);
@@ -206,6 +252,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         let value = read_str(bytes, &mut pos)?.to_owned();
         native_plugins.push((key, value));
     }
+
+    let renderer_pipeline = read_opt_bytes(bytes, &mut pos)?;
 
     if pos != bytes.len() {
         return Err(AssetError::Deserialize(format!(
@@ -227,20 +275,19 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         persistence_encryption,
         persistence_integrity,
         persistence_secret_key_env,
-        static_native_plugins,
+        embedded_native_plugins,
         native_plugins,
+        renderer_pipeline,
     })
 }
 
 fn decode_graphics(bytes: &[u8], pos: &mut usize) -> Result<GraphicsManifest, AssetError> {
     let device_preference = GraphicsPreference::from_u8(read_tag(bytes, pos)?)?;
     let software_adapter = SoftwareAdapterPolicy::from_u8(read_tag(bytes, pos)?)?;
-    let adapter_index = read_opt_u32(bytes, pos)?;
 
     Ok(GraphicsManifest {
         device_preference,
         software_adapter,
-        adapter_index,
     })
 }
 
@@ -274,8 +321,7 @@ mod tests {
             project_settings: vec!["settings/project/rendering_2d.acaciadata".to_string()],
             graphics: GraphicsManifest {
                 device_preference: GraphicsPreference::Performance,
-                software_adapter: SoftwareAdapterPolicy::AllowFallback,
-                adapter_index: Some(1),
+                software_adapter: SoftwareAdapterPolicy::Require,
             },
             isometric_angle: Some(30.0),
             y_sort_scale: Some(0.5),
@@ -283,11 +329,12 @@ mod tests {
             persistence_encryption: "aes-gcm".to_string(),
             persistence_integrity: "hmac".to_string(),
             persistence_secret_key_env: Some("ACACIA_SECRET".to_string()),
-            static_native_plugins: vec!["physics".to_string()],
+            embedded_native_plugins: vec!["physics".to_string()],
             native_plugins: vec![
                 ("audio".to_string(), "plugins/audio.dylib".to_string()),
                 ("net".to_string(), "plugins/net.dylib".to_string()),
             ],
+            renderer_pipeline: Some(vec![1, 2, 3, 4, 250, 0, 128]),
         }
     }
 
@@ -301,7 +348,6 @@ mod tests {
             graphics: GraphicsManifest {
                 device_preference: GraphicsPreference::Auto,
                 software_adapter: SoftwareAdapterPolicy::Forbid,
-                adapter_index: None,
             },
             isometric_angle: None,
             y_sort_scale: None,
@@ -309,8 +355,9 @@ mod tests {
             persistence_encryption: "none".to_string(),
             persistence_integrity: "none".to_string(),
             persistence_secret_key_env: None,
-            static_native_plugins: Vec::new(),
+            embedded_native_plugins: Vec::new(),
             native_plugins: Vec::new(),
+            renderer_pipeline: None,
         }
     }
 
@@ -348,6 +395,25 @@ mod tests {
     }
 
     #[test]
+    fn renderer_pipeline_payload_round_trips() {
+        let mut manifest = minimal_manifest();
+        manifest.renderer_pipeline = Some(vec![0, 255, 42, 7]);
+        let decoded = from_bytes(&encode(&manifest)).expect("from_bytes failed");
+        assert_eq!(decoded.renderer_pipeline, Some(vec![0, 255, 42, 7]));
+    }
+
+    #[test]
+    fn truncated_renderer_pipeline_payload_returns_error() {
+        let mut manifest = minimal_manifest();
+        manifest.renderer_pipeline = Some(vec![9, 9, 9, 9]);
+        let mut bytes = encode(&manifest);
+        // Drop two payload bytes so the declared length overruns the buffer.
+        bytes.truncate(bytes.len() - 2);
+        let err = from_bytes(&bytes).expect_err("truncated payload should fail");
+        assert!(err.to_string().contains("renderer pipeline payload length"));
+    }
+
+    #[test]
     fn wrong_magic_returns_error() {
         let mut bytes = encode(&minimal_manifest());
         bytes[0] = b'X';
@@ -375,19 +441,33 @@ mod tests {
         // Hand-craft a buffer whose graphics preference tag is an invalid 9.
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&MAGIC);
-        write_u32(&mut bytes, RUNTIME_MANIFEST_V1);
+        write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
         write_str(&mut bytes, "proj");
         write_opt_str(&mut bytes, None);
         write_opt_str(&mut bytes, None);
         write_str_vec(&mut bytes, &[]);
         write_str_vec(&mut bytes, &[]);
-        // graphics section:
-        write_str(&mut bytes, "disabled");
         bytes.push(9);
         bytes.push(0);
-        write_opt_u32(&mut bytes, None);
 
         let err = from_bytes(&bytes).expect_err("unknown enum tag should fail");
         assert!(err.to_string().contains("graphics preference"));
+    }
+
+    #[test]
+    fn removed_software_fallback_tag_is_rejected() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&MAGIC);
+        write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
+        write_str(&mut bytes, "proj");
+        write_opt_str(&mut bytes, None);
+        write_opt_str(&mut bytes, None);
+        write_str_vec(&mut bytes, &[]);
+        write_str_vec(&mut bytes, &[]);
+        bytes.push(GraphicsPreference::Auto.as_u8());
+        bytes.push(1);
+
+        let err = from_bytes(&bytes).expect_err("removed fallback tag should fail");
+        assert!(err.to_string().contains("software adapter policy"));
     }
 }

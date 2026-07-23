@@ -1,5 +1,6 @@
 use acacia_core::{AssetId, Entity};
 use acacia_scripting_core::FfiLight2D;
+#[cfg(feature = "acacia-tilemap")]
 use acacia_tilemap::TileCell;
 use glam::Vec2;
 

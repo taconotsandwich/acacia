@@ -2,7 +2,7 @@ use std::path::Path;
 
 #[cfg(feature = "editor-package-acacia-import-aseprite")]
 use acacia_aseprite::AsepriteImportSettings;
-use acacia_asset::PlatformProfile;
+use acacia_asset::ImportTarget;
 #[cfg(feature = "editor-package-acacia-audio")]
 use acacia_import::audio_importer::AudioImportSettings;
 use acacia_import_support::sprite_settings::SpriteImportSettings;
@@ -75,7 +75,7 @@ fn effective_import_tables(
             let settings = SpriteImportSettings::load_for_source(&source_file)
                 .ok()?
                 .unwrap_or_default();
-            let resolved = settings.resolve_for_profile(&PlatformProfile::default().name);
+            let resolved = settings.resolve_for_profile(ImportTarget::default().platform());
             let texture = acacia_binary::to_value(&resolved.texture)
                 .ok()
                 .and_then(|value| value.as_table().cloned())

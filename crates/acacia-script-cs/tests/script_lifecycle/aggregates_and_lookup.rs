@@ -205,7 +205,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     let source_before_clone = script_storage_snapshot(&world, entity, type_id, &field_entry);
     let clone = world
-        .clone_entity_recursive(entity, None, None)
+        .clone_entity_recursive(entity, None)
         .expect("aggregate script entity must clone");
     world.assign_id(clone);
     assert_eq!(

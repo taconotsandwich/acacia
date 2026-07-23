@@ -178,7 +178,7 @@ fn clone_observer_fires_per_entity_in_recursive_clone() {
     });
 
     world
-        .clone_entity_recursive(root, None, None)
+        .clone_entity_recursive(root, None)
         .expect("clone must succeed");
     assert_eq!(
         count.load(Ordering::SeqCst),
@@ -213,7 +213,7 @@ fn recursive_clone_scope_restores_across_nested_observer_clone() {
                 Some(cloned)
             );
             let nested = world
-                .clone_entity_recursive(nested_root, None, None)
+                .clone_entity_recursive(nested_root, None)
                 .expect("nested observer clone must succeed");
             assert_eq!(
                 world.current_recursive_clone_target(outer_root),
@@ -232,7 +232,7 @@ fn recursive_clone_scope_restores_across_nested_observer_clone() {
     });
 
     let outer_clone = world
-        .clone_entity_recursive(outer_root, None, None)
+        .clone_entity_recursive(outer_root, None)
         .expect("outer clone must succeed");
     assert_ne!(outer_clone, outer_root);
     assert!(nested_clone.lock().unwrap().is_some());
@@ -251,7 +251,7 @@ fn recursive_clone_scope_is_cleared_when_observer_panics() {
     });
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        world.clone_entity_recursive(source, None, None)
+        world.clone_entity_recursive(source, None)
     }));
     assert!(result.is_err());
     assert_eq!(world.current_recursive_clone_target(source), None);

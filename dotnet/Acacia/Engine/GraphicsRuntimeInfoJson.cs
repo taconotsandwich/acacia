@@ -44,20 +44,20 @@ internal static class GraphicsRuntimeInfoJson
 
     private static GraphicsBackendInfo ReadBackend(JsonElement element) => new(
         element.GetProperty("id").GetUInt64(),
-        element.GetProperty("name").GetString() ?? "");
+        ReadRequiredString(element, "name"));
 
     private static GraphicsAdapterInfo ReadAdapter(JsonElement element) => new(
         element.GetProperty("backend_id").GetUInt64(),
         element.GetProperty("backend_adapter_index").GetUInt32(),
-        element.GetProperty("name").GetString() ?? "",
+        ReadRequiredString(element, "name"),
         ReadOptionalUInt32(element, "vendor_id"),
         ReadOptionalUInt32(element, "device_id"),
         ReadOptionalString(element, "driver"),
         ReadDeviceClass(element.GetProperty("device_class")),
-        ReadFact(element.GetProperty("address_space"), ReadAddressSpace, GraphicsAddressSpace.Unknown),
-        ReadFact(element.GetProperty("power_class"), ReadPowerClass, GraphicsPowerClass.Unknown),
-        ReadFact(element.GetProperty("removable"), static value => value.GetBoolean(), false),
-        ReadFact(element.GetProperty("headless"), static value => value.GetBoolean(), false),
+        ReadFact(element.GetProperty("address_space"), ReadAddressSpace),
+        ReadFact(element.GetProperty("power_class"), ReadPowerClass),
+        ReadFact(element.GetProperty("removable"), static value => value.GetBoolean()),
+        ReadFact(element.GetProperty("headless"), static value => value.GetBoolean()),
         ReadArray(element.GetProperty("queues"), ReadQueue),
         ReadArray(element.GetProperty("memory_heaps"), ReadMemoryHeap),
         ReadCapabilities(element.GetProperty("capabilities")));
@@ -70,8 +70,8 @@ internal static class GraphicsRuntimeInfoJson
     private static GraphicsMemoryHeapInfo ReadMemoryHeap(JsonElement element) => new(
         element.GetProperty("index").GetUInt32(),
         (GraphicsMemoryProperties)element.GetProperty("property_bits").GetUInt16(),
-        ReadFact(element.GetProperty("budget_bytes"), static value => value.GetUInt64(), 0UL),
-        ReadFact(element.GetProperty("used_bytes"), static value => value.GetUInt64(), 0UL));
+        ReadFact(element.GetProperty("budget_bytes"), static value => value.GetUInt64()),
+        ReadFact(element.GetProperty("used_bytes"), static value => value.GetUInt64()));
 
     private static GraphicsCapabilitiesInfo ReadCapabilities(JsonElement element) => new(
         (GraphicsFeatures)element.GetProperty("feature_bits").GetUInt64(),
@@ -79,8 +79,7 @@ internal static class GraphicsRuntimeInfoJson
         ReadArray(element.GetProperty("formats"), ReadTextureFormat),
         ReadFact(
             element.GetProperty("timestamp_period_picoseconds"),
-            static value => value.GetUInt64(),
-            0UL));
+            static value => value.GetUInt64()));
 
     private static GraphicsTextureFormatCapabilities ReadTextureFormat(JsonElement element) => new(
         (GraphicsTextureFormat)element.GetProperty("format_code").GetUInt16(),
@@ -174,26 +173,23 @@ internal static class GraphicsRuntimeInfoJson
         return new GraphicsSelectionAdapter(
             adapter.GetProperty("backend_id").GetUInt64(),
             adapter.GetProperty("backend_adapter_index").GetUInt32(),
-            adapter.GetProperty("name").GetString() ?? "",
+            ReadRequiredString(adapter, "name"),
             ReadDeviceClass(adapter.GetProperty("device_class")),
             ReadFact(
                 adapter.GetProperty("address_space"),
-                ReadAddressSpace,
-                GraphicsAddressSpace.Unknown),
+                ReadAddressSpace),
             ReadFact(
                 adapter.GetProperty("power_class"),
-                ReadPowerClass,
-                GraphicsPowerClass.Unknown));
+                ReadPowerClass));
     }
 
     private static GraphicsFact<T> ReadFact<T>(
         JsonElement element,
-        Func<JsonElement, T> readValue,
-        T unavailableValue)
+        Func<JsonElement, T> readValue)
     {
         GraphicsFactQuality quality = ReadFactQuality(element.GetProperty("quality"));
         if (quality == GraphicsFactQuality.Unavailable)
-            return new GraphicsFact<T>(quality, unavailableValue);
+            return new GraphicsFact<T>(quality, default!);
         return new GraphicsFact<T>(quality, readValue(element.GetProperty("value")));
     }
 
@@ -206,7 +202,9 @@ internal static class GraphicsRuntimeInfoJson
             "virtual" => GraphicsDeviceClass.Virtual,
             "software" => GraphicsDeviceClass.Software,
             "other" => GraphicsDeviceClass.Other,
-            _ => GraphicsDeviceClass.Unknown,
+            "unknown" => GraphicsDeviceClass.Unknown,
+            string value => throw new InvalidDataException($"Unknown graphics device class '{value}'."),
+            null => throw new InvalidDataException("Graphics device class is null."),
         };
 
     private static GraphicsAddressSpace ReadAddressSpace(JsonElement element) =>
@@ -215,7 +213,9 @@ internal static class GraphicsRuntimeInfoJson
             "unified" => GraphicsAddressSpace.Unified,
             "separate" => GraphicsAddressSpace.Separate,
             "mixed" => GraphicsAddressSpace.Mixed,
-            _ => GraphicsAddressSpace.Unknown,
+            "unknown" => GraphicsAddressSpace.Unknown,
+            string value => throw new InvalidDataException($"Unknown graphics address space '{value}'."),
+            null => throw new InvalidDataException("Graphics address space is null."),
         };
 
     private static GraphicsPowerClass ReadPowerClass(JsonElement element) =>
@@ -225,7 +225,9 @@ internal static class GraphicsRuntimeInfoJson
             "balanced" => GraphicsPowerClass.Balanced,
             "performance" => GraphicsPowerClass.Performance,
             "variable" => GraphicsPowerClass.Variable,
-            _ => GraphicsPowerClass.Unknown,
+            "unknown" => GraphicsPowerClass.Unknown,
+            string value => throw new InvalidDataException($"Unknown graphics power class '{value}'."),
+            null => throw new InvalidDataException("Graphics power class is null."),
         };
 
     private static GraphicsFactQuality ReadFactQuality(JsonElement element) =>
@@ -245,7 +247,6 @@ internal static class GraphicsRuntimeInfoJson
             "enumeration_failed" => GraphicsSelectionOutcome.EnumerationFailed,
             "backend_identity_mismatch" => GraphicsSelectionOutcome.BackendIdentityMismatch,
             "rejected_by_software_policy" => GraphicsSelectionOutcome.RejectedBySoftwarePolicy,
-            "rejected_by_adapter_index" => GraphicsSelectionOutcome.RejectedByAdapterIndex,
             "missing_requirements" => GraphicsSelectionOutcome.MissingRequirements,
             "open_failed" => GraphicsSelectionOutcome.OpenFailed,
             "selected" => GraphicsSelectionOutcome.Selected,
@@ -273,6 +274,10 @@ internal static class GraphicsRuntimeInfoJson
         element.TryGetProperty(name, out JsonElement value) && value.ValueKind != JsonValueKind.Null
             ? value.GetString()
             : null;
+
+    private static string ReadRequiredString(JsonElement element, string name) =>
+        element.GetProperty(name).GetString()
+            ?? throw new InvalidDataException($"Graphics field '{name}' is null.");
 
     private static T[] ReadArray<T>(JsonElement element, Func<JsonElement, T> read)
     {

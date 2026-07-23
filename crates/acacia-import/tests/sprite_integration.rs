@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::AnimationClip3D;
-use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_asset::{ImportContext, ImportRole, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
@@ -19,7 +19,9 @@ use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-render2d-int-{label}-{id}"));
+    let path = std::env::temp_dir()
+        .join(format!("acacia-render2d-int-{label}-{id}"))
+        .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }
@@ -71,6 +73,7 @@ fn png_without_sidecar_produces_single_texture_output() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -101,6 +104,7 @@ mode = "single"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 3);
@@ -139,6 +143,7 @@ cell_size = [16, 16]
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -184,6 +189,7 @@ rect = [16, 0, 16, 16]
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
@@ -231,6 +237,7 @@ sides = 6
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
@@ -277,6 +284,7 @@ trim = true
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -314,6 +322,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_one = importer.import(&mut ctx).expect("first import");
     let id_one = result_one
@@ -341,6 +350,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_two = importer.import(&mut ctx_two).expect("second import");
     let id_two = result_two
@@ -372,6 +382,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_three = importer.import(&mut ctx_three).expect("third import");
     let id_three = result_three

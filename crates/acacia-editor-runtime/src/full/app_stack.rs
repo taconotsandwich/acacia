@@ -2,13 +2,13 @@ use std::path::Path;
 
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::GpuPlugin;
 #[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_line::LinePlugin;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
@@ -61,6 +61,7 @@ pub(super) fn build_render_app() -> App {
     #[cfg(not(feature = "editor-package-acacia-render3d"))]
     app.add_plugin(RenderCorePlugin);
     app.add_plugin(GpuPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(UnlitPlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(LinePlugin);
@@ -68,6 +69,7 @@ pub(super) fn build_render_app() -> App {
     app.add_plugin(acacia_video::VideoPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
@@ -84,7 +86,7 @@ pub(super) fn build_scripting_app() -> App {
     // The backend drives `raw_state` directly so injected edges survive a frame.
     #[cfg(feature = "editor-package-acacia-input")]
     input::install_input_resource(&mut app);
-    acacia_runtime::install_pending_managed_script_attach_pass(&mut app);
+    acacia_runtime::install_pending_script_attach_pass(&mut app);
     app
 }
 

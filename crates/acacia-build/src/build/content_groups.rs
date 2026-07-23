@@ -61,7 +61,7 @@ pub(super) fn step_pack_content_groups(
     ctx: &BuildContext,
     project_shaders: &ProjectShaderAssets,
 ) -> Result<(), CliError> {
-    eprintln!("step 7/14: packing content groups...");
+    eprintln!("step 11/14: packing content groups...");
 
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -78,8 +78,8 @@ pub(super) fn step_pack_content_groups(
         acacia_asset::AssetRegistry::new()
     };
 
-    let platform_profile = ctx.target.platform_profile();
-    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &platform_profile.name)?;
+    let import_target = ctx.target.import_target(ctx.role);
+    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &import_target.cache_key())?;
 
     // Graph authoring node-views (and the stylesheets they link) are editor-only
     // source presentation, never runtime UI. Exclude them from every group,
@@ -129,7 +129,7 @@ pub(super) fn step_pack_content_groups(
             let Some(cache_file) = output_index.lookup(*asset_id)? else {
                 return Err(CliError::Other(format!(
                     "content group '{group_name}' references asset {asset_id} but the import manifest has no output for profile '{}'",
-                    platform_profile.name
+                    import_target.cache_key()
                 )));
             };
             let entry = registry.lookup(*asset_id).ok_or_else(|| {
@@ -257,7 +257,7 @@ struct CatalogStaging {
 }
 
 pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 8/14: generating catalog...");
+    eprintln!("step 12/14: generating catalog...");
 
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");

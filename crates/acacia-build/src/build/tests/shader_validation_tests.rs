@@ -21,7 +21,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render"]
+enabled = ["acacia-compute"]
 "#,
     )
     .unwrap();
@@ -133,7 +133,7 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "tint.shader-source",
         CLEAN_WGSL.as_bytes(),
@@ -162,6 +162,45 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     assert!(library.package(asset.key()).is_ok());
 }
 
+#[test]
+fn pack_rejects_compute_wgsl_without_compute_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "shader-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render"]
+"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    write_empty_import_manifest(project_dir);
+
+    let id = AssetId::new();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        &test_target_key(),
+        id,
+        "compute.shader-source",
+        CLEAN_WGSL.as_bytes(),
+    );
+    let registry_toml = write_registry_toml(&[(id, "shaders/compute.wgsl")]);
+    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = build_and_pack_content_groups(&ctx)
+        .expect_err("compute shaders require the compute package")
+        .to_string();
+    assert!(error.contains("acacia-compute"), "{error}");
+    assert!(error.contains(&format!("project://{id}")), "{error}");
+}
+
 /// A broken imported `.wgsl` asset fails the library build with a diagnostic that
 /// names the asset file and carries the rewritten `[file:line]` span.
 #[test]
@@ -173,7 +212,7 @@ fn pack_fails_on_broken_wgsl_asset() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "broken.shader-source",
         b"fn oops( -> f32 {\n    return 1.0;\n}\n",
@@ -233,14 +272,14 @@ compression = "lz4"
     let cache_dir = project_dir.join(".acacia-cache");
     write_import_output(
         &cache_dir,
-        "desktop",
+        &test_target_key(),
         id_root,
         "gray.shader-source",
         b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
     );
     write_import_output(
         &cache_dir,
-        "desktop",
+        &test_target_key(),
         id_common,
         "common.shader-source",
         b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
@@ -278,7 +317,7 @@ fn pack_fails_on_unresolved_wgsl_import() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "root.shader-source",
         b"#import \"nope.wgsl\"\n",
@@ -309,7 +348,7 @@ fn pack_bakes_exact_particle_effect_variant() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "sparks.particle-source",
         EFFECT_TOML.as_bytes(),
@@ -350,7 +389,7 @@ fn pack_fails_on_unparseable_particle_effect() {
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "bad.particle-source",
         b"spawn_rate = \"not a number\"\n",

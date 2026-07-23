@@ -1,15 +1,24 @@
 use acacia_ecs::World;
+#[cfg(feature = "acacia-render3d")]
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
+#[cfg(feature = "acacia-render3d")]
 use acacia_material::{
     DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes, SkyboxCubemapConfig,
 };
+#[cfg(feature = "acacia-render3d")]
 use acacia_render::shadow::{ShadowConfig, ShadowUniformBuffer};
-use acacia_render::{IndirectDrawBuffer, RenderPipeline, RenderTargetSettings};
+#[cfg(feature = "acacia-render3d")]
+use acacia_render::IndirectDrawBuffer;
+use acacia_render::RenderPipeline;
+#[cfg(feature = "acacia-render3d")]
+use acacia_render::RenderTargetSettings;
 use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-render3d")]
 use acacia_shader::ShaderVariantCache;
 
 use super::builder::{is_native_feature, BuiltPipeline};
 
+#[cfg(feature = "acacia-render3d")]
 fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig) {
     let Some(model_bg_layout) = world
         .get_resource::<ShadowDepthPipelineRes>()
@@ -56,6 +65,7 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
     });
 }
 
+#[cfg(feature = "acacia-render3d")]
 fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &RenderTargetSettings) {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
@@ -132,12 +142,17 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
 }
 
 pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> StatusCode {
+    // Shadows, indirect draw, the skybox cubemap, and the material pipeline
+    // rebuild are all 3D-only concerns; a render2d-only build carries none of
+    // those resource types and swaps the pipeline plus target settings alone.
+    #[cfg(feature = "acacia-render3d")]
     if let Some(shadow_config) = built.shadow_config {
         rebuild_shadow_depth_pipeline(world, &shadow_config);
         world.insert_resource(shadow_config);
     } else {
         world.remove_resource::<ShadowConfig>();
     }
+    #[cfg(feature = "acacia-render3d")]
     if let Some(indirect_config) = built.indirect_draw_config {
         if let Some(indirect) = world.get_resource_mut::<IndirectDrawBuffer>() {
             indirect.set_config(indirect_config);
@@ -149,11 +164,13 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
     }
     // The cubemap itself is built by the load_skybox_cubemap PreRender
     // system, which also tears the skybox down when the config goes away.
+    #[cfg(feature = "acacia-render3d")]
     if let Some(skybox_config) = built.skybox_config {
         world.insert_resource(skybox_config);
     } else {
         world.remove_resource::<SkyboxCubemapConfig>();
     }
+    #[cfg(feature = "acacia-render3d")]
     rebuild_material_pipeline_resources(world, &built.target_settings);
     world.insert_resource(built.target_settings);
     // The config vocabulary only covers the built-in features; anything

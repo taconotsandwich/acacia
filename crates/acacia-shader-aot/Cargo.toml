@@ -9,11 +9,11 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
-acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }
-acacia-rhi-metal = { path = "../acacia-rhi-metal" }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
+acacia-rhi-metal = { path = "../acacia-rhi-metal", features = ["authoring"] }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 
 # Per-target emission over the validated corpus: MSL text via msl-out and
 # SPIR-V words via spv-out. These backend features are enabled ONLY in this

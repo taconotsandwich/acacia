@@ -2,7 +2,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_gpu::{
+    GpuDevice, GpuError, GraphicsConfig, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore,
+};
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
     ShaderStages,
@@ -21,15 +23,22 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
     use std::sync::OnceLock;
 
     static GPU: OnceLock<Option<ManuallyDrop<GpuDevice>>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => Some(ManuallyDrop::new(device)),
-        Err(GpuError::NoAdapter(_)) => {
-            eprintln!("skipping GPU test: no adapter available");
-            None
-        }
-        Err(error) => {
-            eprintln!("skipping GPU test: {error}");
-            None
+    GPU.get_or_init(|| {
+        match GpuDevice::new_with_backend_factory(
+            None,
+            &GraphicsConfig::default(),
+            "wgpu",
+            Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+        ) {
+            Ok(device) => Some(ManuallyDrop::new(device)),
+            Err(GpuError::NoAdapter(_)) => {
+                eprintln!("skipping GPU test: no adapter available");
+                None
+            }
+            Err(error) => {
+                eprintln!("skipping GPU test: {error}");
+                None
+            }
         }
     })
     .as_ref()

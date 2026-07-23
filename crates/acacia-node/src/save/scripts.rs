@@ -1,7 +1,7 @@
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 use super::writer::*;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn collect_script_tables(
     world: &World,
     entity: Entity,
@@ -297,7 +297,7 @@ pub(super) fn collect_script_tables(
     Ok(scripts)
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_active_authored_script_table(
     live: &mut acacia_binary::Table,
     authored: &acacia_binary::Table,
@@ -327,7 +327,7 @@ fn merge_active_authored_script_table(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_unknown_table_entries(live: &mut acacia_binary::Table, authored: &acacia_binary::Table) {
     for (name, value) in authored {
         if name == SCRIPT_METADATA_TABLE {
@@ -337,7 +337,7 @@ fn merge_unknown_table_entries(live: &mut acacia_binary::Table, authored: &acaci
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_dynamic_authored_value(
     live: &mut acacia_binary::Value,
     authored: &acacia_binary::Value,
@@ -367,7 +367,7 @@ fn merge_dynamic_authored_value(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_set_authored_value(
     live: &mut acacia_binary::Value,
     authored: &acacia_binary::Value,
@@ -408,7 +408,7 @@ fn merge_set_authored_value(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_dictionary_authored_value(
     live: &mut acacia_binary::Value,
     authored: &acacia_binary::Value,
@@ -450,7 +450,7 @@ fn merge_dictionary_authored_value(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn dictionary_row_parts(
     row: &acacia_binary::Value,
 ) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
@@ -458,7 +458,7 @@ fn dictionary_row_parts(
     Some((row.get("Key")?, row.get("Value")?))
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_dictionary_row_unknowns(
     live: &mut acacia_binary::Value,
     authored: &acacia_binary::Value,
@@ -494,7 +494,7 @@ fn merge_dictionary_row_unknowns(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn merge_dynamic_role_unknowns(
     live: &mut acacia_binary::Value,
     authored: &acacia_binary::Value,
@@ -514,7 +514,7 @@ fn merge_dynamic_role_unknowns(
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn dynamic_role_identity(
     value: &acacia_binary::Value,
     tag: u8,
@@ -543,7 +543,7 @@ fn dynamic_role_identity(
     )
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn project_dynamic_aggregate(
     value: &acacia_binary::Value,
     layout: &[AggregateLeaf],
@@ -559,7 +559,7 @@ fn project_dynamic_aggregate(
     Some(acacia_binary::Value::Table(projected))
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn aggregate_leaf_value<'a>(
     table: &'a acacia_binary::Table,
     path: &str,

@@ -88,7 +88,9 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
 
 fn unique_tmp(prefix: &str) -> PathBuf {
     let id = AssetId::new();
-    let dir = std::env::temp_dir().join(format!("{prefix}-{id}"));
+    let dir = std::env::temp_dir()
+        .join(format!("{prefix}-{id}"))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create tmpdir");
     dir
 }
@@ -256,9 +258,9 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     );
 
     // The .bin tile-data cache file should exist on disk under the same
-    // profile-namespaced directory so the runtime loader can read it.
+    // target directory so the runtime loader can read it.
     let tile_data_path = cache_dir
-        .join("desktop")
+        .join(pipeline.target().cache_key())
         .join(format!("{tile_data_id}.bin"));
     assert!(
         tile_data_path.exists(),

@@ -91,7 +91,7 @@ fn attach_world_document(state: &mut EditorState) {
 }
 
 fn audio_listener_manifest() -> DescriptorManifest {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
         "AudioListener",
         "Audio Listener",
@@ -99,20 +99,25 @@ fn audio_listener_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("spatial", "Spatial", FieldType::Bool));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "volume",
+        "Volume",
+        FieldType::F32
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "spatial",
+        "Spatial",
+        FieldType::Bool
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "mode",
         "Mode",
         FieldType::Enum {
             variants: vec!["TwoD".to_string(), "ThreeD".to_string()],
         },
     ));
-    let mut hidden = FieldDescriptor::new("internalGain", "Internal Gain", FieldType::F32);
+    let mut hidden =
+        acacia_api_desc::field_descriptor!("internalGain", "Internal Gain", FieldType::F32);
     hidden.visibility.editor_visible = false;
     descriptor.fields.push(hidden);
 
@@ -137,7 +142,7 @@ fn audio_listener_node(id: &str) -> Node {
 /// field's `display_name` deliberately differs from its `name` so tests can
 /// assert the routing key is the field NAME, not the label.
 fn typed_component_manifest() -> DescriptorManifest {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.TypedSample").unwrap(),
         "TypedSample",
         "Typed Sample",
@@ -145,34 +150,44 @@ fn typed_component_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("enabled", "Enabled", FieldType::Bool));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "enabled",
+        "Enabled",
+        FieldType::Bool
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "mode",
         "Display Mode",
         FieldType::Enum {
             variants: vec!["Linear".to_string(), "Smooth".to_string()],
         },
     ));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("gain", "Gain", FieldType::F32));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("uv", "UV", FieldType::Vec2));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("offset", "Offset", FieldType::Vec3));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("bounds", "Bounds", FieldType::Vec4));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "gain",
+        "Gain",
+        FieldType::F32
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "uv",
+        "UV",
+        FieldType::Vec2
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "offset",
+        "Offset",
+        FieldType::Vec3
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "bounds",
+        "Bounds",
+        FieldType::Vec4
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "orientation",
         "Orientation",
         FieldType::Quat,
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "samples",
         "Samples",
         FieldType::Array {
@@ -180,7 +195,7 @@ fn typed_component_manifest() -> DescriptorManifest {
         },
     ));
     // An array of an editable composite element (Vec3) expands per-element.
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "waypoints",
         "Waypoints",
         FieldType::Array {
@@ -189,7 +204,7 @@ fn typed_component_manifest() -> DescriptorManifest {
     ));
     // A nested array element is not inline-editable, so this stays a single
     // read-only summary row (no expansion).
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "indices",
         "Indices",
         FieldType::Array {
@@ -198,20 +213,22 @@ fn typed_component_manifest() -> DescriptorManifest {
             }),
         },
     ));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("tint", "Tint", FieldType::Color));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "tint",
+        "Tint",
+        FieldType::Color
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "texture",
         "Texture",
         FieldType::AssetRef { asset_type: None },
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "target",
         "Target",
         FieldType::EntityRef,
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "target_camera",
         "Target Camera",
         FieldType::ComponentRef {
@@ -494,7 +511,7 @@ fn field_with_default(
     ty: FieldType,
     default: impl Into<serde_json::Value>,
 ) -> FieldDescriptor {
-    let mut field = FieldDescriptor::new(name, name, ty);
+    let mut field = acacia_api_desc::field_descriptor!(name, name, ty);
     field.default_value = Some(DescriptorValue::new(default));
     field
 }

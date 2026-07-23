@@ -30,7 +30,7 @@ pub(crate) fn parse_object_group_objects(
 pub(crate) fn parse_object_empty(
     e: &quick_xml::events::BytesStart<'_>,
 ) -> Result<TiledObject, TiledParseError> {
-    let mut id = 0u32;
+    let mut id = None;
     let mut name = String::new();
     let mut class = String::new();
     let mut x = 0.0f64;
@@ -47,7 +47,7 @@ pub(crate) fn parse_object_empty(
             .unescape_value()
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => id = val.parse().unwrap_or(0),
+            b"id" => id = Some(parse_u32("object.id", &val)?),
             b"name" => name = val.into_owned(),
             b"class" => class = val.into_owned(),
             b"type" => {
@@ -56,16 +56,17 @@ pub(crate) fn parse_object_empty(
                     value: val.to_string(),
                 })
             }
-            b"x" => x = val.parse().unwrap_or(0.0),
-            b"y" => y = val.parse().unwrap_or(0.0),
-            b"width" => width = val.parse().unwrap_or(0.0),
-            b"height" => height = val.parse().unwrap_or(0.0),
-            b"rotation" => rotation = val.parse().unwrap_or(0.0),
-            b"visible" => visible = val != "0",
-            b"gid" => gid = val.parse().ok(),
+            b"x" => x = parse_f64("object.x", &val)?,
+            b"y" => y = parse_f64("object.y", &val)?,
+            b"width" => width = parse_f64("object.width", &val)?,
+            b"height" => height = parse_f64("object.height", &val)?,
+            b"rotation" => rotation = parse_f64("object.rotation", &val)?,
+            b"visible" => visible = parse_xml_bool("object.visible", &val)?,
+            b"gid" => gid = Some(parse_u32("object.gid", &val)?),
             _ => {}
         }
     }
+    let id = id.ok_or_else(|| TiledParseError::MissingField("object.id".to_string()))?;
 
     let shape = if let Some(g) = gid {
         ObjectShape::Tile { gid: g }
@@ -92,7 +93,7 @@ pub(crate) fn parse_object(
     reader: &mut Reader<&[u8]>,
     start: &quick_xml::events::BytesStart<'_>,
 ) -> Result<TiledObject, TiledParseError> {
-    let mut id = 0u32;
+    let mut id = None;
     let mut name = String::new();
     let mut class = String::new();
     let mut x = 0.0f64;
@@ -109,7 +110,7 @@ pub(crate) fn parse_object(
             .unescape_value()
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => id = val.parse().unwrap_or(0),
+            b"id" => id = Some(parse_u32("object.id", &val)?),
             b"name" => name = val.into_owned(),
             b"class" => class = val.into_owned(),
             b"type" => {
@@ -118,16 +119,17 @@ pub(crate) fn parse_object(
                     value: val.to_string(),
                 })
             }
-            b"x" => x = val.parse().unwrap_or(0.0),
-            b"y" => y = val.parse().unwrap_or(0.0),
-            b"width" => width = val.parse().unwrap_or(0.0),
-            b"height" => height = val.parse().unwrap_or(0.0),
-            b"rotation" => rotation = val.parse().unwrap_or(0.0),
-            b"visible" => visible = val != "0",
-            b"gid" => gid = val.parse().ok(),
+            b"x" => x = parse_f64("object.x", &val)?,
+            b"y" => y = parse_f64("object.y", &val)?,
+            b"width" => width = parse_f64("object.width", &val)?,
+            b"height" => height = parse_f64("object.height", &val)?,
+            b"rotation" => rotation = parse_f64("object.rotation", &val)?,
+            b"visible" => visible = parse_xml_bool("object.visible", &val)?,
+            b"gid" => gid = Some(parse_u32("object.gid", &val)?),
             _ => {}
         }
     }
+    let id = id.ok_or_else(|| TiledParseError::MissingField("object.id".to_string()))?;
 
     // Detect shape from children
     let mut shape_override: Option<ObjectShape> = gid.map(|gid| ObjectShape::Tile { gid });
@@ -229,29 +231,29 @@ fn parse_point_attr(
             return parse_points_str(&val);
         }
     }
-    Ok(Vec::new())
+    Err(TiledParseError::MissingField("polygon.points".to_string()))
 }
 
 fn parse_points_str(s: &str) -> Result<Vec<[f64; 2]>, TiledParseError> {
     let mut pts = Vec::new();
     for pair in s.split_whitespace() {
         let mut it = pair.splitn(2, ',');
-        let px: f64 =
-            it.next()
-                .unwrap_or("0")
-                .parse()
-                .map_err(|_| TiledParseError::InvalidValue {
-                    field: "point.x".to_string(),
-                    value: pair.to_string(),
-                })?;
-        let py: f64 =
-            it.next()
-                .unwrap_or("0")
-                .parse()
-                .map_err(|_| TiledParseError::InvalidValue {
-                    field: "point.y".to_string(),
-                    value: pair.to_string(),
-                })?;
+        let px = it
+            .next()
+            .ok_or_else(|| TiledParseError::MissingField("point.x".to_string()))?
+            .parse()
+            .map_err(|_| TiledParseError::InvalidValue {
+                field: "point.x".to_string(),
+                value: pair.to_string(),
+            })?;
+        let py = it
+            .next()
+            .ok_or_else(|| TiledParseError::MissingField("point.y".to_string()))?
+            .parse()
+            .map_err(|_| TiledParseError::InvalidValue {
+                field: "point.y".to_string(),
+                value: pair.to_string(),
+            })?;
         pts.push([px, py]);
     }
     Ok(pts)
@@ -290,7 +292,7 @@ pub(crate) fn parse_properties(
 fn parse_property_attrs(
     e: &quick_xml::events::BytesStart<'_>,
 ) -> Result<(String, PropertyValue), TiledParseError> {
-    let mut name = String::new();
+    let mut name = None;
     let mut ptype = "string".to_string();
     let mut value_str = String::new();
 
@@ -300,7 +302,7 @@ fn parse_property_attrs(
             .unescape_value()
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"name" => name = val.into_owned(),
+            b"name" => name = Some(val.into_owned()),
             b"type" => ptype = val.into_owned(),
             b"value" => value_str = val.into_owned(),
             _ => {}
@@ -322,7 +324,7 @@ fn parse_property_attrs(
                     value: value_str.clone(),
                 }
             })?),
-            "bool" => PropertyValue::Bool(value_str == "true"),
+            "bool" => PropertyValue::Bool(parse_xml_bool("property bool", &value_str)?),
             "file" => PropertyValue::File(value_str),
             "color" => PropertyValue::Color(value_str),
             "object" => PropertyValue::Object(value_str.parse().map_err(|_| {
@@ -339,7 +341,37 @@ fn parse_property_attrs(
             }
         };
 
+    let name = name.ok_or_else(|| TiledParseError::MissingField("property.name".to_string()))?;
     Ok((name, pval))
+}
+
+fn parse_u32(field: &str, value: &str) -> Result<u32, TiledParseError> {
+    value
+        .parse()
+        .map_err(|_| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
+}
+
+fn parse_f64(field: &str, value: &str) -> Result<f64, TiledParseError> {
+    value
+        .parse()
+        .map_err(|_| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
+}
+
+fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {
+    match value {
+        "0" | "false" => Ok(false),
+        "1" | "true" => Ok(true),
+        _ => Err(TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
+    }
 }
 
 /// Read all text content until the closing `end_tag`, consuming any nested

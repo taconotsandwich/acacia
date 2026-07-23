@@ -72,7 +72,7 @@ pub fn canonicalize_project_node_file(
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
         project_import_cache_dir(project_root),
-        "desktop".to_string(),
+        acacia_asset::ImportTarget::default().cache_key(),
     );
     let (expanded, metas) = expand_all_instances(node_file.clone(), &mut resolver)
         .map_err(|err| format!("node instance expansion failed: {err}"))?;
@@ -170,8 +170,8 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
 mod tests {
     use super::*;
     use acacia_asset::{
-        hash_file, profile_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
-        ImportRecord, ManifestOutput,
+        hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
+        ImportRecord, ImportTarget, ManifestOutput,
     };
     use acacia_core::AssetId;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
@@ -289,7 +289,7 @@ mod tests {
         manifest
             .upsert(ImportRecord {
                 source_path: "assets/hero.glb".to_string(),
-                profile_name: "desktop".to_string(),
+                profile_name: ImportTarget::default().cache_key(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
                 input_fingerprint: "test-fingerprint".to_string(),
@@ -319,9 +319,9 @@ mod tests {
     fn canonicalize_expands_imported_model_fragment_instance() {
         let project = tempfile::tempdir().unwrap();
         let subasset_id = AssetId::new();
-        let cache_path = profile_cache_path(
+        let cache_path = target_cache_path(
             &project_import_cache_dir(project.path()),
-            "desktop",
+            &ImportTarget::default(),
             subasset_id,
         );
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();

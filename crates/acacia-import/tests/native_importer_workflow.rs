@@ -1,4 +1,4 @@
-use acacia_asset::PlatformProfile;
+use acacia_asset::ImportTarget;
 use acacia_import::{
     project_importer_registry, ArtifactChangeKind, HostPluginRole, ImporterRegistry,
 };
@@ -25,19 +25,14 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
         fixture_dir.display()
     ))
     .unwrap();
-    let profile = PlatformProfile::default();
+    let target = ImportTarget::default();
 
-    let registry = project_importer_registry(
-        project.path(),
-        &manifest,
-        profile.clone(),
-        HostPluginRole::Client,
-        |_| false,
-    )
-    .unwrap();
+    let registry =
+        project_importer_registry(project.path(), &manifest, HostPluginRole::Client, |_| false)
+            .unwrap();
     assert_native_workflow_is_the_extension_owner(&registry, &source);
 
-    let mut pipeline = registry.into_pipeline_with_profile(&asset_dir, &cache_dir, profile.clone());
+    let mut pipeline = registry.into_pipeline_with_target(&asset_dir, &cache_dir, target.clone());
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.native-workflow");
@@ -50,7 +45,7 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
 
     let record = pipeline
         .manifest()
-        .get_for_profile("assets/sample.nwf", &profile.name)
+        .get_for_profile("assets/sample.nwf", &target.cache_key())
         .unwrap();
     assert_eq!(record.importer_id, "test.native-workflow");
     assert_eq!(record.algorithm_version, "1");

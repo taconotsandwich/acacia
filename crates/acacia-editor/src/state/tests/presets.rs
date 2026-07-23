@@ -6,7 +6,7 @@ use super::*;
 /// so we can assert the descriptor default flows into the preset node.
 fn preset_test_manifest() -> DescriptorManifest {
     fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
-        ComponentDescriptor::new(
+        acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),
             name,
             name,
@@ -20,7 +20,7 @@ fn preset_test_manifest() -> DescriptorManifest {
     let camera_2d = descriptor("acacia.test.Camera2D", "Camera2D");
     let filter = descriptor("acacia.test.MeshFilter3D", "MeshFilter3D");
     let mut renderer = descriptor("acacia.test.MeshRenderer3D", "MeshRenderer3D");
-    let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
+    let mut enabled = acacia_api_desc::field_descriptor!("Enabled", "Enabled", FieldType::Bool);
     enabled.default_value = Some(DescriptorValue::new(true));
     renderer.fields.push(enabled);
 

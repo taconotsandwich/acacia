@@ -5,6 +5,12 @@ edition = "2021"
 
 [features]
 default = []
+authoring = [
+    "runtime",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 editor = []
 runtime = [
     "dep:acacia-api-desc",
@@ -12,8 +18,10 @@ runtime = [
     "dep:acacia-core",
     "dep:acacia-derive",
     "dep:acacia-ecs",
+    "acacia-ecs/dimension-3d",
     "dep:acacia-loader",
     "dep:acacia-node",
+    "acacia-node/dimension-3d",
     "dep:acacia-reflect",
 ]
 runtime-render = [
@@ -49,6 +57,7 @@ bincode = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 proptest = { workspace = true }
 insta = { workspace = true }
 toml = { workspace = true }

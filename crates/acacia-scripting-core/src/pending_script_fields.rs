@@ -13,7 +13,9 @@ use acacia_ecs::world::World;
 pub struct PendingScriptFields {
     /// Script type name -> byte blob (e.g. "EnemyAI" -> serialized field data)
     pub scripts: HashMap<String, Vec<u8>>,
+    #[cfg(feature = "managed-data")]
     materialized_scripts: HashSet<String>,
+    #[cfg(feature = "managed-data")]
     existing_native_scripts: HashSet<String>,
     disabled_scripts: HashSet<String>,
 }
@@ -24,6 +26,7 @@ pub struct PendingScriptFields {
 /// this one const so the seam never drifts.
 pub const PENDING_SCRIPT_FIELDS_COMPONENT_NAME: &str = "PendingScriptFields";
 
+#[cfg(feature = "managed-data")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingScriptFieldOrigin {
     AuthoredFields,
@@ -42,16 +45,21 @@ impl PendingScriptFields {
         bytes: Vec<u8>,
         enabled: bool,
     ) {
-        self.materialized_scripts.remove(&name);
-        self.existing_native_scripts.remove(&name);
+        #[cfg(feature = "managed-data")]
+        {
+            self.materialized_scripts.remove(&name);
+            self.existing_native_scripts.remove(&name);
+        }
         self.set_enabled_state(&name, enabled);
         self.scripts.insert(name, bytes);
     }
 
+    #[cfg(feature = "managed-data")]
     pub fn insert_materialized(&mut self, name: String, bytes: Vec<u8>) {
         self.insert_materialized_with_enabled(name, bytes, true);
     }
 
+    #[cfg(feature = "managed-data")]
     pub fn insert_materialized_with_enabled(
         &mut self,
         name: String,
@@ -64,6 +72,7 @@ impl PendingScriptFields {
         self.scripts.insert(name, bytes);
     }
 
+    #[cfg(feature = "managed-data")]
     pub fn insert_existing_native(&mut self, name: String) {
         self.materialized_scripts.remove(&name);
         self.existing_native_scripts.insert(name.clone());
@@ -93,6 +102,7 @@ impl PendingScriptFields {
         }
     }
 
+    #[cfg(feature = "managed-data")]
     pub fn origin(&self, name: &str) -> Option<PendingScriptFieldOrigin> {
         self.scripts.get(name)?;
         Some(if self.existing_native_scripts.contains(name) {
@@ -105,8 +115,11 @@ impl PendingScriptFields {
     }
 
     pub fn remove(&mut self, name: &str) -> Option<Vec<u8>> {
-        self.materialized_scripts.remove(name);
-        self.existing_native_scripts.remove(name);
+        #[cfg(feature = "managed-data")]
+        {
+            self.materialized_scripts.remove(name);
+            self.existing_native_scripts.remove(name);
+        }
         self.disabled_scripts.remove(name);
         self.scripts.remove(name)
     }
@@ -147,6 +160,18 @@ mod tests {
     }
 
     #[test]
+    fn authored_enabled_state_tracks_replace_and_remove() {
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored_fields_with_enabled("Disabled".to_string(), Vec::new(), false);
+        assert_eq!(pending.is_enabled("Disabled"), Some(false));
+        pending.insert_authored_fields("Disabled".to_string(), vec![1]);
+        assert_eq!(pending.is_enabled("Disabled"), Some(true));
+        assert_eq!(pending.remove("Disabled"), Some(vec![1]));
+        assert_eq!(pending.is_enabled("Disabled"), None);
+    }
+
+    #[test]
+    #[cfg(feature = "managed-data")]
     fn stores_and_retrieves_script_data() {
         let mut p = PendingScriptFields::default();
         let blob = vec![0x42, 0x00, 0x80, 0xBF];
@@ -177,6 +202,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "managed-data")]
     fn enabled_state_tracks_insert_replace_and_remove() {
         let mut pending = PendingScriptFields::default();
         pending.insert_authored_fields_with_enabled("Disabled".to_string(), Vec::new(), false);

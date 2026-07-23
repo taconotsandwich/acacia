@@ -16,13 +16,14 @@ crate-type = ["rlib", "cdylib"]
 [features]
 # Game-layer modules.
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
-replication = ["dep:acacia-scripting-core"]
+replication = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
 interpolation = ["replication"]
 interest = []
 authority = []
+dimension-3d = ["acacia-ecs/dimension-3d"]
 rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
@@ -57,7 +58,7 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }

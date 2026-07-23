@@ -1,17 +1,18 @@
-#[cfg(feature = "scripting")]
-use std::collections::BTreeSet;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
 use serde::de::{Error as DeError, MapAccess, Visitor};
+#[cfg(any(feature = "authoring", test))]
 use serde::ser::SerializeMap;
 #[cfg(any(feature = "authoring", test))]
 use serde::ser::{Error as SerError, SerializeStruct};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer};
+#[cfg(any(feature = "authoring", test))]
+use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 use acacia_scripting_core::{
     ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
 };
@@ -21,7 +22,8 @@ pub const SCRIPT_METADATA_TABLE: &str = "__acacia";
 pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
 pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct SerializedReferenceEntry {
     #[serde(with = "canonical_u64_string")]
@@ -107,7 +109,7 @@ impl SerializedReferenceTable {
         Ok(())
     }
 
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     pub fn from_script_reference_table(
         table: &ScriptReferenceTable,
     ) -> Result<Self, ReferenceTableError> {
@@ -126,51 +128,33 @@ impl SerializedReferenceTable {
         Ok(serialized)
     }
 
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     pub(crate) fn materialize(
         &self,
         schema: std::sync::Arc<ReferenceSchema>,
-    ) -> Result<(ScriptReferenceTable, Vec<(u64, u64)>), ReferenceTableError> {
-        let mut dropped = BTreeSet::new();
-        let mut dropped_entries = Vec::new();
-        for (rid, entry) in self.entries() {
-            if schema.reference_layout_id(entry.type_id).is_some() {
-                continue;
-            }
-            dropped.insert(ReferenceId::new(rid)?);
-            dropped_entries.push((rid, entry.type_id));
-        }
-
+    ) -> Result<ScriptReferenceTable, String> {
         let mut table = ScriptReferenceTable::new(schema.clone());
         let mut transaction = table.transaction();
         for (rid, entry) in self.entries() {
-            let reference_id = ReferenceId::new(rid)?;
-            if dropped.contains(&reference_id) {
-                continue;
-            }
+            let entry_error = |error: ReferenceTableError| format!("RID {rid}: {error}");
+            let reference_id = ReferenceId::new(rid).map_err(entry_error)?;
             let (canonical_type_id, canonical_payload) = schema.canonicalize_reference_payload(
                 entry.type_id,
                 &ReferencePayload::new(entry.fixed.clone(), entry.dynamic.clone()),
-            )?;
-            let payload = schema.remap_owner_payload_references(
-                acacia_scripting_core::field_map::SerializedTypeOwnerKind::Reference,
-                canonical_type_id,
-                &canonical_payload,
-                |target| {
-                    Ok(if dropped.contains(&target) {
-                        ReferenceId::NULL
-                    } else {
-                        target
-                    })
-                },
-            )?;
-            transaction.insert_loaded(reference_id, canonical_type_id, payload)?;
+            )
+            .map_err(entry_error)?;
+            transaction
+                .insert_loaded(reference_id, canonical_type_id, canonical_payload)
+                .map_err(entry_error)?;
         }
-        transaction.commit()?;
-        Ok((table, dropped_entries))
+        transaction
+            .commit()
+            .map_err(|error| format!("reference table commit: {error}"))?;
+        Ok(table)
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Serialize for SerializedReferenceTable {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -244,10 +228,13 @@ fn parse_canonical_u64(value: &str, maximum: u64) -> Result<u64, String> {
 }
 
 mod canonical_u64_string {
-    use serde::{Deserialize, Deserializer, Serializer};
+    #[cfg(any(feature = "authoring", test))]
+    use serde::Serializer;
+    use serde::{Deserialize, Deserializer};
 
     use super::parse_canonical_u64;
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn serialize<S>(value: &u64, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -268,51 +255,6 @@ mod canonical_u64_string {
         }
         Ok(parsed)
     }
-}
-
-pub fn script_table_enabled(script: &acacia_binary::Table) -> bool {
-    script
-        .get(SCRIPT_METADATA_TABLE)
-        .and_then(acacia_binary::Value::as_table)
-        .and_then(|metadata| metadata.get(SCRIPT_ENABLED_FIELD))
-        .and_then(acacia_binary::Value::as_bool)
-        .unwrap_or(true)
-}
-
-pub fn set_script_table_enabled(script: &mut acacia_binary::Table, enabled: bool) {
-    if enabled {
-        if let Some(metadata) = script
-            .get_mut(SCRIPT_METADATA_TABLE)
-            .and_then(acacia_binary::Value::as_table_mut)
-        {
-            metadata.remove(SCRIPT_ENABLED_FIELD);
-        }
-        if script
-            .get(SCRIPT_METADATA_TABLE)
-            .and_then(acacia_binary::Value::as_table)
-            .is_some_and(acacia_binary::Table::is_empty)
-        {
-            script.remove(SCRIPT_METADATA_TABLE);
-        }
-        return;
-    }
-
-    let metadata = script
-        .entry(SCRIPT_METADATA_TABLE.to_string())
-        .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
-    let metadata = metadata
-        .as_table_mut()
-        .expect("reserved script metadata must stay a value table");
-    metadata.insert(
-        SCRIPT_ENABLED_FIELD.to_string(),
-        acacia_binary::Value::Boolean(false),
-    );
-}
-
-pub fn script_fields_without_metadata(script: &acacia_binary::Table) -> acacia_binary::Table {
-    let mut fields = script.clone();
-    fields.remove(SCRIPT_METADATA_TABLE);
-    fields
 }
 
 /// The sole supported `.acacia` node-file format.
@@ -376,7 +318,8 @@ impl<'de> Deserialize<'de> for NodeFile {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct NodeHeader {
     pub id: Uuid,
@@ -386,7 +329,8 @@ pub struct NodeHeader {
     pub settings: NodeSettings,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NodeSettings {
     #[serde(default = "default_ambient_color")]
     pub ambient_color: [f32; 3],
@@ -416,7 +360,8 @@ fn default_ambient_color() -> [f32; 3] {
 /// rejects files where both tables explicitly appear on the same `[[node]]`
 /// entry with [`crate::error::NodeError::ConflictingTransforms`], and the loader
 /// rejects a transform key that disagrees with the `dimension` key.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct NodeData {
     pub id: Uuid,
@@ -436,8 +381,10 @@ pub struct NodeData {
     /// `None` for a general or 2D node so the serializer omits the
     /// `[node.transform_3d]` table entirely. The loader reads `dimension` and
     /// rejects a table that disagrees with it.
+    #[cfg(feature = "dimension-3d")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_3d: Option<Transform3DData>,
+    #[cfg(feature = "dimension-2d")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_2d: Option<Transform2DData>,
     #[serde(default, skip_serializing_if = "acacia_binary::Table::is_empty")]
@@ -455,7 +402,9 @@ pub struct NodeData {
 }
 
 /// Transform data as stored in TOML.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[cfg(feature = "dimension-3d")]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct Transform3DData {
     #[serde(default = "default_position")]
@@ -466,6 +415,7 @@ pub struct Transform3DData {
     pub scale: [f32; 3],
 }
 
+#[cfg(feature = "dimension-3d")]
 impl Default for Transform3DData {
     fn default() -> Self {
         Self {
@@ -476,18 +426,23 @@ impl Default for Transform3DData {
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 fn default_position() -> [f32; 3] {
     [0.0, 0.0, 0.0]
 }
+#[cfg(feature = "dimension-3d")]
 fn default_rotation() -> [f32; 4] {
     [0.0, 0.0, 0.0, 1.0]
 } // identity quaternion (x,y,z,w)
+#[cfg(feature = "dimension-3d")]
 fn default_scale() -> [f32; 3] {
     [1.0, 1.0, 1.0]
 }
 
 /// 2D transform data as stored in TOML. `[node.transform_2d]` table.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[cfg(feature = "dimension-2d")]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct Transform2DData {
     #[serde(default = "default_position_2d")]
@@ -499,6 +454,7 @@ pub struct Transform2DData {
     pub scale: [f32; 2],
 }
 
+#[cfg(feature = "dimension-2d")]
 impl Default for Transform2DData {
     fn default() -> Self {
         Self {
@@ -509,9 +465,11 @@ impl Default for Transform2DData {
     }
 }
 
+#[cfg(feature = "dimension-2d")]
 fn default_position_2d() -> [f32; 2] {
     [0.0, 0.0]
 }
+#[cfg(feature = "dimension-2d")]
 fn default_scale_2d() -> [f32; 2] {
     [1.0, 1.0]
 }
@@ -623,4 +581,5 @@ pub fn set_component_field_value(
 }
 
 include!("file/fields.rs");
+include!("file/scripts.rs");
 include!("file/tests.rs");

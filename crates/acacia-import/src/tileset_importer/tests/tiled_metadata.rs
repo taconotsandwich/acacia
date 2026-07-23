@@ -49,7 +49,11 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     let expected_metadata = descriptor_dir.join("../metadata/tiles/terrain.tsj");
     let expected_image = descriptor_dir.join("../metadata/tiles/../images/terrain.png");
     let declared_inputs = TilesetImporter
-        .analyze(&descriptor_path, &dir)
+        .analyze(
+            &descriptor_path,
+            &dir,
+            &acacia_asset::ImporterSettings::empty(),
+        )
         .expect("analyze tileset")
         .fingerprint_inputs;
     assert_eq!(
@@ -62,8 +66,9 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
-    ctx.active_profile = PlatformProfile::default();
+    ctx.target = ImportTarget::default();
     let result = TilesetImporter
         .import(&mut ctx)
         .expect("import nested TSJ tileset");
@@ -169,6 +174,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = TilesetImporter
         .import(&mut ctx)
@@ -242,6 +248,7 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
             asset_id,
             descriptor_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         TilesetImporter.import(&mut ctx).expect("import metadata")
     };
@@ -296,6 +303,7 @@ fn standalone_image_collection_error_is_explicit() {
         AssetId::new(),
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let error = TilesetImporter
         .import(&mut ctx)

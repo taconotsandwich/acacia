@@ -1,9 +1,6 @@
 use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
-use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayFreeFn,
-    ManagedScriptDispatchPacketFn,
-};
+use crate::dispatch::{ManagedPlayEnterFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn};
 use crate::hosting::runtime::ScriptingError;
 
 impl NativeAotRuntime {
@@ -38,7 +35,6 @@ impl NativeAotRuntime {
             fn managed_play_begin_exit() -> i32;
             fn managed_play_exit() -> i32;
             fn managed_play_free();
-            fn managed_apply_project_renderer();
         }
 
         // Reinterpret each linked symbol as its typed function-pointer alias.
@@ -70,12 +66,6 @@ impl NativeAotRuntime {
                 play_begin_exit: managed_play_begin_exit,
                 play_exit: managed_play_exit,
                 play_free: bind!(managed_play_free as ManagedPlayFreeFn),
-                // The startup project-renderer merge is a `[UnmanagedCallersOnly]`
-                // export in the same managed class as the play-lifecycle hooks
-                // above, so the force-loaded iOS archive always provides it.
-                apply_project_renderer: Some(bind!(
-                    managed_apply_project_renderer as ManagedApplyProjectRendererFn
-                )),
                 // No dynamic native-plugin loading on iOS -- see the note above.
                 register_plugin_library: None,
                 unregister_plugin_library: None,

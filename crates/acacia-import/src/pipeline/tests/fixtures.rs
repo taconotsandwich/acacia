@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
     project_import_cache_dir, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult,
-    ImportStage, Importer, ImporterMetadata, PlatformProfile,
+    ImportStage, Importer, ImporterMetadata,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -10,9 +10,23 @@ use std::sync::{Arc, Mutex};
 
 fn make_temp_dir() -> PathBuf {
     let id = acacia_core::AssetId::new();
-    let dir = std::env::temp_dir().join(format!("acacia-test-{}", id));
+    let dir = std::env::temp_dir()
+        .join(format!("acacia-test-{}", id))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
+}
+
+fn default_target_cache_key() -> String {
+    acacia_asset::ImportTarget::default().cache_key()
+}
+
+macro_rules! empty_settings_schema {
+    () => {
+        fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+            acacia_asset::ImporterSettingsSchema::empty()
+        }
+    };
 }
 
 struct MultiOutputImporter;
@@ -21,6 +35,8 @@ impl Importer for MultiOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
         test_importer_metadata("test-multi-output", &["multi"])
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let primary_bytes = b"primary mesh bytes";
@@ -66,6 +82,8 @@ impl Importer for ShrinkingOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
         test_importer_metadata("test-shrinking-output", &["shrink"])
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let mode = fs::read_to_string(&ctx.source_path)?;
@@ -123,6 +141,8 @@ impl Importer for StubTextureImporter {
         test_importer_metadata("test-stub-texture", &["png"])
     }
 
+    empty_settings_schema!();
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let bytes = b"texture bytes";
         let output_path = ctx.cache_path(ctx.asset_id);
@@ -147,6 +167,8 @@ impl Importer for ConflictingTextImporter {
         test_importer_metadata("conflicting-text", &["TXT"])
     }
 
+    empty_settings_schema!();
+
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         panic!("registration collision test never executes this importer")
     }
@@ -158,6 +180,8 @@ impl Importer for PathDependentImporter {
     fn metadata(&self) -> ImporterMetadata {
         test_importer_metadata("test-path-dependent", &["dep"])
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let dependency = ctx
@@ -191,10 +215,13 @@ impl Importer for SidecarAwareImporter {
         test_importer_metadata("test-sidecar-aware", &["sidecared"])
     }
 
+    empty_settings_schema!();
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = source.with_extension("sidecared.sidecar");
         Ok(ImportAnalysis {
@@ -227,6 +254,8 @@ impl Importer for FailingAfterWriteImporter {
         test_importer_metadata("failing-after-write", &["fail"])
     }
 
+    empty_settings_schema!();
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let output_path = ctx.cache_path(ctx.asset_id);
         fs::write(output_path, b"partial").expect("write partial output");
@@ -234,22 +263,24 @@ impl Importer for FailingAfterWriteImporter {
     }
 }
 
-struct CrossProfileOutputImporter;
+struct CrossTargetOutputImporter;
 
-impl Importer for CrossProfileOutputImporter {
+impl Importer for CrossTargetOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
-        test_importer_metadata("test-cross-profile-output", &["crossprofile"])
+        test_importer_metadata("test-cross-target-output", &["crosstarget"])
     }
 
+    empty_settings_schema!();
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = PathBuf::from(&ctx.cache_dir).join("mobile/artifact.bin");
+        let output_path = PathBuf::from(&ctx.cache_dir).join("other-target/artifact.bin");
         std::fs::create_dir_all(output_path.parent().unwrap())?;
-        std::fs::write(&output_path, b"wrong profile")?;
+        std::fs::write(&output_path, b"wrong target")?;
         Ok(ImportResult::single(
             ctx.asset_id,
             "BinaryAsset",
             output_path.to_string_lossy(),
-            acacia_asset::hash_bytes(b"wrong profile"),
+            acacia_asset::hash_bytes(b"wrong target"),
             Vec::new(),
         ))
     }
@@ -284,6 +315,8 @@ impl Importer for HandoverImporter {
         )
     }
 
+    empty_settings_schema!();
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let output_path = ctx.cache_path(ctx.asset_id);
         if let Some(parent) = Path::new(&output_path).parent() {
@@ -306,6 +339,8 @@ impl Importer for ExtensionSwitchingImporter {
     fn metadata(&self) -> ImporterMetadata {
         test_importer_metadata("test-extension-switching", &["switch"])
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let extension = fs::read_to_string(&ctx.source_path)?;
@@ -355,6 +390,8 @@ impl Importer for AggregateOrderImporter {
             ImportStage::Aggregate,
         )
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
@@ -445,6 +482,8 @@ impl Importer for DependencyChainImporter {
         test_importer_metadata("test-dependency-chain", &["chain"])
     }
 
+    empty_settings_schema!();
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let file_name = source
@@ -519,6 +558,8 @@ impl Importer for DependencyCycleImporter {
     fn metadata(&self) -> ImporterMetadata {
         test_importer_metadata("test-dependency-cycle", &["cycle"])
     }
+
+    empty_settings_schema!();
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);

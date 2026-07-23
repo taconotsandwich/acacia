@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
-    bake_atex_texture, profile_texture_format, InputColorSpace,
+    bake_atex_texture, target_texture_format, InputColorSpace,
 };
 use acacia_import_support::sprite_emit::{
     cache_path_for_subasset, emit_sprite_outputs, encode_stored,
@@ -320,12 +320,8 @@ pub(super) fn emit_tilesets(
             AsepriteError::Import(format!("tileset {} has no resolved image", tileset.id))
         })?;
         let source = crate::composite::decode_image(document, 0, image, false)?;
-        let mut sheet = build_native_tileset_sheet(
-            &source,
-            tileset,
-            plan,
-            ctx.active_profile.max_texture_size,
-        )?;
+        let mut sheet =
+            build_native_tileset_sheet(&source, tileset, plan, ctx.target.max_texture_size())?;
         let texture_fragment = format!("tileset/{index:04}/texture.tex");
         let texture_id = ctx.subasset_id(&texture_fragment);
         let rgba = std::mem::take(&mut sheet.rgba);
@@ -333,8 +329,8 @@ pub(super) fn emit_tilesets(
             rgba,
             sheet.width,
             sheet.height,
-            ctx.active_profile.max_texture_size,
-            profile_texture_format(&ctx.active_profile),
+            ctx.target.max_texture_size(),
+            target_texture_format(&ctx.target),
             true,
             InputColorSpace::Srgb,
         )

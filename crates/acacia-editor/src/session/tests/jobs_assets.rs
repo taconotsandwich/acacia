@@ -101,8 +101,9 @@ fn session_imports_and_reimports_assets() {
         &std::fs::read_to_string(acacia_asset::project_import_manifest_path(&project_dir)).unwrap(),
     )
     .unwrap();
+    let target_key = acacia_asset::ImportTarget::default().cache_key();
     let output = manifest
-        .output_for_profile(asset_id, "desktop")
+        .output_for_profile(asset_id, &target_key)
         .expect("import records the exact output");
     assert!(std::path::Path::new(&output.output_path).is_file());
 

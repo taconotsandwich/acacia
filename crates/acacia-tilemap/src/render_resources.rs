@@ -56,7 +56,7 @@ impl TilemapRenderResources {
         let view_bgl = view_bind_group_layout(gpu)?;
         let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
-        let sample_count = settings.valid_sample_count();
+        let sample_count = settings.sample_count();
         let pipeline = create_tilemap_pipeline(
             gpu,
             &shader,
@@ -96,7 +96,7 @@ impl TilemapRenderResources {
         target_format: acacia_gpu::api::TextureFormat,
         settings: &RenderTargetSettings,
     ) -> bool {
-        self.color_format == target_format && self.sample_count == settings.valid_sample_count()
+        self.color_format == target_format && self.sample_count == settings.sample_count()
     }
 }
 

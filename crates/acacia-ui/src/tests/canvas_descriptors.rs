@@ -10,7 +10,7 @@ fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
         .unwrap();
     let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
-    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
@@ -47,7 +47,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
         .unwrap();
     let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
-    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
@@ -76,7 +76,7 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
         .unwrap();
     let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
-    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
@@ -91,6 +91,7 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
     );
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     let mut app = App::new();
@@ -110,7 +111,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
         .unwrap();
     let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
-    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
     table.insert(
         "RenderMode".to_string(),
@@ -127,6 +128,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     assert_eq!(canvas.world_placement, Some(placement));
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
@@ -627,4 +629,3 @@ fn style_dirty_propagates_wide_tree() {
         );
     }
 }
-

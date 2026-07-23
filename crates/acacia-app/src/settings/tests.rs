@@ -19,34 +19,52 @@ impl Resource for TestConfig {}
 
 impl SettingsProvider for TestConfig {
     const KEY: &'static str = "test";
-    const DISPLAY_NAME: &'static str = "Test Settings";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        Ok(Self {
-            value: table
-                .get("value")
-                .and_then(|value| value.as_integer())
-                .unwrap_or(42) as i32,
-            name: table
-                .get("name")
-                .and_then(|value| value.as_str())
-                .unwrap_or("default")
-                .to_string(),
-        })
+        let value = match table.get("value") {
+            None => 42,
+            Some(value) => {
+                let raw = value
+                    .as_integer()
+                    .ok_or_else(|| SettingsError::InvalidValue {
+                        field: "value".to_string(),
+                        message: "expected an integer".to_string(),
+                    })?;
+                let converted = i32::try_from(raw).map_err(|_| SettingsError::InvalidValue {
+                    field: "value".to_string(),
+                    message: format!("{raw} is outside the i32 range"),
+                })?;
+                if converted < 0 {
+                    return Err(SettingsError::InvalidValue {
+                        field: "value".to_string(),
+                        message: "must be non-negative".to_string(),
+                    });
+                }
+                converted
+            }
+        };
+        let name =
+            match table.get("name") {
+                None => "default".to_string(),
+                Some(value) => value.as_str().map(str::to_string).ok_or_else(|| {
+                    SettingsError::InvalidValue {
+                        field: "name".to_string(),
+                        message: "expected a string".to_string(),
+                    }
+                })?,
+            };
+        Ok(Self { value, name })
     }
+}
+
+impl AuthoringSettingsProvider for TestConfig {
+    const DISPLAY_NAME: &'static str = "Test Settings";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
         table.insert("value".to_string(), Value::Integer(self.value as i64));
         table.insert("name".to_string(), Value::String(self.name.clone()));
         Ok(table)
-    }
-
-    fn validated(&self) -> Self {
-        Self {
-            value: self.value.max(0),
-            ..self.clone()
-        }
     }
 }
 
@@ -57,7 +75,6 @@ impl Resource for RejectingConfig {}
 
 impl SettingsProvider for RejectingConfig {
     const KEY: &'static str = "rejecting";
-    const DISPLAY_NAME: &'static str = "Rejecting Settings";
 
     fn from_value_table(_table: &Table) -> Result<Self, SettingsError> {
         Err(SettingsError::InvalidValue {
@@ -65,6 +82,10 @@ impl SettingsProvider for RejectingConfig {
             message: "rejected for testing".to_string(),
         })
     }
+}
+
+impl AuthoringSettingsProvider for RejectingConfig {
+    const DISPLAY_NAME: &'static str = "Rejecting Settings";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         Ok(Table::new())
@@ -80,16 +101,21 @@ impl Resource for OtherConfig {}
 
 impl SettingsProvider for OtherConfig {
     const KEY: &'static str = "other";
-    const DISPLAY_NAME: &'static str = "Other Settings";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        Ok(Self {
-            flag: table
-                .get("flag")
-                .and_then(|value| value.as_bool())
-                .unwrap_or(false),
-        })
+        let flag = match table.get("flag") {
+            None => false,
+            Some(value) => value.as_bool().ok_or_else(|| SettingsError::InvalidValue {
+                field: "flag".to_string(),
+                message: "expected a boolean".to_string(),
+            })?,
+        };
+        Ok(Self { flag })
     }
+}
+
+impl AuthoringSettingsProvider for OtherConfig {
+    const DISPLAY_NAME: &'static str = "Other Settings";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
@@ -112,24 +138,30 @@ fn registry_register_and_get() {
 
     let descriptor = registry.get("test").unwrap();
     assert_eq!(descriptor.key, "test");
-    assert_eq!(descriptor.display_name, "Test Settings");
-    assert!(!descriptor.has_companion);
+    assert_eq!(TestConfig::DISPLAY_NAME, "Test Settings");
+    assert!(!TestConfig::has_companion());
 
     let descriptor = registry.get("other").unwrap();
     assert_eq!(descriptor.key, "other");
-    assert!(descriptor.has_companion);
+    assert!(OtherConfig::has_companion());
 }
 
 #[test]
-fn registry_duplicate_key_returns_error_and_register_ignores() {
+fn registry_duplicate_key_returns_error() {
     let mut registry = SettingsRegistry::new();
     registry.register::<TestConfig>();
     assert!(matches!(
         registry.try_register::<TestConfig>(),
         Err(SettingsError::DuplicateKey("test"))
     ));
+}
+
+#[test]
+#[should_panic(expected = "settings provider with key 'test' already registered")]
+fn registry_register_rejects_duplicate_keys() {
+    let mut registry = SettingsRegistry::new();
     registry.register::<TestConfig>();
-    assert_eq!(registry.descriptors.len(), 1);
+    registry.register::<TestConfig>();
 }
 
 #[test]
@@ -139,7 +171,7 @@ fn registry_get_missing_returns_none() {
 }
 
 #[test]
-fn descriptor_load_fn_inserts_resource() {
+fn descriptor_prepare_fn_inserts_resource() {
     let mut world = acacia_ecs::World::new();
     let mut registry = SettingsRegistry::new();
     registry.register::<TestConfig>();
@@ -148,8 +180,9 @@ fn descriptor_load_fn_inserts_resource() {
     table.insert("value".to_string(), Value::Integer(99));
     table.insert("name".to_string(), Value::String("loaded".to_string()));
 
-    let load_fn = registry.descriptors[0].load_fn;
-    load_fn(&mut world, &table).unwrap();
+    let prepare_fn = registry.descriptors[0].prepare_fn;
+    let apply = prepare_fn(&world, &table).unwrap();
+    apply(&mut world);
 
     let config = world.resource::<TestConfig>();
     assert_eq!(config.value, 99);
@@ -157,19 +190,18 @@ fn descriptor_load_fn_inserts_resource() {
 }
 
 #[test]
-fn descriptor_load_fn_validates() {
-    let mut world = acacia_ecs::World::new();
+fn descriptor_prepare_fn_rejects_invalid_ranges_without_mutation() {
+    let world = acacia_ecs::World::new();
     let mut registry = SettingsRegistry::new();
     registry.register::<TestConfig>();
 
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(-10));
 
-    let load_fn = registry.descriptors[0].load_fn;
-    load_fn(&mut world, &table).unwrap();
+    let prepare_fn = registry.descriptors[0].prepare_fn;
+    assert!(prepare_fn(&world, &table).is_err());
 
-    let config = world.resource::<TestConfig>();
-    assert_eq!(config.value, 0, "negative value should be clamped to 0");
+    assert!(world.get_resource::<TestConfig>().is_none());
 }
 
 #[test]
@@ -192,7 +224,7 @@ fn settings_asset_id_format() {
 #[test]
 fn scan_settings_dir_missing_dir() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(scan_settings_dir(dir.path()).is_empty());
+    assert!(scan_settings_dir(dir.path()).unwrap().is_empty());
 }
 
 #[test]
@@ -206,7 +238,7 @@ fn scan_settings_dir_does_not_read_legacy_directory() {
     )
     .unwrap();
 
-    assert!(scan_settings_dir(dir.path()).is_empty());
+    assert!(scan_settings_dir(dir.path()).unwrap().is_empty());
 }
 
 #[test]
@@ -227,14 +259,14 @@ fn scan_settings_dir_finds_files() {
     .unwrap();
     std::fs::write(settings_dir.join("notes.txt"), "not settings").unwrap();
 
-    let result = scan_settings_dir(dir.path());
+    let result = scan_settings_dir(dir.path()).unwrap();
     assert_eq!(result.len(), 2);
     assert_eq!(result[0].key, "input");
     assert_eq!(result[1].key, "physics");
 }
 
 #[test]
-fn scan_settings_dir_skips_invalid_binary() {
+fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
     std::fs::create_dir_all(&settings_dir).unwrap();
@@ -250,9 +282,45 @@ fn scan_settings_dir_skips_invalid_binary() {
     )
     .unwrap();
 
-    let result = scan_settings_dir(dir.path());
-    assert_eq!(result.len(), 1);
-    assert_eq!(result[0].key, "good");
+    let error = scan_settings_dir(dir.path()).unwrap_err();
+    assert_eq!(error.errors().len(), 1);
+    assert!(error.to_string().contains("broken.acaciadata"));
+    assert!(!error.to_string().contains("good.acaciadata"));
+}
+
+#[test]
+fn scan_settings_dir_rejects_empty_setting_stems() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path());
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("   .acaciadata"),
+        bake_settings_fixture("value = 1\n"),
+    )
+    .unwrap();
+
+    let error = scan_settings_dir(dir.path()).unwrap_err();
+
+    assert!(error.to_string().contains("empty file stem"));
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn scan_settings_dir_rejects_non_utf8_setting_stems() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path());
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    let path = settings_dir.join(OsString::from_vec(
+        [vec![0xff], b".acaciadata".to_vec()].concat(),
+    ));
+    std::fs::write(path, bake_settings_fixture("value = 1\n")).unwrap();
+
+    let error = scan_settings_dir(dir.path()).unwrap_err();
+
+    assert!(error.to_string().contains("non-UTF-8 file stem"));
 }
 
 #[test]
@@ -267,6 +335,20 @@ fn load_all_settings_reports_invalid_binary() {
 
     assert!(!report.is_success());
     assert!(report.summary().contains("broken.acaciadata"));
+}
+
+#[test]
+fn load_all_settings_rejects_data_without_a_registry() {
+    let mut world = acacia_ecs::World::new();
+    let mut table = Table::new();
+    table.insert("value".to_string(), Value::Integer(1));
+
+    let report = load_settings_tables(&mut world, [("test".to_string(), table)]);
+
+    assert!(!report.is_success());
+    assert!(report
+        .summary()
+        .contains("no SettingsRegistry is installed"));
 }
 
 #[test]
@@ -293,6 +375,50 @@ fn load_all_settings_reports_provider_errors() {
 }
 
 #[test]
+fn settings_batch_rejects_all_files_before_world_mutation() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(TestConfig::default());
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    registry.register::<RejectingConfig>();
+    world.insert_resource(registry);
+    let mut valid = Table::new();
+    valid.insert("value".to_string(), Value::Integer(200));
+
+    let report = load_settings_tables(
+        &mut world,
+        [
+            ("test".to_string(), valid),
+            ("rejecting".to_string(), Table::new()),
+        ],
+    );
+
+    assert!(!report.is_success());
+    assert_eq!(world.resource::<TestConfig>().value, 42);
+}
+
+#[test]
+fn settings_batch_rejects_empty_keys_before_world_mutation() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(TestConfig::default());
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    world.insert_resource(registry);
+
+    let report = load_settings_tables(
+        &mut world,
+        [
+            ("test".to_string(), Table::new()),
+            (" ".to_string(), Table::new()),
+        ],
+    );
+
+    assert!(!report.is_success());
+    assert!(report.summary().contains("empty key"));
+    assert_eq!(world.resource::<TestConfig>().value, 42);
+}
+
+#[test]
 fn scan_settings_dir_excludes_user_scope() {
     let dir = tempfile::tempdir().unwrap();
     let user_dir = SettingsScope::User.directory(dir.path());
@@ -310,7 +436,7 @@ fn scan_settings_dir_excludes_user_scope() {
     )
     .unwrap();
 
-    let result = scan_settings_dir(dir.path());
+    let result = scan_settings_dir(dir.path()).unwrap();
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].scope, SettingsScope::Player);
     assert_eq!(result[0].key, "player");
@@ -350,11 +476,13 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(200));
-    load_scoped_settings_tables(
+    let report = load_scoped_settings_tables(
         &mut world,
         [(SettingsScope::Player, "test".to_string(), table)],
     );
 
+    assert!(!report.is_success());
+    assert!(report.summary().contains("requires scope 'project'"));
     assert_eq!(world.resource::<TestConfig>().value, 42);
 }
 
@@ -378,7 +506,7 @@ fn load_all_settings_keeps_defaults_when_no_file() {
 }
 
 #[test]
-fn load_all_settings_skips_unknown_files() {
+fn load_all_settings_rejects_unknown_files() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
     std::fs::create_dir_all(&settings_dir).unwrap();
@@ -393,7 +521,12 @@ fn load_all_settings_skips_unknown_files() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path());
+
+    assert!(!report.is_success());
+    assert!(report
+        .summary()
+        .contains("no registered settings provider owns that key"));
 }
 
 #[test]

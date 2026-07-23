@@ -1,5 +1,3 @@
-#[cfg(feature = "scripting")]
-use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 #[cfg(any(feature = "authoring", test))]
@@ -7,27 +5,28 @@ use std::fs;
 #[cfg(any(feature = "authoring", test))]
 use std::path::Path;
 
+#[cfg(any(feature = "authoring", test))]
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
-#[cfg(feature = "dimension-2d")]
-use acacia_ecs::transform2d::LocalTransform2D;
-use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
 #[cfg(test)]
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::{PendingScriptFields, ReferenceId, ScriptReferenceTable};
+use acacia_scripting_core::PendingScriptFields;
+#[cfg(feature = "managed-scripting")]
+use acacia_scripting_core::ScriptReferenceTable;
 
 use crate::error::NodeError;
+use crate::file::validate_script_table_metadata;
+#[cfg(test)]
+use crate::file::Transform3DData;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
     NodeFile,
 };
-#[cfg(test)]
-use crate::file::Transform3DData;
 #[cfg(feature = "scripting")]
 use crate::file::{script_fields_without_metadata, script_table_enabled};
 use crate::instance::{NodeInstance, NodeInstanceSource};
@@ -76,40 +75,21 @@ fn despawn_entities(world: &mut World, entities: &[Entity]) {
     }
 }
 
-#[cfg(feature = "scripting")]
-struct PreparedReferenceTables {
-    tables: HashMap<Uuid, ScriptReferenceTable>,
-    warnings: Vec<String>,
-}
-
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub fn materialize_node_reference_table(
     node: &NodeData,
     field_map: &acacia_scripting_core::field_map::FieldMapResource,
     registry: &NodeComponentRegistry,
 ) -> Result<Option<ScriptReferenceTable>, NodeError> {
-    let mut node = node.clone();
-    let (table, dropped) = node
+    let table = node
         .refs
         .materialize(field_map.reference_schema())
         .map_err(|error| NodeError::ReferenceTable {
             node: node.id,
             message: error.to_string(),
         })?;
-    if let Some((rid, type_id)) = dropped.first() {
-        return Err(NodeError::ReferenceTable {
-            node: node.id,
-            message: format!(
-                "serialized reference RID {rid} uses unknown concrete type ID {type_id:#018x}"
-            ),
-        });
-    }
-    let table = crate::reference_persistence::repair_and_sweep_node_references(
-        &mut node,
-        field_map,
-        registry,
-        table,
-        &BTreeSet::new(),
+    let table = crate::reference_persistence::sweep_unreachable_node_references(
+        &node, field_map, registry, table,
     )
     .map_err(|message| NodeError::ReferenceTable {
         node: node.id,
@@ -118,87 +98,60 @@ pub fn materialize_node_reference_table(
     Ok((!table.is_empty()).then_some(table))
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn prepare_reference_tables(
     world: &World,
     registry: &NodeComponentRegistry,
     nodes: &mut [NodeData],
-) -> Result<PreparedReferenceTables, NodeError> {
+) -> Result<HashMap<Uuid, ScriptReferenceTable>, NodeError> {
     let field_map = match world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
     {
         Some(field_map) => field_map,
         None => {
             let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) else {
-                return Ok(PreparedReferenceTables {
-                    tables: HashMap::new(),
-                    warnings: Vec::new(),
-                });
+                return Ok(HashMap::new());
             };
             return Err(NodeError::ReferenceFieldMapRequired { node: node.id });
         }
     };
     let schema = field_map.reference_schema();
     let mut tables = HashMap::new();
-    let mut dropped_warnings = Vec::new();
     for node in nodes {
         if node.refs.is_empty() {
             continue;
         }
-        let (table, dropped_entries) =
-            node.refs
-                .materialize(schema.clone())
-                .map_err(|error| NodeError::ReferenceTable {
-                    node: node.id,
-                    message: error.to_string(),
-                })?;
-        let dropped = dropped_entries
-            .iter()
-            .map(|(rid, _)| ReferenceId::new(*rid))
-            .collect::<Result<BTreeSet<_>, _>>()
-            .map_err(|error| NodeError::ReferenceTable {
+        let table = node.refs.materialize(schema.clone()).map_err(|error| {
+            NodeError::ReferenceTable {
                 node: node.id,
                 message: error.to_string(),
-            })?;
-        let table = crate::reference_persistence::repair_and_sweep_node_references(
-            node, field_map, registry, table, &dropped,
+            }
+        })?;
+        let table = crate::reference_persistence::sweep_unreachable_node_references(
+            node, field_map, registry, table,
         )
         .map_err(|message| NodeError::ReferenceTable {
             node: node.id,
             message,
         })?;
-        dropped_warnings.extend(
-            dropped_entries
-                .into_iter()
-                .map(|(rid, type_id)| (node.id, rid, type_id)),
-        );
         if !table.is_empty() {
             tables.insert(node.id, table);
         }
     }
-    dropped_warnings.sort_unstable();
-    let warnings = dropped_warnings
-        .into_iter()
-        .map(|(node, rid, type_id)| {
-            format!(
-                "Node {node} dropped serialized reference RID {rid} because concrete type ID {type_id:#018x} is absent from the authoritative reference schema"
-            )
-        })
-        .collect();
-    Ok(PreparedReferenceTables { tables, warnings })
+    Ok(tables)
 }
 
-#[cfg(not(feature = "scripting"))]
+#[cfg(not(feature = "managed-scripting"))]
 fn reject_reference_tables_without_scripting(nodes: &[NodeData]) -> Result<(), NodeError> {
     if let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) {
         return Err(NodeError::ReferenceTable {
             node: node.id,
-            message: "this build has no scripting support".to_string(),
+            message: "this build has no managed scripting support".to_string(),
         });
     }
     Ok(())
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn attach_reference_tables(
     world: &mut World,
     nodes: &[&NodeData],
@@ -256,6 +209,32 @@ fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
         }
     }
 
+    Ok(())
+}
+
+fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
+    for node in nodes {
+        for (script, value) in &node.scripts {
+            let Some(table) = value.as_table() else {
+                return Err(NodeError::InvalidScriptFields {
+                    node: node.id,
+                    script: script.clone(),
+                });
+            };
+            validate_script_table_metadata(table).map_err(|message| {
+                NodeError::InvalidScriptMetadata {
+                    node: node.id,
+                    script: script.clone(),
+                    message: message.to_string(),
+                }
+            })?;
+            #[cfg(not(feature = "scripting"))]
+            return Err(NodeError::UnclaimedScriptFields {
+                node: node.id,
+                script: script.clone(),
+            });
+        }
+    }
     Ok(())
 }
 
@@ -357,12 +336,15 @@ fn resolve_node_dimensions(
 pub fn resolve_typed_node_dimensions(
     node_file: &NodeFile,
 ) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
+    #[cfg(feature = "dimension-3d")]
     let explicit_3d: HashSet<Uuid> = node_file
         .nodes
         .iter()
         .filter(|n| n.transform_3d.is_some())
         .map(|n| n.id)
         .collect();
+    #[cfg(not(feature = "dimension-3d"))]
+    let explicit_3d = HashSet::new();
     resolve_node_dimensions(node_file, &explicit_3d)
 }
 
@@ -397,7 +379,11 @@ pub fn node_file_root_dimension(node_file: &NodeFile) -> Result<NodeDimension, N
 /// explicit-`transform_3d` signal is reconstructed from the typed field,
 /// matching [`resolve_typed_node_dimensions`].
 pub(crate) fn resolve_added_node_dimension(node: &NodeData) -> Result<NodeDimension, NodeError> {
-    resolve_dimension(node, node.transform_3d.is_some())
+    #[cfg(feature = "dimension-3d")]
+    let has_explicit_3d = node.transform_3d.is_some();
+    #[cfg(not(feature = "dimension-3d"))]
+    let has_explicit_3d = false;
+    resolve_dimension(node, has_explicit_3d)
 }
 
 fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimension, NodeError> {
@@ -429,7 +415,10 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
     // The marker is authoritative, but a file whose transform tables contradict
     // it is malformed and must fail loudly rather than silently honoring one
     // side. `detect_transform_conflicts` already rejected both-tables-present.
+    #[cfg(feature = "dimension-2d")]
     let has_2d = node.transform_2d.is_some();
+    #[cfg(not(feature = "dimension-2d"))]
+    let has_2d = false;
     let mismatch = |detail: &str| NodeError::DimensionTransformMismatch {
         node: node.id,
         dimension: raw.to_string(),

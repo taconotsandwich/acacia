@@ -271,7 +271,6 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: attach_batch_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
     let mut dispatcher = acacia_scripting_core::dispatch::ScriptDispatcher::new();

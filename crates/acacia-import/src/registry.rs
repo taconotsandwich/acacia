@@ -5,7 +5,7 @@ mod builtins;
 #[cfg(test)]
 mod catalog_tests;
 
-use acacia_asset::{Importer, ImporterMetadata, PlatformProfile};
+use acacia_asset::{ImportTarget, Importer, ImporterMetadata};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterRegistrationError {
@@ -188,17 +188,17 @@ impl ImporterRegistry {
         asset_dir: impl Into<std::path::PathBuf>,
         cache_dir: impl Into<std::path::PathBuf>,
     ) -> crate::pipeline::ImportPipeline {
-        self.into_pipeline_with_profile(asset_dir, cache_dir, PlatformProfile::default())
+        self.into_pipeline_with_target(asset_dir, cache_dir, ImportTarget::default())
     }
 
-    /// Build an `ImportPipeline` targeted at a specific platform profile.
-    pub fn into_pipeline_with_profile(
+    /// Build an `ImportPipeline` for an exact import target.
+    pub fn into_pipeline_with_target(
         self,
         asset_dir: impl Into<std::path::PathBuf>,
         cache_dir: impl Into<std::path::PathBuf>,
-        profile: PlatformProfile,
+        target: ImportTarget,
     ) -> crate::pipeline::ImportPipeline {
-        crate::pipeline::ImportPipeline::with_importer_registry(asset_dir, cache_dir, profile, self)
+        crate::pipeline::ImportPipeline::with_importer_registry(asset_dir, cache_dir, target, self)
     }
 }
 
@@ -441,7 +441,7 @@ mod tests {
     #[cfg(feature = "acacia-ui")]
     #[test]
     fn registry_with_packages_only_registers_enabled_package_importers() {
-        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+        let registry = ImporterRegistry::with_package_filter(|p| {
             matches!(
                 p,
                 "acacia-core" | "acacia-input" | "acacia-render" | "acacia-ui"
@@ -471,7 +471,7 @@ mod tests {
     #[cfg(feature = "acacia-animation")]
     #[test]
     fn registry_with_animation_package_registers_acaciadata_importer() {
-        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+        let registry = ImporterRegistry::with_package_filter(|p| {
             matches!(p, "acacia-core" | "acacia-animation")
         });
 
@@ -489,7 +489,7 @@ mod tests {
     #[cfg(feature = "acacia-terrain")]
     #[test]
     fn registry_with_terrain_package_registers_terrain_importer() {
-        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+        let registry = ImporterRegistry::with_package_filter(|p| {
             matches!(
                 p,
                 "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
@@ -510,10 +510,9 @@ mod tests {
     ))]
     #[test]
     fn model_format_packages_register_independently() {
-        let render3d =
-            ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
-                matches!(package, "acacia-core" | "acacia-render" | "acacia-render3d")
-            });
+        let render3d = ImporterRegistry::with_package_filter(|package| {
+            matches!(package, "acacia-core" | "acacia-render" | "acacia-render3d")
+        });
         assert!(!render3d.has_importer_for_file(Path::new("model.gltf")));
         assert!(!render3d.has_importer_for_file(Path::new("model.fbx")));
         assert!(!render3d.has_importer_for_file(Path::new("model.obj")));
@@ -523,11 +522,10 @@ mod tests {
             ("acacia-import-fbx", "fbx"),
             ("acacia-import-obj", "obj"),
         ] {
-            let registry =
-                ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |enabled| {
-                    matches!(enabled, "acacia-core" | "acacia-render" | "acacia-render3d")
-                        || enabled == package
-                });
+            let registry = ImporterRegistry::with_package_filter(|enabled| {
+                matches!(enabled, "acacia-core" | "acacia-render" | "acacia-render3d")
+                    || enabled == package
+            });
             assert!(registry.has_importer_for_file(Path::new(&format!("model.{extension}"))));
             for other in ["gltf", "fbx", "obj"] {
                 if other != extension {

@@ -58,15 +58,6 @@ pub unsafe extern "C" fn acacia_node_clone(
         None
     };
 
-    let transform = if has_transform_3d != 0 {
-        Some((
-            glam::Vec3::new(pos_x, pos_y, pos_z),
-            glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
-        ))
-    } else {
-        None
-    };
-
     match with_world_mut(|world| {
         if !acacia_node::is_node_entity(world, source) {
             set_last_error("source entity is not a node");
@@ -98,7 +89,26 @@ pub unsafe extern "C" fn acacia_node_clone(
             }
         }
 
-        match world.clone_entity_recursive(source, parent, transform) {
+        let cloned = if has_transform_3d == 0 {
+            world.clone_entity_recursive(source, parent)
+        } else {
+            #[cfg(feature = "internal-core3d")]
+            {
+                world.clone_entity_recursive_with_transform_3d(
+                    source,
+                    parent,
+                    glam::Vec3::new(pos_x, pos_y, pos_z),
+                    glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
+                )
+            }
+            #[cfg(not(feature = "internal-core3d"))]
+            {
+                set_last_error("3D transform overrides require the 3D engine package");
+                return StatusCode::DimensionMismatch;
+            }
+        };
+
+        match cloned {
             Some(cloned) => {
                 acacia_node::mark_node_subtree(world, cloned);
                 acacia_node::remove_loaded_node_owner_subtree(world, cloned);

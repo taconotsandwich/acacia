@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use acacia_asset::ImporterSettings;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -16,6 +17,7 @@ where
 pub struct NativeAnalyzeRequest {
     pub source: String,
     pub asset_dir: String,
+    pub settings: ImporterSettings,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +69,7 @@ pub struct NativeImportRequest {
     pub source_relative_path: Option<String>,
     pub asset_ids_by_path: BTreeMap<String, String>,
     pub fingerprint_inputs: Vec<String>,
+    pub settings: ImporterSettings,
     pub active_profile: NativeImportProfile,
 }
 
@@ -102,6 +105,7 @@ pub fn decode_native_importer_message<T: DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_asset::ImporterSettingValue;
 
     fn assert_unknown_field_rejected<T>(message: &T)
     where
@@ -158,6 +162,11 @@ mod tests {
                 "99999999-8888-7777-6666-555555555555".to_owned(),
             )]),
             fingerprint_inputs: vec!["/project/assets/model.bin".to_owned()],
+            settings: ImporterSettings::new([
+                ("mode", ImporterSettingValue::String("quality".to_owned())),
+                ("quality", ImporterSettingValue::Integer(75)),
+            ])
+            .expect("valid importer settings"),
             active_profile: NativeImportProfile {
                 name: "mobile".to_owned(),
                 texture_format: NativeTextureFormat::Astc,
@@ -214,6 +223,7 @@ mod tests {
         assert_unknown_field_rejected(&NativeAnalyzeRequest {
             source: "/project/assets/model.gltf".to_owned(),
             asset_dir: "/project/assets".to_owned(),
+            settings: ImporterSettings::empty(),
         });
         assert_unknown_field_rejected(&NativeAnalyzeResult::default());
         assert_unknown_field_rejected(&NativeFingerprintRequest {
@@ -232,6 +242,7 @@ mod tests {
             source_relative_path: Some("model.gltf".to_owned()),
             asset_ids_by_path: BTreeMap::new(),
             fingerprint_inputs: Vec::new(),
+            settings: ImporterSettings::empty(),
             active_profile: profile,
         });
         assert_unknown_field_rejected(&output);
@@ -242,7 +253,14 @@ mod tests {
     }
 
     #[test]
-    fn nullable_wire_fields_must_still_be_present() {
+    fn required_wire_fields_must_be_present() {
+        let analyze = NativeAnalyzeRequest {
+            source: "/project/assets/model.gltf".to_owned(),
+            asset_dir: "/project/assets".to_owned(),
+            settings: ImporterSettings::empty(),
+        };
+        assert_missing_field_rejected(&analyze, "settings");
+
         let request = NativeImportRequest {
             asset_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".to_owned(),
             source_path: "/project/assets/model.gltf".to_owned(),
@@ -252,6 +270,7 @@ mod tests {
             source_relative_path: None,
             asset_ids_by_path: BTreeMap::new(),
             fingerprint_inputs: Vec::new(),
+            settings: ImporterSettings::empty(),
             active_profile: NativeImportProfile {
                 name: "desktop".to_owned(),
                 texture_format: NativeTextureFormat::Bc,
@@ -260,6 +279,7 @@ mod tests {
         };
         assert_missing_field_rejected(&request, "asset_dir");
         assert_missing_field_rejected(&request, "source_relative_path");
+        assert_missing_field_rejected(&request, "settings");
 
         let output = NativeImportOutput {
             subasset: None,

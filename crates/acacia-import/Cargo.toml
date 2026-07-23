@@ -11,6 +11,7 @@ default = [
     "scripting-rs",
     "acacia-input",
     "acacia-render",
+    "acacia-compute",
     "acacia-window",
     "acacia-render2d",
     "acacia-tilemap",
@@ -148,16 +149,18 @@ codec-ffmpeg = ["acacia-video/codec-ffmpeg"]
 acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",
+    "acacia-tilemap/authoring",
     "dep:base64",
     "dep:flate2",
     "dep:quick-xml",
     "dep:zstd",
 ]
+acacia-compute = ["acacia-render"]
 
 [dependencies]
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"] }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -178,7 +181,7 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
 acacia-project = { path = "../acacia-project" }
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }

@@ -68,8 +68,11 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<Terrain>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let t = world.get_component::<Terrain>(entity)?;
+        let Some(t) = world.get_component::<Terrain>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "TerrainData".into(),
@@ -131,7 +134,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
 
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -186,6 +189,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut table = acacia_binary::Table::new();
         table.insert(
@@ -231,10 +235,10 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
 
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
+    let mut cd = desc::component_descriptor!(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
         "Terrain",
@@ -242,86 +246,87 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
     );
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "TerrainData",
         "Terrain Data",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "GridSizeX",
         "Grid Size X",
         desc::FieldType::U32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "GridSizeY",
         "Grid Size Y",
         desc::FieldType::U32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "TileWorldSize",
         "Tile World Size",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "WorldOriginX",
         "World Origin X",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "WorldOriginZ",
         "World Origin Z",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "ClipmapLevels",
         "Clipmap Levels",
         desc::FieldType::U32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "ClipmapBaseResolution",
         "Clipmap Base Resolution",
         desc::FieldType::U32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "CollisionResolution",
         "Collision Resolution",
         desc::FieldType::U32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "Streaming",
         "Streaming",
         desc::FieldType::Table {
             fields: vec![
-                desc::FieldDescriptor::new("LoadDistance", "Load Distance", desc::FieldType::F32),
-                desc::FieldDescriptor::new(
+                desc::field_descriptor!("LoadDistance", "Load Distance", desc::FieldType::F32),
+                desc::field_descriptor!(
                     "HysteresisMargin",
                     "Hysteresis Margin",
                     desc::FieldType::F32,
                 ),
-                desc::FieldDescriptor::new(
+                desc::field_descriptor!(
                     "MemoryBudgetMb",
                     "Memory Budget (MB)",
                     desc::FieldType::U32,
                 ),
-                desc::FieldDescriptor::new(
+                desc::field_descriptor!(
                     "MaxConcurrentLoads",
                     "Max Concurrent Loads",
                     desc::FieldType::U32,
                 ),
-                desc::FieldDescriptor::new("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
+                desc::field_descriptor!("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
             ],
         },
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegistry) {
@@ -329,14 +334,17 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
         return;
     }
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let source = world.get_component::<TerrainStreamingSource>(entity)?;
+        let Some(source) = world.get_component::<TerrainStreamingSource>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Enabled".into(),
             acacia_binary::Value::Boolean(source.enabled),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -359,13 +367,14 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut table = acacia_binary::Table::new();
         table.insert("Enabled".into(), acacia_binary::Value::Boolean(true));
-        acacia_binary::Value::Table(table)
+        Ok(acacia_binary::Value::Table(table))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
+    let mut cd = desc::component_descriptor!(
         desc::DescriptorKey::new(SOURCE_DESCRIPTOR_KEY).unwrap(),
         SOURCE_SCHEMA_NAME,
         "Terrain Streaming Source",
@@ -373,21 +382,22 @@ fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegi
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
     );
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "Enabled",
         "Enabled",
         desc::FieldType::Bool,
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SOURCE_SCHEMA_NAME,
         cd,
         ComponentTypeId::of::<TerrainStreamingSource>(),
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 // ---------------------------------------------------------------------------

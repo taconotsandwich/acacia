@@ -102,9 +102,6 @@
     <Compile Remove="Tweening/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER'))">
-    <Compile Remove="AsyncGPUReadback.cs" />
-    <Compile Remove="ComputeBuffer.cs" />
-    <Compile Remove="ComputeShader.cs" />
     <Compile Remove="Graphics.cs" />
     <Compile Remove="GraphicsCapabilitiesInfo.cs" />
     <Compile Remove="GraphicsRuntimeInfo.cs" />
@@ -112,6 +109,11 @@
     <Compile Remove="RenderTexture.cs" />
     <Compile Remove="Renderer.cs" />
     <Compile Remove="Texture2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE'))">
+    <Compile Remove="AsyncGPUReadback.cs" />
+    <Compile Remove="ComputeBuffer.cs" />
+    <Compile Remove="ComputeShader.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D'))">
     <Compile Remove="AnimationClip2D.cs" />

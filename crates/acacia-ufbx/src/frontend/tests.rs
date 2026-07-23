@@ -100,6 +100,7 @@ mod tests {
             AssetId::new(),
             "textured.fbx".to_string(),
             std::env::temp_dir().to_string_lossy().into_owned(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");
@@ -171,6 +172,7 @@ mod tests {
             AssetId::new(),
             "normal-textured.fbx".to_string(),
             std::env::temp_dir().to_string_lossy().into_owned(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");
@@ -239,6 +241,7 @@ Connections:  {"#,
             AssetId::new(),
             "distinct-specular.fbx".to_string(),
             std::env::temp_dir().to_string_lossy().into_owned(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");

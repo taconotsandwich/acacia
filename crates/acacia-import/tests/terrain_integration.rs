@@ -21,7 +21,9 @@ use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-terrain-int-{label}-{id}"));
+    let path = std::env::temp_dir()
+        .join(format!("acacia-terrain-int-{label}-{id}"))
+        .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }
@@ -70,6 +72,7 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -119,6 +122,7 @@ detail_density = "detail.png"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -184,6 +188,7 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         source_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), (split * split) as usize);
@@ -277,7 +282,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let height_entry = pipeline
         .manifest()
-        .output_for_profile(height_id, &pipeline.active_profile().name)
+        .output_for_profile(height_id, &pipeline.target().cache_key())
         .expect("heightmap manifest");
     assert_eq!(height_entry.output_hash, hash_bytes(&expected_tile));
 
@@ -288,7 +293,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .id;
     let terrain_entry = pipeline
         .manifest()
-        .output_for_profile(terrain_id, &pipeline.active_profile().name)
+        .output_for_profile(terrain_id, &pipeline.target().cache_key())
         .expect("terrain manifest");
     assert_eq!(terrain_entry.output_hash, hash_bytes(terrain_payload));
 
@@ -328,6 +333,7 @@ fn partial_r32_height_range_sidecar_fails_import() {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let err = match importer.import(&mut ctx) {
             Err(err) => err,
@@ -395,7 +401,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
     pipeline.import_all().expect("first run");
     let fp_before = pipeline
         .manifest()
-        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
+        .get_for_profile("assets/height.png", &pipeline.target().cache_key())
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -408,7 +414,7 @@ fn editing_terrain_sidecar_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get_for_profile("assets/height.png", &pipeline.active_profile().name)
+        .get_for_profile("assets/height.png", &pipeline.target().cache_key())
         .expect("manifest entry")
         .input_fingerprint
         .clone();

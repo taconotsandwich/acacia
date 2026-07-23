@@ -5,7 +5,13 @@ edition = "2021"
 
 [features]
 default = []
-authoring = ["dep:toml", "acacia-node/authoring"]
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "dep:toml",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 immediate = []
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
@@ -42,10 +48,48 @@ rayon.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 half.workspace = true
 insta.workspace = true
 uuid.workspace = true
 proptest.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+
+[[test]]
+name = "advanced_integration_lod"
+path = "tests/advanced_integration_lod.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "extract_instance_buffer"
+path = "tests/extract_instance_buffer.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "failure_gpu_cull_zero_instances"
+path = "tests/failure_gpu_cull_zero_instances.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "failure_indirect_fallback_equivalence"
+path = "tests/failure_indirect_fallback_equivalence.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "gpu_cull_cpu_parity"
+path = "tests/gpu_cull_cpu_parity.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "indirect_fallback"
+path = "tests/indirect_fallback.rs"
+required-features = ["render3d"]
+
+[[test]]
+name = "lod_monotonicity_proptest"
+path = "tests/lod_monotonicity_proptest.rs"
+required-features = ["render3d"]

@@ -132,7 +132,7 @@ mod tests {
             .is_err());
 
         let mut invalid = stored();
-        invalid.frames[0].duration = f32::NAN;
+        invalid.frames[0].duration = 0.0;
         assert!(TilemapAnimationClipLoader
             .load(&encode(&invalid), &mut LoadContext::new(AssetId::new()))
             .is_err());

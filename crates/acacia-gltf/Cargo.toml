@@ -15,7 +15,7 @@ animation = ["acacia-model-import/animation"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-model-import = { path = "../acacia-model-import" }
 base64 = { workspace = true }
 glam = { workspace = true }
@@ -25,7 +25,7 @@ toml = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }

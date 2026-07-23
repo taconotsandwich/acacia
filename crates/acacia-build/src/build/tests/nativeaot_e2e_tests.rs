@@ -49,7 +49,7 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
         &project_dir,
         BuildProfile::Release,
         host,
-        BuildRole::Client,
+        ImportRole::Client,
         BuildOptions {
             managed_mode: Some(ManagedRuntimeRequest::NativeAot),
             ..BuildOptions::default()

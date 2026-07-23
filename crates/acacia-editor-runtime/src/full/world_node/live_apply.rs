@@ -50,12 +50,22 @@ impl LiveNodeRollback {
                 continue;
             }
             let value = if world.has_component_by_id(entity, update.type_id) {
-                Some((update.serialize)(world, entity).ok_or_else(|| {
-                    PlayError::backend(format!(
-                        "failed to snapshot live component '{}' before applying changes",
-                        update.name
-                    ))
-                })?)
+                Some(
+                    (update.serialize)(world, entity)
+                        .map_err(|error| {
+                            PlayError::backend(format!(
+                                "failed to serialize live component '{}' before applying changes: \
+                                 {error}",
+                                update.name
+                            ))
+                        })?
+                        .ok_or_else(|| {
+                            PlayError::backend(format!(
+                                "failed to snapshot live component '{}' before applying changes",
+                                update.name
+                            ))
+                        })?,
+                )
             } else {
                 None
             };
@@ -151,7 +161,12 @@ pub(in crate::full) fn apply_to_live_world(
                 updates.push(PreparedLiveComponentUpdate {
                     name: descriptor.name.to_string(),
                     type_id: descriptor.type_id,
-                    serialize: descriptor.serialize_fn.clone(),
+                    serialize: descriptor.serialize_fn.clone().ok_or_else(|| {
+                        PlayError::backend(format!(
+                            "component '{}' has no authoring serializer",
+                            descriptor.name
+                        ))
+                    })?,
                     deserialize: descriptor.deserialize_fn.clone(),
                     value,
                 });

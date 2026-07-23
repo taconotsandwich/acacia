@@ -21,7 +21,6 @@ pub fn physics_step_2d(
     if config.simulation_mode == SimulationMode::Script {
         return;
     }
-    let validated = config.validated();
     routing.body_world.clear();
     routing
         .body_world
@@ -34,5 +33,5 @@ pub fn physics_step_2d(
             }
         }
     }
-    worlds.step_all(validated.fixed_update_delta(fixed_timestep.as_deref()));
+    worlds.step_all(config.fixed_update_delta(fixed_timestep.as_deref()));
 }

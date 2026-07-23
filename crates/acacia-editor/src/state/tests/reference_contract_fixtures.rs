@@ -446,7 +446,7 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
         })
         .unwrap(),
     );
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.NestedOwner").unwrap(),
         "NestedOwner",
         "Nested Owner",
@@ -454,11 +454,11 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "settings",
         "Settings",
         FieldType::Table {
-            fields: vec![FieldDescriptor::new(
+            fields: vec![acacia_api_desc::field_descriptor!(
                 "targets",
                 "Targets",
                 FieldType::Array {

@@ -40,8 +40,11 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<Tilemap>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let m = world.get_component::<Tilemap>(entity)?;
+        let Some(m) = world.get_component::<Tilemap>(entity) else {
+            return Ok(None);
+        };
         let mut t = acacia_binary::Table::new();
         t.insert(
             "Tileset".into(),
@@ -71,7 +74,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "Projection".into(),
             acacia_binary::Value::String(projection_to_str(m.projection()).into()),
         );
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -136,6 +139,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert(
@@ -154,67 +158,70 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "Projection".into(),
             acacia_binary::Value::String(projection_to_str(Projection::Orthogonal).into()),
         );
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
-        SCHEMA_NAME,
-        "Tilemap",
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires2D,
-    );
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Tileset",
-        "Tileset",
-        desc::FieldType::AssetRef { asset_type: None },
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "TileData",
-        "Tile Data",
-        desc::FieldType::AssetRef { asset_type: None },
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "SizeX",
-        "Width",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "SizeY",
-        "Height",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "SortLayer",
-        "Sort Layer",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "SortOrder",
-        "Sort Order",
-        desc::FieldType::I32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Projection",
-        "Projection",
-        desc::FieldType::Enum {
-            variants: vec!["Orthogonal".into(), "Isometric".into()],
-        },
-    ));
+    let cd = {
+        let mut cd = desc::component_descriptor!(
+            desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
+            SCHEMA_NAME,
+            "Tilemap",
+            desc::ComponentCategory::Rendering,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Requires2D,
+        );
+        cd.fields.push(desc::field_descriptor!(
+            "Tileset",
+            "Tileset",
+            desc::FieldType::AssetRef { asset_type: None },
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "TileData",
+            "Tile Data",
+            desc::FieldType::AssetRef { asset_type: None },
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "SizeX",
+            "Width",
+            desc::FieldType::U32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "SizeY",
+            "Height",
+            desc::FieldType::U32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "SortLayer",
+            "Sort Layer",
+            desc::FieldType::U32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "SortOrder",
+            "Sort Order",
+            desc::FieldType::I32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "Projection",
+            "Projection",
+            desc::enum_field_type!(vec!["Orthogonal".into(), "Isometric".into()]),
+        ));
+        cd
+    };
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 /// Canonical TOML string name for each [`Projection`] variant.
+#[cfg(any(feature = "authoring", test))]
 fn projection_to_str(p: Projection) -> &'static str {
     match p {
         Projection::Orthogonal => "Orthogonal",
@@ -271,7 +278,7 @@ mod tests {
         world.add_component(e, m);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
@@ -313,7 +320,7 @@ mod tests {
             world.add_component(e, m);
 
             let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-            let v = (d.serialize_fn)(&world, e).unwrap();
+            let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
             // Confirm the TOML string carries the canonical variant name.
             let projection_str = v

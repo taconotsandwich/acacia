@@ -9,7 +9,6 @@ use crate::RuntimeError;
 pub(crate) struct RuntimeGraphicsConfig {
     pub(crate) device_preference: acacia_loader::GraphicsPreference,
     pub(crate) software_adapter: acacia_loader::SoftwareAdapterPolicy,
-    pub(crate) adapter_index: Option<u32>,
 }
 
 impl Default for RuntimeGraphicsConfig {
@@ -17,7 +16,6 @@ impl Default for RuntimeGraphicsConfig {
         Self {
             device_preference: acacia_loader::GraphicsPreference::Auto,
             software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
-            adapter_index: None,
         }
     }
 }
@@ -38,9 +36,6 @@ impl RuntimeGraphicsConfig {
             acacia_loader::SoftwareAdapterPolicy::Forbid => {
                 acacia_gpu::SoftwareAdapterPolicy::Forbid
             }
-            acacia_loader::SoftwareAdapterPolicy::AllowFallback => {
-                acacia_gpu::SoftwareAdapterPolicy::AllowFallback
-            }
             acacia_loader::SoftwareAdapterPolicy::Require => {
                 acacia_gpu::SoftwareAdapterPolicy::Require
             }
@@ -49,7 +44,6 @@ impl RuntimeGraphicsConfig {
             adapter: acacia_gpu::AdapterSelection {
                 preference,
                 software,
-                forced_adapter_index: self.adapter_index,
             },
             ..acacia_gpu::GraphicsConfig::default()
         }
@@ -97,20 +91,26 @@ pub(crate) struct RuntimeConfig {
         allow(dead_code)
     )]
     pub(crate) persistence_secret_key_env: Option<String>,
-    /// RELEASE static-linked native plugin names. In release builds the CLI
-    /// compiles each native plugin as a `staticlib` and force-links it into the
-    /// host executable instead of shipping a dylib, so these have no path:
-    /// they are registered with the C# DllImport resolver under the `@main`
-    /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
-    /// on release builds; empty for dev builds.
+    /// Native plugin names embedded in the release host cargo graph. They have
+    /// no dylib path and are registered with the C# DllImport resolver under
+    /// the `@main` sentinel. Empty for dev/editor builds.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    pub(crate) static_native_plugins: Vec<String>,
+    pub(crate) embedded_native_plugins: Vec<String>,
     /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
     /// Each value is a data-dir-relative path to the compiled dylib. Populated
     /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
+    /// The project's selected camera renderer, compiled at build time to a
+    /// binary `acacia_render::PipelineConfig` payload. `None` keeps the
+    /// plugin-assembled default pipeline. Applied once at boot by
+    /// `apply_project_renderer_merge`; only render-capable builds read it.
+    #[cfg_attr(
+        any(not(feature = "acacia-render"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) renderer_pipeline: Option<Vec<u8>>,
 }
 
 impl RuntimeGraphicsConfig {
@@ -118,7 +118,6 @@ impl RuntimeGraphicsConfig {
         Self {
             device_preference: graphics.device_preference,
             software_adapter: graphics.software_adapter,
-            adapter_index: graphics.adapter_index,
         }
     }
 }
@@ -138,14 +137,15 @@ impl Default for RuntimeConfig {
             persistence_encryption: default_persistence_encryption(),
             persistence_integrity: default_persistence_integrity(),
             persistence_secret_key_env: None,
-            static_native_plugins: Vec::new(),
+            embedded_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
+            renderer_pipeline: None,
         }
     }
 }
 
 impl RuntimeConfig {
-    #[cfg(any(target_arch = "wasm32", test))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn default_3d() -> Self {
         Self {
             engine_packages: vec![
@@ -234,17 +234,15 @@ impl RuntimeConfig {
             persistence_encryption: manifest.persistence_encryption,
             persistence_integrity: manifest.persistence_integrity,
             persistence_secret_key_env: manifest.persistence_secret_key_env,
-            static_native_plugins: manifest.static_native_plugins,
+            embedded_native_plugins: manifest.embedded_native_plugins,
             native_plugins: manifest.native_plugins.into_iter().collect(),
+            renderer_pipeline: manifest.renderer_pipeline,
         }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
         let path = data_dir.join("runtime.bin");
-        if !path.exists() {
-            return Ok(Self::default());
-        }
         let bytes = std::fs::read(&path)?;
         let manifest = acacia_loader::binary_manifest::from_bytes(&bytes)?;
         Ok(Self::from_manifest(manifest))

@@ -9,6 +9,7 @@ default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
+    "editor-package-acacia-compute",
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
@@ -37,10 +38,14 @@ default = [
     "editor-package-acacia-particles3d",
 ]
 editor-package-acacia-input = []
-editor-package-acacia-render = ["dep:acacia-render"]
+editor-package-acacia-render = [
+    "dep:acacia-render",
+    "acacia-render/authoring",
+]
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "dep:acacia-render2d",
+    "acacia-render2d/authoring",
 ]
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-render2d",
@@ -50,28 +55,38 @@ editor-package-acacia-render3d = ["editor-package-acacia-render"]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
     "dep:acacia-terrain",
+    "acacia-terrain/authoring",
     "acacia-terrain/runtime-render",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
     "dep:acacia-ui",
+    "acacia-ui/authoring",
 ]
-editor-package-acacia-audio = ["dep:acacia-audio"]
+editor-package-acacia-audio = [
+    "dep:acacia-audio",
+    "acacia-audio/authoring",
+    "acacia-audio/dimension-2d",
+    "acacia-audio/dimension-3d",
+]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "editor-package-acacia-render3d",
     "dep:acacia-video",
+    "acacia-video/authoring",
 ]
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
+    "acacia-physics2d/authoring",
     "acacia-tilemap?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
+    "acacia-physics3d/authoring",
     "acacia-vfx?/physics-3d",
     "acacia-terrain?/physics-3d",
 ]
@@ -79,29 +94,38 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
     "editor-package-acacia-physics3d",
     "dep:acacia-cloth",
+    "acacia-cloth/authoring",
     "acacia-cloth/runtime-render",
 ]
 editor-package-acacia-animation = [
     "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "acacia-animation/authoring",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
     "editor-package-acacia-audio",
 ]
 editor-package-acacia-camera = []
-editor-package-acacia-navigation2d = ["dep:acacia-navigation"]
-editor-package-acacia-navigation3d = ["dep:acacia-navigation"]
+editor-package-acacia-navigation2d = [
+    "dep:acacia-navigation",
+    "acacia-navigation/authoring",
+]
+editor-package-acacia-navigation3d = [
+    "dep:acacia-navigation",
+    "acacia-navigation/authoring",
+]
 editor-package-acacia-storage = []
 editor-package-acacia-behavior = []
 editor-package-acacia-particles2d = [
     "editor-package-acacia-render2d",
     "dep:acacia-vfx",
+    "acacia-vfx/authoring",
     "acacia-vfx/particles2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-render3d",
     "dep:acacia-vfx",
+    "acacia-vfx/authoring",
     "acacia-vfx/particles3d",
 ]
 editor-package-acacia-net = []
@@ -110,6 +134,7 @@ editor-package-acacia-editor = []
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "dep:acacia-light2d",
+    "acacia-light2d/authoring",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-input",
@@ -120,19 +145,21 @@ editor-package-acacia-graph = ["editor-package-acacia-ui"]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-render2d",
     "dep:acacia-tilemap",
+    "acacia-tilemap/authoring",
 ]
+editor-package-acacia-compute = ["editor-package-acacia-render"]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
-acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
@@ -147,5 +174,5 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 # `world`-only: we harvest the VideoPlayer authoring descriptor, not the UI /
 # audio paths (those features pull device/window/codec deps the headless
 # manifest build neither needs nor exercises).
-acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
+acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 serde_json.workspace = true

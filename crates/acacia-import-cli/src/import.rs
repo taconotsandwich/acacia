@@ -5,16 +5,14 @@
 
 use std::path::Path;
 
-use acacia_asset::{project_import_cache_dir, PlatformProfile};
+use acacia_asset::{project_import_cache_dir, ImportRole, ImportTarget};
 use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
 
-/// Import every asset under `<project>/assets/` for the given platform
-/// profile name. Writes per-profile cache files and persists the registry +
-/// manifest.
-pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
+/// Import every asset under `<project>/assets/` for the exact target platform.
+pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError> {
     let asset_dir = project.join("assets");
     if !asset_dir.exists() {
         return Err(CliError::Other(format!(
@@ -25,30 +23,24 @@ pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
     let cache_dir = project_import_cache_dir(project);
     std::fs::create_dir_all(&cache_dir)?;
 
-    let profile = PlatformProfile {
-        name: profile_name.to_string(),
-        ..PlatformProfile::default()
-    };
+    let target = ImportTarget::standard(target_platform, ImportRole::Client)
+        .map_err(|error| CliError::Other(error.to_string()))?;
     let manifest = ProjectManifest::load(project)?;
     let engine_packages = manifest.resolve_engine_packages()?;
-    // Apply texture-format default from the profile name so the CLI selects
-    // a sensible compressor (BC for desktop, ASTC for mobile, ETC2 for web).
-    let mut pipeline = project_importer_registry(
-        project,
-        &manifest,
-        profile.clone(),
-        HostPluginRole::Client,
-        |package| engine_packages.contains(package),
-    )
-    .map_err(|error| CliError::Other(error.to_string()))?
-    .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
+    // The exact target selects the platform's texture format and size limit.
+    let mut pipeline =
+        project_importer_registry(project, &manifest, HostPluginRole::Client, |package| {
+            engine_packages.contains(package)
+        })
+        .map_err(|error| CliError::Other(error.to_string()))?
+        .into_pipeline_with_target(&asset_dir, &cache_dir, target);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;
     eprintln!(
-        "imported {} assets ({} profile)",
+        "imported {} assets ({} target)",
         imported.len(),
-        profile_name
+        target_platform
     );
     Ok(())
 }

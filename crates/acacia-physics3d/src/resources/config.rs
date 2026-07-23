@@ -1,13 +1,21 @@
+#[cfg(any(feature = "authoring", test))]
 use acacia_app::{
-    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
-    SettingsSchema, SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
+    SettingsSection,
 };
-use acacia_binary::{Table, Value};
+use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_binary::Table;
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::Value;
 use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec3;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default, deny_unknown_fields)]
 pub struct Physics3DConfig {
     pub gravity: Vec3,
     pub fixed_timestep: f32,
@@ -54,44 +62,66 @@ impl Default for Physics3DConfig {
 }
 
 impl Physics3DConfig {
-    /// Return a copy with all fields clamped to safe ranges.
-    ///
-    /// - `fixed_timestep`: clamped to `[1e-5, 0.1]`
-    /// - `velocity_iterations` / `position_iterations`: clamped to `[1, 64]`
-    /// - `linear_sleep_threshold` / `angular_sleep_threshold`: clamped to `[0.0, ..]`
-    pub fn validated(&self) -> Self {
-        Self {
-            gravity: self.gravity,
-            fixed_timestep: self.fixed_timestep.clamp(1e-5, 0.1),
-            velocity_iterations: self.velocity_iterations.clamp(1, 64),
-            position_iterations: self.position_iterations.clamp(1, 64),
-            max_velocity: self.max_velocity,
-            linear_sleep_threshold: self.linear_sleep_threshold.max(0.0),
-            angular_sleep_threshold: self.angular_sleep_threshold.max(0.0),
-            sleep_time_threshold: self.sleep_time_threshold.max(0.0),
-            ccd_enabled: self.ccd_enabled,
-            queries_hit_triggers: self.queries_hit_triggers,
+    pub fn validate(&self) -> Result<(), SettingsError> {
+        if !self.gravity.is_finite() {
+            return Err(SettingsError::InvalidValue {
+                field: "gravity".to_string(),
+                message: "all components must be finite".to_string(),
+            });
         }
+        if !self.fixed_timestep.is_finite() || !(1e-5..=0.1).contains(&self.fixed_timestep) {
+            return Err(SettingsError::InvalidValue {
+                field: "fixed_timestep".to_string(),
+                message: "must be finite and between 0.00001 and 0.1".to_string(),
+            });
+        }
+        for (field, iterations) in [
+            ("velocity_iterations", self.velocity_iterations),
+            ("position_iterations", self.position_iterations),
+        ] {
+            if !(1..=64).contains(&iterations) {
+                return Err(SettingsError::InvalidValue {
+                    field: field.to_string(),
+                    message: "must be between 1 and 64".to_string(),
+                });
+            }
+        }
+        if !self.max_velocity.is_finite() || self.max_velocity <= 0.0 {
+            return Err(SettingsError::InvalidValue {
+                field: "max_velocity".to_string(),
+                message: "must be finite and greater than zero".to_string(),
+            });
+        }
+        for (field, threshold) in [
+            ("linear_sleep_threshold", self.linear_sleep_threshold),
+            ("angular_sleep_threshold", self.angular_sleep_threshold),
+            ("sleep_time_threshold", self.sleep_time_threshold),
+        ] {
+            if !threshold.is_finite() || threshold < 0.0 {
+                return Err(SettingsError::InvalidValue {
+                    field: field.to_string(),
+                    message: "must be finite and non-negative".to_string(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Resolve the delta for a scheduler-driven fixed update.
     ///
-    /// The ECS clock owns simulation time whenever it is installed. The
-    /// authored physics value remains a fallback for standalone schedules
-    /// that run `FixedUpdate` without a [`FixedTimestep`] resource. Explicit
-    /// manual simulation APIs supply their own delta and do not use this.
+    /// The ECS clock owns simulation time whenever it is installed. Schedules
+    /// without that clock use the validated project physics timestep.
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
-        clock
+        self.validate()
+            .unwrap_or_else(|error| panic!("invalid Physics3DConfig: {error}"));
+        let delta = clock
             .map(|clock| clock.fixed_delta_secs)
-            .filter(|delta| delta.is_finite() && *delta > 0.0)
-            .unwrap_or_else(|| {
-                let configured = self.fixed_timestep.clamp(1e-5, 0.1);
-                if configured.is_finite() {
-                    configured
-                } else {
-                    DEFAULT_FIXED_DELTA_SECS
-                }
-            })
+            .unwrap_or(self.fixed_timestep);
+        assert!(
+            delta.is_finite() && (1e-5..=0.1).contains(&delta),
+            "FixedTimestep.fixed_delta_secs must be finite and between 0.00001 and 0.1, found {delta}"
+        );
+        delta
     }
 }
 
@@ -99,96 +129,30 @@ impl Resource for Physics3DConfig {}
 
 impl SettingsProvider for Physics3DConfig {
     const KEY: &'static str = "physics";
-    const DISPLAY_NAME: &'static str = "Physics";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        let defaults = Self::default();
-
-        let gravity = if let Some(arr) = table.get("gravity").and_then(|v| v.as_array()) {
-            let x = arr
-                .first()
-                .and_then(|v| v.as_float())
-                .unwrap_or(defaults.gravity.x as f64) as f32;
-            let y = arr
-                .get(1)
-                .and_then(|v| v.as_float())
-                .unwrap_or(defaults.gravity.y as f64) as f32;
-            let z = arr
-                .get(2)
-                .and_then(|v| v.as_float())
-                .unwrap_or(defaults.gravity.z as f64) as f32;
-            Vec3::new(x, y, z)
-        } else {
-            defaults.gravity
-        };
-
-        let fixed_timestep = table
-            .get("fixed_timestep")
-            .and_then(|v| v.as_float())
-            .map(|v| v as f32)
-            .unwrap_or(defaults.fixed_timestep);
-
-        let velocity_iterations = table
-            .get("velocity_iterations")
-            .and_then(|v| v.as_integer())
-            .map(|v| v as u32)
-            .unwrap_or(defaults.velocity_iterations);
-
-        let position_iterations = table
-            .get("position_iterations")
-            .and_then(|v| v.as_integer())
-            .map(|v| v as u32)
-            .unwrap_or(defaults.position_iterations);
-
-        let max_velocity = table
-            .get("max_velocity")
-            .and_then(|v| v.as_float())
-            .map(|v| v as f32)
-            .unwrap_or(defaults.max_velocity);
-
-        let linear_sleep_threshold = table
-            .get("linear_sleep_threshold")
-            .and_then(|v| v.as_float())
-            .map(|v| v as f32)
-            .unwrap_or(defaults.linear_sleep_threshold);
-
-        let angular_sleep_threshold = table
-            .get("angular_sleep_threshold")
-            .and_then(|v| v.as_float())
-            .map(|v| v as f32)
-            .unwrap_or(defaults.angular_sleep_threshold);
-
-        let sleep_time_threshold = table
-            .get("sleep_time_threshold")
-            .and_then(|v| v.as_float())
-            .map(|v| v as f32)
-            .unwrap_or(defaults.sleep_time_threshold);
-
-        let ccd_enabled = table
-            .get("ccd_enabled")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(defaults.ccd_enabled);
-
-        let queries_hit_triggers = table
-            .get("queries_hit_triggers")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(defaults.queries_hit_triggers);
-
-        Ok(Self {
-            gravity,
-            fixed_timestep,
-            velocity_iterations,
-            position_iterations,
-            max_velocity,
-            linear_sleep_threshold,
-            angular_sleep_threshold,
-            sleep_time_threshold,
-            ccd_enabled,
-            queries_hit_triggers,
-        })
+        let config: Self = acacia_binary::from_value(acacia_binary::Value::Table(table.clone()))?;
+        config.validate()?;
+        Ok(config)
     }
 
+    fn prepare_apply(
+        self,
+        _world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        self.validate()?;
+        Ok(Box::new(move |world| {
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for Physics3DConfig {
+    const DISPLAY_NAME: &'static str = "Physics";
+
     fn to_value_table(&self) -> Result<Table, SettingsError> {
+        self.validate()?;
         let mut table = Table::new();
 
         table.insert(
@@ -234,10 +198,6 @@ impl SettingsProvider for Physics3DConfig {
         );
 
         Ok(table)
-    }
-
-    fn validated(&self) -> Self {
-        Physics3DConfig::validated(self)
     }
 
     fn schema() -> SettingsSchema {
@@ -361,56 +321,76 @@ mod tests {
         assert!((config.sleep_time_threshold - 2.0).abs() < f32::EPSILON);
         assert!(config.ccd_enabled);
         assert!(config.queries_hit_triggers);
+        assert!(config.validate().is_ok());
     }
 
     #[test]
-    fn invalid_timestep_clamped() {
-        let config = Physics3DConfig {
-            fixed_timestep: 0.0,
-            velocity_iterations: 0,
-            position_iterations: 100,
-            linear_sleep_threshold: -1.0,
-            angular_sleep_threshold: -0.5,
-            ..Physics3DConfig::default()
-        };
-        let v = config.validated();
-        assert!(
-            v.fixed_timestep >= 1e-5,
-            "timestep should be clamped to >= 1e-5, got {}",
-            v.fixed_timestep
-        );
-        assert!(
-            v.fixed_timestep <= 0.1,
-            "timestep should be clamped to <= 0.1, got {}",
-            v.fixed_timestep
-        );
-        assert!(
-            v.velocity_iterations >= 1 && v.velocity_iterations <= 64,
-            "velocity_iterations should be clamped to [1, 64], got {}",
-            v.velocity_iterations
-        );
-        assert!(
-            v.position_iterations >= 1 && v.position_iterations <= 64,
-            "position_iterations should be clamped to [1, 64], got {}",
-            v.position_iterations
-        );
-        assert!(
-            v.linear_sleep_threshold >= 0.0,
-            "linear_sleep_threshold should be non-negative, got {}",
-            v.linear_sleep_threshold
-        );
-        assert!(
-            v.angular_sleep_threshold >= 0.0,
-            "angular_sleep_threshold should be non-negative, got {}",
-            v.angular_sleep_threshold
-        );
+    fn invalid_ranges_are_rejected() {
+        for config in [
+            Physics3DConfig {
+                fixed_timestep: 0.0,
+                ..Physics3DConfig::default()
+            },
+            Physics3DConfig {
+                velocity_iterations: 0,
+                ..Physics3DConfig::default()
+            },
+            Physics3DConfig {
+                position_iterations: 100,
+                ..Physics3DConfig::default()
+            },
+            Physics3DConfig {
+                linear_sleep_threshold: -1.0,
+                ..Physics3DConfig::default()
+            },
+            Physics3DConfig {
+                angular_sleep_threshold: -0.5,
+                ..Physics3DConfig::default()
+            },
+            Physics3DConfig {
+                max_velocity: f32::INFINITY,
+                ..Physics3DConfig::default()
+            },
+        ] {
+            assert!(config.validate().is_err());
+        }
     }
 
     #[test]
-    fn valid_config_passes_through_unchanged() {
-        let config = Physics3DConfig::default();
-        let v = config.validated();
-        assert_eq!(config, v, "default config should pass validation unchanged");
+    fn malformed_present_fields_are_rejected() {
+        let mut wrong_gravity = Table::new();
+        wrong_gravity.insert(
+            "gravity".to_string(),
+            Value::Array(vec![Value::Float(0.0), Value::Float(-9.81)]),
+        );
+        assert!(Physics3DConfig::from_value_table(&wrong_gravity).is_err());
+
+        let mut wrong_timestep = Table::new();
+        wrong_timestep.insert(
+            "fixed_timestep".to_string(),
+            Value::String("fast".to_string()),
+        );
+        assert!(Physics3DConfig::from_value_table(&wrong_timestep).is_err());
+
+        let mut negative_iterations = Table::new();
+        negative_iterations.insert("velocity_iterations".to_string(), Value::Integer(-1));
+        assert!(Physics3DConfig::from_value_table(&negative_iterations).is_err());
+
+        let mut wrong_ccd = Table::new();
+        wrong_ccd.insert("ccd_enabled".to_string(), Value::String("yes".to_string()));
+        assert!(Physics3DConfig::from_value_table(&wrong_ccd).is_err());
+
+        let mut unknown_field = Table::new();
+        unknown_field.insert("removed_timestep".to_string(), Value::Float(0.01));
+        assert!(Physics3DConfig::from_value_table(&unknown_field).is_err());
+    }
+
+    #[test]
+    fn missing_fields_use_exact_defaults() {
+        assert_eq!(
+            Physics3DConfig::from_value_table(&Table::new()).unwrap(),
+            Physics3DConfig::default()
+        );
     }
 
     #[test]

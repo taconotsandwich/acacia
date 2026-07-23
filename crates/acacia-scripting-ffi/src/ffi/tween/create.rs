@@ -1,5 +1,7 @@
 use acacia_core::{ComponentTypeId, Entity};
+#[cfg(feature = "internal-core2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "internal-core3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -21,41 +23,78 @@ fn read_current_value(
     }
     match *property {
         TweenProperty::Position => {
-            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+            #[cfg(feature = "internal-core2d")]
+            {
+                if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                    return Some(TweenValue {
+                        vec3_val: lt2d.position.extend(0.0),
+                    });
+                }
+            }
+            #[cfg(feature = "internal-core3d")]
+            {
+                let lt = world.get_component::<LocalTransform3D>(entity)?;
                 return Some(TweenValue {
-                    vec3_val: lt2d.position.extend(0.0),
+                    vec3_val: lt.position,
                 });
             }
-            let lt = world.get_component::<LocalTransform3D>(entity)?;
-            Some(TweenValue {
-                vec3_val: lt.position,
-            })
+            #[cfg(not(feature = "internal-core3d"))]
+            {
+                None
+            }
         }
         TweenProperty::Rotation => {
-            let lt = world.get_component::<LocalTransform3D>(entity)?;
-            Some(TweenValue {
-                quat_val: lt.rotation,
-            })
+            #[cfg(feature = "internal-core3d")]
+            {
+                let lt = world.get_component::<LocalTransform3D>(entity)?;
+                return Some(TweenValue {
+                    quat_val: lt.rotation,
+                });
+            }
+            #[cfg(not(feature = "internal-core3d"))]
+            {
+                None
+            }
         }
         TweenProperty::Scale => {
-            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
-                return Some(TweenValue {
-                    vec3_val: lt2d.scale.extend(1.0),
-                });
+            #[cfg(feature = "internal-core2d")]
+            {
+                if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                    return Some(TweenValue {
+                        vec3_val: lt2d.scale.extend(1.0),
+                    });
+                }
             }
-            let lt = world.get_component::<LocalTransform3D>(entity)?;
-            Some(TweenValue { vec3_val: lt.scale })
+            #[cfg(feature = "internal-core3d")]
+            {
+                let lt = world.get_component::<LocalTransform3D>(entity)?;
+                return Some(TweenValue { vec3_val: lt.scale });
+            }
+            #[cfg(not(feature = "internal-core3d"))]
+            {
+                None
+            }
         }
         TweenProperty::UniformScale => {
-            if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+            #[cfg(feature = "internal-core2d")]
+            {
+                if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
+                    return Some(TweenValue {
+                        f32_val: lt2d.scale.x,
+                    });
+                }
+            }
+            #[cfg(feature = "internal-core3d")]
+            {
+                let lt = world.get_component::<LocalTransform3D>(entity)?;
                 return Some(TweenValue {
-                    f32_val: lt2d.scale.x,
+                    f32_val: lt.scale.x,
                 });
             }
-            let lt = world.get_component::<LocalTransform3D>(entity)?;
-            Some(TweenValue {
-                f32_val: lt.scale.x,
-            })
+            #[cfg(not(feature = "internal-core3d"))]
+            {
+                None
+            }
         }
         TweenProperty::Float {
             component_type,

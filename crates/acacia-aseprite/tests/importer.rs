@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{ImportContext, Importer, PlatformProfile};
+use acacia_asset::{ImportContext, ImportRole, ImportTarget, Importer, TextureFormatOverride};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
@@ -46,7 +46,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .iter()
         .all(|output| output.type_name != "BinaryAsset"));
     assert!(result.outputs.iter().all(|output| {
-        Path::new(&output.output_path).starts_with(cache.path().join("desktop"))
+        Path::new(&output.output_path).starts_with(cache.path().join(context.target.cache_key()))
     }));
 
     let fragments = result
@@ -95,7 +95,13 @@ fn analyzer_claims_only_the_exact_sidecar() {
     let project = TempDir::new().unwrap();
     let source = project.path().join("hero.ase");
     fs::write(&source, two_frame_fixture()).unwrap();
-    let analysis = AsepriteImporter.analyze(&source, project.path()).unwrap();
+    let analysis = AsepriteImporter
+        .analyze(
+            &source,
+            project.path(),
+            &acacia_asset::ImporterSettings::empty(),
+        )
+        .unwrap();
     let sidecar = project.path().join("hero.ase.asepriteimport");
     assert_eq!(
         analysis.claimed_sources.as_slice(),
@@ -111,7 +117,14 @@ fn profile_limit_produces_deterministic_multiple_pages() {
     let source = project.path().join("hero.aseprite");
     fs::write(&source, two_frame_fixture()).unwrap();
     let mut context = context(&source, project.path(), cache.path());
-    context.active_profile.max_texture_size = 6;
+    context.target = ImportTarget::new(
+        "macos",
+        "aarch64",
+        ImportRole::Editor,
+        TextureFormatOverride::Original,
+        6,
+    )
+    .unwrap();
     let first = AsepriteImporter.import(&mut context).unwrap();
     let page_fragments = first
         .outputs
@@ -377,10 +390,11 @@ fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportContext {
         AssetId::new(),
         source.to_string_lossy(),
         cache.to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
     );
     context.asset_dir = Some(asset_dir.to_string_lossy().to_string());
     context.source_relative_path = Some("hero.aseprite".to_string());
-    context.active_profile = PlatformProfile::default();
+    context.target = ImportTarget::default();
     context
 }
 

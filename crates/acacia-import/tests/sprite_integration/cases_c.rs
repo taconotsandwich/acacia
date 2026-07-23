@@ -42,7 +42,7 @@ mode = "single"
 
     let manifest_output = pipeline
         .manifest()
-        .output_for_profile(sprite_id, "desktop")
+        .output_for_profile(sprite_id, &pipeline.target().cache_key())
         .expect("sprite manifest output");
     assert!(
         manifest_output.dependencies.contains(&normal_id),
@@ -147,9 +147,10 @@ fn editing_sidecar_triggers_reimport() {
     let registry = ImporterRegistry::with_defaults();
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
+    let target_key = pipeline.target().cache_key();
     let fp_before = pipeline
         .manifest()
-        .get_for_profile("assets/plain.png", "desktop")
+        .get_for_profile("assets/plain.png", &target_key)
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -162,7 +163,7 @@ fn editing_sidecar_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get_for_profile("assets/plain.png", "desktop")
+        .get_for_profile("assets/plain.png", &target_key)
         .expect("manifest entry")
         .input_fingerprint
         .clone();

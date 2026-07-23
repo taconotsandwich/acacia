@@ -3,7 +3,8 @@ use std::io;
 use acacia_binary::Table;
 #[cfg(test)]
 use acacia_binary::Value;
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
+#[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
 mod files;
@@ -11,7 +12,9 @@ mod load;
 
 #[cfg(any(feature = "authoring", test))]
 pub use files::{decode_authored_settings_table, scan_authored_settings_dir};
-pub use files::{decode_settings_table, scan_settings_dir, SettingsFile, SettingsScope};
+pub use files::{
+    decode_settings_table, scan_settings_dir, SettingsFile, SettingsScanError, SettingsScope,
+};
 #[cfg(any(feature = "authoring", test))]
 pub use load::load_all_authored_settings;
 pub use load::{
@@ -19,6 +22,7 @@ pub use load::{
 };
 
 /// Field type used by the settings UI to select the appropriate widget.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum SettingsFieldType {
     Float,
@@ -32,6 +36,7 @@ pub enum SettingsFieldType {
 }
 
 /// Numeric range constraint for a settings field.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsRange {
     pub min: f64,
@@ -39,6 +44,7 @@ pub struct SettingsRange {
 }
 
 /// Description of a single settings field for the editor UI.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsFieldDef {
     pub key: String,
@@ -54,6 +60,7 @@ pub struct SettingsFieldDef {
 }
 
 /// A group of related settings fields.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsSection {
     pub title: String,
@@ -61,16 +68,9 @@ pub struct SettingsSection {
 }
 
 /// Full schema for a settings category.
+#[cfg(any(feature = "authoring", test))]
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SettingsSchema {
-    pub sections: Vec<SettingsSection>,
-}
-
-/// Schema for a single settings category, including its name and label.
-#[derive(Debug, Clone, Serialize)]
-pub struct CategorySchemaDto {
-    pub name: String,
-    pub label: String,
     pub sections: Vec<SettingsSection>,
 }
 
@@ -89,42 +89,37 @@ pub enum SettingsError {
     Io(#[from] io::Error),
 }
 
+pub type PreparedSettingsApply = Box<dyn FnOnce(&mut World)>;
+
 /// Trait implemented by subsystem config structs to participate in the unified
 /// settings load/save pipeline.
-pub trait SettingsProvider: Resource + Default + Clone + Sized {
+pub trait SettingsProvider: Resource + Default + Sized {
     /// Stable settings key, e.g. `"physics"` -> `settings://physics`.
     const KEY: &'static str;
 
     /// Physical project settings scope. Most providers are project-wide.
     const SCOPE: SettingsScope = SettingsScope::Project;
 
-    /// Human-readable name shown in the editor settings panel.
-    const DISPLAY_NAME: &'static str;
-
     /// Deserialize from the baked value table stored in `.acaciadata`.
     fn from_value_table(table: &Table) -> Result<Self, SettingsError>;
 
-    /// Convert to a format-neutral value table.
+    fn prepare_apply(self, _world: &World) -> Result<PreparedSettingsApply, SettingsError> {
+        Ok(Box::new(move |world| {
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+pub trait AuthoringSettingsProvider: SettingsProvider {
+    const DISPLAY_NAME: &'static str;
+
     fn to_value_table(&self) -> Result<Table, SettingsError>;
 
-    /// Return a validated copy with all fields clamped to safe ranges.
-    /// Default implementation is a no-op clone.
-    fn validated(&self) -> Self {
-        self.clone()
-    }
-
-    /// Apply derived runtime resources after this settings object is loaded
-    /// or installed as a default resource.
-    fn apply_to_world(&self, _world: &mut acacia_ecs::World) {}
-
-    /// Whether this settings type has a companion `.toml` file with structured
-    /// data (e.g. input action maps, audio bus graph).
     fn has_companion() -> bool {
         false
     }
 
-    /// Return the schema describing this settings type's fields for the editor.
-    /// Returns an empty schema by default (no UI fields).
     fn schema() -> SettingsSchema {
         SettingsSchema::default()
     }
@@ -135,12 +130,7 @@ pub trait SettingsProvider: Resource + Default + Clone + Sized {
 pub struct SettingsDescriptor {
     pub scope: SettingsScope,
     pub key: &'static str,
-    pub display_name: &'static str,
-    pub has_companion: bool,
-    /// Load from a baked value table and insert as a validated resource into the world.
-    pub load_fn: fn(&mut acacia_ecs::World, &Table) -> Result<(), SettingsError>,
-    /// Return the UI schema for this settings type.
-    pub schema_fn: fn() -> SettingsSchema,
+    pub prepare_fn: fn(&World, &Table) -> Result<PreparedSettingsApply, SettingsError>,
 }
 
 /// Registry of all settings types. Inserted as a resource into the World.
@@ -156,11 +146,10 @@ impl SettingsRegistry {
         Self::default()
     }
 
-    /// Register a settings type. Duplicate keys are ignored and logged.
+    /// Register a settings type. Duplicate keys are a composition error.
     pub fn register<T: SettingsProvider>(&mut self) {
-        if let Err(error) = self.try_register::<T>() {
-            tracing::warn!("{error}");
-        }
+        self.try_register::<T>()
+            .unwrap_or_else(|error| panic!("{error}"));
     }
 
     /// Register a settings type, returning an error if the key already exists.
@@ -176,15 +165,10 @@ impl SettingsRegistry {
         self.descriptors.push(SettingsDescriptor {
             scope: T::SCOPE,
             key: T::KEY,
-            display_name: T::DISPLAY_NAME,
-            has_companion: T::has_companion(),
-            load_fn: |world, table| {
-                let config = T::from_value_table(table)?.validated();
-                config.apply_to_world(world);
-                world.insert_resource(config);
-                Ok(())
+            prepare_fn: |world, table| {
+                let config = T::from_value_table(table)?;
+                config.prepare_apply(world)
             },
-            schema_fn: T::schema,
         });
         Ok(())
     }
@@ -194,18 +178,6 @@ impl SettingsRegistry {
         self.descriptors
             .iter()
             .find(|descriptor| descriptor.key == key)
-    }
-
-    /// Return all registered settings schemas keyed by category.
-    pub fn all_schemas(&self) -> Vec<CategorySchemaDto> {
-        self.descriptors
-            .iter()
-            .map(|descriptor| CategorySchemaDto {
-                name: descriptor.key.to_string(),
-                label: descriptor.display_name.to_string(),
-                sections: (descriptor.schema_fn)().sections,
-            })
-            .collect()
     }
 }
 

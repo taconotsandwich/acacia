@@ -107,7 +107,7 @@ fn selection_failure_preserves_rejection_reasons() {
         ],
     );
     let selection = AdapterSelection {
-        forced_adapter_index: Some(9),
+        software: SoftwareAdapterPolicy::Require,
         ..AdapterSelection::default()
     };
 
@@ -122,12 +122,12 @@ fn selection_failure_preserves_rejection_reasons() {
     assert_eq!(failure.diagnostics.attempts.len(), 2);
     assert_eq!(
         failure.diagnostics.attempts[0].outcome,
-        SelectionOutcome::RejectedByAdapterIndex
-    );
-    assert_eq!(
-        failure.diagnostics.attempts[1].outcome,
         SelectionOutcome::RejectedBySoftwarePolicy
     );
+    assert!(matches!(
+        failure.diagnostics.attempts[1].outcome,
+        SelectionOutcome::OpenFailed(_)
+    ));
     let message = failure.to_string();
     assert!(message.contains("test[3] 'hardware adapter'"));
     assert!(message.contains("test[9] 'software adapter'"));

@@ -1,11 +1,24 @@
 pub use crate::file::NODE_FILE_FORMAT;
 
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::transform3d::LocalTransform3D;
+
 #[path = "load/transforms.rs"]
 mod transforms;
 #[cfg(feature = "dimension-2d")]
-use transforms::local_transform_2d_from_data;
+use transforms::{local_transform_2d_from_data, validate_root_transform_2d_override};
 #[cfg(feature = "dimension-3d")]
 use transforms::{local_transform_from_data, validate_root_transform_override};
+
+#[derive(Debug, Clone, Copy)]
+pub enum NodeRootPlacement {
+    #[cfg(feature = "dimension-2d")]
+    D2(LocalTransform2D),
+    #[cfg(feature = "dimension-3d")]
+    D3(LocalTransform3D),
+}
 
 include!("load/format.rs");
 include!("load/validation.rs");

@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use crate::catalog::{build_by_key, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
-use acacia_binary::binary_io::{
-    read_str, read_u16, read_u32, read_u64, write_str, write_u16, write_u32, write_u64,
-};
+use acacia_binary::binary_io::{read_str, read_u16, read_u32, read_u64};
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::binary_io::{write_str, write_u16, write_u32, write_u64};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
@@ -33,6 +33,7 @@ fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {
     Ok(AssetId::from_uuid(Uuid::from_bytes(id_bytes)))
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn compression_to_u8(c: Compression) -> u8 {
     match c {
         Compression::None => 0,
@@ -57,6 +58,7 @@ fn compression_from_u8(v: u8) -> Result<Compression, AssetError> {
 // ---------------------------------------------------------------------------
 
 /// Produce the binary catalog blob from `entries` and `groups`.
+#[cfg(any(feature = "authoring", test))]
 pub fn generate_catalog(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Vec<u8> {
     BinaryCatalog::encode(entries, groups)
 }
@@ -77,6 +79,7 @@ pub struct BinaryCatalog {
 
 impl BinaryCatalog {
     /// Serialize `entries` and `groups` into the binary catalog format.
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Vec<u8> {
         let mut buf: Vec<u8> = Vec::new();
 

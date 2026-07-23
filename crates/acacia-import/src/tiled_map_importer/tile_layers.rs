@@ -45,6 +45,23 @@ pub(super) fn emit_tile_layer_data(
 
     for (layer_idx, layer) in map.layers.iter().enumerate() {
         if let Layer::Tile(tile_layer) = layer {
+            for raw_gid in tile_layer.data.iter().copied() {
+                let gid = raw_gid & GID_TILE_MASK;
+                if gid == 0 {
+                    continue;
+                }
+                let resolved = tileset_infos.iter().any(|tileset| {
+                    gid >= tileset.first_gid
+                        && gid - tileset.first_gid < tileset.tile_count
+                });
+                if !resolved {
+                    return Err(AssetRegistryError::Import(format!(
+                        "layer '{}' contains unresolved tile GID {gid}",
+                        tile_layer.name
+                    )));
+                }
+            }
+
             // For each tileset, build the partition of cells whose GID
             // falls inside that tileset's range. Empty cells (raw_gid==0)
             // and cells that belong to a different tileset map to None
@@ -144,18 +161,13 @@ pub(super) fn emit_tile_layer_data(
                 emitted_for_layer += 1;
             }
 
-            if emitted_for_layer == 0 {
-                // The layer had GIDs but none of them resolved against
-                // any tileset. Surface that to help diagnose bad GID ranges.
-                let any_non_empty = tile_layer.data.iter().any(|&g| g & GID_TILE_MASK != 0);
-                if any_non_empty {
-                    tracing::warn!(
-                        "Layer '{}': no GIDs resolved against any tileset; no tile data \
-                         was emitted. Check the map's firstgid and tilecount ranges.",
-                        tile_layer.name
-                    );
-                }
-            }
+            debug_assert!(
+                emitted_for_layer > 0
+                    || tile_layer
+                        .data
+                        .iter()
+                        .all(|gid| gid & GID_TILE_MASK == 0)
+            );
         }
         // Object layers do not influence sort_order; the existing
         // single-tileset behavior incremented for every layer (including

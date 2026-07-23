@@ -46,39 +46,41 @@ impl RenameDetector {
 
     /// Check if a new file at `new_path` matches a previously-missing asset
     /// by content hash. Returns the asset ID and old path if a match is found.
-    pub fn check_rename(&self, new_path: &Path) -> Option<(AssetId, String)> {
-        let hash = hash_file(new_path).ok()?;
-        self.missing.get(&hash).cloned()
+    pub fn check_rename(
+        &self,
+        new_path: &Path,
+    ) -> Result<Option<(AssetId, String)>, std::io::Error> {
+        let hash = hash_file(new_path)?;
+        Ok(self.missing.get(&hash).cloned())
     }
 
     /// Detect all renames in a directory by scanning for new files that match
     /// missing assets. Returns a list of (asset_id, old_path, new_path) tuples.
-    pub fn detect_renames(&self, asset_dir: &Path) -> Vec<(AssetId, String, PathBuf)> {
+    pub fn detect_renames(
+        &self,
+        asset_dir: &Path,
+    ) -> Result<Vec<(AssetId, String, PathBuf)>, std::io::Error> {
         let mut renames = Vec::new();
         if self.missing.is_empty() {
-            return renames;
+            return Ok(renames);
         }
 
-        if let Ok(files) = collect_files_recursive(asset_dir) {
-            for file_path in files {
-                let relative = file_path
-                    .strip_prefix(asset_dir)
-                    .unwrap_or(&file_path)
-                    .to_string_lossy()
-                    .to_string();
-                let registry_path = format!("assets/{relative}");
+        for file_path in collect_files_recursive(asset_dir)? {
+            let relative = file_path
+                .strip_prefix(asset_dir)
+                .unwrap_or(&file_path)
+                .to_string_lossy()
+                .to_string();
+            let registry_path = format!("assets/{relative}");
 
-                // Skip files that are already registered at their current path.
-                // Only check files that appear "new".
-                if let Some((id, old_path)) = self.check_rename(&file_path) {
-                    if old_path != registry_path {
-                        renames.push((id, old_path, file_path));
-                    }
+            if let Some((id, old_path)) = self.check_rename(&file_path)? {
+                if old_path != registry_path {
+                    renames.push((id, old_path, file_path));
                 }
             }
         }
 
-        renames
+        Ok(renames)
     }
 
     /// Returns true if there are missing assets to check against.
@@ -150,7 +152,7 @@ mod tests {
         assert!(detector.has_missing());
         let _ = id;
 
-        let renames = detector.detect_renames(&asset_dir);
+        let renames = detector.detect_renames(&asset_dir).unwrap();
         assert_eq!(renames.len(), 1);
         assert_eq!(renames[0].0, id);
         assert_eq!(renames[0].1, "assets/original.txt");

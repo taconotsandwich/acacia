@@ -3,10 +3,8 @@
 //!
 //! Rigidbody2D and ColliderProps2D use `register_with_default_component_descriptor`
 //! with explicit field metadata so the encoder can map serialized fields to
-//! stable field ids. Collider2D uses a hand-written deserializer so unknown
-//! shape strings are warn-and-ignore rather than producing a hard load error
-//! (plan deviation §10); slice B adds first-class deserialization of the
-//! `capsule`, `polygon`, and `edge` shape tags.
+//! stable field ids. Collider2D uses a hand-written deserializer for its
+//! `circle`, `box`, `capsule`, `polygon`, and `edge` shape tags.
 
 use std::sync::Arc;
 
@@ -27,13 +25,11 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
                 field(
                     "body_type",
                     "Body Type",
-                    desc::FieldType::Enum {
-                        variants: vec![
-                            "dynamic".to_string(),
-                            "kinematic".to_string(),
-                            "static".to_string(),
-                        ],
-                    },
+                    desc::enum_field_type!(vec![
+                        "dynamic".to_string(),
+                        "kinematic".to_string(),
+                        "static".to_string(),
+                    ]),
                 ),
                 field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
                 field("linear_damping", "Linear Damping", desc::FieldType::F32),
@@ -50,9 +46,7 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
                 field(
                     "interpolation",
                     "Interpolation",
-                    desc::FieldType::Enum {
-                        variants: vec!["none".to_string(), "interpolate".to_string()],
-                    },
+                    desc::enum_field_type!(vec!["none".to_string(), "interpolate".to_string(),]),
                 ),
             ],
         ),
@@ -122,9 +116,16 @@ pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentR
 }
 
 pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<Collider2D>(entity)?;
-        acacia_binary::to_value(component).ok()
+        world
+            .get_component::<Collider2D>(entity)
+            .map(acacia_binary::to_value)
+            .transpose()
+            .map_err(|error| acacia_node::NodeError::ComponentSerialize {
+                component: "Collider2D".to_string(),
+                message: error.to_string(),
+            })
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -141,13 +142,12 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
                 world.add_component(entity, component);
                 Ok(())
             }
-            other => {
-                tracing::warn!(
-                    "Collider2D shape '{}' is unknown, ignoring (expected circle, box, capsule, polygon, or edge)",
-                    other
-                );
-                Ok(())
-            }
+            other => Err(NodeError::ComponentDeserialize {
+                component: "Collider2D".to_string(),
+                message: format!(
+                    "unknown shape '{other}' (expected circle, box, capsule, polygon, or edge)"
+                ),
+            }),
         }
     });
 
@@ -158,15 +158,13 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
             field(
                 "shape",
                 "Shape",
-                desc::FieldType::Enum {
-                    variants: vec![
-                        "circle".to_string(),
-                        "box".to_string(),
-                        "capsule".to_string(),
-                        "polygon".to_string(),
-                        "edge".to_string(),
-                    ],
-                },
+                desc::enum_field_type!(vec![
+                    "circle".to_string(),
+                    "box".to_string(),
+                    "capsule".to_string(),
+                    "polygon".to_string(),
+                    "edge".to_string(),
+                ]),
             ),
             field("radius", "Radius", desc::FieldType::F32),
             field("half_extents", "Half Extents", desc::FieldType::Vec2),
@@ -187,24 +185,27 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
         "Collider2D",
         component_descriptor,
         ComponentTypeId::of::<Collider2D>(),
-        serialize_fn,
         deserialize_fn,
-        None,
         Vec::new(),
     );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, None);
     registry.register_custom(descriptor);
 }
 
 fn physics2d_descriptor(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
-    let display_name = dimensioned_component_display_name(name, display_name);
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(format!("acacia.physics2d.{name}")).unwrap(),
         name,
-        display_name,
+        if name.ends_with("2D") || name.ends_with("3D") {
+            name
+        } else {
+            _display_name
+        },
         desc::ComponentCategory::Physics,
         desc::ComponentClassification::authoring(),
         // The 2D physics family (colliders, rigidbody, character controller,
@@ -215,23 +216,12 @@ fn physics2d_descriptor(
     descriptor
 }
 
-fn dimensioned_component_display_name(
-    name: &'static str,
-    display_name: &'static str,
-) -> &'static str {
-    if name.ends_with("2D") || name.ends_with("3D") {
-        name
-    } else {
-        display_name
-    }
-}
-
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 /// A `u32` collision-layer mask. The `Flags` attribute marks the field as a
@@ -239,10 +229,15 @@ fn field(
 /// authored layer names) instead of a raw integer field. The same attribute
 /// name backs the C# `[Flags]` script-field mapping, so both share one widget.
 fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    let mut descriptor = field(name, display_name, desc::FieldType::U32);
-    descriptor
-        .attributes
-        .push(desc::FieldAttribute::marker("Flags"));
+    let descriptor = field(name, display_name, desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let descriptor = {
+        let mut descriptor = descriptor;
+        descriptor
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        descriptor
+    };
     descriptor
 }
 
@@ -256,14 +251,12 @@ fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::F
     field(
         name,
         display_name,
-        desc::FieldType::Enum {
-            variants: vec![
-                "Average".to_string(),
-                "Minimum".to_string(),
-                "Maximum".to_string(),
-                "Multiply".to_string(),
-            ],
-        },
+        desc::enum_field_type!(vec![
+            "Average".to_string(),
+            "Minimum".to_string(),
+            "Maximum".to_string(),
+            "Multiply".to_string(),
+        ]),
     )
 }
 
@@ -316,5 +309,27 @@ restitution_combine = "Multiply"
         assert!((props.material.restitution - 0.4).abs() < f32::EPSILON);
         assert_eq!(props.material.friction_combine, CombineMode2D::Maximum);
         assert_eq!(props.material.restitution_combine, CombineMode2D::Multiply);
+    }
+
+    #[test]
+    fn collider_2d_rejects_unknown_shapes_without_inserting_a_component() {
+        let mut world = World::new();
+        world.register_component::<Collider2D>("Collider2D");
+        let mut registry = NodeComponentRegistry::new();
+        register_collider_descriptor_2d(&mut registry);
+        let descriptor = registry.get_by_name("Collider2D").unwrap();
+        let entity = world.spawn();
+        let mut fields = acacia_binary::Table::new();
+        fields.insert(
+            "shape".to_string(),
+            acacia_binary::Value::String("future_shape".to_string()),
+        );
+
+        let error =
+            (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(fields))
+                .unwrap_err();
+
+        assert!(error.to_string().contains("unknown shape 'future_shape'"));
+        assert!(world.get_component::<Collider2D>(entity).is_none());
     }
 }

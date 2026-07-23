@@ -14,6 +14,7 @@ use super::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, Im
 
 impl ImportPipeline {
     pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, AssetRegistryError> {
+        self.ensure_writer_lease()?;
         let importable_files = self.discover_importable_files()?;
 
         for file_path in &importable_files {
@@ -35,11 +36,11 @@ impl ImportPipeline {
         }
 
         let propagation_sources =
-            ordered_propagation_sources(&self.manifest, &changed_assets, &self.active_profile.name);
+            ordered_propagation_sources(&self.manifest, &changed_assets, &self.target.cache_key());
         for source in propagation_sources {
             let triggered = self
                 .manifest
-                .get_for_profile(&source, &self.active_profile.name)
+                .get_for_profile(&source, &self.target.cache_key())
                 .is_some_and(|record| {
                     record.outputs.iter().any(|output| {
                         output
@@ -85,23 +86,31 @@ impl ImportPipeline {
         path: &Path,
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
+        self.ensure_writer_lease()?;
         let importer_id = self.select_importer(path, options.importer_id.as_deref())?;
         let relative_path = self.relative_asset_path(path);
         let registry_path = self.registry_asset_path(path);
-        let (metadata, analysis, source_salt) = {
+        let (metadata, settings, analysis, source_salt) = {
             let importer = self.importer_by_id(&importer_id)?;
-            (
-                importer.metadata(),
-                importer.analyze(path, &self.asset_dir)?,
-                importer.fingerprint_salt(path)?,
-            )
+            let metadata = importer.metadata();
+            let schema = importer.settings_schema();
+            let settings = schema.defaults();
+            schema.validate(&settings).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "importer '{}' has invalid default settings: {error}",
+                    metadata.id
+                ))
+            })?;
+            let analysis = importer.analyze(path, &self.asset_dir, &settings)?;
+            let source_salt = importer.fingerprint_salt(path)?;
+            (metadata, settings, analysis, source_salt)
         };
         let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
         let preflight = compute_fingerprint(
             path,
             &analysis.fingerprint_inputs,
             &identity_salt,
-            &self.active_profile,
+            &self.target,
         )?;
 
         let before_registry = self.registry.clone();
@@ -115,7 +124,7 @@ impl ImportPipeline {
         };
         let previous_record = self
             .manifest
-            .get_for_profile(&registry_path, &self.active_profile.name)
+            .get_for_profile(&registry_path, &self.target.cache_key())
             .cloned();
 
         let previous_outputs_valid = match previous_record.as_ref() {
@@ -125,7 +134,7 @@ impl ImportPipeline {
         if !options.force
             && !self.manifest.needs_reimport(
                 &registry_path,
-                &self.active_profile.name,
+                &self.target.cache_key(),
                 &metadata.id,
                 &metadata.algorithm_version,
                 &preflight.value,
@@ -152,11 +161,11 @@ impl ImportPipeline {
 
         let result = (|| {
             let cache_transaction =
-                CacheWriteTransaction::new(&self.cache_dir, &self.active_profile.name)?;
-            let per_profile_cache_dir = cache_transaction
+                CacheWriteTransaction::new(&self.cache_dir, &self.target.cache_key())?;
+            let target_cache_dir = cache_transaction
                 .output_root()
-                .join(&self.active_profile.name);
-            std::fs::create_dir_all(&per_profile_cache_dir)?;
+                .join(self.target.cache_key());
+            std::fs::create_dir_all(&target_cache_dir)?;
 
             let mut ctx = ImportContext {
                 asset_id,
@@ -170,7 +179,8 @@ impl ImportPipeline {
                 source_relative_path: Some(relative_path.clone()),
                 asset_ids_by_path: self.asset_ids_by_path(),
                 fingerprint_inputs: analysis.fingerprint_inputs,
-                active_profile: self.active_profile.clone(),
+                settings,
+                target: self.target.clone(),
             };
 
             let import_result: ImportResult =
@@ -182,12 +192,8 @@ impl ImportPipeline {
                 )));
             }
 
-            let final_fingerprint = compute_fingerprint(
-                path,
-                &ctx.fingerprint_inputs,
-                &identity_salt,
-                &self.active_profile,
-            )?;
+            let final_fingerprint =
+                compute_fingerprint(path, &ctx.fingerprint_inputs, &identity_salt, &self.target)?;
             let source_key = AssetKey::project(&registry_path)
                 .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
             let source_subasset_prefix = format!("{}#", source_key.as_str());
@@ -299,7 +305,7 @@ impl ImportPipeline {
             let dependency_snapshots = self.dependency_snapshots_for(&outputs);
             let record = ImportRecord {
                 source_path: registry_path.clone(),
-                profile_name: self.active_profile.name.clone(),
+                profile_name: self.target.cache_key(),
                 importer_id: metadata.id.to_string(),
                 algorithm_version: metadata.algorithm_version.to_string(),
                 input_fingerprint: final_fingerprint.value,
@@ -310,7 +316,7 @@ impl ImportPipeline {
             let mut next_manifest = self.manifest.clone();
             next_manifest.upsert(record)?;
             let stored_record = next_manifest
-                .get_for_profile(&registry_path, &self.active_profile.name)
+                .get_for_profile(&registry_path, &self.target.cache_key())
                 .expect("the candidate import record was inserted")
                 .clone();
             let artifacts = compare_artifacts(previous_record.as_ref(), &stored_record.outputs);
@@ -360,7 +366,7 @@ impl ImportPipeline {
     pub(super) fn dependency_snapshots_match(&self, record: &ImportRecord) -> bool {
         record.dependency_snapshots.iter().all(|snapshot| {
             self.manifest
-                .output_for_profile(snapshot.asset_id, &self.active_profile.name)
+                .output_for_profile(snapshot.asset_id, &self.target.cache_key())
                 .map(|output| output.output_hash.as_str())
                 == snapshot.output_hash.as_deref()
         })
@@ -370,7 +376,7 @@ impl ImportPipeline {
         &self,
         record: &ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        Ok(record.profile_name == self.active_profile.name
+        Ok(record.profile_name == self.target.cache_key()
             && import_record_outputs_are_valid(&self.cache_dir, record)?)
     }
 
@@ -394,7 +400,7 @@ impl ImportPipeline {
                     .map(|hash| (*hash).to_string())
                     .or_else(|| {
                         self.manifest
-                            .output_for_profile(asset_id, &self.active_profile.name)
+                            .output_for_profile(asset_id, &self.target.cache_key())
                             .map(|output| output.output_hash.clone())
                     }),
             })

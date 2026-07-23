@@ -5,7 +5,10 @@ edition = "2021"
 
 [features]
 default = []
+authoring = ["acacia-binary/authoring"]
 profiler = []
+dimension-2d = []
+dimension-3d = []
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -35,3 +38,8 @@ harness = false
 [[bench]]
 name = "transform_scale"
 harness = false
+required-features = ["dimension-2d", "dimension-3d"]
+
+[[test]]
+name = "transform_2d"
+required-features = ["dimension-2d"]

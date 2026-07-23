@@ -14,7 +14,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("first import");
     let fp_no_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", "desktop")
+        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
         .expect("record")
         .input_fingerprint
         .clone();
@@ -27,7 +27,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("second import");
     let fp_with_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", "desktop")
+        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
         .expect("record after sidecar")
         .input_fingerprint
         .clone();
@@ -41,7 +41,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("third import");
     let fp_after_edit = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", "desktop")
+        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
         .expect("record after sidecar edit")
         .input_fingerprint
         .clone();
@@ -54,55 +54,60 @@ fn reimport_triggered_when_sidecar_changes() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 #[test]
-fn two_profiles_produce_distinct_cache_files() {
+fn two_targets_produce_distinct_cache_files() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
     let source_path = asset_dir.join("shared.txt");
     fs::write(&source_path, b"shared content").expect("write source");
 
-    // First pipeline writes to the desktop cache and persists the
+    // First pipeline writes to the editor target cache and persists the
     // registry so the second pipeline can rehydrate the same asset id.
-    let mut desktop = ImportPipeline::new(&asset_dir, &cache_dir);
-    desktop
+    let mut editor = ImportPipeline::new(&asset_dir, &cache_dir);
+    editor
         .register_importer(crate::CopyImporter)
         .expect("register copy importer");
-    let id = desktop
+    let id = editor
         .import_file(&source_path)
-        .expect("desktop import")
+        .expect("editor import")
         .asset_id;
-    desktop.save_state().expect("save desktop state");
+    editor.save_state().expect("save editor state");
 
-    let mobile_profile = PlatformProfile {
-        name: "mobile".to_string(),
-        ..PlatformProfile::default()
-    };
-    let mut mobile = ImportPipeline::with_profile(&asset_dir, &cache_dir, mobile_profile);
-    mobile
+    let android_target = acacia_asset::ImportTarget::standard(
+        "android",
+        acacia_asset::ImportRole::Client,
+    )
+    .unwrap();
+    let mut android = ImportPipeline::with_target(&asset_dir, &cache_dir, android_target);
+    android
         .register_importer(crate::CopyImporter)
         .expect("register copy importer");
-    // Load the desktop-recorded registry so the same source path resolves
-    // to the same asset id under the mobile profile too.
-    mobile.load_state().expect("load registry into mobile");
-    let id_mobile = mobile
+    // Load the editor-recorded registry so the same source path resolves
+    // to the same asset id under the Android target too.
+    android.load_state().expect("load registry into Android target");
+    let id_android = android
         .import_file(&source_path)
-        .expect("mobile import")
+        .expect("Android import")
         .asset_id;
 
-    assert_eq!(id, id_mobile, "asset id should match across profiles");
-    let desktop_cache = cache_dir.join("desktop").join(format!("{}.bin", id));
-    let mobile_cache = cache_dir.join("mobile").join(format!("{}.bin", id));
+    assert_eq!(id, id_android, "asset id should match across targets");
+    let editor_cache = cache_dir
+        .join(editor.target().cache_key())
+        .join(format!("{}.bin", id));
+    let android_cache = cache_dir
+        .join(android.target().cache_key())
+        .join(format!("{}.bin", id));
     assert!(
-        desktop_cache.exists(),
-        "desktop cache must exist at {}",
-        desktop_cache.display()
+        editor_cache.exists(),
+        "editor cache must exist at {}",
+        editor_cache.display()
     );
     assert!(
-        mobile_cache.exists(),
-        "mobile cache must exist at {}",
-        mobile_cache.display()
+        android_cache.exists(),
+        "Android cache must exist at {}",
+        android_cache.display()
     );
-    assert_ne!(desktop_cache, mobile_cache);
+    assert_ne!(editor_cache, android_cache);
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -216,7 +221,7 @@ fn importer_identity_handover_reimports_with_same_algorithm_version() {
     assert_eq!(
         second_pipeline
             .manifest()
-            .get_for_profile("assets/asset.handover", "desktop")
+            .get_for_profile("assets/asset.handover", &default_target_cache_key())
             .expect("handover record")
             .importer_id,
         "handover-second"
@@ -240,7 +245,7 @@ fn audio_sidecar_edit_forces_reimport() {
     let first = pipeline.import_file(&source_path).expect("first audio import");
     let first_hash = pipeline
         .manifest()
-        .output_for_profile(first.asset_id, "desktop")
+        .output_for_profile(first.asset_id, &default_target_cache_key())
         .expect("first audio output")
         .output_hash
         .clone();
@@ -252,7 +257,7 @@ fn audio_sidecar_edit_forces_reimport() {
         .expect("streaming audio import");
     let second_hash = pipeline
         .manifest()
-        .output_for_profile(second.asset_id, "desktop")
+        .output_for_profile(second.asset_id, &default_target_cache_key())
         .expect("streaming audio output")
         .output_hash
         .clone();
@@ -265,7 +270,7 @@ fn audio_sidecar_edit_forces_reimport() {
         .expect("buffer audio import");
     let third_hash = pipeline
         .manifest()
-        .output_for_profile(third.asset_id, "desktop")
+        .output_for_profile(third.asset_id, &default_target_cache_key())
         .expect("buffer audio output")
         .output_hash
         .clone();

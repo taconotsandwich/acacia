@@ -426,6 +426,6 @@ fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu:
     (
         billboard_color_format(world, &target),
         settings.depth_format,
-        settings.valid_sample_count(),
+        settings.sample_count(),
     )
 }

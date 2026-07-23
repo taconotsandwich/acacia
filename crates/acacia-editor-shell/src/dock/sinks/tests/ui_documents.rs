@@ -478,7 +478,7 @@ Power = 9
     .unwrap();
 
     let mut state = acacia_editor::state::EditorState::default();
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
         "Health",
         "Health",
@@ -486,13 +486,11 @@ Power = 9
         acacia_api_desc::ComponentClassification::authoring(),
         acacia_api_desc::ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(acacia_api_desc::FieldDescriptor::new(
-            "Value",
-            "Value",
-            acacia_api_desc::FieldType::F32,
-        ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "Value",
+        "Value",
+        acacia_api_desc::FieldType::F32,
+    ));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);

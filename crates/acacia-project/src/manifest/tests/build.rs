@@ -13,7 +13,6 @@ startup_world = "assets/worlds/main.acacia"
 opt_level = "z"
 lto = "thin"
 strip = "debuginfo"
-panic = "abort"
 pack_compression = "lz4"
 
 [build.features]
@@ -24,7 +23,6 @@ tracing_level = "info"
     assert_eq!(manifest.build.release.opt_level, OptLevel::Z);
     assert_eq!(manifest.build.release.lto, Lto::Thin);
     assert_eq!(manifest.build.release.strip, StripMode::Debuginfo);
-    assert_eq!(manifest.build.release.panic, PanicStrategy::Abort);
     assert_eq!(
         manifest.build.release.pack_compression,
         PackCompression::Lz4

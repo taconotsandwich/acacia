@@ -73,13 +73,8 @@ fn default_template_copies_only_the_3d_minimal_project() {
     assert!(project_path.join(".gitignore").exists());
     assert!(project_path.join(".acacia/hooks/pre-commit").exists());
     assert!(project_path.join("assets/worlds/main.acacia").exists());
-    assert!(project_path
-        .join("assets/rendering/default_renderer.acaciadata")
-        .exists());
-    assert!(project_path
-        .join("assets/rendering/features/shadow_csm.acaciadata")
-        .exists());
-    assert!(project_path
+    assert!(!project_path.join("assets/rendering").exists());
+    assert!(!project_path
         .join("settings/project/render_pipeline.acaciadata")
         .exists());
     assert!(project_path.join(".acacia-cache").exists());
@@ -107,18 +102,6 @@ fn registry_paths_are_project_relative() {
         );
     }
 
-    // The render pipeline settings reference the default renderer by the
-    // pre-registered id; the registry entry must pair that id with the
-    // project-relative path.
-    let pipeline =
-        std::fs::read_to_string(project_path.join("settings/project/render_pipeline.acaciadata"))
-            .unwrap();
-    let pipeline: toml::Table = toml::from_str(&pipeline).unwrap();
-    let renderer_id = pipeline["default_camera3d_renderer"].as_str().unwrap();
-    assert!(assets.iter().any(|asset| {
-        asset["path"].as_str() == Some("assets/rendering/default_renderer.acaciadata")
-            && asset["id"].as_str() == Some(renderer_id)
-    }));
 }
 
 #[test]
@@ -378,17 +361,12 @@ fn settings_files_have_type_field() {
         std::fs::read_to_string(project_path.join("settings/project/layers.acaciadata")).unwrap();
     assert!(layers.starts_with("type = \"LayerSettings\""));
 
-    let render_pipeline =
-        std::fs::read_to_string(project_path.join("settings/project/render_pipeline.acaciadata"))
-            .unwrap();
-    assert!(render_pipeline.starts_with("type = \"AcaciaRenderPipelineAsset\""));
-    assert!(render_pipeline.contains("default_camera3d_renderer = \""));
-
-    let renderer =
-        std::fs::read_to_string(project_path.join("assets/rendering/default_renderer.acaciadata"))
-            .unwrap();
-    assert!(renderer.starts_with("type = \"AcaciaRenderer3DAsset\""));
-    assert!(renderer.contains("feature_assets = ["));
+    // Scaffolds author no renderer: the plugin-assembled default pipeline is
+    // the default, and renderer authoring is a deliberate editor act.
+    assert!(!project_path
+        .join("settings/project/render_pipeline.acaciadata")
+        .exists());
+    assert!(!project_path.join("assets/rendering").exists());
 }
 
 #[test]

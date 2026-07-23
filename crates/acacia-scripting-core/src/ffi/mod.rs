@@ -3,6 +3,7 @@ pub mod active;
 #[cfg(any(feature = "authoring", test))]
 pub mod asset_database;
 pub mod async_ops;
+#[cfg(feature = "dimension-2d")]
 pub mod camera_2d;
 pub mod component;
 pub mod entity;
@@ -11,6 +12,8 @@ pub mod hierarchy;
 pub mod name;
 pub mod query;
 pub mod time;
+#[cfg(feature = "dimension-3d")]
 pub mod transform3d;
+#[cfg(feature = "dimension-2d")]
 pub mod transform_2d;
 pub mod world_ptr;

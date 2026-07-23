@@ -105,6 +105,7 @@ fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
         AssetId::new(),
         source.to_string_lossy().into_owned(),
         cache.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer
         .import(&mut ctx)

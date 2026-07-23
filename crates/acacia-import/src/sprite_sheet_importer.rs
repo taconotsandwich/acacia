@@ -87,10 +87,15 @@ impl Importer for SpriteSheetImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let text = fs::read_to_string(source)?;
         let descriptor = toml::from_str::<SpriteSheetDescriptor>(&text).map_err(|error| {
@@ -214,7 +219,7 @@ impl Importer for SpriteSheetImporter {
 
         // Encode the source PNG as an ATEX texture (single mip, premultiplied,
         // sRGB). Matches the per-atlas defaults used by the .spriteatlas path.
-        let texture_format = ctx.active_profile.texture_format;
+        let texture_format = ctx.target.texture_format();
         let mut working_bytes = rgba.as_raw().to_vec();
         premultiply_srgb_bytes(&mut working_bytes);
         let mip = compress_mip(

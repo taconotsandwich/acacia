@@ -1,9 +1,9 @@
-//! The versioned Rust-script plugin ABI (`v1`).
+//! The Rust-script plugin ABI.
 //!
 //! A Rust-script plugin rides the existing `[native_plugins]` vehicle: in dev it
-//! is a `cdylib` that hot-reloads, in release a `staticlib` that is force-linked.
-//! A script plugin exports exactly **one** versioned symbol,
-//! [`SCRIPTS_MANIFEST_SYMBOL`] (`_acacia_scripts_v1`), whose signature is
+//! is a `cdylib`; in release it is a dependency in the embedded host graph.
+//! A script plugin exports exactly one symbol,
+//! [`SCRIPTS_MANIFEST_SYMBOL`] (`_acacia_scripts`), whose signature is
 //! [`ScriptsManifestFn`]. It returns a pointer to a `'static` [`ScriptManifest`]
 //! that the plugin-side derive macro emits as a static.
 //!
@@ -45,30 +45,29 @@
 //! correct, conservative outcome - a half-constructed or half-dropped instance
 //! must never be caught and reused.
 //!
-//! # V1 contract
+//! # Contract
 //!
-//! V1 is the sole supported script ABI. [`ScriptRecord`] contains the complete
+//! [`ScriptRecord`] contains the complete
 //! storage layout, lifecycle and callback thunks, declared component/resource
-//! access, authored-field metadata, and default-field payload. The host accepts
-//! only manifests whose [`ScriptManifest::abi_version`] is [`SCRIPT_ABI_V1`].
+//! access, and authored-field metadata. The host accepts only manifests whose
+//! [`ScriptManifest::abi_revision`] is [`SCRIPT_ABI_REVISION`]. A plugin built
+//! against any other layout is rejected.
 
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
 
 use crate::ctx::ScriptCtx;
 
-/// The script-plugin ABI version. Baked into both the exported symbol name
-/// ([`SCRIPTS_MANIFEST_SYMBOL`]) and every [`ScriptManifest::abi_version`]; the
-/// host refuses to register a manifest whose version does not match.
-pub const SCRIPT_ABI_V1: u32 = 1;
+/// Fingerprint of the one supported script ABI layout. Change this value when a
+/// boundary type changes; the host rejects every other revision.
+pub const SCRIPT_ABI_REVISION: u32 = 0xD7CE_4B3A;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
-/// from acacia-dylib's `_acacia_manifest`; the v1 identity is encoded in the
-/// symbol so the loader cannot confuse it with another contract.
-pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts_v1\0";
+/// from acacia-dylib's `_acacia_manifest`.
+pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts\0";
 
 /// [`SCRIPTS_MANIFEST_SYMBOL`] without the trailing NUL, for diagnostics.
-pub const SCRIPTS_MANIFEST_SYMBOL_STR: &str = "_acacia_scripts_v1";
+pub const SCRIPTS_MANIFEST_SYMBOL_STR: &str = "_acacia_scripts";
 
 /// Signature of the exported [`SCRIPTS_MANIFEST_SYMBOL`] getter. Returns a
 /// pointer to a `'static` manifest baked into the plugin. `C-unwind` matches the
@@ -285,13 +284,13 @@ pub struct FieldMeta {
     pub kind: u32,
 }
 
-// SAFETY: FieldMeta is a (pointer, length) pair into immutable static plugin
+// SAFETY: FieldMeta is a (pointer, length) pair into immutable plugin
 // bytes plus a plain integer; never mutated. Send/Sync let the derive place a
 // `static [FieldMeta; N]` in the plugin.
 unsafe impl Send for FieldMeta {}
 unsafe impl Sync for FieldMeta {}
 
-/// One script type's complete v1 manifest record. The plugin emits these as a `'static` array;
+/// One script type's complete manifest record. The plugin emits these as a `'static` array;
 /// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -346,31 +345,22 @@ pub struct ScriptRecord {
     pub fields: *const FieldMeta,
     /// Number of authored `#[field]`s described by `fields`.
     pub field_count: usize,
-    /// Pointer to the default-field binary payload: the authored-field table of a
-    /// freshly `Default`-constructed instance, so the editor seeds and displays
-    /// each field's *honest* default (the value `T::default()` gives, not a
-    /// type-generic zero). Valid for exactly `default_fields_len` bytes; when that
-    /// is `0` (a field-less script, or every field at an unencodable value) it may
-    /// be a dangling pointer the host must not dereference.
-    pub default_fields_ptr: *const u8,
-    /// Number of bytes in the default-field binary payload.
-    pub default_fields_len: usize,
 }
 
-// SAFETY: ScriptRecord holds only raw pointers into immutable static plugin data
+// SAFETY: ScriptRecord holds only raw pointers into immutable plugin data
 // and plain integers / fn pointers; it is never mutated across threads. Send/Sync
 // let the macro place a `static [ScriptRecord; N]` in the plugin.
 unsafe impl Send for ScriptRecord {}
 unsafe impl Sync for ScriptRecord {}
 
-/// The manifest container: a versioned header plus a pointer to the record
+/// The manifest container: a layout revision plus a pointer to the record
 /// array. The plugin's [`SCRIPTS_MANIFEST_SYMBOL`] getter returns a pointer to a
 /// `'static` instance of this.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptManifest {
-    /// Must equal [`SCRIPT_ABI_V1`]; the host rejects mismatches.
-    pub abi_version: u32,
+    /// Must equal [`SCRIPT_ABI_REVISION`]; the host rejects mismatches.
+    pub abi_revision: u32,
     /// Number of records in `records`.
     pub record_count: usize,
     /// Pointer to the first [`ScriptRecord`], or null when `record_count == 0`.
@@ -378,9 +368,9 @@ pub struct ScriptManifest {
 }
 
 impl ScriptManifest {
-    /// A versioned, empty manifest (declares no scripts).
+    /// An empty manifest (declares no scripts).
     pub const EMPTY: Self = Self {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: 0,
         records: core::ptr::null(),
     };
@@ -407,8 +397,8 @@ const _: () = {
     // third pointer slot on every target (align == PTR), so 3 * PTR both on
     // 64-bit hosts and 32-bit wasm.
     assert!(size_of::<FieldMeta>() == 3 * PTR);
-    // ScriptRecord occupies 29 pointer-sized slots in the v1 layout.
-    assert!(size_of::<ScriptRecord>() == 29 * PTR);
+    // ScriptRecord occupies 27 pointer-sized slots in the current layout.
+    assert!(size_of::<ScriptRecord>() == 27 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
@@ -434,23 +424,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_v1_is_one() {
-        assert_eq!(SCRIPT_ABI_V1, 1);
+    fn abi_revision_is_pinned() {
+        assert_eq!(SCRIPT_ABI_REVISION, 0xD7CE_4B3A);
     }
 
     #[test]
-    fn symbol_name_encodes_the_abi_version() {
-        assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts_v1");
-        assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts_v1\0");
-        // The version in the symbol name and the const must never drift apart.
-        assert!(SCRIPTS_MANIFEST_SYMBOL_STR.ends_with(&format!("_v{SCRIPT_ABI_V1}")));
+    fn symbol_name_is_canonical_and_unversioned() {
+        assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts");
+        assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts\0");
     }
 
     #[test]
     fn record_size_and_align_pinned() {
         // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above. The complete v1 record occupies 29 pointers.
-        assert_eq!(size_of::<ScriptRecord>(), 232);
+        // const assertions above. The complete record occupies 27 pointers.
+        assert_eq!(size_of::<ScriptRecord>(), 216);
         assert_eq!(align_of::<ScriptRecord>(), 8);
     }
 
@@ -531,7 +519,7 @@ mod tests {
 
     #[test]
     fn empty_manifest_const_is_versioned_and_empty() {
-        assert_eq!(ScriptManifest::EMPTY.abi_version, SCRIPT_ABI_V1);
+        assert_eq!(ScriptManifest::EMPTY.abi_revision, SCRIPT_ABI_REVISION);
         assert_eq!(ScriptManifest::EMPTY.record_count, 0);
         assert!(ScriptManifest::EMPTY.records.is_null());
     }

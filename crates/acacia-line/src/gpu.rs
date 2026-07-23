@@ -339,7 +339,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         .cloned()
         .unwrap_or_default();
     let color_format = line_color_format(world, &target.target);
-    let sample_count = settings.valid_sample_count();
+    let sample_count = settings.sample_count();
 
     let rebuild = world
         .get_resource::<LineGpuResources>()

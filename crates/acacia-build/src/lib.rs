@@ -5,7 +5,7 @@ pub mod error;
 pub mod platform;
 
 pub use build::{
-    cmd_build, cmd_build_with_options, BuildContext, BuildOptions, BuildRole, SizeReportOptions,
+    cmd_build, cmd_build_with_options, BuildContext, BuildOptions, ImportRole, SizeReportOptions,
     DEFAULT_SIZE_REFERENCE_BYTES,
 };
 pub use dlc::{validate_dlc, ValidationError};

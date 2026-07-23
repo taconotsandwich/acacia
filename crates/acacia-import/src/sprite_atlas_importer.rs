@@ -23,7 +23,7 @@ use glam::Vec2;
 use image::RgbaImage;
 use serde::Deserialize;
 
-use acacia_asset::profile::TextureFormatOverride;
+use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
     compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
@@ -95,10 +95,15 @@ impl Importer for SpriteAtlasImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let text = fs::read_to_string(source)?;
         let file = toml::from_str::<SpriteAtlasFile>(&text).map_err(|error| {
@@ -274,7 +279,7 @@ impl Importer for SpriteAtlasImporter {
 
         // Write the packed image as a 1-mip ATEX texture (no mip chain for
         // atlases by default — atlases are nominally rendered 1:1).
-        let texture_format = resolve_format(compression, &ctx.active_profile.texture_format);
+        let texture_format = resolve_format(compression, &ctx.target.texture_format());
         let input_space = match color_space {
             SidecarColorSpace::Linear => InputColorSpace::Linear,
             SidecarColorSpace::Srgb => InputColorSpace::Srgb,
@@ -486,7 +491,7 @@ fn resolve_format(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::PlatformProfile;
+    use acacia_asset::ImportTarget;
     use acacia_core::AssetId;
     use image::ImageEncoder;
 
@@ -538,9 +543,10 @@ path = "ui/*.png"
             asset_id,
             atlas_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ctx.asset_dir = Some(project_dir.to_string_lossy().to_string());
-        ctx.active_profile = PlatformProfile::default();
+        ctx.target = ImportTarget::default();
 
         let result = SpriteAtlasImporter
             .import(&mut ctx)

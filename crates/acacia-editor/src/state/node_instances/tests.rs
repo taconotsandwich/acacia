@@ -1,6 +1,6 @@
 use super::*;
 use acacia_asset::{
-    hash_file, profile_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
+    hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
     ImportRecord, ManifestOutput,
 };
 use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
@@ -53,7 +53,7 @@ fn write_manifest_output(
     manifest
         .upsert(ImportRecord {
             source_path: "assets/hero.fbx".to_string(),
-            profile_name: PlatformProfile::default().name,
+            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -105,7 +105,7 @@ fn resolves_registered_imported_primary_as_packed_node() {
     let project = tempfile::tempdir().unwrap();
     let id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(&cache_path, packed_node_bytes("ImportedPrimary")).unwrap();
     write_manifest_output(&cache_dir, id, None, &cache_path);
@@ -127,7 +127,7 @@ fn imported_toml_bytes_are_not_retried_as_authored_source() {
     let project = tempfile::tempdir().unwrap();
     let id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(&cache_path, authored_node_toml("WrongFormat")).unwrap();
     write_manifest_output(&cache_dir, id, None, &cache_path);
@@ -149,7 +149,7 @@ fn resolves_fragment_path_from_import_cache() {
     let project = tempfile::tempdir().unwrap();
     let id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(&cache_path, packed_node_bytes("ImportedHero")).unwrap();
     write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
@@ -172,7 +172,7 @@ fn fragment_path_requires_exact_registry_spelling() {
     let project = tempfile::tempdir().unwrap();
     let id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(&cache_path, packed_node_bytes("Hero")).unwrap();
     write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
@@ -201,7 +201,7 @@ fn fragment_path_missing_cache_file_errors_without_panic() {
     let project = tempfile::tempdir().unwrap();
     let id = AssetId::new();
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
     write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
     let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
     let mut cache = HashMap::new();

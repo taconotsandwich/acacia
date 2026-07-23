@@ -167,7 +167,7 @@ impl EditorSession {
     /// is the debounced batch the worker reimported in one cycle.
     pub fn apply_background_import(
         &mut self,
-        outcomes: &[project::ProjectImportOutcome],
+        outcomes: &[acacia_import::ImportOutcome],
     ) -> EditorCommandResult {
         match project::apply_background_import_outcome(&mut self.workspace.state, outcomes) {
             Ok(()) => EditorCommandResult::succeeded(

@@ -336,8 +336,7 @@ impl Importer for AcaciaDataImporter {
         // that compiler's version — a compiler bump then invalidates an otherwise
         // unchanged source. Other typed envelopes are fully described by the
         // importer version and their type discriminator.
-        let type_name =
-            read_acaciadata_type_header(source).unwrap_or_else(|_| "TextAsset".to_owned());
+        let type_name = read_acaciadata_type_header(source)?;
         let selected = match type_name.as_str() {
             #[cfg(feature = "acacia-graph")]
             "Graph" => format!(
@@ -347,6 +346,10 @@ impl Importer for AcaciaDataImporter {
             other => format!("type:{other}"),
         };
         Ok(format!("{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"))
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

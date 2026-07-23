@@ -15,7 +15,9 @@ pub mod plugin;
 pub mod provider;
 pub mod server;
 
-pub use binary_catalog::{generate_catalog, BinaryCatalog};
+#[cfg(any(feature = "authoring", test))]
+pub use binary_catalog::generate_catalog;
+pub use binary_catalog::BinaryCatalog;
 pub use binary_manifest::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
 };
@@ -24,7 +26,9 @@ pub use catalog::TomlCatalog;
 pub use catalog::{
     Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId,
 };
-pub use compress::{compress, compress_with_level, decompress, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
+pub use compress::decompress;
+#[cfg(any(feature = "authoring", test))]
+pub use compress::{compress, compress_with_level, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
 #[cfg(feature = "development")]
 pub use development::{DevelopmentCatalog, DevelopmentProvider};
 pub use error::AssetError;

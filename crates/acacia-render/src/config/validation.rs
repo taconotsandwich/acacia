@@ -1,0 +1,172 @@
+use acacia_gpu::TextureFormat;
+
+use crate::RenderTargetSettings;
+
+use super::{PipelineConfig, RenderTargetConfig, RendererContext};
+
+const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
+const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
+const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
+
+fn short_asset_type(asset_type: &str) -> &str {
+    asset_type
+        .strip_prefix("Acacia.Engine.")
+        .unwrap_or(asset_type)
+}
+
+pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), String> {
+    let Some(asset_type) = config.asset_type.as_deref() else {
+        return Ok(());
+    };
+    match short_asset_type(asset_type) {
+        RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
+        ABSTRACT_RENDERER_ASSET_TYPE => Err(
+            "AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+                .to_string(),
+        ),
+        other => Err(format!(
+            "unsupported renderer asset type \"{other}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+        )),
+    }
+}
+
+#[must_use]
+pub fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
+    config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
+}
+
+pub(crate) fn renderer_context(config: &PipelineConfig) -> RendererContext {
+    if is_2d_renderer_config(config) {
+        RendererContext::Renderer2D
+    } else {
+        RendererContext::Standard
+    }
+}
+
+pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), String> {
+    let is_2d_renderer = is_2d_renderer_config(config);
+
+    for (before, after) in [
+        ("acacia::gbuffer", "acacia::depth_copy"),
+        ("acacia::depth_copy", "acacia::decals"),
+        ("acacia::depth_copy", "acacia::ssao"),
+        ("acacia::decals", "acacia::ssao"),
+        ("acacia::decals", "acacia::deferred_lighting"),
+        ("acacia::ssao", "acacia::deferred_lighting"),
+        ("acacia::deferred_lighting", "acacia::ssr"),
+        ("acacia::ssr", "acacia::tonemap"),
+        ("acacia::shadow_csm", "acacia::opaque_unlit"),
+        ("acacia::forward_plus_lighting", "acacia::opaque_unlit"),
+        ("acacia::opaque_unlit", "acacia::skybox"),
+        ("acacia::opaque_unlit", "acacia::tonemap"),
+        ("acacia::skybox", "acacia::tonemap"),
+        ("acacia::opaque_unlit", "acacia::transparent"),
+        ("acacia::skybox", "acacia::transparent"),
+        ("acacia::transparent", "acacia::tonemap"),
+        ("acacia::render2d", "acacia::ui_world_space"),
+        ("acacia::render2d", "acacia::ui_screen_camera"),
+        ("acacia::render2d", "acacia::ui_overlay"),
+        ("acacia::render2d", "acacia::composite"),
+        ("acacia::tonemap", "acacia::ui_screen_camera"),
+        ("acacia::ui_screen_camera", "acacia::composite"),
+        ("acacia::tonemap", "acacia::composite"),
+    ] {
+        require_feature_before(config, before, after)?;
+    }
+
+    if is_2d_renderer {
+        require_feature_before(config, "acacia::composite", "acacia::ui_overlay")?;
+    } else {
+        require_feature_before(config, "acacia::tonemap", "acacia::render2d")?;
+        require_feature_before(config, "acacia::tonemap", "acacia::ui_overlay")?;
+        require_feature_before(config, "acacia::ui_overlay", "acacia::composite")?;
+    }
+    Ok(())
+}
+
+fn require_feature_before(
+    config: &PipelineConfig,
+    before: &str,
+    after: &str,
+) -> Result<(), String> {
+    let before_index = config
+        .features
+        .iter()
+        .position(|feature| feature.enabled && feature.id == before);
+    let after_index = config
+        .features
+        .iter()
+        .position(|feature| feature.enabled && feature.id == after);
+
+    if let (Some(before_index), Some(after_index)) = (before_index, after_index) {
+        if before_index > after_index {
+            return Err(format!("{before} must be enabled before {after}"));
+        }
+    }
+    Ok(())
+}
+
+pub fn render_target_settings_from_config(
+    config: &RenderTargetConfig,
+) -> Result<RenderTargetSettings, String> {
+    let defaults = RenderTargetSettings::default();
+    let render_scale = config.render_scale.unwrap_or(defaults.render_scale);
+    if !render_scale.is_finite() || render_scale <= 0.0 {
+        return Err("render_target.render_scale must be greater than zero".to_string());
+    }
+
+    Ok(RenderTargetSettings {
+        render_scale,
+        hdr_format: match config.hdr_format.as_deref() {
+            Some(value) => parse_hdr_format(value)?,
+            None => defaults.hdr_format,
+        },
+        ldr_format: match config.ldr_format.as_deref() {
+            Some(value) => parse_ldr_format(value)?,
+            None => defaults.ldr_format,
+        },
+        depth_format: match config.depth_format.as_deref() {
+            Some(value) => parse_depth_format(value)?,
+            None => defaults.depth_format,
+        },
+        sample_count: match config.sample_count {
+            Some(value @ (1 | 2 | 4 | 8)) => value,
+            None => 1,
+            Some(value) => {
+                return Err(format!(
+                    "render_target.sample_count must be 1, 2, 4, or 8, got {value}"
+                ));
+            }
+        },
+    })
+}
+
+fn parse_hdr_format(value: &str) -> Result<TextureFormat, String> {
+    match value {
+        "rgba16_float" => Ok(TextureFormat::Rgba16Float),
+        "rgba32_float" => Ok(TextureFormat::Rgba32Float),
+        "rg11b10_ufloat" => Ok(TextureFormat::Rg11b10Ufloat),
+        _ => Err(format!("unsupported render_target.hdr_format: \"{value}\"")),
+    }
+}
+
+fn parse_ldr_format(value: &str) -> Result<TextureFormat, String> {
+    match value {
+        "rgba8_unorm_srgb" => Ok(TextureFormat::Rgba8UnormSrgb),
+        "bgra8_unorm_srgb" => Ok(TextureFormat::Bgra8UnormSrgb),
+        "rgba8_unorm" => Ok(TextureFormat::Rgba8Unorm),
+        "bgra8_unorm" => Ok(TextureFormat::Bgra8Unorm),
+        _ => Err(format!("unsupported render_target.ldr_format: \"{value}\"")),
+    }
+}
+
+fn parse_depth_format(value: &str) -> Result<TextureFormat, String> {
+    match value {
+        "depth32_float" => Ok(TextureFormat::Depth32Float),
+        "depth24_plus" => Ok(TextureFormat::Depth24Plus),
+        "depth24_plus_stencil8" => Ok(TextureFormat::Depth24PlusStencil8),
+        _ => Err(format!(
+            "unsupported render_target.depth_format: \"{value}\""
+        )),
+    }
+}
