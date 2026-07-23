@@ -1866,6 +1866,7 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-shader",
+ "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",

@@ -130,11 +130,7 @@ fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
 pub(super) fn slider_range(node: &DomNode) -> (f32, f32) {
     let min = parse_attr_f32(node, "min", 0.0);
     let max = parse_attr_f32(node, "max", 1.0);
-    if max < min {
-        (min, min)
-    } else {
-        (min, max)
-    }
+    acacia_ui_controls::normalize(min, max)
 }
 
 /// The slider's current value, clamped into its range. Absent `value` reads as
@@ -147,19 +143,7 @@ pub(super) fn slider_value(node: &DomNode) -> f32 {
 /// The slider's fill fraction in `0.0..=1.0`.
 pub(super) fn slider_fraction(node: &DomNode) -> f32 {
     let (min, max) = slider_range(node);
-    if max > min {
-        let span = f64::from(max) - f64::from(min);
-        ((f64::from(slider_value(node)) - f64::from(min)) / span).clamp(0.0, 1.0) as f32
-    } else {
-        0.0
-    }
-}
-
-fn slider_value_at_fraction(min: f32, max: f32, fraction: f32) -> f32 {
-    let min = f64::from(min);
-    let max = f64::from(max);
-    let fraction = f64::from(fraction.clamp(0.0, 1.0));
-    (min + (max - min) * fraction).clamp(min, max) as f32
+    acacia_ui_controls::fraction_of_value(min, max, slider_value(node))
 }
 
 /// Map a pointer x (canvas space) onto the slider track and write the resulting
@@ -172,12 +156,8 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
         return;
     };
     let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
-    let fraction = if rect.width > 0.0 {
-        ((pointer_x - rect.x) / rect.width).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let value = slider_value_at_fraction(min, max, fraction);
+    let value =
+        acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
     let formatted = format!("{value}");
     let node = &mut state.dom.nodes[idx as usize];
     if node.attribute("value") != Some(formatted.as_str()) {
@@ -470,9 +450,9 @@ mod tests {
         node.set_attribute("value", "0");
 
         assert!((slider_fraction(&node) - 0.5).abs() < 1e-6);
-        assert!(slider_value_at_fraction(min, max, 0.25).is_finite());
-        assert_eq!(slider_value_at_fraction(min, max, 0.0), min);
-        assert_eq!(slider_value_at_fraction(min, max, 1.0), max);
+        assert!(acacia_ui_controls::value_at_fraction(min, max, 0.25).is_finite());
+        assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 0.0), min);
+        assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 1.0), max);
     }
 
     #[test]
