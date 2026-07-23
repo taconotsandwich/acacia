@@ -367,8 +367,8 @@ fn all_panel_insets_use_content_inset() {
         ("region.slint", region_src, 2),
         // Hierarchy: reparent-mark strip, filter header, tree rows.
         ("hierarchy.slint", hierarchy_src, 3),
-        // Assets: folder-tree rows, breadcrumb header, selection strip,
-        // dense-list folder rows, dense-list asset rows.
+        // Assets: folder-tree rows, breadcrumb header, dense-list folder rows,
+        // dense-list asset rows.
         ("assets.slint", assets_src, 5),
         // Log: action strip, log rows, selected-detail pane.
         ("log.slint", log_src, 3),

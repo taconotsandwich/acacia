@@ -1,7 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, FlatSlider } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatButton, FlatSlider } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -11,13 +11,14 @@ import { AssetContent } from "asset_content.slint";
 // strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
 // carries a leading "+ Create" button, the folder breadcrumb, and a search field.
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
-// grid); a draggable splitter sets its width. The RIGHT side carries a
-// selection-scoped rename strip and the wrapping thumbnail grid or dense list for
-// assets directly in that folder. Creation, import, and refresh live in the
-// browser right-click context menu; the visible grid/list toggle mirrors the
-// same View menu. Content only; the titled frame / tab header is supplied by
-// whatever docks it. All data and actions flow through the EditorBridge global
-// so a re-tabbed panel needs no per-instance sync.
+// grid); a draggable splitter sets its width. The RIGHT side is a pure content
+// pane -- the wrapping thumbnail grid or dense list for assets directly in that
+// folder (asset rename, labels, and state live in the Inspector header now, so
+// the content pane reads like an OS file explorer). Creation, import, and refresh
+// live in the browser right-click context menu; the visible grid/list toggle
+// mirrors the same View menu. Content only; the titled frame / tab header is
+// supplied by whatever docks it. All data and actions flow through the
+// EditorBridge global so a re-tabbed panel needs no per-instance sync.
 export component AssetsPanel inherits Rectangle {
     background: Theme.panel-bg;
 
@@ -26,7 +27,6 @@ export component AssetsPanel inherits Rectangle {
     property <length> folder-pane-width: 200px;
     property <length> folder-pane-min: 120px;
     property <length> folder-pane-max: 400px;
-    property <length> summary-height: EditorBridge.has-asset-selection ? Theme.asset-summary-height : 0px;
     // The thumbnail-zoom footer claims a status-strip band off the content region's
     // bottom in grid view; the dense list has no zoom slider, so it claims nothing.
     property <length> footer-height: EditorBridge.assets-list-view ? 0px : Theme.status-height;
@@ -34,7 +34,6 @@ export component AssetsPanel inherits Rectangle {
     // the toolbar height.
     property <length> body-top: Theme.toolbar-height;
     property <length> body-height: Math.max(0px, root.height - root.body-top);
-    property <length> content-top: root.body-top + root.summary-height;
     property <length> content-width: Math.max(0px, root.width - root.folder-pane-width);
 
     // Left folder pane: sits BELOW the full-width header. Its right edge is the
@@ -223,100 +222,11 @@ export component AssetsPanel inherits Rectangle {
         }
     }
 
-    // Selection strip: rename + labels fields with kind/state captions. The
-    // asset's path is NOT repeated here -- the inspector header already shows
-    // it, and the fixed columns must fit the content pane without pushing
-    // anything past the panel edge.
-    if EditorBridge.has-asset-selection: Rectangle {
+    asset-content := AssetContent {
         x: root.folder-pane-width;
         y: root.body-top;
         width: root.content-width;
-        height: Theme.asset-summary-height;
-        background: Theme.header-bg;
-        clip: true;
-        Rectangle {
-            y: parent.height - 1px;
-            height: 1px;
-            background: Theme.border;
-        }
-        HorizontalLayout {
-            padding-left: Theme.content-inset;
-            padding-right: Theme.content-inset;
-            // Fixed-height layout children pin to padding-top, so split the
-            // strip's slack evenly to center the 26px field boxes.
-            padding-top: 4px;
-            padding-bottom: 4px;
-            spacing: 10px;
-            AlignedText {
-                text: "Name";
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
-                width: 34px;
-            }
-            asset-name-field := FlatField {
-                text: EditorBridge.selected-asset-name;
-                placeholder: "Asset name";
-                horizontal-stretch: 1;
-                // rename-asset resolves the selected asset at commit time, so a
-                // blur commit must be dropped when the selection swapped under
-                // the focused field.
-                commit-stamp: EditorBridge.selected-asset-path;
-                // Rename-on-create: a just-created asset (e.g. New Script) reveals
-                // itself as the selection, which lands here as a commit-stamp
-                // change. If it matches the creation command's pending path,
-                // steal focus into this field so the user can immediately type
-                // the real name, then clear the flag so it only fires once.
-                changed commit-stamp => {
-                    if (EditorBridge.pending-asset-rename-path != ""
-                        && EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path) {
-                        EditorBridge.pending-asset-rename-path = "";
-                        asset-name-field.focus();
-                    }
-                }
-                accepted(value) => {
-                    EditorActions.rename-asset(value);
-                }
-            }
-            AlignedText {
-                text: "Labels";
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
-                width: 42px;
-            }
-            FlatField {
-                text: EditorBridge.selected-asset-labels;
-                placeholder: "comma-separated";
-                width: 168px;
-                // set-asset-labels resolves the selected asset at commit time;
-                // same stale-blur hazard as the name field above.
-                commit-stamp: EditorBridge.selected-asset-path;
-                accepted(value) => {
-                    EditorActions.set-asset-labels(value);
-                }
-            }
-            AlignedText {
-                text: "Type: " + EditorBridge.selected-asset-kind;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                width: 132px;
-                overflow: elide;
-            }
-            AlignedText {
-                text: "State: " + EditorBridge.selected-asset-state;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                width: 92px;
-                overflow: elide;
-            }
-        }
-    }
-
-
-    asset-content := AssetContent {
-        x: root.folder-pane-width;
-        y: root.content-top;
-        width: root.content-width;
-        height: Math.max(0px, root.height - root.content-top - root.footer-height);
+        height: Math.max(0px, root.height - root.body-top - root.footer-height);
     }
 
     // Grid-view thumbnail-zoom footer: a status-strip band docked at the content

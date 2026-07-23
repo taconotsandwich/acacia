@@ -69,8 +69,8 @@ pub(super) fn apply_live_node_edit(
 /// `folder` (prefix-less stored form) and select it by `asset_id`, folding the
 /// follow-up commands' refresh hints into `base` so the single `run_command`
 /// sync repaints everything at once. The new asset becomes visible and selected
-/// so the selection-strip rename field is ready for inline rename. A no-op when
-/// the create failed or no id resolved.
+/// so the inspector header's rename field is ready for inline rename. A no-op
+/// when the create failed or no id resolved.
 pub(super) fn reveal_created_asset(
     session: &mut EditorSession,
     mut base: EditorCommandResult,

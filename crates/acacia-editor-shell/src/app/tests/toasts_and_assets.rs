@@ -236,14 +236,14 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
 /// INVARIANT (finding E28, rename-on-create half): a freshly created script
 /// must land with its name field focused for immediate rename, the same way
 /// hierarchy's F2 inline rename works. `on_create_script` stamps a pending
-/// path onto the bridge once the asset is created+revealed, and the selection
-/// strip's name field steals focus the moment the just-created asset becomes
-/// the live selection, then self-clears so it only fires once.
+/// path onto the bridge once the asset is created+revealed, and the inspector
+/// header's name field steals focus the moment the just-created asset becomes
+/// the live inspector target, then self-clears so it only fires once.
 #[test]
 fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once() {
     let bridge_src = super::bridge_ui_source();
     let core_src = include_str!("../asset_create_actions/core.rs");
-    let assets_src = super::assets_ui_source();
+    let inspector_src = super::inspector_ui_source();
 
     assert!(
         bridge_src.contains("in-out property <string> pending-asset-rename-path;"),
@@ -286,22 +286,22 @@ fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once(
     );
 
     assert!(
-        assets_src.contains("asset-name-field := FlatField {"),
-        "the selection-strip name field must have an id so a changed handler \
+        inspector_src.contains("name-field := FlatField {"),
+        "the inspector header name field must have an id so a changed handler \
          can steal its focus"
     );
     assert!(
-        assets_src.contains("changed commit-stamp =>")
-            && assets_src.contains("EditorBridge.pending-asset-rename-path != \"\"")
-            && assets_src.contains(
+        inspector_src.contains("changed commit-stamp =>")
+            && inspector_src.contains("EditorBridge.pending-asset-rename-path != \"\"")
+            && inspector_src.contains(
                 "EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path"
             )
-            && assets_src.contains("asset-name-field.focus();"),
-        "the name field must watch commit-stamp (bound to selected-asset-path) \
-         and steal focus once the pending rename path becomes the live selection"
+            && inspector_src.contains("name-field.focus();"),
+        "the name field must watch commit-stamp (the inspector target id + type) \
+         and steal focus once the pending rename path becomes the live target"
     );
     assert!(
-        assets_src.contains("EditorBridge.pending-asset-rename-path = \"\";"),
+        inspector_src.contains("EditorBridge.pending-asset-rename-path = \"\";"),
         "the name field's changed handler must clear the pending flag so it \
          only fires once per creation"
     );

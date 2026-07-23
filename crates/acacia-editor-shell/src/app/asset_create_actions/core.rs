@@ -70,8 +70,9 @@ pub(super) fn wire_core_asset_create_actions(window: &MainWindow, context: &Acti
                 }
             });
             // Land with the rename field focused, matching hierarchy's F2 inline
-            // rename on newly created nodes -- the selection strip watches this
-            // against the just-revealed selected-asset-path and self-clears. Only
+            // rename on newly created nodes -- the inspector name field watches
+            // this against the just-revealed selected-asset-path and self-clears.
+            // Only
             // on success: a failed create must not leave the flag lingering to
             // steal focus into the rename editor on a later unrelated selection
             // that happens to match this path.

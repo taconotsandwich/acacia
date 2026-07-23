@@ -576,7 +576,7 @@ export global EditorBridge {
     // Path of a just-created asset that should land with its rename field
     // focused (e.g. New Script), or "" when nothing is pending. Set by the
     // creation command right after it reveals/selects the new asset; the
-    // selection strip's name field watches selected-asset-path against this
+    // inspector header's name field watches selected-asset-path against this
     // and self-clears once it takes focus, so it only fires once.
     in-out property <string> pending-asset-rename-path;
     in property <bool> has-asset-selection;

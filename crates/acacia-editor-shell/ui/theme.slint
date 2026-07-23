@@ -536,8 +536,9 @@ export global Theme {
     // Stacked label-above-value row (label on its own line above the value).
     out property <length> inspector-stacked-height: 44px;
     out property <length> inspector-footer-height: 34px;
-    // Asset-target meta sub-row appended under an inspector header.
-    out property <length> inspector-asset-meta-height: 44px;
+    // Asset-target meta block (Type / Labels+State / path) appended under an
+    // inspector header.
+    out property <length> inspector-asset-meta-height: 66px;
     out property <length> inspector-badge-height: 16px;
 
     // Timeline/animation lane row height.
@@ -545,7 +546,6 @@ export global Theme {
 
     // Asset list-view row height (holds a 18px thumbnail).
     out property <length> asset-grid-row-height: 24px;
-    out property <length> asset-summary-height: 28px;
     out property <length> asset-tile-w: 88px;
     out property <length> asset-tile-preview: 56px;
     // Fixed single-line caption block below the tile preview: sized to exactly
