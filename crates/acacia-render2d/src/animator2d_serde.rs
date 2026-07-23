@@ -116,7 +116,7 @@ mod tests {
         world.add_component(e, p);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
