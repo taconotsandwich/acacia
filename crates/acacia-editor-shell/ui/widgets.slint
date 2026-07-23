@@ -622,6 +622,19 @@ export component RowIconButton inherits Rectangle {
 // FlatField's own clear-focus before `cancelled`, click-away IS a blur (which
 // restores root focus) ahead of `edit-finished`, and Enter's `accepted` leaves the
 // field which then blurs -- so closing never strands a focused, destroyed field.
+//
+// Keyboard stepping shares that single-commit discipline. A pointer press focuses
+// an internal FocusScope (click-to-focus only, never on hover); while focused and
+// not inline-editing, the arrow/page/home/end keys resolve ONE nudge through
+// ControlLogic.step-value and fire `edited(...)` exactly once per keypress -- the
+// same commit path as a drag release, gated on an actual change so a bound-pinned
+// value never commits. Every other key rejects so the editor's global shortcuts
+// (F2/Delete/Escape, menu accelerators) stay live. Because a commit rebuilds the
+// consumer's rows and destroys this instance, a step into a rebuilding row (the
+// graph's property rows) loses focus after that commit -- there is no generic
+// post-rebuild refocus for a for-loop delegate without new bridge identity
+// plumbing. Non-rebuilding consumers (the assets thumb-zoom slider) keep focus and
+// step continuously.
 export component FlatSlider inherits Rectangle {
     in property <float> value;
     in property <float> minimum: 0;
@@ -653,6 +666,16 @@ export component FlatSlider inherits Rectangle {
 
     height: root.control-height;
 
+    // One keyboard nudge: resolve the stepped value through the shared Rust step
+    // map and commit it through the SAME single-commit path as a drag release, but
+    // only when the value actually changes (an out-of-range op, or a value already
+    // pinned at the bound, resolves to a no-op and never fires a spurious rebuild).
+    function step(op: int) {
+        if (ControlLogic.step-value(root.value, root.minimum, root.maximum, op) != root.value) {
+            root.edited(ControlLogic.step-value(root.value, root.minimum, root.maximum, op));
+        }
+    }
+
     // Groove: an inset dark track spanning the knob's centre travel.
     Rectangle {
         x: root.knob-size / 2;
@@ -662,7 +685,7 @@ export component FlatSlider inherits Rectangle {
         border-radius: Theme.control-radius;
         background: Theme.field-bg;
         border-width: 1px;
-        border-color: root.enabled && (touch.has-hover || root.dragging)
+        border-color: root.enabled && (touch.has-hover || root.dragging || key-focus.has-focus)
             ? Theme.accent
             : Theme.soft-border;
         // Accent fill from the groove start to the knob centre.
@@ -686,7 +709,50 @@ export component FlatSlider inherits Rectangle {
         border-color: root.enabled ? Theme.border : Theme.soft-border;
         background: !root.enabled
             ? Theme.dim-text.darker(0.15)
-            : (touch.pressed || touch.has-hover ? Theme.accent : Theme.text);
+            : (touch.pressed || touch.has-hover || key-focus.has-focus ? Theme.accent : Theme.text);
+    }
+
+    // Click-to-focus keyboard stepping. A pointer press in `touch` (below, on top
+    // in z-order) hands focus here; while focused and not inline-editing, the
+    // arrow/page/home/end keys nudge the value through `step`. Declared before
+    // `touch` so the TouchArea stays topmost for the pointer gesture -- the same
+    // arrangement the graph canvas parks its nav TouchArea over its FocusScope.
+    key-focus := FocusScope {
+        width: 100%;
+        height: 100%;
+        // Withdrawn while inline-editing (the FlatField owns focus) and while
+        // non-interactive/disabled, so it never claims keys the slider must not
+        // act on -- the same gate as the scrub TouchArea.
+        enabled: root.enabled && !root.editing && root.interactive;
+        // Accepted step keys commit one nudge; every other key rejects so the
+        // editor's global shortcuts (F2/Delete/Escape, menu accelerators) survive.
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow || event.text == Key.RightArrow) {
+                root.step(0);
+                return accept;
+            }
+            if (event.text == Key.DownArrow || event.text == Key.LeftArrow) {
+                root.step(1);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.step(2);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.step(3);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.step(4);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.step(5);
+                return accept;
+            }
+            return reject;
+        }
     }
 
     touch := TouchArea {
@@ -706,6 +772,11 @@ export component FlatSlider inherits Rectangle {
             // also the start of a jump-to-position click). Non-committing.
             if (event.button == PointerEventButton.left
                 && event.kind == PointerEventKind.down) {
+                // Click-to-focus: a primary press claims keyboard focus so the
+                // arrow/page/home/end keys step the value. A double-click's first
+                // press focuses here; `double-clicked` then swaps to the inline
+                // field, which grabs focus itself (blurring this scope).
+                key-focus.focus();
                 root.dragging = true;
                 root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
             }

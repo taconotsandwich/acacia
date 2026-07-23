@@ -6,9 +6,10 @@
 /// graph's native property rows) rebuilds its for-loop row models on every
 /// committed edit, which destroys the delegate items and kills the slider's
 /// TouchArea pointer capture. So a scrub streams a LOCAL preview only, and
-/// `edited()` fires solely from the pointer-release commit and the inline
-/// FlatField's Enter commit -- never from the `moved` scrub handler or the
-/// pointer-down arm. This pins the capture-safe commit model at the source level.
+/// `edited()` fires solely from discrete single commits -- the pointer-release
+/// commit, the inline FlatField's Enter commit, and one keyboard step per
+/// keypress -- never from the `moved` scrub handler or the pointer-down arm. This
+/// pins the capture-safe commit model at the source level.
 #[test]
 fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
     let widgets_src = include_str!("../../../ui/widgets.slint");
@@ -31,14 +32,76 @@ fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
         "the local px-to-value helper must be gone -- the math lives in ControlLogic"
     );
 
-    // edited() is invoked exactly twice: the pointer-release commit and the inline
-    // field's `accepted` (Enter / click-away) commit. Any third occurrence means a
-    // mid-gesture commit crept in.
+    // edited() is invoked exactly three times: the pointer-release commit, the
+    // inline field's `accepted` (Enter / click-away) commit, and the keyboard
+    // `step` nudge. Each is a discrete single commit; any additional occurrence
+    // means a mid-gesture commit crept in.
     assert_eq!(
         region.matches("root.edited(").count(),
-        2,
-        "FlatSlider must call edited() exactly twice: the release commit and the \
-         inline-field commit"
+        3,
+        "FlatSlider must call edited() exactly three times: the release commit, the \
+         inline-field commit, and the keyboard step"
+    );
+
+    // Keyboard stepping routes through the shared Rust step map and commits through
+    // the SAME edited() path as a drag release. The `step` function (declared before
+    // the groove) resolves the nudge via ControlLogic.step-value and commits it.
+    let step_start = region
+        .find("function step(op: int) {")
+        .expect("FlatSlider must expose a keyboard `step` function");
+    let step_end = region[step_start..]
+        .find("// Groove:")
+        .map(|offset| step_start + offset)
+        .expect("the groove must follow the step function");
+    let step_fn = &region[step_start..step_end];
+    assert!(
+        step_fn.contains("ControlLogic.step-value(root.value, root.minimum, root.maximum, op)"),
+        "the step function must resolve the nudge through ControlLogic.step-value"
+    );
+    assert!(
+        step_fn.contains("root.edited("),
+        "each keyboard step must commit through the same edited() path as a release"
+    );
+
+    // The keys live in a FocusScope handler that maps arrows/page/home/end to step
+    // ops and rejects everything else so the editor's global shortcuts stay live.
+    let key_start = region
+        .find("key-pressed(event) => {")
+        .expect("FlatSlider must handle keys in a FocusScope");
+    let key_end = region[key_start..]
+        .find("touch := TouchArea {")
+        .map(|offset| key_start + offset)
+        .expect("the scrub TouchArea must follow the key handler");
+    let key_region = &region[key_start..key_end];
+    for key in [
+        "Key.UpArrow",
+        "Key.RightArrow",
+        "Key.DownArrow",
+        "Key.LeftArrow",
+        "Key.PageUp",
+        "Key.PageDown",
+        "Key.Home",
+        "Key.End",
+    ] {
+        assert!(
+            key_region.contains(key),
+            "the key handler must map {key} to a step op"
+        );
+    }
+    assert!(
+        key_region.contains("root.step("),
+        "the key handler must route accepted keys through the step function"
+    );
+    assert!(
+        key_region.contains("return reject;"),
+        "the key handler must reject unhandled keys so global shortcuts keep working"
+    );
+
+    // Click-to-focus: the pointer-down arm hands keyboard focus to the FocusScope
+    // (so a click, not a hover, enables stepping) without committing.
+    assert!(
+        region.contains("key-focus.focus();"),
+        "a pointer press must focus the slider's FocusScope for click-to-focus stepping"
     );
 
     // The `moved` scrub handler streams the local preview and must never commit.
