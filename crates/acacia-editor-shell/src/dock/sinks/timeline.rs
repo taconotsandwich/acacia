@@ -77,6 +77,7 @@ pub(super) fn set_animation(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
         bridge.set_animation_frame_duration_s(0.0);
         bridge.set_animation_sample_rate(0.0);
         bridge.set_animation_loop_mode(SharedString::new());
+        bridge.set_animation_repeat_count(SharedString::new());
         bridge.set_animation_direction(SharedString::new());
         bridge.set_animation_key_count(0);
         bridge.set_animation_lane_rows(vec_model(Vec::<AnimationLaneRow>::new()));
@@ -96,6 +97,7 @@ pub(super) fn set_animation(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     bridge.set_animation_frame_duration_s(view.frame_duration);
     bridge.set_animation_sample_rate(view.sample_rate);
     bridge.set_animation_loop_mode(SharedString::from(view.loop_mode.as_str()));
+    bridge.set_animation_repeat_count(SharedString::from(view.repeat_count.as_str()));
     bridge.set_animation_direction(SharedString::from(view.direction.as_str()));
     let (lane_rows, key_rows) = animation_rows(view);
     let requested = bridge.get_animation_selected_key_index();

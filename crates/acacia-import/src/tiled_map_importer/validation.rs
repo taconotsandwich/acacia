@@ -3,6 +3,7 @@ use acacia_asset::AssetRegistryError;
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
 const GID_TRANSFORM_MASK: u32 = 0xF000_0000;
+const GID_HEX_ROTATION: u32 = 0x1000_0000;
 
 pub(super) fn validate_supported_map(map: &TiledMap) -> Result<(), AssetRegistryError> {
     for layer in &map.layers {
@@ -10,13 +11,13 @@ pub(super) fn validate_supported_map(map: &TiledMap) -> Result<(), AssetRegistry
             Layer::Tile(layer) => {
                 validate_layer_style(&layer.name, layer.visible, layer.opacity)?;
                 for (index, gid) in layer.data.iter().copied().enumerate() {
-                    if gid & GID_TRANSFORM_MASK == 0 {
+                    if gid & GID_HEX_ROTATION == 0 {
                         continue;
                     }
                     let x = index % layer.width as usize;
                     let y = index / layer.width as usize;
                     return unsupported(format!(
-                        "tile layer '{}' cell ({x}, {y}) uses transform flags in GID {gid:#010x}",
+                        "tile layer '{}' cell ({x}, {y}) uses the hexagonal 120-degree rotation flag in GID {gid:#010x}",
                         layer.name
                     ));
                 }
@@ -126,11 +127,18 @@ mod tests {
     }
 
     #[test]
-    fn tile_transform_flags_are_rejected() {
+    fn tile_transform_flags_are_supported() {
         let mut layer = tile_layer();
-        layer["data"] = serde_json::json!([0x8000_0001u32]);
+        layer["data"] = serde_json::json!([0xE000_0001u32]);
+        validate_supported_map(&map_with_layer(layer)).unwrap();
+    }
+
+    #[test]
+    fn hex_rotation_flag_is_rejected() {
+        let mut layer = tile_layer();
+        layer["data"] = serde_json::json!([0x1000_0001u32]);
         let error = validate_supported_map(&map_with_layer(layer)).unwrap_err();
-        assert!(error.to_string().contains("transform flags"));
+        assert!(error.to_string().contains("120-degree rotation flag"));
     }
 
     #[test]

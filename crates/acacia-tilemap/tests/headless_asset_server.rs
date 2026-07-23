@@ -14,8 +14,8 @@ use acacia_render2d::{
     AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
 };
 use acacia_tilemap::{
-    StoredTileCollision, StoredTileDef, StoredTileset, TileData, Tilemap, TilemapColliderChild,
-    TilemapPlugin, Tileset,
+    StoredTileCollision, StoredTileDef, StoredTileset, TileCell, TileData, Tilemap,
+    TilemapColliderChild, TilemapPlugin, Tileset,
 };
 use glam::{UVec2, Vec2};
 
@@ -162,7 +162,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     let tile_data = Handle::<TileData>::new(AssetId::new());
     tile_data.set_loading();
     tile_data.set_loaded(TileData {
-        tiles: vec![Some(0)],
+        tiles: vec![TileCell::new(0)],
     });
     let entity = app.world.spawn();
     app.world
@@ -182,7 +182,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
 
     assert_eq!(
         app.world.get_component::<Tilemap>(entity).unwrap().tiles(),
-        vec![Some(0)],
+        vec![TileCell::new(0)],
     );
     assert!(app.world.collect_descendants(entity).iter().any(|child| app
         .world

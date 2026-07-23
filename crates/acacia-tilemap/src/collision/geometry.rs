@@ -59,7 +59,10 @@ pub(super) fn generate_colliders(
         for y in origin.y..origin.y + chunk_size.y {
             for x in origin.x..origin.x + chunk_size.x {
                 let index = (y as usize) * map_size.x as usize + x as usize;
-                let Some(tile_id) = tilemap.tiles().get(index).copied().flatten() else {
+                let Some(cell) = tilemap.tiles().get(index).copied() else {
+                    continue;
+                };
+                let Some(tile_id) = cell.tile_id() else {
                     continue;
                 };
                 let Some(def) = tileset.tiles.get(tile_id as usize) else {
@@ -68,9 +71,17 @@ pub(super) fn generate_colliders(
                 let Some(TileCollision::Shape(points)) = def.collision.as_ref() else {
                     continue;
                 };
+                let tile_size = tileset.tile_size.as_vec2();
                 let vertices = points
                     .iter()
-                    .map(|point| Vec2::new(point.x / ppu, point.y / ppu))
+                    .map(|point| {
+                        let normalized = [
+                            point.x / tile_size.x.max(1.0),
+                            point.y / tile_size.y.max(1.0),
+                        ];
+                        let [x, y] = cell.transform_point(normalized);
+                        Vec2::new(x * tile_size.x / ppu, y * tile_size.y / ppu)
+                    })
                     .collect();
                 let position = match tilemap.projection() {
                     Projection::Orthogonal => Vec2::new(x as f32, y as f32) * tile_world_size,

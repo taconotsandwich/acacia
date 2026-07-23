@@ -1,5 +1,7 @@
 use std::path::Path;
 
+#[cfg(feature = "acacia-import-aseprite")]
+use acacia_asset::PlatformProfile;
 use acacia_asset::{
     AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
@@ -207,4 +209,31 @@ fn explicit_unknown_importer_id_is_an_error() {
             id: "missing".to_string()
         })
     );
+}
+
+#[cfg(feature = "acacia-import-aseprite")]
+#[test]
+fn aseprite_extensions_have_one_independent_package_owner() {
+    let render2d =
+        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
+            matches!(package, "acacia-core" | "acacia-render" | "acacia-render2d")
+        });
+    assert!(!render2d.has_importer_for_file(Path::new("hero.ase")));
+    assert!(!render2d.has_importer_for_file(Path::new("hero.aseprite")));
+
+    let aseprite =
+        ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
+            matches!(
+                package,
+                "acacia-core" | "acacia-render" | "acacia-render2d" | "acacia-import-aseprite"
+            )
+        });
+    for source in ["hero.ase", "hero.aseprite"] {
+        let metadata = aseprite
+            .resolve(Path::new(source))
+            .expect("Aseprite package owns both native extensions")
+            .metadata();
+        assert_eq!(metadata.id, "aseprite");
+        assert_eq!(metadata.package, "acacia-import-aseprite");
+    }
 }

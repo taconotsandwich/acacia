@@ -94,6 +94,10 @@ pub struct AnimationPanelView {
     pub duration: f32,
     pub frame_duration: f32,
     pub sample_rate: f32,
+    /// Exact `AnimationClip2D` traversal count as authored; empty for other
+    /// clip types. `0` means indefinite playback.
+    pub repeat_count: String,
+    /// `AnimationClip3D` loop mode; empty for 2D clips.
     pub loop_mode: String,
     pub direction: String,
     pub lanes: Vec<AnimationLaneView>,

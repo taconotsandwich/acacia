@@ -28,8 +28,13 @@ fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
         .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let frame_duration = timeline_number_f64(table.get("frame_duration"));
-    let duration = animation_clip2d_duration(&frames, frame_duration);
+    let frame_duration = animation_clip2d_uniform_frame_duration(&frames);
+    let duration = animation_clip2d_duration(&frames);
+    let frame_timing = if frame_duration > 0.0 {
+        format_seconds(frame_duration)
+    } else {
+        "Per frame".to_string()
+    };
     let mut rows = vec![
         InspectorField::new("Animation Clip", "Status", "Sprite clip"),
         InspectorField::new(
@@ -42,17 +47,13 @@ fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
             "Name",
             toml_string_or_empty(table, "name"),
         ),
-        InspectorField::new(
-            "Animation Clip",
-            "Frame Duration",
-            format_seconds(frame_duration),
-        ),
+        InspectorField::new("Animation Clip", "Frame Duration", frame_timing),
         InspectorField::new("Animation Clip", "Frames", frames.len().to_string()),
         InspectorField::new("Animation Clip", "Duration", format_seconds(duration)),
         InspectorField::new(
             "Animation Clip",
-            "Loop Mode",
-            toml_string_or_empty(table, "loop_mode"),
+            "Repeat Count",
+            toml_scalar_string(table.get("repeat_count")),
         ),
         InspectorField::new(
             "Animation Clip",
@@ -68,13 +69,11 @@ fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
             .get("sprite")
             .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default();
-        let custom_duration = frame
-            .get("duration")
-            .map(|value| format!(" ({})", format_seconds(timeline_number_f64(Some(value)))));
+        let duration = format_seconds(animation_clip2d_frame_duration(frame));
         rows.push(InspectorField::new(
             "Animation Clip",
             format!("Frame {index}"),
-            format!("{}{}", sprite, custom_duration.unwrap_or_default()),
+            format!("{sprite} ({duration})"),
         ));
     }
     rows
@@ -129,19 +128,33 @@ fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
     ]
 }
 
-fn animation_clip2d_duration(frames: &[acacia_binary::Value], frame_duration: f64) -> f64 {
-    if frames.is_empty() {
+fn animation_clip2d_frame_duration(frame: &acacia_binary::Table) -> f64 {
+    timeline_number_f64(frame.get("duration")).max(0.0)
+}
+
+fn animation_clip2d_uniform_frame_duration(frames: &[acacia_binary::Value]) -> f64 {
+    let Some(first) = frames
+        .first()
+        .and_then(acacia_binary::Value::as_table)
+        .map(animation_clip2d_frame_duration)
+    else {
         return 0.0;
+    };
+    if frames
+        .iter()
+        .all(|frame| frame.as_table().map(animation_clip2d_frame_duration) == Some(first))
+    {
+        first
+    } else {
+        0.0
     }
+}
+
+fn animation_clip2d_duration(frames: &[acacia_binary::Value]) -> f64 {
     frames
         .iter()
         .filter_map(acacia_binary::Value::as_table)
-        .map(|frame| {
-            frame
-                .get("duration")
-                .map(|value| timeline_number_f64(Some(value)))
-                .unwrap_or(frame_duration.max(0.0))
-        })
+        .map(animation_clip2d_frame_duration)
         .sum()
 }
 
@@ -430,6 +443,7 @@ fn selected_animation_clip3d_view(
         duration,
         frame_duration: 0.0,
         sample_rate,
+        repeat_count: String::new(),
         loop_mode: toml_string_or_empty(&table, "loop_mode"),
         direction: String::new(),
         lanes,
@@ -449,18 +463,15 @@ fn selected_animation_clip2d_view(
         .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let frame_duration = timeline_number_f64(table.get("frame_duration"));
-    let duration = animation_clip2d_duration(&frames, frame_duration) as f32;
+    let frame_duration = animation_clip2d_uniform_frame_duration(&frames);
+    let duration = animation_clip2d_duration(&frames) as f32;
     let mut start = 0.0_f32;
     let keys = frames
         .iter()
         .enumerate()
         .filter_map(|(index, frame)| {
             let frame = frame.as_table()?;
-            let duration = frame
-                .get("duration")
-                .map(|value| timeline_number_f64(Some(value)))
-                .unwrap_or(frame_duration.max(0.0)) as f32;
+            let duration = animation_clip2d_frame_duration(frame) as f32;
             let source = frame
                 .get("sprite")
                 .and_then(acacia_binary::Value::as_str)
@@ -503,7 +514,8 @@ fn selected_animation_clip2d_view(
         } else {
             0.0
         },
-        loop_mode: toml_string_or_empty(&table, "loop_mode"),
+        repeat_count: toml_scalar_string(table.get("repeat_count")),
+        loop_mode: String::new(),
         direction: toml_string_or_empty(&table, "direction"),
         lanes,
     })
@@ -559,6 +571,7 @@ fn animation_node_error_view(
         duration: 0.0,
         frame_duration: 0.0,
         sample_rate: 0.0,
+        repeat_count: String::new(),
         loop_mode: String::new(),
         direction: String::new(),
         lanes: Vec::new(),

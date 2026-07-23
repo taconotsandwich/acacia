@@ -81,17 +81,17 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         "expected 2 TileData outputs (one per tileset slice)"
     );
 
-    // Every tileset uses `tile_data/{layer_id}/{first_gid}`.
+    // Every tileset uses `tile_data/{layer_id}/{first_gid}.bin`.
     let ts_a_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1"))
-        .expect("tile_data/1/1 (first tileset) output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.bin"))
+        .expect("tile_data/1/1.bin (first tileset) output");
     let ts_b_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5"))
-        .expect("tile_data/1/5 (second tileset) output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5.bin"))
+        .expect("tile_data/1/5.bin (second tileset) output");
 
     // Decode both blobs through the production loader.
     let ts_a_bytes = fs::read(&ts_a_output.output_path).expect("read ts_a bin");
@@ -101,12 +101,17 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         .expect("load ts_a");
     // Layer data: [1, 5, 0, 8]
     //  - GID 1 -> local 0 in tileset A (first_gid=1)
-    //  - GID 5 -> belongs to tileset B → None in A's slice
+    //  - GID 5 -> belongs to tileset B → empty in A's slice
     //  - GID 0 -> empty
-    //  - GID 8 -> belongs to tileset B → None in A's slice
+    //  - GID 8 -> belongs to tileset B → empty in A's slice
     assert_eq!(
         ts_a_data.tiles,
-        vec![Some(0), None, None, None],
+        vec![
+            TileCell::new(0),
+            TileCell::EMPTY,
+            TileCell::EMPTY,
+            TileCell::EMPTY,
+        ],
         "tileset A slice should carry only the GID=1 cell"
     );
 
@@ -116,25 +121,29 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         .load(&ts_b_bytes, &mut lctx_b)
         .expect("load ts_b");
     // Layer data: [1, 5, 0, 8]
-    //  - GID 1 -> belongs to tileset A → None in B's slice
+    //  - GID 1 -> belongs to tileset A → empty in B's slice
     //  - GID 5 -> local 0 in tileset B (first_gid=5)
     //  - GID 0 -> empty
     //  - GID 8 -> local 3 in tileset B
     assert_eq!(
         ts_b_data.tiles,
-        vec![None, Some(0), None, Some(3)],
+        vec![
+            TileCell::EMPTY,
+            TileCell::new(0),
+            TileCell::EMPTY,
+            TileCell::new(3),
+        ],
         "tileset B slice should carry the GID=5 and GID=8 cells"
     );
 
-    // The .node file should contain two child Tilemap nodes for the same
+    // The packed Node output should contain two child Tilemap nodes for the same
     // source layer, each referencing the right Tileset + TileData handle.
     let node_output = result
         .outputs
         .iter()
         .find(|o| o.type_name == "Node")
         .expect("Node output");
-    let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
@@ -325,7 +334,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
             .count(),
         2
     );
-    for fragment in ["tileset/1", "tileset/5"] {
+    for fragment in ["tileset/1.tileset", "tileset/5.tileset"] {
         assert_eq!(
             result
                 .outputs
@@ -342,8 +351,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("Node output");
-    let node_text = fs::read_to_string(&node_output.output_path).expect("read Node output");
-    let node = acacia_node::parse_node_file(&node_text).expect("parse Node output");
+    let node = read_packed_node(Path::new(&node_output.output_path));
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
         .expect("tilemap key")
         .descriptor_id()

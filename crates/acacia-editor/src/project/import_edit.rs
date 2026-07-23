@@ -1,10 +1,12 @@
 use std::path::Path;
 
+#[cfg(feature = "editor-package-acacia-import-aseprite")]
+use acacia_aseprite::AsepriteImportSettings;
 use acacia_asset::registry::AssetRegistry;
 use acacia_core::AssetId;
 #[cfg(feature = "editor-package-acacia-audio")]
 use acacia_import::audio_importer::AudioImportSettings;
-use acacia_import::sprite_settings::SpriteImportSettings;
+use acacia_import_support::sprite_settings::SpriteImportSettings;
 
 use crate::import_fields::{ImportFieldDescriptor, ImportKind, ImportSection};
 use crate::state::{parse_component_field_value, EditorState};
@@ -60,8 +62,12 @@ pub(super) fn set_project_asset_import_field_journaled(
     } else {
         Vec::new()
     };
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
+    let text = if existed {
+        String::from_utf8(before_bytes.clone())
+            .map_err(|_| EditorProjectError::NotEditableAsset(asset_id.to_string()))?
+    } else {
+        initial_import_sidecar_text(import_kind, field_key)?
+    };
     let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
         EditorProjectError::InvalidImportFieldValue {
             field: field_key.to_string(),
@@ -75,7 +81,7 @@ pub(super) fn set_project_asset_import_field_journaled(
     // `acacia-import` settings struct, so a bad combination is rejected before
     // it ever lands on disk.
     let after_text = document.to_string();
-    validate_import_sidecar(import_kind, &after_text, field_key)?;
+    validate_import_sidecar(import_kind, &sidecar, &after_text, field_key)?;
     let after_bytes = after_text.into_bytes();
 
     if existed && after_bytes == before_bytes {
@@ -91,7 +97,16 @@ pub(super) fn set_project_asset_import_field_journaled(
     }
 
     write_project_file_atomically(&sidecar, &after_bytes)?;
-    let _ = import_project_file(project_dir, source_file, ProjectImportOptions::new(true));
+    if let Err(import_error) =
+        import_project_file(project_dir, source_file, ProjectImportOptions::new(true))
+    {
+        if existed {
+            write_project_file_atomically(&sidecar, &before_bytes)?;
+        } else if sidecar.exists() {
+            std::fs::remove_file(&sidecar)?;
+        }
+        return Err(import_error);
+    }
 
     let registry_toml = registry.to_toml()?;
     let transaction_id = state.record_asset_filesystem_edit(
@@ -116,6 +131,24 @@ pub(super) fn set_project_asset_import_field_journaled(
             after_bytes,
         }],
     })
+}
+
+fn initial_import_sidecar_text(
+    import_kind: ImportKind,
+    _field_key: &str,
+) -> Result<String, EditorProjectError> {
+    match import_kind {
+        ImportKind::Sprite | ImportKind::Audio => Ok(String::new()),
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        ImportKind::Aseprite => {
+            toml::to_string(&AsepriteImportSettings::default()).map_err(|err| {
+                EditorProjectError::InvalidImportFieldValue {
+                    field: _field_key.to_string(),
+                    message: err.to_string(),
+                }
+            })
+        }
+    }
 }
 
 /// Validate `value` against `descriptor` and apply it onto the import-settings
@@ -193,6 +226,7 @@ fn import_section_remove(document: &mut toml_edit::DocumentMut, section: ImportS
 /// `acacia-import` settings struct (the source of truth for the schema).
 fn validate_import_sidecar(
     import_kind: ImportKind,
+    _sidecar: &Path,
     text: &str,
     field_key: &str,
 ) -> Result<(), EditorProjectError> {
@@ -200,6 +234,10 @@ fn validate_import_sidecar(
         ImportKind::Sprite => toml::from_str::<SpriteImportSettings>(text)
             .map(|_| ())
             .map_err(|err| err.to_string()),
+        #[cfg(feature = "editor-package-acacia-import-aseprite")]
+        ImportKind::Aseprite => toml::from_str::<AsepriteImportSettings>(text)
+            .map_err(|err| err.to_string())
+            .and_then(|settings| settings.validate(_sidecar).map_err(|err| err.to_string())),
         #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => toml::from_str::<AudioImportSettings>(text)
             .map(|_| ())

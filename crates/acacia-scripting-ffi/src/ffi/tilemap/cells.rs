@@ -2,7 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_record_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tilemap::{Projection, Tilemap};
+use acacia_tilemap::{Projection, TileCell, Tilemap};
 
 use super::common::{
     checked_cell, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
@@ -80,7 +80,12 @@ pub unsafe extern "C" fn acacia_tilemap_get_tile(
             Err(status) => return status,
         };
         let tile = observed_tile(e, tilemap, cx, cy);
-        unsafe { *out_tile = tile.map_or(-1, i32::from) };
+        unsafe {
+            *out_tile = tile
+                .tile_id()
+                .and_then(|id| i32::try_from(id).ok())
+                .unwrap_or(-1)
+        };
         StatusCode::Ok
     })
 }
@@ -109,10 +114,10 @@ pub extern "C" fn acacia_tilemap_set_tile(
         };
         let (cx, cy) = checked_cell(tilemap, x, y)?;
         let tile = if tile_id == -1 {
-            None
+            TileCell::EMPTY
         } else {
             let tileset = loaded_tileset(world, tilemap)?;
-            Some(checked_tile_id(&tileset, tile_id)?)
+            TileCell::new(checked_tile_id(&tileset, tile_id)?)
         };
         Ok((cx, cy, tile))
     });
@@ -127,7 +132,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
     if is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        overlay_record_tilemap_tile(e, cx, cy, tile);
+        overlay_record_tilemap_tile(e, cx, cy, tile.tile_id());
         crate::domain_commands::push_domain_command(
             crate::domain_commands::Render2dCommand::SetTilemapTile {
                 entity: e,
@@ -188,7 +193,9 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
             Err(status) => return status,
         };
         let has = observed_tile(e, tilemap, cx, cy)
-            .and_then(|id| tileset.tiles.get(usize::from(id)))
+            .tile_id()
+            .and_then(|id| usize::try_from(id).ok())
+            .and_then(|id| tileset.tiles.get(id))
             .is_some_and(|def| def.collision.is_some());
         unsafe { *out_has_collision = u8::from(has) };
         StatusCode::Ok
@@ -219,7 +226,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_has_collision(
             Ok(id) => id,
             Err(status) => return status,
         };
-        let has = tileset.tiles[usize::from(id)].collision.is_some();
+        let has = tileset.tiles[id as usize].collision.is_some();
         unsafe { *out_has_collision = u8::from(has) };
         StatusCode::Ok
     })

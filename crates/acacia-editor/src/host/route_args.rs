@@ -11,12 +11,14 @@ use acacia_editor_protocol::{
 #[path = "route_args/render.rs"]
 mod render;
 
+#[cfg(feature = "editor-package-acacia-graph")]
+pub(crate) use render::host_vec4;
+#[cfg(feature = "editor-package-acacia-render")]
+pub(crate) use render::optional_color_arg;
 #[cfg(feature = "editor-package-acacia-render3d")]
 pub(crate) use render::{
     host_vec3, parse_bake_directional_lights, parse_bake_point_lights, vec3_value,
 };
-#[cfg(feature = "editor-package-acacia-render")]
-pub(crate) use render::{host_vec4, optional_color_arg};
 
 pub(crate) fn string_arg(
     request: &EditorHostRequest,

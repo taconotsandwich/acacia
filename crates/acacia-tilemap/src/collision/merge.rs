@@ -1,9 +1,10 @@
 use glam::UVec2;
 
+use crate::tile_data::TileCell;
 use crate::tileset::{TileCollision, Tileset};
 
 pub(super) fn build_solid_mask(
-    tiles: &[Option<u16>],
+    tiles: &[TileCell],
     tileset: &Tileset,
     map_size: UVec2,
     origin: UVec2,
@@ -14,7 +15,7 @@ pub(super) fn build_solid_mask(
         for x in 0..size.x {
             let map_index =
                 ((origin.y + y) as usize) * map_size.x as usize + (origin.x + x) as usize;
-            let Some(id) = tiles.get(map_index).copied().flatten() else {
+            let Some(id) = tiles.get(map_index).and_then(|cell| cell.tile_id()) else {
                 continue;
             };
             let Some(def) = tileset.tiles.get(id as usize) else {

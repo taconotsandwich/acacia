@@ -64,6 +64,9 @@ pub mod render_resources;
 pub mod sort;
 pub mod tile_data;
 pub mod tilemap;
+pub mod tilemap_animation;
+pub mod tilemap_animation_loader;
+pub mod tilemap_animation_serde;
 pub mod tilemap_serde;
 pub mod tileset;
 pub mod visible_range;
@@ -75,7 +78,7 @@ pub use collision::{
 #[cfg(feature = "render")]
 pub use frame_prep::{
     canonical_tileset_handle, prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap,
-    TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, EMPTY_TILE_GPU,
+    TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys,
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
@@ -95,12 +98,20 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
-pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
+pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLoader};
 pub use tilemap::{
     iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap,
 };
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
+pub use tilemap_animation::{
+    tilemap_animator_tick_system, TilemapAnimationClip, TilemapAnimationClipError,
+    TilemapAnimationFrame, TilemapAnimator,
+};
+pub use tilemap_animation_loader::{
+    StoredTilemapAnimationClip, StoredTilemapAnimationFrame, TilemapAnimationClipLoader,
+};
+pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,

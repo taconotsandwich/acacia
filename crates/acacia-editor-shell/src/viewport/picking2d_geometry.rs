@@ -117,7 +117,7 @@ pub(super) fn tilemap_world_hit(
         ppu,
         tilemap.projection(),
     ) {
-        Some(cell) => tilemap.get_tile(cell.x, cell.y).is_some(),
+        Some(cell) => !tilemap.get_tile(cell.x, cell.y).is_empty(),
         None => false,
     }
 }

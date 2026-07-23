@@ -10,10 +10,10 @@ fn tileset_handle() -> Handle<Tileset> {
 }
 
 #[test]
-fn empty_constructor_fills_with_none() {
+fn empty_constructor_fills_with_empty_cells() {
     let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(3, 2), 0, 0);
     assert_eq!(m.tiles().len(), 6);
-    assert!(m.tiles().iter().all(|t| t.is_none()));
+    assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn with_tiles_rejects_length_mismatch() {
         UVec2::new(4, 4),
         0,
         0,
-        vec![None; 10],
+        vec![TileCell::EMPTY; 10],
     )
     .expect_err("length mismatch must fail");
     assert_eq!(
@@ -85,25 +85,28 @@ fn linear_index_is_row_major() {
 fn set_tile_in_bounds_succeeds_and_reads_back() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     let before = m.revision();
-    m.set_tile(2, 1, Some(7)).expect("in-bounds set");
-    assert_eq!(m.get_tile(2, 1), Some(7));
+    let transformed = TileCell::transformed(7, true, false, true);
+    m.set_tile(2, 1, transformed).expect("in-bounds set");
+    assert_eq!(m.get_tile(2, 1), transformed);
     assert!(m.revision() > before);
     // Sibling cell still empty.
-    assert!(m.get_tile(2, 2).is_none());
+    assert!(m.get_tile(2, 2).is_empty());
 }
 
 #[test]
 fn unchanged_tile_write_does_not_bump_revision() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let before = m.revision();
-    m.set_tile(1, 1, None).expect("in-bounds set");
+    m.set_tile(1, 1, TileCell::EMPTY).expect("in-bounds set");
     assert_eq!(m.revision(), before);
 }
 
 #[test]
 fn set_tile_out_of_bounds_errors_with_coords() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
-    let err = m.set_tile(4, 0, Some(1)).expect_err("OOB x must error");
+    let err = m
+        .set_tile(4, 0, TileCell::new(1))
+        .expect_err("OOB x must error");
     assert_eq!(
         err,
         OutOfBounds {
@@ -112,30 +115,57 @@ fn set_tile_out_of_bounds_errors_with_coords() {
             size: UVec2::new(4, 3)
         }
     );
-    let err = m.set_tile(0, 3, Some(1)).expect_err("OOB y must error");
+    let err = m
+        .set_tile(0, 3, TileCell::new(1))
+        .expect_err("OOB y must error");
     assert_eq!(err.y, 3);
 }
 
 #[test]
 fn set_tile_clamped_is_silent_no_op_outside_bounds() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
-    m.set_tile_clamped(99, 99, Some(7));
-    assert!(m.tiles().iter().all(|t| t.is_none()));
+    m.set_tile_clamped(99, 99, TileCell::new(7));
+    assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 
 #[test]
 fn apply_tile_data_replaces_tiles_when_length_matches() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let data = TileData {
-        tiles: vec![Some(0), None, Some(1), Some(2)],
+        tiles: vec![
+            TileCell::new(0),
+            TileCell::EMPTY,
+            TileCell::new(1),
+            TileCell::new(2),
+        ],
     };
     let before = m.revision();
     m.apply_tile_data(&data).expect("matching length");
-    assert_eq!(m.tiles(), vec![Some(0), None, Some(1), Some(2)]);
+    assert_eq!(m.tiles(), data.tiles);
     assert!(m.revision() > before);
     let after = m.revision();
     m.apply_tile_data(&data).expect("same payload");
     assert_eq!(m.revision(), after);
+}
+
+#[test]
+fn selecting_an_animation_frame_replaces_handle_size_and_clears_grid() {
+    let first = tile_data_handle();
+    let mut m = Tilemap::with_tiles(
+        tileset_handle(),
+        first,
+        UVec2::new(2, 2),
+        0,
+        0,
+        vec![TileCell::new(4); 4],
+    )
+    .unwrap();
+    let next = tile_data_handle();
+    let next_id = next.id();
+    m.set_tile_data_frame(next, UVec2::new(3, 1));
+    assert_eq!(m.tile_data().id(), next_id);
+    assert_eq!(m.size(), UVec2::new(3, 1));
+    assert_eq!(m.tiles(), vec![TileCell::EMPTY; 3]);
 }
 
 #[test]
@@ -242,7 +272,7 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
 fn apply_tile_data_rejects_length_mismatch() {
     let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let data = TileData {
-        tiles: vec![Some(0), Some(1)],
+        tiles: vec![TileCell::new(0), TileCell::new(1)],
     };
     let err = m.apply_tile_data(&data).expect_err("length mismatch");
     assert_eq!(

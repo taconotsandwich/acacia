@@ -148,7 +148,12 @@ fn project_with_source(
     create_project_into_state(&mut state, &project_dir, None).unwrap();
     let abs = project_dir.join("assets").join(rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
-    std::fs::write(&abs, bytes).unwrap();
+    let source_bytes = match bytes {
+        b"png" => valid_test_png_bytes(),
+        b"wav" => valid_test_wav_bytes(),
+        _ => bytes.to_vec(),
+    };
+    std::fs::write(&abs, source_bytes).unwrap();
     register_project_asset(&mut state, &format!("assets/{rel}")).unwrap();
     let asset_id = state
         .snapshot()
@@ -159,6 +164,23 @@ fn project_with_source(
         .id
         .clone();
     (temp, state, asset_id, abs)
+}
+
+fn valid_test_png_bytes() -> Vec<u8> {
+    let image = image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 255, 255, 255]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("encode test PNG");
+    bytes.into_inner()
+}
+
+fn valid_test_wav_bytes() -> Vec<u8> {
+    vec![
+        b'R', b'I', b'F', b'F', 38, 0, 0, 0, b'W', b'A', b'V', b'E', b'f', b'm', b't', b' ', 16, 0,
+        0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, b'd', b'a', b't', b'a', 2, 0,
+        0, 0, 0, 0,
+    ]
 }
 
 fn import_rows(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {

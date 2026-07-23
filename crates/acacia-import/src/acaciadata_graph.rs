@@ -3,7 +3,7 @@
 //! An authored `type = "Graph"` source is never catalogued as a runtime asset.
 //! It is compiled by the registered domain compiler into a runtime artifact
 //! (for the built-in shader domain, a WGSL `Shader`) plus a baked, immutable
-//! `…#graph/view` [`GraphView`](acacia_graph_view) subasset that the editor
+//! `…#graph/view.acgv` [`GraphView`](acacia_graph_view) subasset that the editor
 //! loads for authoring. When the source's domain has no registered compiler the
 //! import fails explicitly rather than copying the topology through.
 
@@ -31,7 +31,7 @@ use acacia_graph_view_build::{
 
 pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "2";
-const GRAPH_VIEW_OUTPUT_NAME: &str = "view";
+const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acgv";
 const GRAPH_VIEW_RUNTIME_TYPE: &str = "GraphView";
 
 /// Source-sensitive fingerprint salt for a `Graph` source: the handler version,
@@ -458,6 +458,16 @@ fn validate_graph_compile_output(
                 auxiliary.name
             )));
         }
+        if auxiliary
+            .name
+            .rsplit_once('.')
+            .is_none_or(|(_, extension)| extension.is_empty())
+        {
+            return Err(AssetRegistryError::Import(format!(
+                "Graph compiler output for '{source_path}' has no loader suffix in auxiliary name '{}'",
+                auxiliary.name
+            )));
+        }
         if !names.insert(auxiliary.name.clone()) {
             return Err(AssetRegistryError::Import(format!(
                 "Graph compiler output for '{source_path}' repeats auxiliary name '{}'",
@@ -692,7 +702,7 @@ mod tests {
                 self.bytes.to_vec(),
             );
             output.auxiliary_outputs.push(GraphAuxiliaryOutput {
-                name: "reflection".to_owned(),
+                name: "reflection.shader-reflection".to_owned(),
                 type_name: "ShaderReflection".to_owned(),
                 bytes: b"reflection".to_vec(),
             });
@@ -758,14 +768,17 @@ mod tests {
         assert_eq!(result.outputs[1].type_name, "ShaderReflection");
         assert_eq!(
             result.outputs[1].subasset.as_deref(),
-            Some("graph/reflection")
+            Some("graph/reflection.shader-reflection")
         );
         assert_eq!(
             fs::read(&result.outputs[1].output_path).unwrap(),
             b"reflection"
         );
         assert_eq!(result.outputs[2].type_name, "GraphView");
-        assert_eq!(result.outputs[2].subasset.as_deref(), Some("graph/view"));
+        assert_eq!(
+            result.outputs[2].subasset.as_deref(),
+            Some("graph/view.acgv")
+        );
         let view_bytes = fs::read(&result.outputs[2].output_path).unwrap();
         let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
         assert_eq!(view.domain().key(), "acacia.test");

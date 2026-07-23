@@ -205,7 +205,8 @@ pub(crate) fn try_import_terrain_source_image(
 /// the primary output (`subasset: None`, the source asset id) — the pipeline
 /// requires the source id to appear in the manifest so its skip/stale check
 /// works (`operations.rs` keys `needs_reimport` on the source id). The
-/// remaining tiles are subassets addressed as `<source>#tile/x{X}-y{Y}`, each
+/// remaining tiles are subassets addressed as
+/// `<source>#tile/x{X}-y{Y}.terrain-tile`, each
 /// written to its own id-keyed cache path, mirroring the mesh-plus-materials
 /// multi-output convention.
 #[allow(clippy::too_many_arguments)]
@@ -268,7 +269,7 @@ fn import_split_tiles(
         let (tile_asset_id, subasset) = if i == 0 {
             (ctx.asset_id, None)
         } else {
-            let fragment = format!("tile/x{x}-y{y}");
+            let fragment = format!("tile/x{x}-y{y}.terrain-tile");
             (ctx.subasset_id(&fragment), Some(fragment))
         };
         let tile_output_path = PathBuf::from(ctx.cache_path(tile_asset_id));

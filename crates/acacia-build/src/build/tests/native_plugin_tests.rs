@@ -284,12 +284,8 @@ scale = [1.0, 1.0, 1.0]
     )
     .unwrap();
 
-    write_import_output(
-        &project_dir.join(".acacia-cache"),
-        "desktop",
-        subasset_id,
-        "hero-node.acacia",
-        br#"[node_file]
+    let imported_node = acacia_node::parse_node_file(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Hero"
 format_version = 1
@@ -305,6 +301,15 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 "#,
+    )
+    .unwrap();
+    let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();
+    write_node_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        subasset_id,
+        "hero-node.bin",
+        &imported_bytes,
     );
 
     std::fs::write(

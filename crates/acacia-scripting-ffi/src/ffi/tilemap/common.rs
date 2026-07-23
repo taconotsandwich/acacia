@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tilemap::{canonical_tileset_handle, Tilemap, Tileset};
+use acacia_tilemap::{canonical_tileset_handle, TileCell, Tilemap, Tileset};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
@@ -56,7 +56,7 @@ pub(super) fn checked_cell(tilemap: &Tilemap, x: i32, y: i32) -> Result<(u32, u3
     Ok((x as u32, y as u32))
 }
 
-pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u16, StatusCode> {
+pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, StatusCode> {
     let count = tileset.tiles.len();
     if tile_id < 0 || tile_id as usize >= count {
         set_last_error(&format!(
@@ -64,24 +64,13 @@ pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u16, St
         ));
         return Err(StatusCode::InvalidArgument);
     }
-    match u16::try_from(tile_id) {
-        Ok(id) => Ok(id),
-        Err(_) => {
-            set_last_error(&format!("tile id {tile_id} does not fit in 16 bits"));
-            Err(StatusCode::InvalidArgument)
-        }
-    }
+    Ok(tile_id as u32)
 }
 
-pub(super) fn observed_tile(
-    e: acacia_core::Entity,
-    tilemap: &Tilemap,
-    x: u32,
-    y: u32,
-) -> Option<u16> {
+pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap, x: u32, y: u32) -> TileCell {
     if is_deferred() {
         if let Some(pending) = overlay_get_tilemap_tile(e, x, y) {
-            return pending;
+            return pending.map_or(TileCell::EMPTY, TileCell::new);
         }
     }
     tilemap.get_tile(x, y)

@@ -423,7 +423,7 @@ mod tests {
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 2);
 
-        buffer.write(&gpu, "tilemap-test", &[3; 65], true).unwrap();
+        buffer.write(&gpu, "tilemap-test", &[3; 68], true).unwrap();
         assert_eq!(buffer.capacity, 128);
         assert_eq!(buffer.buffer_revision, 2);
         assert_eq!(buffer.write_revision, 3);

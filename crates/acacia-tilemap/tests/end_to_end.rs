@@ -15,8 +15,8 @@ use acacia_render2d::{
     Camera2D, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas, DEFAULT_PIXELS_PER_UNIT,
 };
 use acacia_tilemap::{
-    CollectedTilemap, TileData, Tilemap, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
-    TilemapRenderPlugin, TilemapUploadKeys, Tileset,
+    CollectedTilemap, TileCell, TileData, Tilemap, TilemapInfo, TilemapPlugin,
+    TilemapPreparedFrame, TilemapRenderPlugin, TilemapUploadKeys, Tileset,
 };
 use glam::{UVec2, Vec2};
 
@@ -40,7 +40,7 @@ fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset
     (tileset_handle, tileset_id)
 }
 
-fn loaded_tile_data_handle(tiles: Vec<Option<u16>>) -> Handle<TileData> {
+fn loaded_tile_data_handle(tiles: Vec<TileCell>) -> Handle<TileData> {
     let handle = Handle::<TileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(TileData { tiles });
@@ -71,7 +71,8 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     // One tilemap layer at origin with a fully-populated 2x2 grid.
     let atlas_id = AssetId::new();
     let (tileset, tileset_id) = loaded_tileset_handle(atlas_id, UVec2::new(16, 16));
-    let tile_data = loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
+    let cells: Vec<TileCell> = (0..4).map(TileCell::new).collect();
+    let tile_data = loaded_tile_data_handle(cells.clone());
     let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 1, 5);
 
     let entity = app.world.spawn();
@@ -88,7 +89,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
         .world
         .get_component::<Tilemap>(entity)
         .expect("tilemap component remains attached");
-    assert_eq!(hydrated.tiles(), vec![Some(0), Some(1), Some(2), Some(3)]);
+    assert_eq!(hydrated.tiles(), cells);
 
     // And the prepare system must have published a sorted PreparedFrame with
     // the visible tilemap, correct sort key, and the packed tile buffer.
@@ -104,7 +105,10 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     assert_eq!(prepared.sort_key, expected_sort);
 
     // Tile buffer is row-major over the full 2x2 grid (camera covers it all).
-    assert_eq!(prepared.tile_buffer.as_ref(), &[0, 1, 2, 3]);
+    assert_eq!(
+        prepared.tile_buffer.as_ref(),
+        &[[0, 8], [1, 8], [2, 8], [3, 8]]
+    );
 
     // Info uniform carries world origin (0, 0) and 16-px / 100-ppu tile size.
     assert_eq!(prepared.info.origin, [0.0, 0.0]);
@@ -144,7 +148,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     // ppu 100, zoom 1, the half-extents are (0.16, 0.16) world units. A
     // tilemap origin at (100, 100) is unambiguously outside.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let tile_data = loaded_tile_data_handle(vec![Some(0); 4]);
+    let tile_data = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
     let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 0, 0);
 
     let entity = app.world.spawn();
@@ -224,7 +228,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // Spawn a tilemap but no Camera2D — the prep system must clear the
     // frame and not panic.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let tile_data = loaded_tile_data_handle(vec![Some(0); 4]);
+    let tile_data = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
     let tilemap = Tilemap::empty(tileset, tile_data, UVec2::new(2, 2), 0, 0);
 
     let entity = app.world.spawn();
@@ -268,7 +272,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     // system forgot to call `sort_unstable_by_key`, the prepared frame
     // would preserve insertion order with foreground before background.
     let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let td_fg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let td_fg = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
     let fg_tilemap = Tilemap::empty(ts_fg, td_fg, UVec2::new(2, 2), 5, 0);
     let fg_entity = app.world.spawn();
     app.world.add_component(fg_entity, fg_tilemap);
@@ -278,7 +282,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
         .add_component(fg_entity, GlobalTransform2D::default());
 
     let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let td_bg = loaded_tile_data_handle(vec![Some(0); 4]);
+    let td_bg = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
     let bg_tilemap = Tilemap::empty(ts_bg, td_bg, UVec2::new(2, 2), 1, 0);
     let bg_entity = app.world.spawn();
     app.world.add_component(bg_entity, bg_tilemap);

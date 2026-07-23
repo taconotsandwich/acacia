@@ -1,7 +1,7 @@
 //! Tile-data hydration system.
 //!
 //! The `Tilemap` component's [`tiles`](crate::Tilemap::tiles) field starts
-//! empty (or as an all-`None` placeholder of the expected length) after the
+//! empty (or as an all-empty placeholder of the expected length) after the
 //! node-file descriptor deserialises it; the real tile grid lives in the
 //! separate [`TileData`] binary asset referenced by
 //! [`tile_data`](crate::Tilemap::tile_data). This module's system polls every
@@ -23,6 +23,7 @@ use crate::tilemap::Tilemap;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct TilemapHydrationState {
     pub tile_data: AssetId,
+    pub size: glam::UVec2,
     pub cell_count: usize,
 }
 
@@ -50,6 +51,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
                         .get_component::<TilemapHydrationState>(*entity)
                         .is_some_and(|state| {
                             state.tile_data == tilemap.tile_data().id()
+                                && state.size == tilemap.size()
                                 && state.cell_count == tilemap.tiles().len()
                         })
                 {
@@ -71,6 +73,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         };
         let marker = TilemapHydrationState {
             tile_data: tile_data_handle.id(),
+            size: tilemap_ref.size(),
             cell_count: loaded.tiles.len(),
         };
         if tiles_already_match(tilemap_ref, &loaded) {
@@ -124,9 +127,9 @@ mod tests {
     use acacia_loader::Handle;
     use glam::UVec2;
 
-    use crate::tileset::Tileset;
+    use crate::{tile_data::TileCell, tileset::Tileset};
 
-    fn make_loaded_tile_data_handle(tiles: Vec<Option<u16>>) -> Handle<TileData> {
+    fn make_loaded_tile_data_handle(tiles: Vec<TileCell>) -> Handle<TileData> {
         let handle = Handle::<TileData>::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(TileData { tiles });
@@ -159,7 +162,7 @@ mod tests {
             _ctx: &mut LoadContext,
         ) -> Result<TileData, acacia_loader::AssetError> {
             Ok(TileData {
-                tiles: vec![Some(0), Some(1), Some(2), Some(3)],
+                tiles: (0..4).map(TileCell::new).collect(),
             })
         }
 
@@ -188,7 +191,7 @@ mod tests {
     fn hydrates_tilemap_when_tile_data_is_loaded() {
         let mut world = World::new();
         register_components(&mut world);
-        let tiles = vec![Some(0), Some(1), Some(2), Some(3)];
+        let tiles: Vec<TileCell> = (0..4).map(TileCell::new).collect();
         let handle = make_loaded_tile_data_handle(tiles.clone());
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
@@ -214,7 +217,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert!(m.tiles().iter().all(|t| t.is_none()));
+        assert!(m.tiles().iter().all(|t| t.is_empty()));
     }
 
     #[test]
@@ -230,7 +233,7 @@ mod tests {
         // tiles stays empty.
         let mut world = World::new();
         register_components(&mut world);
-        let handle = make_loaded_tile_data_handle(vec![Some(0); 4]);
+        let handle = make_loaded_tile_data_handle(vec![TileCell::new(0); 4]);
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::ZERO));
 
@@ -245,7 +248,7 @@ mod tests {
         let mut world = World::new();
         register_components(&mut world);
         // Tile data has 6 cells but the tilemap is 2x2 (4 cells).
-        let handle = make_loaded_tile_data_handle(vec![Some(0); 6]);
+        let handle = make_loaded_tile_data_handle(vec![TileCell::new(0); 6]);
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
 
@@ -253,7 +256,7 @@ mod tests {
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
         assert!(
-            m.tiles().iter().all(|t| t.is_none()),
+            m.tiles().iter().all(|t| t.is_empty()),
             "length mismatch should leave the placeholder tiles untouched"
         );
     }
@@ -262,7 +265,7 @@ mod tests {
     fn second_run_is_idempotent_after_initial_hydration() {
         let mut world = World::new();
         register_components(&mut world);
-        let tiles = vec![Some(0), Some(1), Some(2), Some(3)];
+        let tiles: Vec<TileCell> = (0..4).map(TileCell::new).collect();
         let handle = make_loaded_tile_data_handle(tiles.clone());
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
@@ -279,27 +282,27 @@ mod tests {
     fn hydrated_marker_skips_recomparison_on_later_frames() {
         let mut world = World::new();
         register_components(&mut world);
-        let handle = make_loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
+        let handle = make_loaded_tile_data_handle((0..4).map(TileCell::new).collect());
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
 
         hydrate_tilemap_tiles_system(&mut world);
         let mut edited = world.get_component::<Tilemap>(entity).unwrap().clone();
-        edited.set_tile(0, 0, None).unwrap();
+        edited.set_tile(0, 0, TileCell::EMPTY).unwrap();
         world.add_component(entity, edited);
 
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tiles()[0], None);
+        assert_eq!(m.tiles()[0], TileCell::EMPTY);
     }
 
     #[test]
     fn hydration_marker_invalidates_when_tile_data_handle_changes() {
         let mut world = World::new();
         register_components(&mut world);
-        let first = make_loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
-        let second_tiles = vec![Some(4), Some(5), Some(6), Some(7)];
+        let first = make_loaded_tile_data_handle((0..4).map(TileCell::new).collect());
+        let second_tiles: Vec<TileCell> = (4..8).map(TileCell::new).collect();
         let second = make_loaded_tile_data_handle(second_tiles.clone());
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(first, UVec2::new(2, 2)));
@@ -309,7 +312,7 @@ mod tests {
         changed.set_tile_data(second.clone());
         changed
             .apply_tile_data(&TileData {
-                tiles: vec![None; 4],
+                tiles: vec![TileCell::EMPTY; 4],
             })
             .unwrap();
         world.add_component(entity, changed);

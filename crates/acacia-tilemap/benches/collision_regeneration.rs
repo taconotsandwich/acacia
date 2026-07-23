@@ -10,7 +10,7 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,
+    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap,
     TilemapColliderChild, TilemapColliderState, Tileset,
 };
 use criterion::{
@@ -71,9 +71,9 @@ fn fixture(side: u32) -> Fixture {
     let size = UVec2::splat(side);
     let cells = (side as usize).saturating_mul(side as usize);
     let sample_offset = sample_seed() as usize;
-    let mut initial = vec![Some(0); cells];
+    let mut initial = vec![TileCell::new(0); cells];
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
-        *tile = Some(1);
+        *tile = TileCell::new(1);
     }
     let tilemap = Tilemap::with_tiles(
         loaded_tileset(),
@@ -94,9 +94,9 @@ fn fixture(side: u32) -> Fixture {
         },
     );
 
-    let mut replacement = vec![Some(0); cells];
+    let mut replacement = vec![TileCell::new(0); cells];
     for tile in replacement.iter_mut().skip(sample_offset % 17).step_by(17) {
-        *tile = Some(1);
+        *tile = TileCell::new(1);
     }
 
     Fixture {
@@ -189,7 +189,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
                         .get_component_mut::<Tilemap>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
-                        .set_tile(side / 2, side / 2, Some(1))
+                        .set_tile(side / 2, side / 2, TileCell::new(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));

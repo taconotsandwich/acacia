@@ -532,6 +532,23 @@ fn app_integration_with_all_plugins() {
     // Also test image loading through the App pipeline
     let png_bytes = minimal_2x2_png();
     let image_id = AssetId::new();
+    let image_catalog = TomlCatalog::from_toml(&format!(
+        "schema = 1\n\n\
+         [[entries]]\n\
+         asset_id = \"{image_id}\"\n\
+         type_name = \"Texture\"\n\
+         content_group = 1\n\
+         offset = 0\n\
+         compressed_size = {}\n\
+         uncompressed_size = {}\n\
+         keys = [\"project://assets/test.png\"]\n",
+        png_bytes.len(),
+        png_bytes.len()
+    ))
+    .unwrap();
+    app.world
+        .resource_mut::<AssetServer>()
+        .add_catalog(image_catalog);
     let image_handle = {
         let server = app.world.resource::<AssetServer>();
         server.load_from_bytes::<Image>(image_id, &png_bytes)

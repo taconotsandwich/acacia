@@ -12,14 +12,14 @@ use acacia_render2d::sprite_asset::{
 use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef, StoredTileset};
 use glam::Vec2;
 
-use crate::compression::{
-    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
-};
-use crate::sprite_emit::{encode_stored, StoredSpriteCommon};
-use crate::sprite_slicing::SpriteEmission;
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{resolve_image_dimensions, TileDef, TiledTileset};
 use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::compression::{
+    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
+};
+use acacia_import_support::sprite_emit::{encode_stored, StoredSpriteCommon};
+use acacia_import_support::sprite_slicing::SpriteEmission;
 
 #[derive(Debug, Clone)]
 pub(crate) struct TiledTilesetAssetScope {
@@ -34,8 +34,8 @@ impl TiledTilesetAssetScope {
     pub(crate) fn standalone() -> Self {
         Self {
             texture_fragment: None,
-            atlas_fragment: "atlas".to_string(),
-            tileset_fragment: "tileset".to_string(),
+            atlas_fragment: "atlas.atlas".to_string(),
+            tileset_fragment: "tileset.tileset".to_string(),
             sprite_fragment_prefix: "sprite".to_string(),
             first_tile_id: 0,
         }
@@ -43,9 +43,9 @@ impl TiledTilesetAssetScope {
 
     pub(crate) fn map(first_gid: u32) -> Self {
         Self {
-            texture_fragment: Some(format!("texture/{first_gid}")),
-            atlas_fragment: format!("atlas/{first_gid}"),
-            tileset_fragment: format!("tileset/{first_gid}"),
+            texture_fragment: Some(format!("texture/{first_gid}.tex")),
+            atlas_fragment: format!("atlas/{first_gid}.atlas"),
+            tileset_fragment: format!("tileset/{first_gid}.tileset"),
             sprite_fragment_prefix: format!("sprite/{first_gid}"),
             first_tile_id: first_gid,
         }
@@ -267,7 +267,10 @@ fn emit_sprite_outputs(
     let mut atlas_entries = Vec::with_capacity(emissions.len());
 
     for emission in emissions {
-        let fragment = format!("{}/{}", scope.sprite_fragment_prefix, emission.id_basis);
+        let fragment = format!(
+            "{}/{}.sprite",
+            scope.sprite_fragment_prefix, emission.id_basis
+        );
         let sprite_id = ctx.subasset_id(&fragment);
         let stored = StoredSprite {
             atlas: ids.atlas_id,

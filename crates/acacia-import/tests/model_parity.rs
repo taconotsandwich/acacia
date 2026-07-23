@@ -155,13 +155,11 @@ fn read_node_file(result: &ImportResult) -> NodeFile {
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("a node file output");
-    let text = fs::read_to_string(&output.output_path).expect("read node file");
-    let file = acacia_node::parse_node_file(&text).expect("parse node file");
-    // The strict v1 validation node-instance expansion applies to every
-    // resolved source; a lenient parse here once masked emitted nodes with no
-    // `dimension` key.
+    let bytes = fs::read(&output.output_path).expect("read packed node file");
+    let file = acacia_node::binary::read_binary(&bytes).expect("decode packed node file");
+    // Node-instance expansion requires a dimension on every decoded node.
     acacia_node::load::resolve_typed_node_dimensions(&file)
-        .expect("emitted node file passes strict v1 dimension validation");
+        .expect("emitted node file passes canonical dimension validation");
     file
 }
 

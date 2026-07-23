@@ -72,6 +72,93 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     );
 }
 
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn animation_clip2d_document_requires_canonical_playback_fields() {
+    let frame = "[[frames]]\nsprite = \"hero.png#sprite/idle\"\nduration = 0.1\n";
+    let missing_repeat = format!(
+        "type = \"AnimationClip2D\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
+         direction = \"forward\"\n\
+         {frame}"
+    );
+    let missing_direction = format!(
+        "type = \"AnimationClip2D\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
+         repeat_count = 0\n\
+         {frame}"
+    );
+    let unknown_loop_mode = format!(
+        "type = \"AnimationClip2D\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\
+         loop_mode = \"Loop\"\n\
+         {frame}"
+    );
+
+    assert!(toml::from_str::<AnimationClip2DDocument>(&missing_repeat).is_err());
+    assert!(toml::from_str::<AnimationClip2DDocument>(&missing_direction).is_err());
+    assert!(toml::from_str::<AnimationClip2DDocument>(&unknown_loop_mode).is_err());
+}
+
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
+    let missing_duration = "type = \"AnimationClip2D\"\n\
+                            schema = \"acacia.animation_clip_2d\"\n\
+                            repeat_count = 0\n\
+                            direction = \"forward\"\n\
+                            [[frames]]\n\
+                            sprite = \"hero.png#sprite/idle\"\n";
+    let uniform_duration_field = "type = \"AnimationClip2D\"\n\
+                                  schema = \"acacia.animation_clip_2d\"\n\
+                                  frame_duration = 0.1\n\
+                                  repeat_count = 0\n\
+                                  direction = \"forward\"\n\
+                                  [[frames]]\n\
+                                  sprite = \"hero.png#sprite/idle\"\n\
+                                  duration = 0.1\n";
+
+    assert!(toml::from_str::<AnimationClip2DDocument>(missing_duration).is_err());
+    assert!(toml::from_str::<AnimationClip2DDocument>(uniform_duration_field).is_err());
+}
+
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("wrong-schema.acaciadata");
+    fs::write(
+        &source,
+        "type = \"AnimationClip2D\"\n\
+         schema = \"other.animation_clip_2d\"\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\
+         [[frames]]\n\
+         sprite = \"hero.png#sprite/idle\"\n\
+         duration = 0.1\n",
+    )
+    .unwrap();
+    let mut context = ImportContext::new(
+        AssetId::new(),
+        source.to_string_lossy().to_string(),
+        dir.path().join("cache").to_string_lossy().to_string(),
+    );
+
+    let error = AcaciaDataImporter::for_packages(true, false)
+        .import(&mut context)
+        .err()
+        .expect("noncanonical schema identity must be rejected");
+
+    assert!(
+        error
+            .to_string()
+            .contains("schema must be acacia.animation_clip_2d"),
+        "{error}"
+    );
+}
+
 #[test]
 #[cfg(not(feature = "acacia-graph"))]
 fn graph_remains_reserved_when_package_support_is_not_compiled() {

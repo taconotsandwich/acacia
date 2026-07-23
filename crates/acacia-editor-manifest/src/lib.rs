@@ -209,9 +209,11 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "RootMotionDelta" => "acacia-animation",
         "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "acacia-animation",
 
-        "Tilemap" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
-            "acacia-tilemap"
-        }
+        "Tilemap"
+        | "TilemapAnimator"
+        | "TilemapHydrationState"
+        | "TilemapColliderState"
+        | "TilemapColliderChild" => "acacia-tilemap",
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             "acacia-render2d"
@@ -255,6 +257,7 @@ const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("SpriteRenderer2D", "Sprite", "Sprite"),
     ("Tilemap", "Tileset", "Tileset"),
     ("Tilemap", "TileData", "TileData"),
+    ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
 ];
 
 /// Thread the expected asset kind onto the 2D-family `AssetRef` fields harvested

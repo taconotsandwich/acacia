@@ -252,7 +252,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     let fragment_output = profile_cache_path(&import_cache_dir, "desktop", fragment_asset_id);
     std::fs::write(
         &fragment_output,
-        toml::to_string_pretty(&canonical_crate_fragment(
+        acacia_node::binary::write_binary(&canonical_crate_fragment(
             crate_mesh_id,
             crate_material_id,
             knob_mesh_id,

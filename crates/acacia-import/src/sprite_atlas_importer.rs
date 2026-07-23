@@ -23,13 +23,17 @@ use glam::Vec2;
 use image::RgbaImage;
 use serde::Deserialize;
 
-use crate::compression::{compress_mip, ATEX_MAGIC, ATEX_V1};
-use crate::sprite_emit::{
+use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::compression::{
+    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
+};
+use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
-use crate::sprite_settings::{SidecarColorSpace, SidecarCompression, SidecarFilter, SidecarWrap};
-use crate::sprite_slicing::SpriteEmission;
-use acacia_asset::profile::TextureFormatOverride;
+use acacia_import_support::sprite_settings::{
+    SidecarColorSpace, SidecarCompression, SidecarFilter, SidecarWrap,
+};
+use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_ATLAS_IMPORTER_FINGERPRINT: &str = "binary-value";
 
@@ -272,13 +276,13 @@ impl Importer for SpriteAtlasImporter {
         // atlases by default — atlases are nominally rendered 1:1).
         let texture_format = resolve_format(compression, &ctx.active_profile.texture_format);
         let input_space = match color_space {
-            SidecarColorSpace::Linear => crate::compression::InputColorSpace::Linear,
-            SidecarColorSpace::Srgb => crate::compression::InputColorSpace::Srgb,
+            SidecarColorSpace::Linear => InputColorSpace::Linear,
+            SidecarColorSpace::Srgb => InputColorSpace::Srgb,
         };
         let rgba_bytes: Vec<u8> = page.into_raw();
         let working_bytes = if premultiply {
             let mut out = rgba_bytes.clone();
-            crate::compression::premultiply_srgb_bytes(&mut out);
+            premultiply_srgb_bytes(&mut out);
             out
         } else {
             rgba_bytes
@@ -317,7 +321,7 @@ impl Importer for SpriteAtlasImporter {
             dependencies: Vec::new(),
         };
 
-        // Emit sprite subassets + atlas TOML.
+        // Emit sprite subassets and the binary atlas record.
         let common = StoredSpriteCommon {
             pixels_per_unit: 100.0,
             color_space: map_color_space(Some(color_space)),
@@ -326,7 +330,15 @@ impl Importer for SpriteAtlasImporter {
             wrap: map_wrap(wrap),
             normal_map: None,
         };
-        let mut sub = emit_sprite_outputs(ctx, ctx.asset_id, page_w, page_h, &emissions, &common)?;
+        let mut sub = emit_sprite_outputs(
+            ctx,
+            ctx.asset_id,
+            "atlas.atlas",
+            page_w,
+            page_h,
+            &emissions,
+            &common,
+        )?;
 
         let mut outputs = Vec::with_capacity(1 + sub.len());
         outputs.push(primary);
@@ -546,7 +558,7 @@ path = "ui/*.png"
         let atlas_output = result
             .outputs
             .iter()
-            .find(|o| o.subasset.as_deref() == Some("atlas"))
+            .find(|o| o.subasset.as_deref() == Some("atlas.atlas"))
             .expect("atlas output");
         let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
         let stored: acacia_render2d::sprite_asset::StoredTextureAtlas = acacia_binary::from_value(

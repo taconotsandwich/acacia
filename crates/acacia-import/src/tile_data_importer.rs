@@ -1,15 +1,14 @@
 //! `.tile-data` importer.
 //!
-//! Source format: a raw little-endian `u16` array, row-major, that mirrors
+//! Source format: the canonical `TileData` binary payload that mirrors
 //! the on-disk layout `acacia_tilemap::tile_data::TileDataLoader` consumes
 //! at runtime. The importer's only job is to pass the bytes through to the
 //! cache and tag the entry with the `TileData` `type_name` so the runtime
 //! catalog routes the file to the right loader.
 //!
-//! The byte stream is validated for even length (one `u16` per cell). No
-//! per-cell semantic check is performed here — `TileDataLoader` rejects
-//! malformed cells at load time and the tilemap hydration step rejects
-//! length mismatches against the owning `Tilemap.size`.
+//! The byte stream is decoded before copying so malformed cells fail during
+//! import. The tilemap hydration step validates grid length against the owning
+//! `Tilemap.size`.
 
 use std::fs;
 use std::path::Path;
@@ -25,7 +24,7 @@ impl Importer for TileDataImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tile-data",
-            "v1",
+            "canonical-tile-cell",
             "acacia-render2d",
             ["tile-data"],
             ImportStage::Source,
@@ -34,14 +33,13 @@ impl Importer for TileDataImporter {
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        let metadata = fs::metadata(source)?;
-        if metadata.len() % 2 != 0 {
-            return Err(AssetRegistryError::Import(format!(
-                "tile-data file '{}' has odd byte length {} (must be a whole number of u16 cells)",
-                source.display(),
-                metadata.len()
-            )));
-        }
+        let source_bytes = fs::read(source)?;
+        acacia_tilemap::TileData::from_bytes(&source_bytes).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "invalid tile-data file '{}': {error}",
+                source.display()
+            ))
+        })?;
 
         let output_path_str = ctx.cache_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();
@@ -93,11 +91,16 @@ mod tests {
     }
 
     #[test]
-    fn passes_through_aligned_byte_stream() {
+    fn passes_through_canonical_tile_data() {
         let asset_dir = temp();
         let cache_dir = temp();
         let source = asset_dir.join("grid.tile-data");
-        let bytes: Vec<u8> = (0u16..32).flat_map(|n| n.to_le_bytes()).collect();
+        let bytes = acacia_tilemap::TileData::from_tiles(vec![
+            acacia_tilemap::TileCell::new(0),
+            acacia_tilemap::TileCell::EMPTY,
+            acacia_tilemap::TileCell::transformed(7, true, false, true),
+        ])
+        .to_bytes();
         fs::write(&source, &bytes).expect("write source");
 
         let mut ctx = make_ctx(&cache_dir, &source);
@@ -116,18 +119,18 @@ mod tests {
     }
 
     #[test]
-    fn rejects_odd_byte_length() {
+    fn rejects_two_byte_tile_data() {
         let asset_dir = temp();
         let cache_dir = temp();
         let source = asset_dir.join("grid.tile-data");
-        fs::write(&source, [1u8, 2, 3]).expect("write odd-length source");
+        fs::write(&source, [1u8, 0]).expect("write two-byte payload");
 
         let mut ctx = make_ctx(&cache_dir, &source);
         let err = match TileDataImporter.import(&mut ctx) {
-            Ok(_) => panic!("odd-length should fail"),
+            Ok(_) => panic!("two-byte payload should fail"),
             Err(err) => err,
         };
-        assert!(format!("{err}").contains("odd byte length"));
+        assert!(format!("{err}").contains("ACTLDATA magic"));
 
         let _ = fs::remove_dir_all(&asset_dir);
         let _ = fs::remove_dir_all(&cache_dir);

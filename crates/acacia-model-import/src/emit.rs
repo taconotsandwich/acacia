@@ -140,11 +140,11 @@ pub fn emit_model(
                 let lod_id = AssetId::subasset(asset_id, &id_fragment);
                 // Registry keys are source-relative rather than parent-id-
                 // relative, so non-primary meshes need their mesh fragment in
-                // the key to avoid every mesh colliding at `#lod/{j}`.
+                // the key to avoid every mesh colliding at `#lod/{j}.mesh`.
                 let registry_fragment = if index == 0 {
-                    id_fragment
+                    format!("lod/{level_index}.mesh")
                 } else {
-                    format!("mesh/{index}.mesh/lod/{level_index}")
+                    format!("mesh/{index}.mesh/lod/{level_index}.mesh")
                 };
                 lod_outputs.push(write_output(
                     ctx,

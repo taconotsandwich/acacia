@@ -258,7 +258,42 @@ keys = ["project://assets/unknown.c"]
 }
 
 #[test]
-fn duplicate_loader_registration_keeps_single_loader_extension_fallback() {
+fn catalog_type_selects_the_only_registered_loader_for_a_primary_asset() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/source.png"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().content, "hello");
+}
+
+#[test]
+fn imported_fragment_requires_an_exact_registered_loader_suffix() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
@@ -283,6 +318,42 @@ keys = ["project://assets/source.png#sprite/idle_down"]
     let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
+
+    assert_eq!(handle.state(), HandleState::Failed);
+    assert!(matches!(
+        handle.error().as_deref(),
+        Some(AssetError::NoLoader(_))
+    ));
+}
+
+#[test]
+fn imported_fragment_uses_its_exact_registered_loader_suffix() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/source.png#sprite/idle_down.txt"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
     server.register_loader(TextLoader);
     server.add_catalog(catalog);
 
@@ -459,4 +530,3 @@ keys = ["project://assets/asset.txt"]
         |event| matches!(event, AssetEvent::ReloadFailed { id: event_id, .. } if *event_id == id)
     ));
 }
-

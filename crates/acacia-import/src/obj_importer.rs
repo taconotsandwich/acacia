@@ -125,8 +125,10 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
 
         // It loads through the runtime image loader, compressed to the desktop
         // profile's codec (BC7).
+        let mut load_ctx = LoadContext::new(texture.asset_id);
+        load_ctx.extension = Some("tex".to_string());
         let image = acacia_image::ImageLoader
-            .load(&bytes, &mut LoadContext::new(texture.asset_id))
+            .load(&bytes, &mut load_ctx)
             .expect("texture loads as ATEX");
         assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
         assert!(image.is_data_complete());

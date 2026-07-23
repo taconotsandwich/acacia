@@ -4,14 +4,16 @@
 //! format crates default to `PassthroughEncoder`, which writes those bytes
 //! verbatim, so an embedded texture bypasses the ATEX compression a standalone
 //! image file gets. The asset pipeline injects [`AtexTextureEncoder`] instead,
-//! routing the same pixels through the shared [`crate::compression`] baking
+//! routing the same pixels through the shared texture baking
 //! path so a model's embedded texture is byte-identical to the same image
 //! imported as a loose file under the active profile.
 
 use acacia_asset::{AssetRegistryError, PlatformProfile, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
-use crate::compression::{bake_atex_texture, profile_texture_format, InputColorSpace};
+use acacia_import_support::compression::{
+    bake_atex_texture, profile_texture_format, InputColorSpace,
+};
 
 /// The sub-asset fragment extension a baked texture uses (`texture/{i}.tex`),
 /// matching the standalone image importer's `.tex` ATEX output.
@@ -165,8 +167,10 @@ mod tests {
 
         // The bytes are a valid ATEX container the runtime image loader reads,
         // compressed to the profile's codec.
+        let mut load_ctx = LoadContext::new(AssetId::new());
+        load_ctx.extension = Some("tex".to_string());
         let image = ImageLoader
-            .load(&embedded.bytes, &mut LoadContext::new(AssetId::new()))
+            .load(&embedded.bytes, &mut load_ctx)
             .expect("embedded texture loads as ATEX");
         assert_eq!(image.format, ImageFormat::Bc7);
         assert!(image.is_data_complete());

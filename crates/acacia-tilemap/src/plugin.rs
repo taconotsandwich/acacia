@@ -24,6 +24,9 @@ use crate::hydration::{hydrate_tilemap_tiles_system, TilemapHydrationState};
 use crate::loader::TilesetLoader;
 use crate::tile_data::TileDataLoader;
 use crate::tilemap::Tilemap;
+use crate::tilemap_animation::{tilemap_animator_tick_system, TilemapAnimator};
+use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
+use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
 use crate::tilemap_serde::register_tilemap_descriptor;
 
 pub struct TilemapPlugin;
@@ -32,6 +35,8 @@ impl Plugin for TilemapPlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
         app.world.register_component::<Tilemap>("Tilemap");
+        app.world
+            .register_component::<TilemapAnimator>("TilemapAnimator");
         app.world
             .register_component::<TilemapHydrationState>("TilemapHydrationState");
 
@@ -63,6 +68,7 @@ impl Plugin for TilemapPlugin {
         // pattern for headless tests that skip node-file round trips).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_tilemap_descriptor(registry);
+            register_tilemap_animator_descriptor(registry);
         }
 
         // Ensure AssetServer exists and register the tilemap loaders so the
@@ -76,7 +82,14 @@ impl Plugin for TilemapPlugin {
             acacia_render2d::register_texture_atlas_data_loaders(server);
             server.register_loader(TilesetLoader);
             server.register_loader(TileDataLoader);
+            server.register_loader(TilemapAnimationClipLoader);
         }
+
+        app.schedule.add_system_to_set(
+            Phase::Update,
+            "TilemapAnimatorTick",
+            tilemap_animator_tick_system,
+        );
 
         // Hydration runs in `PreRender` next to the 2D transform propagation
         // and camera-projection sync; the prepared frame for the tilemap
@@ -110,6 +123,9 @@ mod tests {
         // type registry is the contract every component plugin satisfies.
         let registry = app.world.component_registry();
         assert!(registry.get(ComponentTypeId::of::<Tilemap>()).is_some());
+        assert!(registry
+            .get(ComponentTypeId::of::<TilemapAnimator>())
+            .is_some());
     }
 
     #[test]
@@ -128,6 +144,7 @@ mod tests {
         app.add_plugin(TilemapPlugin);
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(registry.get_by_name("Tilemap").is_some());
+        assert!(registry.get_by_name("TilemapAnimator").is_some());
     }
 
     #[test]

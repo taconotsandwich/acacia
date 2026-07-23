@@ -34,8 +34,8 @@ pub use manifest::{
     ManifestKey, ManifestOutput, IMPORT_MANIFEST_SCHEMA,
 };
 #[cfg(any(feature = "authoring", test))]
-pub use node_instance::{read_imported_subasset, resolve_node_instance_source};
-pub use node_instance::{subasset_paths_match, NodeInstanceAsset};
+pub use node_instance::resolve_node_instance_source;
+pub use node_instance::{NodeInstanceAsset, ResolvedNodeInstanceSource};
 pub use profile::validate_profile_cache_key;
 pub use profile::{PlatformProfile, TextureFormatOverride};
 pub use registry::{AssetRegistry, RegistryEntry};

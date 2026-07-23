@@ -16,6 +16,7 @@ default = [
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
+    "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
@@ -52,6 +53,10 @@ editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "dep:acacia-render2d",
     "acacia-runtime/acacia-render2d",
+]
+editor-package-acacia-import-aseprite = [
+    "editor-package-acacia-render2d",
+    "editor-package-acacia-tilemap",
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",

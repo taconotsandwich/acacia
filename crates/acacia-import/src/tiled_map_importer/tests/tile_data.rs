@@ -22,8 +22,8 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1"))
-        .expect("tile_data/1/1 output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.bin"))
+        .expect("tile_data/1/1.bin output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = LoadContext::new(AssetId::new());
@@ -31,24 +31,24 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
 
     // ground layer: [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
     // GID 1 -> local 0 (first_gid=1, so local = gid - 1 = 0)
-    // GID 0 -> None
-    let expected: Vec<Option<u16>> = vec![
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
-        None,
-        None,
-        Some(0),
-        Some(0),
-        None,
-        None,
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
+    // GID 0 -> empty
+    let expected = vec![
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::EMPTY,
+        TileCell::EMPTY,
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::EMPTY,
+        TileCell::EMPTY,
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
+        TileCell::new(0),
     ];
     assert_eq!(
         tile_data.tiles, expected,
@@ -76,7 +76,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     //   row 0 (top):    [gid 1, gid 0]
     //   row 1 (middle): [gid 0, gid 2]
     //   row 2 (bottom): [gid 3, gid 3]
-    // firstgid = 1 so gid g -> local (g - 1); gid 0 -> None.
+    // firstgid = 1 so gid g -> local (g - 1); gid 0 -> empty.
     let map_json = r#"{
             "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
@@ -126,12 +126,19 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
 
     // Rows reversed bottom-to-top so Tiled's top row renders at the top
     // of the Y-up world:
-    //   stored row 0 = Tiled bottom [gid 3, gid 3] -> [Some(2), Some(2)]
-    //   stored row 1 = Tiled middle [gid 0, gid 2] -> [None, Some(1)]
-    //   stored row 2 = Tiled top    [gid 1, gid 0] -> [Some(0), None]
+    //   stored row 0 = Tiled bottom [gid 3, gid 3] -> [2, 2]
+    //   stored row 1 = Tiled middle [gid 0, gid 2] -> [empty, 1]
+    //   stored row 2 = Tiled top    [gid 1, gid 0] -> [0, empty]
     assert_eq!(
         tile_data.tiles,
-        vec![Some(2), Some(2), None, Some(1), Some(0), None],
+        vec![
+            TileCell::new(2),
+            TileCell::new(2),
+            TileCell::EMPTY,
+            TileCell::new(1),
+            TileCell::new(0),
+            TileCell::EMPTY,
+        ],
         "import must reverse layer rows for Y-up rendering"
     );
 
@@ -140,58 +147,67 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
 }
 
 // -----------------------------------------------------------------------
-// Test 5: Flip bits in GID are rejected
+// Test 5: Flip bits in GID are retained
 // -----------------------------------------------------------------------
 
 #[test]
-fn flip_bits_in_gid_are_rejected() {
+fn every_tiled_flip_combination_is_retained() {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
     write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
 
-    // GID 1 with horizontal flip bit set = 0x80000001.
-    let map_json = r#"{
-            "version": "1.10", "tiledversion": "1.10.0",
-            "orientation": "orthogonal",
-            "renderorder": "right-down",
-            "width": 2,
-            "height": 1,
-            "tilewidth": 16,
-            "tileheight": 16,
-            "infinite": false,
-            "tilesets": [{
-                "firstgid": 1,
-                "name": "Terrain",
-                "tilewidth": 16,
-                "tileheight": 16,
-                "tilecount": 4,
-                "columns": 2,
-                "image": "terrain.png",
-                "imagewidth": 32,
-                "imageheight": 32,
-                "tiles": []
-            }],
-            "layers": [{
-                "type": "tilelayer",
-                "id": 1,
-                "name": "ground",
-                "width": 2,
-                "height": 1,
-                "encoding": "csv", "data": [2147483649, 1]
-            }]
-        }"#;
-    // 2147483649 = 0x80000001
+    let map_json = serde_json::json!({
+        "version": "1.10", "tiledversion": "1.10.0",
+        "orientation": "orthogonal", "renderorder": "right-down",
+        "width": 8, "height": 1, "tilewidth": 16, "tileheight": 16,
+        "infinite": false,
+        "tilesets": [{
+            "firstgid": 1, "name": "Terrain", "tilewidth": 16,
+            "tileheight": 16, "tilecount": 4, "columns": 2,
+            "image": "terrain.png", "imagewidth": 32, "imageheight": 32,
+            "tiles": []
+        }],
+        "layers": [{
+            "type": "tilelayer", "id": 1, "name": "ground",
+            "width": 8, "height": 1, "encoding": "csv",
+            "data": [
+                0x0000_0001u32, 0x8000_0001u32,
+                0x4000_0001u32, 0xC000_0001u32,
+                0x2000_0001u32, 0xA000_0001u32,
+                0x6000_0001u32, 0xE000_0001u32
+            ]
+        }]
+    });
 
     let map_path = dir.join("level.tmj");
-    fs::write(&map_path, map_json).expect("write tmj");
+    fs::write(&map_path, serde_json::to_vec(&map_json).unwrap()).expect("write tmj");
 
     let mut ctx = make_ctx(&map_path, &cache_dir);
-    let error = match TiledMapImporter.import(&mut ctx) {
-        Ok(_) => panic!("flipped tile must fail import"),
-        Err(error) => error,
-    };
-    assert!(error.to_string().contains("transform flags"));
+    let result = TiledMapImporter.import(&mut ctx).expect("import");
+    let output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "TileData")
+        .expect("tile data output");
+    let bytes = fs::read(&output.output_path).expect("read tile data");
+    let tile_data = TileDataLoader
+        .load(&bytes, &mut LoadContext::new(output.asset_id))
+        .expect("decode tile data");
+    let expected = [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (true, true, false),
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ]
+    .map(|(horizontal, vertical, diagonal)| {
+        TileCell::transformed(0, horizontal, vertical, diagonal)
+    });
+    assert_eq!(tile_data.tiles, expected.to_vec());
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -257,11 +273,11 @@ fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
     let mut lctx = LoadContext::new(AssetId::new());
     let tile_data = TileDataLoader.load(&bytes, &mut lctx).expect("load");
 
-    // GID 1 -> local 0; GID 99 -> None (out of range).
+    // GID 1 -> local 0; GID 99 -> empty (out of range).
     assert_eq!(
         tile_data.tiles,
-        vec![Some(0), None],
-        "out-of-range GID should decode to None"
+        vec![TileCell::new(0), TileCell::EMPTY],
+        "out-of-range GID should decode to an empty cell"
     );
 
     fs::remove_dir_all(&dir).ok();
@@ -357,7 +373,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     // GID 1 with first_gid=1 -> local id 0 (in range 0..4 tiles).
     assert_eq!(
         tile_data.tiles,
-        vec![Some(0)],
+        vec![TileCell::new(0)],
         "GID 1 should map to local id 0 when tile_count derived from image"
     );
 

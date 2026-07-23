@@ -23,8 +23,9 @@ fn behavior_and_collections_are_explicit_feature_packages() {
     assert!(resolved.contains("acacia-behavior"));
     assert!(resolved.contains("acacia-collections"));
     assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"acacia-behavior"));
-    assert!(runtime_cargo_features_for_package("acacia-collections")
-        .contains(&"acacia-collections"));
+    assert!(
+        runtime_cargo_features_for_package("acacia-collections").contains(&"acacia-collections")
+    );
 }
 
 #[test]
@@ -33,6 +34,23 @@ fn timeline_includes_audio_track_dependency() {
     assert!(resolved.contains("acacia-animation"));
     assert!(resolved.contains("acacia-audio"));
     assert!(resolved.contains("acacia-timeline"));
+}
+
+#[test]
+fn aseprite_import_is_an_independent_tooling_package() {
+    let resolved = resolve_engine_packages(["acacia-import-aseprite"]).unwrap();
+    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-render2d"));
+    assert!(resolved.contains("acacia-import-aseprite"));
+    assert!(runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
+    assert!(server_runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
+    let spec = package_spec("acacia-import-aseprite").unwrap();
+    assert!(spec.runtime_feature_entries.is_empty());
+    assert!(spec.server_runtime_features.is_empty());
+    assert_eq!(
+        cargo_features_for_package(CargoFeatureContext::Import, "acacia-import-aseprite"),
+        ["acacia-import-aseprite"]
+    );
 }
 
 #[test]
@@ -147,6 +165,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
     assert!(two_d.packages.contains("acacia-render2d"));
     assert!(two_d.packages.contains("acacia-render"));
+    assert!(two_d.packages.contains("acacia-import-aseprite"));
     assert!(!two_d.packages.contains("acacia-render3d"));
 
     let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
@@ -239,9 +258,7 @@ fn full_editor_profile_expands_all_optional_catalog_packages() {
     let full = resolve_editor_build_profile(&root, "full").unwrap();
 
     for spec in catalog() {
-        if spec.kind == EnginePackageKind::Optional
-            && spec.domain != EnginePackageDomain::Editor
-        {
+        if spec.kind == EnginePackageKind::Optional && spec.domain != EnginePackageDomain::Editor {
             assert!(
                 full.packages.contains(spec.id),
                 "full editor profile should include {}",

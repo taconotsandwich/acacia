@@ -34,7 +34,6 @@ pub mod instance;
 pub mod light2d_viewport;
 #[cfg(feature = "render")]
 pub mod loader;
-pub mod loop_mode;
 #[cfg(feature = "render")]
 pub mod parallax;
 #[cfg(feature = "render")]
@@ -96,7 +95,6 @@ pub use instance::{
 };
 #[cfg(feature = "render")]
 pub use loader::{AnimationClip2DLoader, SpriteLoader};
-pub use loop_mode::LoopMode;
 #[cfg(feature = "render")]
 pub use parallax::{parallax_offset_system, ParallaxOffset};
 #[cfg(feature = "render")]
@@ -139,9 +137,10 @@ pub use sort_key::{
     MAX_ATLAS_INDEX,
 };
 pub use sprite_asset::{
-    AlphaMode, AnimationClip2D, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection,
-    Sprite, SpriteFilter, SpriteMesh, SpriteWrap, StoredAnimationClip2D, StoredAtlasEntry,
-    StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+    playback_cycle_duration, playback_frame_at, playback_repeat_duration, AlphaMode,
+    AnimationClip2D, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection, Sprite,
+    SpriteFilter, SpriteMesh, SpriteWrap, StoredAnimationClip2D, StoredAtlasEntry, StoredSprite,
+    StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
 };
 #[cfg(feature = "ui-integration")]
 pub use ui_integration::{

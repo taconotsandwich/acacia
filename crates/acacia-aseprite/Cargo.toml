@@ -1,0 +1,24 @@
+[package]
+name = "acacia-aseprite"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-import-support = { path = "../acacia-import-support", features = ["sprite", "texture"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false }
+flate2 = "=1.1.9"
+glam = { workspace = true }
+moxcms = "=0.8.1"
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true, features = ["parse", "display"] }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

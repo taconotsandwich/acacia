@@ -386,7 +386,7 @@ fn import_output_index_rejects_a_recorded_output_outside_the_cache() {
     std::fs::create_dir_all(&cache_dir).unwrap();
     std::fs::write(&outside, b"outside").unwrap();
     let id = AssetId::new();
-    record_import_output(&cache_dir, "desktop", id, &outside);
+    record_import_output(&cache_dir, "desktop", id, None, "BinaryAsset", &outside);
 
     let error = ImportOutputIndex::load(&cache_dir, "desktop")
         .err()
@@ -400,7 +400,7 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let cache_dir = dir.path().join("cache");
     let missing = cache_dir.join("desktop/missing.texture");
     let id = AssetId::new();
-    record_import_output(&cache_dir, "desktop", id, &missing);
+    record_import_output(&cache_dir, "desktop", id, None, "BinaryAsset", &missing);
 
     let error = ImportOutputIndex::load(&cache_dir, "desktop")
         .err()
@@ -439,7 +439,14 @@ fn import_output_index_rejects_another_profile_directory() {
     let mobile_output = cache_dir.join("mobile/artifact.texture");
     std::fs::create_dir_all(mobile_output.parent().unwrap()).unwrap();
     std::fs::write(&mobile_output, b"mobile").unwrap();
-    record_import_output(&cache_dir, "desktop", id, &mobile_output);
+    record_import_output(
+        &cache_dir,
+        "desktop",
+        id,
+        None,
+        "BinaryAsset",
+        &mobile_output,
+    );
 
     let error = ImportOutputIndex::load(&cache_dir, "desktop")
         .err()

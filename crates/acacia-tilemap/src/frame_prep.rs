@@ -2,7 +2,7 @@
 //!
 //! Two layers:
 //! - [`prepare_tilemap`] — pure function, one tilemap layer at a time:
-//!   visible-range cull, pack visible-cell slice into a flat `u32` storage
+//!   visible-range cull, pack visible-cell slice into a flat cell storage
 //!   buffer (row-major over the half-open `[min_x..max_x, min_y..max_y]`
 //!   rectangle), build the `TilemapInfo` uniform, derive a sort key. No
 //!   World access; trivially unit-testable.
@@ -32,15 +32,10 @@ use glam::Vec2;
 
 use crate::camera_viewport::active_viewport;
 use crate::sort::encode_tilemap_sort_key;
-use crate::tile_data::EMPTY_TILE;
+use crate::tile_data::TileCell;
 use crate::tilemap::{Projection, Tilemap};
 use crate::tileset::Tileset;
 use crate::visible_range::{visible_tile_range, visible_tile_range_iso, TileRange};
-
-/// `u32` sentinel emitted into the visible-tile storage buffer for empty
-/// cells. The vertex shader skips quads whose `tile_id == EMPTY_TILE_GPU` by
-/// emitting a degenerate triangle.
-pub const EMPTY_TILE_GPU: u32 = 0xFFFF_FFFF;
 
 /// GPU uniform layout for one tilemap draw call.
 ///
@@ -180,14 +175,14 @@ pub struct TilemapGeometryTableKey {
 pub struct CollectedTilemap {
     pub sort_key: u64,
     pub info: TilemapInfo,
-    /// Visible-tile storage buffer payload, one tile id per visible cell in
-    /// draw order. For orthogonal layers this is row-major over the
+    /// Visible-tile storage buffer payload, one `[tile_id, flags]` pair per
+    /// visible cell in draw order. For orthogonal layers this is row-major over the
     /// `range_origin..range_size` bbox. For isometric layers cells are
     /// sorted back-to-front (lower `grid_x + grid_y` first) so painter's
     /// blending produces the correct overlap; the parallel
     /// [`cell_coords`](Self::cell_coords) buffer carries the per-cell grid
     /// coordinates the shader needs to position the quad.
-    pub tile_buffer: Arc<[u32]>,
+    pub tile_buffer: Arc<[[u32; 2]]>,
     /// Per-cell grid coordinates for isometric layers, ordered to match
     /// [`tile_buffer`](Self::tile_buffer). Entry `i` is
     /// `[grid_x, grid_y]` of the cell whose tile id is `tile_buffer[i]`.
@@ -525,9 +520,9 @@ pub use system::{
 use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepared_cache_key};
 
 /// Slice the tilemap's row-major `tiles` array along the half-open `range`,
-/// producing a flat `Vec<u32>` ordered row-major over the range itself.
-/// `None` cells encode to [`EMPTY_TILE_GPU`].
-fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
+/// producing a flat cell buffer ordered row-major over the range itself.
+/// Empty cells encode with an unset occupied flag.
+fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<[u32; 2]> {
     let capacity = range.cell_count();
     let mut out = Vec::with_capacity(capacity);
     let stride = tilemap.size().x as usize;
@@ -538,19 +533,14 @@ fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
                 .tiles()
                 .get(row_base + tx as usize)
                 .copied()
-                .flatten();
-            let raw = match cell {
-                None => EMPTY_TILE_GPU,
-                Some(id) if id == EMPTY_TILE => EMPTY_TILE_GPU,
-                Some(id) => id as u32,
-            };
-            out.push(raw);
+                .unwrap_or(TileCell::EMPTY);
+            out.push(cell.gpu_words());
         }
     }
     out
 }
 
-/// Iso-mode packing. Walks the visible-range bbox, drops `None` cells (no
+/// Iso-mode packing. Walks the visible-range bbox, drops empty cells (no
 /// quad emitted at all — iso cells overlap, so degenerate quads at the
 /// origin would still consume sort slots), and sorts the remaining cells
 /// back-to-front by `(grid_x + grid_y)` ascending so painter's blending
@@ -559,9 +549,9 @@ fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
 ///
 /// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
 /// id and the cell's grid coordinates per quad. Lengths always match.
-fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec<[u32; 2]>) {
+fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<[u32; 2]>, Vec<[u32; 2]>) {
     let stride = tilemap.size().x as usize;
-    let mut entries: Vec<(u32, u32, u32)> = Vec::new();
+    let mut entries: Vec<(u32, u32, TileCell)> = Vec::new();
     for ty in range.min_y..range.max_y {
         let row_base = ty as usize * stride;
         for tx in range.min_x..range.max_x {
@@ -569,13 +559,11 @@ fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec
                 .tiles()
                 .get(row_base + tx as usize)
                 .copied()
-                .flatten();
-            let raw = match cell {
-                None => continue,
-                Some(id) if id == EMPTY_TILE => continue,
-                Some(id) => id as u32,
-            };
-            entries.push((tx, ty, raw));
+                .unwrap_or(TileCell::EMPTY);
+            if cell.is_empty() {
+                continue;
+            }
+            entries.push((tx, ty, cell));
         }
     }
     // Back-to-front order: lower (gx + gy) sums first, then gy, then gx.
@@ -589,8 +577,8 @@ fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec
     });
     let mut tile_buffer = Vec::with_capacity(entries.len());
     let mut cell_coords = Vec::with_capacity(entries.len());
-    for (gx, gy, id) in entries {
-        tile_buffer.push(id);
+    for (gx, gy, cell) in entries {
+        tile_buffer.push(cell.gpu_words());
         cell_coords.push([gx, gy]);
     }
     (tile_buffer, cell_coords)

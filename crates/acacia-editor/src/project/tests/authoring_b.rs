@@ -11,13 +11,13 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\
+         repeat_count = 0\n\
          direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
+         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
+         duration = 0.125\n\n\
          [[frames]]\n\
          sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
          duration = 0.25\n",
@@ -37,8 +37,9 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     assert_eq!(view.context_label, "Animation Clip2D");
     assert!(view.editable);
     assert_eq!(view.duration, 0.375);
-    assert_eq!(view.frame_duration, 0.125);
-    assert_eq!(view.loop_mode, "Loop");
+    assert_eq!(view.frame_duration, 0.0);
+    assert_eq!(view.repeat_count, "0");
+    assert!(view.loop_mode.is_empty());
     assert_eq!(view.direction, "forward");
     assert_eq!(view.clip_kind, "AnimationClip2D");
     assert_eq!(view.lanes.len(), 1);
@@ -56,7 +57,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
 }
 
 #[test]
-fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
+fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -68,14 +69,16 @@ fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
+         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
+         duration = 0.125\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle1\"\n",
+         sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
+         duration = 0.25\n",
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
@@ -92,7 +95,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(&source).unwrap();
-    assert!(text.contains("frame_duration = 0.1"));
+    assert_eq!(text.matches("duration = 0.1").count(), 2);
     let view = selected_animation_view(&state).expect("animation view after edit");
     assert_eq!(view.sample_rate, 10.0);
     assert_eq!(view.lanes[0].keys[1].time, 0.1);
@@ -179,14 +182,16 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
+         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
+         duration = 0.125\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle1\"\n",
+         sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
+         duration = 0.125\n",
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
@@ -222,12 +227,13 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\n\
+         repeat_count = 0\n\
+         direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n",
+         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
+         duration = 0.125\n",
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
@@ -269,15 +275,16 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"goblin_idle_down\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\
+         repeat_count = 0\n\
          direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/goblin.png#sprite/idle_down_0\"\n\n\
+         sprite = \"assets/sprites/goblin.png#sprite/idle_down_0\"\n\
+         duration = 0.125\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/goblin.png#sprite/idle_down_1\"\n",
+         sprite = \"assets/sprites/goblin.png#sprite/idle_down_1\"\n\
+         duration = 0.125\n",
     )
     .unwrap();
     state.set_assets(vec![AssetEntry::new(

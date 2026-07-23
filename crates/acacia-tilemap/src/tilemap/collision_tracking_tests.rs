@@ -27,9 +27,9 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
     let mut map = tilemap(UVec2::new(192, 128));
     let observed = map.revision();
 
-    map.set_tile(63, 63, Some(1)).unwrap();
-    map.set_tile_clamped(64, 63, Some(1));
-    map.set_tile(191, 127, Some(1)).unwrap();
+    map.set_tile(63, 63, TileCell::new(1)).unwrap();
+    map.set_tile_clamped(64, 63, TileCell::new(1));
+    map.set_tile(191, 127, TileCell::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -46,7 +46,7 @@ fn unchanged_tile_write_marks_nothing() {
     let mut map = tilemap(UVec2::new(32, 32));
     let observed = map.revision();
 
-    map.set_tile(0, 0, None).unwrap();
+    map.set_tile(0, 0, TileCell::EMPTY).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -66,7 +66,12 @@ fn projection_and_bulk_data_changes_invalidate_all() {
 
     let before_data = map.revision();
     map.apply_tile_data(&TileData {
-        tiles: vec![Some(0), None, Some(0), None],
+        tiles: vec![
+            TileCell::new(0),
+            TileCell::EMPTY,
+            TileCell::new(0),
+            TileCell::EMPTY,
+        ],
     })
     .unwrap();
     assert_eq!(
@@ -94,8 +99,11 @@ fn dependency_and_grid_mutators_invalidate_all() {
     );
 
     let before_grid = map.revision();
-    map.replace_grid(UVec2::new(3, 1), vec![Some(0), None, Some(0)])
-        .unwrap();
+    map.replace_grid(
+        UVec2::new(3, 1),
+        vec![TileCell::new(0), TileCell::EMPTY, TileCell::new(0)],
+    )
+    .unwrap();
     assert_eq!(map.size(), UVec2::new(3, 1));
     assert_eq!(
         map.collision_invalidation_since(before_grid),

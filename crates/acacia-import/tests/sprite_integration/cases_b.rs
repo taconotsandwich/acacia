@@ -26,7 +26,7 @@ texture.compression = "astc4x4"
         max_texture_size: 4096,
         texture_format: acacia_asset::TextureFormatOverride::Original,
         premultiply: true,
-        input_color_space: acacia_import::compression::InputColorSpace::Srgb,
+        input_color_space: acacia_import_support::compression::InputColorSpace::Srgb,
     };
     let mut ctx_desktop = ImportContext::new(
         AssetId::new(),
@@ -175,16 +175,17 @@ rect = [16, 0, 16, 16]
         &anim_path,
         r#"
 type = "AnimationClip2D"
-schema = "acacia.animation_clip_2d.v1"
-frame_duration = 0.125
-loop_mode = "Loop"
+schema = "acacia.animation_clip_2d"
+repeat_count = 0
 direction = "forward"
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle0"
+sprite = "project://assets/textures/hero.png#sprite/idle0.sprite"
+duration = 0.125
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle1"
+sprite = "project://assets/textures/hero.png#sprite/idle1.sprite"
+duration = 0.25
 "#,
     )
     .expect("anim file");
@@ -196,12 +197,12 @@ sprite = "project://assets/textures/hero.png#sprite/idle1"
     // Find the hero sprite ids.
     let idle0_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle0")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle0.sprite")
         .expect("idle0 entry")
         .id;
     let idle1_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle1")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle1.sprite")
         .expect("idle1 entry")
         .id;
 
@@ -225,6 +226,12 @@ sprite = "project://assets/textures/hero.png#sprite/idle1"
     )
     .expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
+    assert_eq!(stored.frame_durations, vec![0.125, 0.25]);
+    assert_eq!(stored.repeat_count, 0);
+    assert_eq!(
+        stored.direction,
+        acacia_render2d::PlaybackDirection::Forward
+    );
 
     fs::remove_dir_all(&project).ok();
     fs::remove_dir_all(&cache).ok();

@@ -288,7 +288,7 @@ fn importable_external_input_reimports_itself_and_owners() {
 
 #[test]
 fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
-    let importable = exts(&["wav", "png", "fbx", "gltf", "glb", "obj"]);
+    let importable = exts(&["wav", "png", "fbx", "gltf", "glb", "obj", "aseprite"]);
     let cases = [
         ("assets/music.wav.audioimport", "assets/music.wav"),
         ("assets/hero.png.spriteimport", "assets/hero.png"),
@@ -296,6 +296,10 @@ fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
         ("assets/hero.fbximport", "assets/hero.fbx"),
         ("assets/scene.gltfimport", "assets/scene.gltf"),
         ("assets/prop.objimport", "assets/prop.obj"),
+        (
+            "assets/character.aseprite.asepriteimport",
+            "assets/character.aseprite",
+        ),
     ];
     let dependency_index = cases
         .iter()
@@ -313,6 +317,49 @@ fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
             vec![owner.to_string()]
         );
     }
+}
+
+#[cfg(feature = "editor-package-acacia-import-aseprite")]
+#[test]
+fn package_manifest_change_refreshes_aseprite_extensions() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    std::fs::create_dir_all(project_dir.path().join("assets")).expect("create assets dir");
+    let manifest = project_dir.path().join("acacia.toml");
+    std::fs::write(
+        &manifest,
+        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+    )
+    .expect("write initial project manifest");
+    let initial = std::fs::read(&manifest).expect("read initial manifest");
+    assert!(
+        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+            .expect("unchanged package manifest")
+            .is_none()
+    );
+
+    std::fs::write(
+        &manifest,
+        "[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
+    )
+    .expect("enable Aseprite package");
+    let (enabled_manifest, extensions) =
+        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+            .expect("refresh package import extensions")
+            .expect("package manifest changed");
+    assert!(extensions.contains("ase"));
+    assert!(extensions.contains("aseprite"));
+
+    std::fs::write(
+        &manifest,
+        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+    )
+    .expect("disable Aseprite package");
+    let (_, extensions) =
+        importable_extensions_if_packages_changed(project_dir.path(), &enabled_manifest)
+            .expect("refresh package import extensions")
+            .expect("package manifest changed");
+    assert!(!extensions.contains("ase"));
+    assert!(!extensions.contains("aseprite"));
 }
 
 #[test]

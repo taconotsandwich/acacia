@@ -36,7 +36,7 @@ mode = "single"
         .id;
     let sprite_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/single")
+        .lookup_by_path("assets/textures/hero.png#sprite/single.sprite")
         .expect("sprite entry")
         .id;
 

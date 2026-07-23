@@ -124,7 +124,7 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
 
     let view_entry = pipeline
         .registry()
-        .lookup_by_path("assets/lit.acaciadata#graph/view")
+        .lookup_by_path("assets/lit.acaciadata#graph/view.acgv")
         .expect("baked immutable GraphView subasset");
     assert_eq!(view_entry.type_name.as_deref(), Some("GraphView"));
     let view_bytes = std::fs::read(

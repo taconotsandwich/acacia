@@ -3,7 +3,7 @@ use super::*;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
 
-fn import_orientation(orientation: &str) -> (String, Vec<Option<u16>>) {
+fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     let source_dir =
         std::env::temp_dir().join(format!("acacia-tiled-projection-source-{}", AssetId::new()));
     let cache_dir =
@@ -66,8 +66,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<Option<u16>>) {
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("node output");
-    let node_text = fs::read_to_string(&node_output.output_path).expect("read node output");
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node output");
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap").expect("descriptor key");
     let component = node_file.nodes[1]
         .components
@@ -106,7 +105,7 @@ fn orthogonal_maps_emit_projection_and_reverse_rows() {
     let (projection, tiles) = import_orientation("orthogonal");
 
     assert_eq!(projection, "Orthogonal");
-    assert_eq!(tiles, vec![Some(2), Some(3), Some(0), Some(1)]);
+    assert_eq!(tiles, [2, 3, 0, 1].map(TileCell::new));
 }
 
 #[test]
@@ -114,5 +113,5 @@ fn isometric_maps_emit_projection_and_preserve_rows() {
     let (projection, tiles) = import_orientation("isometric");
 
     assert_eq!(projection, "Isometric");
-    assert_eq!(tiles, vec![Some(0), Some(1), Some(2), Some(3)]);
+    assert_eq!(tiles, [0, 1, 2, 3].map(TileCell::new));
 }

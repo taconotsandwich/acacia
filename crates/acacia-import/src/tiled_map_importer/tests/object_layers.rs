@@ -45,8 +45,7 @@ fn tmx_object_layer_emits_collider_nodes() {
         .iter()
         .find(|o| o.type_name == "Node")
         .unwrap();
-    let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
@@ -190,8 +189,7 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
         .iter()
         .find(|o| o.type_name == "Node")
         .unwrap();
-    let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 

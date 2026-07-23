@@ -7,8 +7,6 @@
 use std::fs;
 use std::path::Path;
 
-#[cfg(feature = "acacia-render2d")]
-use crate::sprite_emit::encode_stored;
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
@@ -25,9 +23,11 @@ use acacia_core::AssetId;
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
 #[cfg(feature = "acacia-render2d")]
+use acacia_import_support::sprite_emit::encode_stored;
+#[cfg(feature = "acacia-render2d")]
 use acacia_render2d::{
-    sprite_asset::{StoredAnimationClip2D, STORED_ANIMATION_CLIP_2D_SCHEMA_V1},
-    LoopMode as LoopMode2D, PlaybackDirection,
+    playback_cycle_duration, playback_repeat_duration, sprite_asset::StoredAnimationClip2D,
+    PlaybackDirection,
 };
 #[cfg(feature = "acacia-animation")]
 use glam::{Quat, Vec3};
@@ -36,7 +36,7 @@ use serde::Deserialize;
 
 const ACACIADATA_IMPORTER_FINGERPRINT: &str = "binary-value";
 #[cfg(feature = "acacia-render2d")]
-const ANIMATION_CLIP_2D_SCHEMA_V1: &str = "acacia.animation_clip_2d.v1";
+const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
@@ -49,9 +49,7 @@ struct AnimationClip2DDocument {
     schema: String,
     #[serde(default, rename = "name")]
     _name: Option<String>,
-    frame_duration: f32,
-    loop_mode: LoopMode2D,
-    #[serde(default)]
+    repeat_count: u32,
     direction: PlaybackDirection,
     frames: Vec<AnimationClip2DFrame>,
 }
@@ -61,8 +59,7 @@ struct AnimationClip2DDocument {
 #[serde(deny_unknown_fields)]
 struct AnimationClip2DFrame {
     sprite: String,
-    #[serde(default)]
-    duration: Option<f32>,
+    duration: f32,
 }
 
 #[cfg(feature = "acacia-animation")]
@@ -412,9 +409,9 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
             ctx.source_path
         )));
     }
-    if file.schema != ANIMATION_CLIP_2D_SCHEMA_V1 {
+    if file.schema != ANIMATION_CLIP_2D_SCHEMA {
         return Err(AssetRegistryError::Import(format!(
-            "{} schema must be {ANIMATION_CLIP_2D_SCHEMA_V1}",
+            "{} schema must be {ANIMATION_CLIP_2D_SCHEMA}",
             ctx.source_path
         )));
     }
@@ -424,13 +421,6 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
             ctx.source_path
         )));
     }
-    if !(file.frame_duration.is_finite() && file.frame_duration > 0.0) {
-        return Err(AssetRegistryError::Import(format!(
-            "{} frame_duration must be finite and > 0",
-            ctx.source_path
-        )));
-    }
-
     let mut frame_ids = Vec::with_capacity(file.frames.len());
     let mut frame_durations = Vec::with_capacity(file.frames.len());
     for frame in &file.frames {
@@ -442,21 +432,37 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
         })?;
         ctx.dependencies.push(id);
         frame_ids.push(id);
-        let duration = frame.duration.unwrap_or(file.frame_duration);
-        if !(duration.is_finite() && duration > 0.0) {
+        if !(frame.duration.is_finite() && frame.duration > 0.0) {
             return Err(AssetRegistryError::Import(format!(
                 "{} frame duration must be finite and > 0",
                 ctx.source_path
             )));
         }
-        frame_durations.push(duration);
+        frame_durations.push(frame.duration);
+    }
+    let mut frame_offsets = Vec::with_capacity(frame_durations.len() + 1);
+    frame_offsets.push(0.0);
+    let mut elapsed = 0.0;
+    for duration in &frame_durations {
+        elapsed += *duration;
+        frame_offsets.push(elapsed);
+    }
+    playback_cycle_duration(&frame_offsets, file.direction).ok_or_else(|| {
+        AssetRegistryError::Import(format!("{} direction period is invalid", ctx.source_path))
+    })?;
+    if file.repeat_count != 0
+        && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none()
+    {
+        return Err(AssetRegistryError::Import(format!(
+            "{} playback duration must be finite",
+            ctx.source_path
+        )));
     }
 
     let stored = StoredAnimationClip2D {
-        schema: STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
         frames: frame_ids,
         frame_durations,
-        loop_mode: file.loop_mode,
+        repeat_count: file.repeat_count,
         direction: file.direction,
     };
 

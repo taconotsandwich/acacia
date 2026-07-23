@@ -259,13 +259,13 @@ fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
     std::fs::write(
         &asset_path,
         "type = \"AnimationClip2D\"\n\
-         schema = \"acacia.animation_clip_2d.v1\"\n\
+         schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
-         frame_duration = 0.125\n\
-         loop_mode = \"Loop\"\n\
+         repeat_count = 0\n\
          direction = \"forward\"\n\n\
          [[frames]]\n\
-         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
+         sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\
+         duration = 0.125\n\n\
          [[frames]]\n\
          sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
          duration = 0.25\n",
@@ -296,6 +296,14 @@ fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
             .unwrap()
             .value,
         "0.375 s"
+    );
+    assert_eq!(
+        clip_rows
+            .iter()
+            .find(|field| field.name == "Repeat Count")
+            .unwrap()
+            .value,
+        "0"
     );
     assert!(clip_rows.iter().any(|field| {
         field.name == "Frame 1" && field.value == "assets/sprites/hero.png#sprite/idle1 (0.25 s)"

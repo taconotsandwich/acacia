@@ -69,12 +69,13 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     std::fs::write(
         &source,
         "type = \"AnimationClip2D\"\n\
-             schema = \"acacia.animation_clip_2d.v1\"\n\
+             schema = \"acacia.animation_clip_2d\"\n\
              name = \"idle\"\n\
-             frame_duration = 0.125\n\
-             loop_mode = \"Loop\"\n\n\
+             repeat_count = 0\n\
+             direction = \"forward\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n",
+             sprite = \"sprites/hero.png#sprite/idle0\"\n\
+             duration = 0.125\n",
     )
     .unwrap();
     let registered = session.register_asset(relative_path);
@@ -97,7 +98,7 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
     assert!(std::fs::read_to_string(&source)
         .unwrap()
-        .contains("frame_duration = 0.08333333333333333"));
+        .contains("duration = 0.08333333333333333"));
 }
 
 #[cfg(feature = "editor-package-acacia-animation")]

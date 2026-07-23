@@ -182,19 +182,29 @@ fn mip_extent(width: u32, height: u32, level: u32) -> (u32, u32) {
 // ImageLoader
 // ---------------------------------------------------------------------------
 
-/// Loads an `Image` from engine-native ATEX texture data or common source
-/// image formats. Source image formats are normalized to RGBA8.
+/// Loads an `Image` according to its exact registered extension. Engine-native
+/// `.tex` assets contain ATEX data; source image formats are normalized to
+/// RGBA8.
 pub struct ImageLoader;
 
 impl AssetLoader for ImageLoader {
     type Asset = Image;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
-        if bytes.starts_with(ATEX_MAGIC) {
-            return load_atex(bytes);
+        let extension = ctx.extension.clone();
+        match extension.as_deref() {
+            Some("tex") => load_atex(bytes),
+            Some(extension @ ("png" | "jpg" | "jpeg" | "bmp" | "tga" | "gif")) => {
+                load_loose(bytes, ctx, extension)
+            }
+            Some(extension) => Err(AssetError::Deserialize(format!(
+                "unsupported image extension '.{extension}'"
+            ))),
+            None => Err(AssetError::Deserialize(format!(
+                "image asset {} has no registered extension",
+                ctx.asset_id
+            ))),
         }
-
-        load_loose(bytes, ctx)
     }
 
     fn extensions(&self) -> &[&str] {
@@ -202,10 +212,18 @@ impl AssetLoader for ImageLoader {
     }
 }
 
-/// Decode a loose (non-ATEX) source image to RGBA8 via the `image` crate.
+/// Decode one exact source-image format to RGBA8 via the `image` crate.
 #[cfg(feature = "codecs")]
-fn load_loose(bytes: &[u8], _ctx: &mut LoadContext) -> Result<Image, AssetError> {
-    let decoded = image::load_from_memory(bytes)
+fn load_loose(bytes: &[u8], _ctx: &mut LoadContext, extension: &str) -> Result<Image, AssetError> {
+    let format = match extension {
+        "png" => image::ImageFormat::Png,
+        "jpg" | "jpeg" => image::ImageFormat::Jpeg,
+        "bmp" => image::ImageFormat::Bmp,
+        "tga" => image::ImageFormat::Tga,
+        "gif" => image::ImageFormat::Gif,
+        _ => unreachable!("load dispatch only passes registered source-image extensions"),
+    };
+    let decoded = image::load_from_memory_with_format(bytes, format)
         .map_err(|e| AssetError::Deserialize(format!("image decode error: {e}")))?;
 
     let rgba = decoded.to_rgba8();
@@ -225,14 +243,9 @@ fn load_loose(bytes: &[u8], _ctx: &mut LoadContext) -> Result<Image, AssetError>
 /// ATEX decode path; a loose source image reaching the loader is a content
 /// error, reported with the asset identity instead of a decode failure.
 #[cfg(not(feature = "codecs"))]
-fn load_loose(_bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
-    let extension = ctx
-        .extension
-        .as_deref()
-        .map(|extension| format!(" (.{extension})"))
-        .unwrap_or_default();
+fn load_loose(_bytes: &[u8], ctx: &mut LoadContext, extension: &str) -> Result<Image, AssetError> {
     Err(AssetError::Deserialize(format!(
-        "asset {}{extension} is a loose source image, but this build was compiled without \
+        "asset {} (.{extension}) is a source image, but this build was compiled without \
          runtime image codecs ([build.features].runtime_codecs = false); packed builds \
          expect textures transcoded to ATEX by the asset pipeline",
         ctx.asset_id
@@ -243,6 +256,11 @@ fn load_atex(bytes: &[u8]) -> Result<Image, AssetError> {
     if bytes.len() < ATEX_HEADER_LEN {
         return Err(AssetError::Deserialize(
             "ATEX texture header is truncated".to_string(),
+        ));
+    }
+    if &bytes[..ATEX_MAGIC.len()] != ATEX_MAGIC {
+        return Err(AssetError::Deserialize(
+            "invalid ATEX texture magic".to_string(),
         ));
     }
 
@@ -379,6 +397,12 @@ mod tests {
         buf
     }
 
+    fn load_context(extension: &str) -> LoadContext {
+        let mut ctx = LoadContext::new(AssetId::new());
+        ctx.extension = Some(extension.to_string());
+        ctx
+    }
+
     #[cfg(not(feature = "codecs"))]
     #[test]
     fn codec_less_loose_load_reports_the_asset_and_the_missing_codecs() {
@@ -401,7 +425,7 @@ mod tests {
     fn image_loader_decodes_png() {
         let png_bytes = minimal_2x2_png();
         let loader = ImageLoader;
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("png");
         let img = loader.load(&png_bytes, &mut ctx).expect("should decode");
         assert_eq!(img.width, 2);
         assert_eq!(img.height, 2);
@@ -431,7 +455,7 @@ mod tests {
     #[test]
     fn image_loader_rejects_corrupt_data() {
         let loader = ImageLoader;
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("png");
         let result = loader.load(&[0xFF, 0xFE, 0x00], &mut ctx);
         assert!(result.is_err());
     }
@@ -467,6 +491,32 @@ mod tests {
     }
 
     #[test]
+    fn image_loader_requires_a_registered_extension() {
+        let mut ctx = LoadContext::new(AssetId::new());
+        let error = ImageLoader
+            .load(ATEX_MAGIC, &mut ctx)
+            .expect_err("missing extension must be rejected");
+        assert!(error.to_string().contains("no registered extension"));
+    }
+
+    #[test]
+    fn image_loader_rejects_source_bytes_for_native_texture_extension() {
+        let mut ctx = load_context("tex");
+        let error = ImageLoader
+            .load(b"\x89PNG\r\n\x1a\n", &mut ctx)
+            .expect_err(".tex must only decode ATEX");
+        assert!(error.to_string().contains("ATEX"));
+    }
+
+    #[cfg(feature = "codecs")]
+    #[test]
+    fn image_loader_rejects_payload_for_a_different_source_extension() {
+        let png_bytes = minimal_2x2_png();
+        let mut ctx = load_context("jpg");
+        assert!(ImageLoader.load(&png_bytes, &mut ctx).is_err());
+    }
+
+    #[test]
     fn image_loader_decodes_atex_rgba_mips() {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"ATEX");
@@ -481,7 +531,7 @@ mod tests {
         bytes.extend_from_slice(&[128u8; 4]);
 
         let loader = ImageLoader;
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("tex");
         let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
         assert_eq!(img.width, 2);
         assert_eq!(img.height, 2);
@@ -504,7 +554,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 16]);
 
         let loader = ImageLoader;
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("tex");
         let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
         assert_eq!(img.format, ImageFormat::Bc7);
         assert_eq!(img.expected_data_len(), 16);
@@ -524,7 +574,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 15]);
 
         let loader = ImageLoader;
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("tex");
         let result = loader.load(&bytes, &mut ctx);
         assert!(result.is_err());
     }
@@ -536,7 +586,7 @@ mod tests {
         bytes[..4].copy_from_slice(ATEX_MAGIC);
         bytes[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
 
-        let mut ctx = LoadContext::new(AssetId::new());
+        let mut ctx = load_context("tex");
         let err = ImageLoader
             .load(&bytes, &mut ctx)
             .expect_err("unsupported ATEX versions must be rejected");
@@ -553,6 +603,9 @@ mod tests {
 
         let png_bytes = minimal_2x2_png();
         let id = AssetId::new();
+        let mut catalog = acacia_loader::DevelopmentCatalog::new();
+        catalog.register(id, "Texture", "test.png", Some("project://assets/test.png"));
+        server.add_catalog(catalog);
         let handle = server.load_from_bytes::<Image>(id, &png_bytes);
 
         assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);

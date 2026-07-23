@@ -22,7 +22,7 @@ use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::Physics2DPlugin;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,
+    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap,
     TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
 };
 use glam::{UVec2, Vec2};
@@ -47,7 +47,7 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
     handle
 }
 
-fn loaded_tile_data(tiles: Vec<Option<u16>>) -> Handle<TileData> {
+fn loaded_tile_data(tiles: Vec<TileCell>) -> Handle<TileData> {
     let h = Handle::<TileData>::new(AssetId::new());
     h.set_loading();
     h.set_loaded(TileData { tiles });
@@ -95,18 +95,18 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     // isolated 1×1 cell at (20, 20), plus a horizontal strip y=15 from x=12..20.
     // Empty cells: everything else.
     let size = UVec2::new(32, 32);
-    let mut tiles: Vec<Option<u16>> = vec![None; (size.x * size.y) as usize];
+    let mut tiles = vec![TileCell::EMPTY; (size.x * size.y) as usize];
     let mut solid_cells: Vec<(u32, u32)> = Vec::new();
     for y in 0..10 {
         for x in 0..10 {
-            tiles[(y * size.x + x) as usize] = Some(0);
+            tiles[(y * size.x + x) as usize] = TileCell::new(0);
             solid_cells.push((x, y));
         }
     }
-    tiles[(20 * size.x + 20) as usize] = Some(0);
+    tiles[(20 * size.x + 20) as usize] = TileCell::new(0);
     solid_cells.push((20, 20));
     for x in 12..20 {
-        tiles[(15 * size.x + x) as usize] = Some(0);
+        tiles[(15 * size.x + x) as usize] = TileCell::new(0);
         solid_cells.push((x, 15));
     }
 
@@ -159,7 +159,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     for cy in 0..size.y {
         for cx in 0..size.x {
             let idx = (cy * size.x + cx) as usize;
-            if tiles[idx].is_some() {
+            if !tiles[idx].is_empty() {
                 continue;
             }
             let cell_center = Vec2::new(
@@ -188,7 +188,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tile_data = loaded_tile_data(vec![Some(0); 4]);
+    let tile_data = loaded_tile_data(vec![TileCell::new(0); 4]);
     let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);
 
     let entity = app.world.spawn();
@@ -214,11 +214,11 @@ fn runtime_tile_edit_triggers_regeneration() {
         .map(TilemapColliderState::tilemap_revision)
         .expect("state recorded after first run");
 
-    // Edit one cell to None. The exclusive collision system reads the
+    // Clear one cell. The exclusive collision system reads the
     // tilemap on the next tick.
     {
         let tilemap = app.world.get_component_mut::<Tilemap>(entity).unwrap();
-        tilemap.set_tile(1, 1, None).unwrap();
+        tilemap.set_tile(1, 1, TileCell::EMPTY).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the
@@ -271,7 +271,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     // 4×1 tilemap of fully-solid tiles. tile_size = 16 px, ppu = 100 →
     // tile_world_size = 0.16. Cells occupy world rect [0, 0] – [0.64, 0.16].
     let size = UVec2::new(4, 1);
-    let tiles: Vec<Option<u16>> = vec![Some(0); 4];
+    let tiles = vec![TileCell::new(0); 4];
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(tiles);
     let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_asset::{
     project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
+    ResolvedNodeInstanceSource,
 };
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
@@ -109,10 +110,10 @@ pub(in crate::full) fn canonicalize_file(
 }
 
 /// Resolves node `instance` source paths against the project's on-disk
-/// `assets.registry`, so an imported model's `#`-fragment sub-asset expands from
-/// the import cache while a plain path reads straight from the project. The
+/// `assets.registry`, so registered imported Node assets expand from their exact
+/// packed manifest output while authored `.acacia` paths parse project TOML. The
 /// registry is loaded lazily on the first lookup (worlds with no instances never
-/// touch it). All resolution + security semantics live in
+/// touch it). All resolution and security semantics live in
 /// [`resolve_node_instance_source`]; this is thin per-crate glue for the
 /// acacia-node [`NodeInstanceResolver`] trait.
 struct ProjectRegistryResolver {
@@ -153,7 +154,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
             return Ok(existing.clone());
         }
         self.ensure_registry();
-        let content = {
+        let source = {
             let entries: Vec<NodeInstanceAsset> = self
                 .registry
                 .as_ref()
@@ -177,7 +178,14 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
             )
             .map_err(NodeError::Io)?
         };
-        let node_file = acacia_node::parse_node_file(&content)?;
+        let node_file = match source {
+            ResolvedNodeInstanceSource::AuthoredToml(source) => {
+                acacia_node::parse_node_file(&source)?
+            }
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
+                acacia_node::binary::read_binary(&bytes)?
+            }
+        };
         self.cache
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

@@ -9,7 +9,7 @@ use crate::types::{
     FfiJoint, FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D,
 };
 
-type TilemapTileWrites = HashMap<(u32, u32), Option<u16>>;
+type TilemapTileWrites = HashMap<(u32, u32), Option<u32>>;
 type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 
 /// Per-entity pending transform writes for the currently-dispatching script.

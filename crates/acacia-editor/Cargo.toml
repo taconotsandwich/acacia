@@ -28,6 +28,7 @@ default = [
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
+    "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
@@ -59,6 +60,12 @@ editor-package-acacia-render = [
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "acacia-import/acacia-render2d",
+]
+editor-package-acacia-import-aseprite = [
+    "editor-package-acacia-render2d",
+    "editor-package-acacia-tilemap",
+    "dep:acacia-aseprite",
+    "acacia-import/acacia-import-aseprite",
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
@@ -138,6 +145,7 @@ editor-package-acacia-tilemap = [
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
@@ -149,6 +157,7 @@ acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
+acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
