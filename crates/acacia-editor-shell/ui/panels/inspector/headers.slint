@@ -242,12 +242,17 @@ export component SectionHeader inherits Rectangle {
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
     property <bool> can-toggle-enabled: root.node-target && root.item.script;
-    // Leading column: the chevron sits at the shared content inset; the optional
-    // enable check and the title add their fixed deltas on top so the section
-    // header's columns line up with the inspector header above it.
+    // ONE shared text column: the section title and the field-row labels beneath
+    // it both start at Theme.text-column, constant regardless of whether the
+    // section has an enable checkbox. The fold chevron sits in the leading gutter
+    // to the column's left; the optional enable checkbox moves to the trailing
+    // edge (just left of the component-actions button) so it never pushes the
+    // title off the shared column.
     property <length> chevron-x: Theme.content-inset;
-    property <length> check-x: Theme.content-inset + 24px;
-    property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
+    property <length> title-x: Theme.text-column;
+    property <length> enable-check-width: root.can-toggle-enabled ? 18px : 0px;
+    property <length> enable-check-gap: root.can-toggle-enabled ? Theme.spacing-norm : 0px;
+    property <length> check-x: root.width - root.action-right - root.action-button-width - root.enable-check-width;
     property <length> action-right: 6px;
     // Reserved width for the component-actions button (below) so it never
     // overlaps the Script badge or "Modified" text; 0 wherever the button
@@ -274,9 +279,11 @@ export component SectionHeader inherits Rectangle {
     }
 
     DisclosureChevron {
-        x: root.chevron-x - 2px;
+        // Fold chevron in the leading gutter: its glyph is centered on the shared
+        // content inset, so it sits to the LEFT of the title's text column.
+        x: root.chevron-x - self.width / 2;
         y: 0;
-        width: 20px;
+        width: Theme.icon-size-sm + Theme.spacing-tight;
         height: 100%;
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
@@ -301,7 +308,7 @@ export component SectionHeader inherits Rectangle {
     InspectorText {
         x: root.title-x;
         y: 0;
-        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - 72px);
+        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - root.enable-check-width - root.enable-check-gap - 72px);
         height: 100%;
         text: root.item.group;
         content-color: root.item.enabled ? Theme.text : Theme.dim-text;
@@ -310,7 +317,7 @@ export component SectionHeader inherits Rectangle {
     }
 
     if root.item.script: InspectorBadge {
-        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - 6px);
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - root.enable-check-width - root.enable-check-gap - 6px);
         y: 8px;
         text: "Script";
         stroke: Theme.border;
@@ -390,15 +397,15 @@ export component SectionHeader inherits Rectangle {
     }
 
     // Right-click target: covers the title/action area and responds only to
-    // right-button-down. It intentionally starts after the fold/enable columns
-    // (so it cannot swallow the chevron or script enable checkbox) and stops
-    // before the component-actions button's reserved strip (so it cannot
-    // swallow that button's own clicks -- Slint resolves overlapping
-    // TouchAreas by declaration order and this one is declared after the
-    // button).
+    // right-button-down. It intentionally starts after the fold-chevron gutter
+    // (at title-x, so it cannot swallow the chevron) and stops before both the
+    // trailing enable-checkbox strip and the component-actions button's reserved
+    // strip (so it cannot swallow the enable checkbox or that button's own clicks
+    // -- Slint resolves overlapping TouchAreas by declaration order and this one
+    // is declared after the button).
     TouchArea {
         x: root.title-x;
-        width: Math.max(0px, root.width - root.title-x - root.action-button-width);
+        width: Math.max(0px, root.width - root.title-x - root.action-button-width - (root.can-toggle-enabled ? root.action-right + root.enable-check-width : 0px));
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {

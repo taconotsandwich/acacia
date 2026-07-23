@@ -37,12 +37,13 @@ export component FieldEditorRow inherits Rectangle {
     property <length> label-column: Math.max(90px, Math.min(150px, root.width * 0.34));
     // One inset for every target type: the label column must not jump when the
     // selection moves between a node, an asset, and the project settings. Field
-    // rows indent one step past the shared content inset (via label-x) so their
-    // labels read as nested under the section header (whose chevron sits at
-    // content-inset).
+    // labels start at Theme.text-column -- the SAME column the section-header
+    // title above them uses -- so a section title and the labels beneath it read
+    // as one aligned column. The override accent gutter stays at the leading
+    // content inset to the column's left.
     property <length> leading-padding: Theme.content-inset;
     property <length> gutter-x: root.leading-padding;
-    property <length> label-x: root.leading-padding + 6px;
+    property <length> label-x: Theme.text-column;
     property <length> value-x: root.stacked-value
         ? root.leading-padding + 8px
         : root.label-x + root.label-column + 6px;

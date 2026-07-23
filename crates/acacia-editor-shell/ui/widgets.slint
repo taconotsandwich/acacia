@@ -400,8 +400,10 @@ component ComboOptionItem inherits Rectangle {
             : (root.selected ? Theme.selection-bg-dim : transparent));
 
     AlignedText {
-        x: 8px;
-        width: Math.max(0px, parent.width - 16px);
+        // Same leading inset as the closed combo's value text, so an option row's
+        // label lines up with the selected value shown in the collapsed field.
+        x: Theme.field-pad-h;
+        width: Math.max(0px, parent.width - Theme.field-pad-h - 8px);
         height: 100%;
         text: root.label;
         color: Theme.text;
@@ -446,7 +448,10 @@ export component ComboField inherits Rectangle {
         : (touch.pressed ? Theme.selection-bg : Theme.field-bg);
 
     HorizontalLayout {
-        padding-left: 8px;
+        // Left inset matches FlatField's inner text inset so a combo's value text
+        // lines up with a plain field's text in the same inspector value column;
+        // the right side keeps its wider pad for the dropdown chevron.
+        padding-left: Theme.field-pad-h;
         padding-right: 6px;
         spacing: Theme.spacing-norm;
         AlignedText {
