@@ -9,8 +9,10 @@ public static class Assets
         RegisterLoader(new NodeAssetLoader());
         RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
         RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
         RegisterAssetServerAsset<ComputeShader>("ComputeShader", static (id, handle) => new ComputeShader(id, handle));
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
         RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
