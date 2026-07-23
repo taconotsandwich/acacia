@@ -358,13 +358,6 @@ impl Plugin for ImagePlugin {
     fn build(&self, app: &mut App) {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(ImageLoader);
-        server.register_fallback(Image {
-            width: 1,
-            height: 1,
-            format: ImageFormat::Rgba8,
-            data: vec![255, 0, 255, 255],
-            mips: Vec::new(),
-        });
     }
 }
 

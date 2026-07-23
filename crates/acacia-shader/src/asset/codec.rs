@@ -1,17 +1,21 @@
 use std::collections::BTreeSet;
 
+#[cfg(feature = "compute")]
 use acacia_gpu::{
     ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout,
     ComputeTextureSampleType, ComputeUniformField, ComputeUniformLayout,
 };
 
-use super::{ComputeShaderMetadata, ShaderAsset, ShaderAssetCodecError};
+#[cfg(feature = "compute")]
+use super::ComputeShaderMetadata;
+use super::{ShaderAsset, ShaderAssetCodecError};
 use crate::VariantKey;
 
 const MAGIC: &[u8; 4] = b"ACSA";
 const MAJOR: u16 = 1;
 const MINOR: u16 = 0;
 
+#[cfg(any(feature = "authoring", test))]
 pub(super) fn encode(asset: &ShaderAsset) -> Result<Vec<u8>, ShaderAssetCodecError> {
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
@@ -23,13 +27,18 @@ pub(super) fn encode(asset: &ShaderAsset) -> Result<Vec<u8>, ShaderAssetCodecErr
         writer.string(define, "define")?;
     }
 
-    match &asset.compute {
-        None => writer.u8(0),
-        Some(metadata) => {
-            writer.u8(1);
-            encode_compute(&mut writer, metadata)?;
+    #[cfg(feature = "compute")]
+    {
+        match &asset.compute {
+            None => writer.u8(0),
+            Some(metadata) => {
+                writer.u8(1);
+                encode_compute(&mut writer, metadata)?;
+            }
         }
     }
+    #[cfg(not(feature = "compute"))]
+    writer.u8(0);
     Ok(writer.output)
 }
 
@@ -58,23 +67,51 @@ pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError>
             ));
         }
     }
-    let compute = match reader.u8("compute metadata tag")? {
+    let compute_tag = reader.u8("compute metadata tag")?;
+    #[cfg(feature = "compute")]
+    let compute = match compute_tag {
         0 => None,
         1 => Some(decode_compute(&mut reader)?),
         value => {
             return Err(ShaderAssetCodecError::new(format!(
                 "invalid compute metadata tag {value}"
-            )))
+            )));
         }
     };
+    #[cfg(not(feature = "compute"))]
+    match compute_tag {
+        0 => {}
+        1 => {
+            return Err(ShaderAssetCodecError::new(
+                "compute metadata requires the compute capability",
+            ));
+        }
+        value => {
+            return Err(ShaderAssetCodecError::new(format!(
+                "invalid compute metadata tag {value}"
+            )));
+        }
+    }
     if !reader.is_empty() {
         return Err(ShaderAssetCodecError::new(
             "trailing bytes after baked shader asset",
         ));
     }
-    Ok(ShaderAsset::new(VariantKey::new(shader, defines), compute))
+    let key = VariantKey::new(shader, defines);
+    #[cfg(feature = "compute")]
+    {
+        Ok(match compute {
+            Some(metadata) => ShaderAsset::with_compute(key, metadata),
+            None => ShaderAsset::new(key),
+        })
+    }
+    #[cfg(not(feature = "compute"))]
+    {
+        Ok(ShaderAsset::new(key))
+    }
 }
 
+#[cfg(all(feature = "compute", any(feature = "authoring", test)))]
 fn encode_compute(
     writer: &mut Writer,
     metadata: &ComputeShaderMetadata,
@@ -125,6 +162,7 @@ fn encode_compute(
     Ok(())
 }
 
+#[cfg(feature = "compute")]
 fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, ShaderAssetCodecError> {
     let mut kernels = Vec::new();
     for _ in 0..reader.count("kernel count", 20)? {
@@ -182,7 +220,7 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
             value => {
                 return Err(ShaderAssetCodecError::new(format!(
                     "invalid texture sample type {value}"
-                )))
+                )));
             }
         };
         textures.push(ComputeTextureLayout {
@@ -202,11 +240,13 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
     )
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Default)]
 struct Writer {
     output: Vec<u8>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Writer {
     fn bytes(&mut self, value: &[u8]) {
         self.output.extend_from_slice(value);
@@ -224,10 +264,12 @@ impl Writer {
         self.bytes(&value.to_le_bytes());
     }
 
+    #[cfg(feature = "compute")]
     fn u64(&mut self, value: u64) {
         self.bytes(&value.to_le_bytes());
     }
 
+    #[cfg(feature = "compute")]
     fn usize(&mut self, value: usize, field: &str) -> Result<(), ShaderAssetCodecError> {
         self.u64(
             u64::try_from(value)
@@ -287,10 +329,12 @@ impl<'a> Reader<'a> {
         Ok(u32::from_le_bytes(self.array(field)?))
     }
 
+    #[cfg(feature = "compute")]
     fn u64(&mut self, field: &str) -> Result<u64, ShaderAssetCodecError> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
 
+    #[cfg(feature = "compute")]
     fn usize(&mut self, field: &str) -> Result<usize, ShaderAssetCodecError> {
         usize::try_from(self.u64(field)?)
             .map_err(|_| ShaderAssetCodecError::new(format!("{field} exceeds usize")))
@@ -313,6 +357,7 @@ impl<'a> Reader<'a> {
             .map_err(|_| ShaderAssetCodecError::new(format!("{field} is not UTF-8")))
     }
 
+    #[cfg(feature = "compute")]
     fn boolean(&mut self, field: &str) -> Result<bool, ShaderAssetCodecError> {
         match self.u8(field)? {
             0 => Ok(false),

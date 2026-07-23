@@ -2,7 +2,6 @@ impl AssetServer {
     pub fn new() -> AssetServer {
         #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
             .thread_name("acacia-asset")
             .enable_all()
             .build()
@@ -17,7 +16,6 @@ impl AssetServer {
             providers: Vec::new(),
             handles: DashMap::new(),
             load_records: DashMap::new(),
-            fallbacks: DashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             runtime,
             event_tx,
@@ -144,6 +142,7 @@ impl AssetServer {
 
     /// Load an asset by canonical `project://` URI, resolving it against
     /// `project_root`, then load the bytes synchronously.
+    #[cfg(feature = "development")]
     pub fn load_uri<T: Asset>(
         &self,
         id: AssetId,
@@ -316,44 +315,4 @@ impl AssetServer {
         dependents
     }
 
-    /// Register a fallback asset for type `T`. When `get_or_fallback` is called
-    /// for an ID that is not yet loaded, this pre-loaded handle is returned.
-    pub fn register_fallback<T: Asset>(&self, data: T) {
-        let id = AssetId::new();
-        let handle = Handle::<T>::new(id);
-        handle.set_loading();
-        handle.set_loaded(data);
-        let untyped = UntypedHandle::from_typed(&handle);
-        self.fallbacks.insert(TypeId::of::<T>(), untyped);
-    }
-
-    /// Returns the handle for `id` if it exists and is loaded, otherwise returns
-    /// the registered fallback for `T`. If neither exists, creates a new handle
-    /// via `load`.
-    pub fn get_or_fallback<T: Asset>(&self, id: AssetId) -> Handle<T> {
-        if let Some(existing) = self.handles.get(&id) {
-            if let Some(entry) = self.catalogs.resolve_id(id) {
-                if let Err(err) = self.ensure_catalog_type_matches::<T>(entry) {
-                    return self.failed_handle::<T>(id, err);
-                }
-            }
-            if let Some(typed) = existing.value().typed::<T>() {
-                return typed;
-            }
-            let actual = self
-                .load_records
-                .get(&id)
-                .map(|record| record.display_type_name())
-                .unwrap_or_else(|| existing.value().asset_type_name().to_string());
-            return self.failed_type_mismatch_handle::<T>(id, actual);
-        }
-        // Not found; return fallback if available.
-        if let Some(fb) = self.fallbacks.get(&TypeId::of::<T>()) {
-            if let Some(typed) = fb.value().typed::<T>() {
-                return typed;
-            }
-        }
-        // No fallback; kick off a real load.
-        self.load::<T>(id)
-    }
 }

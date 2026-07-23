@@ -5,19 +5,28 @@ edition = "2021"
 
 [features]
 default = []
-authoring = ["dep:toml"]
+authoring = [
+    "dep:acacia-binary",
+    "acacia-binary/authoring",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:toml",
+]
 
 [dependencies]
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", optional = true, default-features = false }
 acacia-core = { path = "../acacia-core" }
-sha2.workspace = true
+sha2 = { workspace = true, optional = true }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid.workspace = true
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta = { workspace = true }
+serde_json.workspace = true
+sha2.workspace = true
 tempfile = { workspace = true }
 toml = { workspace = true, features = ["parse", "display"] }

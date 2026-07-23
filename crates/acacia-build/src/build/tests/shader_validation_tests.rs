@@ -21,7 +21,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render"]
+enabled = ["acacia-compute"]
 "#,
     )
     .unwrap();
@@ -160,6 +160,45 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let library =
         acacia_shader::ShaderLibrary::decode(&std::fs::read(library_path).unwrap()).unwrap();
     assert!(library.package(asset.key()).is_ok());
+}
+
+#[test]
+fn pack_rejects_compute_wgsl_without_compute_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "shader-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render"]
+"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    write_empty_import_manifest(project_dir);
+
+    let id = AssetId::new();
+    write_import_output(
+        &project_dir.join(".acacia-cache"),
+        "desktop",
+        id,
+        "compute.shader-source",
+        CLEAN_WGSL.as_bytes(),
+    );
+    let registry_toml = write_registry_toml(&[(id, "shaders/compute.wgsl")]);
+    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = build_and_pack_content_groups(&ctx)
+        .expect_err("compute shaders require the compute package")
+        .to_string();
+    assert!(error.contains("acacia-compute"), "{error}");
+    assert!(error.contains(&format!("project://{id}")), "{error}");
 }
 
 /// A broken imported `.wgsl` asset fails the library build with a diagnostic that

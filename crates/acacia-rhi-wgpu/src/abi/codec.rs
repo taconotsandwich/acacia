@@ -10,6 +10,7 @@ const MINOR: u16 = 0;
 const WGPU_API_MAJOR: u16 = 29;
 
 #[must_use = "encoded ABI bytes must be stored in ShaderArtifact::backend_abi"]
+#[cfg(any(feature = "authoring", test))]
 pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiError> {
     validate(abi)?;
     let mut writer = Writer::default();
@@ -178,6 +179,7 @@ fn strictly_sorted_by<T, K: Ord>(values: &[T], key: impl Fn(&T) -> K) -> bool {
     values.windows(2).all(|pair| key(&pair[0]) < key(&pair[1]))
 }
 
+#[cfg(any(feature = "authoring", test))]
 const fn stage_tag(stage: ShaderStage) -> u8 {
     match stage {
         ShaderStage::Vertex => 1,
@@ -205,11 +207,13 @@ fn decode_stage(value: u8) -> Result<ShaderStage, WgpuAbiError> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Default)]
 struct Writer {
     output: Vec<u8>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Writer {
     fn bytes(&mut self, value: &[u8]) {
         self.output.extend_from_slice(value);

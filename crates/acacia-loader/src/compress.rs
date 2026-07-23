@@ -3,15 +3,18 @@ use crate::error::AssetError;
 
 /// Zstd level used when a caller does not request a specific one. Fast to
 /// encode; the choice for dev/release builds where load speed matters most.
+#[cfg(any(feature = "authoring", test))]
 pub const DEFAULT_ZSTD_LEVEL: i32 = 3;
 
 /// Maximum practical zstd level, used by size-tuned `dist` builds. Slower to
 /// encode for the smallest packs; decode cost is level-independent so the
 /// runtime pays nothing extra.
+#[cfg(any(feature = "authoring", test))]
 pub const MAX_ZSTD_LEVEL: i32 = 19;
 
 /// Compress `data` using `method` at the [`DEFAULT_ZSTD_LEVEL`]. Returns the
 /// compressed bytes, or the original bytes when `method` is `Compression::None`.
+#[cfg(any(feature = "authoring", test))]
 pub fn compress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError> {
     compress_with_level(data, method, DEFAULT_ZSTD_LEVEL)
 }
@@ -19,6 +22,7 @@ pub fn compress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError>
 /// Compress `data` using `method`, requesting `zstd_level` for the zstd path.
 /// `zstd_level` is ignored by the `Lz4` and `None` methods. Zstd stores the
 /// window information in its frame header, so decode never needs the level.
+#[cfg(any(feature = "authoring", test))]
 pub fn compress_with_level(
     data: &[u8],
     method: Compression,

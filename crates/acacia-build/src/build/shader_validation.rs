@@ -112,6 +112,12 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
             })?;
         match built.asset {
             Some(asset) => {
+                if asset.compute().is_some() && !ctx.engine_packages.contains("acacia-compute") {
+                    return Err(CliError::Other(format!(
+                        "project shader '{}' contains compute entry points but the project does not enable the 'acacia-compute' engine package",
+                        built.library_key
+                    )));
+                }
                 let encoded = asset
                     .encode()
                     .map_err(|error| CliError::Other(error.to_string()))?;

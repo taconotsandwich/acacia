@@ -9,6 +9,7 @@
 // Length-prefixed strings (u16 LE length, then UTF-8 bytes)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_str(buf: &mut Vec<u8>, s: &str) {
     let bytes = s.as_bytes();
     buf.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
@@ -37,6 +38,7 @@ pub fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::
 // u16-prefixed `write_str`/`read_str` pair above.
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_str32(buf: &mut Vec<u8>, s: &str) {
     let bytes = s.as_bytes();
     buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
@@ -62,14 +64,17 @@ pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate
 // Fixed-width little-endian integers
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_u32(buf: &mut Vec<u8>, v: u32) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_u64(buf: &mut Vec<u8>, v: u64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -110,6 +115,7 @@ pub fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, crate::BinaryError
     Ok(v)
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_i64(buf: &mut Vec<u8>, v: i64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -130,6 +136,7 @@ pub fn read_i64(bytes: &[u8], pos: &mut usize) -> Result<i64, crate::BinaryError
 // Booleans (single byte, 0 or 1; any other value is rejected)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_bool(buf: &mut Vec<u8>, v: bool) {
     buf.push(u8::from(v));
 }
@@ -157,6 +164,7 @@ pub fn read_bool(bytes: &[u8], pos: &mut usize) -> Result<bool, crate::BinaryErr
 // 32-bit floats (4 bytes LE)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_f32(buf: &mut Vec<u8>, v: f32) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -177,6 +185,7 @@ pub fn read_f32(bytes: &[u8], pos: &mut usize) -> Result<f32, crate::BinaryError
 // 64-bit floats (8 bytes LE)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_f64(buf: &mut Vec<u8>, v: f64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -197,6 +206,7 @@ pub fn read_f64(bytes: &[u8], pos: &mut usize) -> Result<f64, crate::BinaryError
 // Optionals (presence bool, then the value when present)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_opt_str(buf: &mut Vec<u8>, value: Option<&str>) {
     match value {
         Some(s) => {
@@ -215,6 +225,7 @@ pub fn read_opt_str(bytes: &[u8], pos: &mut usize) -> Result<Option<String>, cra
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_opt_f32(buf: &mut Vec<u8>, value: Option<f32>) {
     match value {
         Some(v) => {
@@ -233,6 +244,7 @@ pub fn read_opt_f32(bytes: &[u8], pos: &mut usize) -> Result<Option<f32>, crate:
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_opt_u32(buf: &mut Vec<u8>, value: Option<u32>) {
     match value {
         Some(v) => {
@@ -255,6 +267,7 @@ pub fn read_opt_u32(bytes: &[u8], pos: &mut usize) -> Result<Option<u32>, crate:
 // Vectors of strings (u16 count, then each length-prefixed string)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 pub fn write_str_vec(buf: &mut Vec<u8>, values: &[String]) {
     write_u16(buf, values.len() as u16);
     for value in values {

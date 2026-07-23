@@ -10,7 +10,9 @@ pub mod binary_io;
 pub mod binary_value;
 pub mod value;
 
-pub use value::{from_value, to_value, Table, Value, ValueError};
+#[cfg(any(feature = "authoring", test))]
+pub use value::to_value;
+pub use value::{from_value, Table, Value, ValueError};
 
 /// Errors produced while decoding a binary payload.
 #[derive(Debug, thiserror::Error)]

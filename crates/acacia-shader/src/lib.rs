@@ -20,7 +20,9 @@ pub mod source_map;
 pub mod source_provider;
 pub mod variant_cache;
 
-pub use asset::{ComputeShaderMetadata, ShaderAsset, ShaderAssetCodecError, ShaderAssetLoader};
+#[cfg(feature = "compute")]
+pub use asset::ComputeShaderMetadata;
+pub use asset::{ShaderAsset, ShaderAssetCodecError, ShaderAssetLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
 pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};

@@ -125,7 +125,6 @@ pub struct AssetServer {
     providers: Vec<Arc<dyn AssetProvider>>,
     handles: DashMap<AssetId, UntypedHandle>,
     load_records: DashMap<AssetId, AssetLoadRecord>,
-    fallbacks: DashMap<TypeId, UntypedHandle>,
     /// Multi-threaded tokio runtime for async loads.
     #[cfg(not(target_arch = "wasm32"))]
     runtime: tokio::runtime::Runtime,

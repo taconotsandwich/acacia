@@ -173,7 +173,10 @@ fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVa
 
 pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<ShaderAsset, String> {
     let compute = reflect_compute_metadata(variant)?;
-    Ok(ShaderAsset::new(variant.key.clone(), compute))
+    Ok(match compute {
+        Some(metadata) => ShaderAsset::with_compute(variant.key.clone(), metadata),
+        None => ShaderAsset::new(variant.key.clone()),
+    })
 }
 
 fn reflect_compute_metadata(

@@ -36,6 +36,7 @@ impl fmt::Display for ShaderLibraryCodecError {
 impl std::error::Error for ShaderLibraryCodecError {}
 
 impl ShaderLibrary {
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Result<Vec<u8>, ShaderLibraryCodecError> {
         let mut blobs = BlobTable::default();
         for (_, package) in self.iter() {
@@ -95,6 +96,7 @@ impl ShaderLibrary {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn encode_variant(
     writer: &mut Writer,
     blobs: &BlobTable,
@@ -229,11 +231,13 @@ fn blob(blobs: &[Arc<[u8]>], index: u32) -> Result<Arc<[u8]>, ShaderLibraryCodec
         .ok_or_else(|| ShaderLibraryCodecError::new("blob index is out of range"))
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Default)]
 struct BlobTable {
     values: Vec<Arc<[u8]>>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl BlobTable {
     fn intern(&mut self, value: Arc<[u8]>) -> Result<u32, ShaderLibraryCodecError> {
         if let Some(index) = self.values.iter().position(|existing| **existing == *value) {
@@ -255,11 +259,13 @@ impl BlobTable {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 #[derive(Default)]
 struct Writer {
     output: Vec<u8>,
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl Writer {
     fn bytes(&mut self, value: &[u8]) {
         self.output.extend_from_slice(value);
@@ -410,6 +416,7 @@ impl<'a> Reader<'a> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 const fn stage_tag(stage: ShaderStage) -> u8 {
     match stage {
         ShaderStage::Vertex => 1,
@@ -429,6 +436,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, ShaderLibraryCodecError> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 const fn constant_type_tag(value: PipelineConstantType) -> u8 {
     match value {
         PipelineConstantType::Bool => 1,

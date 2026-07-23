@@ -2,9 +2,13 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::{Index, IndexMut};
 
-use serde::de::{DeserializeOwned, Error as _, MapAccess, SeqAccess, Visitor};
-use serde::ser::{SerializeMap, SerializeSeq};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::de::DeserializeOwned;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
+
+mod de;
+#[cfg(any(feature = "authoring", test))]
+mod ser;
 
 pub type Table = BTreeMap<String, Value>;
 
@@ -56,8 +60,27 @@ impl fmt::Display for Value {
 pub struct ValueError(String);
 
 impl ValueError {
-    fn message(message: impl Into<String>) -> Self {
+    pub(crate) fn message(message: impl Into<String>) -> Self {
         Self(message.into())
+    }
+}
+
+impl serde::de::Error for ValueError {
+    fn custom<T>(message: T) -> Self
+    where
+        T: fmt::Display,
+    {
+        Self::message(message.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl serde::ser::Error for ValueError {
+    fn custom<T>(message: T) -> Self
+    where
+        T: fmt::Display,
+    {
+        Self::message(message.to_string())
     }
 }
 
@@ -180,148 +203,6 @@ impl Value {
     }
 }
 
-impl Serialize for Value {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        match self {
-            Self::String(value) | Self::Datetime(value) => serializer.serialize_str(value),
-            Self::Integer(value) => serializer.serialize_i64(*value),
-            Self::Float(value) => serializer.serialize_f64(*value),
-            Self::Boolean(value) => serializer.serialize_bool(*value),
-            Self::Array(values) => {
-                let mut sequence = serializer.serialize_seq(Some(values.len()))?;
-                for value in values {
-                    sequence.serialize_element(value)?;
-                }
-                sequence.end()
-            }
-            Self::Table(values) => {
-                let mut map = serializer.serialize_map(Some(values.len()))?;
-                for (key, value) in values {
-                    map.serialize_entry(key, value)?;
-                }
-                map.end()
-            }
-        }
-    }
-}
-
-struct ValueVisitor;
-
-impl<'de> Visitor<'de> for ValueVisitor {
-    type Value = Value;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("an Acacia scalar, array, or string-keyed table")
-    }
-
-    fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
-        Ok(Value::Boolean(value))
-    }
-
-    fn visit_i8<E>(self, value: i8) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_i16<E>(self, value: i16) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_i32<E>(self, value: i32) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value))
-    }
-
-    fn visit_u8<E>(self, value: u8) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_u16<E>(self, value: u16) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_u32<E>(self, value: u32) -> Result<Self::Value, E> {
-        Ok(Value::Integer(value.into()))
-    }
-
-    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
-    where
-        E: serde::de::Error,
-    {
-        i64::try_from(value)
-            .map(Value::Integer)
-            .map_err(|_| E::custom(format!("integer {value} exceeds the Acacia value range")))
-    }
-
-    fn visit_f32<E>(self, value: f32) -> Result<Self::Value, E> {
-        Ok(Value::Float(value.into()))
-    }
-
-    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(Value::Float(value))
-    }
-
-    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
-        Ok(Value::String(value.to_owned()))
-    }
-
-    fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
-        Ok(Value::String(value))
-    }
-
-    fn visit_some<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Value::deserialize(deserializer)
-    }
-
-    fn visit_newtype_struct<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Value::deserialize(deserializer)
-    }
-
-    fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        let mut values = Vec::with_capacity(sequence.size_hint().unwrap_or(0));
-        while let Some(value) = sequence.next_element()? {
-            values.push(value);
-        }
-        Ok(Value::Array(values))
-    }
-
-    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-    where
-        A: MapAccess<'de>,
-    {
-        let mut values = Table::new();
-        while let Some((key, value)) = map.next_entry::<String, Value>()? {
-            if values.insert(key.clone(), value).is_some() {
-                return Err(A::Error::custom(format!("duplicate table key '{key}'")));
-            }
-        }
-        Ok(Value::Table(values))
-    }
-}
-
-impl<'de> Deserialize<'de> for Value {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        deserializer.deserialize_any(ValueVisitor)
-    }
-}
-
 impl From<String> for Value {
     fn from(value: String) -> Self {
         Self::String(value)
@@ -410,84 +291,25 @@ impl IndexMut<usize> for Value {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 pub fn to_value<T>(value: T) -> Result<Value, ValueError>
 where
     T: Serialize,
 {
-    let json =
-        serde_json::to_value(value).map_err(|error| ValueError::message(error.to_string()))?;
-    from_json(json)
+    ser::serialize(value)
 }
 
 pub fn from_value<T>(value: Value) -> Result<T, ValueError>
 where
     T: DeserializeOwned,
 {
-    let json = into_json(value)?;
-    serde_json::from_value(json).map_err(|error| ValueError::message(error.to_string()))
-}
-
-fn from_json(value: serde_json::Value) -> Result<Value, ValueError> {
-    match value {
-        serde_json::Value::Null => Err(ValueError::message(
-            "null has no Acacia value representation",
-        )),
-        serde_json::Value::Bool(value) => Ok(Value::Boolean(value)),
-        serde_json::Value::Number(value) => {
-            if let Some(value) = value.as_i64() {
-                Ok(Value::Integer(value))
-            } else if let Some(value) = value.as_u64() {
-                i64::try_from(value).map(Value::Integer).map_err(|_| {
-                    ValueError::message(format!("integer {value} exceeds the Acacia value range"))
-                })
-            } else {
-                value
-                    .as_f64()
-                    .map(Value::Float)
-                    .ok_or_else(|| ValueError::message("invalid JSON number"))
-            }
-        }
-        serde_json::Value::String(value) => Ok(Value::String(value)),
-        serde_json::Value::Array(values) => values
-            .into_iter()
-            .map(from_json)
-            .collect::<Result<Vec<_>, _>>()
-            .map(Value::Array),
-        serde_json::Value::Object(values) => values
-            .into_iter()
-            .filter(|(_, value)| !value.is_null())
-            .map(|(key, value)| Ok((key, from_json(value)?)))
-            .collect::<Result<Table, _>>()
-            .map(Value::Table),
-    }
-}
-
-fn into_json(value: Value) -> Result<serde_json::Value, ValueError> {
-    match value {
-        Value::String(value) | Value::Datetime(value) => Ok(serde_json::Value::String(value)),
-        Value::Integer(value) => Ok(serde_json::Value::Number(value.into())),
-        Value::Float(value) => serde_json::Number::from_f64(value)
-            .map(serde_json::Value::Number)
-            .ok_or_else(|| {
-                ValueError::message("non-finite float cannot be deserialized through serde")
-            }),
-        Value::Boolean(value) => Ok(serde_json::Value::Bool(value)),
-        Value::Array(values) => values
-            .into_iter()
-            .map(into_json)
-            .collect::<Result<Vec<_>, _>>()
-            .map(serde_json::Value::Array),
-        Value::Table(values) => values
-            .into_iter()
-            .map(|(key, value)| Ok((key, into_json(value)?)))
-            .collect::<Result<serde_json::Map<_, _>, _>>()
-            .map(serde_json::Value::Object),
-    }
+    T::deserialize(value)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::Deserialize;
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Fixture {
@@ -501,6 +323,14 @@ mod tests {
     struct OptionalFixture {
         name: String,
         note: Option<String>,
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    enum Mode {
+        Idle,
+        Named(String),
+        Pair(i32, bool),
+        Config { enabled: bool },
     }
 
     #[test]
@@ -532,6 +362,37 @@ mod tests {
     #[test]
     fn absent_array_elements_are_rejected_instead_of_changing_positions() {
         let error = to_value(vec![Some(1_i32), None]).unwrap_err();
-        assert_eq!(error.to_string(), "null has no Acacia value representation");
+        assert_eq!(error.to_string(), "null has no Acacia array representation");
+    }
+
+    #[test]
+    fn direct_value_deserializer_supports_serde_enum_shapes() {
+        for mode in [
+            Mode::Idle,
+            Mode::Named("player".to_owned()),
+            Mode::Pair(7, true),
+            Mode::Config { enabled: false },
+        ] {
+            let value = to_value(&mode).unwrap();
+            assert_eq!(from_value::<Mode>(value).unwrap(), mode);
+        }
+    }
+
+    #[test]
+    fn direct_serializer_rejects_values_the_binary_tree_cannot_represent() {
+        assert_eq!(
+            to_value(None::<i32>).unwrap_err().to_string(),
+            "null has no Acacia value representation"
+        );
+        assert_eq!(
+            to_value(f64::NAN).unwrap_err().to_string(),
+            "non-finite float has no Acacia value representation"
+        );
+        assert_eq!(
+            from_value::<f64>(Value::Float(f64::INFINITY))
+                .unwrap_err()
+                .to_string(),
+            "non-finite float cannot be deserialized"
+        );
     }
 }

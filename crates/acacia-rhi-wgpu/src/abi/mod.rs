@@ -4,7 +4,9 @@ use std::{error::Error, fmt};
 
 use acacia_rhi::{ShaderEntryPointId, ShaderStage, ShaderStages};
 
-pub use codec::{decode_wgpu_backend_abi, encode_wgpu_backend_abi};
+pub use codec::decode_wgpu_backend_abi;
+#[cfg(any(feature = "authoring", test))]
+pub use codec::encode_wgpu_backend_abi;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WgpuAbiError {

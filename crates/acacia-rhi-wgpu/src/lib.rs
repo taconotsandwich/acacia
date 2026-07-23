@@ -25,8 +25,9 @@ mod surface;
 mod table;
 mod transfer_validation;
 
+#[cfg(any(feature = "authoring", test))]
+pub use abi::encode_wgpu_backend_abi;
 pub use abi::{
-    decode_wgpu_backend_abi, encode_wgpu_backend_abi, WgpuAbiError, WgpuBackendAbi,
-    WgpuEntryPointAbi, WgpuOverrideMap,
+    decode_wgpu_backend_abi, WgpuAbiError, WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap,
 };
 pub use factory::WgpuBackendFactory;

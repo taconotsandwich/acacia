@@ -594,7 +594,6 @@ impl Plugin for MeshPlugin {
     fn build(&self, app: &mut App) {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
-        server.register_fallback(primitives::cube_mesh());
     }
 }
 

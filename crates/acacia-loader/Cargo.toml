@@ -5,7 +5,12 @@ edition = "2021"
 
 [features]
 default = []
-authoring = ["dep:toml", "development"]
+authoring = [
+    "dep:toml",
+    "development",
+    "acacia-asset/authoring",
+    "acacia-binary/authoring",
+]
 development = []
 hot-reload = []
 http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
@@ -35,6 +40,8 @@ webpki-root-certs = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["authoring"] }
 wiremock.workspace = true
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-image = { path = "../acacia-image" }
