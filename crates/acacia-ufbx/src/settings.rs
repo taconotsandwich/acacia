@@ -2,11 +2,11 @@
 //!
 //! The shared [`ModelImportSettings`] is a plain-deserialize schema. This module
 //! turns it into a [`ResolvedSettings`]: material/texture references become
-//! [`AssetId`]s (via [`ImportContext::resolve_asset_reference`]), overrides are
+//! [`AssetId`]s (via [`ImportExecuteRequest::resolve_asset_reference`]), overrides are
 //! range-validated, and the `material_pipeline` string is parsed. Fuzzy material
 //! and texture name matching uses the exact v1 sidecar keys.
 
-use acacia_asset::{AssetRegistryError, ImportContext};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest};
 use acacia_core::AssetId;
 use acacia_model_import::{
     MaterialPipeline, MaterialSettingsFile, ModelImportSettings, TextureColorSpacePolicy,
@@ -69,7 +69,7 @@ impl ResolvedSettings {
     /// messages; the resolution logic is format-independent.
     pub fn resolve(
         raw: &ModelImportSettings,
-        ctx: &ImportContext,
+        ctx: &ImportExecuteRequest,
         format: &str,
     ) -> Result<Self, AssetRegistryError> {
         let scale = if raw.scale.is_finite() && raw.scale > 0.0 {
@@ -180,7 +180,7 @@ impl ResolvedSettings {
 }
 
 fn resolve_optional(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     material_name: &str,
     value: Option<&str>,
 ) -> Result<Option<AssetId>, AssetRegistryError> {
@@ -190,7 +190,7 @@ fn resolve_optional(
 }
 
 fn resolve_reference(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     owner: &str,
     value: &str,
 ) -> Result<AssetId, AssetRegistryError> {

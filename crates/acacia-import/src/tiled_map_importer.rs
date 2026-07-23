@@ -30,8 +30,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
 use acacia_node::file::{
@@ -76,10 +76,9 @@ impl Importer for TiledMapImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let text = fs::read_to_string(source)?;
         let map = crate::tiled_map::from_str(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -87,13 +86,11 @@ impl Importer for TiledMapImporter {
                 source.display()
             ))
         })?;
-        Ok(ImportAnalysis {
-            fingerprint_inputs: tilesets::fingerprint_inputs(source, &map),
-            claimed_sources: Vec::new(),
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(tilesets::fingerprint_inputs(source, &map))?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(&ctx.source_path);
         let ext = source_path
             .extension()
@@ -126,7 +123,7 @@ impl Importer for TiledMapImporter {
             .unwrap_or("map");
 
         // Set up cache directory.
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id);
         let cache_path_obj = Path::new(&cache_bin);
         let cache_parent = cache_path_obj.parent().ok_or_else(|| {
             AssetRegistryError::Import("map cache path has no parent".to_string())
@@ -391,14 +388,12 @@ impl Importer for TiledMapImporter {
         })?;
         let node_output_path = cache_parent.join(format!("{}.acacia", ctx.asset_id));
         fs::write(&node_output_path, &node_bytes)?;
-        let node_hash = hash_bytes(&node_bytes);
 
         let primary = ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,
             type_name: "Node".to_string(),
             output_path: node_output_path.to_string_lossy().to_string(),
-            output_hash: node_hash.clone(),
             dependencies: Vec::new(),
         };
 

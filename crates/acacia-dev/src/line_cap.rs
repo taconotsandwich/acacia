@@ -19,7 +19,6 @@ const GENERATED_EXEMPTIONS: [&str; 5] = [
 // under the cap and deleting its entry is the sole exit path. Keep sorted by
 // path.
 const LEGACY_OVER_CAP: &[(&str, usize)] = &[
-    ("crates/acacia-aseprite/tests/importer.rs", 647),
     (
         "crates/acacia-build/src/build/tests/content_group_tests.rs",
         641,
@@ -51,7 +50,6 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     ("crates/acacia-graph/src/command.rs", 764),
     ("crates/acacia-graph/src/source.rs", 1124),
     ("crates/acacia-graph/tests/transactions.rs", 718),
-    ("crates/acacia-import/src/acaciadata_graph.rs", 892),
     ("crates/acacia-material/tests/authored_merge.rs", 659),
     (
         "crates/acacia-node/src/load/error_variant_tests/validation.rs",
@@ -313,8 +311,11 @@ mod tests {
 
     #[test]
     fn listed_file_below_recorded_count_fails() {
-        let (path, recorded) = LEGACY_OVER_CAP[0];
-        assert!(recorded > LINE_CAP + 1, "fixture must stay above the cap");
+        let (path, recorded) = LEGACY_OVER_CAP
+            .iter()
+            .copied()
+            .find(|(_, recorded)| *recorded > LINE_CAP + 1)
+            .expect("fixture must stay above the cap");
         assert_eq!(
             classify(Path::new(path), recorded - 1),
             Verdict::LegacyDrifted { recorded }

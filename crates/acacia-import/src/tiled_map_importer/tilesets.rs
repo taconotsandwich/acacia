@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportContext, ImportOutput};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
@@ -44,7 +44,7 @@ pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf
 }
 
 pub(super) fn emit(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     map_path: &Path,
     map: &TiledMap,
 ) -> Result<(Vec<ImportOutput>, Vec<TilesetInfo>), AssetRegistryError> {
@@ -67,7 +67,6 @@ pub(super) fn emit(
             }
             TilesetRef::External { first_gid, source } => {
                 let metadata_path = map_dir.join(source);
-                ctx.add_fingerprint_input(metadata_path.clone());
                 let metadata = fs::read_to_string(&metadata_path).map_err(|error| {
                     AssetRegistryError::Import(format!(
                         "failed to read external Tiled tileset '{}': {error}",
@@ -100,7 +99,7 @@ pub(super) fn emit(
 }
 
 fn emit_one(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     first_gid: u32,
     tileset: &TiledTileset,
     image_path: &Path,
@@ -125,7 +124,7 @@ fn emit_one(
 }
 
 fn texture_settings(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     image_path: &Path,
 ) -> Result<TiledTilesetTextureSettings, AssetRegistryError> {
     let target_default = ctx.target.texture_format();

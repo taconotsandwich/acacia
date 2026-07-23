@@ -16,8 +16,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
@@ -42,20 +42,12 @@ impl ObjImporter {
     /// standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         let source = PathBuf::from(&ctx.source_path);
         let raw = load_sidecar(&source)?;
         let resolved = ResolvedSettings::resolve(&raw, ctx, "OBJ")?;
-
-        // Register every file the import reads through the same discovery
-        // `analyze` uses, so the pre-flight and post-import fingerprints
-        // agree and editing any of them (or creating a currently-missing one)
-        // triggers a reimport.
-        for input in model_input_files(&source) {
-            ctx.add_fingerprint_input(input);
-        }
 
         let bytes = fs::read(&source)?;
         let mtl_data = read_material_library(&mtl_candidate_paths(&source, &bytes));
@@ -83,21 +75,19 @@ impl Importer for ObjImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let sidecar = obj_import_settings_path(source);
-        Ok(ImportAnalysis {
-            fingerprint_inputs: model_input_files(source),
-            claimed_sources: vec![sidecar],
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(model_input_files(source))?
+            .with_claimed_sources(vec![sidecar])?)
     }
 }
 
@@ -372,13 +362,18 @@ mod tests {
         fs::write(&mtl, "newmtl Material\n").expect("write mtl");
 
         let analysis = ObjImporter
-            .analyze(&obj, dir.path(), &acacia_asset::ImporterSettings::empty())
+            .analyze(&ImportAnalyzeRequest {
+                source_path: obj.to_string_lossy().to_string(),
+                asset_dir: dir.path().to_string_lossy().to_string(),
+                settings: acacia_asset::ImporterSettings::empty(),
+                target: acacia_asset::ImportTarget::default(),
+            })
             .expect("analyze OBJ");
         assert_eq!(
-            analysis.claimed_sources,
+            analysis.claimed_sources(),
             vec![obj_import_settings_path(&obj)]
         );
-        assert!(!analysis.claimed_sources.contains(&mtl));
-        assert!(analysis.fingerprint_inputs.contains(&mtl));
+        assert!(!analysis.claimed_sources().contains(&mtl));
+        assert!(analysis.fingerprint_inputs().contains(&mtl));
     }
 }

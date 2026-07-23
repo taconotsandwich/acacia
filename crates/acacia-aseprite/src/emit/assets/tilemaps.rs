@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
+use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, InputColorSpace,
@@ -15,6 +15,7 @@ use acacia_tilemap::{TileCell, TileData};
 use glam::Vec2;
 
 use super::{sprite_common, write_file};
+use crate::emit::derived_asset_id;
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TilemapCel, Tileset};
 
 mod animation;
@@ -166,7 +167,7 @@ pub(super) fn plan_native_tilesets(
 }
 
 pub(super) fn emit_tilemaps(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     tileset_plans: &[NativeTilesetPlan],
 ) -> Result<(Vec<ImportOutput>, Vec<EmittedTilemapFrame>), AsepriteError> {
@@ -202,7 +203,7 @@ pub(super) fn emit_tilemaps(
             };
             let bytes = TileData::from_tiles(cells).to_bytes();
             let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.bin");
-            let asset_id = ctx.subasset_id(&fragment);
+            let asset_id = derived_asset_id(ctx, &fragment)?;
             let path = cache_path_for_subasset(ctx, asset_id, "bin");
             write_file(&path, &bytes)?;
             outputs.push(ImportOutput {
@@ -210,7 +211,6 @@ pub(super) fn emit_tilemaps(
                 subasset: Some(fragment),
                 type_name: "TileData".to_string(),
                 output_path: path,
-                output_hash: hash_bytes(&bytes),
                 dependencies: Vec::new(),
             });
             emitted.push(EmittedTilemapFrame {
@@ -301,7 +301,7 @@ fn canonical_tilemap_cells(
 }
 
 pub(super) fn emit_tilesets(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     settings: &AsepriteImportSettings,
     plans: &[NativeTilesetPlan],
@@ -323,7 +323,7 @@ pub(super) fn emit_tilesets(
         let mut sheet =
             build_native_tileset_sheet(&source, tileset, plan, ctx.target.max_texture_size())?;
         let texture_fragment = format!("tileset/{index:04}/texture.tex");
-        let texture_id = ctx.subasset_id(&texture_fragment);
+        let texture_id = derived_asset_id(ctx, &texture_fragment)?;
         let rgba = std::mem::take(&mut sheet.rgba);
         let baked = bake_atex_texture(
             rgba,
@@ -348,7 +348,6 @@ pub(super) fn emit_tilesets(
             subasset: Some(texture_fragment),
             type_name: "Texture".to_string(),
             output_path: texture_path,
-            output_hash: hash_bytes(&baked.atex),
             dependencies: Vec::new(),
         });
 
@@ -407,7 +406,7 @@ pub(super) fn emit_tilesets(
             .map_err(|error| AsepriteError::Import(error.to_string()))?,
         );
         let stored = StoredTileset {
-            atlas: ctx.subasset_id(&atlas_fragment),
+            atlas: derived_asset_id(ctx, &atlas_fragment)?,
             tile_size: [tile_width, tile_height],
             tiles: (0..emitted_tile_count)
                 .map(|tile| StoredTileDef {
@@ -425,7 +424,7 @@ pub(super) fn emit_tilesets(
             ))
         })?;
         let fragment = format!("tileset/{index:04}.tileset");
-        let asset_id = ctx.subasset_id(&fragment);
+        let asset_id = derived_asset_id(ctx, &fragment)?;
         let path = cache_path_for_subasset(ctx, asset_id, "tileset");
         write_file(&path, &bytes)?;
         outputs.push(ImportOutput {
@@ -433,7 +432,6 @@ pub(super) fn emit_tilesets(
             subasset: Some(fragment),
             type_name: "Tileset".to_string(),
             output_path: path,
-            output_hash: hash_bytes(&bytes),
             dependencies: vec![stored.atlas],
         });
         ids.push(asset_id);

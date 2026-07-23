@@ -6,7 +6,7 @@ use acacia_project::{
     native_plugins::{prepare_host_importer_artifacts, NativePluginError},
 };
 
-use crate::{ImporterRegistrationError, ImporterRegistry, NativeImporterAdapter};
+use crate::{ImporterCatalogError, ImporterRegistry, NativeImporterAdapter};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
@@ -31,7 +31,7 @@ pub enum ProjectImporterCatalogError {
     RegisterImporter {
         plugin: String,
         importer: String,
-        source: ImporterRegistrationError,
+        source: ImporterCatalogError,
     },
 }
 

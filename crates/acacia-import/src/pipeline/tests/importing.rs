@@ -297,14 +297,15 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
 }
 
 #[test]
-fn import_file_preserves_canonical_registry_subasset_identity() {
+fn import_file_derives_subasset_identity_from_source_and_fragment() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
     let cache_dir = project_dir.join(".acacia-cache/test");
     fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_id = acacia_core::AssetId::new();
-    let subasset_id = acacia_core::AssetId::new();
+    let subasset_id =
+        acacia_core::AssetId::subasset(source_id, "material/0.acaciadata");
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
 
@@ -319,12 +320,6 @@ key = "project://assets/hero.multi"
 type_name = "Mesh"
 labels = []
 
-[[assets]]
-id = "{subasset_id}"
-path = "assets/hero.multi#material/0.acaciadata"
-key = "project://assets/hero.multi#material/0.acaciadata"
-type_name = "Material"
-labels = []
 "#
     );
     let registry_path = project_dir.join("assets.registry");

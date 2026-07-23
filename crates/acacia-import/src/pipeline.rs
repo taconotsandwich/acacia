@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget, Importer};
+use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget, Importer, ImporterCatalogError};
 use acacia_core::AssetId;
 
-use crate::registry::{ImporterRegistrationError, ImporterRegistry};
+use crate::registry::ImporterRegistry;
 
 #[path = "pipeline/cache_rollback.rs"]
 mod cache_rollback;
@@ -120,7 +120,7 @@ impl ImportPipeline {
     pub fn register_importer(
         &mut self,
         importer: impl Importer,
-    ) -> Result<(), ImporterRegistrationError> {
+    ) -> Result<(), ImporterCatalogError> {
         self.importer_registry.register(importer)
     }
 

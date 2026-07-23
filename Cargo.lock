@@ -922,6 +922,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-import-protocol"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-import-support"
 version = "0.1.0"
 dependencies = [

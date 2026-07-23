@@ -35,9 +35,10 @@ pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostRespons
     };
     EditorHostResponse::success(Some(EditorHostValue::List(
         registry
-            .descriptors()
-            .into_iter()
-            .map(importer_descriptor_value)
+            .catalog()
+            .importers()
+            .iter()
+            .map(|entry| importer_descriptor_value(entry.metadata().clone()))
             .collect(),
     )))
 }

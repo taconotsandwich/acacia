@@ -21,7 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
     ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
@@ -67,23 +67,20 @@ impl Importer for TilesetImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let metadata_inputs = tiled_metadata_inputs(source);
         let fingerprint_inputs = if metadata_inputs.is_empty() {
             find_sibling_image(source).into_iter().collect()
         } else {
             metadata_inputs
         };
-        Ok(ImportAnalysis {
-            fingerprint_inputs,
-            claimed_sources: Vec::new(),
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(fingerprint_inputs)?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(&ctx.source_path);
 
         // Step 1: parse the descriptor TOML.
@@ -112,7 +109,6 @@ impl Importer for TilesetImporter {
                 source_path.display()
             ))
         })?;
-        ctx.add_fingerprint_input(img_path.clone());
 
         // Step 3: decode source image to RGBA8.
         let img_bytes = fs::read(&img_path)?;
@@ -200,7 +196,7 @@ impl Importer for TilesetImporter {
             .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("tileset cache path has no parent".to_string())
@@ -219,14 +215,12 @@ impl Importer for TilesetImporter {
         tex_data.extend_from_slice(&mip_len.to_le_bytes());
         tex_data.extend_from_slice(&mip.data);
         fs::write(&tex_output_path, &tex_data)?;
-        let tex_hash = hash_file(&tex_output_path)?;
 
         let primary = ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: tex_output_path.to_string_lossy().to_string(),
-            output_hash: tex_hash.clone(),
             dependencies: Vec::new(),
         };
 
@@ -273,8 +267,8 @@ impl Importer for TilesetImporter {
         )?;
 
         // Step 8 & 9: build StoredTileset and write its cache file.
-        let atlas_subasset_id = ctx.subasset_id("atlas.atlas");
-        let tileset_subasset_id = ctx.subasset_id("tileset.tileset");
+        let atlas_subasset_id = ctx.subasset_id("atlas.atlas")?;
+        let tileset_subasset_id = ctx.subasset_id("tileset.tileset")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
@@ -282,14 +276,12 @@ impl Importer for TilesetImporter {
         })?;
         let tileset_cache_path = cache_parent.join(format!("{}.tileset", tileset_subasset_id));
         fs::write(&tileset_cache_path, &tileset_bytes)?;
-        let tileset_hash = hash_bytes(&tileset_bytes);
 
         let tileset_output = ImportOutput {
             asset_id: tileset_subasset_id,
             subasset: Some("tileset.tileset".to_string()),
             type_name: "Tileset".to_string(),
             output_path: tileset_cache_path.to_string_lossy().to_string(),
-            output_hash: tileset_hash,
             dependencies: vec![atlas_subasset_id],
         };
 
@@ -308,14 +300,13 @@ impl Importer for TilesetImporter {
 // ---------------------------------------------------------------------------
 
 fn import_tiled_metadata(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     descriptor_path: &Path,
     metadata_source: &str,
     texture_settings: &TilesetTextureSettings,
 ) -> Result<ImportResult, AssetRegistryError> {
     let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
     let metadata_path = descriptor_dir.join(metadata_source);
-    ctx.add_fingerprint_input(metadata_path.clone());
 
     let metadata_text = fs::read_to_string(&metadata_path).map_err(|error| {
         AssetRegistryError::Import(format!(
@@ -409,7 +400,7 @@ fn push_tiled_metadata_source(mode: &Option<SlicingMode>, sources: &mut Vec<Stri
 }
 
 fn resolve_tileset_texture_format(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     settings: &TilesetTextureSettings,
 ) -> TextureFormatOverride {
     match settings.format {

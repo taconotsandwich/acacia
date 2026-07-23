@@ -6,8 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult, ImportStage, Importer,
+    ImporterMetadata,
 };
 
 use crate::terrain_settings::{TerrainImportRole, TerrainImportSettings};
@@ -31,16 +31,24 @@ impl Importer for TerrainTileImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::copy(source, &output_path)?;
 
-        let output_hash = hash_file(&output_path)?;
         let extension = source
             .extension()
             .and_then(|ext| ext.to_str())
@@ -56,7 +64,6 @@ impl Importer for TerrainTileImporter {
             ctx.asset_id,
             "TerrainTileData".to_string(),
             output_path.to_string_lossy().to_string(),
-            output_hash,
             std::mem::take(&mut ctx.dependencies),
         ))
     }
@@ -108,7 +115,7 @@ pub(crate) fn terrain_fingerprint_inputs(source: &Path) -> Vec<PathBuf> {
 }
 
 pub(crate) fn try_import_terrain_source_image(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
 ) -> Result<Option<ImportResult>, AssetRegistryError> {
     let source = Path::new(&ctx.source_path).to_path_buf();
     let Some(settings) = TerrainImportSettings::load_for_source(&source)? else {
@@ -127,14 +134,12 @@ pub(crate) fn try_import_terrain_source_image(
     let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
     for relative in &settings.splatmaps {
         let path = base_dir.join(relative);
-        ctx.add_fingerprint_input(path.clone());
         splatmaps.push(acacia_terrain_import::load_image(&path, "splatmap").map_err(import_err)?);
     }
 
     let hole_mask = match &settings.holes {
         Some(relative) => {
             let path = base_dir.join(relative);
-            ctx.add_fingerprint_input(path.clone());
             Some(acacia_terrain_import::load_image(&path, "hole_mask").map_err(import_err)?)
         }
         None => None,
@@ -143,7 +148,6 @@ pub(crate) fn try_import_terrain_source_image(
     let detail_density = match &settings.detail_density {
         Some(relative) => {
             let path = base_dir.join(relative);
-            ctx.add_fingerprint_input(path.clone());
             Some(acacia_terrain_import::load_image(&path, "detail_density").map_err(import_err)?)
         }
         None => None,
@@ -157,7 +161,7 @@ pub(crate) fn try_import_terrain_source_image(
     .map_err(import_err)?;
     let hole_threshold = settings.hole_threshold.unwrap_or(127);
 
-    let output_path_str = ctx.cache_path(ctx.asset_id);
+    let output_path_str = ctx.output_path(ctx.asset_id);
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -194,13 +198,10 @@ pub(crate) fn try_import_terrain_source_image(
     };
     let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
     fs::write(&output_path, &bytes)?;
-    let output_hash = hash_file(&output_path)?;
-
     Ok(Some(ImportResult::single(
         ctx.asset_id,
         "TerrainTileData".to_string(),
         output_path.to_string_lossy().to_string(),
-        output_hash,
         std::mem::take(&mut ctx.dependencies),
     )))
 }
@@ -215,7 +216,7 @@ pub(crate) fn try_import_terrain_source_image(
 /// multi-output convention.
 #[allow(clippy::too_many_arguments)]
 fn import_split_tiles(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     split: u32,
     settings: &TerrainImportSettings,
     format: crate::terrain_settings::TerrainHeightmapFormat,
@@ -274,18 +275,15 @@ fn import_split_tiles(
             (ctx.asset_id, None)
         } else {
             let fragment = format!("tile/x{x}-y{y}.terrain-tile");
-            (ctx.subasset_id(&fragment), Some(fragment))
+            (ctx.subasset_id(&fragment)?, Some(fragment))
         };
-        let tile_output_path = PathBuf::from(ctx.cache_path(tile_asset_id));
+        let tile_output_path = PathBuf::from(ctx.output_path(tile_asset_id));
         fs::write(&tile_output_path, &bytes)?;
-        let output_hash = hash_file(&tile_output_path)?;
-
         outputs.push(ImportOutput {
             asset_id: tile_asset_id,
             subasset,
             type_name: "TerrainTileData".to_string(),
             output_path: tile_output_path.to_string_lossy().to_string(),
-            output_hash,
             dependencies: Vec::new(),
         });
     }
@@ -299,23 +297,16 @@ fn import_err(err: acacia_terrain_import::ImportError) -> AssetRegistryError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_core::AssetId;
-    use std::collections::HashMap;
 
-    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportContext {
-        ImportContext {
-            asset_id: AssetId::new(),
-            source_path: source.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-            fingerprint_inputs: Vec::new(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: Default::default(),
-        }
+    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
+        crate::test_support::execute_request(
+            AssetId::new(),
+            source.to_string_lossy(),
+            cache_dir.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+        )
     }
 
     fn temp() -> std::path::PathBuf {
@@ -483,7 +474,7 @@ mod tests {
         let source = asset_dir.join("world-x0-y0.terrain-tile");
         fs::write(&source, b"payload").expect("write source");
         let mut ctx = make_ctx(&cache_dir, &source);
-        let result = TerrainTileImporter.import(&mut ctx).expect("import");
+        let result = TerrainTileImporter.execute(&mut ctx).expect("import");
         assert_eq!(result.outputs[0].type_name, "TerrainTileData");
     }
 }

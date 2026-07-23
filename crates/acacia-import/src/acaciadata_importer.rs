@@ -11,12 +11,11 @@ use std::path::Path;
 use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
-use acacia_asset::hash_bytes;
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use acacia_asset::ImportOutput;
 use acacia_asset::{
-    read_acaciadata_type_header, AssetRegistryError, ImportContext, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
+    ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d", test))]
 use acacia_core::AssetId;
@@ -264,7 +263,10 @@ impl AcaciaDataImporter {
         self
     }
 
-    fn import_graph(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn import_graph(
+        &self,
+        ctx: &mut ImportExecuteRequest,
+    ) -> Result<ImportResult, AssetRegistryError> {
         #[cfg(feature = "acacia-graph")]
         {
             crate::acaciadata_graph::import_graph(ctx, &self.graph_compilers)
@@ -277,7 +279,7 @@ impl AcaciaDataImporter {
 
     fn import_animation_clip_2d(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.render2d_enabled {
             return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d");
@@ -294,7 +296,7 @@ impl AcaciaDataImporter {
 
     fn import_animation_clip_3d(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation_enabled {
             return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation");
@@ -330,12 +332,16 @@ impl Importer for AcaciaDataImporter {
         )
     }
 
-    fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
         // The default salt is the importer version. A `Graph` source additionally
         // selects a domain compiler, so its salt folds in the authored domain and
         // that compiler's version — a compiler bump then invalidates an otherwise
         // unchanged source. Other typed envelopes are fully described by the
         // importer version and their type discriminator.
+        let source = Path::new(&request.source_path);
         let type_name = read_acaciadata_type_header(source)?;
         let selected = match type_name.as_str() {
             #[cfg(feature = "acacia-graph")]
@@ -345,14 +351,16 @@ impl Importer for AcaciaDataImporter {
             ),
             other => format!("type:{other}"),
         };
-        Ok(format!("{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"))
+        Ok(ImportAnalysis::new(format!(
+            "{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"
+        ))?)
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         match read_acaciadata_type_header(source)?.as_str() {
             "AnimationClip2D" => self.import_animation_clip_2d(ctx),
@@ -364,7 +372,7 @@ impl Importer for AcaciaDataImporter {
 }
 
 fn bake_typed_acaciadata(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     type_name: String,
 ) -> Result<ImportResult, AssetRegistryError> {
     let source = Path::new(&ctx.source_path);
@@ -373,24 +381,22 @@ fn bake_typed_acaciadata(
         AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
     })?;
     let bytes = acacia_binary::binary_value::encode(&value);
-    let output_path_str = ctx.cache_path(ctx.asset_id);
+    let output_path_str = ctx.output_path(ctx.asset_id);
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
     }
     fs::write(&output_path, &bytes)?;
-    let output_hash = hash_bytes(&bytes);
     Ok(ImportResult::single(
         ctx.asset_id,
         type_name,
         output_path.to_string_lossy().to_string(),
-        output_hash,
         std::mem::take(&mut ctx.dependencies),
     ))
 }
 
 fn unsupported_typed_acaciadata(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     type_name: &str,
     package: &str,
 ) -> Result<ImportResult, AssetRegistryError> {
@@ -401,7 +407,9 @@ fn unsupported_typed_acaciadata(
 }
 
 #[cfg(feature = "acacia-render2d")]
-fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+fn import_animation_clip_2d(
+    ctx: &mut ImportExecuteRequest,
+) -> Result<ImportResult, AssetRegistryError> {
     let text = fs::read_to_string(&ctx.source_path)?;
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path))
@@ -477,7 +485,9 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
 }
 
 #[cfg(feature = "acacia-animation")]
-fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+fn import_animation_clip_3d(
+    ctx: &mut ImportExecuteRequest,
+) -> Result<ImportResult, AssetRegistryError> {
     let text = fs::read_to_string(&ctx.source_path)?;
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path))
@@ -574,13 +584,13 @@ fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
 
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 fn write_single_output(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     type_name: &str,
     extension: &str,
     bytes: &[u8],
     dependencies: Vec<AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let cache_bin = ctx.cache_path(ctx.asset_id);
+    let cache_bin = ctx.output_path(ctx.asset_id);
     let cache_bin_path = Path::new(&cache_bin);
     let cache_parent = cache_bin_path.parent().ok_or_else(|| {
         AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
@@ -588,14 +598,12 @@ fn write_single_output(
     fs::create_dir_all(cache_parent)?;
     let output_path = cache_parent.join(format!("{}.{}", ctx.asset_id, extension));
     fs::write(&output_path, bytes)?;
-    let output_hash = hash_bytes(bytes);
     Ok(ImportResult {
         outputs: vec![ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,
             type_name: type_name.to_string(),
             output_path: output_path.to_string_lossy().to_string(),
-            output_hash,
             dependencies,
         }],
     })

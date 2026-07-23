@@ -65,3 +65,17 @@ impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryErro
         Self::Import(error.to_string())
     }
 }
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportAnalysisError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportAnalysisError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportExecuteRequestError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportExecuteRequestError) -> Self {
+        Self::Import(error.to_string())
+    }
+}

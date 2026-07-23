@@ -63,6 +63,57 @@ pub mod ui_document_importer;
 pub mod video_importer;
 pub mod watcher;
 
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    use acacia_asset::{
+        AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImporterSettings,
+    };
+    use acacia_core::AssetId;
+
+    pub(crate) fn execute_request(
+        asset_id: AssetId,
+        source_path: impl Into<String>,
+        output_dir: impl Into<String>,
+        settings: ImporterSettings,
+    ) -> ImportExecuteRequest {
+        let source_path = source_path.into();
+        let asset_dir = Path::new(&source_path)
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_string_lossy()
+            .to_string();
+        let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
+        let asset_ids_by_path = BTreeMap::from([(source_key.clone(), asset_id)]);
+        ImportExecuteRequest::new(
+            asset_id,
+            source_path,
+            output_dir,
+            asset_dir,
+            source_key,
+            asset_ids_by_path,
+            settings,
+            ImportTarget::default(),
+        )
+        .unwrap()
+    }
+
+    pub(crate) fn analyze_request(
+        source_path: impl Into<String>,
+        asset_dir: impl Into<String>,
+    ) -> ImportAnalyzeRequest {
+        ImportAnalyzeRequest {
+            source_path: source_path.into(),
+            asset_dir: asset_dir.into(),
+            settings: ImporterSettings::empty(),
+            target: ImportTarget::default(),
+        }
+    }
+}
+
+pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub use acaciadata_importer::AcaciaDataImporter;
@@ -92,7 +143,7 @@ pub use pipeline::{
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::{project_importer_registry, HostPluginRole, ProjectImporterCatalogError};
-pub use registry::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
+pub use registry::{ImporterRegistry, ImporterResolutionError};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;
 #[cfg(feature = "acacia-render2d")]

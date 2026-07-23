@@ -13,8 +13,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 use base64::Engine;
@@ -38,7 +38,7 @@ impl GltfImporter {
     /// like standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
@@ -46,7 +46,7 @@ impl GltfImporter {
 
     pub fn import_with_encoder_and_animation(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
         animation_enabled: bool,
     ) -> Result<ImportResult, AssetRegistryError> {
@@ -58,14 +58,6 @@ impl GltfImporter {
             raw.import_morphs = false;
         }
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
-
-        // Register every file the import reads through the same discovery
-        // `analyze` uses, so the pre-flight and post-import fingerprints
-        // agree and editing the sidecar or any external buffer/image (or creating
-        // a currently-missing one) triggers a reimport.
-        for input in model_input_files(&source) {
-            ctx.add_fingerprint_input(input);
-        }
 
         let bytes = fs::read(&source)?;
         let gltf = gltf::Gltf::from_slice(&bytes)
@@ -120,21 +112,19 @@ impl Importer for GltfImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let sidecar = gltf_import_settings_path(source);
-        Ok(ImportAnalysis {
-            fingerprint_inputs: model_input_files(source),
-            claimed_sources: vec![sidecar],
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(model_input_files(source))?
+            .with_claimed_sources(vec![sidecar])?)
     }
 }
 
@@ -431,14 +421,19 @@ mod tests {
         );
 
         let analysis = GltfImporter
-            .analyze(&gltf, dir.path(), &acacia_asset::ImporterSettings::empty())
+            .analyze(&ImportAnalyzeRequest {
+                source_path: gltf.to_string_lossy().to_string(),
+                asset_dir: dir.path().to_string_lossy().to_string(),
+                settings: acacia_asset::ImporterSettings::empty(),
+                target: acacia_asset::ImportTarget::default(),
+            })
             .expect("analyze glTF");
         assert_eq!(
-            analysis.claimed_sources,
+            analysis.claimed_sources(),
             vec![gltf_import_settings_path(&gltf)]
         );
         assert!(!analysis
-            .claimed_sources
+            .claimed_sources()
             .contains(&dir.path().join("missing.bin")));
     }
 }

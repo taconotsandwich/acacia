@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-use super::{ImporterRegistrationError, ImporterRegistry, ImporterResolutionError};
+use super::{ImporterCatalogError, ImporterRegistry, ImporterResolutionError};
 
 struct CatalogImporter {
     id: &'static str,
@@ -49,7 +49,16 @@ impl Importer for CatalogImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         panic!("catalog tests never execute importers")
     }
 }
@@ -70,12 +79,13 @@ fn registration_normalizes_extensions_at_the_catalog_boundary() {
         "image"
     );
     assert_eq!(
-        registry.descriptors()[0].extensions,
-        vec!["png".to_string(), "jpg".to_string()]
+        registry.catalog().importers()[0].metadata().extensions,
+        vec!["jpg".to_string(), "png".to_string()]
     );
-    assert_eq!(registry.descriptors()[0].algorithm_version, "catalog-test");
-    assert_eq!(registry.descriptors()[0].package, "acacia-core");
-    assert_eq!(registry.descriptors()[0].stage, ImportStage::Source);
+    let metadata = registry.catalog().importers()[0].metadata();
+    assert_eq!(metadata.algorithm_version, "catalog-test");
+    assert_eq!(metadata.package, "acacia-core");
+    assert_eq!(metadata.stage, ImportStage::Source);
 }
 
 #[test]
@@ -87,13 +97,13 @@ fn duplicate_extension_ownership_is_rejected_atomically() {
 
     assert_eq!(
         registry.register(CatalogImporter::new("second", &["png"])),
-        Err(ImporterRegistrationError::DuplicateExtensionOwner {
+        Err(ImporterCatalogError::DuplicateExtensionOwner {
             extension: "png".to_string(),
             owner_id: "first".to_string(),
             contender_id: "second".to_string(),
         })
     );
-    assert_eq!(registry.descriptors().len(), 1);
+    assert_eq!(registry.catalog().importers().len(), 1);
     assert_eq!(
         registry.resolve_extension("png").unwrap().metadata().id,
         "first"
@@ -115,11 +125,11 @@ fn duplicate_importer_ids_are_rejected_atomically() {
 
     assert_eq!(
         registry.register(CatalogImporter::new("shared", &["second"])),
-        Err(ImporterRegistrationError::DuplicateImporterId {
+        Err(ImporterCatalogError::DuplicateImporterId {
             id: "shared".to_string()
         })
     );
-    assert_eq!(registry.descriptors().len(), 1);
+    assert_eq!(registry.catalog().importers().len(), 1);
     assert_eq!(
         registry.resolve_extension("second").err(),
         Some(ImporterResolutionError::UnknownExtension {
@@ -133,12 +143,12 @@ fn duplicate_normalized_extensions_in_one_importer_are_rejected() {
     let mut registry = ImporterRegistry::new();
     assert_eq!(
         registry.register(CatalogImporter::new("image", &["PNG", "png"])),
-        Err(ImporterRegistrationError::DuplicateDeclaredExtension {
+        Err(ImporterCatalogError::DuplicateDeclaredExtension {
             id: "image".to_string(),
             extension: "png".to_string(),
         })
     );
-    assert!(registry.descriptors().is_empty());
+    assert!(registry.catalog().importers().is_empty());
 }
 
 #[test]
@@ -146,49 +156,49 @@ fn empty_and_malformed_metadata_are_rejected() {
     let cases = [
         (
             CatalogImporter::new("", &["txt"]),
-            ImporterRegistrationError::EmptyId,
+            ImporterCatalogError::EmptyId,
         ),
         (
             CatalogImporter::new("bad id", &["txt"]),
-            ImporterRegistrationError::MalformedId {
+            ImporterCatalogError::MalformedId {
                 id: "bad id".to_string(),
             },
         ),
         (
             CatalogImporter::new("empty-algorithm", &["txt"]).with_algorithm_version(""),
-            ImporterRegistrationError::EmptyAlgorithmVersion {
+            ImporterCatalogError::EmptyAlgorithmIdentity {
                 id: "empty-algorithm".to_string(),
             },
         ),
         (
             CatalogImporter::new("empty-package", &["txt"]).with_package(""),
-            ImporterRegistrationError::EmptyPackage {
+            ImporterCatalogError::EmptyPackage {
                 id: "empty-package".to_string(),
             },
         ),
         (
             CatalogImporter::new("bad-package", &["txt"]).with_package("bad package"),
-            ImporterRegistrationError::MalformedPackage {
+            ImporterCatalogError::MalformedPackage {
                 id: "bad-package".to_string(),
                 package: "bad package".to_string(),
             },
         ),
         (
             CatalogImporter::new("empty-extensions", &[]),
-            ImporterRegistrationError::EmptyExtensions {
+            ImporterCatalogError::EmptyExtensions {
                 id: "empty-extensions".to_string(),
             },
         ),
         (
             CatalogImporter::new("leading-dot", &[".png"]),
-            ImporterRegistrationError::MalformedExtension {
+            ImporterCatalogError::MalformedExtension {
                 id: "leading-dot".to_string(),
                 extension: ".png".to_string(),
             },
         ),
         (
             CatalogImporter::new("non-ascii", &["pñg"]),
-            ImporterRegistrationError::MalformedExtension {
+            ImporterCatalogError::MalformedExtension {
                 id: "non-ascii".to_string(),
                 extension: "pñg".to_string(),
             },
@@ -198,7 +208,7 @@ fn empty_and_malformed_metadata_are_rejected() {
     for (importer, expected) in cases {
         let mut registry = ImporterRegistry::new();
         assert_eq!(registry.register(importer), Err(expected));
-        assert!(registry.descriptors().is_empty());
+        assert!(registry.catalog().importers().is_empty());
     }
 }
 

@@ -2,13 +2,19 @@ mod assets;
 mod node;
 mod packing;
 
-use acacia_asset::{ImportContext, ImportResult};
+use acacia_asset::{ImportExecuteRequest, ImportResult};
+use acacia_core::AssetId;
 
 use crate::composite::composite_document;
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings};
 
+fn derived_asset_id(ctx: &ImportExecuteRequest, fragment: &str) -> Result<AssetId, AsepriteError> {
+    ctx.subasset_id(fragment)
+        .map_err(|error| AsepriteError::Import(error.to_string()))
+}
+
 pub(crate) fn emit_import(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     settings: &AsepriteImportSettings,
 ) -> Result<ImportResult, AsepriteError> {

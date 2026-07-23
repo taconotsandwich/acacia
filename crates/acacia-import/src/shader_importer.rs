@@ -2,8 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 /// Importer for WGSL shader files.
@@ -28,7 +27,16 @@ impl Importer for ShaderImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let source_text = fs::read_to_string(source)?;
 
@@ -43,7 +51,7 @@ impl Importer for ShaderImporter {
 
         // Compose the target cache directory from `ctx.cache_path` and
         // swap the default `.bin` extension for `.shader`.
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path
             .parent()
@@ -52,13 +60,10 @@ impl Importer for ShaderImporter {
         fs::create_dir_all(cache_parent)?;
         fs::write(&output_path, source_text.as_bytes())?;
 
-        let output_hash = hash_file(&output_path)?;
-
         Ok(ImportResult::single(
             ctx.asset_id,
             "Shader",
             output_path.to_string_lossy().to_string(),
-            output_hash,
             std::mem::take(&mut ctx.dependencies),
         ))
     }
@@ -92,7 +97,7 @@ mod tests {
         fs::write(&source_file, shader_src).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -100,7 +105,7 @@ mod tests {
         );
 
         let result = ShaderImporter
-            .import(&mut ctx)
+            .execute(&mut ctx)
             .expect("import should succeed");
 
         assert!(result.outputs[0].output_path.ends_with(".shader"));
@@ -120,14 +125,14 @@ mod tests {
         fs::write(&source_file, "   ").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
 
-        let result = ShaderImporter.import(&mut ctx);
+        let result = ShaderImporter.execute(&mut ctx);
         assert!(result.is_err(), "empty shader should fail");
 
         fs::remove_dir_all(&source_dir).ok();

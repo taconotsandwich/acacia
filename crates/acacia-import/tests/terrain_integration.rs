@@ -9,10 +9,13 @@
 //! fingerprint behaviour (no-op reimport stays silent, sidecar edits
 //! reimport). Mirrors `sprite_integration.rs`'s shape.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_bytes, ImportContext, Importer};
+use acacia_asset::{
+    hash_bytes, AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer,
+};
 use acacia_core::AssetId;
 use acacia_import::{ImageImporter, ImporterRegistry};
 use acacia_terrain::HeightmapFormat;
@@ -26,6 +29,29 @@ fn temp_dir(label: &str) -> PathBuf {
         .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
+}
+
+fn execute_request(
+    asset_id: AssetId,
+    source: &Path,
+    output_dir: &Path,
+    asset_dir: &Path,
+    source_registry_path: &str,
+    target: ImportTarget,
+) -> ImportExecuteRequest {
+    let source_key = AssetKey::project(source_registry_path).unwrap();
+    let asset_ids_by_path = BTreeMap::from([(source_key.clone(), asset_id)]);
+    ImportExecuteRequest::new(
+        asset_id,
+        source.to_string_lossy(),
+        output_dir.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        source_key,
+        asset_ids_by_path,
+        acacia_asset::ImporterSettings::empty(),
+        target,
+    )
+    .unwrap()
 }
 
 fn write_luma_png(path: &Path, size: u32, pixel: impl Fn(u32, u32) -> u8) {
@@ -68,13 +94,15 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/splat.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "Texture");
 
@@ -118,13 +146,23 @@ detail_density = "detail.png"
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/height.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let analysis = importer
+        .analyze(&ImportAnalyzeRequest {
+            source_path: source.to_string_lossy().to_string(),
+            asset_dir: asset_dir.to_string_lossy().to_string(),
+            settings: acacia_asset::ImporterSettings::empty(),
+            target: ImportTarget::default(),
+        })
+        .expect("analyze terrain heightmap");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "TerrainTileData");
 
@@ -147,15 +185,18 @@ detail_density = "detail.png"
         written, expected,
         "pipeline blob differs from direct library call"
     );
-    assert_eq!(result.outputs[0].output_hash, hash_bytes(&expected));
+    assert_eq!(
+        acacia_asset::hash_file(Path::new(&result.outputs[0].output_path)).unwrap(),
+        hash_bytes(&expected)
+    );
 
     // Companion images must land in the fingerprint inputs so edits to them
     // trigger reimport.
     for companion in ["splat0.png", "holes.png", "detail.png"] {
         let path = asset_dir.join(companion);
         assert!(
-            ctx.fingerprint_inputs.contains(&path),
-            "{companion} missing from ctx.fingerprint_inputs"
+            analysis.fingerprint_inputs().contains(&path),
+            "{companion} missing from analysis fingerprint inputs"
         );
     }
 
@@ -184,13 +225,15 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
 
     let importer = ImageImporter::default();
     let source_id = AssetId::new();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         source_id,
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/master.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), (split * split) as usize);
     assert_eq!(result.outputs[0].asset_id, source_id);
     assert_eq!(result.outputs[0].subasset, None);
@@ -329,13 +372,17 @@ fn partial_r32_height_range_sidecar_fails_import() {
         .expect("sidecar");
 
         let importer = ImageImporter::default();
-        let mut ctx = ImportContext::new(
+        let source_registry_path =
+            format!("assets/height-{case}.png");
+        let mut ctx = execute_request(
             AssetId::new(),
-            source.to_string_lossy().to_string(),
-            cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            &source,
+            &cache_dir,
+            &asset_dir,
+            &source_registry_path,
+            ImportTarget::default(),
         );
-        let err = match importer.import(&mut ctx) {
+        let err = match importer.execute(&mut ctx) {
             Err(err) => err,
             Ok(_) => panic!("{case} sidecar must fail to import"),
         };

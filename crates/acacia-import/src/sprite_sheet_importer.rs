@@ -30,8 +30,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
@@ -93,10 +93,9 @@ impl Importer for SpriteSheetImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let text = fs::read_to_string(source)?;
         let descriptor = toml::from_str::<SpriteSheetDescriptor>(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -108,16 +107,17 @@ impl Importer for SpriteSheetImporter {
             .parent()
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("."));
-        Ok(ImportAnalysis {
-            fingerprint_inputs: vec![
-                dir.join(&descriptor.sheet.image),
-                dir.join(&descriptor.sheet.metadata),
-            ],
-            claimed_sources: Vec::new(),
-        })
+        Ok(
+            ImportAnalysis::new(self.metadata().algorithm_version)?.with_fingerprint_inputs(
+                vec![
+                    dir.join(&descriptor.sheet.image),
+                    dir.join(&descriptor.sheet.metadata),
+                ],
+            )?,
+        )
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(&ctx.source_path);
         let descriptor_dir = source_path
             .parent()
@@ -134,9 +134,6 @@ impl Importer for SpriteSheetImporter {
 
         let image_path = descriptor_dir.join(&descriptor.sheet.image);
         let metadata_path = descriptor_dir.join(&descriptor.sheet.metadata);
-        ctx.add_fingerprint_input(image_path.clone());
-        ctx.add_fingerprint_input(metadata_path.clone());
-
         let image_bytes = fs::read(&image_path).map_err(|err| {
             AssetRegistryError::Import(format!(
                 "failed to read sheet image '{}': {err}",
@@ -232,7 +229,7 @@ impl Importer for SpriteSheetImporter {
         .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string())
@@ -251,14 +248,12 @@ impl Importer for SpriteSheetImporter {
         tex_data.extend_from_slice(&mip_len.to_le_bytes());
         tex_data.extend_from_slice(&mip.data);
         fs::write(&texture_path, &tex_data)?;
-        let texture_hash = hash_bytes(&tex_data);
 
         let primary = ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: texture_path.to_string_lossy().to_string(),
-            output_hash: texture_hash.clone(),
             dependencies: Vec::new(),
         };
 

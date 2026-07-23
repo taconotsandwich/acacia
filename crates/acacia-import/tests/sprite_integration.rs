@@ -6,11 +6,12 @@
 //! the `.spriteatlas` packer, `.acaciadata` animation clips, stable-rename ids,
 //! and per-platform overrides.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::AnimationClip3D;
-use acacia_asset::{ImportContext, ImportRole, ImportTarget, Importer};
+use acacia_asset::{AssetKey, ImportExecuteRequest, ImportRole, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
@@ -24,6 +25,29 @@ fn temp_dir(label: &str) -> PathBuf {
         .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
+}
+
+fn execute_request(
+    asset_id: AssetId,
+    source: &Path,
+    output_dir: &Path,
+    asset_dir: &Path,
+    source_registry_path: &str,
+    target: ImportTarget,
+) -> ImportExecuteRequest {
+    let source_key = AssetKey::project(source_registry_path).unwrap();
+    let asset_ids_by_path = BTreeMap::from([(source_key.clone(), asset_id)]);
+    ImportExecuteRequest::new(
+        asset_id,
+        source.to_string_lossy(),
+        output_dir.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        source_key,
+        asset_ids_by_path,
+        acacia_asset::ImporterSettings::empty(),
+        target,
+    )
+    .unwrap()
 }
 
 fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
@@ -69,13 +93,15 @@ fn png_without_sidecar_produces_single_texture_output() {
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/plain.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "Texture");
 
@@ -100,13 +126,15 @@ mode = "single"
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/plain.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 3);
     let types: Vec<&str> = result
         .outputs
@@ -139,13 +167,15 @@ cell_size = [16, 16]
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/sheet.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     let sprite_outs: Vec<_> = result
@@ -185,13 +215,15 @@ rect = [16, 0, 16, 16]
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
     // Verify the binary atlas records both sprites.
     let atlas_path = result
@@ -233,13 +265,15 @@ sides = 6
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hex.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
     assert_eq!(result.outputs.len(), 3);
     let sprite = result
@@ -280,13 +314,15 @@ trim = true
     .expect("sidecar");
 
     let importer = ImageImporter::default();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/islands.png",
+        ImportTarget::default(),
     );
-    let result = importer.import(&mut ctx).expect("import");
+    let result = importer.execute(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     fs::remove_dir_all(&asset_dir).ok();
@@ -318,13 +354,15 @@ rect = [0, 0, 8, 8]
 
     let importer = ImageImporter::default();
     let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         asset_id,
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::default(),
     );
-    let result_one = importer.import(&mut ctx).expect("first import");
+    let result_one = importer.execute(&mut ctx).expect("first import");
     let id_one = result_one
         .outputs
         .iter()
@@ -346,13 +384,15 @@ rect = [0, 0, 8, 8]
 "#,
     )
     .expect("sidecar");
-    let mut ctx_two = ImportContext::new(
+    let mut ctx_two = execute_request(
         asset_id,
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::default(),
     );
-    let result_two = importer.import(&mut ctx_two).expect("second import");
+    let result_two = importer.execute(&mut ctx_two).expect("second import");
     let id_two = result_two
         .outputs
         .iter()
@@ -378,13 +418,15 @@ rect = [0, 0, 8, 8]
 "#,
     )
     .expect("sidecar");
-    let mut ctx_three = ImportContext::new(
+    let mut ctx_three = execute_request(
         asset_id,
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::default(),
     );
-    let result_three = importer.import(&mut ctx_three).expect("third import");
+    let result_three = importer.execute(&mut ctx_three).expect("third import");
     let id_three = result_three
         .outputs
         .iter()

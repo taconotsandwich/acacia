@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
-    Importer, ImporterMetadata, TextureFormatOverride,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata, TextureFormatOverride,
 };
 use acacia_import_support::compression::{
     bake_atex_texture, resolve_texture_format, InputColorSpace,
@@ -67,29 +67,31 @@ impl Importer for ImageImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let mut analysis = ImportAnalysis::default();
+        let source = Path::new(&request.source_path);
+        let mut fingerprint_inputs = Vec::new();
+        let mut claimed_sources = Vec::new();
         if let Some(sidecar) = sidecar_path(source) {
-            analysis.fingerprint_inputs.push(sidecar.clone());
-            analysis.claimed_sources.push(sidecar);
+            fingerprint_inputs.push(sidecar.clone());
+            claimed_sources.push(sidecar);
         }
         #[cfg(feature = "acacia-terrain")]
         {
             let terrain_sidecar = crate::terrain_settings::sidecar_path(source);
-            analysis.fingerprint_inputs.extend(
-                crate::terrain_data_importer::terrain_fingerprint_inputs(source),
-            );
+            fingerprint_inputs.extend(crate::terrain_data_importer::terrain_fingerprint_inputs(
+                source,
+            ));
             if let Some(sidecar) = terrain_sidecar {
-                analysis.claimed_sources.push(sidecar);
+                claimed_sources.push(sidecar);
             }
         }
-        Ok(analysis)
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(fingerprint_inputs)?
+            .with_claimed_sources(claimed_sources)?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         // The importer registry maps each extension to exactly one importer,
         // so `TerrainTileImporter` cannot claim `png`/`tiff`/... without
         // hijacking every ordinary image import. Instead, a source image
@@ -170,9 +172,9 @@ impl Importer for ImageImporter {
         let (w, h) = (baked.width, baked.height);
 
         // Resolve the exact-target cache file. Target keying lives in
-        // `ImportContext::cache_path`. We override the `.bin` extension with
+        // `ImportExecuteRequest::output_path`. We override the `.bin` extension with
         // `.tex` to match the ATEX format convention.
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id);
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path
             .parent()
@@ -181,15 +183,12 @@ impl Importer for ImageImporter {
         fs::create_dir_all(cache_parent)?;
 
         fs::write(&output_path, &baked.atex)?;
-        let output_hash = hash_file(&output_path)?;
-
         let dependencies = std::mem::take(&mut ctx.dependencies);
         let primary = acacia_asset::ImportOutput {
             asset_id: ctx.asset_id,
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: output_path.to_string_lossy().to_string(),
-            output_hash: output_hash.clone(),
             dependencies: dependencies.clone(),
         };
 
@@ -327,14 +326,13 @@ mod tests {
         let source = Path::new("/project/assets/hero.png");
         let sidecar = Path::new("/project/assets/hero.png.spriteimport").to_path_buf();
         let analysis = ImageImporter::default()
-            .analyze(
-                source,
-                Path::new("/project/assets"),
-                &acacia_asset::ImporterSettings::empty(),
-            )
+            .analyze(&crate::test_support::analyze_request(
+                source.to_string_lossy(),
+                "/project/assets",
+            ))
             .expect("analyze image");
-        assert!(analysis.fingerprint_inputs.contains(&sidecar));
-        assert!(analysis.claimed_sources.contains(&sidecar));
+        assert!(analysis.fingerprint_inputs().contains(&sidecar));
+        assert!(analysis.claimed_sources().contains(&sidecar));
     }
 
     #[test]
@@ -347,7 +345,7 @@ mod tests {
         fs::write(&source_file, &png_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -355,12 +353,12 @@ mod tests {
         );
 
         let result = ImageImporter::default()
-            .import(&mut ctx)
+            .execute(&mut ctx)
             .expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
-        assert!(!result.outputs[0].output_hash.is_empty());
+        assert!(Path::new(&result.outputs[0].output_path).is_file());
         assert!(result.outputs[0].output_path.ends_with(".tex"));
 
         fs::remove_dir_all(&source_dir).ok();
@@ -384,7 +382,7 @@ mod tests {
         fs::write(&source_file, &jpg_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -392,7 +390,7 @@ mod tests {
         );
 
         let result = ImageImporter::default()
-            .import(&mut ctx)
+            .execute(&mut ctx)
             .expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
@@ -413,7 +411,7 @@ mod tests {
         fs::write(&source_file, &png_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -421,7 +419,7 @@ mod tests {
         );
 
         let result = ImageImporter::default()
-            .import(&mut ctx)
+            .execute(&mut ctx)
             .expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
@@ -446,7 +444,7 @@ mod tests {
         fs::write(&source_file, &png_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -454,7 +452,7 @@ mod tests {
         );
 
         let result = ImageImporter::default()
-            .import(&mut ctx)
+            .execute(&mut ctx)
             .expect("import should succeed");
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let loader = acacia_image::ImageLoader;
@@ -484,7 +482,7 @@ mod tests {
         fs::write(&source_file, &png_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -497,7 +495,7 @@ mod tests {
             premultiply: true,
             input_color_space: InputColorSpace::Srgb,
         };
-        let result = importer.import(&mut ctx).expect("import should succeed");
+        let result = importer.execute(&mut ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let width = u32::from_le_bytes(cached[8..12].try_into().expect("width slice"));
@@ -519,7 +517,7 @@ mod tests {
         fs::write(&source_file, &png_data).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -532,7 +530,7 @@ mod tests {
             premultiply: true,
             input_color_space: InputColorSpace::Srgb,
         };
-        let result = importer.import(&mut ctx).expect("import should succeed");
+        let result = importer.execute(&mut ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let pixel_format =

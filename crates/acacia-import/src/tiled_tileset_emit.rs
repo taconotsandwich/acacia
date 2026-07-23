@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_bytes, hash_file, AssetRegistryError, ImportContext, ImportOutput};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_render2d::rect2::Rect2;
 use acacia_render2d::sprite_asset::{
@@ -79,14 +79,12 @@ struct AssetIds {
 }
 
 pub(crate) fn emit_tiled_tileset_assets(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     tileset: &TiledTileset,
     image_path: &Path,
     scope: &TiledTilesetAssetScope,
     texture: TiledTilesetTextureSettings,
 ) -> Result<EmittedTiledTilesetAssets, AssetRegistryError> {
-    ctx.add_fingerprint_input(image_path.to_path_buf());
-
     let image_bytes = fs::read(image_path).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to read tileset image '{}': {error}",
@@ -104,8 +102,8 @@ pub(crate) fn emit_tiled_tileset_assets(
     let tileset = resolve_image_dimensions(tileset, image_width, image_height)
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
-    let ids = asset_ids(ctx, scope);
-    let cache_bin = ctx.cache_path(ctx.asset_id);
+    let ids = asset_ids(ctx, scope)?;
+    let cache_bin = ctx.output_path(ctx.asset_id);
     let cache_parent = Path::new(&cache_bin)
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
@@ -158,20 +156,22 @@ pub(crate) fn emit_tiled_tileset_assets(
     })
 }
 
-fn asset_ids(ctx: &ImportContext, scope: &TiledTilesetAssetScope) -> AssetIds {
-    let texture_id = scope
-        .texture_fragment
-        .as_deref()
-        .map(|fragment| ctx.subasset_id(fragment))
-        .unwrap_or(ctx.asset_id);
-    AssetIds {
+fn asset_ids(
+    ctx: &ImportExecuteRequest,
+    scope: &TiledTilesetAssetScope,
+) -> Result<AssetIds, AssetRegistryError> {
+    let texture_id = match scope.texture_fragment.as_deref() {
+        Some(fragment) => ctx.subasset_id(fragment)?,
+        None => ctx.asset_id,
+    };
+    Ok(AssetIds {
         texture_id,
         texture_fragment: scope.texture_fragment.clone(),
-        atlas_id: ctx.subasset_id(&scope.atlas_fragment),
+        atlas_id: ctx.subasset_id(&scope.atlas_fragment)?,
         atlas_fragment: scope.atlas_fragment.clone(),
-        tileset_id: ctx.subasset_id(&scope.tileset_fragment),
+        tileset_id: ctx.subasset_id(&scope.tileset_fragment)?,
         tileset_fragment: scope.tileset_fragment.clone(),
-    }
+    })
 }
 
 fn emit_texture(
@@ -209,14 +209,11 @@ fn emit_texture(
     data.extend_from_slice(&(mip.data.len() as u32).to_le_bytes());
     data.extend_from_slice(&mip.data);
     fs::write(&output_path, data)?;
-    let output_hash = hash_file(&output_path)?;
-
     Ok(ImportOutput {
         asset_id: ids.texture_id,
         subasset: ids.texture_fragment.clone(),
         type_name: "Texture".to_string(),
         output_path: output_path.to_string_lossy().to_string(),
-        output_hash,
         dependencies: Vec::new(),
     })
 }
@@ -254,7 +251,7 @@ fn slice_tileset_into_emissions(
 }
 
 fn emit_sprite_outputs(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     ids: &AssetIds,
     scope: &TiledTilesetAssetScope,
     image_size: [u32; 2],
@@ -271,7 +268,7 @@ fn emit_sprite_outputs(
             "{}/{}.sprite",
             scope.sprite_fragment_prefix, emission.id_basis
         );
-        let sprite_id = ctx.subasset_id(&fragment);
+        let sprite_id = ctx.subasset_id(&fragment)?;
         let stored = StoredSprite {
             atlas: ids.atlas_id,
             rect: emission.rect,
@@ -305,7 +302,6 @@ fn emit_sprite_outputs(
             subasset: Some(fragment),
             type_name: "Sprite".to_string(),
             output_path: output_path.to_string_lossy().to_string(),
-            output_hash: hash_bytes(&serialized),
             dependencies: vec![ids.atlas_id],
         });
         atlas_entries.push(StoredAtlasEntry {
@@ -335,7 +331,6 @@ fn emit_sprite_outputs(
         subasset: Some(ids.atlas_fragment.clone()),
         type_name: "TextureAtlas".to_string(),
         output_path: output_path.to_string_lossy().to_string(),
-        output_hash: hash_bytes(&serialized),
         dependencies: vec![ids.texture_id],
     });
 
@@ -362,7 +357,6 @@ fn emit_tileset(
         subasset: Some(ids.tileset_fragment.clone()),
         type_name: "Tileset".to_string(),
         output_path: output_path.to_string_lossy().to_string(),
-        output_hash: hash_bytes(&serialized),
         dependencies: vec![ids.atlas_id],
     })
 }

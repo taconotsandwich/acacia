@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import::CopyImporter;
 use std::sync::{
@@ -26,20 +26,18 @@ impl Importer for DependencyImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         panic!("dependency index tests do not import assets")
     }
 
     fn analyze(
         &self,
-        _source: &Path,
-        asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(ImportAnalysis {
-            fingerprint_inputs: vec![asset_dir.join("shared.bin")],
-            claimed_sources: vec![asset_dir.join("missing.claimed")],
-        })
+        let asset_dir = Path::new(&request.asset_dir);
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(vec![asset_dir.join("shared.bin")])?
+            .with_claimed_sources(vec![asset_dir.join("missing.claimed")])?)
     }
 }
 
@@ -193,30 +191,26 @@ impl Importer for LifecycleImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("lifecycle");
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id)).with_extension("lifecycle");
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::copy(&ctx.source_path, &output_path)?;
-        let output_hash = hash_file(&output_path)?;
         Ok(ImportResult::single(
             ctx.asset_id,
             "LifecycleAsset",
             output_path.to_string_lossy(),
-            output_hash,
             Vec::new(),
         ))
     }
 
     fn analyze(
         &self,
-        _source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        _request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         self.analyses.fetch_add(1, Ordering::Relaxed);
-        Ok(ImportAnalysis::default())
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 }
 

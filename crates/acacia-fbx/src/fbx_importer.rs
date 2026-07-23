@@ -12,8 +12,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
@@ -40,7 +40,7 @@ impl FbxImporter {
     /// like standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
@@ -48,7 +48,7 @@ impl FbxImporter {
 
     pub fn import_with_encoder_and_animation(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &mut ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
         animation_enabled: bool,
     ) -> Result<ImportResult, AssetRegistryError> {
@@ -60,14 +60,6 @@ impl FbxImporter {
             raw.import_morphs = false;
         }
         let resolved = ResolvedSettings::resolve(&raw, ctx, "FBX")?;
-
-        // Register every file the import reads through the same discovery
-        // `analyze` uses, so the pre-flight and post-import fingerprints
-        // agree and editing the sidecar or any external texture (or creating a
-        // currently-missing one) triggers a reimport.
-        for input in model_input_files(&source) {
-            ctx.add_fingerprint_input(input);
-        }
 
         let bytes = fs::read(&source)?;
         let scene = load_scene(&bytes, resolved.scale)?;
@@ -97,21 +89,19 @@ impl Importer for FbxImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(&request.source_path);
         let sidecar = fbx_import_settings_path(source);
-        Ok(ImportAnalysis {
-            fingerprint_inputs: model_input_files(source),
-            claimed_sources: vec![sidecar],
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_fingerprint_inputs(model_input_files(source))?
+            .with_claimed_sources(vec![sidecar])?)
     }
 }
 

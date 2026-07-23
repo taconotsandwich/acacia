@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema,
     TextureFormatOverride,
 };
 use acacia_dylib::{
@@ -67,10 +67,10 @@ impl NativeImporterAdapter {
 
     fn import_request(
         &self,
-        ctx: &ImportContext,
+        ctx: &ImportExecuteRequest,
+        fingerprint_inputs: &[PathBuf],
     ) -> Result<NativeImportRequest, AssetRegistryError> {
-        let fingerprint_inputs = ctx
-            .fingerprint_inputs
+        let fingerprint_inputs = fingerprint_inputs
             .iter()
             .enumerate()
             .map(|(index, path)| {
@@ -85,21 +85,51 @@ impl NativeImporterAdapter {
         let asset_ids_by_path = ctx
             .asset_ids_by_path
             .iter()
-            .map(|(path, asset_id)| (path.clone(), asset_id.to_string()))
+            .map(|(path, asset_id)| (path.to_string(), asset_id.to_string()))
             .collect::<BTreeMap<_, _>>();
+        let output_dir = Path::new(&ctx.output_dir);
+        let expected_profile = ctx.target.cache_key();
+        let output_profile = output_dir
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| self.error("import", "output directory has no UTF-8 profile name"))?;
+        if output_profile != expected_profile {
+            return Err(self.error(
+                "import",
+                format!(
+                    "output directory profile '{output_profile}' does not match target '{expected_profile}'"
+                ),
+            ));
+        }
+        let cache_dir = output_dir
+            .parent()
+            .ok_or_else(|| self.error("import", "output directory has no parent"))?
+            .to_string_lossy()
+            .to_string();
+        let source_relative_path = ctx
+            .source_key
+            .path_without_scheme()
+            .strip_prefix("assets/")
+            .ok_or_else(|| {
+                self.error(
+                    "import",
+                    "source key is not rooted beneath the canonical assets directory",
+                )
+            })?
+            .to_string();
 
         Ok(NativeImportRequest {
             asset_id: ctx.asset_id.to_string(),
             source_path: ctx.source_path.clone(),
-            cache_dir: ctx.cache_dir.clone(),
+            cache_dir,
             dependencies: ctx.dependencies.iter().map(ToString::to_string).collect(),
-            asset_dir: ctx.asset_dir.clone(),
-            source_relative_path: ctx.source_relative_path.clone(),
+            asset_dir: Some(ctx.asset_dir.clone()),
+            source_relative_path: Some(source_relative_path),
             asset_ids_by_path,
             fingerprint_inputs,
             settings: ctx.settings.clone(),
             active_profile: NativeImportProfile {
-                name: ctx.target.cache_key(),
+                name: expected_profile,
                 texture_format: texture_format_to_wire(ctx.target.texture_format()),
                 max_texture_size: ctx.target.max_texture_size(),
             },
@@ -108,7 +138,7 @@ impl NativeImporterAdapter {
 
     fn convert_import_result(
         &self,
-        ctx: &ImportContext,
+        ctx: &ImportExecuteRequest,
         result: NativeImportResult,
     ) -> Result<(ImportResult, Vec<PathBuf>), AssetRegistryError> {
         let mut outputs = Vec::with_capacity(result.outputs.len());
@@ -125,7 +155,7 @@ impl NativeImporterAdapter {
 
     fn convert_output(
         &self,
-        ctx: &ImportContext,
+        ctx: &ImportExecuteRequest,
         output_index: usize,
         output: NativeImportOutput,
     ) -> Result<ImportOutput, AssetRegistryError> {
@@ -144,26 +174,15 @@ impl NativeImporterAdapter {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let asset_id = output
-            .subasset
-            .as_deref()
-            .map_or(ctx.asset_id, |fragment| ctx.subasset_id(fragment));
-        let output_hash = hash_file(Path::new(&output.output_path)).map_err(|error| {
-            self.error(
-                "import",
-                format!(
-                    "could not hash output {output_index} '{}': {error}",
-                    output.output_path
-                ),
-            )
-        })?;
-
+        let asset_id = match output.subasset.as_deref() {
+            Some(fragment) => ctx.subasset_id(fragment)?,
+            None => ctx.asset_id,
+        };
         Ok(ImportOutput {
             asset_id,
             subasset: output.subasset,
             type_name: output.type_name,
             output_path: output.output_path,
-            output_hash,
             dependencies,
         })
     }
@@ -180,57 +199,69 @@ impl Importer for NativeImporterAdapter {
 
     fn analyze(
         &self,
-        source: &Path,
-        asset_dir: &Path,
-        settings: &ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let request = NativeAnalyzeRequest {
+        let source = Path::new(&request.source_path);
+        let asset_dir = Path::new(&request.asset_dir);
+        let native_request = NativeAnalyzeRequest {
             source: path_to_wire(source, || {
                 self.error("analyze", "source path is not valid UTF-8")
             })?,
             asset_dir: path_to_wire(asset_dir, || {
                 self.error("analyze", "asset directory is not valid UTF-8")
             })?,
-            settings: settings.clone(),
+            settings: request.settings.clone(),
         };
-        let result: NativeAnalyzeResult =
-            self.invoke("analyze", &request, LoadedNativeImporter::invoke_analyze)?;
-        Ok(ImportAnalysis {
-            fingerprint_inputs: result
-                .fingerprint_inputs
-                .into_iter()
-                .map(PathBuf::from)
-                .collect(),
-            claimed_sources: result
-                .claimed_sources
-                .into_iter()
-                .map(PathBuf::from)
-                .collect(),
-        })
-    }
-
-    fn fingerprint_salt(&self, source: &Path) -> Result<String, AssetRegistryError> {
-        let request = NativeFingerprintRequest {
+        let result: NativeAnalyzeResult = self.invoke(
+            "analyze",
+            &native_request,
+            LoadedNativeImporter::invoke_analyze,
+        )?;
+        let fingerprint_request = NativeFingerprintRequest {
             source: path_to_wire(source, || {
                 self.error("compute fingerprint salt", "source path is not valid UTF-8")
             })?,
         };
-        let result: NativeFingerprintResult = self.invoke(
+        let fingerprint: NativeFingerprintResult = self.invoke(
             "compute fingerprint salt",
-            &request,
+            &fingerprint_request,
             LoadedNativeImporter::invoke_fingerprint_salt,
         )?;
-        Ok(result.salt)
+        Ok(ImportAnalysis::new(fingerprint.salt)?
+            .with_fingerprint_inputs(
+                result
+                    .fingerprint_inputs
+                    .into_iter()
+                    .map(PathBuf::from)
+                    .collect(),
+            )?
+            .with_claimed_sources(
+                result
+                    .claimed_sources
+                    .into_iter()
+                    .map(PathBuf::from)
+                    .collect(),
+            )?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let request = self.import_request(ctx)?;
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let analysis = self.analyze(&ImportAnalyzeRequest {
+            source_path: ctx.source_path.clone(),
+            asset_dir: ctx.asset_dir.clone(),
+            settings: ctx.settings.clone(),
+            target: ctx.target.clone(),
+        })?;
+        let expected_inputs = analysis.fingerprint_inputs().to_vec();
+        let request = self.import_request(ctx, &expected_inputs)?;
         let result: NativeImportResult =
             self.invoke("import", &request, LoadedNativeImporter::invoke_import)?;
-        let (result, fingerprint_inputs) = self.convert_import_result(ctx, result)?;
-        ctx.fingerprint_inputs.clear();
-        for path in fingerprint_inputs {
-            ctx.add_fingerprint_input(path);
+        let (result, mut reported_inputs) = self.convert_import_result(ctx, result)?;
+        reported_inputs.sort();
+        if reported_inputs != expected_inputs {
+            return Err(self.error(
+                "import",
+                "execute returned fingerprint inputs different from analyze",
+            ));
         }
         Ok(result)
     }

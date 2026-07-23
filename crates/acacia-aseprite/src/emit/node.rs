@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
+use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_node::file::{
@@ -12,10 +12,11 @@ use acacia_node::NodeDimension;
 use uuid::Uuid;
 
 use crate::emit::assets::EmittedAssets;
+use crate::emit::derived_asset_id;
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, LayerKind};
 
 pub(super) fn emit_primary(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     settings: &AsepriteImportSettings,
     assets: &EmittedAssets,
@@ -137,7 +138,7 @@ pub(super) fn emit_primary(
     };
     let node_bytes = acacia_node::binary::write_binary(&node_file)
         .map_err(|error| AsepriteError::Import(format!("Node packing failed: {error}")))?;
-    let cache = ctx.cache_path(ctx.asset_id);
+    let cache = ctx.output_path(ctx.asset_id);
     let parent = Path::new(&cache)
         .parent()
         .ok_or_else(|| AsepriteError::Import("primary cache path has no parent".to_string()))?;
@@ -155,14 +156,13 @@ pub(super) fn emit_primary(
         subasset: None,
         type_name: "Node".to_string(),
         output_path: node_path_string,
-        output_hash: hash_bytes(&node_bytes),
         dependencies,
     };
     Ok(primary)
 }
 
 fn native_tilemap_node(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     settings: &AsepriteImportSettings,
     assets: &EmittedAssets,
@@ -204,9 +204,10 @@ fn native_tilemap_node(
         }
     }
 
-    let animation = ctx.subasset_id(&format!(
-        "tilemap/{layer_index:04}/animation/default.tilemap-anim"
-    ));
+    let animation = derived_asset_id(
+        ctx,
+        &format!("tilemap/{layer_index:04}/animation/default.tilemap-anim"),
+    )?;
     if !assets.tilemap_animations.contains(&animation) {
         return Err(AsepriteError::Import(format!(
             "tilemap layer {layer_index} has no emitted default animation"

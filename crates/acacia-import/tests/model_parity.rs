@@ -56,7 +56,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
-use acacia_asset::{ImportContext, ImportResult, Importer};
+use acacia_asset::{AssetKey, ImportExecuteRequest, ImportResult, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::{FbxImporter, GltfImporter};
 use acacia_node::{NodeData, NodeFile};
@@ -101,14 +101,21 @@ struct Twin {
 fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
     let cache = temp_dir("cache");
     let source = fixtures_dir().join(file);
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        source.to_string_lossy().into_owned(),
-        cache.to_string_lossy().into_owned(),
+    let asset_id = AssetId::new();
+    let source_key = AssetKey::project(format!("assets/{file}")).unwrap();
+    let mut ctx = ImportExecuteRequest::new(
+        asset_id,
+        source.to_string_lossy(),
+        cache.to_string_lossy(),
+        fixtures_dir().to_string_lossy(),
+        source_key.clone(),
+        BTreeMap::from([(source_key, asset_id)]),
         acacia_asset::ImporterSettings::empty(),
-    );
+        ImportTarget::default(),
+    )
+    .unwrap();
     let result = importer
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
 
     let twin = Twin {

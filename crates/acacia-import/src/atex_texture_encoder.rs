@@ -79,7 +79,7 @@ impl TextureEncoder for AtexTextureEncoder {
 mod tests {
     use super::*;
     use crate::image_importer::ImageImporter;
-    use acacia_asset::{ImportContext, Importer};
+    use acacia_asset::Importer;
     use acacia_core::AssetId;
     use acacia_image::{ImageFormat, ImageLoader};
     use acacia_loader::{AssetLoader, LoadContext};
@@ -122,7 +122,7 @@ mod tests {
         let source = source_dir.join("texture.png");
         fs::write(&source, png).expect("write source png");
 
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -134,7 +134,7 @@ mod tests {
             premultiply: true,
             input_color_space: space,
         }
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .expect("standalone import");
         let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone .tex");
 

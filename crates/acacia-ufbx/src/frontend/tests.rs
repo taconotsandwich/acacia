@@ -1,8 +1,25 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
+
+    fn execute_request(source: &str) -> ImportExecuteRequest {
+        let asset_id = AssetId::new();
+        let source_key =
+            acacia_asset::AssetKey::project(format!("assets/{source}")).unwrap();
+        ImportExecuteRequest::new(
+            asset_id,
+            source,
+            std::env::temp_dir().to_string_lossy().into_owned(),
+            std::env::temp_dir().to_string_lossy().into_owned(),
+            source_key.clone(),
+            [(source_key, asset_id)].into_iter().collect(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .unwrap()
+    }
 
     #[test]
     fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
@@ -96,12 +113,7 @@ mod tests {
             },
         )
         .expect("load textured fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "textured.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
+        let ctx = execute_request("textured.fbx");
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
@@ -168,12 +180,7 @@ mod tests {
             },
         )
         .expect("load normal-only textured fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "normal-textured.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
+        let ctx = execute_request("normal-textured.fbx");
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
@@ -237,12 +244,7 @@ Connections:  {"#,
             },
         )
         .expect("load distinct-specular fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "distinct-specular.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
+        let ctx = execute_request("distinct-specular.fbx");
         let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
             .expect("resolve settings");
         let mut external = ExternalTextures::new();

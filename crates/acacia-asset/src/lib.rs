@@ -5,6 +5,8 @@ pub mod group;
 #[cfg(any(feature = "authoring", test))]
 pub mod hash;
 #[cfg(any(feature = "authoring", test))]
+pub mod import_action;
+#[cfg(any(feature = "authoring", test))]
 pub mod importer;
 #[cfg(any(feature = "authoring", test))]
 pub mod importer_settings;
@@ -32,9 +34,16 @@ pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET
 #[cfg(any(feature = "authoring", test))]
 pub use hash::{hash_bytes, hash_file};
 #[cfg(any(feature = "authoring", test))]
+pub use import_action::{
+    invoke_importer, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,
+    ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportResult,
+    ImportValidateSettingsRequest, ImporterRequest, ImporterResponse,
+};
+#[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    project_import_cache_dir, project_import_manifest_path, target_cache_path, ImportAnalysis,
-    ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
+    normalize_importer_extension, project_import_cache_dir, project_import_manifest_path,
+    target_cache_path, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
+    ImporterCatalogError, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer_settings::{

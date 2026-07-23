@@ -2,8 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_video::{write_baked, VideoClip};
 
@@ -46,7 +45,16 @@ impl Importer for VideoImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let bytes = fs::read(source)?;
         if bytes.is_empty() {
@@ -58,19 +66,16 @@ impl Importer for VideoImporter {
         let clip = decode_clip(&bytes)?;
         let baked = write_baked(&clip);
 
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id);
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::write(&output_path, &baked)?;
-        let output_hash = hash_file(&output_path)?;
-
         Ok(ImportResult::single(
             ctx.asset_id,
             "VideoClip",
             output_path.to_string_lossy().to_string(),
-            output_hash,
             std::mem::take(&mut ctx.dependencies),
         ))
     }
@@ -140,9 +145,10 @@ mod tests {
     }
 
     #[test]
-    fn extensions_claims_avi_only() {
-        // `.gif` stays with the image importer; the registry must not collide.
-        assert_eq!(VideoImporter.metadata().extensions, &["avi"]);
+    fn extensions_claim_video_containers_without_gif() {
+        let extensions = VideoImporter.metadata().extensions;
+        assert!(extensions.iter().any(|extension| extension == "avi"));
+        assert!(!extensions.iter().any(|extension| extension == "gif"));
     }
 
     #[test]
@@ -154,13 +160,13 @@ mod tests {
         let source_file = source_dir.join("clip.gif");
         fs::write(&source_file, gif_bytes(&[[255, 0, 0], [0, 255, 0]])).expect("write source");
 
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = VideoImporter.import(&mut ctx).expect("import succeeds");
+        let result = VideoImporter.execute(&mut ctx).expect("import succeeds");
         assert_eq!(result.outputs[0].type_name, "VideoClip");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached blob");
@@ -182,13 +188,13 @@ mod tests {
         let source_file = source_dir.join("empty.avi");
         fs::write(&source_file, b"").expect("write source");
 
-        let mut ctx = ImportContext::new(
+        let mut ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        assert!(VideoImporter.import(&mut ctx).is_err());
+        assert!(VideoImporter.execute(&mut ctx).is_err());
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

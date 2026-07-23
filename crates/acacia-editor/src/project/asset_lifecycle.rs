@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     import_record_outputs_are_valid, project_import_cache_dir, project_import_manifest_path,
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImportTarget,
+    ImportAnalyzeRequest, ImportManifest, ImportTarget,
 };
 use acacia_import::{
     compose_importer_fingerprint_salt, compute_input_fingerprint, project_importer_registry,
@@ -235,9 +235,10 @@ pub fn project_importable_extensions(
 ) -> Result<Vec<String>, EditorProjectError> {
     let registry = importer_registry_for_project(project_dir)?;
     let mut extensions: Vec<String> = registry
-        .descriptors()
-        .into_iter()
-        .flat_map(|descriptor| descriptor.extensions)
+        .catalog()
+        .importers()
+        .iter()
+        .flat_map(|entry| entry.metadata().extensions.iter().cloned())
         .map(|extension| extension.to_lowercase())
         .collect();
     extensions.sort();
@@ -281,13 +282,18 @@ fn import_dependency_index_for_registry(
         schema
             .validate(&settings)
             .map_err(acacia_asset::AssetRegistryError::from)?;
-        let analysis = importer.analyze(&source, &assets_dir, &settings)?;
+        let analysis = importer.analyze(&ImportAnalyzeRequest {
+            source_path: source.to_string_lossy().to_string(),
+            asset_dir: assets_dir.to_string_lossy().to_string(),
+            settings,
+            target: ImportTarget::default(),
+        })?;
         for input in analysis
-            .fingerprint_inputs
-            .into_iter()
-            .chain(analysis.claimed_sources)
+            .fingerprint_inputs()
+            .iter()
+            .chain(analysis.claimed_sources())
         {
-            let Some(input_path) = project_relative_import_path(project_dir, &input) else {
+            let Some(input_path) = project_relative_import_path(project_dir, input) else {
                 continue;
             };
             if input_path != source_path {
@@ -559,14 +565,17 @@ fn asset_lifecycle_state(
     schema
         .validate(&settings)
         .map_err(acacia_asset::AssetRegistryError::from)?;
-    let fingerprint_inputs = importer
-        .analyze(&source_file, &project_dir.join("assets"), &settings)?
-        .fingerprint_inputs;
-    let source_salt = importer.fingerprint_salt(&source_file)?;
-    let importer_fingerprint_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
+    let analysis = importer.analyze(&ImportAnalyzeRequest {
+        source_path: source_file.to_string_lossy().to_string(),
+        asset_dir: project_dir.join("assets").to_string_lossy().to_string(),
+        settings,
+        target: target.clone(),
+    })?;
+    let importer_fingerprint_salt =
+        compose_importer_fingerprint_salt(&metadata, analysis.identity_salt());
     let current_fingerprint = compute_input_fingerprint(
         &source_file,
-        &fingerprint_inputs,
+        analysis.fingerprint_inputs(),
         &importer_fingerprint_salt,
         &target,
     )?;

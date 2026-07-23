@@ -7,27 +7,25 @@
 //! loads for authoring. When the source's domain has no registered compiler the
 //! import fails explicitly rather than copying the topology through.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult};
+use acacia_asset::{
+    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult,
+};
 use acacia_core::AssetId;
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetResolveError, GraphAssetResolver, GraphAuxiliaryOutput,
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompilerRegistry,
-    GraphDiagnostics, GraphDocument, GraphSourceDocument, GraphTargetProfile, GraphValue,
-    PortCapacity, PortDirection, VariableScope,
+    DiagnosticSeverity, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompilerRegistry, GraphDiagnostics,
+    GraphSourceDocument, GraphTargetProfile,
 };
-use acacia_graph_view_build::{
-    encode_graph_view_asset, GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot,
-    GraphViewEndpointSnapshot, GraphViewGraphId, GraphViewGroupId, GraphViewGroupSnapshot,
-    GraphViewNodeId, GraphViewNodeSnapshot, GraphViewNoteId, GraphViewNoteSnapshot,
-    GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot,
-    GraphViewSnapshot, GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot,
-    GRAPH_VIEW_ENCODER_VERSION,
-};
+use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
+
+mod view;
+
+use view::append_graph_view_output;
 
 pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "2";
@@ -63,7 +61,7 @@ pub(crate) fn graph_fingerprint_salt(
 
 struct ImportGraphAssetResolver<'a> {
     source_asset: AssetId,
-    known_assets: &'a HashMap<String, AssetId>,
+    known_assets: &'a BTreeMap<AssetKey, AssetId>,
 }
 
 impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
@@ -95,7 +93,7 @@ impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
 }
 
 pub(crate) fn import_graph(
-    ctx: &mut ImportContext,
+    ctx: &mut ImportExecuteRequest,
     compilers: &GraphCompilerRegistry,
 ) -> Result<ImportResult, AssetRegistryError> {
     let bytes = fs::read(&ctx.source_path)?;
@@ -166,237 +164,6 @@ pub(crate) fn import_graph(
     dependencies.sort_by_key(AssetId::uuid);
 
     install_graph_outputs(ctx, output, dependencies)
-}
-
-fn append_graph_view_output(
-    source: &GraphSourceDocument,
-    source_path: &str,
-    output: &mut GraphCompileOutput,
-) -> Result<(), AssetRegistryError> {
-    let title = Path::new(source_path)
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or("Graph")
-        .to_owned();
-    let snapshot = graph_view_snapshot(source.graph(), title);
-    let bytes = encode_graph_view_asset(&snapshot).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to bake immutable GraphView for '{source_path}': {error}"
-        ))
-    })?;
-    output.auxiliary_outputs.push(GraphAuxiliaryOutput {
-        name: GRAPH_VIEW_OUTPUT_NAME.to_owned(),
-        type_name: GRAPH_VIEW_RUNTIME_TYPE.to_owned(),
-        bytes,
-    });
-    Ok(())
-}
-
-fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapshot {
-    GraphViewSnapshot {
-        graph_id: GraphViewGraphId::from_uuid(graph.id.uuid()),
-        domain: graph_view_descriptor(graph.domain.key.as_str()),
-        domain_version: graph.domain_version,
-        title,
-        nodes: graph
-            .nodes
-            .iter()
-            .map(|node| GraphViewNodeSnapshot {
-                id: GraphViewNodeId::from_uuid(node.id.uuid()),
-                descriptor: graph_view_descriptor(node.kind.key.as_str()),
-                category: graph_view_category(node.kind.key.as_str()),
-                icon: None,
-                summary: None,
-                position: node.position,
-                size: node.authored_size.unwrap_or_else(|| {
-                    let input_count = node
-                        .ports
-                        .iter()
-                        .filter(|port| port.direction == PortDirection::Input)
-                        .count();
-                    let output_count = node
-                        .ports
-                        .iter()
-                        .filter(|port| port.direction == PortDirection::Output)
-                        .count();
-                    let port_rows = input_count.max(output_count).max(1) as f32;
-                    [
-                        216.0,
-                        (54.0 + port_rows * 22.0 + node.properties.len() as f32 * 30.0).max(74.0),
-                    ]
-                }),
-                parent: node
-                    .parent
-                    .map(|parent| GraphViewNodeId::from_uuid(parent.uuid())),
-                ports: node
-                    .ports
-                    .iter()
-                    .map(|port| GraphViewPortSnapshot {
-                        id: GraphViewPortId::from_uuid(port.id.uuid()),
-                        descriptor: graph_view_descriptor(port.definition.key.as_str()),
-                        data_type: graph_view_descriptor(port.data_type.key.as_str()),
-                        direction: match port.direction {
-                            PortDirection::Input => GraphViewPortDirection::Input,
-                            PortDirection::Output => GraphViewPortDirection::Output,
-                        },
-                        capacity: match port.capacity {
-                            PortCapacity::None => GraphViewPortCapacity::None,
-                            PortCapacity::Single => GraphViewPortCapacity::Single,
-                            PortCapacity::Multi => GraphViewPortCapacity::Multi,
-                        },
-                        order: port.order,
-                        value_preview: port.default_value.as_ref().map(graph_view_value_preview),
-                    })
-                    .collect(),
-            })
-            .collect(),
-        edges: graph
-            .edges
-            .iter()
-            .map(|edge| GraphViewEdgeSnapshot {
-                id: GraphViewEdgeId::from_uuid(edge.id.uuid()),
-                descriptor: graph_view_descriptor(edge.kind.key.as_str()),
-                from: GraphViewEndpointSnapshot {
-                    node: GraphViewNodeId::from_uuid(edge.from.node.uuid()),
-                    port: edge
-                        .from
-                        .port
-                        .map(|port| GraphViewPortId::from_uuid(port.uuid())),
-                },
-                to: GraphViewEndpointSnapshot {
-                    node: GraphViewNodeId::from_uuid(edge.to.node.uuid()),
-                    port: edge
-                        .to
-                        .port
-                        .map(|port| GraphViewPortId::from_uuid(port.uuid())),
-                },
-                order: edge.order,
-            })
-            .collect(),
-        variables: graph
-            .variables
-            .iter()
-            .map(|variable| GraphViewVariableSnapshot {
-                id: GraphViewVariableId::from_uuid(variable.id.uuid()),
-                name: variable.name.clone(),
-                data_type: graph_view_descriptor(variable.data_type.key.as_str()),
-                scope: match variable.scope {
-                    VariableScope::Local => GraphViewVariableScope::Local,
-                    VariableScope::Input => GraphViewVariableScope::Input,
-                    VariableScope::Output => GraphViewVariableScope::Output,
-                },
-                order: variable.order,
-                value_preview: variable
-                    .default_value
-                    .as_ref()
-                    .map(graph_view_value_preview),
-            })
-            .collect(),
-        groups: graph
-            .groups
-            .iter()
-            .map(|group| GraphViewGroupSnapshot {
-                id: GraphViewGroupId::from_uuid(group.id.uuid()),
-                title: group.title.clone(),
-                bounds: group.bounds,
-                members: group
-                    .members
-                    .iter()
-                    .map(|member| GraphViewNodeId::from_uuid(member.uuid()))
-                    .collect(),
-            })
-            .collect(),
-        notes: graph
-            .notes
-            .iter()
-            .map(|note| GraphViewNoteSnapshot {
-                id: GraphViewNoteId::from_uuid(note.id.uuid()),
-                title: note.title.clone(),
-                text: note.text.clone(),
-                position: note.position,
-                size: note.size,
-            })
-            .collect(),
-    }
-}
-
-fn graph_view_descriptor(key: &str) -> GraphViewDescriptorSnapshot {
-    GraphViewDescriptorSnapshot {
-        key: key.to_owned(),
-        label: graph_view_label(key),
-        color: None,
-    }
-}
-
-fn graph_view_label(key: &str) -> String {
-    let leaf = key.rsplit(['.', '/', ':']).next().unwrap_or(key);
-    let mut label = String::with_capacity(leaf.len());
-    let mut uppercase_next = true;
-    for character in leaf.chars() {
-        if matches!(character, '_' | '-') {
-            if !label.ends_with(' ') && !label.is_empty() {
-                label.push(' ');
-            }
-            uppercase_next = true;
-        } else if uppercase_next {
-            label.extend(character.to_uppercase());
-            uppercase_next = false;
-        } else {
-            label.push(character);
-        }
-    }
-    if label.is_empty() {
-        key.to_owned()
-    } else {
-        label
-    }
-}
-
-fn graph_view_category(key: &str) -> String {
-    let mut parts = key.split(['.', '/', ':']).collect::<Vec<_>>();
-    if parts.len() > 1 {
-        parts.pop();
-    }
-    parts
-        .last()
-        .map_or_else(|| "Graph".to_owned(), |part| graph_view_label(part))
-}
-
-fn graph_view_value_preview(value: &GraphValue) -> String {
-    const MAX_PREVIEW_CHARS: usize = 256;
-    let value = match value {
-        GraphValue::Bool(value) => value.to_string(),
-        GraphValue::I64(value) => value.to_string(),
-        GraphValue::U64(value) => value.to_string(),
-        GraphValue::F64(value) => value.to_string(),
-        GraphValue::String(value) => value.clone(),
-        GraphValue::Enum(value) => value.to_string(),
-        GraphValue::Flags(values) => values
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
-        GraphValue::Vec2(value) => format!("{}, {}", value[0], value[1]),
-        GraphValue::Vec3(value) => format!("{}, {}, {}", value[0], value[1], value[2]),
-        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
-            format!("{}, {}, {}, {}", value[0], value[1], value[2], value[3])
-        }
-        GraphValue::Asset(value) => value.asset.to_string(),
-        GraphValue::Graph(value) => value.to_string(),
-        GraphValue::Node(value) => value.to_string(),
-        GraphValue::Variable(value) => value.to_string(),
-        GraphValue::List(value) => format!("{} values", value.values.len()),
-        GraphValue::Map(value) => format!("{} entries", value.values.len()),
-        GraphValue::Opaque(_) => "opaque value".to_owned(),
-    };
-    let mut chars = value.chars();
-    let preview = chars.by_ref().take(MAX_PREVIEW_CHARS).collect::<String>();
-    if chars.next().is_some() {
-        format!("{preview}…")
-    } else {
-        preview
-    }
 }
 
 fn graph_compile_failure(
@@ -508,11 +275,11 @@ struct PendingGraphArtifact {
 }
 
 fn install_graph_outputs(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     output: GraphCompileOutput,
     dependencies: Vec<AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let primary_path = PathBuf::from(ctx.cache_path(ctx.asset_id));
+    let primary_path = PathBuf::from(ctx.output_path(ctx.asset_id));
     let parent = primary_path
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("Graph cache path has no parent".to_owned()))?
@@ -532,12 +299,12 @@ fn install_graph_outputs(
     });
     for (index, auxiliary) in output.auxiliary_outputs.into_iter().enumerate() {
         let fragment = format!("graph/{}", auxiliary.name);
-        let asset_id = ctx.subasset_id(&fragment);
+        let asset_id = ctx.subasset_id(&fragment)?;
         // Cache artifacts are addressed by asset id, not by source fragment.
         // Keeping every Graph subasset at the standard `<id>.bin` location
         // makes development loading, packing, and hot-reload lookup use the
         // same path contract as all other imported assets.
-        let final_path = PathBuf::from(ctx.cache_path(asset_id));
+        let final_path = PathBuf::from(ctx.output_path(asset_id));
         artifacts.push(PendingGraphArtifact {
             staged_path: graph_side_path(&final_path, "stage", nonce, index + 1)?,
             final_path,
@@ -567,7 +334,6 @@ fn install_graph_outputs(
             subasset: artifact.subasset.clone(),
             type_name: artifact.type_name.clone(),
             output_path: artifact.final_path.to_string_lossy().to_string(),
-            output_hash: hash_bytes(&artifact.bytes),
             dependencies: dependencies.clone(),
         })
         .collect::<Vec<_>>();
@@ -654,239 +420,5 @@ fn cleanup_graph_side_files(artifacts: &[PendingGraphArtifact]) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::acaciadata_importer::AcaciaDataImporter;
-    use acacia_graph::{descriptor, GraphCompiler, GraphDiagnostic};
-    use std::sync::Arc;
-    use tempfile::TempDir;
-
-    const MINIMAL_GRAPH: &[u8] =
-        include_bytes!("../../acacia-graph/tests/fixtures/minimal.acaciadata");
-
-    struct FakeCompiler {
-        version: &'static str,
-        bytes: &'static [u8],
-        failure: bool,
-        authoring_type: bool,
-    }
-
-    impl GraphCompiler for FakeCompiler {
-        fn domain(&self) -> acacia_graph::DescriptorRef {
-            descriptor("acacia.test").unwrap()
-        }
-
-        fn version(&self) -> &'static str {
-            self.version
-        }
-
-        fn compile(
-            &self,
-            _graph: &GraphDocument,
-            _context: &mut GraphCompileContext<'_>,
-        ) -> Result<GraphCompileOutput, GraphCompileFailure> {
-            if self.failure {
-                let mut failure = GraphCompileFailure::new("intentional test failure");
-                failure.diagnostics.push(GraphDiagnostic::error(
-                    "test.failure",
-                    "the previous artifact must survive",
-                ));
-                return Err(failure);
-            }
-            let mut output = GraphCompileOutput::new(
-                if self.authoring_type {
-                    "Graph"
-                } else {
-                    "Shader"
-                },
-                self.bytes.to_vec(),
-            );
-            output.auxiliary_outputs.push(GraphAuxiliaryOutput {
-                name: "reflection.shader-reflection".to_owned(),
-                type_name: "ShaderReflection".to_owned(),
-                bytes: b"reflection".to_vec(),
-            });
-            Ok(output)
-        }
-    }
-
-    fn compiler_registry(compiler: FakeCompiler) -> GraphCompilerRegistry {
-        let mut registry = GraphCompilerRegistry::new();
-        registry.register(Arc::new(compiler)).unwrap();
-        registry
-    }
-
-    fn importer_with(compiler: FakeCompiler) -> AcaciaDataImporter {
-        AcaciaDataImporter::default().with_graph_compilers(compiler_registry(compiler))
-    }
-
-    fn graph_context(temp: &TempDir) -> ImportContext {
-        let source = temp.path().join("material.acaciadata");
-        fs::write(&source, MINIMAL_GRAPH).unwrap();
-        ImportContext::new(
-            AssetId::from_stable_name("asset://test/material"),
-            source.to_string_lossy(),
-            temp.path().join("cache").to_string_lossy(),
-            acacia_asset::ImporterSettings::empty(),
-        )
-    }
-
-    #[test]
-    fn graph_is_reserved_even_without_a_domain_compiler() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let mut context = graph_context(&temp);
-        let importer = AcaciaDataImporter::default();
-
-        let error = importer
-            .import(&mut context)
-            .err()
-            .expect("Graph import must fail without a compiler")
-            .to_string();
-        assert!(error.contains("no Graph compiler is registered"), "{error}");
-        assert!(!Path::new(&context.cache_path(context.asset_id)).exists());
-    }
-
-    #[test]
-    fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let mut context = graph_context(&temp);
-        let importer = importer_with(FakeCompiler {
-            version: "fake-1",
-            bytes: b"compiled-wgsl",
-            failure: false,
-            authoring_type: false,
-        });
-
-        let result = importer.import(&mut context).unwrap();
-        assert_eq!(result.outputs.len(), 3);
-        assert_eq!(result.outputs[0].type_name, "Shader");
-        assert_eq!(
-            fs::read(&result.outputs[0].output_path).unwrap(),
-            b"compiled-wgsl"
-        );
-        assert_eq!(result.outputs[1].type_name, "ShaderReflection");
-        assert_eq!(
-            result.outputs[1].subasset.as_deref(),
-            Some("graph/reflection.shader-reflection")
-        );
-        assert_eq!(
-            fs::read(&result.outputs[1].output_path).unwrap(),
-            b"reflection"
-        );
-        assert_eq!(result.outputs[2].type_name, "GraphView");
-        assert_eq!(
-            result.outputs[2].subasset.as_deref(),
-            Some("graph/view.acgv")
-        );
-        let view_bytes = fs::read(&result.outputs[2].output_path).unwrap();
-        let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
-        assert_eq!(view.domain().key(), "acacia.test");
-    }
-
-    #[test]
-    fn graph_fingerprint_includes_selected_domain_compiler_version() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let context = graph_context(&temp);
-        let source = Path::new(&context.source_path);
-        let one = importer_with(FakeCompiler {
-            version: "fake-1",
-            bytes: b"one",
-            failure: false,
-            authoring_type: false,
-        });
-        let two = importer_with(FakeCompiler {
-            version: "fake-2",
-            bytes: b"two",
-            failure: false,
-            authoring_type: false,
-        });
-
-        let one_salt = one.fingerprint_salt(source).unwrap();
-        let two_salt = two.fingerprint_salt(source).unwrap();
-        assert!(one_salt.contains("domain:acacia.test"));
-        assert!(one_salt.contains("compiler:fake-1"));
-        assert_ne!(one_salt, two_salt);
-    }
-
-    #[test]
-    fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let mut context = graph_context(&temp);
-        let good = importer_with(FakeCompiler {
-            version: "good",
-            bytes: b"last-good",
-            failure: false,
-            authoring_type: false,
-        });
-        let result = good.import(&mut context).unwrap();
-        let primary_path = result.outputs[0].output_path.clone();
-
-        let failing = importer_with(FakeCompiler {
-            version: "bad",
-            bytes: b"must-not-land",
-            failure: true,
-            authoring_type: false,
-        });
-        let error = failing
-            .import(&mut context)
-            .err()
-            .expect("fake compiler must fail")
-            .to_string();
-        assert!(error.contains("intentional test failure"));
-        assert_eq!(fs::read(primary_path).unwrap(), b"last-good");
-    }
-
-    #[test]
-    fn compiler_cannot_publish_graph_as_a_runtime_type() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let mut context = graph_context(&temp);
-        let primary_path = context.cache_path(context.asset_id);
-        fs::create_dir_all(Path::new(&primary_path).parent().unwrap()).unwrap();
-        fs::write(&primary_path, b"existing").unwrap();
-        let importer = importer_with(FakeCompiler {
-            version: "invalid",
-            bytes: b"authored-topology",
-            failure: false,
-            authoring_type: true,
-        });
-
-        let error = importer
-            .import(&mut context)
-            .err()
-            .expect("Graph runtime type must be rejected")
-            .to_string();
-        assert!(
-            error.contains("authoring-only runtime type 'Graph'"),
-            "{error}"
-        );
-        assert_eq!(fs::read(primary_path).unwrap(), b"existing");
-    }
-
-    #[test]
-    fn wrong_graph_schema_never_falls_through_to_copy() {
-        use acacia_asset::Importer;
-        let temp = TempDir::new().unwrap();
-        let mut context = graph_context(&temp);
-        let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
-            .unwrap()
-            .replace("acacia.graph.v1", "acacia.graph.v999");
-        fs::write(&context.source_path, invalid).unwrap();
-        let importer = AcaciaDataImporter::default();
-
-        let error = importer
-            .import(&mut context)
-            .err()
-            .expect("wrong Graph schema must fail")
-            .to_string();
-        assert!(
-            error.contains("schema must be 'acacia.graph.v1'"),
-            "{error}"
-        );
-        assert!(!Path::new(&context.cache_path(context.asset_id)).exists());
-    }
-}
+#[path = "acaciadata_graph/tests.rs"]
+mod tests;

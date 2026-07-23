@@ -11,7 +11,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
+use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_render2d::sprite_asset::{
     ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
@@ -59,8 +59,8 @@ pub fn map_color_space(cs: Option<SidecarColorSpace>) -> ColorSpace {
 
 /// Where to write a subasset cache file. The pipeline overrides `.bin` with
 /// the loader-registered extension (`sprite`, `atlas`).
-pub fn cache_path_for_subasset(ctx: &ImportContext, id: AssetId, ext: &str) -> String {
-    let bin = ctx.cache_path(id);
+pub fn cache_path_for_subasset(ctx: &ImportExecuteRequest, id: AssetId, ext: &str) -> String {
+    let bin = ctx.output_path(id);
     let bin_path = Path::new(&bin);
     let parent = bin_path.parent().map(|p| p.to_path_buf());
     let file_name = format!("{id}.{ext}");
@@ -89,7 +89,7 @@ pub struct StoredSpriteCommon {
 /// the caller-supplied `texture_id`, which may be a primary texture or a page
 /// subasset.
 pub fn emit_sprite_outputs(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     texture_id: AssetId,
     atlas_fragment: &str,
     width: u32,
@@ -109,13 +109,13 @@ pub fn emit_sprite_outputs(
     let mut outputs = Vec::with_capacity(emissions.len() + 1);
 
     // Compute atlas id up-front so each StoredSprite can reference it.
-    let atlas_subasset_id = ctx.subasset_id(atlas_fragment);
+    let atlas_subasset_id = ctx.subasset_id(atlas_fragment)?;
 
     let mut atlas_entries: Vec<StoredAtlasEntry> = Vec::with_capacity(emissions.len());
 
     for emission in emissions {
         let fragment = sprite_fragment(&emission.id_basis);
-        let sprite_id = ctx.subasset_id(&fragment);
+        let sprite_id = ctx.subasset_id(&fragment)?;
         let stored = StoredSprite {
             atlas: atlas_subasset_id,
             rect: emission.rect,
@@ -146,7 +146,6 @@ pub fn emit_sprite_outputs(
             fs::create_dir_all(parent)?;
         }
         fs::write(&path, &bytes)?;
-        let hash = hash_bytes(&bytes);
         let mut sprite_deps = vec![atlas_subasset_id];
         if let Some(nm) = common.normal_map {
             sprite_deps.push(nm);
@@ -156,7 +155,6 @@ pub fn emit_sprite_outputs(
             subasset: Some(fragment.clone()),
             type_name: "Sprite".to_string(),
             output_path: path,
-            output_hash: hash,
             dependencies: sprite_deps,
         });
         atlas_entries.push(StoredAtlasEntry {
@@ -190,13 +188,11 @@ pub fn emit_sprite_outputs(
         fs::create_dir_all(parent)?;
     }
     fs::write(&atlas_path, &atlas_bytes)?;
-    let atlas_hash = hash_bytes(&atlas_bytes);
     outputs.push(ImportOutput {
         asset_id: atlas_subasset_id,
         subasset: Some(atlas_fragment.to_string()),
         type_name: "TextureAtlas".to_string(),
         output_path: atlas_path,
-        output_hash: atlas_hash,
         dependencies: vec![texture_id],
     });
 
@@ -219,12 +215,18 @@ mod tests {
     fn emitter_uses_the_explicit_atlas_fragment() {
         let temp = tempfile::tempdir().expect("create cache directory");
         let texture_id = AssetId::new();
-        let ctx = ImportContext::new(
+        let source_key = acacia_asset::AssetKey::project("assets/sprites/hero.png").unwrap();
+        let ctx = ImportExecuteRequest::new(
             texture_id,
             "sprites/hero.png",
             temp.path().to_string_lossy(),
+            temp.path().to_string_lossy(),
+            source_key.clone(),
+            [(source_key, texture_id)].into_iter().collect(),
             acacia_asset::ImporterSettings::empty(),
-        );
+            acacia_asset::ImportTarget::default(),
+        )
+        .unwrap();
         let emissions = [SpriteEmission {
             id_basis: "idle/0".to_string(),
             name: "idle/0".to_string(),
@@ -267,7 +269,7 @@ mod tests {
         )
         .expect("emit sprite assets");
 
-        let atlas_id = ctx.subasset_id("atlas/page_0.atlas");
+        let atlas_id = ctx.subasset_id("atlas/page_0.atlas").unwrap();
         assert_eq!(outputs.len(), 2);
         assert_eq!(outputs[0].subasset.as_deref(), Some("sprite/idle/0.sprite"));
         assert_eq!(outputs[0].dependencies, vec![atlas_id]);

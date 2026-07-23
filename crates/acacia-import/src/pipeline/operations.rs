@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     hash_file, import_record_outputs_are_valid, AssetKey, AssetRegistryError, DependencySnapshot,
-    ImportContext, ImportManifest, ImportRecord, ImportResult, ManifestOutput,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
+    ImportValidateSettingsRequest, ManifestOutput,
 };
 use acacia_core::AssetId;
 
@@ -90,25 +91,33 @@ impl ImportPipeline {
         let importer_id = self.select_importer(path, options.importer_id.as_deref())?;
         let relative_path = self.relative_asset_path(path);
         let registry_path = self.registry_asset_path(path);
-        let (metadata, settings, analysis, source_salt) = {
+        let (metadata, settings, analysis) = {
             let importer = self.importer_by_id(&importer_id)?;
             let metadata = importer.metadata();
             let schema = importer.settings_schema();
             let settings = schema.defaults();
-            schema.validate(&settings).map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "importer '{}' has invalid default settings: {error}",
-                    metadata.id
-                ))
+            importer
+                .validate_settings(&ImportValidateSettingsRequest {
+                    settings: settings.clone(),
+                })
+                .map_err(|error| {
+                    AssetRegistryError::Import(format!(
+                        "importer '{}' has invalid default settings: {error}",
+                        metadata.id
+                    ))
+                })?;
+            let analysis = importer.analyze(&ImportAnalyzeRequest {
+                source_path: path.to_string_lossy().to_string(),
+                asset_dir: self.asset_dir.to_string_lossy().to_string(),
+                settings: settings.clone(),
+                target: self.target.clone(),
             })?;
-            let analysis = importer.analyze(path, &self.asset_dir, &settings)?;
-            let source_salt = importer.fingerprint_salt(path)?;
-            (metadata, settings, analysis, source_salt)
+            (metadata, settings, analysis)
         };
-        let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
+        let identity_salt = compose_importer_fingerprint_salt(&metadata, analysis.identity_salt());
         let preflight = compute_fingerprint(
             path,
-            &analysis.fingerprint_inputs,
+            analysis.fingerprint_inputs(),
             &identity_salt,
             &self.target,
         )?;
@@ -167,24 +176,22 @@ impl ImportPipeline {
                 .join(self.target.cache_key());
             std::fs::create_dir_all(&target_cache_dir)?;
 
-            let mut ctx = ImportContext {
+            let source_key = AssetKey::project(&registry_path)
+                .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
+            let mut ctx = ImportExecuteRequest::new(
                 asset_id,
-                source_path: path.to_string_lossy().to_string(),
-                cache_dir: cache_transaction
-                    .output_root()
-                    .to_string_lossy()
-                    .to_string(),
-                dependencies: Vec::new(),
-                asset_dir: Some(self.asset_dir.to_string_lossy().to_string()),
-                source_relative_path: Some(relative_path.clone()),
-                asset_ids_by_path: self.asset_ids_by_path(),
-                fingerprint_inputs: analysis.fingerprint_inputs,
+                path.to_string_lossy().to_string(),
+                target_cache_dir.to_string_lossy().to_string(),
+                self.asset_dir.to_string_lossy().to_string(),
+                source_key,
+                self.asset_ids_by_path(),
                 settings,
-                target: self.target.clone(),
-            };
+                self.target.clone(),
+            )?;
+            ctx.dependencies = analysis.external_asset_dependencies().to_vec();
 
             let import_result: ImportResult =
-                self.importer_by_id(&importer_id)?.import(&mut ctx)?;
+                self.importer_by_id(&importer_id)?.execute(&mut ctx)?;
             if import_result.outputs.is_empty() {
                 return Err(AssetRegistryError::Import(format!(
                     "importer produced no outputs for {}",
@@ -192,8 +199,6 @@ impl ImportPipeline {
                 )));
             }
 
-            let final_fingerprint =
-                compute_fingerprint(path, &ctx.fingerprint_inputs, &identity_salt, &self.target)?;
             let source_key = AssetKey::project(&registry_path)
                 .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
             let source_subasset_prefix = format!("{}#", source_key.as_str());
@@ -263,16 +268,8 @@ impl ImportPipeline {
                         staged_path.display()
                     )));
                 }
-                let actual_hash = hash_file(&staged_path)?;
-                if actual_hash != output.output_hash {
-                    return Err(AssetRegistryError::Import(format!(
-                        "importer output hash mismatch for {}: declared {}, actual {}",
-                        staged_path.display(),
-                        output.output_hash,
-                        actual_hash
-                    )));
-                }
                 let final_path = cache_transaction.final_path(&staged_path)?;
+                let actual_hash = hash_file(&staged_path)?;
                 if !final_output_paths.insert(final_path.clone()) {
                     return Err(AssetRegistryError::Import(format!(
                         "importer produced duplicate cache output {}",
@@ -308,8 +305,8 @@ impl ImportPipeline {
                 profile_name: self.target.cache_key(),
                 importer_id: metadata.id.to_string(),
                 algorithm_version: metadata.algorithm_version.to_string(),
-                input_fingerprint: final_fingerprint.value,
-                fingerprint_inputs: final_fingerprint.inputs,
+                input_fingerprint: preflight.value,
+                fingerprint_inputs: preflight.inputs,
                 dependency_snapshots,
                 outputs,
             };

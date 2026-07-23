@@ -2,7 +2,7 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_model_import::ModelImportSettings;
 
     fn document(json: &str) -> Document {
@@ -12,12 +12,19 @@ mod tests {
     }
 
     fn resolved(raw: ModelImportSettings) -> ResolvedSettings {
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "model.gltf".to_string(),
+        let asset_id = AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
+        let ctx = ImportExecuteRequest::new(
+            asset_id,
+            "model.gltf",
             std::env::temp_dir().to_string_lossy().to_string(),
+            std::env::temp_dir().to_string_lossy().to_string(),
+            source_key.clone(),
+            [(source_key, asset_id)].into_iter().collect(),
             acacia_asset::ImporterSettings::empty(),
-        );
+            acacia_asset::ImportTarget::default(),
+        )
+        .unwrap();
         ResolvedSettings::resolve(&raw, &ctx).expect("resolve settings")
     }
 

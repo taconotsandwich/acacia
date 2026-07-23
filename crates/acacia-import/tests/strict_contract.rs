@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import::{
-    ImportPipeline, ImporterRegistrationError, ImporterRegistry, ImporterResolutionError,
+    ImportPipeline, ImporterCatalogError, ImporterRegistry, ImporterResolutionError,
 };
 
 struct NewFormatImporter;
@@ -25,19 +25,24 @@ impl Importer for NewFormatImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
+    }
+
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = std::fs::read(&ctx.source_path)?;
-        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("newdata");
+        let output_path = PathBuf::from(ctx.output_path(ctx.asset_id)).with_extension("newdata");
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&output_path, source)?;
-        let output_hash = hash_file(&output_path)?;
         Ok(ImportResult::single(
             ctx.asset_id,
             "NewAsset",
             output_path.to_string_lossy(),
-            output_hash,
             Vec::new(),
         ))
     }
@@ -60,7 +65,14 @@ impl Importer for CollidingImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn analyze(
+        &self,
+        _request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
+    }
+
+    fn execute(&self, _ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         unreachable!("a colliding importer must never enter the catalog")
     }
 }
@@ -85,9 +97,9 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
 
     assert!(matches!(
         registry.register(CollidingImporter),
-        Err(ImporterRegistrationError::DuplicateExtensionOwner { .. })
+        Err(ImporterCatalogError::DuplicateExtensionOwner { .. })
     ));
-    assert_eq!(registry.descriptors().len(), 1);
+    assert_eq!(registry.catalog().importers().len(), 1);
     assert_eq!(
         registry
             .resolve(Path::new("assets/example.newfmt"))

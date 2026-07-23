@@ -18,7 +18,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, ImportOutput, ImportResult, Importer};
+use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
 use acacia_fbx::FbxImporter;
 use acacia_node::NodeFile;
@@ -39,17 +39,39 @@ struct Imported {
     _cache: TempDir,
 }
 
+fn import_context(asset_id: AssetId, source: &Path, cache: &Path) -> ImportExecuteRequest {
+    let file_name = source.file_name().unwrap().to_str().unwrap();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
+    ImportExecuteRequest::new(
+        asset_id,
+        source.to_string_lossy().into_owned(),
+        cache.to_string_lossy().into_owned(),
+        source.parent().unwrap().to_string_lossy().into_owned(),
+        source_key.clone(),
+        [(source_key, asset_id)].into_iter().collect(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+    )
+    .unwrap()
+}
+
+fn analyze(source: &Path) -> acacia_asset::ImportAnalysis {
+    FbxImporter
+        .analyze(&acacia_asset::ImportAnalyzeRequest {
+            source_path: source.to_string_lossy().into_owned(),
+            asset_dir: source.parent().unwrap().to_string_lossy().into_owned(),
+            settings: acacia_asset::ImporterSettings::empty(),
+            target: acacia_asset::ImportTarget::default(),
+        })
+        .unwrap()
+}
+
 fn import_path(source: &Path) -> Imported {
     let cache = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
-        asset_id,
-        source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let mut ctx = import_context(asset_id, source, cache.path());
     let result = FbxImporter
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .expect("fixture import should succeed");
     Imported {
         #[cfg(feature = "animation")]
@@ -322,20 +344,6 @@ fn skinned_import_omits_animation_assets() {
 
 // -- dirty-tracking: external textures feed the input fingerprint ------------
 
-/// Import `source`, returning the emitted result together with the input files
-/// the importer registered for the dependency fingerprint.
-fn import_capturing_inputs(source: &Path) -> (ImportResult, Vec<PathBuf>, TempDir) {
-    let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    let result = FbxImporter.import(&mut ctx).expect("import should succeed");
-    (result, ctx.fingerprint_inputs.clone(), cache)
-}
-
 /// Stage `textured.fbx` next to a real external texture so the reference
 /// resolves to a readable sibling file.
 fn stage_textured_fbx() -> (TempDir, PathBuf, PathBuf) {
@@ -395,7 +403,7 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
 fn fbx_external_texture_is_tracked_by_analysis() {
     let (_dir, model, texture) = stage_textured_fbx();
 
-    let (_result, mut registered, _cache) = import_capturing_inputs(&model);
+    let mut registered = analyze(&model).fingerprint_inputs().to_vec();
     registered.sort();
     assert!(
         registered.contains(&texture),
@@ -435,15 +443,13 @@ fn fbx_analysis_claims_sidecar_but_not_external_texture() {
         "absent sidecar must still be fingerprinted: {without:?}"
     );
 
-    let analysis = FbxImporter
-        .analyze(&model, dir.path(), &acacia_asset::ImporterSettings::empty())
-        .expect("analyze FBX");
-    assert_eq!(analysis.claimed_sources, vec![sidecar]);
-    assert!(!analysis.claimed_sources.contains(&texture));
+    let analysis = analyze(&model);
+    assert_eq!(analysis.claimed_sources(), [sidecar]);
+    assert!(!analysis.claimed_sources().contains(&texture));
     assert!(
-        analysis.fingerprint_inputs.contains(&texture),
+        analysis.fingerprint_inputs().contains(&texture),
         "texture remains fingerprinted: {:?}",
-        analysis.fingerprint_inputs
+        analysis.fingerprint_inputs()
     );
     let _ = &dir;
 }

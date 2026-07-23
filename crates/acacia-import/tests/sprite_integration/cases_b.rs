@@ -28,23 +28,25 @@ texture.compression = "astc4x4"
         premultiply: true,
         input_color_space: acacia_import_support::compression::InputColorSpace::Srgb,
     };
-    let mut ctx_desktop = ImportContext::new(
+    let mut ctx_desktop = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::default(),
     );
-    ctx_desktop.target = ImportTarget::default();
-    let result_desktop = desktop_importer.import(&mut ctx_desktop).expect("desktop");
+    let result_desktop = desktop_importer.execute(&mut ctx_desktop).expect("desktop");
 
-    let mut ctx_mobile = ImportContext::new(
+    let mut ctx_mobile = execute_request(
         AssetId::new(),
-        source.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &source,
+        &cache_dir,
+        &asset_dir,
+        "assets/hero.png",
+        ImportTarget::standard("android", ImportRole::Client).unwrap(),
     );
-    ctx_mobile.target = ImportTarget::standard("android", ImportRole::Client).unwrap();
-    let result_mobile = mobile_importer.import(&mut ctx_mobile).expect("mobile");
+    let result_mobile = mobile_importer.execute(&mut ctx_mobile).expect("mobile");
 
     let desktop_output = result_desktop
         .outputs
@@ -99,15 +101,24 @@ path = "ui/*.png"
     )
     .expect("atlas file");
 
-    let mut ctx = ImportContext::new(
+    let mut ctx = execute_request(
         AssetId::new(),
-        atlas_path.to_string_lossy().to_string(),
-        cache.to_string_lossy().to_string(),
-        acacia_asset::ImporterSettings::empty(),
+        &atlas_path,
+        &cache,
+        &project,
+        "assets/buttons.spriteatlas",
+        ImportTarget::default(),
     );
-    ctx.asset_dir = Some(project.to_string_lossy().to_string());
+    let analysis = SpriteAtlasImporter
+        .analyze(&acacia_asset::ImportAnalyzeRequest {
+            source_path: atlas_path.to_string_lossy().to_string(),
+            asset_dir: project.to_string_lossy().to_string(),
+            settings: acacia_asset::ImporterSettings::empty(),
+            target: ImportTarget::default(),
+        })
+        .expect("analyze atlas");
 
-    let result = SpriteAtlasImporter.import(&mut ctx).expect("atlas");
+    let result = SpriteAtlasImporter.execute(&mut ctx).expect("atlas");
     let atlas_path = result
         .outputs
         .iter()
@@ -133,7 +144,7 @@ path = "ui/*.png"
         }
     }
     assert!(
-        !ctx.fingerprint_inputs.is_empty(),
+        !analysis.fingerprint_inputs().is_empty(),
         "atlas importer must register packed source files as input files"
     );
 

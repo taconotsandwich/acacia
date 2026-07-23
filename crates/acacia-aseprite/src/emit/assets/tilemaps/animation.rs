@@ -1,4 +1,4 @@
-use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
+use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::sprite_emit::{cache_path_for_subasset, encode_stored};
 use acacia_render2d::sprite_asset::PlaybackDirection;
@@ -6,10 +6,11 @@ use acacia_tilemap::{StoredTilemapAnimationClip, StoredTilemapAnimationFrame};
 
 use super::super::{map_direction, write_file};
 use super::EmittedTilemapFrame;
+use crate::emit::derived_asset_id;
 use crate::{AsepriteDocument, AsepriteError};
 
 pub(crate) fn emit_tilemap_animations(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     emitted_frames: &[EmittedTilemapFrame],
 ) -> Result<(Vec<ImportOutput>, Vec<AssetId>), AsepriteError> {
@@ -68,7 +69,7 @@ pub(crate) fn emit_tilemap_animations(
 }
 
 fn write_tilemap_animation(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     fragment: &str,
     frames: &[EmittedTilemapFrame],
     durations: &[f32],
@@ -102,7 +103,7 @@ fn write_tilemap_animation(
             "tilemap animation serialization failed for {fragment}: {error}"
         ))
     })?;
-    let asset_id = ctx.subasset_id(fragment);
+    let asset_id = derived_asset_id(ctx, fragment)?;
     let path = cache_path_for_subasset(ctx, asset_id, "tilemap-anim");
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
@@ -110,7 +111,6 @@ fn write_tilemap_animation(
         subasset: Some(fragment.to_string()),
         type_name: "TilemapAnimationClip".to_string(),
         output_path: path,
-        output_hash: hash_bytes(&bytes),
         dependencies: frames.iter().map(|frame| frame.asset_id).collect(),
     })
 }

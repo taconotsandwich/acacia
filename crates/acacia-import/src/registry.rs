@@ -1,41 +1,14 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 mod builtins;
 #[cfg(test)]
 mod catalog_tests;
 
-use acacia_asset::{ImportTarget, Importer, ImporterMetadata};
-
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
-pub enum ImporterRegistrationError {
-    #[error("importer id must not be empty")]
-    EmptyId,
-    #[error("importer id `{id}` is malformed")]
-    MalformedId { id: String },
-    #[error("importer `{id}` must declare a non-empty algorithm version")]
-    EmptyAlgorithmVersion { id: String },
-    #[error("importer `{id}` must declare a non-empty package")]
-    EmptyPackage { id: String },
-    #[error("importer `{id}` declares malformed package `{package}`")]
-    MalformedPackage { id: String, package: String },
-    #[error("importer `{id}` must declare at least one extension")]
-    EmptyExtensions { id: String },
-    #[error("importer `{id}` declares malformed extension `{extension}`")]
-    MalformedExtension { id: String, extension: String },
-    #[error("importer `{id}` declares extension `{extension}` more than once")]
-    DuplicateDeclaredExtension { id: String, extension: String },
-    #[error("importer id `{id}` is already registered")]
-    DuplicateImporterId { id: String },
-    #[error(
-        "extension `{extension}` is already owned by importer `{owner_id}` and cannot also be owned by `{contender_id}`"
-    )]
-    DuplicateExtensionOwner {
-        extension: String,
-        owner_id: String,
-        contender_id: String,
-    },
-}
+use acacia_asset::{
+    normalize_importer_extension, ImportTarget, Importer, ImporterCatalog, ImporterCatalogEntry,
+    ImporterCatalogError,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterResolutionError {
@@ -53,7 +26,7 @@ pub enum ImporterResolutionError {
 
 pub struct ImporterRegistry {
     importers: Vec<Box<dyn Importer>>,
-    descriptors: Vec<ImporterMetadata>,
+    catalog: ImporterCatalog,
     extension_map: HashMap<String, usize>,
     id_map: HashMap<String, usize>,
 }
@@ -62,69 +35,33 @@ impl ImporterRegistry {
     pub fn new() -> Self {
         Self {
             importers: Vec::new(),
-            descriptors: Vec::new(),
+            catalog: ImporterCatalog::empty(),
             extension_map: HashMap::new(),
             id_map: HashMap::new(),
         }
     }
 
-    pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterRegistrationError> {
-        let mut metadata = importer.metadata();
-        let id = metadata.id.clone();
-        validate_importer_id(&id)?;
-        if metadata.algorithm_version.is_empty() {
-            return Err(ImporterRegistrationError::EmptyAlgorithmVersion { id });
-        }
-        if metadata.package.is_empty() {
-            return Err(ImporterRegistrationError::EmptyPackage { id });
-        }
-        if !is_canonical_token(&metadata.package) {
-            return Err(ImporterRegistrationError::MalformedPackage {
-                id,
-                package: metadata.package,
-            });
-        }
-        if self.id_map.contains_key(&id) {
-            return Err(ImporterRegistrationError::DuplicateImporterId { id });
-        }
-
-        if metadata.extensions.is_empty() {
-            return Err(ImporterRegistrationError::EmptyExtensions { id });
-        }
-
-        let mut extensions = Vec::with_capacity(metadata.extensions.len());
-        let mut declared = HashSet::with_capacity(metadata.extensions.len());
-        for extension in &metadata.extensions {
-            let normalized = normalize_extension(extension).ok_or_else(|| {
-                ImporterRegistrationError::MalformedExtension {
-                    id: id.clone(),
-                    extension: extension.clone(),
-                }
-            })?;
-            if !declared.insert(normalized.clone()) {
-                return Err(ImporterRegistrationError::DuplicateDeclaredExtension {
-                    id: id.clone(),
-                    extension: normalized,
-                });
-            }
-            if let Some(owner_idx) = self.extension_map.get(&normalized) {
-                return Err(ImporterRegistrationError::DuplicateExtensionOwner {
-                    extension: normalized,
-                    owner_id: self.descriptors[*owner_idx].id.clone(),
-                    contender_id: id.clone(),
-                });
-            }
-            extensions.push(normalized);
-        }
+    pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterCatalogError> {
+        let candidate = ImporterCatalogEntry::from_importer(&importer);
+        let id = candidate.metadata().id.clone();
+        let mut entries = self.catalog.importers().to_vec();
+        entries.push(candidate);
+        let catalog = ImporterCatalog::new(entries)?;
+        let metadata = catalog
+            .importers()
+            .iter()
+            .find(|entry| entry.metadata().id == id)
+            .expect("validated catalog must contain the candidate importer")
+            .metadata();
 
         let idx = self.importers.len();
-        metadata.extensions = extensions.clone();
+        let extensions = metadata.extensions.clone();
         self.importers.push(Box::new(importer));
-        self.descriptors.push(metadata);
-        self.id_map.insert(id, idx);
+        self.id_map.insert(metadata.id.clone(), idx);
         for extension in extensions {
             self.extension_map.insert(extension, idx);
         }
+        self.catalog = catalog;
         Ok(())
     }
 
@@ -152,7 +89,7 @@ impl ImporterRegistry {
         &self,
         extension: &str,
     ) -> Result<&dyn Importer, ImporterResolutionError> {
-        let normalized = normalize_extension(extension).ok_or_else(|| {
+        let normalized = normalize_importer_extension(extension).ok_or_else(|| {
             ImporterResolutionError::MalformedExtension {
                 extension: extension.to_string(),
             }
@@ -177,8 +114,8 @@ impl ImporterRegistry {
         self.resolve(path).is_ok()
     }
 
-    pub fn descriptors(&self) -> Vec<ImporterMetadata> {
-        self.descriptors.clone()
+    pub fn catalog(&self) -> &ImporterCatalog {
+        &self.catalog
     }
 
     /// Build an `ImportPipeline` from this registry, transferring all
@@ -206,35 +143,6 @@ impl Default for ImporterRegistry {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn validate_importer_id(id: &str) -> Result<(), ImporterRegistrationError> {
-    if id.is_empty() {
-        return Err(ImporterRegistrationError::EmptyId);
-    }
-    if !is_canonical_token(id) {
-        return Err(ImporterRegistrationError::MalformedId { id: id.to_string() });
-    }
-    Ok(())
-}
-
-fn is_canonical_token(value: &str) -> bool {
-    value.is_ascii()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
-}
-
-fn normalize_extension(extension: &str) -> Option<String> {
-    if extension.is_empty()
-        || !extension.is_ascii()
-        || !extension
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-    {
-        return None;
-    }
-    Some(extension.to_ascii_lowercase())
 }
 
 #[cfg(test)]
@@ -429,9 +337,10 @@ mod tests {
         );
 
         let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
+            .catalog()
+            .importers()
+            .iter()
+            .map(|entry| entry.metadata().id.clone())
             .collect::<Vec<_>>();
         assert!(ids.contains(&"copy".to_string()));
         assert!(ids.contains(&"image".to_string()));
@@ -457,9 +366,10 @@ mod tests {
         assert!(!registry.has_importer_for_file(Path::new("world.terrain-tile")));
 
         let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
+            .catalog()
+            .importers()
+            .iter()
+            .map(|entry| entry.metadata().id.clone())
             .collect::<Vec<_>>();
         assert!(!ids.contains(&"tiled-map".to_string()));
         assert!(!ids.contains(&"fbx".to_string()));
@@ -479,9 +389,10 @@ mod tests {
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
 
         let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
+            .catalog()
+            .importers()
+            .iter()
+            .map(|entry| entry.metadata().id.clone())
             .collect::<Vec<_>>();
         assert!(ids.contains(&"acaciadata".to_string()));
     }

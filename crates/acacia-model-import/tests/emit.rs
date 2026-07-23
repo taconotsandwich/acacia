@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use acacia_animation::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{ImportContext, ImportOutput, ImportResult};
+use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
     emit_model, CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
@@ -167,16 +167,29 @@ struct Emitted {
     result: ImportResult,
 }
 
+fn execute_request(asset_id: AssetId, cache_dir: &std::path::Path) -> ImportExecuteRequest {
+    let source_key = acacia_asset::AssetKey::project("assets/models/Hero.fbx").unwrap();
+    let target = acacia_asset::ImportTarget::default();
+    let output_dir = cache_dir.join(target.cache_key());
+    std::fs::create_dir_all(&output_dir).unwrap();
+    ImportExecuteRequest::new(
+        asset_id,
+        "/models/Hero.fbx",
+        output_dir.to_string_lossy().into_owned(),
+        "/models",
+        source_key.clone(),
+        [(source_key, asset_id)].into_iter().collect(),
+        acacia_asset::ImporterSettings::empty(),
+        target,
+    )
+    .unwrap()
+}
+
 fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {
     let cache = tempfile::tempdir().unwrap();
     let cache_dir = cache.path().to_path_buf();
     let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
-        asset_id,
-        "/models/Hero.fbx".to_string(),
-        cache_dir.to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let mut ctx = execute_request(asset_id, &cache_dir);
     let result = emit_model(&mut ctx, doc, settings, &PassthroughEncoder).unwrap();
     // Keep the cache dir alive for the duration of the assertions.
     std::mem::forget(cache);
@@ -319,7 +332,7 @@ fn fragment_strings_and_ids_and_primary_rule() {
 }
 
 #[test]
-fn lod_ids_derive_from_each_mesh_own_id() {
+fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
     let (positions, indices) = grid(16);
     let mesh = |material: usize| ModelMesh {
         positions: positions.clone(),
@@ -371,14 +384,12 @@ fn lod_ids_derive_from_each_mesh_own_id() {
     );
 
     let mesh0_base = asset_id;
-    let mesh1_base = AssetId::subasset(asset_id, "mesh/1.mesh");
 
-    // Both meshes' lod/0 ids are present and distinct, proving per-mesh
-    // derivation rather than a single shared LOD namespace. Their registry
-    // fragments are also distinct, so ImportPipeline can register both.
+    // Every LOD id derives from the source asset and its complete canonical
+    // registry fragment.
     let ids: Vec<AssetId> = lod_outputs.iter().map(|output| output.asset_id).collect();
-    assert!(ids.contains(&AssetId::subasset(mesh0_base, "lod/0")));
-    assert!(ids.contains(&AssetId::subasset(mesh1_base, "lod/0")));
+    assert!(ids.contains(&AssetId::subasset(asset_id, "lod/0.mesh")));
+    assert!(ids.contains(&AssetId::subasset(asset_id, "mesh/1.mesh/lod/0.mesh")));
     let registry_fragments: Vec<&str> = lod_outputs
         .iter()
         .filter_map(|output| output.subasset.as_deref())
@@ -394,7 +405,7 @@ fn lod_ids_derive_from_each_mesh_own_id() {
     assert_eq!(mesh0_out.asset_id, mesh0_base);
     assert!(mesh0_out
         .dependencies
-        .contains(&AssetId::subasset(mesh0_base, "lod/0")));
+        .contains(&AssetId::subasset(asset_id, "lod/0.mesh")));
 }
 
 #[test]
@@ -541,12 +552,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
     let cache = tempfile::tempdir().unwrap();
     let cache_dir = cache.path().to_path_buf();
     let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
-        asset_id,
-        "/models/Hero.fbx".to_string(),
-        cache_dir.to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let mut ctx = execute_request(asset_id, &cache_dir);
     let doc = rigged_document();
     let result = emit_model(&mut ctx, &doc, &no_lod_settings(), &PassthroughEncoder).unwrap();
     let node_output = result

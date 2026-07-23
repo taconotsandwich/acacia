@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{AssetRegistryError, ImportAnalyzeRequest, ImportValidateSettingsRequest};
 
 use super::ImportPipeline;
 
@@ -34,16 +34,18 @@ impl ImportPipeline {
             if let Ok(importer) = self.importer_registry.resolve(file_path) {
                 let schema = importer.settings_schema();
                 let settings = schema.defaults();
-                schema.validate(&settings).map_err(|error| {
-                    AssetRegistryError::Import(format!(
-                        "importer '{}' has invalid default settings: {error}",
-                        importer.metadata().id
-                    ))
+                importer.validate_settings(&ImportValidateSettingsRequest {
+                    settings: settings.clone(),
                 })?;
-                let analysis = importer.analyze(file_path, &self.asset_dir, &settings)?;
-                for source in analysis.claimed_sources {
-                    if &source != file_path {
-                        claimed.insert(source);
+                let analysis = importer.analyze(&ImportAnalyzeRequest {
+                    source_path: file_path.to_string_lossy().to_string(),
+                    asset_dir: self.asset_dir.to_string_lossy().to_string(),
+                    settings,
+                    target: self.target.clone(),
+                })?;
+                for source in analysis.claimed_sources() {
+                    if source != file_path {
+                        claimed.insert(source.clone());
                     }
                 }
             }

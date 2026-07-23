@@ -22,7 +22,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, ImportOutput, ImportResult, Importer};
+use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
 use acacia_gltf::GltfImporter;
 use acacia_node::NodeFile;
@@ -40,15 +40,27 @@ struct Imported {
     _source: Option<TempDir>,
 }
 
+fn import_context(source: &Path, cache: &Path) -> ImportExecuteRequest {
+    let asset_id = AssetId::new();
+    let file_name = source.file_name().unwrap().to_str().unwrap();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
+    ImportExecuteRequest::new(
+        asset_id,
+        source.to_string_lossy().into_owned(),
+        cache.to_string_lossy().into_owned(),
+        source.parent().unwrap().to_string_lossy().into_owned(),
+        source_key.clone(),
+        [(source_key, asset_id)].into_iter().collect(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+    )
+    .unwrap()
+}
+
 fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryError> {
     let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    let result = GltfImporter.import(&mut ctx)?;
+    let mut ctx = import_context(source, cache.path());
+    let result = GltfImporter.execute(&mut ctx)?;
     Ok(Imported {
         result,
         _cache: cache,
@@ -62,14 +74,9 @@ fn import_bytes(name: &str, bytes: &[u8]) -> Imported {
     let path = source.path().join(name);
     fs::write(&path, bytes).unwrap();
     let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        path.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let mut ctx = import_context(&path, cache.path());
     let result = GltfImporter
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .expect("synthesized import should succeed");
     Imported {
         result,

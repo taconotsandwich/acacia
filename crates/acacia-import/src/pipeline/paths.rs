@@ -1,5 +1,6 @@
-use std::{collections::HashMap, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
+use acacia_asset::AssetKey;
 use acacia_core::AssetId;
 
 use super::ImportPipeline;
@@ -16,11 +17,11 @@ impl ImportPipeline {
         format!("assets/{}", self.relative_asset_path(path))
     }
 
-    pub(super) fn asset_ids_by_path(&self) -> HashMap<String, AssetId> {
+    pub(super) fn asset_ids_by_path(&self) -> BTreeMap<AssetKey, AssetId> {
         self.registry
             .all_entries()
             .iter()
-            .filter_map(|entry| entry.key.as_ref().map(|key| (key.to_string(), entry.id)))
+            .filter_map(|entry| entry.key.as_ref().map(|key| (key.clone(), entry.id)))
             .collect()
     }
 }
@@ -55,10 +56,8 @@ labels = []
         pipeline.registry = registry;
 
         let paths = pipeline.asset_ids_by_path();
-        assert_eq!(
-            paths.get("project://assets/sprites/agent.png#sprite/idle_down_0"),
-            Some(&sprite_id)
-        );
-        assert!(!paths.contains_key("sprites/agent.png#sprite/idle_down_0"));
+        let key = AssetKey::parse("project://assets/sprites/agent.png#sprite/idle_down_0").unwrap();
+        assert_eq!(paths.get(&key), Some(&sprite_id));
+        assert_eq!(paths.len(), 1);
     }
 }

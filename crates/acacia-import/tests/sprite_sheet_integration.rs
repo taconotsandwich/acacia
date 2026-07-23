@@ -3,10 +3,11 @@
 //! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
 //! importer. Fixtures are generated at test time — no committed binaries.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, ImportTarget, Importer};
+use acacia_asset::{AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer};
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
@@ -33,16 +34,21 @@ fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
 
 fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
     let cache_dir = temp_dir("cache");
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        descriptor.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
+    let asset_id = AssetId::new();
+    let source_key = AssetKey::project("assets/test.spritesheet").unwrap();
+    let mut ctx = ImportExecuteRequest::new(
+        asset_id,
+        descriptor.to_string_lossy(),
+        cache_dir.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        source_key.clone(),
+        BTreeMap::from([(source_key, asset_id)]),
         acacia_asset::ImporterSettings::empty(),
-    );
-    ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.target = ImportTarget::default();
+        ImportTarget::default(),
+    )
+    .unwrap();
     let result = SpriteSheetImporter
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .expect("spritesheet import should succeed");
     let _ = cache_dir;
     result
@@ -276,29 +282,48 @@ metadata = "sheet.json"
     .expect("write descriptor");
 
     let cache_dir = temp_dir("inputs-cache");
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        descriptor.to_string_lossy().to_string(),
-        cache_dir.to_string_lossy().to_string(),
+    let asset_id = AssetId::new();
+    let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
+    let mut ctx = ImportExecuteRequest::new(
+        asset_id,
+        descriptor.to_string_lossy(),
+        cache_dir.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        source_key.clone(),
+        BTreeMap::from([(source_key, asset_id)]),
         acacia_asset::ImporterSettings::empty(),
-    );
-    ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    ctx.target = ImportTarget::default();
+        ImportTarget::default(),
+    )
+    .unwrap();
+    let analysis = SpriteSheetImporter
+        .analyze(&ImportAnalyzeRequest {
+            source_path: descriptor.to_string_lossy().to_string(),
+            asset_dir: asset_dir.to_string_lossy().to_string(),
+            settings: acacia_asset::ImporterSettings::empty(),
+            target: ImportTarget::default(),
+        })
+        .expect("analyze spritesheet");
     let _ = SpriteSheetImporter
-        .import(&mut ctx)
+        .execute(&mut ctx)
         .expect("import should succeed");
 
     // Both image and metadata files must be recorded so editing them forces
     // reimport.
     assert!(
-        ctx.fingerprint_inputs.iter().any(|p| p == &image_path),
+        analysis
+            .fingerprint_inputs()
+            .iter()
+            .any(|p| p == &image_path),
         "image path missing from fingerprint_inputs: {:?}",
-        ctx.fingerprint_inputs
+        analysis.fingerprint_inputs()
     );
     assert!(
-        ctx.fingerprint_inputs.iter().any(|p| p == &json_path),
+        analysis
+            .fingerprint_inputs()
+            .iter()
+            .any(|p| p == &json_path),
         "metadata path missing from fingerprint_inputs: {:?}",
-        ctx.fingerprint_inputs
+        analysis.fingerprint_inputs()
     );
 
     fs::remove_dir_all(&asset_dir).ok();

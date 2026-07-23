@@ -32,7 +32,7 @@ fn pipeline_registration_rejects_duplicate_extension_ownership() {
 
     assert_eq!(
         pipeline.register_importer(ConflictingTextImporter),
-        Err(crate::ImporterRegistrationError::DuplicateExtensionOwner {
+        Err(crate::ImporterCatalogError::DuplicateExtensionOwner {
             extension: "txt".to_string(),
             owner_id: "copy".to_string(),
             contender_id: "conflicting-text".to_string(),

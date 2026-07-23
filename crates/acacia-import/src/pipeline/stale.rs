@@ -1,4 +1,4 @@
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{AssetRegistryError, ImportAnalyzeRequest, ImportValidateSettingsRequest};
 use acacia_core::AssetId;
 
 use super::paths::source_path_from_registry_path;
@@ -23,18 +23,20 @@ impl ImportPipeline {
             let metadata = importer.metadata();
             let schema = importer.settings_schema();
             let settings = schema.defaults();
-            schema.validate(&settings).map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "importer '{}' has invalid default settings: {error}",
-                    metadata.id
-                ))
+            importer.validate_settings(&ImportValidateSettingsRequest {
+                settings: settings.clone(),
             })?;
-            let analysis = importer.analyze(&full_path, &self.asset_dir, &settings)?;
-            let source_salt = importer.fingerprint_salt(&full_path)?;
-            let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
+            let analysis = importer.analyze(&ImportAnalyzeRequest {
+                source_path: full_path.to_string_lossy().to_string(),
+                asset_dir: self.asset_dir.to_string_lossy().to_string(),
+                settings,
+                target: self.target.clone(),
+            })?;
+            let identity_salt =
+                compose_importer_fingerprint_salt(&metadata, analysis.identity_salt());
             let fingerprint = compute_input_fingerprint(
                 &full_path,
-                &analysis.fingerprint_inputs,
+                analysis.fingerprint_inputs(),
                 &identity_salt,
                 &self.target,
             )?;

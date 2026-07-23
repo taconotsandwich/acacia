@@ -2,14 +2,14 @@
 //!
 //! The shared [`ModelImportSettings`] is a plain-deserialize schema. This module
 //! turns it into a [`ResolvedSettings`]: material/texture references become
-//! [`AssetId`]s (via [`ImportContext::resolve_asset_reference`]), overrides are
+//! [`AssetId`]s (via [`ImportExecuteRequest::resolve_asset_reference`]), overrides are
 //! range-validated, and the `material_pipeline` string is parsed. The `.gltfimport`
 //! sidecar shares the `.fbximport` schema so the two frontends behave identically.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportContext};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest};
 use acacia_core::AssetId;
 use acacia_model_import::{
     CubicSplineMode, MaterialPipeline, MaterialSettingsFile, ModelImportSettings,
@@ -77,7 +77,7 @@ pub(crate) struct ResolvedMaterialOverride {
 impl ResolvedSettings {
     pub(crate) fn resolve(
         raw: &ModelImportSettings,
-        ctx: &ImportContext,
+        ctx: &ImportExecuteRequest,
     ) -> Result<Self, AssetRegistryError> {
         let scale = if raw.scale.is_finite() && raw.scale > 0.0 {
             raw.scale
@@ -188,7 +188,7 @@ impl ResolvedSettings {
 }
 
 fn resolve_optional(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     material_name: &str,
     value: Option<&str>,
 ) -> Result<Option<AssetId>, AssetRegistryError> {
@@ -198,7 +198,7 @@ fn resolve_optional(
 }
 
 fn resolve_reference(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     owner: &str,
     value: &str,
 ) -> Result<AssetId, AssetRegistryError> {

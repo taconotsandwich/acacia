@@ -38,21 +38,19 @@ impl Importer for SettingsProbeImporter {
 
     fn analyze(
         &self,
-        _source: &Path,
-        _asset_dir: &Path,
-        settings: &acacia_asset::ImporterSettings,
+        request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let schema = self.settings_schema();
-        schema.validate(settings)?;
-        if settings != &schema.defaults() {
+        schema.validate(&request.settings)?;
+        if request.settings != schema.defaults() {
             return Err(AssetRegistryError::Import(
                 "analysis did not receive complete importer defaults".to_owned(),
             ));
         }
-        Ok(ImportAnalysis::default())
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let schema = self.settings_schema();
         schema.validate(&ctx.settings)?;
         if ctx.settings != schema.defaults() {
@@ -61,7 +59,7 @@ impl Importer for SettingsProbeImporter {
             ));
         }
         let bytes = ctx.settings.canonical_bytes();
-        let output_path = ctx.cache_path(ctx.asset_id);
+        let output_path = ctx.output_path(ctx.asset_id);
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
         }
@@ -70,7 +68,6 @@ impl Importer for SettingsProbeImporter {
             ctx.asset_id,
             "SettingsProbe",
             output_path,
-            acacia_asset::hash_bytes(&bytes),
             Vec::new(),
         ))
     }

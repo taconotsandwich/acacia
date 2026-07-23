@@ -219,18 +219,15 @@ fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
 fn external_buffer_and_image_are_tracked_by_analysis() {
     let (_dir, gltf, buffer, image) = stage_external_gltf();
 
-    let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        gltf.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    GltfImporter
-        .import(&mut ctx)
-        .expect("external-file glTF import should succeed");
-
-    let mut registered = ctx.fingerprint_inputs.clone();
+    let analysis = GltfImporter
+        .analyze(&acacia_asset::ImportAnalyzeRequest {
+            source_path: gltf.to_string_lossy().into_owned(),
+            asset_dir: gltf.parent().unwrap().to_string_lossy().into_owned(),
+            settings: acacia_asset::ImporterSettings::empty(),
+            target: acacia_asset::ImportTarget::default(),
+        })
+        .expect("analyze external-file glTF");
+    let mut registered = analysis.fingerprint_inputs().to_vec();
     registered.sort();
     assert!(
         registered.contains(&buffer),
