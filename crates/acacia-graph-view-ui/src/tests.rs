@@ -191,7 +191,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
         .get_component::<GraphViewUi>(entity)
         .unwrap()
         .interactive());
-    let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity).unwrap();
+    let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity).unwrap().unwrap();
     assert_eq!(
         serialized["Asset"].as_str(),
         Some(asset_id.to_string().as_str())
