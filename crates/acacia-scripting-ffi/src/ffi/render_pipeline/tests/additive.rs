@@ -451,16 +451,3 @@ fn additive_no_world_returns_internal_error() {
     };
     assert_eq!(status, StatusCode::InternalError);
 }
-
-#[test]
-fn canonical_insert_index_skips_unknown_anchors() {
-    // bloom (rank 130) inserts before tonemap (150), after an unknown
-    // plugin-only id that must not pull the insertion earlier.
-    let existing = [
-        "acacia::opaque_unlit",
-        "acacia::lit_gpu_cull",
-        "acacia::tonemap",
-    ];
-    let rank = canonical_feature_rank("acacia::bloom").unwrap();
-    assert_eq!(canonical_insert_index(&existing, rank), 2);
-}

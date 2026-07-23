@@ -8,6 +8,7 @@ use acacia_post::{
     ColorGradingFeature, DepthCopyFeature, HiZBuildFeature, HiZConfig, SsaoConfig, SsaoFeature,
     SsrConfig, SsrFeature,
 };
+use acacia_render::config::RendererContext;
 use acacia_render::RenderFeature;
 #[cfg(feature = "acacia-ui")]
 use acacia_ui_paint::{
@@ -20,24 +21,18 @@ use super::settings::{
     setting_non_negative_f32, setting_u32, setting_u32_at_least,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BuiltinFeatureContext {
-    Standard,
-    Renderer2D,
-}
-
 #[cfg(test)]
 pub(super) fn builtin_feature(
     id: &str,
     settings: &acacia_binary::Table,
 ) -> Result<Box<dyn RenderFeature>, String> {
-    builtin_feature_with_context(id, settings, BuiltinFeatureContext::Standard)
+    builtin_feature_with_context(id, settings, RendererContext::Standard)
 }
 
 pub(super) fn builtin_feature_with_context(
     id: &str,
     settings: &acacia_binary::Table,
-    _context: BuiltinFeatureContext,
+    _context: RendererContext,
 ) -> Result<Box<dyn RenderFeature>, String> {
     match id {
         "acacia::shadow_csm" => Ok(Box::new(ShadowFeature)),
@@ -160,8 +155,8 @@ pub(super) fn builtin_feature_with_context(
         ))),
         #[cfg(feature = "acacia-ui")]
         "acacia::ui_overlay" => match _context {
-            BuiltinFeatureContext::Standard => Ok(Box::new(UiOverlayFeature)),
-            BuiltinFeatureContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
+            RendererContext::Standard => Ok(Box::new(UiOverlayFeature)),
+            RendererContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
             ))),
         },

@@ -1,12 +1,32 @@
-use std::collections::HashMap;
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
-use acacia_ecs::Resource;
-use serde::{Deserialize, Serialize};
+mod catalog;
+mod compiler;
+mod merge;
+mod validation;
 
-use crate::pipeline::RenderPipeline;
+pub use catalog::{
+    authored_feature_descriptor, AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
+};
+pub use compiler::compile_authored_renderer;
+pub use merge::merge_pipeline_config_into;
+pub use validation::{
+    is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
+    validate_renderer_asset_type,
+};
 
-/// Deserialized pipeline configuration from a TOML asset.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Deserialized pipeline configuration from a compiled renderer payload.
+///
+/// This is the engine-facing intermediate representation: the compiler
+/// ([`compile_authored_renderer`]) translates authored renderer/feature assets
+/// into it, and the managed full-replace path emits the same shape. Features are
+/// keyed by their engine `id` (the `RenderFeature::id`, e.g. `acacia::gbuffer`),
+/// not by the authored asset type; the catalog performs that translation so the
+/// applied config speaks a single vocabulary.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
@@ -23,7 +43,8 @@ pub struct PipelineConfig {
 }
 
 /// Native render target settings serialized by managed renderer assets.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct RenderTargetConfig {
     #[serde(default)]
     pub render_scale: Option<f32>,
@@ -37,8 +58,13 @@ pub struct RenderTargetConfig {
     pub sample_count: Option<u32>,
 }
 
-/// Configuration for a single feature in the pipeline.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Configuration for a single feature in the compiled pipeline.
+///
+/// `id` is the engine feature id (`RenderFeature::id`). The on-disk key is `id`;
+/// the managed `ToPipelineConfigPayload` emits `["id"] = feature.Id.Value` to
+/// match.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct FeatureConfig {
     pub id: String,
     #[serde(default = "default_enabled")]
@@ -59,6 +85,13 @@ impl PipelineConfig {
         acacia_binary::from_value(value).map_err(|error| error.to_string())
     }
 
+    /// Encode this pipeline configuration to a baked binary-value payload.
+    #[cfg(any(feature = "authoring", test))]
+    pub fn to_binary(&self) -> Result<Vec<u8>, String> {
+        let value = acacia_binary::to_value(self).map_err(|error| error.to_string())?;
+        Ok(acacia_binary::binary_value::encode(&value))
+    }
+
     /// Parse a `PipelineConfig` from a TOML string.
     #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(toml_str: &str) -> Result<Self, toml::de::Error> {
@@ -72,91 +105,14 @@ impl PipelineConfig {
     }
 }
 
-/// Type alias for feature factory functions.
-type FeatureFactory =
-    Box<dyn Fn(&acacia_binary::Table) -> Box<dyn crate::feature::RenderFeature> + Send + Sync>;
-
-/// Maps feature IDs to factory functions for deserialization.
-pub struct FeatureRegistry {
-    factories: HashMap<String, FeatureFactory>,
-}
-
-impl Resource for FeatureRegistry {}
-
-impl FeatureRegistry {
-    pub fn new() -> Self {
-        Self {
-            factories: HashMap::new(),
-        }
-    }
-
-    /// Register a factory function for a feature ID.
-    pub fn register<F>(&mut self, id: &str, factory: F)
-    where
-        F: Fn(&acacia_binary::Table) -> Box<dyn crate::feature::RenderFeature>
-            + Send
-            + Sync
-            + 'static,
-    {
-        self.factories.insert(id.to_string(), Box::new(factory));
-    }
-
-    /// Build a `RenderPipeline` from a `PipelineConfig` using registered factories.
-    pub fn build_pipeline(&self, config: &PipelineConfig) -> Result<RenderPipeline, String> {
-        let mut pipeline = RenderPipeline::new();
-        for feature_config in &config.features {
-            let factory = self
-                .factories
-                .get(&feature_config.id)
-                .ok_or_else(|| format!("unknown feature ID: \"{}\"", feature_config.id))?;
-            let feature = factory(&feature_config.settings);
-            pipeline.add_feature_enabled(feature, feature_config.enabled);
-        }
-        Ok(pipeline)
-    }
-
-    /// Check if a feature ID is registered.
-    pub fn has_feature(&self, id: &str) -> bool {
-        self.factories.contains_key(id)
-    }
-
-    /// Get all registered feature IDs.
-    pub fn registered_ids(&self) -> Vec<&str> {
-        self.factories.keys().map(|s| s.as_str()).collect()
-    }
-}
-
-impl Default for FeatureRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::feature::RenderFeature;
-    use crate::graph::RenderGraph;
-    use acacia_ecs::World;
-
-    struct DummyFeature {
-        feature_id: &'static str,
-    }
-
-    impl RenderFeature for DummyFeature {
-        fn id(&self) -> &'static str {
-            self.feature_id
-        }
-        fn name(&self) -> &str {
-            self.feature_id
-        }
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
-    }
 
     #[test]
     fn pipeline_config_roundtrip() {
         let config = PipelineConfig {
-            asset_type: Some("RenderPipelineData".into()),
+            asset_type: Some("AcaciaRenderer3DAsset".into()),
             rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![
@@ -182,79 +138,28 @@ mod tests {
     }
 
     #[test]
-    fn feature_registry_build_pipeline() {
-        let mut registry = FeatureRegistry::new();
-        registry.register("test::a", |_| {
-            Box::new(DummyFeature {
-                feature_id: "test::a",
-            })
-        });
-        registry.register("test::b", |_| {
-            Box::new(DummyFeature {
-                feature_id: "test::b",
-            })
-        });
-
+    fn pipeline_config_binary_roundtrip() {
         let config = PipelineConfig {
-            asset_type: None,
-            rendering_path: None,
-            render_target: RenderTargetConfig::default(),
-            features: vec![
-                FeatureConfig {
-                    id: "test::a".into(),
-                    enabled: true,
-                    settings: acacia_binary::Table::new(),
-                },
-                FeatureConfig {
-                    id: "test::b".into(),
-                    enabled: false,
-                    settings: acacia_binary::Table::new(),
-                },
-            ],
-        };
-
-        let pipeline = registry.build_pipeline(&config).unwrap();
-        let info = pipeline.feature_info();
-        assert_eq!(info.len(), 2);
-        assert_eq!(info[0].id, "test::a");
-        assert!(info[0].enabled);
-        assert_eq!(info[1].id, "test::b");
-        assert!(!info[1].enabled);
-    }
-
-    #[test]
-    fn feature_registry_unknown_id_errors() {
-        let registry = FeatureRegistry::new();
-        let config = PipelineConfig {
-            asset_type: None,
+            asset_type: Some("AcaciaRenderer2DAsset".into()),
             rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![FeatureConfig {
-                id: "nonexistent".into(),
+                id: "acacia::render2d".into(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
             }],
         };
-        let err = registry.build_pipeline(&config).unwrap_err();
-        assert!(err.contains("nonexistent"));
-    }
-
-    #[test]
-    fn feature_registry_has_feature() {
-        let mut registry = FeatureRegistry::new();
-        registry.register("test::a", |_| {
-            Box::new(DummyFeature {
-                feature_id: "test::a",
-            })
-        });
-        assert!(registry.has_feature("test::a"));
-        assert!(!registry.has_feature("test::b"));
+        let bytes = config.to_binary().unwrap();
+        let parsed = PipelineConfig::from_binary(&bytes).unwrap();
+        assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
+        assert_eq!(parsed.features.len(), 1);
+        assert_eq!(parsed.features[0].id, "acacia::render2d");
     }
 
     #[test]
     fn pipeline_config_from_toml_string() {
         let toml_str = r#"
-type = "RenderPipelineData"
+type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -265,7 +170,8 @@ id = "acacia::tonemap"
 enabled = true
 "#;
         let config = PipelineConfig::from_toml(toml_str).unwrap();
-        assert_eq!(config.asset_type.as_deref(), Some("RenderPipelineData"));
+        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
         assert_eq!(config.features.len(), 2);
+        assert_eq!(config.features[0].id, "acacia::opaque_unlit");
     }
 }

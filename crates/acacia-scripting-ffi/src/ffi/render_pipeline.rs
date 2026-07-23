@@ -23,8 +23,6 @@ pub use features::{
     acacia_render_pipeline_set_feature_enabled,
 };
 pub use merge::acacia_render_pipeline_apply_config_additive;
-#[cfg(test)]
-use merge::{canonical_feature_rank, canonical_insert_index};
 
 #[cfg(test)]
 mod tests;

@@ -92,7 +92,7 @@ pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
 #[cfg(feature = "render3d")]
 pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
-pub use config::{FeatureConfig, FeatureRegistry, PipelineConfig, RenderTargetConfig};
+pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 #[cfg(feature = "render3d")]
 pub use decal::{Decal, DecalChannels};
