@@ -212,10 +212,10 @@ id = "bundle-size"
 owner = "build"
 runner = "bundle-size"
 cases = [
-  "build.bundle-size.release-defaults.total-bytes",
-  "build.bundle-size.release-defaults.exe-bytes",
-  "build.bundle-size.release-lean.total-bytes",
-  "build.bundle-size.release-lean.exe-bytes",
+  "build.bundle-size.metal-2d-rust-z.total-bytes",
+  "build.bundle-size.metal-2d-rust-z.exe-bytes",
+  "build.bundle-size.metal-2d-rust-z.shader-library-bytes",
+  "build.bundle-size.metal-2d-rust-z.shader-variants",
 ]
 
 [[sets]]

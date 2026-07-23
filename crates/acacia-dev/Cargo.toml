@@ -9,6 +9,8 @@ acacia-dev-bundle = { path = "../acacia-dev-bundle" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
