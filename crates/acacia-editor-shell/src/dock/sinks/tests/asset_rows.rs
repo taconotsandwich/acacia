@@ -111,6 +111,21 @@ fn color_row_derives_swatch_and_keeps_raw_value() {
 }
 
 #[test]
+fn implied_alpha_color_matches_rgb_channel_formatting() {
+    // A 3-component color leaves alpha implied opaque. All four channels must
+    // read with one precision: the synthesized alpha adopts the sibling
+    // channels' decimals rather than a bare canonical "1".
+    let field = ref_field("color", "1.000, 1.000, 1.000");
+    let row = inspector_row(&field, &options(&[], &[]));
+
+    assert_eq!(row.editor_kind.as_str(), "rgba");
+    assert_eq!(row.value_x.as_str(), "1.000");
+    assert_eq!(row.value_y.as_str(), "1.000");
+    assert_eq!(row.value_z.as_str(), "1.000");
+    assert_eq!(row.value_w.as_str(), "1.000");
+}
+
+#[test]
 fn asset_row_resolves_label_and_carries_raw_value() {
     let assets = vec![
         AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png"),

@@ -262,7 +262,13 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
             swatch_color = parse_swatch_color(&field.value);
             editor_kind = "rgba".to_string();
             if values.len() == 3 {
-                values.push("1".to_string());
+                // A 3-component color implies an opaque alpha. The RGBA row
+                // renders each channel string verbatim, so the synthesized
+                // channel must adopt the sibling channels' decimal precision to
+                // read identically. Commit re-parses every channel as a float,
+                // so this precision is display-only and round-trips unchanged.
+                let decimals = values[0].split_once('.').map_or(0, |(_, frac)| frac.len());
+                values.push(format!("{:.*}", decimals, 1.0));
             }
         }
         "asset" => {
