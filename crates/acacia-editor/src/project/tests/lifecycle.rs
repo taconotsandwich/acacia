@@ -326,23 +326,6 @@ fn run_cancellable_command_kills_live_child_on_cancel() {
     );
 }
 
-/// The path-inferred kind for a `.acacia` node file is the canonical "Node"
-/// string — identical to the registry/importer `type_name` (`acacia-import`'s
-/// NodeImporter). Both the never-built (path-inferred) and registered paths
-/// must produce the SAME kind so the Instantiate menu and the instantiate
-/// gate, which match exactly one value, fire for either. This pins the unified
-/// constant against a regression back to the old "Node File" outlier.
-#[test]
-fn node_file_infers_the_canonical_node_kind() {
-    assert_eq!(infer_asset_kind("assets/worlds/level.acacia"), "Node");
-    assert_eq!(infer_asset_kind("player.acacia"), "Node");
-    // Sibling kinds are unaffected by the unification.
-    assert_eq!(infer_asset_kind("ui/main.acaciadata"), "Data");
-    assert_eq!(infer_asset_kind("ui/hud.html"), "UIDocument");
-    assert_eq!(infer_asset_kind("ui/theme.css"), "CSS");
-    assert_eq!(infer_asset_kind("scripts/Enemy.cs"), "Script");
-}
-
 #[test]
 fn create_ui_document_writes_stable_element_ids() {
     let temp = tempfile::tempdir().unwrap();

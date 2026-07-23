@@ -71,19 +71,11 @@ impl EditorSession {
     }
 
     pub fn import_asset(&mut self, path: &str) -> EditorCommandResult {
-        self.import_asset_with_options(path, false, None)
+        self.import_asset_with_options(path, false)
     }
 
-    pub fn import_asset_with_options(
-        &mut self,
-        path: &str,
-        force: bool,
-        importer_id: Option<&str>,
-    ) -> EditorCommandResult {
-        let mut options = project::ProjectImportOptions::new(force);
-        if let Some(importer_id) = importer_id {
-            options = options.with_importer(importer_id);
-        }
+    pub fn import_asset_with_options(&mut self, path: &str, force: bool) -> EditorCommandResult {
+        let options = project::ProjectImportOptions::new(force);
         // Serialize the registry read-modify-write against the shell's
         // background auto-import worker. Held only around the registry cycle,
         // then dropped so the error path can re-borrow `self` mutably.

@@ -249,7 +249,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
 
     // Plant the fragment bytes at their import-cache path and register the
     // fragment path, exactly as the model import pipeline would.
-    let fragment_asset_id = AssetId::new();
+    let source_asset_id = AssetId::new();
+    let fragment_asset_id = AssetId::subasset(source_asset_id, "node.acacia");
     let fragment_output = target_cache_path(
         &import_cache_dir,
         &ImportTarget::default(),
@@ -276,7 +277,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
-            "schema = 1\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/dropped/crate.glb\"\nkey = \"project://assets/dropped/crate.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
         ),
     )
     .unwrap();

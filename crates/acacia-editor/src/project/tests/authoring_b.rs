@@ -82,8 +82,8 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = registry
-        .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+    let asset_id = ImporterRegistry::with_defaults()
+        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
@@ -154,8 +154,8 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = registry
-        .register_with_type(relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
+    let asset_id = ImporterRegistry::with_defaults()
+        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
         .unwrap()
         .to_string();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
@@ -195,8 +195,8 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = registry
-        .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+    let asset_id = ImporterRegistry::with_defaults()
+        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
@@ -237,8 +237,8 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = registry
-        .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+    let asset_id = ImporterRegistry::with_defaults()
+        .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();

@@ -176,7 +176,7 @@ fn stale_assets_returns_changed_files() {
 }
 
 #[test]
-fn importer_identity_handover_reimports_with_same_algorithm_version() {
+fn importer_analysis_identity_change_reimports_with_same_binding() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
     let cache_dir = project_dir.join("cache");
@@ -187,7 +187,8 @@ fn importer_identity_handover_reimports_with_same_algorithm_version() {
     let mut first_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
     first_pipeline
         .register_importer(HandoverImporter {
-            id: "handover-first",
+            id: "handover",
+            identity_salt: "first-identity",
             payload: b"first importer",
         })
         .expect("register first importer");
@@ -199,7 +200,8 @@ fn importer_identity_handover_reimports_with_same_algorithm_version() {
     let mut second_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
     second_pipeline
         .register_importer(HandoverImporter {
-            id: "handover-second",
+            id: "handover",
+            identity_salt: "second-identity",
             payload: b"second importer",
         })
         .expect("register second importer");
@@ -210,7 +212,7 @@ fn importer_identity_handover_reimports_with_same_algorithm_version() {
 
     assert_eq!(second.asset_id, first.asset_id);
     assert!(!second.is_skipped());
-    assert_eq!(second.importer_id, "handover-second");
+    assert_eq!(second.importer_id, "handover");
     let output_path = second_pipeline
         .output_path(second.asset_id)
         .expect("handover output path");
@@ -224,7 +226,7 @@ fn importer_identity_handover_reimports_with_same_algorithm_version() {
             .get_for_profile("assets/asset.handover", &default_target_cache_key())
             .expect("handover record")
             .importer_id,
-        "handover-second"
+        "handover"
     );
 
     fs::remove_dir_all(&project_dir).ok();
@@ -369,7 +371,7 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
         .registry()
         .lookup_by_path("assets/a-downstream.order")
         .expect("downstream registry entry")
-        .id;
+        .id();
     let downstream_output = pipeline
         .output_path(downstream_id)
         .expect("downstream output path");

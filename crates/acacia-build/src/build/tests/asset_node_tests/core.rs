@@ -12,7 +12,7 @@ fn import_preserves_preassigned_asset_ids() {
         project_dir.join("assets.registry"),
         format!(
             r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{fixed_id}"
@@ -20,6 +20,11 @@ path = "assets/data/payload.txt"
 key = "project://assets/data/payload.txt"
 type_name = "TextAsset"
 labels = []
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
 "#
         ),
     )
@@ -128,12 +133,12 @@ fn scaffold_project_registry_and_world_refs_are_valid() {
     let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
 
     for entry in registry.all_entries() {
-        let asset_path = project_dir.join(&entry.path);
+        let asset_path = project_dir.join(entry.path());
         assert!(
             asset_path.exists(),
             "missing scaffold project asset {} for {}",
             asset_path.display(),
-            entry.id
+            entry.id()
         );
     }
 

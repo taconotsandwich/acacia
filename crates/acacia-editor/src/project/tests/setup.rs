@@ -548,7 +548,7 @@ fn source_reconciliation_preserves_acaciadata_v1_type() {
     assert_eq!(
         registry
             .lookup_by_path("assets/data/typed.acaciadata")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("acacia.test.TypedData")
     );
 }

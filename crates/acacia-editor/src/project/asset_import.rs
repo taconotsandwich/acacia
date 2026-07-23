@@ -18,20 +18,11 @@ use super::{read_asset_registry, EditorProjectError};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectImportOptions {
     pub force: bool,
-    pub importer_id: Option<String>,
 }
 
 impl ProjectImportOptions {
     pub fn new(force: bool) -> Self {
-        Self {
-            force,
-            importer_id: None,
-        }
-    }
-
-    pub fn with_importer(mut self, importer_id: impl Into<String>) -> Self {
-        self.importer_id = Some(importer_id.into());
-        self
+        Self { force }
     }
 }
 
@@ -91,7 +82,7 @@ pub fn reimport_project_asset(
     let entry = registry
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
 

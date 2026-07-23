@@ -2,9 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    resolve_node_instance_source, AssetRegistry, NodeInstanceAsset, ResolvedNodeInstanceSource,
+    load_project_asset_registry, AssetRegistry, ProjectNodeInstanceSourceResolver,
+    ResolvedNodeInstanceSource,
 };
-use acacia_import::{project_importer_registry, write_empty_import_manifest, HostPluginRole};
+use acacia_import::{
+    project_importer_registry, write_empty_import_manifest, HostPluginRole, ImporterRegistry,
+};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::{
@@ -44,16 +47,7 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
     let import_target = ctx.target.import_target(ctx.role);
-    let role = if ctx.is_server() {
-        HostPluginRole::Server
-    } else {
-        HostPluginRole::Client
-    };
-    let importer_registry =
-        project_importer_registry(&ctx.project_dir, &ctx.manifest, role, |package| {
-            ctx.engine_packages.contains(package)
-        })
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let importer_registry = importer_registry_for_build(ctx)?;
 
     if !ctx.asset_dir.exists() {
         write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir)?;
@@ -87,6 +81,7 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
     } else {
         acacia_asset::AssetRegistry::new()
     };
+    importer_registry_for_build(ctx)?.validate_registry(&project_registry)?;
 
     let mut total_merged = 0;
 
@@ -155,6 +150,7 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 
     // Write the merged registry to the staging area for downstream steps.
     if total_merged > 0 {
+        importer_registry_for_build(ctx)?.validate_registry(&project_registry)?;
         let staging_dir = ctx.build_dir.join("data");
         std::fs::create_dir_all(&staging_dir)?;
         let merged_toml = project_registry
@@ -182,6 +178,14 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
         )?;
     }
     let authoring = super::authoring_registry::authoring_components();
+    let asset_registry = load_project_asset_registry(&ctx.project_dir)?;
+    importer_registry_for_build(ctx)?.validate_registry(&asset_registry)?;
+    let mut resolver = ProjectRegistryResolver::new(
+        &ctx.project_dir,
+        ctx.cache_dir.clone(),
+        ctx.target.import_target(ctx.role).cache_key(),
+        asset_registry,
+    );
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -193,6 +197,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
                     ctx,
                     &entry,
                     field_map.as_ref(),
+                    &mut resolver,
                     &script_references,
                     &authoring,
                 )?;
@@ -211,6 +216,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             ctx,
             &startup_path,
             field_map.as_ref(),
+            &mut resolver,
             &script_references,
             &authoring,
         )?;
@@ -227,6 +233,7 @@ fn pack_node_file(
     ctx: &BuildContext,
     source_path: &Path,
     field_map: Option<&FieldMapResource>,
+    resolver: &mut ProjectRegistryResolver,
     script_references: &ScriptReferenceFieldRegistry,
     authoring: &super::authoring_registry::AuthoringComponents,
 ) -> Result<PathBuf, CliError> {
@@ -235,16 +242,11 @@ fn pack_node_file(
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
     // Imported-model `#`-fragment instances resolve through the exact output
     // path recorded for the build's target profile in the import manifest.
-    let mut resolver = ProjectRegistryResolver::new(
-        &ctx.project_dir,
-        ctx.cache_dir.clone(),
-        ctx.target.import_target(ctx.role).cache_key(),
-    );
     let expansion = match field_map {
         Some(field_map) => {
-            acacia_node::expand_all_instances_with_field_map(tree_file, &mut resolver, field_map)
+            acacia_node::expand_all_instances_with_field_map(tree_file, resolver, field_map)
         }
-        None => expand_all_instances(tree_file, &mut resolver),
+        None => expand_all_instances(tree_file, resolver),
     };
     let (mut tree_file, instances) = expansion
         .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
@@ -351,40 +353,43 @@ fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf
 /// Resolves node `instance` source paths against the project's on-disk
 /// `assets.registry`, so registered imported Node assets expand from their exact
 /// packed manifest output while authored `.acacia` paths parse project TOML. The
-/// registry is loaded lazily on the first lookup (worlds with no instances never
-/// touch it). All resolution and security semantics live in
-/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
+/// All resolution and security semantics live in
+/// [`ProjectNodeInstanceSourceResolver`]; this is thin per-crate glue for the
 /// acacia-node [`NodeInstanceResolver`] trait.
 struct ProjectRegistryResolver {
-    project_root: PathBuf,
-    cache_dir: PathBuf,
-    profile: String,
-    registry: Option<AssetRegistry>,
-    registry_loaded: bool,
+    source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
+    fn new(
+        project_root: &Path,
+        cache_dir: PathBuf,
+        profile: String,
+        registry: AssetRegistry,
+    ) -> Self {
         Self {
-            project_root: project_root.to_path_buf(),
-            cache_dir,
-            profile,
-            registry: None,
-            registry_loaded: false,
+            source_resolver: ProjectNodeInstanceSourceResolver::new(
+                project_root,
+                cache_dir,
+                profile,
+                registry,
+            ),
             cache: HashMap::new(),
         }
     }
+}
 
-    fn ensure_registry(&mut self) {
-        if self.registry_loaded {
-            return;
-        }
-        self.registry_loaded = true;
-        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
-            .ok()
-            .and_then(|text| AssetRegistry::from_toml(&text).ok());
-    }
+fn importer_registry_for_build(ctx: &BuildContext) -> Result<ImporterRegistry, CliError> {
+    let role = if ctx.is_server() {
+        HostPluginRole::Server
+    } else {
+        HostPluginRole::Client
+    };
+    project_importer_registry(&ctx.project_dir, &ctx.manifest, role, |package| {
+        ctx.engine_packages.contains(package)
+    })
+    .map_err(|error| CliError::Other(error.to_string()))
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {
@@ -392,31 +397,10 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        self.ensure_registry();
-        let source = {
-            let entries: Vec<NodeInstanceAsset> = self
-                .registry
-                .as_ref()
-                .map(|registry| {
-                    registry
-                        .all_entries()
-                        .iter()
-                        .map(|entry| NodeInstanceAsset {
-                            id: entry.id,
-                            path: entry.path.as_str(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            resolve_node_instance_source(
-                &self.project_root,
-                &self.cache_dir,
-                &self.profile,
-                &entries,
-                source_path,
-            )
-            .map_err(NodeError::Io)?
-        };
+        let source = self
+            .source_resolver
+            .resolve(source_path)
+            .map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => {
                 acacia_node::parse_node_file(&source)?

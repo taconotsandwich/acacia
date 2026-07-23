@@ -42,7 +42,6 @@ impl acacia_ecs::Resource for ImportPipeline {}
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ImportOptions {
     pub force: bool,
-    pub importer_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

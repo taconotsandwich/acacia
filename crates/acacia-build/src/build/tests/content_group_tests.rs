@@ -1,25 +1,3 @@
-fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
-    let mut s = String::from("schema = 1\n\n");
-    for (id, path) in entries {
-        let registry_path = if path.starts_with("assets/") {
-            (*path).to_string()
-        } else {
-            format!("assets/{path}")
-        };
-        let type_name = acacia_asset::asset_type_for_path(path);
-        s.push_str(&format!(
-            "[[assets]]\nid = \"{id}\"\npath = \"{registry_path}\"\nkey = \"project://{registry_path}\"\ntype_name = \"{type_name}\"\n\n",
-        ));
-    }
-    s
-}
-
-fn test_target_key() -> String {
-    TargetPlatform::Linux
-        .import_target(ImportRole::Client)
-        .cache_key()
-}
-
 #[test]
 fn pack_content_groups_writes_group_files() {
     let dir = tempfile::tempdir().unwrap();

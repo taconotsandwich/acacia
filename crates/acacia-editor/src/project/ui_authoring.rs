@@ -67,7 +67,7 @@ pub fn edit_ui_document_element_field_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -141,7 +141,7 @@ pub fn insert_ui_document_element_template_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -298,7 +298,7 @@ fn rewrite_ui_document_element_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -367,7 +367,7 @@ pub fn prepare_ui_document_authoring_ids_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),

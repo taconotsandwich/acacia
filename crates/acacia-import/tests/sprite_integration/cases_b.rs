@@ -210,19 +210,19 @@ duration = 0.25
         .registry()
         .lookup_by_path("assets/textures/hero.png#sprite/idle0.sprite")
         .expect("idle0 entry")
-        .id;
+        .id();
     let idle1_id = pipeline
         .registry()
         .lookup_by_path("assets/textures/hero.png#sprite/idle1.sprite")
         .expect("idle1 entry")
-        .id;
+        .id();
 
     // Animation should resolve to those ids and record them as dependencies.
     let anim_id = pipeline
         .registry()
         .lookup_by_path("assets/anims/hero_walk.acaciadata")
         .expect("anim entry")
-        .id;
+        .id();
     let manifest_output = pipeline
         .manifest()
         .output_for_profile(anim_id, &pipeline.target().cache_key())
@@ -327,7 +327,7 @@ value = 1.0
         .registry()
         .lookup_by_path("assets/anims/move.acaciadata")
         .expect("3D animation entry")
-        .id;
+        .id();
     let animation_output = pipeline
         .manifest()
         .output_for_profile(animation_id, &pipeline.target().cache_key())

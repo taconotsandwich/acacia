@@ -1,10 +1,5 @@
 #[cfg(test)]
-use acacia_asset::AssetKey;
-#[cfg(test)]
-use acacia_asset::{
-    registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImportTarget,
-};
+use acacia_asset::{registry::AssetRegistry, ImportManifest, ImportTarget};
 #[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
@@ -105,7 +100,8 @@ pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
     load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
     read_asset_registry, read_import_manifest, refresh_data_asset_type_names,
-    stale_source_paths_from_assets, write_asset_registry, AssetLifecycleScan,
+    register_project_source_asset, stale_source_paths_from_assets,
+    validate_asset_registry_for_project, write_asset_registry, AssetLifecycleScan,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{
@@ -154,13 +150,13 @@ pub use lifecycle::{
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
+#[cfg(test)]
+use paths::apply_asset_file_moves;
 #[cfg(any(
     feature = "editor-package-acacia-animation",
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;
-#[cfg(test)]
-use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use scripts::create_project_script_asset;
 #[cfg(test)]

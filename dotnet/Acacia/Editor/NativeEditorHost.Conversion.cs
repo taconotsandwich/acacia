@@ -60,11 +60,6 @@ internal static partial class NativeEditorHostWire
         {
             ["force"] = EditorHostWireValue.Bool(options.Force),
         };
-        if (!string.IsNullOrWhiteSpace(options.ImporterId))
-        {
-            fields["importerId"] = EditorHostWireValue.String(options.ImporterId);
-        }
-
         return EditorHostWireValue.Object(fields);
     }
 

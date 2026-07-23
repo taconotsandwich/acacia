@@ -19,38 +19,39 @@ pub(super) fn editor_only_graph_view_asset_ids(
     let mut excluded = HashSet::new();
     for entry in registry.all_entries() {
         if !entry
-            .labels
+            .labels()
             .iter()
             .any(|label| label.starts_with("graph-view:"))
         {
             continue;
         }
-        excluded.insert(entry.id);
+        excluded.insert(entry.id());
 
-        let cache_file = output_index.lookup(entry.id)?.ok_or_else(|| {
+        let cache_file = output_index.lookup(entry.id())?.ok_or_else(|| {
             CliError::Other(format!(
                 "Graph view '{}' has no recorded import output for profile '{}'",
-                entry.path, output_index.profile
+                entry.path(),
+                output_index.profile
             ))
         })?;
         let markup = std::fs::read_to_string(cache_file)?;
         let source_path = entry
-            .path
+            .path()
             .split_once('#')
             .map(|(path, _)| path)
-            .unwrap_or(&entry.path);
+            .unwrap_or(entry.path());
         let source_dir = Path::new(source_path).parent().unwrap_or(Path::new(""));
         for href in linked_stylesheet_hrefs(&markup) {
             if href.contains("://") || Path::new(&href).is_absolute() {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' links non-project stylesheet '{href}'",
-                    entry.path
+                    entry.path()
                 )));
             }
             let Some(linked_path) = normalize_project_path(&source_dir.join(&href)) else {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' links stylesheet outside the project: '{href}'",
-                    entry.path
+                    entry.path()
                 )));
             };
             let linked_path = linked_path.to_string_lossy().replace('\\', "/");
@@ -61,7 +62,7 @@ pub(super) fn editor_only_graph_view_asset_ids(
             {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' stylesheet '{href}' must resolve to .css",
-                    entry.path
+                    entry.path()
                 )));
             }
             if let Some(linked) = registry
@@ -73,7 +74,7 @@ pub(super) fn editor_only_graph_view_asset_ids(
                 })
                 .or_else(|| registry.lookup_by_path(&format!("assets/{linked_path}")))
             {
-                excluded.insert(linked.id);
+                excluded.insert(linked.id());
             }
         }
     }

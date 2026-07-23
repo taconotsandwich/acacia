@@ -9,7 +9,8 @@ use crate::import_action::{
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportValidateSettingsRequest,
 };
-use crate::importer_settings::ImporterSettingsSchema;
+use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
+use crate::registry::{AssetRegistry, RegistryEntry};
 use crate::target::ImportTarget;
 
 /// Default cache file path for `asset_id` under `cache_dir`, keyed by the exact target.
@@ -185,6 +186,142 @@ impl ImporterCatalog {
     pub fn validate(&self) -> Result<(), ImporterCatalogError> {
         Self::new(self.importers.clone()).map(|_| ())
     }
+
+    pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
+        registry
+            .all_entries()
+            .iter()
+            .try_for_each(|entry| self.validate_registry_entry(entry))
+    }
+
+    pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+        if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
+            if entry.importer.is_some() {
+                return Err(AssetRegistryError::Import(format!(
+                    "asset '{}' cannot carry an importer binding",
+                    entry.path
+                )));
+            }
+            return Ok(());
+        }
+
+        let owner = self.entry_for_source(Path::new(&entry.path));
+        match (&entry.importer, owner) {
+            (Some(binding), Some(owner)) => {
+                let metadata = owner.metadata();
+                if metadata.id != binding.importer_id() {
+                    return Err(AssetRegistryError::Import(format!(
+                        "asset '{}' binds importer '{}', but extension ownership belongs to '{}'",
+                        entry.path,
+                        binding.importer_id(),
+                        metadata.id
+                    )));
+                }
+                owner
+                    .settings_schema()
+                    .validate(binding.settings())
+                    .map_err(|error| {
+                        AssetRegistryError::Import(format!(
+                            "asset '{}' has invalid settings for importer '{}': {error}",
+                            entry.path,
+                            binding.importer_id()
+                        ))
+                    })
+            }
+            (Some(binding), None) => Err(AssetRegistryError::Import(format!(
+                "asset '{}' binds importer '{}', but its source is not importable",
+                entry.path,
+                binding.importer_id()
+            ))),
+            (None, Some(owner)) => Err(AssetRegistryError::Import(format!(
+                "importable source '{}' is missing its '{}' importer binding",
+                entry.path,
+                owner.metadata().id
+            ))),
+            (None, None) => Ok(()),
+        }
+    }
+
+    pub fn replace_registry_importer_settings(
+        &self,
+        registry: &mut AssetRegistry,
+        id: AssetId,
+        settings: ImporterSettings,
+    ) -> Result<(), AssetRegistryError> {
+        let entry = registry
+            .lookup(id)
+            .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
+        self.validate_registry_entry(entry)?;
+        let importer_id = entry
+            .importer
+            .as_ref()
+            .ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "asset '{}' is not owned by an importer",
+                    entry.path
+                ))
+            })?
+            .importer_id()
+            .to_owned();
+        let owner = self
+            .importers
+            .iter()
+            .find(|entry| entry.metadata.id == importer_id)
+            .expect("validated importer binding must resolve through this catalog");
+        owner.settings_schema.validate(&settings)?;
+        registry.replace_validated_importer_settings(id, &importer_id, settings)
+    }
+
+    pub fn register_imported_source(
+        &self,
+        registry: &mut AssetRegistry,
+        path: &str,
+        type_name: impl Into<String>,
+    ) -> Result<AssetId, AssetRegistryError> {
+        let owner = self.entry_for_source(Path::new(path)).ok_or_else(|| {
+            AssetRegistryError::Import(format!("source '{path}' has no importer catalog owner"))
+        })?;
+        let binding = crate::ImporterBinding::new(
+            owner.metadata.id.clone(),
+            owner.settings_schema.defaults(),
+        )?;
+        registry.register_imported_source(path, type_name, binding)
+    }
+
+    pub fn default_binding_for_source(
+        &self,
+        path: &Path,
+    ) -> Result<crate::ImporterBinding, AssetRegistryError> {
+        let owner = self.entry_for_source(path).ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "source '{}' has no importer catalog owner",
+                path.display()
+            ))
+        })?;
+        crate::ImporterBinding::new(owner.metadata.id.clone(), owner.settings_schema.defaults())
+    }
+
+    pub fn configure_imported_source(
+        &self,
+        registry: &mut AssetRegistry,
+        path: &str,
+        type_name: impl Into<String>,
+        settings: ImporterSettings,
+    ) -> Result<AssetId, AssetRegistryError> {
+        let id = self.register_imported_source(registry, path, type_name)?;
+        self.replace_registry_importer_settings(registry, id, settings)?;
+        Ok(id)
+    }
+
+    fn entry_for_source(&self, path: &Path) -> Option<&ImporterCatalogEntry> {
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .and_then(normalize_importer_extension)?;
+        self.importers
+            .iter()
+            .find(|entry| entry.metadata.extensions.contains(&extension))
+    }
 }
 
 impl TryFrom<ImporterCatalogFields> for ImporterCatalog {
@@ -243,7 +380,7 @@ fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), Imp
     if id.is_empty() {
         return Err(ImporterCatalogError::EmptyId);
     }
-    if !is_canonical_token(&id) {
+    if !is_canonical_importer_token(&id) {
         return Err(ImporterCatalogError::MalformedId { id });
     }
     if metadata.algorithm_version.is_empty() {
@@ -252,7 +389,7 @@ fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), Imp
     if metadata.package.is_empty() {
         return Err(ImporterCatalogError::EmptyPackage { id });
     }
-    if !is_canonical_token(&metadata.package) {
+    if !is_canonical_importer_token(&metadata.package) {
         return Err(ImporterCatalogError::MalformedPackage {
             id,
             package: metadata.package.clone(),
@@ -284,7 +421,7 @@ fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), Imp
     Ok(())
 }
 
-fn is_canonical_token(value: &str) -> bool {
+pub(crate) fn is_canonical_importer_token(value: &str) -> bool {
     value.is_ascii()
         && value.bytes().all(|byte| {
             byte.is_ascii_lowercase()

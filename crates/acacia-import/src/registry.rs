@@ -6,8 +6,8 @@ mod builtins;
 mod catalog_tests;
 
 use acacia_asset::{
-    normalize_importer_extension, ImportTarget, Importer, ImporterCatalog, ImporterCatalogEntry,
-    ImporterCatalogError,
+    normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportTarget, Importer,
+    ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, RegistryEntry,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -27,7 +27,6 @@ pub enum ImporterResolutionError {
 pub struct ImporterRegistry {
     importers: Vec<Box<dyn Importer>>,
     catalog: ImporterCatalog,
-    extension_map: HashMap<String, usize>,
     id_map: HashMap<String, usize>,
 }
 
@@ -36,7 +35,6 @@ impl ImporterRegistry {
         Self {
             importers: Vec::new(),
             catalog: ImporterCatalog::empty(),
-            extension_map: HashMap::new(),
             id_map: HashMap::new(),
         }
     }
@@ -55,12 +53,8 @@ impl ImporterRegistry {
             .metadata();
 
         let idx = self.importers.len();
-        let extensions = metadata.extensions.clone();
         self.importers.push(Box::new(importer));
         self.id_map.insert(metadata.id.clone(), idx);
-        for extension in extensions {
-            self.extension_map.insert(extension, idx);
-        }
         self.catalog = catalog;
         Ok(())
     }
@@ -71,6 +65,14 @@ impl ImporterRegistry {
     }
 
     pub fn resolve(&self, path: &Path) -> Result<&dyn Importer, ImporterResolutionError> {
+        let owner = self.catalog_entry_for_source(path)?;
+        self.resolve_by_id(&owner.metadata().id)
+    }
+
+    pub(crate) fn catalog_entry_for_source(
+        &self,
+        path: &Path,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         let extension =
             path.extension()
                 .ok_or_else(|| ImporterResolutionError::MissingExtension {
@@ -82,24 +84,33 @@ impl ImporterRegistry {
                 .ok_or_else(|| ImporterResolutionError::NonUtf8Extension {
                     path: path.to_path_buf(),
                 })?;
-        self.resolve_extension(extension)
+        self.catalog_entry_for_extension(extension)
     }
 
     pub fn resolve_extension(
         &self,
         extension: &str,
     ) -> Result<&dyn Importer, ImporterResolutionError> {
+        let owner = self.catalog_entry_for_extension(extension)?;
+        self.resolve_by_id(&owner.metadata().id)
+    }
+
+    fn catalog_entry_for_extension(
+        &self,
+        extension: &str,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         let normalized = normalize_importer_extension(extension).ok_or_else(|| {
             ImporterResolutionError::MalformedExtension {
                 extension: extension.to_string(),
             }
         })?;
-        let idx = self.extension_map.get(&normalized).ok_or(
-            ImporterResolutionError::UnknownExtension {
+        self.catalog
+            .importers()
+            .iter()
+            .find(|entry| entry.metadata().extensions.contains(&normalized))
+            .ok_or(ImporterResolutionError::UnknownExtension {
                 extension: normalized,
-            },
-        )?;
-        Ok(self.importers[*idx].as_ref())
+            })
     }
 
     pub fn resolve_by_id(&self, id: &str) -> Result<&dyn Importer, ImporterResolutionError> {
@@ -108,6 +119,63 @@ impl ImporterRegistry {
             .get(id)
             .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })?;
         Ok(self.importers[*idx].as_ref())
+    }
+
+    pub fn catalog_entry_by_id(
+        &self,
+        id: &str,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+        self.catalog
+            .importers()
+            .iter()
+            .find(|entry| entry.metadata().id == id)
+            .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })
+    }
+
+    pub fn default_binding_for_source(
+        &self,
+        path: &Path,
+    ) -> Result<ImporterBinding, AssetRegistryError> {
+        self.catalog.default_binding_for_source(path)
+    }
+
+    pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
+        self.catalog.validate_registry(registry)
+    }
+
+    pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+        self.catalog.validate_registry_entry(entry)
+    }
+
+    pub fn replace_importer_settings(
+        &self,
+        registry: &mut AssetRegistry,
+        id: acacia_core::AssetId,
+        settings: acacia_asset::ImporterSettings,
+    ) -> Result<(), AssetRegistryError> {
+        self.catalog
+            .replace_registry_importer_settings(registry, id, settings)
+    }
+
+    pub fn register_imported_source(
+        &self,
+        registry: &mut AssetRegistry,
+        path: &str,
+        type_name: impl Into<String>,
+    ) -> Result<acacia_core::AssetId, AssetRegistryError> {
+        self.catalog
+            .register_imported_source(registry, path, type_name)
+    }
+
+    pub fn configure_imported_source(
+        &self,
+        registry: &mut AssetRegistry,
+        path: &str,
+        type_name: impl Into<String>,
+        settings: acacia_asset::ImporterSettings,
+    ) -> Result<acacia_core::AssetId, AssetRegistryError> {
+        self.catalog
+            .configure_imported_source(registry, path, type_name, settings)
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> bool {

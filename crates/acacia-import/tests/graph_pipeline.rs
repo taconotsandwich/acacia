@@ -118,7 +118,7 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
     )
     .expect("runtime artifact");
 
-    assert_eq!(entry.type_name.as_deref(), Some("Shader"));
+    assert_eq!(entry.type_name(), "Shader");
     assert!(wgsl.contains("fn fs_main"));
     assert!(!wgsl.contains("type = \"Graph\""));
 
@@ -126,10 +126,10 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
         .registry()
         .lookup_by_path("assets/lit.acaciadata#graph/view.acgv")
         .expect("baked immutable GraphView subasset");
-    assert_eq!(view_entry.type_name.as_deref(), Some("GraphView"));
+    assert_eq!(view_entry.type_name(), "GraphView");
     let view_bytes = std::fs::read(
         pipeline
-            .output_path(view_entry.id)
+            .output_path(view_entry.id())
             .expect("recorded GraphView artifact path"),
     )
     .expect("GraphView bytes");

@@ -42,7 +42,7 @@ pub fn set_project_asset_field_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
 

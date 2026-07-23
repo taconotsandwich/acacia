@@ -6,7 +6,8 @@ use acacia_asset::{
 #[test]
 fn canonicalize_file_expands_imported_model_fragment_instance() {
     let project = tempfile::tempdir().unwrap();
-    let subasset_id = AssetId::new();
+    let source_id = AssetId::new();
+    let subasset_id = AssetId::subasset(source_id, "node.acacia");
     let cache_dir = project_import_cache_dir(project.path());
     let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), subasset_id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
@@ -68,7 +69,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
-            "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
         ),
     )
     .unwrap();

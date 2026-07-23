@@ -24,7 +24,7 @@ pub fn edit_css_stylesheet_field_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_css_stylesheet_path(&source_path) {
         return Err(EditorProjectError::NotEditableCssStylesheet(
             asset_id.to_string(),

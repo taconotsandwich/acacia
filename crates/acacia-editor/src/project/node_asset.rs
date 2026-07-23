@@ -9,8 +9,9 @@ use super::paths::{
 };
 use super::{
     asset_entries_from_registry, canonicalize_node_file_script_fields, import_project_file,
-    normalize_asset_stem, read_asset_registry, write_asset_registry, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    normalize_asset_stem, read_asset_registry, register_project_source_asset, write_asset_registry,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions,
 };
 
 /// Edit one authoring field on a local node inside a Node asset source file.
@@ -30,8 +31,8 @@ pub fn edit_node_asset_node_field_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
-    if entry.type_name.as_deref() != Some("Node") || !is_node_asset_path(&source_path) {
+    let source_path = source_path_from_registry_path(entry.path());
+    if entry.type_name() != "Node" || !is_node_asset_path(&source_path) {
         return Err(EditorProjectError::NotEditableNodeAsset(
             asset_id.to_string(),
         ));
@@ -164,7 +165,7 @@ pub fn write_node_asset(
     write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
-    registry.register_with_type(&relative_path, "Node")?;
+    register_project_source_asset(&project_dir, &mut registry, &relative_path, "Node")?;
     write_asset_registry(&registry_path, &registry)?;
     state.set_assets(asset_entries_from_registry(
         &project_dir,
@@ -192,7 +193,7 @@ pub fn write_existing_node_asset(
     write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
-    registry.register_with_type(&normalized, "Node")?;
+    register_project_source_asset(&project_dir, &mut registry, &normalized, "Node")?;
     write_asset_registry(&registry_path, &registry)?;
     state.set_assets(asset_entries_from_registry(
         &project_dir,

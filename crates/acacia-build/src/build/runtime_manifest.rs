@@ -200,7 +200,7 @@ fn resolve_asset_table(
             "renderer asset '{reference}' is not registered in assets.registry"
         ))
     })?;
-    read_data_table(&project_dir.join(&entry.path))
+    read_data_table(&project_dir.join(entry.path()))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, CliError> {

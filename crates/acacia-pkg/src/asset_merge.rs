@@ -11,24 +11,17 @@ pub fn merge_package_assets(
     package_registry: &AssetRegistry,
 ) -> Result<(), AssetRegistryError> {
     for entry in package_registry.all_entries() {
-        let package_path = entry.path.strip_prefix("assets/").ok_or_else(|| {
+        let package_path = entry.path().strip_prefix("assets/").ok_or_else(|| {
             AssetRegistryError::InvalidAssetKey(format!(
                 "package source asset path '{}' is not canonical",
-                entry.path
+                entry.path()
             ))
         })?;
         let key = AssetKey::package(package_name, package_path)
             .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
         if project_registry.lookup_by_key(&key).is_none() {
-            let id = key.deterministic_id();
-            let type_name = entry.type_name.as_deref().ok_or_else(|| {
-                AssetRegistryError::Import(format!(
-                    "package source asset '{}' has no canonical type identifier",
-                    entry.path
-                ))
-            })?;
             let canonical_path = key.to_string();
-            project_registry.register_with_id_key_and_type(id, &canonical_path, key, type_name)?;
+            project_registry.register_package_asset(&canonical_path, key, entry.type_name())?;
         }
     }
     Ok(())
@@ -156,12 +149,12 @@ mod tests {
     fn namespaced_key_isolation() {
         let mut project_reg = AssetRegistry::new();
         let project_id = project_reg
-            .register_with_type("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "Shader")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         let _pkg_id = pkg_reg
-            .register_with_type("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "Shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -171,8 +164,8 @@ mod tests {
 
         assert!(project_entry.is_some());
         assert!(pkg_entry.is_some());
-        assert_ne!(project_entry.unwrap().id, pkg_entry.unwrap().id);
-        assert_eq!(project_entry.unwrap().id, project_id);
+        assert_ne!(project_entry.unwrap().id(), pkg_entry.unwrap().id());
+        assert_eq!(project_entry.unwrap().id(), project_id);
     }
 
     #[test]
@@ -180,7 +173,7 @@ mod tests {
         let mut project_reg = AssetRegistry::new();
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_with_type("assets/effects/bloom.wgsl", "Shader")
+            .register_authored_source("assets/effects/bloom.wgsl", "Shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -189,8 +182,8 @@ mod tests {
         let entry = project_reg
             .lookup_by_path("pkg://pixel-fx/effects/bloom.wgsl")
             .unwrap();
-        assert_eq!(entry.id, key.deterministic_id());
-        assert_eq!(project_reg.lookup_by_key(&key).unwrap().id, entry.id);
+        assert_eq!(entry.id(), key.deterministic_id());
+        assert_eq!(project_reg.lookup_by_key(&key).unwrap().id(), entry.id());
     }
 
     #[test]
@@ -198,23 +191,18 @@ mod tests {
         let mut project_reg = AssetRegistry::new();
         let key = AssetKey::package("pixel-fx", "custom_key").unwrap();
         let original_id = project_reg
-            .register_with_id_key_and_type(
-                key.deterministic_id(),
-                key.as_str(),
-                key.clone(),
-                "Shader",
-            )
+            .register_package_asset(key.as_str(), key.clone(), "Shader")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_with_type("assets/custom_key", "Shader")
+            .register_authored_source("assets/custom_key", "Shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
         let entry = project_reg.lookup_by_key(&key).unwrap();
-        assert_eq!(entry.id, original_id);
+        assert_eq!(entry.id(), original_id);
     }
 
     #[test]
@@ -223,12 +211,12 @@ mod tests {
 
         let mut pkg_a = AssetRegistry::new();
         pkg_a
-            .register_with_type("assets/effect.wgsl", "Shader")
+            .register_authored_source("assets/effect.wgsl", "Shader")
             .unwrap();
 
         let mut pkg_b = AssetRegistry::new();
         pkg_b
-            .register_with_type("assets/effect.wgsl", "Shader")
+            .register_authored_source("assets/effect.wgsl", "Shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pkg-a", &pkg_a).unwrap();
@@ -244,11 +232,11 @@ mod tests {
             project_reg
                 .lookup_by_path("pkg://pkg-a/effect.wgsl")
                 .unwrap()
-                .id,
+                .id(),
             project_reg
                 .lookup_by_path("pkg://pkg-b/effect.wgsl")
                 .unwrap()
-                .id,
+                .id(),
         );
     }
 
@@ -256,7 +244,7 @@ mod tests {
     fn empty_package_registry_no_op() {
         let mut project_reg = AssetRegistry::new();
         project_reg
-            .register_with_type("assets/existing", "BinaryAsset")
+            .register_authored_source("assets/existing", "BinaryAsset")
             .unwrap();
 
         let pkg_reg = AssetRegistry::new();
@@ -276,18 +264,18 @@ mod tests {
     fn snapshot_merged_catalog_keys() {
         let mut project_reg = AssetRegistry::new();
         project_reg
-            .register_with_type("assets/player_model", "Model")
+            .register_authored_source("assets/player_model", "Model")
             .unwrap();
         project_reg
-            .register_with_type("assets/main_world", "Node")
+            .register_authored_source("assets/main_world", "Node")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_with_type("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "Shader")
             .unwrap();
         pkg_reg
-            .register_with_type("assets/vignette_shader", "Shader")
+            .register_authored_source("assets/vignette_shader", "Shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -295,7 +283,7 @@ mod tests {
         let mut keys: Vec<&str> = project_reg
             .all_entries()
             .iter()
-            .map(|e| e.path.as_str())
+            .map(|entry| entry.path())
             .collect();
         keys.sort();
 

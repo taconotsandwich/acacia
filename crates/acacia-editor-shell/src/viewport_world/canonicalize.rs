@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
+    load_project_asset_registry, project_import_cache_dir, AssetRegistry,
+    ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
 use acacia_node::{
     expand_all_instances, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
@@ -37,10 +37,13 @@ pub fn canonicalize_project_node_file(
     keep_scripts: bool,
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<String>), String> {
+    let asset_registry = load_project_asset_registry(project_root)
+        .map_err(|error| format!("asset registry load failed: {error}"))?;
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
         project_import_cache_dir(project_root),
         acacia_asset::ImportTarget::default().cache_key(),
+        asset_registry,
     );
     let (expanded, metas) = expand_all_instances(node_file.clone(), &mut resolver)
         .map_err(|err| format!("node instance expansion failed: {err}"))?;
@@ -59,34 +62,26 @@ pub fn canonicalize_project_node_file(
 /// [`resolve_node_instance_source`]; this is thin per-crate glue for the
 /// acacia-node [`NodeInstanceResolver`] trait.
 struct ProjectRegistryResolver {
-    project_root: PathBuf,
-    cache_dir: PathBuf,
-    profile: String,
-    registry: Option<AssetRegistry>,
-    registry_loaded: bool,
+    source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
+    fn new(
+        project_root: &Path,
+        cache_dir: PathBuf,
+        profile: String,
+        registry: AssetRegistry,
+    ) -> Self {
         Self {
-            project_root: project_root.to_path_buf(),
-            cache_dir,
-            profile,
-            registry: None,
-            registry_loaded: false,
+            source_resolver: ProjectNodeInstanceSourceResolver::new(
+                project_root,
+                cache_dir,
+                profile,
+                registry,
+            ),
             cache: HashMap::new(),
         }
-    }
-
-    fn ensure_registry(&mut self) {
-        if self.registry_loaded {
-            return;
-        }
-        self.registry_loaded = true;
-        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
-            .ok()
-            .and_then(|text| AssetRegistry::from_toml(&text).ok());
     }
 }
 
@@ -95,31 +90,10 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        self.ensure_registry();
-        let source = {
-            let entries: Vec<NodeInstanceAsset> = self
-                .registry
-                .as_ref()
-                .map(|registry| {
-                    registry
-                        .all_entries()
-                        .iter()
-                        .map(|entry| NodeInstanceAsset {
-                            id: entry.id,
-                            path: entry.path.as_str(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            resolve_node_instance_source(
-                &self.project_root,
-                &self.cache_dir,
-                &self.profile,
-                &entries,
-                source_path,
-            )
-            .map_err(NodeError::Io)?
-        };
+        let source = self
+            .source_resolver
+            .resolve(source_path)
+            .map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => {
                 acacia_node::parse_node_file(&source)?
@@ -286,7 +260,8 @@ mod tests {
     #[test]
     fn canonicalize_expands_imported_model_fragment_instance() {
         let project = tempfile::tempdir().unwrap();
-        let subasset_id = AssetId::new();
+        let source_id = AssetId::new();
+        let subasset_id = AssetId::subasset(source_id, "node.acacia");
         let cache_path = target_cache_path(
             &project_import_cache_dir(project.path()),
             &ImportTarget::default(),
@@ -306,7 +281,7 @@ mod tests {
         std::fs::write(
             project.path().join("assets.registry"),
             format!(
-                "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
             ),
         )
         .unwrap();

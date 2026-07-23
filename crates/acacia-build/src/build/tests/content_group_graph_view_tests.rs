@@ -67,7 +67,7 @@ compression = "none"
         project_dir.join("assets.registry"),
         format!(
             r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{assigned_runtime}"
@@ -75,12 +75,22 @@ path = "assets/textures/assigned.png"
 key = "project://assets/textures/assigned.png"
 type_name = "Texture"
 
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+
 [[assets]]
 id = "{assigned_view}"
 path = "assets/ui/graph/assigned.html"
 key = "project://assets/ui/graph/assigned.html"
 type_name = "UIDocument"
 labels = ["graph-view:acacia.test.node.assigned"]
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
 
 [[assets]]
 id = "{assigned_css}"
@@ -94,12 +104,22 @@ path = "assets/textures/default.png"
 key = "project://assets/textures/default.png"
 type_name = "Texture"
 
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+
 [[assets]]
 id = "{default_view}"
 path = "assets/ui/graph/default.html"
 key = "project://assets/ui/graph/default.html"
 type_name = "UIDocument"
 labels = ["graph-view:acacia.test.node.default"]
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
 
 [[assets]]
 id = "{default_css}"
@@ -160,7 +180,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{view_id}"
@@ -168,6 +188,11 @@ path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
 type_name = "UIDocument"
 labels = ["graph-view:acacia.test"]
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
 
 [[assets]]
 id = "{recorded_css_id}"
@@ -216,7 +241,7 @@ fn graph_view_source_file_does_not_replace_missing_manifest_output() {
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{view_id}"
@@ -224,6 +249,11 @@ path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
 type_name = "UIDocument"
 labels = ["graph-view:acacia.test"]
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
 "#,
     ))
     .unwrap();

@@ -1050,11 +1050,6 @@ expression: value
           "name": "force",
           "required": false,
           "type": "bool"
-        },
-        {
-          "name": "importerId",
-          "required": false,
-          "type": "string"
         }
       ],
       "kind": "command+value",

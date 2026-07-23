@@ -95,7 +95,7 @@ fn resolve_asset_table(
     let entry = registry.lookup(id).ok_or_else(|| {
         format!("renderer asset '{reference}' is not registered in assets.registry")
     })?;
-    read_data_table(&project_root.join(&entry.path))
+    read_data_table(&project_root.join(entry.path()))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, String> {
@@ -138,14 +138,14 @@ enabled = ["acacia-render3d"]
 
         let asset_entry = |id: &str, path: &str, type_name: &str| {
             format!(
-                "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n"
+                "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
             )
         };
         write_file(
             project_dir,
             "assets.registry",
             &format!(
-                "schema = 1\n{}{}",
+                "schema = 2\n{}{}",
                 asset_entry(
                     RENDERER_ASSET_ID,
                     "rendering/default_renderer.acaciadata",

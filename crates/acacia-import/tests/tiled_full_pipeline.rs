@@ -151,7 +151,8 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .lookup(asset_id)
         .expect("registry entry for the imported tmj");
     assert_eq!(
-        registry_entry.path, "assets/level.tmj",
+        registry_entry.path(),
+        "assets/level.tmj",
         "registry should store the canonical project asset path"
     );
 

@@ -125,6 +125,37 @@ fn write_node_import_output(
     output_path
 }
 
+fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
+    let mut registry = String::from("schema = 2\n\n");
+    for (id, path) in entries {
+        let registry_path = if path.starts_with("assets/") {
+            (*path).to_string()
+        } else {
+            format!("assets/{path}")
+        };
+        let type_name = acacia_asset::asset_type_for_path(path);
+        let importer_id = match Path::new(path)
+            .extension()
+            .and_then(|extension| extension.to_str())
+        {
+            Some("png") => "image",
+            Some("wav") => "audio",
+            Some("glb") => "gltf",
+            extension => panic!("test registry path has no catalog owner: {extension:?}"),
+        };
+        registry.push_str(&format!(
+            "[[assets]]\nid = \"{id}\"\npath = \"{registry_path}\"\nkey = \"project://{registry_path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"{importer_id}\"\n\n[assets.importer.settings]\n\n",
+        ));
+    }
+    registry
+}
+
+fn test_target_key() -> String {
+    TargetPlatform::Linux
+        .import_target(ImportRole::Client)
+        .cache_key()
+}
+
 include!("tests/project_context_tests.rs");
 include!("tests/project_web_tests.rs");
 include!("tests/asset_node_tests.rs");

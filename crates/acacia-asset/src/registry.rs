@@ -4,21 +4,84 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AssetRegistryError;
+use crate::importer::is_canonical_importer_token;
+use crate::importer_settings::ImporterSettings;
 use crate::uri::{AssetKey, AssetUriError};
+
+mod mutations;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImporterBinding {
+    importer_id: String,
+    settings: ImporterSettings,
+}
+
+impl ImporterBinding {
+    pub(crate) fn new(
+        importer_id: impl Into<String>,
+        settings: ImporterSettings,
+    ) -> Result<Self, AssetRegistryError> {
+        let binding = Self {
+            importer_id: importer_id.into(),
+            settings,
+        };
+        validate_importer_binding(&binding)?;
+        Ok(binding)
+    }
+
+    pub fn importer_id(&self) -> &str {
+        &self.importer_id
+    }
+
+    pub fn settings(&self) -> &ImporterSettings {
+        &self.settings
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistryEntry {
-    pub id: AssetId,
-    pub path: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key: Option<AssetKey>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub type_name: Option<String>,
+    pub(crate) id: AssetId,
+    pub(crate) path: String,
+    pub(crate) key: AssetKey,
+    pub(crate) type_name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub labels: Vec<String>,
+    pub(crate) labels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) importer: Option<ImporterBinding>,
     #[serde(skip)]
-    pub file_id: Option<u64>,
+    pub(crate) file_id: Option<u64>,
+}
+
+impl RegistryEntry {
+    pub fn id(&self) -> AssetId {
+        self.id
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn key(&self) -> &AssetKey {
+        &self.key
+    }
+
+    pub fn type_name(&self) -> &str {
+        &self.type_name
+    }
+
+    pub fn labels(&self) -> &[String] {
+        &self.labels
+    }
+
+    pub fn importer(&self) -> Option<&ImporterBinding> {
+        self.importer.as_ref()
+    }
+
+    pub fn file_id(&self) -> Option<u64> {
+        self.file_id
+    }
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -29,7 +92,7 @@ struct RegistryFile {
     assets: Vec<RegistryEntry>,
 }
 
-pub const REGISTRY_SCHEMA_V1: u32 = 1;
+pub const REGISTRY_SCHEMA: u32 = 2;
 
 #[derive(Clone)]
 pub struct AssetRegistry {
@@ -52,24 +115,18 @@ impl AssetRegistry {
     #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
         let file: RegistryFile = toml::from_str(s)?;
-        if file.schema != REGISTRY_SCHEMA_V1 {
+        if file.schema != REGISTRY_SCHEMA {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "asset registry",
                 version: file.schema,
-                expected: REGISTRY_SCHEMA_V1,
+                expected: REGISTRY_SCHEMA,
             });
         }
         let mut registry = AssetRegistry::new();
         for mut entry in file.assets {
-            let key = entry.key.take().ok_or_else(|| {
-                AssetRegistryError::InvalidAssetKey(format!(
-                    "asset {} is missing its canonical key",
-                    entry.id
-                ))
-            })?;
-            entry.key = Some(AssetKey::parse(key.as_str()).map_err(asset_key_err)?);
             validate_type_name(&entry)?;
             validate_entry_path(&entry)?;
+            validate_entry_importer(&entry)?;
             entry.file_id = None;
             let idx = registry.entries.len();
             if registry.by_id.insert(entry.id, idx).is_some() {
@@ -78,75 +135,128 @@ impl AssetRegistry {
             if registry.by_path.insert(entry.path.clone(), idx).is_some() {
                 return Err(AssetRegistryError::Duplicate(entry.path.clone()));
             }
-            if let Some(key) = &entry.key {
-                if registry.by_key.insert(key.clone(), idx).is_some() {
-                    return Err(AssetRegistryError::Duplicate(key.to_string()));
-                }
+            if registry.by_key.insert(entry.key.clone(), idx).is_some() {
+                return Err(AssetRegistryError::Duplicate(entry.key.to_string()));
             }
             registry.entries.push(entry);
         }
+        registry.validate_generated_subassets()?;
+        registry.validate_package_identities()?;
         Ok(registry)
     }
 
     #[cfg(any(feature = "authoring", test))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
         for entry in &self.entries {
-            if entry.key.is_none() {
-                return Err(AssetRegistryError::InvalidAssetKey(format!(
-                    "asset {} is missing its canonical key",
-                    entry.id
-                )));
-            }
             validate_type_name(entry)?;
             validate_entry_path(entry)?;
+            validate_entry_importer(entry)?;
         }
+        self.validate_generated_subassets()?;
+        self.validate_package_identities()?;
         let file = RegistryFile {
-            schema: REGISTRY_SCHEMA_V1,
+            schema: REGISTRY_SCHEMA,
             assets: self.entries.clone(),
         };
         Ok(toml::to_string(&file)?)
     }
 
-    pub fn register_with_key_and_type(
-        &mut self,
-        path: &str,
-        key: AssetKey,
-        type_name: impl Into<String>,
-    ) -> Result<AssetId, AssetRegistryError> {
-        self.register_entry(
-            path,
-            key,
-            None,
-            validate_registration_type(type_name.into())?,
-        )
-    }
-
-    pub fn register_with_type(
+    pub fn register_authored_source(
         &mut self,
         path: &str,
         type_name: impl Into<String>,
     ) -> Result<AssetId, AssetRegistryError> {
         let key = project_key_for_path(path)?;
+        if key.fragment().is_some() {
+            return Err(AssetRegistryError::Import(format!(
+                "authored source '{path}' cannot be a subasset"
+            )));
+        }
         self.register_entry(
             path,
             key,
             None,
             validate_registration_type(type_name.into())?,
+            RegistrationKind::AuthoredSource,
         )
     }
 
-    pub fn register_with_id_key_and_type(
+    pub(crate) fn register_imported_source(
         &mut self,
-        id: AssetId,
+        path: &str,
+        type_name: impl Into<String>,
+        importer: ImporterBinding,
+    ) -> Result<AssetId, AssetRegistryError> {
+        let key = project_key_for_path(path)?;
+        if key.fragment().is_some() {
+            return Err(AssetRegistryError::Import(format!(
+                "imported source '{path}' cannot be a subasset"
+            )));
+        }
+        validate_importer_binding(&importer)?;
+        self.register_entry(
+            path,
+            key,
+            None,
+            validate_registration_type(type_name.into())?,
+            RegistrationKind::ImportedSource(importer),
+        )
+    }
+
+    pub fn register_generated_subasset(
+        &mut self,
+        source_id: AssetId,
+        fragment: &str,
+        type_name: impl Into<String>,
+    ) -> Result<AssetId, AssetRegistryError> {
+        let source = self
+            .lookup(source_id)
+            .ok_or_else(|| AssetRegistryError::NotFound(source_id.to_string()))?;
+        let source_key = &source.key;
+        if source.importer.is_none()
+            || source_key.scheme() != "project"
+            || source_key.fragment().is_some()
+        {
+            return Err(AssetRegistryError::Import(format!(
+                "asset '{}' is not an importer-owned project source",
+                source.path
+            )));
+        }
+        let key = source_key.with_subasset(fragment).map_err(asset_key_err)?;
+        if key.fragment() != Some(fragment) {
+            return Err(AssetRegistryError::InvalidAssetKey(format!(
+                "generated subasset fragment '{fragment}' is not canonical"
+            )));
+        }
+        let path = canonical_path_for_key(&key);
+        let id = AssetId::subasset(source_id, fragment);
+        self.register_entry(
+            &path,
+            key,
+            Some(id),
+            validate_registration_type(type_name.into())?,
+            RegistrationKind::GeneratedSubasset,
+        )
+    }
+
+    pub fn register_package_asset(
+        &mut self,
         path: &str,
         key: AssetKey,
         type_name: impl Into<String>,
     ) -> Result<AssetId, AssetRegistryError> {
+        if key.scheme() != "pkg" {
+            return Err(AssetRegistryError::InvalidAssetKey(format!(
+                "package asset '{path}' requires a package key"
+            )));
+        }
+        let id = key.deterministic_id();
         self.register_entry(
             path,
             key,
             Some(id),
             validate_registration_type(type_name.into())?,
+            RegistrationKind::PackageAsset,
         )
     }
 
@@ -156,17 +266,16 @@ impl AssetRegistry {
         key: AssetKey,
         explicit_id: Option<AssetId>,
         type_name: String,
+        kind: RegistrationKind,
     ) -> Result<AssetId, AssetRegistryError> {
         validate_path_for_key(path, &key)?;
         if let Some(&idx) = self.by_path.get(path) {
             let existing = &self.entries[idx];
             let existing_id = existing.id;
-            if explicit_id.is_some_and(|id| id != existing.id)
-                || existing.key.as_ref() != Some(&key)
-            {
+            if explicit_id.is_some_and(|id| id != existing.id) || existing.key != key {
                 return Err(AssetRegistryError::Duplicate(path.to_string()));
             }
-            self.entries[idx].type_name = Some(type_name);
+            update_existing_entry(&mut self.entries[idx], kind, type_name)?;
             return Ok(existing_id);
         }
         if let Some(&idx) = self.by_key.get(&key) {
@@ -175,7 +284,7 @@ impl AssetRegistry {
             if explicit_id.is_some_and(|id| id != existing.id) || existing.path != path {
                 return Err(AssetRegistryError::Duplicate(key.to_string()));
             }
-            self.entries[idx].type_name = Some(type_name);
+            update_existing_entry(&mut self.entries[idx], kind, type_name)?;
             return Ok(existing_id);
         }
         if let Some(id) = explicit_id {
@@ -196,9 +305,10 @@ impl AssetRegistry {
         let entry = RegistryEntry {
             id,
             path: path.to_string(),
-            key: Some(key.clone()),
-            type_name: Some(type_name),
+            key: key.clone(),
+            type_name,
             labels: Vec::new(),
+            importer: kind.into_importer(),
             file_id,
         };
         self.by_id.insert(id, idx);
@@ -206,6 +316,49 @@ impl AssetRegistry {
         self.by_key.insert(key, idx);
         self.entries.push(entry);
         Ok(id)
+    }
+
+    pub fn set_output_type(
+        &mut self,
+        id: AssetId,
+        type_name: impl Into<String>,
+    ) -> Result<(), AssetRegistryError> {
+        let type_name = validate_registration_type(type_name.into())?;
+        let index = self
+            .by_id
+            .get(&id)
+            .copied()
+            .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
+        self.entries[index].type_name = type_name;
+        Ok(())
+    }
+
+    pub(crate) fn replace_validated_importer_settings(
+        &mut self,
+        id: AssetId,
+        importer_id: &str,
+        settings: ImporterSettings,
+    ) -> Result<(), AssetRegistryError> {
+        let index = self
+            .by_id
+            .get(&id)
+            .copied()
+            .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
+        let entry = &mut self.entries[index];
+        let binding = entry.importer.as_mut().ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "asset '{}' is not owned by an importer",
+                entry.path
+            ))
+        })?;
+        if binding.importer_id != importer_id {
+            return Err(AssetRegistryError::Import(format!(
+                "asset '{}' is owned by importer '{}', not '{}'",
+                entry.path, binding.importer_id, importer_id
+            )));
+        }
+        binding.settings = settings;
+        Ok(())
     }
 
     pub fn lookup(&self, id: AssetId) -> Option<&RegistryEntry> {
@@ -245,10 +398,116 @@ impl AssetRegistry {
         for (index, entry) in self.entries.iter().enumerate() {
             self.by_id.insert(entry.id, index);
             self.by_path.insert(entry.path.clone(), index);
-            if let Some(key) = &entry.key {
-                self.by_key.insert(key.clone(), index);
+            self.by_key.insert(entry.key.clone(), index);
+        }
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    fn validate_generated_subassets(&self) -> Result<(), AssetRegistryError> {
+        for entry in &self.entries {
+            let key = &entry.key;
+            if key.scheme() != "project" {
+                continue;
+            }
+            let Some(fragment) = key.fragment() else {
+                continue;
+            };
+            let source_path = key.path_without_scheme();
+            let source = self.lookup_by_path(source_path).ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "generated subasset '{}' has no source owner '{}'",
+                    entry.path, source_path
+                ))
+            })?;
+            let source_key = &source.key;
+            if source_key.scheme() != "project"
+                || source_key.fragment().is_some()
+                || source.importer.is_none()
+            {
+                return Err(AssetRegistryError::Import(format!(
+                    "generated subasset '{}' is not owned by an imported project source",
+                    entry.path
+                )));
+            }
+            let expected_id = AssetId::subasset(source.id, fragment);
+            if entry.id != expected_id {
+                return Err(AssetRegistryError::Import(format!(
+                    "generated subasset '{}' has id {}, expected {} from source {} and fragment '{}'",
+                    entry.path, entry.id, expected_id, source.id, fragment
+                )));
             }
         }
+        Ok(())
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    fn validate_package_identities(&self) -> Result<(), AssetRegistryError> {
+        for entry in &self.entries {
+            if entry.key.scheme() != "pkg" {
+                continue;
+            }
+            let expected_id = entry.key.deterministic_id();
+            if entry.id != expected_id {
+                return Err(AssetRegistryError::InvalidAssetKey(format!(
+                    "package asset '{}' has id {}, expected {} from canonical key '{}'",
+                    entry.path, entry.id, expected_id, entry.key
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+enum RegistrationKind {
+    AuthoredSource,
+    ImportedSource(ImporterBinding),
+    GeneratedSubasset,
+    PackageAsset,
+}
+
+impl RegistrationKind {
+    fn into_importer(self) -> Option<ImporterBinding> {
+        match self {
+            Self::ImportedSource(importer) => Some(importer),
+            Self::AuthoredSource | Self::GeneratedSubasset | Self::PackageAsset => None,
+        }
+    }
+}
+
+fn update_existing_entry(
+    entry: &mut RegistryEntry,
+    kind: RegistrationKind,
+    type_name: String,
+) -> Result<(), AssetRegistryError> {
+    match (entry.importer.as_ref(), kind) {
+        (None, RegistrationKind::AuthoredSource)
+        | (None, RegistrationKind::GeneratedSubasset)
+        | (None, RegistrationKind::PackageAsset) => {
+            entry.type_name = type_name;
+            Ok(())
+        }
+        (Some(existing), RegistrationKind::ImportedSource(requested))
+            if existing.importer_id == requested.importer_id =>
+        {
+            entry.type_name = type_name;
+            Ok(())
+        }
+        (Some(existing), RegistrationKind::ImportedSource(requested)) => {
+            Err(AssetRegistryError::Import(format!(
+                "asset '{}' is owned by importer '{}', not '{}'",
+                entry.path, existing.importer_id, requested.importer_id
+            )))
+        }
+        (None, RegistrationKind::ImportedSource(requested)) => {
+            Err(AssetRegistryError::Import(format!(
+                "authored asset '{}' cannot be registered as importer-owned by '{}'",
+                entry.path, requested.importer_id
+            )))
+        }
+        (Some(existing), _) => Err(AssetRegistryError::Import(format!(
+            "importer-owned asset '{}' cannot be registered without importer '{}'",
+            entry.path, existing.importer_id
+        ))),
     }
 }
 
@@ -271,14 +530,20 @@ fn validate_registration_type(type_name: String) -> Result<String, AssetRegistry
     Ok(type_name)
 }
 
+fn validate_importer_binding(binding: &ImporterBinding) -> Result<(), AssetRegistryError> {
+    let id = binding.importer_id.as_str();
+    if id.is_empty() || !is_canonical_importer_token(id) {
+        return Err(AssetRegistryError::Import(format!(
+            "invalid importer identifier '{}'",
+            binding.importer_id
+        )));
+    }
+    Ok(())
+}
+
 #[cfg(any(feature = "authoring", test))]
 fn validate_type_name(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
-    let type_name = entry.type_name.as_deref().ok_or_else(|| {
-        AssetRegistryError::Import(format!(
-            "asset {} is missing its canonical type identifier",
-            entry.id
-        ))
-    })?;
+    let type_name = entry.type_name.as_str();
     if type_name.is_empty() || type_name.trim() != type_name {
         return Err(AssetRegistryError::Import(format!(
             "asset {} has an invalid canonical type identifier",
@@ -313,13 +578,21 @@ fn validate_path_for_key(path: &str, key: &AssetKey) -> Result<(), AssetRegistry
 
 #[cfg(any(feature = "authoring", test))]
 fn validate_entry_path(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
-    let key = entry.key.as_ref().ok_or_else(|| {
-        AssetRegistryError::InvalidAssetKey(format!(
-            "asset {} is missing its canonical key",
-            entry.id
-        ))
-    })?;
-    validate_path_for_key(&entry.path, key)
+    validate_path_for_key(&entry.path, &entry.key)
+}
+
+#[cfg(any(feature = "authoring", test))]
+fn validate_entry_importer(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+    if let Some(binding) = &entry.importer {
+        validate_importer_binding(binding)?;
+        if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
+            return Err(AssetRegistryError::Import(format!(
+                "only project source assets can carry an importer binding; '{}' cannot",
+                entry.path
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl Default for AssetRegistry {
@@ -329,267 +602,5 @@ impl Default for AssetRegistry {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn register(registry: &mut AssetRegistry, path: &str) -> AssetId {
-        registry
-            .register_with_type(path, crate::asset_type_for_path(path))
-            .unwrap()
-    }
-
-    #[test]
-    fn from_toml_to_toml_round_trip() {
-        let toml_str = r#"
-schema = 1
-
-[[assets]]
-id = "550e8400-e29b-41d4-a716-446655440000"
-path = "assets/meshes/hero.glb"
-key = "project://assets/meshes/hero.glb"
-type_name = "Mesh"
-labels = []
-"#;
-        let registry = AssetRegistry::from_toml(toml_str).expect("parse");
-        let serialized = registry.to_toml().expect("serialize");
-        let registry2 = AssetRegistry::from_toml(&serialized).expect("re-parse");
-        assert_eq!(registry.all_entries(), registry2.all_entries());
-    }
-
-    #[test]
-    fn register_new_asset_creates_entry_with_unique_id() {
-        let mut registry = AssetRegistry::new();
-        let id1 = register(&mut registry, "assets/textures/a.png");
-        let id2 = register(&mut registry, "assets/textures/b.png");
-        assert_ne!(id1, id2);
-        assert_eq!(registry.all_entries().len(), 2);
-    }
-
-    #[test]
-    fn lookup_by_id() {
-        let mut registry = AssetRegistry::new();
-        let id = register(&mut registry, "assets/meshes/cube.glb");
-        let entry = registry.lookup(id).expect("entry missing");
-        assert_eq!(entry.id, id);
-        assert_eq!(entry.path, "assets/meshes/cube.glb");
-    }
-
-    #[test]
-    fn lookup_by_path() {
-        let mut registry = AssetRegistry::new();
-        let id = register(&mut registry, "assets/shaders/pbr.wgsl");
-        let entry = registry
-            .lookup_by_path("assets/shaders/pbr.wgsl")
-            .expect("entry missing");
-        assert_eq!(entry.id, id);
-    }
-
-    #[test]
-    fn register_and_lookup_round_trip() {
-        let mut registry = AssetRegistry::new();
-        let id = register(&mut registry, "assets/audio/ambient.ogg");
-        let by_id = registry.lookup(id).expect("by id");
-        let by_path = registry
-            .lookup_by_path("assets/audio/ambient.ogg")
-            .expect("by path");
-        assert_eq!(by_id.id, by_path.id);
-        assert_eq!(by_id.path, by_path.path);
-    }
-
-    #[test]
-    fn remove_reindexes_remaining_id_path_and_key_lookups() {
-        let mut registry = AssetRegistry::new();
-        let first_id = register(&mut registry, "assets/textures/first.png");
-        let removed_id = register(&mut registry, "assets/textures/removed.png");
-        let last_id = register(&mut registry, "assets/textures/last.png");
-
-        let removed = registry.remove(removed_id).expect("removed entry");
-
-        assert_eq!(removed.id, removed_id);
-        assert_eq!(removed.path, "assets/textures/removed.png");
-        assert!(registry.lookup(removed_id).is_none());
-        assert!(registry
-            .lookup_by_path("assets/textures/removed.png")
-            .is_none());
-        assert!(registry
-            .lookup_by_key(&AssetKey::project("assets/textures/removed.png").unwrap())
-            .is_none());
-
-        for (id, path) in [
-            (first_id, "assets/textures/first.png"),
-            (last_id, "assets/textures/last.png"),
-        ] {
-            assert_eq!(
-                registry.lookup(id).map(|entry| entry.path.as_str()),
-                Some(path)
-            );
-            assert_eq!(
-                registry.lookup_by_path(path).map(|entry| entry.id),
-                Some(id)
-            );
-            assert_eq!(
-                registry
-                    .lookup_by_key(&AssetKey::project(path).unwrap())
-                    .map(|entry| entry.id),
-                Some(id)
-            );
-        }
-
-        assert_eq!(
-            registry
-                .all_entries()
-                .iter()
-                .map(|entry| entry.id)
-                .collect::<Vec<_>>(),
-            vec![first_id, last_id]
-        );
-    }
-
-    #[test]
-    fn duplicate_path_register_returns_same_id() {
-        let mut registry = AssetRegistry::new();
-        let id1 = register(&mut registry, "assets/textures/rock.png");
-        let id2 = register(&mut registry, "assets/textures/rock.png");
-        assert_eq!(id1, id2);
-        assert_eq!(registry.all_entries().len(), 1);
-    }
-
-    #[test]
-    fn empty_registry_round_trip() {
-        let registry = AssetRegistry::new();
-        let toml_str = registry.to_toml().expect("serialize");
-        let registry2 = AssetRegistry::from_toml(&toml_str).expect("parse");
-        assert_eq!(registry2.all_entries().len(), 0);
-    }
-
-    #[test]
-    fn lookup_missing_returns_none() {
-        let registry = AssetRegistry::new();
-        let missing_id = AssetId::new();
-        assert!(registry.lookup(missing_id).is_none());
-        assert!(registry.lookup_by_path("nonexistent/path").is_none());
-    }
-
-    #[test]
-    fn all_entries_returns_correct_count() {
-        let mut registry = AssetRegistry::new();
-        register(&mut registry, "assets/a.png");
-        register(&mut registry, "assets/b.png");
-        register(&mut registry, "assets/c.png");
-        assert_eq!(registry.all_entries().len(), 3);
-    }
-
-    #[test]
-    fn catalog_entry_metadata_snapshot() {
-        use acacia_core::AssetId;
-        use uuid::Uuid;
-
-        let fixed_uuid =
-            Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").expect("parse fixed uuid");
-        let id = AssetId::from_uuid(fixed_uuid);
-
-        let entry = RegistryEntry {
-            id,
-            path: "assets/textures/hero_diffuse.png".to_string(),
-            key: Some(AssetKey::project("assets/textures/hero_diffuse.png").unwrap()),
-            type_name: Some("Texture".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        };
-
-        insta::assert_json_snapshot!("registry_entry_metadata", entry);
-    }
-
-    #[test]
-    fn register_assigns_project_key() {
-        let mut registry = AssetRegistry::new();
-        let id = register(&mut registry, "assets/textures/rock.png");
-        let entry = registry.lookup(id).unwrap();
-        assert_eq!(
-            entry.key.as_ref().map(AssetKey::as_str),
-            Some("project://assets/textures/rock.png")
-        );
-    }
-
-    #[test]
-    fn lookup_by_asset_key() {
-        let mut registry = AssetRegistry::new();
-        let key = AssetKey::project("textures/rock.png").unwrap();
-        let id = registry
-            .register_with_key_and_type("assets/textures/rock.png", key.clone(), "Texture")
-            .unwrap();
-        assert_eq!(registry.lookup_by_key(&key).unwrap().id, id);
-    }
-
-    #[test]
-    fn explicit_id_registration_preserves_package_identity() {
-        let mut registry = AssetRegistry::new();
-        let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
-        let id = key.deterministic_id();
-        let registered = registry
-            .register_with_id_key_and_type(
-                id,
-                "pkg://pixel-fx/effects/bloom.wgsl",
-                key.clone(),
-                "Shader",
-            )
-            .unwrap();
-        assert_eq!(registered, id);
-        assert_eq!(registry.lookup_by_key(&key).unwrap().id, id);
-    }
-
-    #[test]
-    fn keyed_registration_rejects_path_key_alias() {
-        let mut registry = AssetRegistry::new();
-        let first_key = AssetKey::project("textures/rock.png").unwrap();
-        let second_key = AssetKey::project("textures/other.png").unwrap();
-        registry
-            .register_with_key_and_type("assets/textures/rock.png", first_key, "Texture")
-            .unwrap();
-
-        let result =
-            registry.register_with_key_and_type("assets/textures/rock.png", second_key, "Texture");
-        assert!(matches!(
-            result,
-            Err(AssetRegistryError::InvalidAssetKey(_))
-        ));
-    }
-
-    #[test]
-    fn project_registration_rejects_source_relative_path_alias() {
-        let mut registry = AssetRegistry::new();
-        let result = registry.register_with_type("textures/rock.png", "Texture");
-        assert!(matches!(
-            result,
-            Err(AssetRegistryError::InvalidAssetKey(_))
-        ));
-    }
-
-    #[test]
-    fn persisted_path_must_match_canonical_key_path() {
-        let source = r#"
-schema = 1
-
-[[assets]]
-id = "550e8400-e29b-41d4-a716-446655440000"
-path = "textures/rock.png"
-key = "project://assets/textures/rock.png"
-type_name = "Texture"
-"#;
-        assert!(AssetRegistry::from_toml(source).is_err());
-    }
-
-    #[test]
-    fn noncanonical_registry_key_is_rejected() {
-        let toml_str = r#"
-schema = 1
-
-[[assets]]
-id = "550e8400-e29b-41d4-a716-446655440000"
-path = "textures/rock.png"
-key = "project://assets/./textures//rock.png"
-type_name = "Texture"
-"#;
-        assert!(AssetRegistry::from_toml(toml_str).is_err());
-    }
-}
+#[path = "registry/tests.rs"]
+mod tests;

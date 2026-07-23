@@ -61,7 +61,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
-            "schema = 1\n\n[[assets]]\nid = \"{}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n",
+            "schema = 2\n\n[[assets]]\nid = \"{}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n",
             asset_id
         ),
     )

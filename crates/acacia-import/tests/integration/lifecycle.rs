@@ -89,13 +89,13 @@ fn rename_source_tracking_distinct_ids_per_path() {
         .registry()
         .lookup_by_path("assets/a.txt")
         .expect("registry entry for a.txt")
-        .id;
+        .id();
 
     let id_b = pipeline
         .registry()
         .lookup_by_path("assets/b.txt")
         .expect("registry entry for b.txt")
-        .id;
+        .id();
 
     assert_ne!(
         id_a, id_b,
@@ -103,11 +103,19 @@ fn rename_source_tracking_distinct_ids_per_path() {
     );
 
     assert_eq!(
-        pipeline.registry().lookup(id_a).expect("lookup id_a").path,
+        pipeline
+            .registry()
+            .lookup(id_a)
+            .expect("lookup id_a")
+            .path(),
         "assets/a.txt"
     );
     assert_eq!(
-        pipeline.registry().lookup(id_b).expect("lookup id_b").path,
+        pipeline
+            .registry()
+            .lookup(id_b)
+            .expect("lookup id_b")
+            .path(),
         "assets/b.txt"
     );
 
@@ -140,12 +148,12 @@ fn import_manifest_snapshot() {
         .registry()
         .lookup_by_path("assets/mesh.txt")
         .expect("mesh registry entry")
-        .id;
+        .id();
     let id_texture = pipeline
         .registry()
         .lookup_by_path("assets/texture.json")
         .expect("texture registry entry")
-        .id;
+        .id();
 
     let mut id_pairs = vec![
         (id_mesh.to_string(), "00000000-0000-0000-0000-000000000001"),
@@ -311,7 +319,7 @@ fn delete_source_manifest_cleanup() {
         .registry()
         .lookup_by_path("assets/delete_me.txt")
         .expect("registry entry for delete_me.txt")
-        .id;
+        .id();
     let deleted_output = primary_output(
         import_record(&pipeline, "assets/delete_me.txt"),
         id_deleted,

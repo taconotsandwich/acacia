@@ -33,12 +33,12 @@ mode = "single"
         .registry()
         .lookup_by_path("assets/textures/hero_n.png")
         .expect("normal map entry")
-        .id;
+        .id();
     let sprite_id = pipeline
         .registry()
         .lookup_by_path("assets/textures/hero.png#sprite/single.sprite")
         .expect("sprite entry")
-        .id;
+        .id();
 
     let manifest_output = pipeline
         .manifest()

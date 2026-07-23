@@ -442,7 +442,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
 fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let document_path = project_dir.join("assets/ui/imported.html");
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
@@ -450,8 +450,11 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
         "<!doctype html>\n<html><head><style>#play { background-image: url(\"play.png\"); }</style></head><body><div id=\"play\"><span>Play</span></div></body></html>\n",
     )
     .unwrap();
-    session.register_asset("assets/ui/imported.html");
-    let asset_id = session
+    let mut host = EditorFixture::with_session(session);
+    enable_ui_package(&mut host);
+    host.session.register_asset("assets/ui/imported.html");
+    let asset_id = host
+        .session
         .snapshot()
         .assets
         .iter()
@@ -459,8 +462,6 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
         .unwrap()
         .id
         .clone();
-    let mut host = EditorFixture::with_session(session);
-    enable_ui_package(&mut host);
 
     let prepared = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")

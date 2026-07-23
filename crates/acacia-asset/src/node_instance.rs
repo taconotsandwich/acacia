@@ -18,6 +18,11 @@ use acacia_core::AssetId;
 #[cfg(any(feature = "authoring", test))]
 use crate::{import_record_outputs_are_valid, ImportManifest, ManifestOutput};
 
+#[cfg(any(feature = "authoring", test))]
+mod project_registry;
+#[cfg(any(feature = "authoring", test))]
+pub use project_registry::{load_project_asset_registry, ProjectNodeInstanceSourceResolver};
+
 /// A registered imported asset source can resolve to: its stable `id` and the
 /// registry `path` it was imported under.
 #[derive(Clone, Copy, Debug)]

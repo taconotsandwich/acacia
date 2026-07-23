@@ -348,7 +348,7 @@ fn dependency_queries_use_manifest_and_registry_files() {
         project_dir.join("assets.registry"),
         format!(
             r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{material_id}"
@@ -363,6 +363,11 @@ path = "assets/textures/hero.png"
 key = "project://assets/textures/hero.png"
 type_name = "Texture"
 labels = []
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
 "#
         ),
     )

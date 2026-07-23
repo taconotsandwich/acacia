@@ -56,6 +56,7 @@ impl ImportPipeline {
             let contents = std::fs::read_to_string(registry_path)?;
             self.registry = AssetRegistry::from_toml(&contents)?;
         }
+        self.importer_registry.validate_registry(&self.registry)?;
 
         if manifest_path.exists() {
             let contents = std::fs::read_to_string(manifest_path)?;
@@ -81,6 +82,7 @@ impl ImportPipeline {
     ) -> Result<(), AssetRegistryError> {
         self.ensure_writer_lease_for_registry(registry_path)?;
         acacia_asset::validate_target_cache_key(&self.target.cache_key())?;
+        self.importer_registry.validate_registry(&self.registry)?;
         write_file_atomically(registry_path, self.registry.to_toml()?.as_bytes())?;
         write_file_atomically(manifest_path, self.manifest.to_toml()?.as_bytes())?;
 

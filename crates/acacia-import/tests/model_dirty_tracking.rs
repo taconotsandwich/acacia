@@ -88,7 +88,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
         .registry()
         .lookup_by_path("assets/tri.obj")
         .expect("registry entry for tri.obj")
-        .id;
+        .id();
     let fp_initial = pipeline
         .manifest()
         .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
@@ -231,12 +231,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .registry()
         .all_entries()
         .iter()
-        .all(|entry| {
-            entry
-                .type_name
-                .as_deref()
-                .is_none_or(|type_name| !animation_types.contains(&type_name))
-        }));
+        .all(|entry| !animation_types.contains(&entry.type_name())));
     static_pipeline
         .save_state_to_paths(&registry_path, &manifest_path)
         .expect("save static state");
@@ -256,12 +251,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .registry()
         .all_entries()
         .iter()
-        .any(|entry| {
-            entry
-                .type_name
-                .as_deref()
-                .is_some_and(|type_name| animation_types.contains(&type_name))
-        }));
+        .any(|entry| animation_types.contains(&entry.type_name())));
     animated_pipeline
         .save_state_to_paths(&registry_path, &manifest_path)
         .expect("save animated state");
@@ -277,12 +267,11 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .import_file_with_options(&source, ImportOptions::default())
         .expect("static reimport");
     assert!(!static_outcome.is_skipped());
-    assert!(static_again.registry().all_entries().iter().all(|entry| {
-        entry
-            .type_name
-            .as_deref()
-            .is_none_or(|type_name| !animation_types.contains(&type_name))
-    }));
+    assert!(static_again
+        .registry()
+        .all_entries()
+        .iter()
+        .all(|entry| { !animation_types.contains(&entry.type_name()) }));
 
     drop(static_again);
     fs::remove_dir_all(&project_dir).ok();

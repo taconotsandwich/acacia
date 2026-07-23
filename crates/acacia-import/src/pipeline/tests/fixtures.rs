@@ -303,6 +303,7 @@ fn test_importer_metadata(
 
 struct HandoverImporter {
     id: &'static str,
+    identity_salt: &'static str,
     payload: &'static [u8],
 }
 
@@ -317,7 +318,16 @@ impl Importer for HandoverImporter {
         )
     }
 
-    empty_settings_schema!();
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
+    fn analyze(
+        &self,
+        _request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        Ok(ImportAnalysis::new(self.identity_salt)?)
+    }
 
     fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let output_path = ctx.output_path(ctx.asset_id);

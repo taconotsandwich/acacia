@@ -431,7 +431,8 @@ mod gpu_tests {
 
         // Plant the imported sub-asset node file at its import-cache path and
         // register its fragment path, exactly as the model import pipeline would.
-        let subasset_id = AssetId::new();
+        let source_id = AssetId::new();
+        let subasset_id = AssetId::subasset(source_id, "node.acacia");
         let fragment_output =
             target_cache_path(&import_cache_dir, &ImportTarget::default(), subasset_id);
         std::fs::write(
@@ -445,7 +446,7 @@ mod gpu_tests {
         std::fs::write(
             project.path().join("assets.registry"),
             format!(
-                "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
             ),
         )
         .unwrap();

@@ -3,7 +3,7 @@ use crate::{
     asset_tree::normalize_folder_arg,
     host::{
         asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value,
-        command_response, list_string_arg, optional_string_arg, string_arg,
+        command_response, list_string_arg, string_arg,
     },
     session::{EditorCommandResult, EditorCommandStatus},
 };
@@ -22,8 +22,7 @@ impl EditorSession {
             .get("force")
             .and_then(EditorHostValue::as_bool)
             .unwrap_or(false);
-        let importer_id = optional_string_arg(request, "importerId");
-        let result = self.import_asset_with_options(&path, force, importer_id.as_deref());
+        let result = self.import_asset_with_options(&path, force);
         let value = if result.status == EditorCommandStatus::Failed {
             None
         } else {

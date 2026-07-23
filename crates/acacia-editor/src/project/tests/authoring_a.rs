@@ -41,27 +41,14 @@ fn delete_project_asset_removes_same_source_subassets() {
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
-    let primary_id = AssetId::new();
-    let subasset_id = AssetId::new();
-    let registry = registry_from_entries(vec![
-        RegistryEntry {
-            id: primary_id,
-            path: "assets/custom/multi.txt".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt").ok(),
-            type_name: Some("TextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-        RegistryEntry {
-            id: subasset_id,
-            path: "assets/custom/multi.txt#child".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt#child").ok(),
-            type_name: Some("GeneratedTextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-    ])
-    .unwrap();
+    let mut registry = AssetRegistry::new();
+    let importers = ImporterRegistry::with_defaults();
+    let primary_id = importers
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .unwrap();
+    registry
+        .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
+        .unwrap();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
     refresh_project_assets(&mut state).unwrap();
 
@@ -84,7 +71,7 @@ fn delete_project_asset_removes_same_source_subassets() {
     let paths = reopened_registry
         .all_entries()
         .iter()
-        .map(|entry| entry.path.as_str())
+        .map(|entry| entry.path())
         .collect::<Vec<_>>();
     assert!(asset_path.exists());
     assert!(paths.contains(&"assets/custom/multi.txt"));

@@ -126,7 +126,7 @@ fn import_all_skips_hidden_files_and_directories() {
         .registry()
         .lookup_by_path("assets/kept.txt")
         .expect("visible file registered");
-    assert_eq!(entry.id, imported[0].asset_id);
+    assert_eq!(entry.id(), imported[0].asset_id);
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -153,14 +153,14 @@ fn import_file_records_typed_subasset_outputs() {
         .registry()
         .lookup_by_path("assets/hero.multi")
         .expect("primary registry entry");
-    assert_eq!(primary_entry.id, primary_id);
-    assert_eq!(primary_entry.type_name.as_deref(), Some("Mesh"));
+    assert_eq!(primary_entry.id(), primary_id);
+    assert_eq!(primary_entry.type_name(), "Mesh");
 
     let material_entry = pipeline
         .registry()
         .lookup_by_path("assets/hero.multi#material/0.acaciadata")
         .expect("material subasset registry entry");
-    assert_eq!(material_entry.type_name.as_deref(), Some("Material"));
+    assert_eq!(material_entry.type_name(), "Material");
 
     let target_key = default_target_cache_key();
     assert!(cache_dir
@@ -169,7 +169,7 @@ fn import_file_records_typed_subasset_outputs() {
         .exists());
     assert!(cache_dir
         .join(&target_key)
-        .join(format!("{}.bin", material_entry.id))
+        .join(format!("{}.bin", material_entry.id()))
         .exists());
     assert!(pipeline
         .manifest()
@@ -178,7 +178,7 @@ fn import_file_records_typed_subasset_outputs() {
     assert_eq!(
         pipeline
             .manifest()
-            .output_for_profile(material_entry.id, &target_key)
+            .output_for_profile(material_entry.id(), &target_key)
             .expect("material manifest output")
             .dependencies,
         vec![primary_id]
@@ -207,7 +207,7 @@ fn skipped_import_preserves_importer_output_type() {
         pipeline
             .registry()
             .lookup_by_path("assets/hero.multi")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("Mesh")
     );
 
@@ -216,7 +216,7 @@ fn skipped_import_preserves_importer_output_type() {
         pipeline
             .registry()
             .lookup_by_path("assets/hero.multi")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("Mesh")
     );
 
@@ -247,14 +247,14 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .registry()
         .lookup_by_path(child_path)
         .expect("child registry entry")
-        .id;
+        .id();
     let target_key = default_target_cache_key();
     let child_cache = cache_dir.join(&target_key).join(format!("{child_id}.tex"));
     let unrelated_child_id = pipeline
         .registry()
         .lookup_by_path("assets/other.shrink#child/0.tex")
         .expect("unrelated child")
-        .id;
+        .id();
     let unrelated_cache = cache_dir
         .join(&target_key)
         .join(format!("{unrelated_child_id}.tex"));
@@ -311,7 +311,7 @@ fn import_file_derives_subasset_identity_from_source_and_fragment() {
 
     let registry_toml = format!(
         r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{source_id}"
@@ -320,6 +320,17 @@ key = "project://assets/hero.multi"
 type_name = "Mesh"
 labels = []
 
+[assets.importer]
+importer_id = "test-multi-output"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "{subasset_id}"
+path = "assets/hero.multi#material/0.acaciadata"
+key = "project://assets/hero.multi#material/0.acaciadata"
+type_name = "Material"
+labels = []
 "#
     );
     let registry_path = project_dir.join("assets.registry");
@@ -344,7 +355,7 @@ labels = []
         .registry()
         .lookup_by_path("assets/hero.multi#material/0.acaciadata")
         .expect("material subasset registry entry");
-    assert_eq!(material_entry.id, subasset_id);
+    assert_eq!(material_entry.id(), subasset_id);
     assert!(cache_dir
         .join(default_target_cache_key())
         .join(format!("{subasset_id}.bin"))
@@ -377,12 +388,12 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
         .registry()
         .lookup_by_path("assets/model.dep")
         .expect("model id")
-        .id;
+        .id();
     let texture_id = pipeline
         .registry()
         .lookup_by_path("assets/textures/albedo.png")
         .expect("texture id")
-        .id;
+        .id();
     assert_eq!(
         pipeline
             .manifest()

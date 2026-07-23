@@ -4,13 +4,12 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     import_record_outputs_are_valid, project_import_cache_dir, project_import_manifest_path,
     registry::{AssetRegistry, RegistryEntry},
-    ImportAnalyzeRequest, ImportManifest, ImportTarget,
+    ImportAnalyzeRequest, ImportManifest, ImportTarget, ImportValidateSettingsRequest,
 };
 use acacia_import::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, project_importer_registry,
-    HostPluginRole, ImportOptions, ImportOutcome, ImporterRegistry,
+    compose_importer_fingerprint_salt, compute_input_fingerprint, ImportOptions, ImportOutcome,
+    ImporterRegistry,
 };
-use acacia_project::manifest::ProjectManifest;
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
@@ -22,14 +21,20 @@ use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_na
 use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
 use super::paths::{
-    asset_name, infer_asset_kind, normalize_asset_path, resolve_asset_source_file,
-    source_path_from_registry_path, write_project_file_atomically,
+    asset_name, normalize_asset_path, resolve_asset_source_file, source_path_from_registry_path,
 };
 use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;
 use super::EditorProjectError;
+
+#[path = "asset_lifecycle/registry_io.rs"]
+mod registry_io;
+pub(crate) use registry_io::{
+    importer_registry_for_project, read_asset_registry, register_project_source_asset,
+    validate_asset_registry_for_project, write_asset_registry,
+};
 
 pub(crate) fn load_asset_registry(
     project_dir: &Path,
@@ -97,6 +102,7 @@ fn reconcile_source_assets(
     registry: &mut AssetRegistry,
     importers: &ImporterRegistry,
 ) -> Result<bool, EditorProjectError> {
+    importers.validate_registry(registry)?;
     let assets_dir = project_dir.join("assets");
     if !assets_dir.is_dir() {
         return Ok(false);
@@ -122,17 +128,22 @@ fn reconcile_source_assets(
         };
         let current_type = registry
             .lookup_by_path(&relative)
-            .and_then(|entry| entry.type_name.as_deref());
+            .map(|entry| entry.type_name().to_owned());
         let editor_owns_type = is_direct_authored_asset(&absolute);
-        if current_type.is_none() || editor_owns_type {
+        if editor_owns_type {
             let type_name = canonical_source_asset_type(&absolute, &relative)?;
-            if current_type == Some(type_name.as_str()) {
+            if current_type.as_deref() == Some(type_name.as_str()) {
                 continue;
             }
-            registry.register_with_type(&relative, &type_name)?;
+            registry.register_authored_source(&relative, &type_name)?;
+            changed = true;
+        } else if current_type.is_none() {
+            let type_name = canonical_source_asset_type(&absolute, &relative)?;
+            importers.register_imported_source(registry, &relative, type_name)?;
             changed = true;
         }
     }
+    importers.validate_registry(registry)?;
     Ok(changed)
 }
 
@@ -218,7 +229,6 @@ pub(crate) fn import_project_file(
         source_file,
         ImportOptions {
             force: options.force,
-            importer_id: options.importer_id,
         },
     )?;
     pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
@@ -265,6 +275,8 @@ fn import_dependency_index_for_registry(
     let mut sources = Vec::new();
     collect_importable_files(&assets_dir, &mut sources)?;
     sources.sort();
+    let asset_registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    registry.validate_registry(&asset_registry)?;
 
     let mut owners_by_input = HashMap::<String, Vec<String>>::new();
     for source in sources {
@@ -274,18 +286,24 @@ fn import_dependency_index_for_registry(
         let Some(source_path) = project_relative_import_path(project_dir, &source) else {
             continue;
         };
+        let entry = asset_registry
+            .lookup_by_path(&source_path)
+            .ok_or_else(|| acacia_asset::AssetRegistryError::NotFound(source_path.clone()))?;
+        let binding = entry.importer().ok_or_else(|| {
+            acacia_asset::AssetRegistryError::Import(format!(
+                "importable source '{source_path}' is missing its importer binding"
+            ))
+        })?;
         let importer = registry
-            .resolve(&source)
-            .expect("has_importer_for_file guaranteed a catalog owner");
-        let schema = importer.settings_schema();
-        let settings = schema.defaults();
-        schema
-            .validate(&settings)
-            .map_err(acacia_asset::AssetRegistryError::from)?;
+            .resolve_by_id(binding.importer_id())
+            .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?;
+        importer.validate_settings(&ImportValidateSettingsRequest {
+            settings: binding.settings().clone(),
+        })?;
         let analysis = importer.analyze(&ImportAnalyzeRequest {
             source_path: source.to_string_lossy().to_string(),
             asset_dir: assets_dir.to_string_lossy().to_string(),
-            settings,
+            settings: binding.settings().clone(),
             target: ImportTarget::default(),
         })?;
         for input in analysis
@@ -342,55 +360,24 @@ fn project_relative_import_path(project_dir: &Path, path: &Path) -> Option<Strin
     normalize_asset_path(&relative.to_string_lossy()).ok()
 }
 
-fn importer_registry_for_project(
-    project_dir: &Path,
-) -> Result<ImporterRegistry, EditorProjectError> {
-    let manifest = ProjectManifest::load(project_dir)?;
-    let packages = manifest.resolve_engine_packages()?;
-    project_importer_registry(project_dir, &manifest, HostPluginRole::Client, |package| {
-        packages.contains(package)
-    })
-    .map_err(Into::into)
-}
-
-pub(crate) fn read_asset_registry(
-    registry_path: &Path,
-) -> Result<AssetRegistry, EditorProjectError> {
-    if !registry_path.exists() {
-        return Ok(AssetRegistry::new());
-    }
-    Ok(AssetRegistry::from_toml(&std::fs::read_to_string(
-        registry_path,
-    )?)?)
-}
-
-pub(crate) fn write_asset_registry(
-    registry_path: &Path,
-    registry: &AssetRegistry,
-) -> Result<(), EditorProjectError> {
-    write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
-    Ok(())
-}
-
 pub(crate) fn asset_entries_from_registry(
     project_dir: &Path,
     registry: &AssetRegistry,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let importers = importer_registry_for_project(project_dir)?;
+    importers.validate_registry(registry)?;
     match scan {
         AssetLifecycleScan::Fast => asset_entries_from_registry_with_context(
             project_dir,
             registry,
             AssetLifecycleScanContext::Fast,
         ),
-        AssetLifecycleScan::Full => {
-            let importers = importer_registry_for_project(project_dir)?;
-            asset_entries_from_registry_with_context(
-                project_dir,
-                registry,
-                AssetLifecycleScanContext::Full(&importers),
-            )
-        }
+        AssetLifecycleScan::Full => asset_entries_from_registry_with_context(
+            project_dir,
+            registry,
+            AssetLifecycleScanContext::Full(&importers),
+        ),
     }
 }
 
@@ -411,6 +398,7 @@ fn asset_entries_from_registry_with_context(
         .map(|entry| {
             asset_entry_from_registry_entry_with_context(
                 project_dir,
+                registry,
                 entry,
                 &import_manifest,
                 &data_manifest,
@@ -438,52 +426,49 @@ pub(crate) fn refresh_data_asset_type_names(state: &mut EditorState, project_dir
 
 pub(crate) fn asset_entry_from_registry_entry(
     project_dir: &Path,
+    registry: &AssetRegistry,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
+    let importers = importer_registry_for_project(project_dir)?;
+    importers.validate_registry(registry)?;
     match scan {
         AssetLifecycleScan::Fast => asset_entry_from_registry_entry_with_context(
             project_dir,
+            registry,
             entry,
             import_manifest,
             data_manifest,
             AssetLifecycleScanContext::Fast,
         ),
-        AssetLifecycleScan::Full => {
-            let importers = importer_registry_for_project(project_dir)?;
-            asset_entry_from_registry_entry_with_context(
-                project_dir,
-                entry,
-                import_manifest,
-                data_manifest,
-                AssetLifecycleScanContext::Full(&importers),
-            )
-        }
+        AssetLifecycleScan::Full => asset_entry_from_registry_entry_with_context(
+            project_dir,
+            registry,
+            entry,
+            import_manifest,
+            data_manifest,
+            AssetLifecycleScanContext::Full(&importers),
+        ),
     }
 }
 
 fn asset_entry_from_registry_entry_with_context(
     project_dir: &Path,
+    registry: &AssetRegistry,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScanContext<'_>,
 ) -> Result<AssetEntry, EditorProjectError> {
-    let path = entry.path.clone();
-    let kind = entry
-        .type_name
-        .clone()
-        .unwrap_or_else(|| infer_asset_kind(&path).to_string());
-    let key = entry
-        .key
-        .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest, scan)?;
+    let path = entry.path().to_owned();
+    let kind = entry.type_name().to_owned();
+    let key = entry.key().to_string();
+    let lifecycle_state =
+        asset_lifecycle_state(project_dir, registry, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
-        .record_for_output(entry.id, &ImportTarget::default().cache_key())
+        .record_for_output(entry.id(), &ImportTarget::default().cache_key())
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
@@ -494,32 +479,36 @@ fn asset_entry_from_registry_entry_with_context(
     let data_type_name = data_type_name_for_entry(project_dir, &path);
     let kind_label = data_kind_label(&kind, data_type_name.as_deref());
     let mut inspector_fields = vec![
-        InspectorField::new("Asset", "Id", entry.id.to_string()),
+        InspectorField::new("Asset", "Id", entry.id().to_string()),
         InspectorField::new("Asset", "Kind", kind_label),
         InspectorField::new("Asset", "Path", path.clone()),
         InspectorField::new("Asset", "Key", key),
-        InspectorField::new("Asset", "Labels", entry.labels.join(", ")),
+        InspectorField::new("Asset", "Labels", entry.labels().join(", ")),
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
-    inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
+    inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
     #[cfg(feature = "editor-package-acacia-animation")]
-    inspector_fields.extend(animation_clip_inspector_fields(project_dir, &entry.path));
+    inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
     inspector_fields.extend(data_inspector_fields(
         project_dir,
-        &entry.path,
+        entry.path(),
         data_manifest,
     ));
-    inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
-    inspector_fields.extend(video_inspector_fields(project_dir, &entry.path, &kind));
+    inspector_fields.extend(import_inspector_fields(project_dir, entry.path()));
+    inspector_fields.extend(video_inspector_fields(project_dir, entry.path(), &kind));
     #[cfg(feature = "editor-package-acacia-timeline")]
-    inspector_fields.extend(timeline_inspector_fields(project_dir, &entry.path));
+    inspector_fields.extend(timeline_inspector_fields(project_dir, entry.path()));
 
-    let mut asset_entry =
-        AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path.clone())
-            .with_labels(entry.labels.clone())
-            .with_lifecycle_state(lifecycle_state.clone())
-            .with_import_fingerprint(import_fingerprint)
-            .with_inspector_fields(inspector_fields);
+    let mut asset_entry = AssetEntry::new(
+        entry.id().to_string(),
+        asset_name(&path),
+        kind,
+        path.clone(),
+    )
+    .with_labels(entry.labels().to_vec())
+    .with_lifecycle_state(lifecycle_state.clone())
+    .with_import_fingerprint(import_fingerprint)
+    .with_inspector_fields(inspector_fields);
     if let Some(type_name) = data_type_name {
         asset_entry = asset_entry.with_data_type_name(type_name);
     }
@@ -528,17 +517,18 @@ fn asset_entry_from_registry_entry_with_context(
 
 fn asset_lifecycle_state(
     project_dir: &Path,
+    registry: &AssetRegistry,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     scan: AssetLifecycleScanContext<'_>,
 ) -> Result<AssetLifecycleState, EditorProjectError> {
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     let Some(source_file) = resolve_asset_source_file(project_dir, &source_path)? else {
         return Ok(AssetLifecycleState::SourceMissing);
     };
 
     let target = ImportTarget::default();
-    let Some(import_record) = import_manifest.record_for_output(entry.id, &target.cache_key())
+    let Some(import_record) = import_manifest.record_for_output(entry.id(), &target.cache_key())
     else {
         return Ok(AssetLifecycleState::Registered);
     };
@@ -547,32 +537,38 @@ fn asset_lifecycle_state(
         AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
         AssetLifecycleScanContext::Full(importers) => importers,
     };
-    if !importers.has_importer_for_file(&source_file) {
+    let source_entry = registry
+        .lookup_by_path(&source_path)
+        .ok_or_else(|| acacia_asset::AssetRegistryError::NotFound(source_path.clone()))?;
+    importers.validate_registry_entry(source_entry)?;
+    let Some(binding) = source_entry.importer() else {
         return Ok(AssetLifecycleState::ImportStale);
-    }
+    };
 
+    let metadata = importers
+        .catalog_entry_by_id(binding.importer_id())
+        .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?
+        .metadata()
+        .clone();
     let importer = importers
-        .resolve(&source_file)
-        .expect("has_importer_for_file guaranteed a catalog owner");
-    let metadata = importer.metadata();
+        .resolve_by_id(binding.importer_id())
+        .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?;
     if import_record.importer_id != metadata.id
         || import_record.algorithm_version != metadata.algorithm_version
     {
         return Ok(AssetLifecycleState::ImportStale);
     }
-    let schema = importer.settings_schema();
-    let settings = schema.defaults();
-    schema
-        .validate(&settings)
-        .map_err(acacia_asset::AssetRegistryError::from)?;
+    importer.validate_settings(&ImportValidateSettingsRequest {
+        settings: binding.settings().clone(),
+    })?;
     let analysis = importer.analyze(&ImportAnalyzeRequest {
         source_path: source_file.to_string_lossy().to_string(),
         asset_dir: project_dir.join("assets").to_string_lossy().to_string(),
-        settings,
+        settings: binding.settings().clone(),
         target: target.clone(),
     })?;
     let importer_fingerprint_salt =
-        compose_importer_fingerprint_salt(&metadata, analysis.identity_salt());
+        compose_importer_fingerprint_salt(&metadata, binding.settings(), analysis.identity_salt());
     let current_fingerprint = compute_input_fingerprint(
         &source_file,
         analysis.fingerprint_inputs(),

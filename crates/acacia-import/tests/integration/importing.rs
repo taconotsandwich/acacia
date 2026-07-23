@@ -34,12 +34,12 @@ fn import_modify_reimport_only_changed() {
         .registry()
         .lookup_by_path("assets/data_a.txt")
         .expect("registry entry for data_a.txt")
-        .id;
+        .id();
     let id_b = pipeline
         .registry()
         .lookup_by_path("assets/data_b.txt")
         .expect("registry entry for data_b.txt")
-        .id;
+        .id();
 
     let entry_a_first = import_record(&pipeline, "assets/data_a.txt").clone();
     let entry_b_first = import_record(&pipeline, "assets/data_b.txt").clone();
@@ -203,12 +203,13 @@ fn import_all_creates_registry_and_manifest() {
     // Every original entry must survive the round-trip.
     for entry in pipeline.registry().all_entries() {
         let restored = restored_registry
-            .lookup(entry.id)
+            .lookup(entry.id())
             .expect("original entry must be present in restored registry");
         assert_eq!(
-            restored.path, entry.path,
+            restored.path(),
+            entry.path(),
             "restored path must match original for id {}",
-            entry.id
+            entry.id()
         );
     }
 
@@ -269,10 +270,10 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
             .registry()
             .lookup_by_path(&format!("assets/{name}"))
             .unwrap_or_else(|| panic!("registry entry for {name}"));
-        assert_eq!(entry.type_name.as_deref(), Some("BinaryAsset"));
+        assert_eq!(entry.type_name(), "BinaryAsset");
 
         let record = import_record(&pipeline, &format!("assets/{name}"));
-        let output = primary_output(record, entry.id);
+        let output = primary_output(record, entry.id());
         assert_eq!(output.type_name, "BinaryAsset");
         assert!(output.dependencies.is_empty());
         assert_eq!(
@@ -308,7 +309,7 @@ fn asset_id_stable_on_reimport_same_content() {
         .registry()
         .lookup_by_path("assets/stable.txt")
         .expect("registry entry")
-        .id;
+        .id();
 
     let hash_first = import_record(&pipeline, "assets/stable.txt")
         .input_fingerprint

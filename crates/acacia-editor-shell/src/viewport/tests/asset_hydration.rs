@@ -528,7 +528,7 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     .unwrap();
 
     let registry = format!(
-        "schema = 1\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n"
+        "schema = 2\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
     );
     std::fs::write(project.path().join("assets.registry"), registry).unwrap();
 

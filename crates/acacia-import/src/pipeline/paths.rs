@@ -21,7 +21,7 @@ impl ImportPipeline {
         self.registry
             .all_entries()
             .iter()
-            .filter_map(|entry| entry.key.as_ref().map(|key| (key.clone(), entry.id)))
+            .map(|entry| (entry.key().clone(), entry.id()))
             .collect()
     }
 }
@@ -38,10 +38,23 @@ mod tests {
 
     #[test]
     fn asset_path_lookup_contains_only_canonical_project_keys() {
-        let sprite_id = AssetId::new();
+        let source_id = AssetId::new();
+        let sprite_id = AssetId::subasset(source_id, "sprite/idle_down_0");
         let registry = AssetRegistry::from_toml(&format!(
             r#"
-schema = 1
+schema = 2
+
+[[assets]]
+id = "{source_id}"
+path = "assets/sprites/agent.png"
+key = "project://assets/sprites/agent.png"
+type_name = "Texture"
+labels = []
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
 
 [[assets]]
 id = "{sprite_id}"
@@ -56,8 +69,10 @@ labels = []
         pipeline.registry = registry;
 
         let paths = pipeline.asset_ids_by_path();
+        let source_key = AssetKey::parse("project://assets/sprites/agent.png").unwrap();
         let key = AssetKey::parse("project://assets/sprites/agent.png#sprite/idle_down_0").unwrap();
+        assert_eq!(paths.get(&source_key), Some(&source_id));
         assert_eq!(paths.get(&key), Some(&sprite_id));
-        assert_eq!(paths.len(), 1);
+        assert_eq!(paths.len(), 2);
     }
 }

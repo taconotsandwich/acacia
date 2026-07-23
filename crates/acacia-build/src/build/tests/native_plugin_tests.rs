@@ -211,7 +211,8 @@ fn rust_scripting_requires_one_native_script_host() {
 fn pack_nodes_expands_imported_model_fragment_instance() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let subasset_id = AssetId::new();
+    let source_id = AssetId::new();
+    let subasset_id = AssetId::subasset(source_id, "node.acacia");
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
@@ -267,7 +268,7 @@ scale = [1.0, 1.0, 1.0]
     std::fs::write(
         project_dir.join("assets.registry"),
         format!(
-            "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
         ),
     )
     .unwrap();

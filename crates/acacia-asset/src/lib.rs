@@ -62,9 +62,12 @@ pub use manifest::{
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", test))]
-pub use node_instance::{NodeInstanceAsset, ResolvedNodeInstanceSource};
+pub use node_instance::{
+    load_project_asset_registry, NodeInstanceAsset, ProjectNodeInstanceSourceResolver,
+    ResolvedNodeInstanceSource,
+};
 #[cfg(any(feature = "authoring", test))]
-pub use registry::{AssetRegistry, RegistryEntry};
+pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};
 #[cfg(any(feature = "authoring", test))]
 pub use target::{validate_target_cache_key, ImportRole, ImportTarget, TextureFormatOverride};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

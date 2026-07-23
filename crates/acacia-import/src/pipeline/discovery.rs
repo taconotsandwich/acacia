@@ -31,22 +31,37 @@ impl ImportPipeline {
     ) -> Result<HashSet<PathBuf>, AssetRegistryError> {
         let mut claimed = HashSet::new();
         for file_path in importable_files {
-            if let Ok(importer) = self.importer_registry.resolve(file_path) {
-                let schema = importer.settings_schema();
-                let settings = schema.defaults();
-                importer.validate_settings(&ImportValidateSettingsRequest {
-                    settings: settings.clone(),
-                })?;
-                let analysis = importer.analyze(&ImportAnalyzeRequest {
-                    source_path: file_path.to_string_lossy().to_string(),
-                    asset_dir: self.asset_dir.to_string_lossy().to_string(),
-                    settings,
-                    target: self.target.clone(),
-                })?;
-                for source in analysis.claimed_sources() {
-                    if source != file_path {
-                        claimed.insert(source.clone());
-                    }
+            let registry_path = self.registry_asset_path(file_path);
+            let binding = match self.registry.lookup_by_path(&registry_path) {
+                Some(entry) => {
+                    self.importer_registry.validate_registry_entry(entry)?;
+                    entry.importer().cloned().ok_or_else(|| {
+                        AssetRegistryError::Import(format!(
+                            "importable source '{registry_path}' is missing its importer binding"
+                        ))
+                    })?
+                }
+                None => self
+                    .importer_registry
+                    .default_binding_for_source(file_path)?,
+            };
+            let importer = self
+                .importer_registry
+                .resolve_by_id(binding.importer_id())
+                .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+            let settings = binding.settings().clone();
+            importer.validate_settings(&ImportValidateSettingsRequest {
+                settings: settings.clone(),
+            })?;
+            let analysis = importer.analyze(&ImportAnalyzeRequest {
+                source_path: file_path.to_string_lossy().to_string(),
+                asset_dir: self.asset_dir.to_string_lossy().to_string(),
+                settings,
+                target: self.target.clone(),
+            })?;
+            for source in analysis.claimed_sources() {
+                if source != file_path {
+                    claimed.insert(source.clone());
                 }
             }
         }
@@ -59,7 +74,7 @@ impl ImportPipeline {
 
     fn import_stage(&self, path: &Path) -> acacia_asset::ImportStage {
         self.importer_registry
-            .resolve(path)
+            .catalog_entry_for_source(path)
             .expect("discovery retained only sources with a catalog owner")
             .metadata()
             .stage

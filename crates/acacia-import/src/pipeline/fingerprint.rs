@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     hash_bytes, hash_file, AssetRegistryError, FingerprintInput, ImportTarget, ImporterMetadata,
+    ImporterSettings,
 };
 
 pub(super) struct ComputedFingerprint {
@@ -9,10 +10,15 @@ pub(super) struct ComputedFingerprint {
     pub(super) inputs: Vec<FingerprintInput>,
 }
 
-pub fn compose_importer_fingerprint_salt(metadata: &ImporterMetadata, source_salt: &str) -> String {
+pub fn compose_importer_fingerprint_salt(
+    metadata: &ImporterMetadata,
+    settings: &ImporterSettings,
+    source_salt: &str,
+) -> String {
+    let settings_hash = hash_bytes(&settings.canonical_bytes());
     format!(
-        "id:{}|algorithm:{}|source:{}",
-        metadata.id, metadata.algorithm_version, source_salt
+        "id:{}|algorithm:{}|settings:{}|source:{}",
+        metadata.id, metadata.algorithm_version, settings_hash, source_salt
     )
 }
 

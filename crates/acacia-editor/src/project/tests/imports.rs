@@ -105,27 +105,14 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
-    let primary_id = AssetId::new();
-    let subasset_id = AssetId::new();
-    let registry = registry_from_entries(vec![
-        RegistryEntry {
-            id: primary_id,
-            path: "assets/custom/multi.txt".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt").ok(),
-            type_name: Some("TextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-        RegistryEntry {
-            id: subasset_id,
-            path: "assets/custom/multi.txt#child".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt#child").ok(),
-            type_name: Some("SubAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-    ])
-    .unwrap();
+    let mut registry = AssetRegistry::new();
+    let importers = ImporterRegistry::with_defaults();
+    let primary_id = importers
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .unwrap();
+    let subasset_id = registry
+        .register_generated_subasset(primary_id, "child", "SubAsset")
+        .unwrap();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
     let mut manifest = ImportManifest::new();
     manifest
@@ -187,7 +174,7 @@ fn project_assets_reject_unprefixed_paths() {
 }
 
 #[test]
-fn import_project_asset_supports_forced_importer_selection() {
+fn import_project_asset_uses_registry_catalog_owner() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -200,7 +187,7 @@ fn import_project_asset_supports_forced_importer_selection() {
     let outcome = import_project_asset_with_options(
         &mut state,
         "assets/custom/forced.txt",
-        ProjectImportOptions::new(false).with_importer("copy"),
+        ProjectImportOptions::new(false),
     )
     .unwrap();
 
@@ -228,7 +215,7 @@ fn apply_background_import_outcome_preserves_undo_history() {
     let outcome = import_project_asset_with_options(
         &mut state,
         "assets/custom/model.txt",
-        ProjectImportOptions::new(false).with_importer("copy"),
+        ProjectImportOptions::new(false),
     )
     .unwrap();
     assert!(
@@ -377,27 +364,14 @@ fn move_project_asset_updates_same_source_subassets() {
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
-    let primary_id = AssetId::new();
-    let subasset_id = AssetId::new();
-    let registry = registry_from_entries(vec![
-        RegistryEntry {
-            id: primary_id,
-            path: "assets/custom/multi.txt".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt").ok(),
-            type_name: Some("TextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-        RegistryEntry {
-            id: subasset_id,
-            path: "assets/custom/multi.txt#child".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt#child").ok(),
-            type_name: Some("GeneratedTextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-    ])
-    .unwrap();
+    let mut registry = AssetRegistry::new();
+    let importers = ImporterRegistry::with_defaults();
+    let primary_id = importers
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .unwrap();
+    registry
+        .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
+        .unwrap();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
     refresh_project_assets(&mut state).unwrap();
 

@@ -34,7 +34,7 @@ enabled = ["acacia-compute"]
 /// rather than derived from the path.
 fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String {
     format!(
-        "[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n",
+        "[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n\n",
     )
 }
 
@@ -354,7 +354,7 @@ fn pack_bakes_exact_particle_effect_variant() {
         EFFECT_TOML.as_bytes(),
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = 2\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/sparks.acaciadata",
@@ -395,7 +395,7 @@ fn pack_fails_on_unparseable_particle_effect() {
         b"spawn_rate = \"not a number\"\n",
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = 2\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/bad.acaciadata",

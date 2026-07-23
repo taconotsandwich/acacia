@@ -148,20 +148,13 @@ pub(super) fn step_pack_content_groups(
                 ))
             })?;
             let imported = std::fs::read(&cache_file)?;
-            let type_name = entry.type_name.clone().ok_or_else(|| {
-                CliError::Other(format!(
-                    "asset {} has no canonical type identifier",
-                    entry.id
-                ))
-            })?;
-            let key = entry.key.as_ref().ok_or_else(|| {
-                CliError::Other(format!("asset {} has no canonical asset key", entry.id))
-            })?;
+            let type_name = entry.type_name().to_owned();
+            let key = entry.key();
             let Some(data) = project_shaders.packed_data(*asset_id, &type_name, imported)? else {
                 assigned.insert(*asset_id);
                 continue;
             };
-            let data = staged_node_data(&components, ctx, &entry.path, &type_name, data)?;
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
             assets.push((*asset_id, key.to_string(), type_name, data));
             assigned.insert(*asset_id);
         }
@@ -199,25 +192,18 @@ pub(super) fn step_pack_content_groups(
 
     let mut default_assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
     for entry in registry.all_entries() {
-        if assigned.contains(&entry.id) || editor_only_graph_views.contains(&entry.id) {
+        if assigned.contains(&entry.id()) || editor_only_graph_views.contains(&entry.id()) {
             continue;
         }
-        if let Some(cache_file) = output_index.lookup(entry.id)? {
+        if let Some(cache_file) = output_index.lookup(entry.id())? {
             let imported = std::fs::read(&cache_file)?;
-            let type_name = entry.type_name.clone().ok_or_else(|| {
-                CliError::Other(format!(
-                    "asset {} has no canonical type identifier",
-                    entry.id
-                ))
-            })?;
-            let key = entry.key.as_ref().ok_or_else(|| {
-                CliError::Other(format!("asset {} has no canonical asset key", entry.id))
-            })?;
-            let Some(data) = project_shaders.packed_data(entry.id, &type_name, imported)? else {
+            let type_name = entry.type_name().to_owned();
+            let key = entry.key();
+            let Some(data) = project_shaders.packed_data(entry.id(), &type_name, imported)? else {
                 continue;
             };
-            let data = staged_node_data(&components, ctx, &entry.path, &type_name, data)?;
-            default_assets.push((entry.id, key.to_string(), type_name, data));
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
+            default_assets.push((entry.id(), key.to_string(), type_name, data));
         }
     }
 

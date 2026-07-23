@@ -29,7 +29,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -111,7 +111,7 @@ pub fn set_ui_document_style_property_journaled(
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),

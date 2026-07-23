@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistry, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import::CopyImporter;
 use std::sync::{
@@ -10,6 +10,24 @@ use std::sync::{
 };
 
 struct DependencyImporter;
+
+fn write_bound_sources(project_dir: &Path, importers: &ImporterRegistry, sources: &[&str]) {
+    let mut assets = AssetRegistry::new();
+    for source in sources {
+        importers
+            .register_imported_source(
+                &mut assets,
+                source,
+                acacia_asset::asset_type_for_path(source),
+            )
+            .expect("register imported source");
+    }
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        assets.to_toml().expect("serialize asset registry"),
+    )
+    .expect("write asset registry");
+}
 
 impl Importer for DependencyImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -56,6 +74,11 @@ fn dependency_index_includes_missing_inputs_and_every_owner() {
     registry
         .register(DependencyImporter)
         .expect("register dependency importer");
+    write_bound_sources(
+        project_dir.path(),
+        &registry,
+        &["assets/first.watchmodel", "assets/second.watchmodel"],
+    );
 
     let index = import_dependency_index_for_registry(project_dir.path(), &registry)
         .expect("build dependency index");
@@ -91,6 +114,11 @@ fn built_in_sidecars_are_indexed_before_they_exist() {
     }
 
     let registry = ImporterRegistry::with_defaults();
+    write_bound_sources(
+        project_dir.path(),
+        &registry,
+        &["assets/MUSIC.WAV", "assets/hero.png"],
+    );
     let index = import_dependency_index_for_registry(project_dir.path(), &registry)
         .expect("build dependency index");
 
@@ -142,13 +170,13 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     assert_eq!(
         registry
             .lookup_by_path("assets/SCENE.ACACIA")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("Node")
     );
     assert_eq!(
         registry
             .lookup_by_path("assets/theme.CSS")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("CSS")
     );
     assert!(registry.lookup_by_path("assets/music.WAV").is_none());

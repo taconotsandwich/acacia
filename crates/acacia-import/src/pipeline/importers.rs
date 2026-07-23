@@ -1,39 +1,60 @@
 use std::path::Path;
 
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{AssetRegistryError, ImporterBinding, ImporterSettings};
+use acacia_core::AssetId;
 
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub(super) fn select_importer(
-        &self,
+    pub fn configure_importer_settings(
+        &mut self,
         path: &Path,
-        importer_id: Option<&str>,
-    ) -> Result<String, AssetRegistryError> {
-        if let Some(importer_id) = importer_id {
-            let explicit = self
-                .importer_registry
-                .resolve_by_id(importer_id)
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-            let owner = self
-                .importer_registry
-                .resolve(path)
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-            if explicit.metadata().id != owner.metadata().id {
-                return Err(AssetRegistryError::Import(format!(
-                    "importer '{}' does not own source '{}' (owned by '{}')",
-                    importer_id,
-                    path.display(),
-                    owner.metadata().id
-                )));
-            }
-            return Ok(importer_id.to_string());
+        settings: ImporterSettings,
+    ) -> Result<AssetId, AssetRegistryError> {
+        let before_registry = self.registry.clone();
+        let result = (|| {
+            let registry_path = self.registry_asset_path(path);
+            self.register_imported_source(path, &registry_path)?;
+            let id = self
+                .registry
+                .lookup_by_path(&registry_path)
+                .expect("configured source was registered")
+                .id();
+            self.importer_registry
+                .replace_importer_settings(&mut self.registry, id, settings)?;
+            Ok(id)
+        })();
+        if result.is_err() {
+            self.registry = before_registry;
         }
+        result
+    }
 
-        self.importer_registry
-            .resolve(path)
-            .map(|importer| importer.metadata().id.to_string())
-            .map_err(|error| AssetRegistryError::Import(error.to_string()))
+    pub(super) fn register_imported_source(
+        &mut self,
+        _path: &Path,
+        registry_path: &str,
+    ) -> Result<ImporterBinding, AssetRegistryError> {
+        let type_name = self
+            .registry
+            .lookup_by_path(registry_path)
+            .map(|entry| entry.type_name().to_owned())
+            .unwrap_or_else(|| acacia_asset::asset_type_for_path(registry_path).to_owned());
+        self.importer_registry.register_imported_source(
+            &mut self.registry,
+            registry_path,
+            type_name,
+        )?;
+        let entry = self
+            .registry
+            .lookup_by_path(registry_path)
+            .expect("the imported source was registered");
+        self.importer_registry.validate_registry_entry(entry)?;
+        entry.importer().cloned().ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "importable source '{registry_path}' is missing its importer binding"
+            ))
+        })
     }
 
     pub(super) fn importer_by_id(

@@ -9,7 +9,6 @@ route_group! {
         arguments: [
             ("path", "string", true, "Project-relative asset path, with or without assets/ prefix."),
             ("force", "bool", false, "Force import even if cache is fresh."),
-            ("importerId", "string", false, "Specific importer id from AssetImporterRegistry.GetImporters."),
         ],
         result: "string AssetId | null",
         requirements: [crate::routes::RouteRequirement::OpenProject],

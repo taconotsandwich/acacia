@@ -322,7 +322,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .registry()
         .lookup_by_path("assets/terrain/height.png")
         .expect("heightmap registry entry")
-        .id;
+        .id();
     let height_entry = pipeline
         .manifest()
         .output_for_profile(height_id, &pipeline.target().cache_key())
@@ -333,7 +333,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
         .registry()
         .lookup_by_path("assets/world-x0-y0.terrain-tile")
         .expect("terrain tile registry entry")
-        .id;
+        .id();
     let terrain_entry = pipeline
         .manifest()
         .output_for_profile(terrain_id, &pipeline.target().cache_key())

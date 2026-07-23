@@ -56,7 +56,7 @@ pub fn poll_watcher_system(
                         server.mark_missing(output.asset_id);
                     }
                 } else if let Some(entry) = pipeline.registry().lookup_by_path(&registry_path) {
-                    server.mark_missing(entry.id);
+                    server.mark_missing(entry.id());
                 }
             }
         }

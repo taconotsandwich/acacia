@@ -20,12 +20,7 @@ impl ImportPipeline {
 
         for file_path in &importable_files {
             let registry_path = self.registry_asset_path(file_path);
-            if self.registry.lookup_by_path(&registry_path).is_none() {
-                self.registry.register_with_type(
-                    &registry_path,
-                    acacia_asset::asset_type_for_path(&registry_path),
-                )?;
-            }
+            self.register_imported_source(file_path, &registry_path)?;
         }
 
         let mut outcomes = Vec::new();
@@ -73,13 +68,7 @@ impl ImportPipeline {
     }
 
     pub fn import_file_force(&mut self, path: &Path) -> Result<ImportOutcome, AssetRegistryError> {
-        self.import_file_with_options(
-            path,
-            ImportOptions {
-                force: true,
-                importer_id: None,
-            },
-        )
+        self.import_file_with_options(path, ImportOptions { force: true })
     }
 
     pub fn import_file_with_options(
@@ -88,21 +77,27 @@ impl ImportPipeline {
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
         self.ensure_writer_lease()?;
-        let importer_id = self.select_importer(path, options.importer_id.as_deref())?;
         let relative_path = self.relative_asset_path(path);
         let registry_path = self.registry_asset_path(path);
-        let (metadata, settings, analysis) = {
+        let before_registry = self.registry.clone();
+        let setup = (|| {
+            let binding = self.register_imported_source(path, &registry_path)?;
+            let importer_id = binding.importer_id().to_owned();
+            let settings = binding.settings().clone();
+            let metadata = self
+                .importer_registry
+                .catalog_entry_by_id(&importer_id)
+                .map_err(|error| AssetRegistryError::Import(error.to_string()))?
+                .metadata()
+                .clone();
             let importer = self.importer_by_id(&importer_id)?;
-            let metadata = importer.metadata();
-            let schema = importer.settings_schema();
-            let settings = schema.defaults();
             importer
                 .validate_settings(&ImportValidateSettingsRequest {
                     settings: settings.clone(),
                 })
                 .map_err(|error| {
                     AssetRegistryError::Import(format!(
-                        "importer '{}' has invalid default settings: {error}",
+                        "importer '{}' rejected persisted settings: {error}",
                         metadata.id
                     ))
                 })?;
@@ -112,25 +107,30 @@ impl ImportPipeline {
                 settings: settings.clone(),
                 target: self.target.clone(),
             })?;
-            (metadata, settings, analysis)
+            let identity_salt =
+                compose_importer_fingerprint_salt(&metadata, &settings, analysis.identity_salt());
+            let preflight = compute_fingerprint(
+                path,
+                analysis.fingerprint_inputs(),
+                &identity_salt,
+                &self.target,
+            )?;
+            Ok::<_, AssetRegistryError>((importer_id, metadata, settings, analysis, preflight))
+        })();
+        let (importer_id, metadata, settings, analysis, preflight) = match setup {
+            Ok(setup) => setup,
+            Err(error) => {
+                self.registry = before_registry;
+                return Err(error);
+            }
         };
-        let identity_salt = compose_importer_fingerprint_salt(&metadata, analysis.identity_salt());
-        let preflight = compute_fingerprint(
-            path,
-            analysis.fingerprint_inputs(),
-            &identity_salt,
-            &self.target,
-        )?;
 
-        let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let asset_id = match self.registry.lookup_by_path(&registry_path) {
-            Some(entry) => entry.id,
-            None => self.registry.register_with_type(
-                &registry_path,
-                acacia_asset::asset_type_for_path(&registry_path),
-            )?,
-        };
+        let asset_id = self
+            .registry
+            .lookup_by_path(&registry_path)
+            .expect("the imported source was registered before analysis")
+            .id();
         let previous_record = self
             .manifest
             .get_for_profile(&registry_path, &self.target.cache_key())
@@ -207,10 +207,10 @@ impl ImportPipeline {
                 .iter()
                 .filter_map(|entry| {
                     entry
-                        .key
-                        .as_ref()
-                        .is_some_and(|key| key.as_str().starts_with(&source_subasset_prefix))
-                        .then_some(entry.id)
+                        .key()
+                        .as_str()
+                        .starts_with(&source_subasset_prefix)
+                        .then_some(entry.id())
                 })
                 .collect();
 
@@ -238,26 +238,27 @@ impl ImportPipeline {
                             )));
                         }
                         self.registry
-                            .register_with_type(&registry_path, output.type_name.clone())?;
+                            .set_output_type(asset_id, output.type_name.clone())?;
                         registry_path.clone()
                     }
                     Some(fragment) => {
-                        let key = source_key.with_subasset(fragment).map_err(|error| {
-                            AssetRegistryError::InvalidAssetKey(error.to_string())
-                        })?;
-                        let default_path = format!("{registry_path}#{fragment}");
-                        let subasset_path = self
-                            .registry
-                            .lookup_by_key(&key)
-                            .map(|entry| entry.path.clone())
-                            .unwrap_or(default_path);
-                        self.registry.register_with_id_key_and_type(
-                            output.asset_id,
-                            &subasset_path,
-                            key,
+                        let expected_id = AssetId::subasset(asset_id, fragment);
+                        if output.asset_id != expected_id {
+                            return Err(AssetRegistryError::Import(format!(
+                                "generated subasset '{fragment}' declared id {}, expected {}",
+                                output.asset_id, expected_id
+                            )));
+                        }
+                        let registered = self.registry.register_generated_subasset(
+                            asset_id,
+                            fragment,
                             output.type_name.clone(),
                         )?;
-                        subasset_path
+                        self.registry
+                            .lookup(registered)
+                            .expect("the generated subasset was registered")
+                            .path()
+                            .to_owned()
                     }
                 };
 

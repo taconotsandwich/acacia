@@ -16,8 +16,8 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
     let id = imported[0].asset_id;
 
     let entry = pipeline.registry().lookup(id).expect("registry entry");
-    assert_eq!(entry.id, id);
-    assert_eq!(entry.path, "assets/asset.TXT");
+    assert_eq!(entry.id(), id);
+    assert_eq!(entry.path(), "assets/asset.TXT");
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -85,7 +85,6 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
             &source_path,
             ImportOptions {
                 force: false,
-                importer_id: Some("copy".to_string()),
             },
         )
         .expect("first import");
@@ -98,62 +97,6 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
     assert_eq!(second.asset_id, first.asset_id);
     assert_eq!(second.importer_id, "copy");
     assert!(second.is_skipped());
-
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
-}
-
-#[test]
-fn forced_importer_must_exist_and_support_extension() {
-    let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
-
-    let source_path = asset_dir.join("image.png");
-    fs::write(&source_path, b"image").expect("write");
-
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
-    pipeline
-        .register_importer(StubTextureImporter)
-        .expect("register texture importer");
-
-    let missing = pipeline.import_file_with_options(
-        &source_path,
-        ImportOptions {
-            force: false,
-            importer_id: Some("missing".to_string()),
-        },
-    );
-    assert!(missing.is_err());
-
-    let unsupported = pipeline.import_file_with_options(
-        &source_path,
-        ImportOptions {
-            force: false,
-            importer_id: Some("copy".to_string()),
-        },
-    );
-    assert!(unsupported.is_err());
-    assert!(
-        pipeline
-            .registry()
-            .lookup_by_path("assets/image.png")
-            .is_none(),
-        "failed forced imports should not register the source path"
-    );
-
-    let imported = pipeline
-        .import_file_with_options(
-            &source_path,
-            ImportOptions {
-                force: false,
-                importer_id: Some("test-stub-texture".to_string()),
-            },
-        )
-        .expect("forced stub importer");
-    assert_eq!(imported.source_path, "image.png");
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -258,7 +201,7 @@ fn load_save_state_round_trip() {
         .registry()
         .lookup(id)
         .expect("registry lookup after load");
-    assert_eq!(entry.path, "assets/round_trip.txt");
+    assert_eq!(entry.path(), "assets/round_trip.txt");
 
     let manifest_entry = pipeline2
         .manifest()
@@ -319,7 +262,7 @@ fn load_state_resets_schema_one_manifest_and_cache_but_preserves_registry_identi
 
     let mut registry = acacia_asset::AssetRegistry::new();
     let preserved_id = registry
-        .register_with_type("assets/preserved.txt", "Text")
+        .register_authored_source("assets/preserved.txt", "Text")
         .expect("register preserved asset identity");
     let registry_contents = registry.to_toml().expect("serialize registry");
     fs::write(&registry_path, &registry_contents).expect("write registry");
@@ -338,7 +281,7 @@ fn load_state_resets_schema_one_manifest_and_cache_but_preserves_registry_identi
         .registry()
         .lookup(preserved_id)
         .expect("preserved registry identity");
-    assert_eq!(loaded.path, "assets/preserved.txt");
+    assert_eq!(loaded.path(), "assets/preserved.txt");
     assert!(pipeline.manifest().is_empty());
     assert!(!manifest_path.exists());
     assert!(!generated_artifact.exists());

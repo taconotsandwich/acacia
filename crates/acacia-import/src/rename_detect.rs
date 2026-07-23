@@ -31,13 +31,13 @@ impl RenameDetector {
     ) -> Self {
         let mut missing = HashMap::new();
         for entry in registry.all_entries() {
-            let Some(source_path) = source_path_from_registry_path(&entry.path) else {
+            let Some(source_path) = source_path_from_registry_path(entry.path()) else {
                 continue;
             };
             let full_path = asset_dir.join(source_path);
             if !full_path.exists() {
-                if let Some(hash) = known_hashes.get(&entry.path) {
-                    missing.insert(hash.clone(), (entry.id, entry.path.clone()));
+                if let Some(hash) = known_hashes.get(entry.path()) {
+                    missing.insert(hash.clone(), (entry.id(), entry.path().to_owned()));
                 }
             }
         }
@@ -136,7 +136,7 @@ mod tests {
         // Register original path.
         let mut registry = AssetRegistry::new();
         let id = registry
-            .register_with_type("assets/original.txt", "TextAsset")
+            .register_authored_source("assets/original.txt", "TextAsset")
             .unwrap();
 
         // Record the known hash for the source file.
@@ -169,7 +169,7 @@ mod tests {
 
         let mut registry = AssetRegistry::new();
         let _id = registry
-            .register_with_type("assets/stable.txt", "TextAsset")
+            .register_authored_source("assets/stable.txt", "TextAsset")
             .unwrap();
 
         // File exists at original path.

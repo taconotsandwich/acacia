@@ -141,7 +141,7 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     let entry = registry
         .lookup_by_path("assets/node-assets/card.acacia")
         .expect("Node asset is registered");
-    assert_eq!(entry.type_name.as_deref(), Some("Node"));
+    assert_eq!(entry.type_name(), "Node");
     let asset = state
         .snapshot()
         .assets
