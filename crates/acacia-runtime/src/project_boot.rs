@@ -157,19 +157,16 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         StartupFailure::record(app, error);
         return;
     }
-    // Additive startup merge: layer the project's authored camera renderer asset
-    // onto the plugin-assembled pipeline. Runs after the asset cache is
-    // populated (so the renderer + feature assets resolve out of
-    // `DataBridge.GetCached`) and before the startup node / first frame. A
-    // clean no-op when no renderer is configured for the active camera source;
-    // a loud, fatal-looking error on mismatch/unknown feature.
+    // Additive startup merge: layer the project's authored camera renderer --
+    // compiled to a binary payload at build time and carried in the runtime
+    // config -- onto the plugin-assembled pipeline, before the startup node and
+    // first frame. A clean no-op when the build baked no renderer for the active
+    // camera source; a loud, fatal-looking error on mismatch/unknown feature.
     //
     // Only invoked when this binary has a renderer at all. Headless/server
-    // builds compile the render feature -- and with it the
-    // `acacia_render_pipeline_*` FFI exports -- out of the host entirely, so
-    // the managed apply entry would throw EntryPointNotFoundException at its
-    // first native call. There is no pipeline to merge onto; skipping is the
-    // clean no-op the merge already promises for renderer-less runs.
+    // builds compile the render feature out of the host entirely, so there is no
+    // pipeline to merge onto; skipping is the clean no-op the merge already
+    // promises for renderer-less runs.
     #[cfg(feature = "acacia-render")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
         StartupFailure::record(app, error.to_string());
@@ -260,6 +257,7 @@ fn encode_minimal_runtime_manifest() -> Vec<u8> {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        renderer_pipeline: None,
     })
 }
 

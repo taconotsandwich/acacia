@@ -97,7 +97,6 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             begin_exit: web_managed_play_begin_exit,
             exit: web_managed_play_exit,
             free: web_managed_play_free,
-            apply_project_renderer: None,
         });
     app.world
         .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);

@@ -568,6 +568,53 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
+    public void NativeBackedFeatureClasses_MatchCanonicalCatalog()
+    {
+        // Reflection guard paired with the Rust catalog test
+        // `catalog_matches_canonical_native_backed_set`
+        // (crates/acacia-render/src/config/catalog.rs). Every concrete feature
+        // class the engine ships whose id the native pipeline backs must appear
+        // in this canonical set -- the same set the build-time renderer compiler
+        // resolves. Reflecting the classes (rather than listing them by hand)
+        // also catches a newly added native-backed feature that forgets to
+        // register on either side: whichever list drifts fails its test.
+        var featureBase = typeof(AcaciaRendererFeatureAsset);
+        var nativeBackedIds = featureBase.Assembly.GetTypes()
+            .Where(type => type.IsClass && !type.IsAbstract && featureBase.IsAssignableFrom(type))
+            .Select(type => (AcaciaRendererFeatureAsset)Activator.CreateInstance(type, nonPublic: true)!)
+            .Where(feature => feature.IsNativeBacked)
+            .Select(feature => feature.FeatureId.Value)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+
+        var expected = new[]
+        {
+            AcaciaRenderFeatureIdValues.ShadowCsm,
+            AcaciaRenderFeatureIdValues.ForwardPlusLighting,
+            AcaciaRenderFeatureIdValues.OpaqueUnlit,
+            AcaciaRenderFeatureIdValues.Transparent,
+            AcaciaRenderFeatureIdValues.GBuffer,
+            AcaciaRenderFeatureIdValues.DepthCopy,
+            AcaciaRenderFeatureIdValues.Decals,
+            AcaciaRenderFeatureIdValues.Ssao,
+            AcaciaRenderFeatureIdValues.DeferredLighting,
+            AcaciaRenderFeatureIdValues.Skybox,
+            AcaciaRenderFeatureIdValues.Bloom,
+            AcaciaRenderFeatureIdValues.ColorGrading,
+            AcaciaRenderFeatureIdValues.AntiAliasing,
+            AcaciaRenderFeatureIdValues.Tonemap,
+            AcaciaRenderFeatureIdValues.Render2D,
+            AcaciaRenderFeatureIdValues.UiOverlay,
+            AcaciaRenderFeatureIdValues.UiScreenCamera,
+            AcaciaRenderFeatureIdValues.UiWorldSpace,
+            AcaciaRenderFeatureIdValues.Composite,
+            AcaciaRenderFeatureIdValues.IndirectDraw,
+        }.OrderBy(value => value, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(expected, nativeBackedIds);
+    }
+
+    [Fact]
     public void AcaciaRendererFeatureAsset_LoadsInheritedFields()
     {
         DataBridge.ClearCache();

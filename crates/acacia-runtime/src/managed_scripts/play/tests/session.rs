@@ -68,7 +68,6 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
         begin_exit: generation_test_begin_exit,
         exit: generation_test_exit,
         free: generation_test_free,
-        apply_project_renderer: None,
     });
     if world.get_resource::<ManagedScriptStore>().is_none() {
         world.insert_resource(ManagedScriptStore::new());

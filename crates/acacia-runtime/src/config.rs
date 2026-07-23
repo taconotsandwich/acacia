@@ -102,6 +102,15 @@ pub(crate) struct RuntimeConfig {
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
+    /// The project's selected camera renderer, compiled at build time to a
+    /// binary `acacia_render::PipelineConfig` payload. `None` keeps the
+    /// plugin-assembled default pipeline. Applied once at boot by
+    /// `apply_project_renderer_merge`; only render-capable builds read it.
+    #[cfg_attr(
+        any(not(feature = "acacia-render"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) renderer_pipeline: Option<Vec<u8>>,
 }
 
 impl RuntimeGraphicsConfig {
@@ -130,12 +139,13 @@ impl Default for RuntimeConfig {
             persistence_secret_key_env: None,
             embedded_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
+            renderer_pipeline: None,
         }
     }
 }
 
 impl RuntimeConfig {
-    #[cfg(any(target_arch = "wasm32", all(test, feature = "scripting")))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn default_3d() -> Self {
         Self {
             engine_packages: vec![
@@ -226,6 +236,7 @@ impl RuntimeConfig {
             persistence_secret_key_env: manifest.persistence_secret_key_env,
             embedded_native_plugins: manifest.embedded_native_plugins,
             native_plugins: manifest.native_plugins.into_iter().collect(),
+            renderer_pipeline: manifest.renderer_pipeline,
         }
     }
 

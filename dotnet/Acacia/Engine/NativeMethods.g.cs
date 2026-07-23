@@ -15190,30 +15190,6 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-    /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config_additive")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_pipeline_apply_config_additive_native(IntPtr config_ptr, int config_len);
-
-    internal static StatusCode acacia_render_pipeline_apply_config_additive(IntPtr config_ptr, int config_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_render_pipeline_apply_config_additive_native(config_ptr, config_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_render_pipeline_apply_config_additive_native(config_ptr, config_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_apply_config_additive", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get")]

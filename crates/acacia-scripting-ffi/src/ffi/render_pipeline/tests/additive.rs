@@ -23,8 +23,10 @@ fn baseline_deferred_pipeline() -> RenderPipeline {
         pipeline.add_feature(builtin_feature(id, &acacia_binary::Table::new()).unwrap());
     }
     #[cfg(feature = "acacia-ui")]
-    pipeline.add_feature(builtin_feature("acacia::ui_overlay", &acacia_binary::Table::new()).unwrap());
-    pipeline.add_feature(builtin_feature("acacia::composite", &acacia_binary::Table::new()).unwrap());
+    pipeline
+        .add_feature(builtin_feature("acacia::ui_overlay", &acacia_binary::Table::new()).unwrap());
+    pipeline
+        .add_feature(builtin_feature("acacia::composite", &acacia_binary::Table::new()).unwrap());
     pipeline
 }
 
@@ -50,9 +52,7 @@ fn additive_no_features_is_noop() {
 
     set_world_ptr(&mut world as *mut World);
     let config = br#"type = "AcaciaRenderer3DAsset""#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -72,9 +72,7 @@ id = "acacia::bloom"
 enabled = true
 settings = { threshold = 1.0, intensity = 0.8, scatter = 0.7, max_iterations = 6 }
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -105,9 +103,7 @@ rendering_path = 2
 id = "acacia::bloom"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
     assert_eq!(status, StatusCode::Ok);
 
@@ -153,9 +149,7 @@ id = "acacia::shadow_csm"
 enabled = false
 settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
     assert_eq!(status, StatusCode::Ok);
 
@@ -185,9 +179,7 @@ rendering_path = 2
 id = "acacia::deferred_lighting"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
     assert_eq!(status, StatusCode::Ok);
 
@@ -219,9 +211,7 @@ rendering_path = 2
 id = "acacia::not_a_real_feature"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::InvalidArgument);
@@ -242,9 +232,7 @@ rendering_path = 2
 id = "acacia::volumetric"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::InvalidArgument);
@@ -275,9 +263,7 @@ enabled = true
 id = "acacia::ssr"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -309,9 +295,7 @@ rendering_path = 0
 id = "acacia::bloom"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::InvalidArgument);
@@ -326,9 +310,7 @@ fn additive_matching_deferred_path_is_accepted() {
     let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -363,9 +345,7 @@ enabled = true
 id = "acacia::composite"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -421,9 +401,7 @@ enabled = true
 id = "acacia::ui_overlay"
 enabled = true
 "#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
@@ -446,8 +424,6 @@ enabled = true
 fn additive_no_world_returns_internal_error() {
     clear_world_ptr();
     let config = br#"type = "AcaciaRenderer3DAsset""#;
-    let status = unsafe {
-        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
-    };
+    let status = unsafe { apply_render_config_additive(config.as_ptr(), config.len() as i32) };
     assert_eq!(status, StatusCode::InternalError);
 }

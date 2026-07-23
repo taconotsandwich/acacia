@@ -234,6 +234,7 @@ dependencies = [
  "acacia-node",
  "acacia-pkg",
  "acacia-project",
+ "acacia-render",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",

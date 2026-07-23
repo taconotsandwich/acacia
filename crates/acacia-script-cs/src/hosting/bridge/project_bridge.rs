@@ -4,9 +4,9 @@ use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn,
-    ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    ManagedScriptDispatchPacketFn, ScriptDispatcher,
+    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
+    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
+    ScriptDispatcher,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -75,14 +75,6 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativePlayFree",
         )?;
-        // The startup-merge entry lives on the hand-written `PlayModeRuntime`
-        // rather than the generated bootstrap, so resolve it there explicitly.
-        let apply_project_renderer = resolve_callback::<ManagedApplyProjectRendererFn>(
-            &self.runtime,
-            assembly,
-            "Acacia.Engine.PlayModeRuntime, Acacia.Engine",
-            "ApplyProjectRenderer",
-        )?;
 
         Ok((
             ScriptDispatcher {
@@ -99,7 +91,6 @@ impl CoreClrHost {
                 begin_exit: play_begin_exit,
                 exit: play_exit,
                 free: play_free,
-                apply_project_renderer: Some(apply_project_renderer),
             },
         ))
     }

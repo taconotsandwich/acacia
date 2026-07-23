@@ -17,7 +17,7 @@ use crate::pending_scripts::{
 };
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::persistence_protection_from_config;
-#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
 use crate::world_boot::apply_project_renderer_merge;
 
 #[cfg(feature = "scripting")]
@@ -73,11 +73,6 @@ fn runtime_2d_config() -> RuntimeConfig {
 }
 
 #[cfg(feature = "scripting")]
-fn runtime_3d_config() -> RuntimeConfig {
-    RuntimeConfig::default_3d()
-}
-
-#[cfg(feature = "scripting")]
 mod attach_batch;
 mod execution_lifecycle;
 #[cfg(feature = "scripting")]
@@ -94,10 +89,7 @@ mod pending_references;
 mod pending_transactions;
 mod platform;
 mod render_2d;
-#[cfg(any(
-    feature = "scripting",
-    all(feature = "acacia-video", not(feature = "server"))
-))]
+#[cfg(feature = "acacia-render")]
 mod render_pipeline;
 mod runtime_config_cases;
 mod source_layout;

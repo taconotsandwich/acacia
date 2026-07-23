@@ -1,9 +1,15 @@
 use std::path::{Component, Path, PathBuf};
 
-use acacia_app::SettingsScope;
+use acacia_app::{SettingsProvider, SettingsScope};
+use acacia_asset::AssetRegistry;
+use acacia_binary::Table;
+use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
+use acacia_render::camera_source::CameraSourceKind;
+use acacia_render::config::compile_authored_renderer;
+use acacia_render::settings::RenderPipelineSettings;
 
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -65,10 +71,105 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         persistence_secret_key_env,
         embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
+        renderer_pipeline: compile_project_renderer_payload(ctx)?,
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest);
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
     Ok(())
+}
+
+/// Compile the project's selected camera renderer into the binary pipeline
+/// payload the runtime applies once at boot. Resolves the renderer asset the
+/// `render_pipeline` project settings name for this build's camera dimension,
+/// then its feature assets, through the project asset registry, and runs the
+/// render crate's authoring compiler. Returns `None` when the project authored
+/// no renderer for the selected dimension, so a renderer-less build bakes
+/// nothing and the runtime keeps its plugin-assembled default pipeline.
+fn compile_project_renderer_payload(ctx: &BuildContext) -> Result<Option<Vec<u8>>, CliError> {
+    let settings_path = ctx
+        .project_dir
+        .join("settings/project/render_pipeline.acaciadata");
+    if !settings_path.is_file() {
+        return Ok(None);
+    }
+    let settings_table = read_data_table(&settings_path)?;
+    let settings = RenderPipelineSettings::from_value_table(&settings_table)
+        .map_err(|error| CliError::Other(format!("invalid render_pipeline settings: {error}")))?;
+
+    let source = if build_is_2d_only(ctx) {
+        CameraSourceKind::Camera2D
+    } else {
+        CameraSourceKind::Camera3D
+    };
+    let renderer_ref = settings.default_renderer_for_source(source).trim();
+    if renderer_ref.is_empty() {
+        return Ok(None);
+    }
+
+    let registry = load_project_registry(&ctx.project_dir)?;
+    let renderer_table = resolve_asset_table(&registry, &ctx.project_dir, renderer_ref)?;
+    let config = compile_authored_renderer(&renderer_table, |feature_ref| {
+        resolve_asset_table(&registry, &ctx.project_dir, feature_ref)
+            .map_err(|error| error.to_string())
+    })
+    .map_err(|error| {
+        CliError::Other(format!(
+            "failed to compile project renderer '{renderer_ref}': {error}"
+        ))
+    })?;
+    let payload = config.to_binary().map_err(|error| {
+        CliError::Other(format!(
+            "failed to encode compiled project renderer: {error}"
+        ))
+    })?;
+    Ok(Some(payload))
+}
+
+/// A build is 2D-only -- and therefore selects the Camera2D renderer -- when it
+/// enables the 2D render package without the 3D one. This mirrors the runtime's
+/// `RuntimeConfig::is_2d_only` so build-time renderer selection matches the
+/// pipeline the player assembles.
+fn build_is_2d_only(ctx: &BuildContext) -> bool {
+    let enabled = ctx.engine_packages.enabled();
+    let has = |id: &str| enabled.iter().any(|package| package == id);
+    has("acacia-render2d") && !has("acacia-render3d")
+}
+
+fn load_project_registry(project_dir: &Path) -> Result<AssetRegistry, CliError> {
+    let registry_path = project_dir.join("assets.registry");
+    if !registry_path.exists() {
+        return Ok(AssetRegistry::new());
+    }
+    let contents = std::fs::read_to_string(&registry_path)?;
+    AssetRegistry::from_toml(&contents)
+        .map_err(|error| CliError::Other(format!("failed to load asset registry: {error}")))
+}
+
+/// Resolve an asset reference (an asset-id string) through the project registry
+/// to its `.acaciadata` file and parse it into a binary value table for the
+/// renderer compiler.
+fn resolve_asset_table(
+    registry: &AssetRegistry,
+    project_dir: &Path,
+    reference: &str,
+) -> Result<Table, CliError> {
+    let id = reference.parse::<AssetId>().map_err(|_| {
+        CliError::Other(format!(
+            "renderer asset reference '{reference}' is not a valid asset id"
+        ))
+    })?;
+    let entry = registry.lookup(id).ok_or_else(|| {
+        CliError::Other(format!(
+            "renderer asset '{reference}' is not registered in assets.registry"
+        ))
+    })?;
+    read_data_table(&project_dir.join(&entry.path))
+}
+
+fn read_data_table(path: &Path) -> Result<Table, CliError> {
+    let text = std::fs::read_to_string(path)?;
+    toml::from_str(&text)
+        .map_err(|error| CliError::Other(format!("failed to parse {}: {error}", path.display())))
 }
 
 fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {

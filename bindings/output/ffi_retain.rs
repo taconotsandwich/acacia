@@ -1208,8 +1208,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_apply_config();
         #[cfg(feature = "acacia-render3d")]
-        fn acacia_render_pipeline_apply_config_additive();
-        #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_count();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_render_pipeline_get_feature_enabled();
@@ -2852,8 +2850,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render2d_sprite_renderer2d_set_visible as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
-    black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
     #[cfg(feature = "acacia-render3d")]

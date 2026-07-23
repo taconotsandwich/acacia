@@ -22,7 +22,7 @@ pub use features::{
     acacia_render_pipeline_get_feature_id, acacia_render_pipeline_get_feature_name,
     acacia_render_pipeline_set_feature_enabled,
 };
-pub use merge::acacia_render_pipeline_apply_config_additive;
+pub use merge::apply_project_pipeline;
 
 #[cfg(test)]
 mod tests;

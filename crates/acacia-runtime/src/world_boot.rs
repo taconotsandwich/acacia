@@ -247,74 +247,73 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
     policy
 }
 
-/// Scripting-stripped runtimes have no managed dispatcher to resolve the
-/// project's renderer asset through, so the additive merge is a clean no-op --
-/// exactly the behavior the merge already promises when no renderer resolves.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting")))]
-#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
-pub(crate) fn apply_project_renderer_merge(
-    _world: &mut acacia_ecs::World,
-    _config: &RuntimeConfig,
-) -> Result<(), RuntimeError> {
-    Ok(())
-}
-
-/// Run the additive startup merge once: invoke the managed
-/// `ApplyProjectRenderer` entry, which loads the project's authored camera renderer
-/// asset and merges its features onto the plugin-assembled `RenderPipeline`.
+/// Apply the project's build-time-compiled renderer onto the plugin-assembled
+/// pipeline. The producer (`acacia-build`) resolves the project's selected
+/// camera renderer asset (2D or 3D) plus its feature assets and bakes the
+/// compiled `PipelineConfig` into the runtime manifest; this decodes that
+/// payload and layers its features onto the live `RenderPipeline` through the
+/// render crate's composition authority. There is no C#-at-boot renderer
+/// resolution -- the managed roundtrip this replaced is gone.
 ///
-/// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
-/// its feature assets resolve from the managed `DataBridge` cache without
-/// re-entering FFI) and before the first frame. A clean no-op when the project
-/// has no managed runtime (e.g. headless tests) or no callback resolved. On a
-/// non-zero return the merge failed (unloadable renderer, unknown feature id,
-/// rendering-path mismatch, ...); the managed side already wrote the detail to
-/// stderr, and this surfaces it loudly at `error` level.
-///
-/// Boot only calls this when the `acacia-render` feature is compiled in
-/// (see `boot_project`): a renderer-less binary (headless/server) has no
-/// pipeline to merge onto, and the managed apply entry would call
-/// `acacia_render_pipeline_*` natives that were compiled out. The `dead_code`
-/// allowance covers those builds, where only the tests still exercise this.
-#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
+/// Called once during boot (see `boot_project`), before the startup node and
+/// first frame, and only when the `acacia-render` feature is compiled in: a
+/// renderer-less binary has no pipeline to merge onto. A clean no-op when the
+/// project baked no renderer payload (the plugin default stands). A malformed
+/// payload, an unknown feature id, or a renderer/dimension mismatch is a hard
+/// startup failure.
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
 ) -> Result<(), RuntimeError> {
-    let Some(apply) = world
-        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
-        .and_then(|play| play.apply_project_renderer)
-    else {
+    let Some(payload) = config.renderer_pipeline.as_deref() else {
         return Ok(());
     };
+    let pipeline = acacia_render::PipelineConfig::from_binary(payload).map_err(|error| {
+        RuntimeError::Startup(format!(
+            "baked renderer pipeline payload is malformed: {error}"
+        ))
+    })?;
+    apply_compiled_renderer(world, &pipeline)
+}
 
-    let Some(_world_guard) =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-    else {
-        return Err(RuntimeError::Startup(
-            "failed to enter world pointer while applying the project renderer".to_string(),
-        ));
-    };
+/// Merge a decoded renderer pipeline onto the live pipeline through the render
+/// crate's composition authority (reached via the scripting-FFI feature
+/// builder, the single crate that constructs the concrete downstream features).
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-render",
+    feature = "scripting",
+    feature = "acacia-render3d"
+))]
+fn apply_compiled_renderer(
+    world: &mut acacia_ecs::World,
+    pipeline: &acacia_render::PipelineConfig,
+) -> Result<(), RuntimeError> {
+    acacia_script_cs::ffi::render_pipeline::apply_project_pipeline(world, pipeline)
+        .map_err(RuntimeError::Startup)?;
+    tracing::info!("applied build-compiled project renderer (additive startup merge)");
+    Ok(())
+}
 
-    let source_kind = if config.is_2d_only() { 1 } else { 0 };
-
-    // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
-    // the `(i32) -> i32` signature.
-    let rc = unsafe { apply(source_kind) };
-    if rc == 0 {
-        let source_label = if source_kind == 1 {
-            "Camera2D"
-        } else {
-            "Camera3D"
-        };
-        tracing::info!("applied project {source_label} renderer asset (additive startup merge)");
-        Ok(())
-    } else {
-        Err(RuntimeError::Startup(format!(
-            "project renderer merge failed with code {rc}; see the managed error above"
-        )))
-    }
+/// Fallback for render-capable builds without the concrete feature builder
+/// (the builder lives behind `acacia-render3d`, alongside the material/post
+/// feature crates). A baked payload cannot be honored here, so surface it as a
+/// hard failure rather than silently dropping the authored renderer.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-render",
+    not(all(feature = "scripting", feature = "acacia-render3d"))
+))]
+fn apply_compiled_renderer(
+    _world: &mut acacia_ecs::World,
+    _pipeline: &acacia_render::PipelineConfig,
+) -> Result<(), RuntimeError> {
+    Err(RuntimeError::Startup(
+        "project baked a renderer pipeline, but this build lacks the render feature builder \
+         (requires the acacia-render3d package)"
+            .to_string(),
+    ))
 }
 
 #[cfg(all(test, feature = "server"))]

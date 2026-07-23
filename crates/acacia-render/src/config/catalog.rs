@@ -419,3 +419,96 @@ fn normalize_skybox(out: &mut Table, source: &Table) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The canonical native-backed feature set the build-time compiler resolves,
+    /// as `(managed authored type, engine feature id)` pairs. The managed side
+    /// asserts the identical set from the other direction (its concrete feature
+    /// classes and their `IsNativeBacked` flags) in the C# test
+    /// `AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds`
+    /// (dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs).
+    /// Adding a native feature means updating both sides; whichever drifts fails.
+    const CANONICAL: &[(&str, &str)] = &[
+        ("AcaciaShadowFeature", "acacia::shadow_csm"),
+        (
+            "AcaciaForwardPlusLightingFeature",
+            "acacia::forward_plus_lighting",
+        ),
+        ("AcaciaGBufferFeature", "acacia::gbuffer"),
+        ("AcaciaDepthCopyFeature", "acacia::depth_copy"),
+        ("AcaciaDecalFeature", "acacia::decals"),
+        ("AcaciaSsaoFeature", "acacia::ssao"),
+        ("AcaciaDeferredLightingFeature", "acacia::deferred_lighting"),
+        ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
+        ("AcaciaSkyboxFeature", "acacia::skybox"),
+        ("AcaciaTransparentFeature", "acacia::transparent"),
+        ("AcaciaBloomFeature", "acacia::bloom"),
+        ("AcaciaColorGradingFeature", "acacia::color_grading"),
+        ("AcaciaTonemapFeature", "acacia::tonemap"),
+        ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
+        ("AcaciaRender2DFeature", "acacia::render2d"),
+        ("AcaciaUiWorldSpaceFeature", "acacia::ui_world_space"),
+        ("AcaciaUiScreenCameraFeature", "acacia::ui_screen_camera"),
+        ("AcaciaUiOverlayFeature", "acacia::ui_overlay"),
+        ("AcaciaCompositeFeature", "acacia::composite"),
+        ("AcaciaIndirectDrawFeature", "acacia::indirect_draw"),
+    ];
+
+    fn sorted<T: Clone + Ord>(mut values: Vec<T>) -> Vec<T> {
+        values.sort();
+        values
+    }
+
+    #[test]
+    fn catalog_matches_canonical_native_backed_set() {
+        let actual = sorted(
+            FEATURES
+                .iter()
+                .map(|feature| (feature.authored_type, feature.feature_id))
+                .collect(),
+        );
+        let expected = sorted(CANONICAL.to_vec());
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn catalog_entries_are_unique() {
+        let mut types = sorted(FEATURES.iter().map(|f| f.authored_type).collect());
+        let mut ids = sorted(FEATURES.iter().map(|f| f.feature_id).collect());
+        let type_count = types.len();
+        let id_count = ids.len();
+        types.dedup();
+        ids.dedup();
+        assert_eq!(
+            types.len(),
+            type_count,
+            "duplicate authored type in catalog"
+        );
+        assert_eq!(ids.len(), id_count, "duplicate feature id in catalog");
+    }
+
+    #[test]
+    fn every_descriptor_normalizes_default_settings() {
+        // Each catalog entry the compiler may encounter must yield valid default
+        // settings from an empty authored source, so an authored feature with no
+        // overrides bakes cleanly.
+        for feature in FEATURES {
+            normalize_feature_settings(feature, &Table::new()).unwrap_or_else(|error| {
+                panic!(
+                    "{} failed to normalize defaults: {error}",
+                    feature.authored_type
+                )
+            });
+        }
+    }
+
+    #[test]
+    fn lookup_resolves_fully_qualified_managed_type() {
+        let descriptor = authored_feature_descriptor("Acacia.Engine.AcaciaGBufferFeature")
+            .expect("fully qualified managed type resolves");
+        assert_eq!(descriptor.feature_id, "acacia::gbuffer");
+    }
+}

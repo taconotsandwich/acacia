@@ -68,6 +68,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        renderer_pipeline: None,
     }
 }
 

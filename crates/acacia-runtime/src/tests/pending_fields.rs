@@ -44,7 +44,6 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: noop_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
 
@@ -138,7 +137,6 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
     install_test_script_dispatch_scope(&mut world);
@@ -240,7 +238,6 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
 
@@ -347,7 +344,6 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
     install_test_managed_lifecycle_dispatcher(&mut world);

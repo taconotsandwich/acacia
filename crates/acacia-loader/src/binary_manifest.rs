@@ -19,7 +19,8 @@ use acacia_binary::binary_io::{
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-const RUNTIME_MANIFEST_VERSION: u32 = 1;
+// v2 appends the optional build-time-compiled renderer pipeline payload.
+const RUNTIME_MANIFEST_VERSION: u32 = 2;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -115,6 +116,12 @@ pub struct RuntimeManifest {
     /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
     /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
+    /// The project's selected camera renderer, compiled to a binary
+    /// `acacia_render::PipelineConfig` payload at build time. `None` when the
+    /// project configures no renderer, in which case the runtime keeps the
+    /// plugin-assembled default pipeline. The runtime decodes and merges this
+    /// at boot; there is no C#-at-boot renderer resolution.
+    pub renderer_pipeline: Option<Vec<u8>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +156,45 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
         write_str(&mut buf, value);
     }
 
+    write_opt_bytes(&mut buf, manifest.renderer_pipeline.as_deref());
+
     buf
+}
+
+/// Write an optional length-prefixed byte blob: a presence bool, then a `u32`
+/// length and the raw bytes when present. Mirrors [`write_opt_str`] for `[u8]`.
+#[cfg(any(feature = "authoring", test))]
+fn write_opt_bytes(buf: &mut Vec<u8>, value: Option<&[u8]>) {
+    match value {
+        Some(bytes) => {
+            buf.push(1);
+            write_u32(buf, bytes.len() as u32);
+            buf.extend_from_slice(bytes);
+        }
+        None => buf.push(0),
+    }
+}
+
+/// Read the optional payload written by [`write_opt_bytes`], bounds-checked.
+fn read_opt_bytes(bytes: &[u8], pos: &mut usize) -> Result<Option<Vec<u8>>, AssetError> {
+    match read_tag(bytes, pos)? {
+        0 => Ok(None),
+        1 => {
+            let len = read_u32(bytes, pos)? as usize;
+            let end = pos.checked_add(len).filter(|end| *end <= bytes.len());
+            let Some(end) = end else {
+                return Err(AssetError::Deserialize(
+                    "binary manifest: renderer pipeline payload length exceeds buffer".to_string(),
+                ));
+            };
+            let payload = bytes[*pos..end].to_vec();
+            *pos = end;
+            Ok(Some(payload))
+        }
+        tag => Err(AssetError::Deserialize(format!(
+            "binary manifest: invalid renderer pipeline presence tag {tag}"
+        ))),
+    }
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -208,6 +253,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         native_plugins.push((key, value));
     }
 
+    let renderer_pipeline = read_opt_bytes(bytes, &mut pos)?;
+
     if pos != bytes.len() {
         return Err(AssetError::Deserialize(format!(
             "binary manifest: {} trailing bytes",
@@ -230,6 +277,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         persistence_secret_key_env,
         embedded_native_plugins,
         native_plugins,
+        renderer_pipeline,
     })
 }
 
@@ -286,6 +334,7 @@ mod tests {
                 ("audio".to_string(), "plugins/audio.dylib".to_string()),
                 ("net".to_string(), "plugins/net.dylib".to_string()),
             ],
+            renderer_pipeline: Some(vec![1, 2, 3, 4, 250, 0, 128]),
         }
     }
 
@@ -308,6 +357,7 @@ mod tests {
             persistence_secret_key_env: None,
             embedded_native_plugins: Vec::new(),
             native_plugins: Vec::new(),
+            renderer_pipeline: None,
         }
     }
 
@@ -342,6 +392,25 @@ mod tests {
             decoded.graphics.software_adapter,
             SoftwareAdapterPolicy::Require
         );
+    }
+
+    #[test]
+    fn renderer_pipeline_payload_round_trips() {
+        let mut manifest = minimal_manifest();
+        manifest.renderer_pipeline = Some(vec![0, 255, 42, 7]);
+        let decoded = from_bytes(&encode(&manifest)).expect("from_bytes failed");
+        assert_eq!(decoded.renderer_pipeline, Some(vec![0, 255, 42, 7]));
+    }
+
+    #[test]
+    fn truncated_renderer_pipeline_payload_returns_error() {
+        let mut manifest = minimal_manifest();
+        manifest.renderer_pipeline = Some(vec![9, 9, 9, 9]);
+        let mut bytes = encode(&manifest);
+        // Drop two payload bytes so the declared length overruns the buffer.
+        bytes.truncate(bytes.len() - 2);
+        let err = from_bytes(&bytes).expect_err("truncated payload should fail");
+        assert!(err.to_string().contains("renderer pipeline payload length"));
     }
 
     #[test]

@@ -335,7 +335,6 @@ mod http {
             begin_exit: transition,
             exit,
             free,
-            apply_project_renderer: None,
         });
         let shutdowns = Cell::new(0usize);
         let completions = Cell::new(0usize);

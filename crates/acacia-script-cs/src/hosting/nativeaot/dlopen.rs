@@ -8,8 +8,8 @@ use super::{
 };
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn,
-    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
+    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -119,12 +119,6 @@ impl NativeAotRuntime {
             "PlayModeRuntime",
             "managed_play_free",
         )?;
-        let apply_project_renderer = load_symbol::<ManagedApplyProjectRendererFn>(
-            &library,
-            b"managed_apply_project_renderer\0",
-            "PlayModeRuntime",
-            "managed_apply_project_renderer",
-        )?;
         let register_plugin_library = load_symbol::<RegisterPluginLibraryFn>(
             &library,
             b"managed_register_plugin_library\0",
@@ -157,7 +151,6 @@ impl NativeAotRuntime {
             play_begin_exit,
             play_exit,
             play_free,
-            apply_project_renderer: Some(apply_project_renderer),
             register_plugin_library: Some(register_plugin_library),
             unregister_plugin_library: Some(unregister_plugin_library),
         })

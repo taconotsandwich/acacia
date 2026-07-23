@@ -29,7 +29,6 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
@@ -155,7 +154,6 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
 
@@ -226,7 +224,6 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
 

@@ -15,6 +15,10 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
+# Build-tool side only: compiles the project's authored camera renderer into the
+# binary pipeline payload baked into runtime.bin. The `authoring` feature enables
+# the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
+acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

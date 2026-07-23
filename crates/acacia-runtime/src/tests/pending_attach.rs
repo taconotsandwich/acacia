@@ -26,7 +26,6 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
         begin_exit: noop_managed_play_transition,
         exit: noop_managed_play_transition,
         free: fake_free,
-        apply_project_renderer: None,
     });
     install_test_script_dispatch_scope(&mut world);
 
@@ -77,7 +76,6 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
             begin_exit: noop_managed_play_transition,
             exit: noop_managed_play_transition,
             free: fake_free,
-            apply_project_renderer: None,
         });
     install_test_script_dispatch_scope(&mut app.world);
 

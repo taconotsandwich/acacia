@@ -69,18 +69,25 @@ unsafe fn acacia_render_pipeline_apply_config(
     unsafe { super::acacia_render_pipeline_apply_config(payload.as_ptr(), payload.len() as i32) }
 }
 
-/// Bake readable authoring fixtures before exercising the binary-only additive FFI.
-unsafe fn acacia_render_pipeline_apply_config_additive(
-    source_ptr: *const u8,
-    source_len: i32,
-) -> StatusCode {
+/// Bake a readable authoring fixture and apply it additively through the render
+/// crate's merge authority -- the exact path the boot consumer takes -- mapping
+/// the outcome to the same status codes so the fixtures below can assert them.
+unsafe fn apply_render_config_additive(source_ptr: *const u8, source_len: i32) -> StatusCode {
+    use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+
     let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
     let source = std::str::from_utf8(source).expect("test config must be UTF-8");
     let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
     let payload = acacia_binary::binary_value::encode(&value);
-    unsafe {
-        super::acacia_render_pipeline_apply_config_additive(payload.as_ptr(), payload.len() as i32)
-    }
+    let config = match acacia_render::PipelineConfig::from_binary(&payload) {
+        Ok(config) => config,
+        Err(_) => return StatusCode::InvalidArgument,
+    };
+    with_world_mut(|world| match apply_project_pipeline(world, &config) {
+        Ok(()) => StatusCode::Ok,
+        Err(_) => StatusCode::InvalidArgument,
+    })
+    .unwrap_or(StatusCode::InternalError)
 }
 
 include!("tests/basic.rs");
