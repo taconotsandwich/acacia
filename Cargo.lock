@@ -1524,6 +1524,7 @@ dependencies = [
  "ctrlc",
  "glam 0.30.10",
  "js-sys",
+ "raw-window-handle",
  "serde",
  "tempfile",
  "thiserror 2.0.18",

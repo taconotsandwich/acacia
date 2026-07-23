@@ -103,13 +103,14 @@ async fn build_web_app(
     script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
-) -> Result<(App, acacia_gpu::surface::Surface<'static>), RuntimeError> {
+) -> Result<(App, acacia_gpu::surface::Surface), RuntimeError> {
     #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
     #[cfg(not(feature = "scripting"))]
     reject_script_metadata_without_scripting(script_metadata.is_some())?;
-    let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_html_canvas(
-        canvas.clone(),
+    let target = std::sync::Arc::new(CanvasSurfaceTarget::attach(canvas)?);
+    let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_surface(
+        target,
         canvas.width().max(1),
         canvas.height().max(1),
     )
@@ -181,6 +182,50 @@ async fn build_web_app(
         Ok(())
     })?;
     Ok((app, primary_surface))
+}
+
+/// Surface target that names the canvas by its `data-raw-handle` attribute,
+/// the raw-window-handle web convention the wgpu backend resolves through the
+/// DOM. Holding only the id keeps the target plain data, so the RHI's
+/// `Send + Sync` target bound needs no unsafe claim about JS values.
+struct CanvasSurfaceTarget {
+    raw_handle_id: u32,
+}
+
+impl CanvasSurfaceTarget {
+    fn attach(canvas: &web_sys::HtmlCanvasElement) -> Result<Self, RuntimeError> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        static NEXT_RAW_HANDLE_ID: AtomicU32 = AtomicU32::new(1);
+        let raw_handle_id = NEXT_RAW_HANDLE_ID.fetch_add(1, Ordering::Relaxed);
+        canvas
+            .set_attribute("data-raw-handle", &raw_handle_id.to_string())
+            .map_err(|_| {
+                RuntimeError::Web("failed to tag the canvas for surface creation".to_string())
+            })?;
+        Ok(Self { raw_handle_id })
+    }
+}
+
+impl raw_window_handle::HasDisplayHandle for CanvasSurfaceTarget {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        Ok(raw_window_handle::DisplayHandle::web())
+    }
+}
+
+impl raw_window_handle::HasWindowHandle for CanvasSurfaceTarget {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let raw = raw_window_handle::RawWindowHandle::Web(raw_window_handle::WebWindowHandle::new(
+            self.raw_handle_id,
+        ));
+        // SAFETY: the handle carries no pointer, only the id the DOM attribute
+        // resolves; it stays valid for any lifetime.
+        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(raw) })
+    }
 }
 
 fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {
