@@ -189,7 +189,7 @@ impl DockState {
         }
 
         match default_region {
-            Region::Left => self.tree.insert_panel_at_root_edge(panel, Side::Left, 0.20),
+            Region::Left => self.tree.insert_panel_at_root_edge(panel, Side::Left, 0.18),
             Region::Right => self
                 .tree
                 .insert_panel_at_root_edge(panel, Side::Right, 0.24),
