@@ -66,10 +66,10 @@ export component FieldEditorRow inherits Rectangle {
     // area (which already shrank by `action-width`). The buttons share the field
     // widgets' top/bottom edges by sitting at `control-y` with field height.
     property <length> structure-strip-x: root.value-x + root.value-width + 8px;
-    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 4px) / 2);
-    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 8px) / 3);
-    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
-    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 38px) / 4);
+    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 2px) / 2);
+    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 4px) / 3);
+    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 6px) / 4);
+    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 24px) / 4);
     property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
     // Live identity of the value this row edits. The text/channel fields
     // capture it at typing time and drop a blur commit whose identity changed

@@ -141,8 +141,8 @@ export component ChannelField inherits Rectangle {
     }
 
     Text {
-        x: 5px;
-        width: 12px;
+        x: 2px;
+        width: 10px;
         height: 100%;
         text: root.axis;
         color: Theme.dim-text;
@@ -153,14 +153,14 @@ export component ChannelField inherits Rectangle {
     }
 
     input := TextInput {
-        x: 20px;
-        width: Math.max(0px, parent.width - 24px);
+        x: 14px;
+        width: Math.max(0px, parent.width - 16px);
         height: 100%;
         text: root.text;
         color: root.enabled ? Theme.text : Theme.dim-text;
         font-size: Theme.font-body;
         font-family: Theme.ui-font;
-        horizontal-alignment: right;
+        horizontal-alignment: left;
         vertical-alignment: center;
         single-line: true;
         read-only: !root.enabled;
