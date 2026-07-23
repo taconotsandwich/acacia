@@ -1,0 +1,17 @@
+//! Headless widget math shared by the runtime UI kit (`acacia-ui`) and the
+//! Slint editor (`acacia-editor-shell`). Zero dependencies: pure `f32`/`f64`
+//! arithmetic with no engine types, so both front-ends can map pointers and
+//! format values through one implementation.
+
+mod format;
+mod range;
+mod scrub;
+mod slider;
+
+pub use format::{format_canonical, format_display, parse_value};
+pub use range::normalize;
+pub use scrub::linear_value;
+pub use slider::{
+    fraction_from_pointer, fraction_of_value, step_value, value_at_fraction, value_from_pointer,
+    StepOp,
+};
