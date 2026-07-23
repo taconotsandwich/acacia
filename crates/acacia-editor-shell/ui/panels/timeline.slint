@@ -31,7 +31,7 @@ export component TimelinePanel inherits Rectangle {
     // duration spans the lane area (a 1s floor keeps it finite for tiny/empty
     // timelines).
     property <length> gutter-width: 186px;
-    property <length> lane-height: 44px;
+    property <length> lane-height: Theme.lane-height;
     property <length> ruler-height: 22px;
     // Trim hot-zone at each clip end, and the smallest duration a trim may leave.
     property <length> edge-grip: 7px;

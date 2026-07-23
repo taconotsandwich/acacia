@@ -12,7 +12,7 @@ export component AnimationPanel inherits Rectangle {
     property <length> gutter-width: 240px;
     property <length> ruler-height: 24px;
     property <length> footer-height: 54px;
-    property <length> lane-height: 42px;
+    property <length> lane-height: Theme.lane-height;
     property <length> lanes-top: root.header-height + root.ruler-height;
     property <length> lanes-height:
         max(root.height - root.lanes-top - root.footer-height, 0px);
