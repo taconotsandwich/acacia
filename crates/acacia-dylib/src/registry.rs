@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "hot-reload")]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -7,8 +8,10 @@ use crate::abi::LibMeta;
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 use crate::loader;
+#[cfg(feature = "native-importer")]
 use crate::native_importer::{self, LoadedNativeImporter};
 
+#[cfg(feature = "hot-reload")]
 static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub struct LoadedLibrary {
@@ -17,10 +20,12 @@ pub struct LoadedLibrary {
     exports: Vec<String>,
     meta: LibMeta,
     path: PathBuf,
+    #[cfg(feature = "hot-reload")]
     shadow_path: Option<PathBuf>,
 }
 
 impl LoadedLibrary {
+    #[cfg(feature = "hot-reload")]
     fn cleanup_shadow(&mut self) {
         drop(self.library.take());
         if let Some(path) = self.shadow_path.take() {
@@ -32,6 +37,7 @@ impl LoadedLibrary {
         &self.meta
     }
 
+    #[cfg(feature = "native-importer")]
     pub fn native_importers(
         self: &Arc<Self>,
     ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
@@ -53,11 +59,24 @@ impl LoadedLibrary {
         };
         match unsafe { library.symbol_value::<T>(symbol) } {
             Ok(value) => Ok(Some(value)),
-            Err(_) => Ok(None),
+            Err(
+                libloading::Error::DlSym { .. }
+                | libloading::Error::DlSymUnknown
+                | libloading::Error::GetProcAddress { .. }
+                | libloading::Error::GetProcAddressUnknown,
+            ) => Ok(None),
+            Err(source) => Err(DylibError::SymbolLookupFailed {
+                library: self.path.display().to_string(),
+                symbol: String::from_utf8_lossy(symbol)
+                    .trim_end_matches('\0')
+                    .to_string(),
+                source,
+            }),
         }
     }
 }
 
+#[cfg(feature = "hot-reload")]
 impl Drop for LoadedLibrary {
     fn drop(&mut self) {
         self.cleanup_shadow();
@@ -93,6 +112,7 @@ impl FunctionRegistry {
             exports,
             meta,
             path: path.to_path_buf(),
+            #[cfg(feature = "hot-reload")]
             shadow_path: None,
         });
         self.libraries.insert(name.clone(), Arc::clone(&loaded));
@@ -142,6 +162,7 @@ impl FunctionRegistry {
     ///
     /// The library must already be loaded under `name`. If loading or
     /// validation fails, the previous library remains registered.
+    #[cfg(feature = "hot-reload")]
     pub fn reload(&mut self, name: &str, path: &Path) -> Result<&LibMeta, DylibError> {
         if !self.libraries.contains_key(name) {
             return Err(DylibError::NotLoaded {
@@ -214,7 +235,7 @@ impl FunctionRegistry {
     ///
     /// This is how a caller probes a plugin for a *secondary*, optional ABI it
     /// may or may not carry - e.g. the native Rust-script manifest symbol
-    /// `_acacia_scripts_v1`, which a plain plugin does not export. A missing
+    /// `_acacia_scripts`, which a plain plugin does not export. A missing
     /// symbol is therefore not an error: it returns `Ok(None)`. `Ok(Some(_))`
     /// means the symbol resolved; `Err(NotLoaded)` means the library name
     /// itself is unknown to the registry.
@@ -239,6 +260,7 @@ impl FunctionRegistry {
     }
 }
 
+#[cfg(feature = "hot-reload")]
 fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {
     let counter = RELOAD_COPY_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();

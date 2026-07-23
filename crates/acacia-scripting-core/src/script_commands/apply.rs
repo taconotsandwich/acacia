@@ -1,3 +1,4 @@
+#[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use glam::Vec2;
 
 use super::CoreCommand;
@@ -6,6 +7,7 @@ use super::CoreCommand;
 pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) {
     for cmd in commands {
         match cmd {
+            #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
                 // Managed script teardown fires via the World despawn observer,
                 // inside `despawn`, before the entity's storage is removed.
@@ -38,11 +40,13 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     world.set_parent(child, parent);
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::RemoveParent(child) => {
                 if world.is_alive(child) {
                     world.remove_parent(child);
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::InsertComponentById {
                 entity,
                 component_id,
@@ -59,6 +63,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::RemoveComponentById {
                 entity,
                 component_id,
@@ -77,9 +82,10 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 // destroyed and the reserved root may have been destroyed by an
                 // earlier command in this same drain.
                 if world.is_alive(source) && world.is_alive(root) {
-                    world.clone_entity_recursive_into(source, root, None);
+                    world.clone_entity_recursive_into(source, root);
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetTransform { entity, transform } => {
                 if world.is_alive(entity) {
                     let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();
@@ -103,6 +109,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetPosition { entity, position } => {
                 if world.is_alive(entity) {
                     if let Some(lt) =
@@ -112,6 +119,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetTransform2D { entity, transform } => {
                 if world.is_alive(entity) {
                     let lt = acacia_ecs::transform2d::LocalTransform2D {
@@ -135,6 +143,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetPosition2D { entity, position } => {
                 if world.is_alive(entity) {
                     if let Some(lt) =
@@ -144,6 +153,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetRotation2D { entity, rotation } => {
                 if world.is_alive(entity) {
                     if let Some(lt) =
@@ -153,16 +163,19 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetCamera2D { entity, camera } => {
                 if world.is_alive(entity) {
                     crate::ffi::camera_2d::write_camera_2d(world, entity, camera);
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::SetName { entity, name } => {
                 if world.is_alive(entity) {
                     world.add_component(entity, acacia_ecs::tags::Name(name));
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::AddInstanceById {
                 entity,
                 component_id,
@@ -179,6 +192,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(feature = "managed")]
             CoreCommand::RemoveInstanceById {
                 entity,
                 component_id,

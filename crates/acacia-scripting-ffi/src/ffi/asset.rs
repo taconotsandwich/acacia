@@ -119,7 +119,13 @@ pub(crate) fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>>
     typed.get()
 }
 
-#[cfg(feature = "acacia-audio")]
+#[cfg(any(
+    feature = "acacia-video",
+    all(
+        feature = "acacia-audio",
+        any(feature = "internal-core2d", feature = "internal-core3d")
+    )
+))]
 pub(crate) fn typed_asset_handle<T: acacia_core::Asset>(
     handle: u64,
 ) -> Option<acacia_loader::Handle<T>> {

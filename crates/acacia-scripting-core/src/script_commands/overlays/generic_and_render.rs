@@ -75,12 +75,14 @@ pub fn overlay_get_parent(entity: Entity) -> Option<Option<Entity>> {
     PARENT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_joint(entity: Entity, joint: FfiJoint) {
     JOINT_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, Some(joint));
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_joint_removed(entity: Entity) {
     JOINT_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, None);
@@ -89,10 +91,12 @@ pub fn overlay_record_joint_removed(entity: Entity) {
 
 /// The outer `Option` distinguishes no pending joint write from a pending
 /// remove.
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_joint(entity: Entity) -> Option<Option<FfiJoint>> {
     JOINT_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_mesh_renderer(
     entity: Entity,
     material: [u8; 16],
@@ -112,46 +116,55 @@ pub fn overlay_record_mesh_renderer(
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_mesh_renderer_color(entity: Entity, color: [f32; 4]) {
     MESH_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().color = Some(color);
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_mesh_renderer(entity: Entity) -> Option<PendingMeshRenderer> {
     MESH_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_decal(entity: Entity, decal: PendingDecal) {
     DECAL_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, decal);
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_decal(entity: Entity) -> Option<PendingDecal> {
     DECAL_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_billboard_renderer(entity: Entity, renderer: PendingBillboardRenderer) {
     BILLBOARD_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, renderer);
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_billboard_renderer(entity: Entity) -> Option<PendingBillboardRenderer> {
     BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_mesh_filter(entity: Entity, mesh: [u8; 16]) {
     MESH_FILTER_OVERLAY.with(|o| {
         o.borrow_mut().insert(entity, mesh);
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_mesh_filter(entity: Entity) -> Option<[u8; 16]> {
     MESH_FILTER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32) {
     BLEND_SHAPE_OVERLAY.with(|o| {
         o.borrow_mut()
@@ -161,6 +174,7 @@ pub fn overlay_record_blend_shape_weight(entity: Entity, name: &str, weight: f32
     });
 }
 
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get_blend_shape_weight(entity: Entity, name: &str) -> Option<f32> {
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow().get(&entity).and_then(|m| m.get(name).copied()))
 }

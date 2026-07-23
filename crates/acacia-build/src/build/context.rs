@@ -37,21 +37,17 @@ pub struct BuildContext {
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
     pub native_plugin_outputs: std::collections::HashMap<String, String>,
-    /// RELEASE static linking (the design notes): absolute paths to the
-    /// `staticlib` archives produced by `step_build_native_plugins` in release
-    /// builds. Passed to the runtime link via `ACACIA_PLUGIN_STATICLIBS` so the
-    /// archives are force-loaded into the host executable. Empty for dev.
-    pub native_plugin_staticlibs: Vec<PathBuf>,
-    /// RELEASE static linking: names (the `[native_plugins]` keys) of the
-    /// statically linked plugins, written to `RuntimeManifest::static_native_plugins`
-    /// so the runtime registers them with the C# resolver under `@main`.
-    pub native_plugin_statics: Vec<String>,
-    /// Set by `step_build_native_plugins` when the single `use_static` plugin is
-    /// a Rust-script plugin on a host client release build: instead of a
-    /// force-loaded staticlib, it is compiled inside a CLI-generated host crate's
-    /// cargo graph (see `inline_host`). `step_compile_runtime` reroutes to that
-    /// path when this is `Some`, and `native_plugin_staticlibs` stays empty.
-    pub(super) inline_static_plugin: Option<super::inline_host::InlineStaticPlugin>,
+    /// Release plugin names embedded into the generated host cargo graph and
+    /// registered with the scripting resolver under `@main`.
+    pub embedded_native_plugins: Vec<String>,
+    /// The one release native plugin compiled in the generated host graph.
+    /// Dev/editor plugins are represented only by `native_plugin_outputs`.
+    pub(super) embedded_native_plugin: Option<super::embedded_host::EmbeddedNativePlugin>,
+    /// Immutable authored-reference metadata produced by the selected native
+    /// Rust-script plugins before node packing. Managed metadata is merged into
+    /// a local copy at the pack boundary, so every language uses the same
+    /// remapper and duplicate ownership is a hard build error.
+    pub(super) script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry,
     /// Explicit `--managed-mode` CLI override for the managed scripting runtime.
     /// Takes precedence over `[scripting].runtime` when set (see
     /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
@@ -139,9 +135,9 @@ impl BuildContext {
             package_dirs: Vec::new(),
             role,
             native_plugin_outputs: std::collections::HashMap::new(),
-            native_plugin_staticlibs: Vec::new(),
-            native_plugin_statics: Vec::new(),
-            inline_static_plugin: None,
+            embedded_native_plugins: Vec::new(),
+            embedded_native_plugin: None,
+            script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry::new(),
             managed_mode_override: None,
         })
     }

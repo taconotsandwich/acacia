@@ -1,5 +1,4 @@
 use acacia_core::AssetId;
-use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_loader::handle::UntypedHandle;
 use acacia_loader::{AssetServer, HandleState};
 
@@ -132,7 +131,7 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
 #[no_mangle]
 pub extern "C" fn acacia_node_asset_instantiate(
     handle: u64,
-    transform: FfiTransform3D,
+    _transform: FfiTransform3D,
     has_transform: u8,
 ) -> FfiEntity {
     let tree_file = match loaded_node_asset(handle) {
@@ -143,10 +142,18 @@ pub extern "C" fn acacia_node_asset_instantiate(
         }
     };
 
-    let root_transform: Option<LocalTransform3D> = if has_transform != 0 {
-        Some(transform.into())
-    } else {
+    let root_placement = if has_transform == 0 {
         None
+    } else {
+        #[cfg(feature = "internal-core3d")]
+        {
+            Some(acacia_node::NodeRootPlacement::D3(_transform.into()))
+        }
+        #[cfg(not(feature = "internal-core3d"))]
+        {
+            set_last_error("3D root placement requires the 3D engine package");
+            return FfiEntity(0);
+        }
     };
 
     match with_world_mut(|world| {
@@ -158,7 +165,7 @@ pub extern "C" fn acacia_node_asset_instantiate(
             }
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::instantiate_node_file(world, &registry, &tree_file, root_transform)
+            acacia_node::instantiate_node_file(world, &registry, &tree_file, root_placement)
         }));
         world.insert_resource(registry);
         let result = match result {

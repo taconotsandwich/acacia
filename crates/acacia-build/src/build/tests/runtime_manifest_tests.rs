@@ -1,4 +1,3 @@
-
 fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &str) {
     let path = project_dir.join(relative);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -65,7 +64,6 @@ format_version = 1
         manifest.graphics.software_adapter,
         SoftwareAdapterPolicy::Forbid
     );
-    assert_eq!(manifest.graphics.adapter_index, None);
 }
 
 #[test]
@@ -83,7 +81,6 @@ enabled = []
 [graphics]
 device_preference = "performance"
 software_adapter = "require"
-adapter_index = 3
 "#,
     )
     .unwrap();
@@ -100,7 +97,6 @@ adapter_index = 3
         manifest.graphics.software_adapter,
         SoftwareAdapterPolicy::Require
     );
-    assert_eq!(manifest.graphics.adapter_index, Some(3));
 }
 
 #[test]

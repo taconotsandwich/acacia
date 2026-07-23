@@ -26,6 +26,16 @@ pub enum DylibError {
     #[error("symbol not found in library `{library}`: `{symbol}`")]
     SymbolNotFound { library: String, symbol: String },
 
+    #[error(
+        "failed to resolve symbol `{symbol}` in library `{library}`: {}",
+        format_error_chain(source)
+    )]
+    SymbolLookupFailed {
+        library: String,
+        symbol: String,
+        source: libloading::Error,
+    },
+
     #[error("library `{library}` declares zero exports")]
     EmptyManifest { library: String },
 
@@ -50,9 +60,11 @@ pub enum DylibError {
     #[error("library `{name}` is already loaded")]
     DuplicateName { name: String },
 
+    #[cfg(feature = "hot-reload")]
     #[error("reload for library `{expected}` returned manifest name `{got}`")]
     ReloadNameMismatch { expected: String, got: String },
 
+    #[cfg(feature = "native-importer")]
     #[error("native importer ABI mismatch in library `{library}`: expected {expected}, got {got}")]
     NativeImporterAbiMismatch {
         library: String,
@@ -60,12 +72,15 @@ pub enum DylibError {
         got: u64,
     },
 
+    #[cfg(feature = "native-importer")]
     #[error("invalid native importer capability in library `{library}`: {reason}")]
     InvalidNativeImporterCapability { library: String, reason: String },
 
+    #[cfg(feature = "native-importer")]
     #[error("_acacia_importers() panicked in library `{library}`")]
     NativeImporterManifestPanic { library: String },
 
+    #[cfg(feature = "native-importer")]
     #[error("native importer `{importer}` in library `{library}` panicked during `{operation}`")]
     NativeImporterCallbackPanic {
         library: String,
@@ -73,6 +88,7 @@ pub enum DylibError {
         operation: &'static str,
     },
 
+    #[cfg(feature = "native-importer")]
     #[error(
         "native importer `{importer}` in library `{library}` panicked while releasing `{operation}` response"
     )]
@@ -82,6 +98,7 @@ pub enum DylibError {
         operation: &'static str,
     },
 
+    #[cfg(feature = "native-importer")]
     #[error(
         "invalid `{operation}` response from native importer `{importer}` in library `{library}`: {reason}"
     )]
@@ -92,6 +109,7 @@ pub enum DylibError {
         reason: String,
     },
 
+    #[cfg(feature = "native-importer")]
     #[error(
         "native importer `{importer}` in library `{library}` failed during `{operation}`: {message}"
     )]

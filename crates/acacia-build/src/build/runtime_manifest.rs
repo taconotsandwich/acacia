@@ -9,7 +9,7 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 10/14: writing runtime metadata...");
+    eprintln!("step 7/14: writing runtime metadata...");
 
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
@@ -56,7 +56,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
             software_adapter: software_policy_from_name(
                 ctx.manifest.graphics.software_adapter.as_str(),
             )?,
-            adapter_index: ctx.manifest.graphics.adapter_index,
         },
         isometric_angle: rendering_2d.isometric_angle,
         y_sort_scale: rendering_2d.y_sort_scale,
@@ -64,7 +63,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
         persistence_secret_key_env,
-        static_native_plugins: ctx.native_plugin_statics.clone(),
+        embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest);
@@ -117,7 +116,7 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
 /// Stage runtime-authoritative project and player settings into the build data
 /// directory so the runtime can apply them at boot. User scope is editor-only.
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 11/14: staging project settings...");
+    eprintln!("step 8/14: staging project settings...");
 
     let mut count = 0;
     for scope in SettingsScope::RUNTIME {
@@ -215,7 +214,6 @@ fn graphics_preference_from_name(name: &str) -> Result<GraphicsPreference, CliEr
 fn software_policy_from_name(name: &str) -> Result<SoftwareAdapterPolicy, CliError> {
     match name {
         "forbid" => Ok(SoftwareAdapterPolicy::Forbid),
-        "allow_fallback" => Ok(SoftwareAdapterPolicy::AllowFallback),
         "require" => Ok(SoftwareAdapterPolicy::Require),
         other => Err(CliError::Other(format!(
             "unknown software adapter policy '{other}' in runtime manifest"

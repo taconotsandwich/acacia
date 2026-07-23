@@ -185,18 +185,23 @@ pub(crate) fn validate_world_placement(
         set_last_error("world placement entity is not alive");
         return Err(StatusCode::InvalidArgument);
     }
+    #[cfg(feature = "internal-core2d")]
     if world
         .get_component::<acacia_ecs::transform2d::LocalTransform2D>(world_placement)
-        .is_none()
-        && world
-            .get_component::<acacia_ecs::LocalTransform3D>(world_placement)
-            .is_none()
+        .is_some()
     {
-        set_last_error("world placement entity has no 2D or 3D transform component");
-        return Err(StatusCode::InvalidArgument);
+        return Ok(Some(world_placement));
+    }
+    #[cfg(feature = "internal-core3d")]
+    if world
+        .get_component::<acacia_ecs::LocalTransform3D>(world_placement)
+        .is_some()
+    {
+        return Ok(Some(world_placement));
     }
 
-    Ok(Some(world_placement))
+    set_last_error("world placement entity has no transform in an enabled dimension");
+    Err(StatusCode::InvalidArgument)
 }
 
 pub(crate) fn validate_screen_space_camera_target(

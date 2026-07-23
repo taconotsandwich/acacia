@@ -193,6 +193,12 @@ fn strip_field_markers<'a>(
                     "#[field] requires a named field: authored values are keyed by field name",
                 )
             })?;
+            if ident == "__acacia" {
+                return Err(syn::Error::new_spanned(
+                    &ident,
+                    "#[field] cannot use the reserved `__acacia` script metadata name",
+                ));
+            }
             marked.push(FieldSpec {
                 ident,
                 ty: field.ty.clone(),
@@ -211,4 +217,29 @@ fn reject_stray_field_attr(attrs: &[syn::Attribute], ident: &syn::Ident) -> syn:
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quote::quote;
+
+    #[test]
+    fn reserved_script_metadata_field_is_rejected() {
+        let result = ScriptInput::parse(
+            TokenStream::new(),
+            quote! {
+                struct BadScript {
+                    #[field]
+                    __acacia: bool,
+                }
+            },
+        );
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("reserved metadata field must fail"),
+        };
+
+        assert!(error.to_string().contains("reserved `__acacia`"));
+    }
 }

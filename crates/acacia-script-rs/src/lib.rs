@@ -22,7 +22,7 @@
 //!   see [`identity`].
 //!
 //! This crate is the runtime-side substrate plus the author-facing macros. It
-//! carries the versioned plugin ABI ([`abi`]) - the single `_acacia_scripts_v1`
+//! carries the plugin ABI ([`abi`]) - the single `_acacia_scripts`
 //! symbol, its `repr(C)` manifest, and the `extern "C"` thunk shapes - the
 //! host-side type table that consumes it ([`registry`]), the [`storage`] module
 //! that registers each script type as a dynamic ECS blob column, and the
@@ -73,9 +73,9 @@ pub mod teardown;
 
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
-// it carries no stability guarantee. Authoring-only: the host consumes each
+// it carries no stability guarantee. Plugin-only: the host consumes each
 // record's deserialize *thunk*, never this module directly.
-#[cfg(feature = "authoring")]
+#[cfg(feature = "plugin")]
 mod fields;
 
 // The single panic-isolating callback-dispatch primitive shared by attach, the
@@ -92,28 +92,28 @@ mod test_support;
 #[cfg(test)]
 mod equivalence;
 
-// The producer machinery, gated behind the default-on `authoring` feature.
+// The producer machinery, gated behind the default-on `plugin` feature.
 // This module carries the `#[used]` linkme distributed slice every `#[script]`
 // registers into, so exactly one side of the plugin/host boundary may compile
 // it: the plugin keeps default features, while the host runtime links this
 // crate `default-features = false`. Otherwise a statically linked plugin and
 // the host would both define the slice in the merged executable, and linkme's
 // duplicate-slice guard aborts the process on first manifest read.
-#[cfg(feature = "authoring")]
+#[cfg(feature = "plugin")]
 #[doc(hidden)]
 #[path = "export.rs"]
 pub mod __private;
 
 // The author-facing macros. `#[script]` marks a struct as a Rust script and
-// auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts_v1`
+// auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts`
 // symbol. Both funnel their generated paths through `__private`.
-#[cfg(feature = "authoring")]
+#[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
     DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_V1,
+    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
 pub use access::{resolve_script_access, AccessAxis, AccessResolveError, ResourceAccessRegistry};
 pub use attach::{
@@ -136,8 +136,7 @@ pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
 };
 pub use schedule::{
-    native_script_attach_key, native_script_fixed_update_key, native_script_late_update_key,
-    native_script_update_key, NATIVE_SCRIPT_ATTACH_NODE_VALUE, NATIVE_SCRIPT_ATTACH_PHASE,
+    native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
     NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
     NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
     NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,

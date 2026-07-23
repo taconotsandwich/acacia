@@ -1,7 +1,7 @@
 //! End-to-end integration test for the `#[script]` / `export_scripts!` macros.
 //!
 //! A realistic "plugin" of several scripts is declared with `#[script]`, the
-//! `_acacia_scripts_v1` symbol is emitted with `export_scripts!()`, and the
+//! `_acacia_scripts` symbol is emitted with `export_scripts!()`, and the
 //! manifest that symbol returns is round-tripped through the real host-side
 //! [`NativeScriptRegistry`]. Everything the macros are responsible for is
 //! asserted against: derived names, callback masks matching
@@ -141,7 +141,7 @@ struct Spy {
     _spy: DropSpy,
 }
 
-// Emit the `_acacia_scripts_v1` symbol once, in the crate root.
+// Emit the `_acacia_scripts` symbol once, in the crate root.
 export_scripts!();
 
 // --- Harness ---------------------------------------------------------------
@@ -165,9 +165,9 @@ fn id_of(name: &str) -> acacia_script_rs::ScriptTypeId {
 /// Build a registry from the manifest the emitted ABI symbol returns.
 fn load() -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `_acacia_scripts_v1` returns a pointer to a `'static`, ABI-`v1`
+    // SAFETY: `_acacia_scripts` returns a pointer to a `'static` manifest
     // manifest emitted by `export_scripts!`; the pointer is non-null and valid.
-    let manifest = unsafe { &*_acacia_scripts_v1() };
+    let manifest = unsafe { &*_acacia_scripts() };
     // SAFETY: the manifest and every pointer it carries are valid `'static`
     // plugin data produced by the macro machinery.
     unsafe { registry.register_manifest(manifest, None) }
@@ -354,7 +354,7 @@ fn deserialize_thunk_applies_authored_fields() {
 }
 
 #[test]
-fn the_derive_emits_field_metadata_and_honest_defaults() {
+fn the_derive_emits_runtime_field_metadata() {
     let registry = load();
     let holder = registry.get(id_of(&derived("Holder"))).unwrap();
 
@@ -372,24 +372,10 @@ fn the_derive_emits_field_metadata_and_honest_defaults() {
         ]
     );
 
-    // The default-field payload is the binary form of a `Default` instance's fields, so
-    // the editor seeds each field's honest default: `label = 0`, `name = ""`,
-    // and the unset reference as the empty string.
-    let defaults = acacia_scripting_core::field_tlv::decode_fields(holder.default_fields())
-        .expect("default payload is valid binary fields");
-    assert_eq!(
-        defaults,
-        vec![
-            ("label".to_owned(), AuthoredValue::Integer(0)),
-            ("name".to_owned(), AuthoredValue::Str(String::new())),
-            ("target".to_owned(), AuthoredValue::Str(String::new())),
-        ]
-    );
-
-    // A field-less script emits no field metadata and an empty default payload.
+    // A field-less script emits no field metadata. Missing authored values stay
+    // absent so construction applies the script's real `Default` at runtime.
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     assert!(mover.fields().is_empty());
-    assert!(mover.default_fields().is_empty());
 }
 
 #[test]

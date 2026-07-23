@@ -8,7 +8,10 @@ pub mod asset;
 pub mod audio;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_mixer;
-#[cfg(feature = "acacia-audio")]
+#[cfg(all(
+    feature = "acacia-audio",
+    any(feature = "internal-core2d", feature = "internal-core3d")
+))]
 pub mod audio_source;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_voice;
@@ -27,7 +30,7 @@ pub mod collider;
 #[cfg(feature = "internal-physics")]
 pub mod collision_events;
 pub mod component_probe;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-compute")]
 pub mod compute;
 pub mod data_asset;
 pub mod debug;

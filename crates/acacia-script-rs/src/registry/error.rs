@@ -7,11 +7,11 @@ use crate::mask::Callback;
 /// the offending script(s) and what disagreed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RegistryError {
-    /// The manifest was built against a different ABI version.
-    AbiVersionMismatch {
-        /// The v1 contract the host understands ([`crate::abi::SCRIPT_ABI_V1`]).
+    /// The manifest was built against a different ABI layout revision.
+    AbiRevisionMismatch {
+        /// The one contract the host understands ([`crate::abi::SCRIPT_ABI_REVISION`]).
         expected: u32,
-        /// The version the plugin declared.
+        /// The revision the plugin declared.
         found: u32,
     },
     /// The manifest's structure was invalid (null pointer where a payload was
@@ -69,10 +69,10 @@ pub enum RegistryError {
 impl std::fmt::Display for RegistryError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::AbiVersionMismatch { expected, found } => write!(
+            Self::AbiRevisionMismatch { expected, found } => write!(
                 f,
-                "script manifest ABI version mismatch: host understands v{expected}, \
-                 plugin was built for v{found}"
+                "script manifest ABI revision mismatch: host expects {expected:#010x}, \
+                 plugin reports {found:#010x}"
             ),
             Self::MalformedManifest { reason } => {
                 write!(f, "malformed script manifest: {reason}")

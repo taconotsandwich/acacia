@@ -16,14 +16,6 @@ fn native_plugin_filenames_are_target_aware() {
         dylib_filename_for_target("my-plugin", TargetPlatform::Android),
         "libmy_plugin.so"
     );
-    assert_eq!(
-        staticlib_filename_for_target("my-plugin", TargetPlatform::Windows),
-        "libmy_plugin.a"
-    );
-    assert_eq!(
-        staticlib_filename_for_target("my-plugin", TargetPlatform::Linux),
-        "libmy_plugin.a"
-    );
 }
 
 #[test]
@@ -69,14 +61,6 @@ fn windows_runtime_reuses_only_a_matching_gnu_host_abi() {
         TargetPlatform::Linux,
         "gnu"
     ));
-}
-
-#[test]
-fn windows_static_plugin_retention_uses_gnu_linker_syntax() {
-    let runtime_build = include_str!("../../../../acacia-runtime/build.rs");
-
-    assert!(runtime_build.contains("-Wl,-u,_acacia_manifest"));
-    assert!(!runtime_build.contains("/INCLUDE:_acacia_manifest"));
 }
 
 #[test]
@@ -146,39 +130,6 @@ version = "0.1.0"
         .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
 }
 
-/// Release plugin graphs must carry the host's panic strategy (mixed
-/// abort/unwind across the staticlib/dylib boundary is undefined behavior);
-/// default-unwind and dev builds must stay byte-identical to today.
-#[test]
-fn release_native_plugin_builds_carry_the_configured_panic_strategy() {
-    use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
-
-    let abort = BuildReleaseSection {
-        panic: PanicStrategy::Abort,
-        ..BuildReleaseSection::default()
-    };
-    let panic_env = |command: &std::process::Command| {
-        command
-            .get_envs()
-            .find(|(key, _)| *key == "CARGO_PROFILE_RELEASE_PANIC")
-            .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
-    };
-
-    let mut command = std::process::Command::new("cargo");
-    configure_native_plugin_panic_strategy(&mut command, true, &abort);
-    assert_eq!(panic_env(&command), Some(Some("abort".to_string())));
-
-    let mut command = std::process::Command::new("cargo");
-    configure_native_plugin_panic_strategy(&mut command, true, &BuildReleaseSection::default());
-    assert_eq!(panic_env(&command), None);
-    assert_eq!(command.get_envs().count(), 0);
-
-    // Dev builds never see the release knob, even when abort is configured.
-    let mut command = std::process::Command::new("cargo");
-    configure_native_plugin_panic_strategy(&mut command, false, &abort);
-    assert_eq!(command.get_envs().count(), 0);
-}
-
 #[test]
 fn native_plugin_artifact_paths_include_target_triple() {
     let crate_dir = PathBuf::from("/project/plugins/my-plugin");
@@ -204,22 +155,14 @@ fn native_plugin_artifact_paths_include_target_triple() {
             .join("release")
             .join("my_plugin.dll")
     );
-    assert_eq!(
-        native_plugin_staticlib_output_path(&crate_dir, "my-plugin", TargetPlatform::MacOS),
-        crate_dir
-            .join("target")
-            .join("aarch64-apple-darwin")
-            .join("release")
-            .join("libmy_plugin.a")
-    );
 }
 
 #[test]
 fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
     let dir = tempfile::tempdir().unwrap();
-    let shared = dir.path().join("plugin/target/libplugin.a");
-    let client = dir.path().join("client/native-plugins/plugin/libplugin.a");
-    let server = dir.path().join("server/native-plugins/plugin/libplugin.a");
+    let shared = dir.path().join("plugin/target/libplugin.dylib");
+    let client = dir.path().join("client/plugins/libplugin.dylib");
+    let server = dir.path().join("server/plugins/libplugin.dylib");
     std::fs::create_dir_all(shared.parent().unwrap()).unwrap();
 
     std::fs::write(&shared, b"client-plugin").unwrap();
@@ -250,6 +193,15 @@ fn native_plugin_build_lock_covers_shared_target_artifact() {
     assert!(second.try_lock().is_err());
     drop(first);
     second.try_lock().unwrap();
+}
+
+#[test]
+fn rust_scripting_requires_one_native_script_host() {
+    validate_rust_script_product(true, TargetPlatform::MacOS, false, 1).unwrap();
+    assert!(validate_rust_script_product(true, TargetPlatform::MacOS, false, 0).is_err());
+    assert!(validate_rust_script_product(true, TargetPlatform::MacOS, false, 2).is_err());
+    assert!(validate_rust_script_product(false, TargetPlatform::MacOS, false, 1).is_err());
+    assert!(validate_rust_script_product(true, TargetPlatform::Web, false, 1).is_err());
 }
 
 /// A packed world that instances an imported model by its `#`-fragment path must

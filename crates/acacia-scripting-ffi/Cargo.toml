@@ -11,8 +11,22 @@ acacia-input = [
     "acacia-core",
     "dep:acacia-input",
 ]
-internal-core2d = []
-internal-core3d = []
+internal-core2d = [
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-audio?/dimension-2d",
+    "acacia-scripting-core/dimension-2d",
+    "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
+]
+internal-core3d = [
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-audio?/dimension-3d",
+    "acacia-scripting-core/dimension-3d",
+    "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
+]
 acacia-render = [
     "acacia-core",
     "dep:acacia-gpu",
@@ -146,15 +160,19 @@ acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",
 ]
+acacia-compute = [
+    "acacia-render",
+    "acacia-gpu/compute",
+    "acacia-shader/compute",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-asset = { path = "../acacia-asset" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-core = { path = "../acacia-core" }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
@@ -205,6 +223,7 @@ tokio = { workspace = true, default-features = false, features = ["rt-multi-thre
 tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }

@@ -1,22 +1,37 @@
 pub mod abi;
+#[cfg(feature = "loader")]
 pub mod dynamic;
+#[cfg(feature = "loader")]
 pub mod error;
+#[cfg(feature = "host-symbol")]
+pub mod host_symbol;
+#[cfg(feature = "native-importer")]
 pub mod importer_wire;
 pub mod last_error;
+#[cfg(feature = "loader")]
 pub(crate) mod loader;
+#[cfg(feature = "native-importer")]
 pub mod native_importer;
+#[cfg(feature = "loader")]
 pub mod registry;
+#[cfg(feature = "hot-reload")]
 pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
-pub use dynamic::{main_program_symbol_value, DynamicLibrary};
+#[cfg(feature = "loader")]
+pub use dynamic::DynamicLibrary;
+#[cfg(feature = "loader")]
 pub use error::{format_error_chain, DylibError};
+#[cfg(feature = "host-symbol")]
+pub use host_symbol::main_program_symbol_value;
+#[cfg(feature = "native-importer")]
 pub use importer_wire::{
     decode_native_importer_message, encode_native_importer_message, NativeAnalyzeRequest,
     NativeAnalyzeResult, NativeFingerprintRequest, NativeFingerprintResult, NativeImportOutput,
     NativeImportProfile, NativeImportRequest, NativeImportResult, NativeTextureFormat,
 };
 pub use last_error::{get_last_error, set_last_error};
+#[cfg(feature = "native-importer")]
 pub use native_importer::{
     release_owned_native_importer_response, LoadedNativeImporter, NativeBytes,
     NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
@@ -24,7 +39,9 @@ pub use native_importer::{
     NativeImporterStage, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
     NATIVE_IMPORTER_RESPONSE_OK, NATIVE_IMPORTER_STAGE_AGGREGATE, NATIVE_IMPORTER_STAGE_SOURCE,
 };
+#[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
+#[cfg(feature = "hot-reload")]
 pub use watcher::{LibWatcher, WatchEvent};
 
 /// Declares the plugin manifest and validates that all listed exports exist as symbols.

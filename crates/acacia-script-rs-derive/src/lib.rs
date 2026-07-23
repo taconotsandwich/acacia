@@ -25,7 +25,7 @@
 //!
 //! # `export_scripts!()`
 //!
-//! Invoked once in the plugin crate root. Emits the `_acacia_scripts_v1` ABI
+//! Invoked once in the plugin crate root. Emits the `_acacia_scripts` ABI
 //! symbol, whose body walks the distributed slice and returns a pointer to the
 //! plugin's `'static` [`ScriptManifest`](acacia_script_rs::abi::ScriptManifest).
 
@@ -51,7 +51,7 @@ pub fn script(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
-/// Emit the plugin's `_acacia_scripts_v1` manifest symbol. Invoke once, with no
+/// Emit the plugin's `_acacia_scripts` manifest symbol. Invoke once, with no
 /// arguments, in the plugin crate root.
 #[proc_macro]
 pub fn export_scripts(input: TokenStream) -> TokenStream {

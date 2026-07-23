@@ -13,13 +13,13 @@
 use std::mem::ManuallyDrop;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, LocalTransform3D,
-    Name, Parent, Resource, World,
+    Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent,
+    Resource, World,
 };
 use acacia_scripting_core::script_commands;
 
 use super::{ComponentIds, ScriptCtx};
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
@@ -50,6 +50,16 @@ impl Component for Marker {
     }
 }
 
+#[derive(Default, Clone)]
+struct EnginePosition {
+    x: f32,
+}
+impl Component for EnginePosition {
+    fn name() -> &'static str {
+        "EnginePosition"
+    }
+}
+
 #[derive(Default, PartialEq, Debug)]
 struct Score(u32);
 impl Resource for Score {}
@@ -68,7 +78,6 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
         [None; 8],
         [EMPTY_ACCESS; 4],
         EMPTY_FIELDS,
-        &[],
     )
 }
 
@@ -77,7 +86,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
 fn register_script<T: Default + Clone>(world: &mut World, name: &'static str) -> ComponentTypeId {
     let records = [record::<T>(name)];
     let manifest = ScriptManifest {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
     };
@@ -138,13 +147,13 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
     let mut world = World::new();
     let health_id = register_script::<Health>(&mut world, "test_game::Health");
     let _marker_id = register_script::<Marker>(&mut world, "test_game::Marker");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<EnginePosition>("EnginePosition");
 
     let entity = world.spawn();
     let other = world.spawn();
     attach_value(&mut world, entity, health_id, Health { hp: 7 });
     attach_value(&mut world, other, health_id, Health { hp: 100 });
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, EnginePosition::default());
 
     let ids = ComponentIds::new();
     let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &ids);
@@ -156,10 +165,10 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
     assert_eq!(ctx.get::<Health>().unwrap().hp, 42);
 
     // A genuine engine component, reached through the *same* path.
-    assert!(ctx.has::<LocalTransform3D>());
-    assert_eq!(ctx.get::<LocalTransform3D>().unwrap().position.x, 0.0);
-    ctx.get_mut::<LocalTransform3D>().unwrap().position.x = 5.0;
-    assert_eq!(ctx.get::<LocalTransform3D>().unwrap().position.x, 5.0);
+    assert!(ctx.has::<EnginePosition>());
+    assert_eq!(ctx.get::<EnginePosition>().unwrap().x, 0.0);
+    ctx.get_mut::<EnginePosition>().unwrap().x = 5.0;
+    assert_eq!(ctx.get::<EnginePosition>().unwrap().x, 5.0);
 
     // Other nodes via `get_on` / `get_on_mut`.
     assert_eq!(ctx.get_on::<Health>(other).unwrap().hp, 100);
@@ -168,8 +177,8 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
     // The own-node value is independent of the other node's.
     assert_eq!(ctx.get::<Health>().unwrap().hp, 42);
 
-    // Registered-but-absent: `other` has no transform.
-    assert!(ctx.get_on::<LocalTransform3D>(other).is_none());
+    // Registered-but-absent: `other` has no engine position.
+    assert!(ctx.get_on::<EnginePosition>(other).is_none());
     // Unregistered / absent on own node.
     assert!(!ctx.has::<Marker>());
     assert!(ctx.get::<Marker>().is_none());
@@ -181,11 +190,11 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
 fn seam_is_scanned_at_most_once_per_type() {
     let mut world = World::new();
     let health_id = register_script::<Health>(&mut world, "test_game::Health");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<EnginePosition>("EnginePosition");
 
     let entity = world.spawn();
     attach_value(&mut world, entity, health_id, Health { hp: 1 });
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, EnginePosition::default());
 
     let ids = ComponentIds::new();
     let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &ids);
@@ -201,9 +210,9 @@ fn seam_is_scanned_at_most_once_per_type() {
     assert_eq!(ids.scans(), 1, "cached type must not re-scan the seam");
 
     // A distinct type costs exactly one more scan, then also caches.
-    let _ = ctx.get::<LocalTransform3D>();
+    let _ = ctx.get::<EnginePosition>();
     assert_eq!(ids.scans(), 2);
-    let _ = ctx.get::<LocalTransform3D>();
+    let _ = ctx.get::<EnginePosition>();
     assert_eq!(ids.scans(), 2);
 }
 

@@ -141,9 +141,9 @@ fn clone_thunk_deep_copies_and_is_independent() {
 // ---- Authored-field metadata -----------------------------------------------
 
 #[test]
-fn field_metadata_and_defaults_round_trip_through_the_registry() {
-    // A record advertising two authored fields plus a default-field payload,
-    // exactly as the derive emits them. The registry must mirror both.
+fn field_metadata_round_trips_through_the_registry() {
+    // A record advertising two authored fields exactly as the derive emits
+    // them. The registry mirrors runtime schema without materializing defaults.
     static FIELDS: [FieldMeta; 2] = [
         FieldMeta {
             name_ptr: b"speed".as_ptr(),
@@ -156,27 +156,14 @@ fn field_metadata_and_defaults_round_trip_through_the_registry() {
             kind: FieldKind::NodeRef as u32,
         },
     ];
-    let defaults = acacia_scripting_core::field_tlv::encode_fields(&[
-        (
-            "speed".to_owned(),
-            acacia_scripting_core::field_tlv::AuthoredValue::Float(2.5),
-        ),
-        (
-            "target".to_owned(),
-            acacia_scripting_core::field_tlv::AuthoredValue::Str(String::new()),
-        ),
-    ]);
-
     let record = ScriptRecord {
         fields: FIELDS.as_ptr(),
         field_count: FIELDS.len(),
-        default_fields_ptr: defaults.as_ptr(),
-        default_fields_len: defaults.len(),
         ..bare_record("test_game::Mover")
     };
     let m = manifest(std::slice::from_ref(&record));
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: valid manifest for the call; fields and defaults outlive it.
+    // SAFETY: valid manifest for the call; fields outlive it.
     unsafe { registry.register_manifest(&m, None) }.unwrap();
 
     let entry = registry
@@ -188,7 +175,6 @@ fn field_metadata_and_defaults_round_trip_through_the_registry() {
     assert_eq!(fields[0].kind, FieldKind::F32);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
-    assert_eq!(entry.default_fields(), defaults);
 }
 
 #[test]
@@ -202,7 +188,6 @@ fn field_metadata_is_absent_when_a_script_has_no_fields() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     assert!(entry.fields().is_empty());
-    assert!(entry.default_fields().is_empty());
 }
 
 #[test]
@@ -225,6 +210,76 @@ fn an_unknown_field_kind_is_rejected() {
     assert!(
         matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("unknown field kind 9999")),
         "expected an unknown-field-kind error, got {err:?}"
+    );
+}
+
+#[test]
+fn empty_field_name_is_rejected() {
+    let fields = [FieldMeta {
+        name_ptr: b"".as_ptr(),
+        name_len: 0,
+        kind: FieldKind::Bool as u32,
+    }];
+    let record = ScriptRecord {
+        fields: fields.as_ptr(),
+        field_count: fields.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("empty authored field name")),
+        "expected an empty-field-name error, got {err:?}"
+    );
+}
+
+#[test]
+fn reserved_metadata_field_name_is_rejected() {
+    let fields = [FieldMeta {
+        name_ptr: b"__acacia".as_ptr(),
+        name_len: 8,
+        kind: FieldKind::Bool as u32,
+    }];
+    let record = ScriptRecord {
+        fields: fields.as_ptr(),
+        field_count: fields.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("reserved script metadata name")),
+        "expected a reserved-field-name error, got {err:?}"
+    );
+}
+
+#[test]
+fn duplicate_field_names_are_rejected() {
+    let fields = [
+        FieldMeta {
+            name_ptr: b"target".as_ptr(),
+            name_len: 6,
+            kind: FieldKind::NodeRef as u32,
+        },
+        FieldMeta {
+            name_ptr: b"target".as_ptr(),
+            name_len: 6,
+            kind: FieldKind::NodeRef as u32,
+        },
+    ];
+    let record = ScriptRecord {
+        fields: fields.as_ptr(),
+        field_count: fields.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("more than once")),
+        "expected a duplicate-field-name error, got {err:?}"
     );
 }
 

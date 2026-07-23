@@ -1,6 +1,11 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
+#[cfg(feature = "internal-core2d")]
+use acacia_scripting_core::FfiVec2;
+#[cfg(feature = "internal-core3d")]
+use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::StatusCode;
+#[cfg(any(feature = "internal-core2d", feature = "internal-core3d"))]
 use glam::Vec3;
 
 use super::{
@@ -47,6 +52,7 @@ pub unsafe extern "C" fn acacia_audio_play(
     }
 }
 
+#[cfg(any(feature = "internal-core2d", feature = "internal-core3d"))]
 fn play_spatial_audio_at(
     asset_handle: u64,
     position: Vec3,
@@ -87,6 +93,7 @@ fn play_spatial_audio_at(
 /// `asset_handle` must be a loaded AudioClipAsset handle.
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
+#[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_play_at(
     asset_handle: u64,
@@ -105,6 +112,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `asset_handle` must be a loaded AudioClipAsset handle.
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
+#[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
     asset_handle: u64,

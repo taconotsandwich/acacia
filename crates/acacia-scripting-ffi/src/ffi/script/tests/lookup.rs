@@ -117,7 +117,7 @@ fn collect_handles_after_clone_finds_only_the_fresh_shell() {
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .clone_entity_recursive(acacia_core::Entity::from(source), None)
         .expect("clone succeeds");
 
     // Right after cloning the clone carries a neutralized (pending) slot, not a

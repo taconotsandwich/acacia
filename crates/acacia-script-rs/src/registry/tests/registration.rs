@@ -305,9 +305,9 @@ fn invalid_name_is_rejected() {
 }
 
 #[test]
-fn abi_version_mismatch_is_rejected() {
+fn abi_revision_mismatch_is_rejected() {
     let m = ScriptManifest {
-        abi_version: u32::MAX,
+        abi_revision: u32::MAX,
         record_count: 0,
         records: std::ptr::null(),
     };
@@ -316,8 +316,8 @@ fn abi_version_mismatch_is_rejected() {
     let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
     assert_eq!(
         err,
-        RegistryError::AbiVersionMismatch {
-            expected: SCRIPT_ABI_V1,
+        RegistryError::AbiRevisionMismatch {
+            expected: SCRIPT_ABI_REVISION,
             found: u32::MAX,
         }
     );
@@ -335,7 +335,7 @@ fn empty_manifest_registers_nothing() {
 #[test]
 fn null_records_with_positive_count_is_malformed() {
     let m = ScriptManifest {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: 1,
         records: std::ptr::null(),
     };

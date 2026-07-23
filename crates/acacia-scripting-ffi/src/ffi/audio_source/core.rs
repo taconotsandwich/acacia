@@ -1,6 +1,10 @@
+#[cfg(feature = "internal-core2d")]
+use acacia_audio::AudioSource2D;
+#[cfg(feature = "internal-core3d")]
+use acacia_audio::AudioSource3D;
 use acacia_audio::{
-    AttenuationModel, AudioClip, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceComponent,
-    AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
+    AttenuationModel, AudioClip, AudioCommand, AudioSourceComponent, AudioSourceDomain,
+    AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -17,7 +21,9 @@ use crate::ffi::audio::{
     FfiAudioPlayOptions,
 };
 
+#[cfg(feature = "internal-core3d")]
 const AUDIO_SOURCE3D_KEY: &str = "acacia.audio_source3d.value";
+#[cfg(feature = "internal-core2d")]
 const AUDIO_SOURCE2D_KEY: &str = "acacia.audio_source2d.value";
 
 pub(super) trait AudioSourceFfiDomain {
@@ -31,8 +37,10 @@ pub(super) trait AudioSourceFfiDomain {
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
 }
 
+#[cfg(feature = "internal-core3d")]
 pub(super) struct AudioSource3DDomain;
 
+#[cfg(feature = "internal-core3d")]
 impl AudioSourceFfiDomain for AudioSource3DDomain {
     type Component = AudioSource3D;
 
@@ -48,8 +56,10 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     }
 }
 
+#[cfg(feature = "internal-core2d")]
 pub(super) struct AudioSource2DDomain;
 
+#[cfg(feature = "internal-core2d")]
 impl AudioSourceFfiDomain for AudioSource2DDomain {
     type Component = AudioSource2D;
 

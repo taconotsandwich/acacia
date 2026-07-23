@@ -31,8 +31,9 @@ pub unsafe extern "C" fn acacia_data_register_type(
         if world.get_resource::<DataAssetStore>().is_none() {
             world.insert_resource(DataAssetStore::new());
         }
-        // Registration noted; actual data type mapping is resolved in C#
-        let _ = (type_id, name);
+        world
+            .resource_mut::<DataAssetStore>()
+            .register_type(type_id, name);
         StatusCode::Ok
     }) {
         Some(status) => status,

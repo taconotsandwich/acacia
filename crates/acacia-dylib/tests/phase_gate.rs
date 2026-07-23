@@ -1,14 +1,17 @@
+#[cfg(feature = "native-importer")]
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+#[cfg(feature = "native-importer")]
 use acacia_asset::ImporterSettings;
+#[cfg(feature = "native-importer")]
 use acacia_dylib::{
-    decode_native_importer_message, encode_native_importer_message, DylibError, ExportEntry,
-    FunctionRegistry, LibManifest, NativeAnalyzeRequest, NativeAnalyzeResult,
-    NativeFingerprintRequest, NativeFingerprintResult, NativeImportProfile, NativeImportRequest,
-    NativeImportResult, NativeImporterStage, NativeTextureFormat, ABI_V1,
+    decode_native_importer_message, encode_native_importer_message, NativeAnalyzeRequest,
+    NativeAnalyzeResult, NativeFingerprintRequest, NativeFingerprintResult, NativeImportProfile,
+    NativeImportRequest, NativeImportResult, NativeImporterStage, NativeTextureFormat,
 };
+use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
 
 static PHASE_GATE: Mutex<()> = Mutex::new(());
 
@@ -76,6 +79,7 @@ fn test_call_export() {
 }
 
 #[test]
+#[cfg(feature = "native-importer")]
 fn test_native_importer_capability_invokes_complete_contract() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
@@ -171,6 +175,7 @@ fn test_native_importer_capability_invokes_complete_contract() {
 }
 
 #[test]
+#[cfg(feature = "native-importer")]
 fn test_native_importer_capability_rejects_abi_mismatch() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("renamed-plugin");
@@ -367,6 +372,7 @@ fn test_leak_library_keeps_code_resident_after_registry_drop() {
 }
 
 #[test]
+#[cfg(feature = "hot-reload")]
 fn test_reload() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
@@ -385,6 +391,7 @@ fn test_reload() {
 }
 
 #[test]
+#[cfg(feature = "hot-reload")]
 fn test_reload_failure_keeps_old_library() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
@@ -413,6 +420,7 @@ fn test_reload_failure_keeps_old_library() {
 }
 
 #[test]
+#[cfg(feature = "hot-reload")]
 fn test_reload_rejects_manifest_name_change() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
@@ -511,7 +519,7 @@ fn test_symbol_value_present_absent_and_unknown() {
     // SAFETY: reading a fn-pointer value; a missing symbol short-circuits to None
     // before any dereference.
     let missing =
-        unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"_acacia_scripts_v1\0") }
+        unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"_acacia_scripts\0") }
             .expect("a missing symbol must be Ok(None), never an error");
     assert!(
         missing.is_none(),
@@ -523,6 +531,15 @@ fn test_symbol_value_present_absent_and_unknown() {
     let err = unsafe { registry.symbol_value::<extern "C" fn()>("no_such_plugin", b"add\0") }
         .expect_err("an unknown plugin name must error");
     assert!(matches!(err, DylibError::NotLoaded { .. }), "got: {err:?}");
+
+    let err = unsafe {
+        registry.symbol_value::<extern "C" fn()>("test_plugin", b"bad\0symbol")
+    }
+    .expect_err("a malformed symbol name must not be reported as absent");
+    assert!(
+        matches!(err, DylibError::SymbolLookupFailed { .. }),
+        "got: {err:?}"
+    );
 }
 
 #[test]

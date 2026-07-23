@@ -18,7 +18,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
     world.add_component(source, pending);
 
     let clone = world
-        .clone_entity_recursive(source, None, None)
+        .clone_entity_recursive(source, None)
         .expect("clone succeeds");
 
     // Deterministic no-alias proof: the cloned blob must live at a *different*
@@ -94,7 +94,7 @@ fn clone_merges_slot_reshell_into_existing_pending_fields() {
     world.add_component(source_entity, lingering);
 
     let clone = world
-        .clone_entity_recursive(source_entity, None, None)
+        .clone_entity_recursive(source_entity, None)
         .expect("clone succeeds");
 
     let clone_pending = world
@@ -164,7 +164,7 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
     world.add_component(source_entity, lingering);
 
     let clone = world
-        .clone_entity_recursive(source_entity, None, None)
+        .clone_entity_recursive(source_entity, None)
         .expect("clone succeeds");
 
     let clone_pending = world
@@ -243,7 +243,7 @@ fn clone_deep_copies_dynamic_script_fields() {
     world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity));
 
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(entity), None, None)
+        .clone_entity_recursive(acacia_core::Entity::from(entity), None)
         .expect("clone succeeds");
 
     let clone_value = world

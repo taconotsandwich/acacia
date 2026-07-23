@@ -33,8 +33,6 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &input.access.resource_reads);
     let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &input.access.resource_writes);
 
-    let (defaults_setup, defaults_arg) = field_defaults(ident, &field_idents, &field_keys);
-
     let slots = callback_slots(ident);
 
     quote! {
@@ -117,18 +115,15 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
             // Assemble the record at runtime: the probes below only resolve at a
             // concrete type, which `const` context cannot express - and the
-            // default-field payload is serialized from a live `Default` instance,
-            // which likewise is not a `const` operation.
+            // concrete type, which `const` context cannot express.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
                 use ::acacia_script_rs::__private::*;
-                #defaults_setup
                 ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
                     [ #slots ],
                     [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
                     &__ACACIA_FIELDS,
-                    #defaults_arg,
                 )
             }
 
@@ -142,13 +137,13 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     }
 }
 
-/// Expand `export_scripts!()`: the plugin's `_acacia_scripts_v1` ABI symbol.
+/// Expand `export_scripts!()`: the plugin's `_acacia_scripts` ABI symbol.
 pub fn export_scripts() -> TokenStream {
     quote! {
-        /// Rust-script plugin manifest entry point (ABI `v1`). Walks the
+        /// Rust-script plugin manifest entry point. Walks the
         /// registration slice and returns a pointer to a `'static` manifest.
         #[no_mangle]
-        pub extern "C-unwind" fn _acacia_scripts_v1(
+        pub extern "C-unwind" fn _acacia_scripts(
         ) -> *const ::acacia_script_rs::__private::ScriptManifest {
             ::acacia_script_rs::__private::scripts_manifest()
         }
@@ -183,35 +178,6 @@ fn callback_slots(ident: &syn::Ident) -> TokenStream {
     quote! {
         #( (&Probe::<#ident>(::core::marker::PhantomData)).#methods() ),*
     }
-}
-
-/// The default-field payload: a setup block that serializes a freshly
-/// `Default`-constructed instance's `#[field]`s into leaked `'static` TOML bytes,
-/// and the argument expression `make_record` receives.
-///
-/// A field-less script emits *no* setup (constructing `T::default()` only to read
-/// nothing would be wasted work, and would trip `unused_mut`) and passes the
-/// empty slice - so the record's default payload is honestly empty.
-fn field_defaults(
-    ident: &syn::Ident,
-    field_idents: &[&syn::Ident],
-    field_keys: &[String],
-) -> (TokenStream, TokenStream) {
-    if field_idents.is_empty() {
-        return (quote!(), quote!(&[]));
-    }
-    let setup = quote! {
-        // A live `Default` instance; each `#[field]` member's value is read out
-        // of it below into the default-field payload.
-        let __acacia_default = <#ident as ::core::default::Default>::default();
-        let mut __acacia_defaults =
-            ::acacia_script_rs::__private::DefaultFieldsBuilder::new();
-        #(
-            __acacia_defaults.field(#field_keys, &__acacia_default.#field_idents);
-        )*
-        let __acacia_default_fields = __acacia_defaults.finish();
-    };
-    (setup, quote!(__acacia_default_fields))
 }
 
 /// Build one declared-access axis: a backing `static [AccessName; N]` (empty

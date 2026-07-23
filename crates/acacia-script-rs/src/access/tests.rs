@@ -17,7 +17,7 @@ use acacia_ecs::{Access, ComponentTypeId, Resource, World};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::abi::{AccessList, AccessName, ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
+use crate::abi::{AccessList, AccessName, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
@@ -96,15 +96,13 @@ fn record<T: Default + Clone>(
         },
         fields: std::ptr::null(),
         field_count: 0,
-        default_fields_ptr: std::ptr::null(),
-        default_fields_len: 0,
     }
 }
 
 /// Register `records` into a fresh registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let manifest = ScriptManifest {
-        abi_version: SCRIPT_ABI_V1,
+        abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
     };

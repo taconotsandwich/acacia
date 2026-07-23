@@ -16,7 +16,7 @@
 //!   function so it can use autoref-specialization probes (below) that `const`
 //!   evaluation cannot. [`scripts_manifest`] walks the slice once, calls every
 //!   builder, and hands back a `'static` [`ScriptManifest`] pointer - exactly
-//!   what the `_acacia_scripts_v1` symbol `export_scripts!` emits returns.
+//!   what the `_acacia_scripts` symbol `export_scripts!` emits returns.
 //! - **Callback probes.** For each of the eight lifecycle traits there is a
 //!   [`Probe`]-based autoref-specialization pair (`…Slot` / `…SlotFallback`)
 //!   that resolves, at the *concrete* script type, to `Some(thunk)` when the
@@ -54,7 +54,7 @@ use crate::mask::Callback;
 pub use crate::abi::{
     AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
     DeserializeThunk, DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest,
-    ScriptRecord, SCRIPT_ABI_V1,
+    ScriptRecord, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -64,8 +64,8 @@ pub use ::linkme;
 // thunk it registers, the scripting-core parse view / error the two use, and the
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
-    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DefaultFieldsBuilder,
-    DeserializeFields, FieldValue,
+    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
+    FieldValue,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -92,7 +92,7 @@ pub static SCRIPT_RECORD_BUILDERS: [fn() -> ScriptRecord] = [..];
 /// Build (once) and return a pointer to the process-wide `'static`
 /// [`ScriptManifest`] for this plugin, by walking [`SCRIPT_RECORD_BUILDERS`].
 ///
-/// `export_scripts!` emits the `_acacia_scripts_v1` symbol as a thin wrapper
+/// `export_scripts!` emits the `_acacia_scripts` symbol as a thin wrapper
 /// around this. The manifest and its record array are leaked deliberately: they
 /// must outlive every host read of the manifest, which lasts the whole process.
 pub fn scripts_manifest() -> *const ScriptManifest {
@@ -107,7 +107,7 @@ pub fn scripts_manifest() -> *const ScriptManifest {
         }
         let leaked: &'static [ScriptRecord] = Vec::leak(records);
         ScriptManifest {
-            abi_version: SCRIPT_ABI_V1,
+            abi_revision: SCRIPT_ABI_REVISION,
             record_count: leaked.len(),
             records: leaked.as_ptr(),
         }
@@ -133,17 +133,16 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// [`deserialize_thunk::<T>`].
 ///
 /// `fields` is the script's authored-field metadata (a `'static` [`FieldMeta`]
-/// array in `#[field]` declaration order, [`EMPTY_FIELDS`] when it has none), and
-/// `default_fields` is the leaked binary payload of a `Default`-constructed
-/// instance's fields (the empty slice when there are none) - both produced by the
-/// derive so the host and editor recover each field's kind and honest default.
+/// array in `#[field]` declaration order, [`EMPTY_FIELDS`] when it has none).
+/// Missing authored values are not materialized into metadata: the construct
+/// thunk applies the script's real `Default`, then deserialization overlays only
+/// explicit values.
 pub fn make_record<T: Default + Clone>(
     name: &'static str,
     deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],
     access: [AccessList; 4],
     fields: &'static [FieldMeta],
-    default_fields: &'static [u8],
 ) -> ScriptRecord {
     let mut mask: u8 = 0;
     for (i, cb) in Callback::ALL.iter().enumerate() {
@@ -176,8 +175,6 @@ pub fn make_record<T: Default + Clone>(
         resource_writes: access[3],
         fields: fields.as_ptr(),
         field_count: fields.len(),
-        default_fields_ptr: default_fields.as_ptr(),
-        default_fields_len: default_fields.len(),
     }
 }
 

@@ -54,7 +54,6 @@ macro_rules! record_decl {
             slots,
             [$cr, $cw, $rr, $rw],
             EMPTY_FIELDS,
-            &[],
         )
     }};
 }

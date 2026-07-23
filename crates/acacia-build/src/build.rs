@@ -14,6 +14,8 @@ mod assets;
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
 mod bundle_step;
+#[path = "build/cargo_graph.rs"]
+mod cargo_graph;
 #[path = "build/cargo_jobs.rs"]
 mod cargo_jobs;
 #[path = "build/content_group_assets.rs"]
@@ -24,12 +26,12 @@ mod content_group_format;
 mod content_groups;
 #[path = "build/context.rs"]
 mod context;
+#[path = "build/embedded_host.rs"]
+mod embedded_host;
 #[path = "build/engine_paths.rs"]
 mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
-#[path = "build/inline_host.rs"]
-mod inline_host;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -102,8 +104,9 @@ use packages::step_resolve_packages;
 use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
-    acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+    acquire_host_runtime_build_lock, dynamic_plugin_cargo_features,
+    runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+    runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
@@ -203,14 +206,14 @@ pub fn cmd_build_with_options(
     step_merge_package_assets(&ctx)?;
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
-    step_pack_nodes(&ctx)?;
     let shaders = step_build_shader_library(&ctx)?;
-    step_pack_content_groups(&ctx, &shaders.project_assets)?;
-    step_generate_catalog(&ctx)?;
     step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
-    let runtime_dir = step_compile_runtime(&ctx, shaders.library_path.as_deref())?;
+    let runtime_dir = step_compile_runtime(&mut ctx, shaders.library_path.as_deref())?;
+    step_pack_nodes(&ctx)?;
+    step_pack_content_groups(&ctx, &shaders.project_assets)?;
+    step_generate_catalog(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
     let bundle_dir = step_bundle(&ctx, &linked_dir)?;
 

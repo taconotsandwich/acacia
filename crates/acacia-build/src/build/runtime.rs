@@ -20,7 +20,7 @@ use super::{
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
-pub(super) const RUNTIME_BUILD_RECEIPT_V1: u32 = 1;
+pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 1;
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub(super) struct RuntimeBuildReceipt {
@@ -34,19 +34,16 @@ pub(super) struct RuntimeBuildReceipt {
 }
 
 pub(super) fn step_compile_runtime(
-    ctx: &BuildContext,
+    ctx: &mut BuildContext,
     shader_library: Option<&Path>,
 ) -> Result<PathBuf, CliError> {
-    // Inline single-plugin host build (host client release, one Rust-script
-    // plugin): the plugin is compiled inside a generated host crate's cargo graph
-    // rather than force-loaded as a prebuilt staticlib. See `inline_host`.
-    if let Some(plugin) = &ctx.inline_static_plugin {
-        return super::inline_host::compile_inline_host_runtime(ctx, plugin, shader_library);
+    if let Some(plugin) = ctx.embedded_native_plugin.clone() {
+        return super::embedded_host::compile_embedded_host_runtime(ctx, &plugin, shader_library);
     }
 
     let target_triple = ctx.target.rust_target();
     eprintln!(
-        "step 12/14: compiling Rust runtime for {}{}...",
+        "step 9/14: compiling Rust runtime for {}{}...",
         target_triple,
         if ctx.is_server() { " (server)" } else { "" }
     );
@@ -112,6 +109,11 @@ pub(super) fn step_compile_runtime(
     append_explicit_jobs(&mut command);
     let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    features.extend(dynamic_plugin_cargo_features(
+        !ctx.native_plugin_outputs.is_empty(),
+        ctx.profile,
+        ctx.manifest.build.features.hot_reload,
+    ));
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
@@ -124,18 +126,6 @@ pub(super) fn step_compile_runtime(
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
-    }
-    // RELEASE static linking (the design notes): hand the native-plugin staticlib
-    // archives to `acacia-runtime/build.rs`, which force-loads each whole
-    // archive into the host bin so the plugin's symbols land in the executable.
-    // The list is empty for dev builds (plugins load dynamically there).
-    if !ctx.native_plugin_staticlibs.is_empty() {
-        let joined = std::env::join_paths(&ctx.native_plugin_staticlibs)
-            .map_err(|e| CliError::Other(format!("failed to join plugin staticlib paths: {e}")))?;
-        command.env(
-            "ACACIA_PLUGIN_STATICLIBS",
-            joined.to_string_lossy().to_string(),
-        );
     }
     if let Some(shader_library) = shader_library {
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
@@ -191,7 +181,7 @@ pub(super) fn write_runtime_build_receipt(
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
     let receipt = RuntimeBuildReceipt {
-        version: RUNTIME_BUILD_RECEIPT_V1,
+        version: RUNTIME_BUILD_RECEIPT_VERSION,
         package: "acacia-runtime".to_string(),
         subcommand: subcommand.to_string(),
         locked: true,
@@ -358,7 +348,7 @@ pub(super) fn runtime_cargo_features_for_build(
 /// `[build.features]` knob-derived cargo features for the game runtime graph,
 /// appended to the package-derived list by every graph that compiles
 /// `acacia-runtime` for a game (the engine workspace graph and the generated
-/// inline-host workspace).
+/// embedded-host workspace).
 ///
 /// The knobs only trim release builds: dev builds always carry the full
 /// default surface so a dev game behaves like an ordinary cargo build, and
@@ -379,11 +369,6 @@ pub(super) fn build_features_cargo_features(
         // Weak forward to acacia-input's `gilrs` feature: a no-op for graphs
         // (headless server) that never enable the input crate.
         list.push("gamepad".to_string());
-    }
-    if !release || features.hot_reload {
-        // Strong forward to acacia-dylib's notify watcher; dev builds always
-        // keep it so native-plugin hot reload works in the dev loop.
-        list.push("hot-reload".to_string());
     }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
@@ -408,6 +393,21 @@ pub(super) fn build_features_cargo_features(
         }
     }
     list
+}
+
+pub(super) fn dynamic_plugin_cargo_features(
+    has_dynamic_plugins: bool,
+    profile: BuildProfile,
+    hot_reload: bool,
+) -> Vec<String> {
+    if !has_dynamic_plugins {
+        return Vec::new();
+    }
+    let mut features = vec!["native-plugin-dylib".to_string()];
+    if profile == BuildProfile::Dev && hot_reload {
+        features.push("hot-reload".to_string());
+    }
+    features
 }
 
 /// Select the one decoder matching the content groups emitted for this build.

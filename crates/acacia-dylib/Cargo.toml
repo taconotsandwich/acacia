@@ -4,23 +4,32 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["hot-reload"]
-# File-watching hot-reload support (`LibWatcher`). Default-on so ordinary
-# consumers keep today's surface; the acacia-build game-compile boundary
-# strips it from shipped release builds when the project sets
-# `[build.features].hot_reload = false`. Without it, `LibWatcher::new`
-# reports hot reload as disabled and consumers load plugins without watching.
-hot-reload = ["dep:flume", "dep:notify"]
+default = []
+loader = ["dep:libloading", "dep:thiserror"]
+host-symbol = []
+hot-reload = ["loader", "dep:flume", "dep:notify"]
+native-importer = [
+    "loader",
+    "dep:acacia-asset",
+    "acacia-asset/authoring",
+    "dep:serde",
+    "dep:serde_json",
+]
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", optional = true, default-features = false }
 flume = { workspace = true, optional = true }
-libloading = { workspace = true }
+libloading = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
-serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
-thiserror = { workspace = true }
+serde = { workspace = true, features = ["derive"], optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
 tempfile = { workspace = true }
+
+[[test]]
+name = "phase_gate"
+path = "tests/phase_gate.rs"
+required-features = ["loader"]

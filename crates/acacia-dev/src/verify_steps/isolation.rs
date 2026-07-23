@@ -208,10 +208,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         // host-cfg regression there hands rust-lld's wasm flavor a GNU-ld flag
         // and fails exactly this link. Two limits of that guard: it only
         // triggers when verify itself runs on a Linux host (elsewhere the
-        // regressed host cfg is false either way), and it never reaches
-        // `link_static_native_plugins` in the same file, which early-returns
-        // unless ACACIA_PLUGIN_STATICLIBS is set (only acacia-build's release
-        // static-plugin path sets it). Each build is preceded by an artifact
+        // regressed host cfg is false either way). Each build is preceded by an artifact
         // reset so its tripwire cannot pass against stale bytes from an
         // earlier build under `--keep-going`.
         runtime_wasm32_artifact_reset_step("runtime wasm32 web-entry artifact reset"),

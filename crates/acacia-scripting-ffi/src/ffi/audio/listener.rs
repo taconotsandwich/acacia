@@ -1,10 +1,15 @@
-use acacia_audio::{AudioListener2D, AudioListener3D};
+#[cfg(feature = "internal-core2d")]
+use acacia_audio::AudioListener2D;
+#[cfg(feature = "internal-core3d")]
+use acacia_audio::AudioListener3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+#[cfg(feature = "internal-core3d")]
 const AUDIO_LISTENER3D_VOLUME_KEY: &str = "acacia.audio_listener3d.volume";
+#[cfg(feature = "internal-core2d")]
 const AUDIO_LISTENER2D_VOLUME_KEY: &str = "acacia.audio_listener2d.volume";
 
 fn audio_listener_get_volume<T>(entity: FfiEntity, overlay_key: &'static str) -> f32
@@ -93,6 +98,7 @@ trait AudioListenerVolume {
     fn set_volume(&mut self, volume: f32);
 }
 
+#[cfg(feature = "internal-core3d")]
 impl AudioListenerVolume for AudioListener3D {
     fn volume(&self) -> f32 {
         self.volume
@@ -103,6 +109,7 @@ impl AudioListenerVolume for AudioListener3D {
     }
 }
 
+#[cfg(feature = "internal-core2d")]
 impl AudioListenerVolume for AudioListener2D {
     fn volume(&self) -> f32 {
         self.volume
@@ -114,12 +121,14 @@ impl AudioListenerVolume for AudioListener2D {
 }
 
 /// Get the AudioListener3D volume for an entity.
+#[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
     audio_listener_get_volume::<AudioListener3D>(entity, AUDIO_LISTENER3D_VOLUME_KEY)
 }
 
 /// Set the AudioListener3D volume for an entity.
+#[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
     audio_listener_set_volume::<AudioListener3D>(
@@ -131,12 +140,14 @@ pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: 
 }
 
 /// Get the AudioListener2D volume for an entity.
+#[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
     audio_listener_get_volume::<AudioListener2D>(entity, AUDIO_LISTENER2D_VOLUME_KEY)
 }
 
 /// Set the AudioListener2D volume for an entity.
+#[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
     audio_listener_set_volume::<AudioListener2D>(

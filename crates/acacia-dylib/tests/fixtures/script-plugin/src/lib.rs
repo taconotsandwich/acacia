@@ -2,7 +2,7 @@
 //!
 //! It exports the ordinary plugin manifest (`_acacia_manifest`, via
 //! `export_lib!`) so the acacia-dylib loader accepts it as a native plugin, and
-//! the script payload symbol (`_acacia_scripts_v1`, via `export_scripts!`) so the
+//! the script payload symbol (`_acacia_scripts`, via `export_scripts!`) so the
 //! runtime's boot wiring probes it, registers the `Ticker` script, mints its ECS
 //! column, and drives its lifecycle. The exported counter getters let the host
 //! read - across the FFI boundary - how many times `Ticker::update` and
@@ -68,7 +68,7 @@ impl OnDestroy for Ticker {
     }
 }
 
-// Emit the `_acacia_scripts_v1` script payload symbol for the host to probe.
+// Emit the `_acacia_scripts` script payload symbol for the host to probe.
 export_scripts!();
 
 /// Number of `Ticker::update` calls so far, readable across the FFI boundary.

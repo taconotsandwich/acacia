@@ -10,29 +10,46 @@ pub fn begin_script_overlay() {
 }
 
 fn clear_callback_overlays() {
+    #[cfg(feature = "dimension-3d")]
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     TILEMAP_TILE_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
     NAME_OVERLAY.with(|o| o.borrow_mut().clear());
     ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
     PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     JOINT_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-3d")]
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
 fn clear_transform_overlays() {
+    #[cfg(feature = "dimension-3d")]
     OVERLAY.with(|o| o.borrow_mut().clear());
+    #[cfg(feature = "dimension-2d")]
     OVERLAY_2D.with(|o| o.borrow_mut().clear());
 }
 
@@ -46,6 +63,7 @@ pub fn end_script_overlay() {
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_transform(entity: Entity, transform: FfiTransform3D) {
     OVERLAY.with(|o| {
         let mut map = o.borrow_mut();
@@ -57,6 +75,7 @@ pub fn overlay_record_transform(entity: Entity, transform: FfiTransform3D) {
 }
 
 /// Record a pending position write into the overlay (from `SetPosition`).
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_record_position(entity: Entity, position: Vec3) {
     OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().position = Some(position);
@@ -64,6 +83,7 @@ pub fn overlay_record_position(entity: Entity, position: Vec3) {
 }
 
 /// Return this script's pending transform writes for `entity`, if any.
+#[cfg(feature = "dimension-3d")]
 pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
     OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
@@ -76,11 +96,13 @@ pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
 /// cannot find any dirty ancestor, so the getters can skip it entirely and
 /// return the live `GlobalTransform3D`. This is the cheap guard for the
 /// hot, no-writes-anywhere frame.
+#[cfg(feature = "dimension-3d")]
 pub fn transform_or_parent_overlay_is_empty() -> bool {
     OVERLAY.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
 }
 
 /// Record a pending full 2D-transform write into the overlay (from `SetTransform2D`).
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_record_transform_2d(entity: Entity, transform: FfiTransform2D) {
     OVERLAY_2D.with(|o| {
         let mut map = o.borrow_mut();
@@ -92,6 +114,7 @@ pub fn overlay_record_transform_2d(entity: Entity, transform: FfiTransform2D) {
 }
 
 /// Record a pending 2D position write into the overlay (from `SetPosition2D`).
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_record_position_2d(entity: Entity, position: Vec2) {
     OVERLAY_2D.with(|o| {
         o.borrow_mut().entry(entity).or_default().position = Some(position);
@@ -99,6 +122,7 @@ pub fn overlay_record_position_2d(entity: Entity, position: Vec2) {
 }
 
 /// Record a pending 2D rotation write into the overlay (from `SetRotation2D`).
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_record_rotation_2d(entity: Entity, rotation: f32) {
     OVERLAY_2D.with(|o| {
         o.borrow_mut().entry(entity).or_default().rotation = Some(rotation);
@@ -106,6 +130,7 @@ pub fn overlay_record_rotation_2d(entity: Entity, rotation: f32) {
 }
 
 /// Return this script's pending 2D transform writes for `entity`, if any.
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
     OVERLAY_2D.with(|o| o.borrow().get(&entity).copied())
 }
@@ -125,6 +150,7 @@ pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
 /// through `GlobalTransform2D` and never reads `GlobalTransform3D`, and an
 /// entity's archetype is either 2D or 3D, never both — so this guard
 /// deliberately ignores the 3D transform overlay.
+#[cfg(feature = "dimension-2d")]
 pub fn transform_2d_or_parent_overlay_is_empty() -> bool {
     OVERLAY_2D.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
 }
