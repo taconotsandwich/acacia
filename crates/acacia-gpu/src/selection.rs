@@ -184,7 +184,6 @@ pub enum SelectionOutcome {
     EnumerationFailed(String),
     BackendIdentityMismatch { reported: BackendId },
     RejectedBySoftwarePolicy,
-    RejectedByAdapterIndex,
     MissingRequirements,
     OpenFailed(String),
     Selected,
@@ -200,7 +199,6 @@ impl fmt::Display for SelectionOutcome {
                 reported.get()
             ),
             Self::RejectedBySoftwarePolicy => formatter.write_str("rejected by software policy"),
-            Self::RejectedByAdapterIndex => formatter.write_str("rejected by adapter index"),
             Self::MissingRequirements => formatter.write_str("missing required capabilities"),
             Self::OpenFailed(reason) => write!(formatter, "device open failed: {reason}"),
             Self::Selected => formatter.write_str("selected"),
@@ -262,17 +260,10 @@ fn rejection_reason(
     let is_software = adapter.device_class == DeviceClass::Software;
     let rejected_by_software = match selection.software {
         SoftwareAdapterPolicy::Forbid => is_software,
-        SoftwareAdapterPolicy::AllowFallback => false,
         SoftwareAdapterPolicy::Require => !is_software,
     };
     if rejected_by_software {
         return Some(SelectionOutcome::RejectedBySoftwarePolicy);
-    }
-    if selection
-        .forced_adapter_index
-        .is_some_and(|index| index != adapter.backend_adapter_index)
-    {
-        return Some(SelectionOutcome::RejectedByAdapterIndex);
     }
     if !requirements.is_satisfied_by(&adapter.capabilities) {
         return Some(SelectionOutcome::MissingRequirements);
@@ -290,11 +281,7 @@ fn compare_candidates(
         .then_with(|| left.backend_adapter_index.cmp(&right.backend_adapter_index))
 }
 
-fn candidate_rank(adapter: &AdapterInfo, selection: AdapterSelection) -> (u8, u8, u8, u8) {
-    let software_fallback = u8::from(
-        selection.software == SoftwareAdapterPolicy::AllowFallback
-            && adapter.device_class == DeviceClass::Software,
-    );
+fn candidate_rank(adapter: &AdapterInfo, selection: AdapterSelection) -> (u8, u8, u8) {
     let power = match (selection.preference, adapter.power_class.value()) {
         (DevicePreference::Performance, Some(acacia_rhi::PowerClass::Performance))
         | (DevicePreference::Efficiency, Some(acacia_rhi::PowerClass::Efficiency)) => 0,
@@ -315,7 +302,7 @@ fn candidate_rank(adapter: &AdapterInfo, selection: AdapterSelection) -> (u8, u8
         Fact::Inferred(_) => 2,
         Fact::Unavailable => 3,
     };
-    (software_fallback, power, class, fact_quality)
+    (power, class, fact_quality)
 }
 
 const fn performance_rank(class: DeviceClass) -> u8 {

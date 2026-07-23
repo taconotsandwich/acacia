@@ -9,8 +9,7 @@ version = "0.1.0"
 
 [graphics]
 device_preference = "efficiency"
-software_adapter = "allow_fallback"
-adapter_index = 2
+software_adapter = "require"
 
 "#,
     );
@@ -20,9 +19,8 @@ adapter_index = 2
     );
     assert_eq!(
         manifest.graphics.software_adapter,
-        GraphicsSoftwareAdapterPolicy::AllowFallback
+        GraphicsSoftwareAdapterPolicy::Require
     );
-    assert_eq!(manifest.graphics.adapter_index, Some(2));
 }
 
 #[test]
@@ -43,6 +41,14 @@ backend = "metal"
         r#"
 [graphics.backend]
 macos = "metal"
+"#,
+        r#"
+[graphics]
+software_adapter = "allow_fallback"
+"#,
+        r#"
+[graphics]
+adapter_index = 2
 "#,
     ] {
         let manifest = with_engine_packages(removed);

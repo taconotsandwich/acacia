@@ -1,21 +1,26 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-use acacia_ecs::system::param::{Res, ResMut};
+#[cfg(feature = "compute")]
+use acacia_ecs::system::param::Res;
+use acacia_ecs::system::param::ResMut;
 use acacia_ecs::Phase;
 
 use crate::bind_group_store::BindGroupStore;
-use crate::blit_queue::BlitQueue;
 use crate::buffer_pool::BufferPool;
 use crate::buffer_store::BufferStore;
+#[cfg(feature = "compute")]
 use crate::compute_buffer::ComputeBufferRegistry;
+#[cfg(feature = "compute")]
 use crate::compute_shader::{
     execute_compute_dispatches, ComputeDispatchContext, ComputeDispatchQueue, ComputeShaderRegistry,
 };
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::pipeline_cache::PipelineCache;
+#[cfg(feature = "compute")]
 use crate::readback::ReadbackRegistry;
 use crate::render_texture::RenderTextureRegistry;
+use crate::runtime_info::GraphicsRuntimeInfo;
 use crate::runtime_texture::Tex2DRegistry;
 use crate::sampler_cache::SamplerCache;
 use crate::shader_module_store::ShaderModuleStore;
@@ -45,6 +50,7 @@ impl GpuPlugin {
     }
 
     fn insert_resources(app: &mut App, gpu: GpuDevice) {
+        app.add_resource(GraphicsRuntimeInfo::from_device(&gpu));
         app.add_resource(gpu);
         Self::insert_gpu_stores(app);
     }
@@ -58,14 +64,45 @@ impl GpuPlugin {
         app.add_resource(ShaderModuleStore::new());
         app.add_resource(BindGroupStore::new());
         app.add_resource(PipelineCache::new());
-        app.add_resource(ComputeShaderRegistry::new());
-        app.add_resource(ComputeBufferRegistry::new());
         app.add_resource(Tex2DRegistry::new());
         app.add_resource(RenderTextureRegistry::new());
-        app.add_resource(ReadbackRegistry::new());
-        app.add_resource(ComputeDispatchQueue::new());
-        app.add_resource(BlitQueue::new());
+        app.add_system(Phase::PreRender, texture_pool_evict_system);
+        app.add_system(Phase::PreRender, buffer_pool_evict_system);
+    }
+}
 
+#[cfg(feature = "compute")]
+pub struct GpuComputePlugin;
+
+#[cfg(feature = "compute")]
+impl Plugin for GpuComputePlugin {
+    fn build(&self, app: &mut App) {
+        assert!(
+            app.world.get_resource::<GpuDevice>().is_some(),
+            "GpuComputePlugin requires GpuPlugin to be installed first"
+        );
+        assert!(
+            app.world.get_resource::<ShaderModuleStore>().is_some()
+                && app.world.get_resource::<SamplerCache>().is_some()
+                && app.world.get_resource::<BindGroupStore>().is_some()
+                && app.world.get_resource::<BufferStore>().is_some()
+                && app.world.get_resource::<TextureStore>().is_some()
+                && app.world.get_resource::<Tex2DRegistry>().is_some()
+                && app.world.get_resource::<PipelineCache>().is_some(),
+            "GpuComputePlugin requires the stores installed by GpuPlugin"
+        );
+        assert!(
+            app.world.get_resource::<ComputeShaderRegistry>().is_none()
+                && app.world.get_resource::<ComputeBufferRegistry>().is_none()
+                && app.world.get_resource::<ComputeDispatchQueue>().is_none()
+                && app.world.get_resource::<ReadbackRegistry>().is_none(),
+            "GpuComputePlugin was installed more than once"
+        );
+
+        app.add_resource(ComputeShaderRegistry::new());
+        app.add_resource(ComputeBufferRegistry::new());
+        app.add_resource(ComputeDispatchQueue::new());
+        app.add_resource(ReadbackRegistry::new());
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "ComputeDispatch",
@@ -73,16 +110,13 @@ impl GpuPlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
-        app.add_system(Phase::PreRender, texture_pool_evict_system);
-        app.add_system(Phase::PreRender, buffer_pool_evict_system);
     }
 }
 
 impl Plugin for GpuPlugin {
     fn build(&self, app: &mut App) {
-        if let Err(err) = Self::try_build(app) {
-            tracing::warn!("GPU plugin disabled: {err}");
-        }
+        Self::try_build(app)
+            .unwrap_or_else(|error| panic!("GPU plugin initialization failed: {error}"));
     }
 }
 
@@ -94,37 +128,36 @@ fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<Bu
     pool.evict_stale(&mut buffers, 3);
 }
 
+#[cfg(feature = "compute")]
 type ComputeDispatchSystemParams<'w> = (
-    Option<Res<'w, GpuDevice>>,
-    Option<Res<'w, ShaderModuleStore>>,
-    Option<Res<'w, SamplerCache>>,
-    Option<ResMut<'w, ComputeDispatchQueue>>,
-    Option<ResMut<'w, ComputeShaderRegistry>>,
-    Option<ResMut<'w, ComputeBufferRegistry>>,
-    Option<ResMut<'w, BindGroupStore>>,
-    Option<ResMut<'w, BufferStore>>,
-    Option<ResMut<'w, TextureStore>>,
-    Option<ResMut<'w, Tex2DRegistry>>,
-    Option<ResMut<'w, PipelineCache>>,
+    Res<'w, GpuDevice>,
+    Res<'w, ShaderModuleStore>,
+    Res<'w, SamplerCache>,
+    ResMut<'w, ComputeDispatchQueue>,
+    ResMut<'w, ComputeShaderRegistry>,
+    ResMut<'w, ComputeBufferRegistry>,
+    ResMut<'w, BindGroupStore>,
+    ResMut<'w, BufferStore>,
+    ResMut<'w, TextureStore>,
+    ResMut<'w, Tex2DRegistry>,
+    ResMut<'w, PipelineCache>,
 );
 
+#[cfg(feature = "compute")]
 fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
     let (
-        Some(gpu),
-        Some(shader_modules),
-        Some(sampler_cache),
-        Some(queue),
-        Some(shaders),
-        Some(compute_buffers),
-        Some(bind_groups),
-        Some(buffer_store),
-        Some(texture_store),
-        Some(runtime_textures),
-        Some(pipeline_cache),
-    ) = params
-    else {
-        return;
-    };
+        gpu,
+        shader_modules,
+        sampler_cache,
+        queue,
+        shaders,
+        compute_buffers,
+        bind_groups,
+        buffer_store,
+        texture_store,
+        runtime_textures,
+        pipeline_cache,
+    ) = params;
     let mut queue = queue;
     let mut shaders = shaders;
     let mut compute_buffers = compute_buffers;
@@ -144,11 +177,8 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         pipeline_cache: &mut pipeline_cache,
     };
 
-    if let Err(err) =
-        execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
-    {
-        tracing::warn!("compute dispatch failed: {err}");
-    }
+    execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
+        .unwrap_or_else(|error| panic!("compute dispatch failed: {error}"));
 }
 
 #[cfg(test)]
@@ -157,7 +187,7 @@ mod tests {
     use crate::test_helpers::try_init_gpu;
 
     #[test]
-    fn plugin_inserts_all_resources() {
+    fn plugin_inserts_only_rendering_resources() {
         if try_init_gpu().is_none() {
             return;
         };
@@ -165,6 +195,7 @@ mod tests {
         GpuPlugin::try_build(&mut app).expect("gpu should initialize");
 
         app.world.resource::<GpuDevice>();
+        app.world.resource::<GraphicsRuntimeInfo>();
         app.world.resource::<BufferStore>();
         app.world.resource::<BufferPool>();
         app.world.resource::<TextureStore>();
@@ -173,13 +204,32 @@ mod tests {
         app.world.resource::<ShaderModuleStore>();
         app.world.resource::<BindGroupStore>();
         app.world.resource::<PipelineCache>();
-        app.world.resource::<ComputeShaderRegistry>();
-        app.world.resource::<ComputeBufferRegistry>();
         app.world.resource::<Tex2DRegistry>();
         app.world.resource::<RenderTextureRegistry>();
-        app.world.resource::<ReadbackRegistry>();
+        #[cfg(feature = "compute")]
+        {
+            assert!(app.world.get_resource::<ComputeShaderRegistry>().is_none());
+            assert!(app.world.get_resource::<ComputeBufferRegistry>().is_none());
+            assert!(app.world.get_resource::<ComputeDispatchQueue>().is_none());
+            assert!(app.world.get_resource::<ReadbackRegistry>().is_none());
+        }
+    }
+
+    #[cfg(feature = "compute")]
+    #[test]
+    fn compute_plugin_installs_compute_and_readback_resources() {
+        let Some(gpu) = try_init_gpu() else {
+            return;
+        };
+        let mut app = App::new();
+        GpuPlugin::insert_device(&mut app, gpu.clone());
+        app.add_plugin(GpuComputePlugin);
+
+        app.world.resource::<ComputeShaderRegistry>();
+        app.world.resource::<ComputeBufferRegistry>();
         app.world.resource::<ComputeDispatchQueue>();
-        app.world.resource::<BlitQueue>();
+        app.world.resource::<ReadbackRegistry>();
+        app.update();
     }
 
     #[test]
@@ -221,19 +271,27 @@ mod tests {
             app.world.resource::<GpuDevice>().adapter_info(),
             gpu.adapter_info()
         );
+        assert_eq!(
+            app.world.resource::<GraphicsRuntimeInfo>().adapter(),
+            gpu.adapter_info()
+        );
         app.world.resource::<TextureStore>();
         app.world.resource::<BufferStore>();
     }
 
     #[test]
-    fn plugin_build_does_not_panic_when_gpu_is_unavailable() {
+    fn plugin_build_panics_when_gpu_requirements_cannot_be_met() {
         let mut app = App::new();
-        app.add_plugin(GpuPlugin);
+        let mut config = GraphicsConfig::default();
+        config.requirements.required.limits.max_buffer_size = u64::MAX;
+        app.add_resource(config);
 
-        if app.world.get_resource::<GpuDevice>().is_some() {
-            app.world.resource::<BufferStore>();
-        } else {
-            assert!(app.world.get_resource::<BufferStore>().is_none());
-        }
+        let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            <GpuPlugin as Plugin>::build(&GpuPlugin, &mut app);
+        }));
+
+        assert!(failure.is_err());
+        assert!(app.world.get_resource::<GpuDevice>().is_none());
+        assert!(app.world.get_resource::<BufferStore>().is_none());
     }
 }

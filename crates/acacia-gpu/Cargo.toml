@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
+default = []
+compute = []
+editor-backend = []
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 server = []
@@ -28,6 +31,7 @@ web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 criterion.workspace = true
 insta.workspace = true
 serde_json.workspace = true

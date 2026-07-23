@@ -4,6 +4,7 @@ use acacia_rhi::{
     BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiError, RhiFuture, RhiResult,
     SubmissionId, SubmissionProgress,
 };
+use objc2::runtime::ProtocolObject;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
     MTLCommandQueue, MTLDevice, MTLResource, MTLResourceOptions, MTLStorageMode,
@@ -80,8 +81,32 @@ impl MetalDevice {
             if size == 0 {
                 return Ok(Vec::new());
             }
-            if source.value.storageMode() == MTLStorageMode::Shared {
-                return Ok(copy_buffer_bytes(&source, request.range.start, size));
+            match source.value.storageMode() {
+                MTLStorageMode::Shared => {
+                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
+                }
+                MTLStorageMode::Managed => {
+                    let command_buffer =
+                        self.queue
+                            .commandBuffer()
+                            .ok_or_else(|| RhiError::DeviceLost {
+                                reason: "Metal could not create a managed-buffer synchronization command buffer"
+                                    .to_string(),
+                            })?;
+                    let encoder = command_buffer.blitCommandEncoder().ok_or_else(|| {
+                        RhiError::DeviceLost {
+                            reason: "Metal could not create a managed-buffer synchronization encoder"
+                                .to_string(),
+                        }
+                    })?;
+                    encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));
+                    encoder.endEncoding();
+                    command_buffer.commit();
+                    command_buffer.waitUntilCompleted();
+                    check_command_buffer(&command_buffer)?;
+                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
+                }
+                _ => {}
             }
             if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
                 return Err(RhiError::UsageMismatch {

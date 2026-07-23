@@ -289,6 +289,24 @@ fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
 }
 
 fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg {
+    if function.name.starts_with("acacia_audio_source2d")
+        || function.name.starts_with("acacia_audio_listener2d")
+        || function.name == "acacia_audio_play_at_2d"
+    {
+        return FfiRetentionCfg::All(vec![
+            "acacia-audio".to_string(),
+            "internal-core2d".to_string(),
+        ]);
+    }
+    if function.name.starts_with("acacia_audio_source3d")
+        || function.name.starts_with("acacia_audio_listener3d")
+        || function.name == "acacia_audio_play_at"
+    {
+        return FfiRetentionCfg::All(vec![
+            "acacia-audio".to_string(),
+            "internal-core3d".to_string(),
+        ]);
+    }
     if function.name.starts_with("acacia_animator2d") {
         return FfiRetentionCfg::All(vec![
             "acacia-animation".to_string(),
@@ -473,9 +491,10 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-render3d");
     }
-    if name.starts_with("acacia_compute")
-        || name.starts_with("acacia_graphics")
-        || name.starts_with("acacia_readback")
+    if name.starts_with("acacia_compute") || name.starts_with("acacia_readback") {
+        return Some("acacia-compute");
+    }
+    if name.starts_with("acacia_graphics")
         || name.starts_with("acacia_render")
         || name.starts_with("acacia_shader")
         || name.starts_with("acacia_texture")

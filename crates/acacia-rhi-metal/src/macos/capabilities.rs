@@ -15,7 +15,7 @@ pub(crate) fn adapter_info(index: u32, device: &ProtocolObject<dyn MTLDevice>) -
     let removable = device.isRemovable();
     let headless = device.isHeadless();
     let location = device.location();
-    let class = device_class(location, low_power, unified, removable);
+    let class = device_class(location, low_power, removable);
     let capabilities = capabilities(device);
     AdapterInfo {
         backend: BackendId::METAL,
@@ -55,12 +55,11 @@ pub(crate) fn adapter_info(index: u32, device: &ProtocolObject<dyn MTLDevice>) -
 fn device_class(
     location: MTLDeviceLocation,
     low_power: bool,
-    unified: bool,
     removable: bool,
 ) -> DeviceClass {
     if removable || location == MTLDeviceLocation::External {
         DeviceClass::External
-    } else if low_power || unified {
+    } else if low_power {
         DeviceClass::Integrated
     } else if location == MTLDeviceLocation::BuiltIn || location == MTLDeviceLocation::Slot {
         DeviceClass::Discrete
@@ -412,16 +411,20 @@ mod tests {
     #[test]
     fn topology_is_not_reduced_to_two_kinds() {
         assert_eq!(
-            device_class(MTLDeviceLocation::External, false, false, true),
+            device_class(MTLDeviceLocation::External, false, true),
             DeviceClass::External
         );
         assert_eq!(
-            device_class(MTLDeviceLocation::Unspecified, false, false, false),
+            device_class(MTLDeviceLocation::Unspecified, false, false),
             DeviceClass::Other
         );
         assert_eq!(
-            device_class(MTLDeviceLocation::BuiltIn, true, true, false),
+            device_class(MTLDeviceLocation::BuiltIn, true, false),
             DeviceClass::Integrated
+        );
+        assert_eq!(
+            device_class(MTLDeviceLocation::BuiltIn, false, false),
+            DeviceClass::Discrete
         );
     }
 

@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
 use acacia_rhi::{
-    AddressMode, BufferDescriptor, BufferUsages, CompareFunction, FilterMode, MemoryIntent,
-    MipmapFilterMode, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor, TextureAspect,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatFeatures, TextureUsages,
-    TextureViewDescriptor, TextureViewDimension,
+    AddressMode, AddressSpace, BufferDescriptor, BufferUsages, CompareFunction, FilterMode,
+    MemoryIntent, MipmapFilterMode, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatFeatures,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 use objc2_metal::{
     MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor,
@@ -42,12 +42,19 @@ pub(super) fn validate_buffer_descriptor(
     Ok(())
 }
 
-pub(super) fn buffer_resource_options(memory: MemoryIntent) -> MTLResourceOptions {
-    match memory {
-        MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment => {
+pub(super) fn buffer_resource_options(
+    memory: MemoryIntent,
+    address_space: Option<AddressSpace>,
+) -> MTLResourceOptions {
+    match (memory, address_space) {
+        (MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment, _) => {
             MTLResourceOptions::StorageModePrivate
         }
-        MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback => {
+        (
+            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
+            Some(AddressSpace::Separate),
+        ) => MTLResourceOptions::StorageModeManaged,
+        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
             MTLResourceOptions::StorageModeShared
         }
     }
@@ -241,10 +248,17 @@ pub(super) fn texture_array_length(descriptor: &TextureDescriptor) -> usize {
     }
 }
 
-pub(super) fn texture_storage_mode(memory: MemoryIntent) -> MTLStorageMode {
-    match memory {
-        MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment => MTLStorageMode::Private,
-        MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback => {
+pub(super) fn texture_storage_mode(
+    memory: MemoryIntent,
+    address_space: Option<AddressSpace>,
+) -> MTLStorageMode {
+    match (memory, address_space) {
+        (MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment, _) => MTLStorageMode::Private,
+        (
+            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
+            Some(AddressSpace::Separate),
+        ) => MTLStorageMode::Managed,
+        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
             MTLStorageMode::Shared
         }
     }
@@ -473,5 +487,98 @@ pub(crate) fn compare_function(value: CompareFunction) -> MTLCompareFunction {
         CompareFunction::NotEqual => MTLCompareFunction::NotEqual,
         CompareFunction::GreaterEqual => MTLCompareFunction::GreaterEqual,
         CompareFunction::Always => MTLCompareFunction::Always,
+    }
+}
+
+#[cfg(test)]
+mod memory_policy_tests {
+    use super::*;
+
+    #[test]
+    fn cpu_visible_resources_use_managed_storage_only_for_separate_memory() {
+        for intent in [
+            MemoryIntent::CpuWriteOnce,
+            MemoryIntent::CpuWriteOften,
+            MemoryIntent::CpuReadback,
+        ] {
+            assert_eq!(
+                buffer_resource_options(intent, Some(AddressSpace::Unified)),
+                MTLResourceOptions::StorageModeShared
+            );
+            assert_eq!(
+                buffer_resource_options(intent, Some(AddressSpace::Separate)),
+                MTLResourceOptions::StorageModeManaged
+            );
+            assert_eq!(
+                texture_storage_mode(intent, Some(AddressSpace::Unified)),
+                MTLStorageMode::Shared
+            );
+            assert_eq!(
+                texture_storage_mode(intent, Some(AddressSpace::Separate)),
+                MTLStorageMode::Managed
+            );
+            for uncertain in [
+                None,
+                Some(AddressSpace::Mixed),
+                Some(AddressSpace::Unknown),
+            ] {
+                assert_eq!(
+                    buffer_resource_options(intent, uncertain),
+                    MTLResourceOptions::StorageModeShared
+                );
+                assert_eq!(
+                    texture_storage_mode(intent, uncertain),
+                    MTLStorageMode::Shared
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn separate_memory_cpu_readback_stays_cpu_visible() {
+        assert_ne!(
+            buffer_resource_options(MemoryIntent::CpuReadback, Some(AddressSpace::Separate)),
+            MTLResourceOptions::StorageModePrivate
+        );
+        assert_ne!(
+            texture_storage_mode(MemoryIntent::CpuReadback, Some(AddressSpace::Separate)),
+            MTLStorageMode::Private
+        );
+    }
+
+    #[test]
+    fn uncertain_memory_topologies_choose_the_coherent_policy() {
+        for address_space in [
+            None,
+            Some(AddressSpace::Mixed),
+            Some(AddressSpace::Unknown),
+        ] {
+            assert_eq!(
+                buffer_resource_options(MemoryIntent::CpuReadback, address_space),
+                MTLResourceOptions::StorageModeShared
+            );
+        }
+    }
+
+    #[test]
+    fn gpu_only_resources_remain_private_on_every_memory_topology() {
+        for intent in [MemoryIntent::GpuOnly, MemoryIntent::TransientAttachment] {
+            assert_eq!(
+                buffer_resource_options(intent, Some(AddressSpace::Unified)),
+                MTLResourceOptions::StorageModePrivate
+            );
+            assert_eq!(
+                buffer_resource_options(intent, Some(AddressSpace::Separate)),
+                MTLResourceOptions::StorageModePrivate
+            );
+            assert_eq!(
+                texture_storage_mode(intent, Some(AddressSpace::Unified)),
+                MTLStorageMode::Private
+            );
+            assert_eq!(
+                texture_storage_mode(intent, Some(AddressSpace::Separate)),
+                MTLStorageMode::Private
+            );
+        }
     }
 }

@@ -3,6 +3,10 @@ name = "acacia-rhi-metal"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+authoring = []
+
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
 parking_lot.workspace = true

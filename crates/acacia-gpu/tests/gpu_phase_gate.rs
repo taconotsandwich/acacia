@@ -120,6 +120,40 @@ fn mapped_staging_buffer_reads_without_a_second_copy() {
 }
 
 #[test]
+fn mapped_staging_buffer_uses_the_latest_submission_when_unspecified() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let expected = [9_u32, 10, 11, 12];
+    let source = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("latest-submission readback source"),
+            contents: bytemuck::cast_slice(&expected),
+            usage: BufferUsages::COPY_SRC,
+        })
+        .expect("create latest-submission readback source");
+    let staging = gpu
+        .create_buffer_with_memory(
+            &ApiBufferDescriptor {
+                label: Some("latest-submission readback staging"),
+                size: 16,
+                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+            Some(MemoryIntent::CpuReadback),
+        )
+        .expect("create latest-submission readback staging");
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("latest-submission readback copy"),
+    });
+    encoder.copy_buffer_to_buffer(&source, 0, &staging, 0, 16);
+    gpu.submit(encoder.finish())
+        .expect("submit latest-submission readback copy");
+
+    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..16, None))
+        .expect("read staging buffer after latest submission");
+    assert_eq!(bytemuck::cast_slice::<u8, u32>(&bytes), expected);
+}
+
+#[test]
 fn stale_handle_returns_invalid_handle_error() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut buffers = BufferStore::new();
