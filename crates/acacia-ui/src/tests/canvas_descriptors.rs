@@ -91,6 +91,7 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
     );
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     let mut app = App::new();
@@ -127,6 +128,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     assert_eq!(canvas.world_placement, Some(placement));
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
@@ -627,4 +629,3 @@ fn style_dirty_propagates_wide_tree() {
         );
     }
 }
-

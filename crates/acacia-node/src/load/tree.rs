@@ -5,7 +5,7 @@ fn load_parsed(
     explicit_3d: &HashSet<Uuid>,
     instance_meta: Option<Vec<crate::node_instance::InstanceRootMeta>>,
 ) -> Result<NodeLoadResult, NodeError> {
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     let mut node_file = {
         let mut node_file = node_file;
         if let Some(field_map) =
@@ -15,20 +15,16 @@ fn load_parsed(
         }
         node_file
     };
-    #[cfg(not(feature = "scripting"))]
+    #[cfg(not(feature = "managed-scripting"))]
     let mut node_file = node_file;
 
     crate::policy::apply_node_load_policy(world, &mut node_file);
 
-    #[cfg(feature = "scripting")]
-    let prepared_reference_tables =
-        prepare_reference_tables(world, registry, &mut node_file.nodes)?;
-    #[cfg(feature = "scripting")]
-    let mut reference_tables = prepared_reference_tables.tables;
-    #[cfg(feature = "scripting")]
-    let reference_warnings = prepared_reference_tables.warnings;
-    #[cfg(not(feature = "scripting"))]
+    #[cfg(feature = "managed-scripting")]
+    let mut reference_tables = prepare_reference_tables(world, registry, &mut node_file.nodes)?;
+    #[cfg(not(feature = "managed-scripting"))]
     reject_reference_tables_without_scripting(&node_file.nodes)?;
+    validate_script_tables(&node_file.nodes)?;
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -53,9 +49,6 @@ fn load_parsed(
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     let mut root_entities = Vec::new();
-    #[cfg(feature = "scripting")]
-    let mut warnings = reference_warnings;
-    #[cfg(not(feature = "scripting"))]
     let mut warnings: Vec<String> = Vec::new();
 
     if instance_meta.is_none() {
@@ -185,7 +178,7 @@ fn load_parsed(
     }
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
-    #[cfg(feature = "scripting")]
+    #[cfg(feature = "managed-scripting")]
     if let Err(err) =
         attach_reference_tables(world, &sorted_nodes, &uuid_to_entity, &mut reference_tables)
     {
@@ -206,21 +199,13 @@ fn load_parsed(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                let Some(script_table) = value.as_table() else {
-                    warnings.push(format!(
-                        "Script fields for {} on node {} are not a table and were ignored",
-                        script_name, node.id
-                    ));
-                    continue;
-                };
+                let script_table = value
+                    .as_table()
+                    .expect("script tables were validated before spawning");
                 let enabled = script_table_enabled(script_table);
                 let fields = script_fields_without_metadata(script_table);
                 let payload = acacia_scripting_core::field_tlv::encode_value_table(&fields);
-                pending.insert_authored_fields_with_enabled(
-                    script_name.clone(),
-                    payload,
-                    enabled,
-                );
+                pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }
             if !pending.scripts.is_empty() {
                 PendingScriptFields::register(world);
@@ -228,18 +213,6 @@ fn load_parsed(
             }
         }
     }
-    // Without the `scripting` feature there is nothing to stage script tables
-    // into; surface the dropped data instead of silently discarding it.
-    #[cfg(not(feature = "scripting"))]
-    for node in &sorted_nodes {
-        if !node.scripts.is_empty() {
-            warnings.push(format!(
-                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
-                node.id
-            ));
-        }
-    }
-
     // Fifth pass: restore node instance metadata.
     if let Some(metas) = &instance_meta {
         // Attach NodeInstance on each instance root and NodeInstanceSource on
@@ -286,7 +259,9 @@ fn load_parsed(
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
     world.propagate_active_hierarchy();
+    #[cfg(feature = "dimension-3d")]
     world.propagate_transforms_3d();
+    #[cfg(feature = "dimension-2d")]
     world.propagate_transforms_2d();
 
     for warning in &warnings {

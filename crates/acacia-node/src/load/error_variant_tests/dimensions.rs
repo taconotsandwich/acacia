@@ -434,11 +434,11 @@ dimension = "general"
         &mut world,
         &registry,
         toml,
-        Some(LocalTransform3D {
+        Some(NodeRootPlacement::D3(LocalTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
-        }),
+        })),
     );
     assert!(
         matches!(
@@ -477,11 +477,11 @@ scale = [1.0, 1.0]
         &mut world,
         &registry,
         toml,
-        Some(LocalTransform3D {
+        Some(NodeRootPlacement::D3(LocalTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
-        }),
+        })),
     );
     assert!(
         matches!(
@@ -520,11 +520,11 @@ scale = [1.0, 1.0, 1.0]
         &mut world,
         &registry,
         toml,
-        Some(LocalTransform3D {
+        Some(NodeRootPlacement::D3(LocalTransform3D {
             position: Vec3::new(5.0, 6.0, 7.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
-        }),
+        })),
     )
     .expect("3D-rooted asset accepts a root_transform override");
     let root = result.root_entities[0];

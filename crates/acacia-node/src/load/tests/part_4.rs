@@ -29,205 +29,54 @@ fixed = []
 
 #[cfg(feature = "scripting")]
 #[test]
-fn missing_types_null_every_owner_shape_warn_deterministically_and_save_survivors() {
+fn missing_reference_types_are_rejected_before_spawning() {
     let source_file = missing_type_node_file();
 
     let mut preview_world = setup_world();
     preview_world.insert_resource(missing_type_reference_field_map());
     let mut preview = source_file.clone();
-    let prepared =
-        prepare_reference_tables(&preview_world, &setup_registry(), &mut preview.nodes).unwrap();
-    assert_eq!(
-        prepared.warnings,
-        vec![
-            "Node 00000000-0000-0000-0000-000000000010 dropped serialized reference RID 2 because concrete type ID 0x000000000000beef is absent from the authoritative reference schema".to_string(),
-            "Node 00000000-0000-0000-0000-000000000010 dropped serialized reference RID 3 because concrete type ID 0x000000000000bef0 is absent from the authoritative reference schema".to_string(),
-        ]
-    );
-    assert_eq!(prepared.tables.len(), 1);
+    let preview_error =
+        prepare_reference_tables(&preview_world, &setup_registry(), &mut preview.nodes)
+            .unwrap_err();
+    assert!(matches!(
+        preview_error,
+        NodeError::ReferenceTable { ref message, .. }
+            if message.contains("RID 2")
+                && message.contains("unknown concrete type ID 0x000000000000beef")
+    ));
 
     let source = to_toml_string(&source_file).unwrap();
     let mut world = setup_world();
     world.insert_resource(missing_type_reference_field_map());
-    let loaded = load_node(&mut world, &setup_registry(), &source).unwrap();
-    let entity = loaded.all_entities[0];
-    let table = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-        .expect("surviving references must attach");
-    assert_eq!(table.len(), 2);
-    let first = table
-        .get(acacia_scripting_core::ReferenceId::new(1).unwrap())
-        .unwrap();
-    assert_eq!(first.concrete_type_id(), SURVIVING_REFERENCE_TYPE);
-    assert_eq!(first.fixed(), &0u64.to_le_bytes());
-    assert_eq!(first.dynamic()["Array"], rid_collection(&[0, 4]));
-    assert_eq!(first.dynamic()["List"], aggregate_collection(&[4], 7));
-    assert_eq!(first.dynamic()["Lookup"], rid_dictionary(&[(9, 0)]));
-    assert_eq!(first.dynamic()["Set"], aggregate_collection(&[0], 7));
-    assert_eq!(
-        table
-            .get(acacia_scripting_core::ReferenceId::new(4).unwrap())
-            .unwrap()
-            .fixed(),
-        &1u64.to_le_bytes()
-    );
-
-    let pending = world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .expect("authored script fields must remain staged");
-    let authored = acacia_scripting_core::field_tlv::decode_value_table(
-        &pending.scripts[REFERENCE_SCRIPT_NAME],
-    )
-    .unwrap();
-    assert_eq!(authored["Root"].as_integer(), Some(0));
-    assert_eq!(
-        authored["Targets"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|value| value.as_integer().unwrap())
-            .collect::<Vec<_>>(),
-        vec![0, 4]
-    );
-    let aggregate_set = authored["AggregateSet"].as_array().unwrap();
-    assert_eq!(aggregate_set.len(), 1);
-    assert_eq!(
-        aggregate_set[0].as_table().unwrap()["Target"].as_integer(),
-        Some(0)
-    );
-
-    let saved = save_node(
-        &world,
-        &setup_registry(),
-        Uuid::from_u128(0x99),
-        "Canonical surviving references",
-        &[entity],
-    )
-    .unwrap();
-    let saved_node = &saved.nodes[0];
-    assert_eq!(saved_node.refs.len(), 2);
-    assert!(saved_node.refs.get(2).is_none());
-    assert!(saved_node.refs.get(3).is_none());
-    assert_eq!(
-        saved_node.refs.get(1).unwrap().type_id(),
-        SURVIVING_REFERENCE_TYPE
-    );
-    assert_eq!(saved_node.refs.get(1).unwrap().fixed(), &0u64.to_le_bytes());
-    assert_eq!(
-        saved_node.refs.get(1).unwrap().dynamic()["Set"],
-        aggregate_collection(&[0], 7)
-    );
-    let saved_script = saved_node.scripts[REFERENCE_SCRIPT_NAME]
-        .as_table()
-        .unwrap();
-    assert_eq!(saved_script["Root"].as_integer(), Some(0));
-    assert_eq!(saved_script["AggregateSet"].as_array().unwrap().len(), 1);
+    let error = load_node(&mut world, &setup_registry(), &source).unwrap_err();
+    assert!(matches!(error, NodeError::ReferenceTable { .. }));
+    assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 
     let packed = crate::binary::write_binary(&source_file).unwrap();
     let unpacked = crate::binary::read_binary(&packed).unwrap();
     let mut packed_world = setup_world();
     packed_world.insert_resource(missing_type_reference_field_map());
-    let packed_loaded = load_node_file(&mut packed_world, &setup_registry(), &unpacked).unwrap();
-    let packed_table = packed_world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(packed_loaded.all_entities[0])
-        .unwrap();
-    assert_eq!(packed_table.len(), 2);
-    assert_eq!(
-        packed_table
-            .get(acacia_scripting_core::ReferenceId::new(1).unwrap())
-            .unwrap()
-            .concrete_type_id(),
-        SURVIVING_REFERENCE_TYPE
-    );
+    let packed_error =
+        load_node_file(&mut packed_world, &setup_registry(), &unpacked).unwrap_err();
+    assert!(matches!(packed_error, NodeError::ReferenceTable { .. }));
+    assert!(packed_world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
 #[cfg(feature = "scripting")]
 #[test]
-fn reusable_instantiation_drops_missing_types_into_fresh_canonical_tables() {
+fn reusable_instantiation_rejects_missing_reference_types_before_spawning() {
     let source = missing_type_node_file();
     let mut world = setup_world();
     world.insert_resource(missing_type_reference_field_map());
 
-    let first = instantiate_node_file(&mut world, &setup_registry(), &source, None).unwrap();
-    let first_entity = first.all_entities[0];
-    let first_table = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(first_entity)
-        .unwrap();
-    let first_owner = first_table.owner();
-    assert_eq!(first_table.entity(), Some(first_entity));
-    assert_eq!(first_table.len(), 2);
-    assert_eq!(
-        first_table
-            .get(acacia_scripting_core::ReferenceId::new(1).unwrap())
-            .unwrap()
-            .concrete_type_id(),
-        SURVIVING_REFERENCE_TYPE
-    );
-
-    let second = instantiate_node_file(&mut world, &setup_registry(), &source, None).unwrap();
-    let second_entity = second.all_entities[0];
-    let second_table = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(second_entity)
-        .unwrap();
-    assert_eq!(second_table.entity(), Some(second_entity));
-    assert_eq!(second_table.len(), 2);
-    assert_ne!(second_table.owner(), first_owner);
-    assert_ne!(first_entity, second_entity);
+    let error = instantiate_node_file(&mut world, &setup_registry(), &source, None).unwrap_err();
+    assert!(matches!(error, NodeError::ReferenceTable { .. }));
+    assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
 #[cfg(feature = "scripting")]
 #[test]
-fn all_missing_reference_entries_leave_no_empty_table_and_null_script_roots() {
-    let mut source = missing_type_node_file();
-    let mut refs = crate::file::SerializedReferenceTable::new();
-    refs.insert(
-        2,
-        crate::file::SerializedReferenceEntry::new(
-            MISSING_REFERENCE_TYPE,
-            vec![0xff],
-            std::collections::BTreeMap::new(),
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    source.nodes[0].refs = refs;
-    let mut script = acacia_binary::Table::new();
-    script.insert("Root".to_string(), acacia_binary::Value::Integer(2));
-    source.nodes[0].scripts.insert(
-        REFERENCE_SCRIPT_NAME.to_string(),
-        acacia_binary::Value::Table(script),
-    );
-
-    let mut world = setup_world();
-    world.insert_resource(missing_type_reference_field_map());
-    let loaded = load_node_file(&mut world, &setup_registry(), &source).unwrap();
-    let entity = loaded.all_entities[0];
-    assert!(world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-        .is_none());
-    let pending = world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .unwrap();
-    let authored = acacia_scripting_core::field_tlv::decode_value_table(
-        &pending.scripts[REFERENCE_SCRIPT_NAME],
-    )
-    .unwrap();
-    assert_eq!(authored["Root"].as_integer(), Some(0));
-
-    let saved = save_node(
-        &world,
-        &setup_registry(),
-        Uuid::from_u128(0x99),
-        "All missing",
-        &[entity],
-    )
-    .unwrap();
-    assert!(saved.nodes[0].refs.is_empty());
-}
-
-#[cfg(feature = "scripting")]
-#[test]
-fn missing_type_repair_keeps_other_reference_failures_transactional() {
+fn reference_validation_keeps_other_failures_transactional() {
     let empty_entry = |type_id, next| surviving_reference_entry(type_id, next, &[], &[], &[], &[]);
     let file_with = |refs: crate::file::SerializedReferenceTable, scripts: acacia_binary::Table| {
         let mut file = missing_type_node_file();
@@ -495,8 +344,11 @@ NewValue = 2
         world_toml,
         &mut StaticResolver(source),
     )
-    .expect_err("scripted instance expansion without field-map metadata must fail");
-    assert!(matches!(error, NodeError::ScriptFieldMapRequired));
+    .expect_err("scripted instance expansion without selected host metadata must fail");
+    assert!(matches!(
+        error,
+        NodeError::UnclaimedScriptFields { ref script, .. } if script == "Game.Script"
+    ));
     assert!(
         world.lookup_by_id(Uuid::from_u128(0x703)).is_none(),
         "failure must be atomic"

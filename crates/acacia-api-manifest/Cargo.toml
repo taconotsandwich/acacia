@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 serde.workspace = true
 thiserror.workspace = true
 

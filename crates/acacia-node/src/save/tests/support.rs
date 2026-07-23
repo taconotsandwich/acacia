@@ -1,6 +1,6 @@
 use super::*;
 pub(super) use crate::registry::NodeComponentRegistry;
-pub(super) use acacia_api_desc::{FieldDescriptor, FieldType};
+pub(super) use acacia_api_desc::FieldType;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;

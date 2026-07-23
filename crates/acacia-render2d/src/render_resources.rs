@@ -103,7 +103,7 @@ impl SpriteRenderResources {
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
         #[cfg(feature = "lighting-2d")]
         let normal_bgl = normal_bind_group_layout(gpu)?;
-        let sample_count = settings.valid_sample_count();
+        let sample_count = settings.sample_count();
 
         let pipeline_premul = create_sprite_pipeline(
             gpu,
@@ -313,7 +313,7 @@ impl SpriteRenderResources {
         target_format: acacia_gpu::api::TextureFormat,
         settings: &RenderTargetSettings,
     ) -> bool {
-        self.color_format == target_format && self.sample_count == settings.valid_sample_count()
+        self.color_format == target_format && self.sample_count == settings.sample_count()
     }
 }
 

@@ -15,6 +15,7 @@ use crate::serde_helpers::{bool_field, float_field, int_field};
 const SCHEMA_NAME: &str = "Camera2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Camera2D";
 
+#[cfg(any(feature = "authoring", test))]
 fn clear_mode_to_str(mode: u8) -> &'static str {
     match mode {
         0 => "Skybox",
@@ -42,8 +43,11 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<Camera2D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let c = world.get_component::<Camera2D>(entity)?;
+        let Some(c) = world.get_component::<Camera2D>(entity) else {
+            return Ok(None);
+        };
         let mut t = acacia_binary::Table::new();
         t.insert("Zoom".into(), acacia_binary::Value::Float(c.zoom as f64));
         t.insert(
@@ -95,7 +99,7 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             "ClearMode".into(),
             acacia_binary::Value::String(clear_mode_to_str(c.clear_mode).into()),
         );
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -157,6 +161,7 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert("Zoom".into(), acacia_binary::Value::Float(1.0));
@@ -179,112 +184,119 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             "ClearMode".into(),
             acacia_binary::Value::String("SolidColor".into()),
         );
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
-        SCHEMA_NAME,
-        SCHEMA_NAME,
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires2D,
-    );
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Zoom",
-        "Zoom",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "BackgroundR",
-        "Background R",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "BackgroundG",
-        "Background G",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "BackgroundB",
-        "Background B",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "BackgroundA",
-        "Background A",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ViewportX",
-        "Viewport X",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ViewportY",
-        "Viewport Y",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ViewportWidth",
-        "Viewport Width",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ViewportHeight",
-        "Viewport Height",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "TargetTexture",
-        "Target Texture",
-        desc::FieldType::U64,
-    ));
-    cd.fields
-        .push(culling_mask_field("CullingMask", "Culling Mask"));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Priority",
-        "Priority",
-        desc::FieldType::I32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "Enabled",
-        "Enabled",
-        desc::FieldType::Bool,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ClearMode",
-        "Clear Mode",
-        desc::FieldType::Enum {
-            variants: vec![
+    let cd = {
+        let mut cd = desc::component_descriptor!(
+            desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
+            SCHEMA_NAME,
+            SCHEMA_NAME,
+            desc::ComponentCategory::Rendering,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Requires2D,
+        );
+        cd.fields.push(desc::field_descriptor!(
+            "Zoom",
+            "Zoom",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "BackgroundR",
+            "Background R",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "BackgroundG",
+            "Background G",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "BackgroundB",
+            "Background B",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "BackgroundA",
+            "Background A",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ViewportX",
+            "Viewport X",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ViewportY",
+            "Viewport Y",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ViewportWidth",
+            "Viewport Width",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ViewportHeight",
+            "Viewport Height",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "TargetTexture",
+            "Target Texture",
+            desc::FieldType::U64,
+        ));
+        cd.fields
+            .push(culling_mask_field("CullingMask", "Culling Mask"));
+        cd.fields.push(desc::field_descriptor!(
+            "Priority",
+            "Priority",
+            desc::FieldType::I32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "Enabled",
+            "Enabled",
+            desc::FieldType::Bool,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ClearMode",
+            "Clear Mode",
+            desc::enum_field_type!(vec![
                 "Skybox".to_string(),
                 "SolidColor".to_string(),
                 "DepthOnly".to_string(),
                 "DontClear".to_string(),
-            ],
-        },
-    ));
+            ]),
+        ));
+        cd
+    };
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 /// Mark a `U32` field as a 32-bit layer bitmask so the inspector renders the
 /// layer-mask checklist (decoding authored layer names, and "All"/"None"
 /// summaries) instead of a raw integer -- mirrors
 /// `acacia_physics3d::node_descriptors::layer_mask_field`.
-fn culling_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    let mut descriptor = desc::FieldDescriptor::new(name, display_name, desc::FieldType::U32);
-    descriptor
-        .attributes
-        .push(desc::FieldAttribute::marker("Flags"));
+fn culling_mask_field(name: &'static str, _display_name: &'static str) -> desc::FieldDescriptor {
+    let descriptor = desc::field_descriptor!(name, _display_name, desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let descriptor = {
+        let mut descriptor = descriptor;
+        descriptor
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        descriptor
+    };
     descriptor
 }
 
@@ -294,6 +306,7 @@ mod tests {
     use acacia_ecs::World;
 
     #[test]
+    #[cfg(feature = "authoring")]
     fn culling_mask_field_carries_flags_marker() {
         let mut registry = NodeComponentRegistry::new();
         register_camera2d_descriptor(&mut registry);
@@ -340,7 +353,7 @@ mod tests {
         );
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 

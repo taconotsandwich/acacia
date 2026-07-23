@@ -21,6 +21,19 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::components::VideoPlayer;
 
+macro_rules! enum_field {
+    ($name:expr, $display_name:expr, $variants:expr $(,)?) => {
+        field(
+            $name,
+            $display_name,
+            desc::enum_field_type!($variants
+                .iter()
+                .map(|variant| variant.to_string())
+                .collect()),
+        )
+    };
+}
+
 /// Register the [`VideoPlayer`] node descriptor under `acacia.video.VideoPlayer`.
 ///
 /// Called from [`VideoPlugin::build`](crate::plugin::VideoPlugin). Self-guards
@@ -37,7 +50,7 @@ pub fn register_video_descriptors(registry: &mut NodeComponentRegistry) {
 }
 
 fn video_player_descriptor() -> desc::ComponentDescriptor {
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.video.VideoPlayer").unwrap(),
         "VideoPlayer",
         "Video Player",
@@ -63,14 +76,14 @@ fn video_player_descriptor() -> desc::ComponentDescriptor {
 fn video_player_fields() -> Vec<desc::FieldDescriptor> {
     vec![
         asset_ref_field("clip", "Clip"),
-        enum_field(
+        enum_field!(
             "render_mode",
             "Render Mode",
             &["MaterialOverride", "ApiOnly"],
         ),
         field("looping", "Looping", desc::FieldType::Bool),
         field("speed", "Speed", desc::FieldType::F32),
-        enum_field(
+        enum_field!(
             "desired_state",
             "Desired State",
             &["Stopped", "Playing", "Paused"],
@@ -80,10 +93,10 @@ fn video_player_fields() -> Vec<desc::FieldDescriptor> {
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
@@ -91,20 +104,6 @@ fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::Fiel
         name,
         display_name,
         desc::FieldType::AssetRef { asset_type: None },
-    )
-}
-
-fn enum_field(
-    name: &'static str,
-    display_name: &'static str,
-    variants: &[&str],
-) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::FieldType::Enum {
-            variants: variants.iter().map(|v| v.to_string()).collect(),
-        },
     )
 }
 

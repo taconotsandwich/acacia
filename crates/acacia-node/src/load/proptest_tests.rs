@@ -1,7 +1,7 @@
 use super::*;
 use crate::registry::NodeComponentRegistry;
 use crate::save::{save_node, to_toml_string};
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
@@ -28,7 +28,11 @@ fn setup_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<TestSpeed>(
         "TestSpeed",
-        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!(
+            "value",
+            "Value",
+            FieldType::F32
+        )],
     );
     registry
 }

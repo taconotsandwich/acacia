@@ -5,6 +5,11 @@ edition = "2021"
 
 [features]
 default = []
+authoring = [
+    "runtime",
+    "acacia-api-desc/authoring",
+    "acacia-node/authoring",
+]
 runtime = [
     "dep:acacia-api-desc",
     "dep:acacia-core",

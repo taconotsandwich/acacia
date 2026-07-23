@@ -4,31 +4,46 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["console", "scripting", "dimension-2d", "dimension-3d"]
-authoring = ["dep:toml", "dimension-2d", "dimension-3d"]
-dimension-2d = []
-dimension-3d = []
+default = ["console", "managed-scripting", "dimension-2d", "dimension-3d"]
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-ecs/authoring",
+    "dep:serde_json",
+    "dep:toml",
+    "managed-scripting",
+    "acacia-scripting-core/managed",
+    "dimension-2d",
+    "dimension-3d",
+]
+dimension-2d = [
+    "acacia-ecs/dimension-2d",
+    "acacia-scripting-core?/dimension-2d",
+]
+dimension-3d = [
+    "acacia-ecs/dimension-3d",
+    "acacia-scripting-core?/dimension-3d",
+]
 # Registers the `node.load` console command. Off: the console crate stays out
 # of the dependency graph and no console commands are exported.
 console = ["dep:acacia-console"]
-# Managed-script integration: save/load of per-node `scripts` tables (via
-# PendingScriptFields staging and the script field map) and the scripting-core
-# dimension guard installed by `ensure_node_runtime`. Off: script tables in
-# node files are ignored on load (with a warning) and saves emit empty
-# `scripts` tables.
+# Script-table decoding and PendingScriptFields staging shared by Rust and
+# managed scripts. Off: node files carrying script tables are rejected; the
+# runtime has no save/authoring surface.
 scripting = ["dep:acacia-scripting-core"]
+managed-scripting = ["scripting", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid.workspace = true
 glam.workspace = true
@@ -36,8 +51,11 @@ thiserror.workspace = true
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 proptest.workspace = true
 insta.workspace = true
+serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 
 [[test]]
@@ -49,3 +67,8 @@ required-features = ["authoring"]
 name = "transform_2d_node"
 path = "tests/transform_2d_node.rs"
 required-features = ["authoring"]
+
+[[test]]
+name = "rust_scripting_boundary"
+path = "tests/rust_scripting_boundary.rs"
+required-features = ["scripting", "dimension-2d"]

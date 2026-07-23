@@ -3,10 +3,13 @@ name = "acacia-api-desc"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+authoring = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
-acacia-core = { path = "../acacia-core" }
-serde.workspace = true
-serde_json.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 uuid.workspace = true
 xxhash-rust.workspace = true

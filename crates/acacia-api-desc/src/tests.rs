@@ -1,7 +1,7 @@
 use super::*;
 
 fn transform_descriptor() -> ComponentDescriptor {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = crate::component_descriptor!(
         DescriptorKey::new("acacia.core.Transform3D").unwrap(),
         "Transform3D",
         "Transform3D",
@@ -9,19 +9,19 @@ fn transform_descriptor() -> ComponentDescriptor {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "position",
         "Position",
         FieldType::Vec3,
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "rotation",
         "Rotation",
         FieldType::Quat,
     ));
     descriptor
         .fields
-        .push(FieldDescriptor::new("scale", "Scale", FieldType::Vec3));
+        .push(crate::field_descriptor!("scale", "Scale", FieldType::Vec3));
     descriptor
 }
 
@@ -42,9 +42,10 @@ fn descriptor_rejects_wrong_id() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn schema_one_reference_field_rejects_unknown_properties() {
     let mut descriptor = transform_descriptor();
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {
@@ -69,6 +70,7 @@ fn dimension_defaults_to_any() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn dimension_round_trips_through_json() {
     let descriptor = transform_descriptor();
     assert_eq!(descriptor.dimension, ComponentDimension::Requires3D);
@@ -79,6 +81,7 @@ fn dimension_round_trips_through_json() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn descriptor_without_dimension_field_is_rejected() {
     let key = DescriptorKey::new("acacia.core.Name").unwrap();
     let id = key.descriptor_id();
@@ -102,6 +105,7 @@ fn descriptor_without_dimension_field_is_rejected() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn typed_component_reference_round_trips_through_json() {
     let component_type =
         DescriptorRef::new(DescriptorKey::new("acacia.render3d.Camera3D").unwrap());
@@ -124,6 +128,7 @@ fn typed_component_reference_round_trips_through_json() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn generated_reference_field_type_round_trips_exactly() {
     let enemy_id = xxhash_rust::xxh64::xxh64(b"Game.EnemyTarget", 0);
     let friendly_id = xxhash_rust::xxh64::xxh64(b"Game.FriendlyTarget", 0);
@@ -156,7 +161,7 @@ fn generated_reference_field_type_round_trips_exactly() {
 #[test]
 fn reference_contract_implementers_must_be_strictly_ordered() {
     let mut descriptor = transform_descriptor();
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {
@@ -200,7 +205,7 @@ fn reference_contract_order_matches_dotnet_utf16_ordinal_order() {
         type_id: xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0),
     };
     let mut descriptor = transform_descriptor();
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {
@@ -225,7 +230,7 @@ fn reference_contract_order_matches_dotnet_utf16_ordinal_order() {
 #[test]
 fn reference_contract_rejects_malformed_dotted_type_names() {
     let mut descriptor = transform_descriptor();
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(crate::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {

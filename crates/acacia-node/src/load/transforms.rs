@@ -1,5 +1,7 @@
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use uuid::Uuid;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::error::NodeError;
 
 #[cfg(feature = "dimension-2d")]
@@ -19,6 +21,7 @@ use glam::{Quat, Vec3};
 #[cfg(feature = "dimension-3d")]
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn transform_error(
     node_id: Uuid,
     component: &'static str,
@@ -30,6 +33,7 @@ fn transform_error(
     }
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn validate_finite_array<const N: usize>(
     node_id: Uuid,
     component: &'static str,
@@ -119,4 +123,34 @@ pub(super) fn validate_root_transform_override(
         rotation: normalize_rotation(node_id, transform.rotation.to_array())?,
         scale: transform.scale,
     })
+}
+
+#[cfg(feature = "dimension-2d")]
+pub(super) fn validate_root_transform_2d_override(
+    node_id: Uuid,
+    transform: LocalTransform2D,
+) -> Result<LocalTransform2D, NodeError> {
+    validate_finite_array(
+        node_id,
+        "LocalTransform2D",
+        "root_transform.position",
+        &transform.position.to_array(),
+    )?;
+    validate_finite_array(
+        node_id,
+        "LocalTransform2D",
+        "root_transform.scale",
+        &transform.scale.to_array(),
+    )?;
+    if !transform.rotation.is_finite() {
+        return Err(transform_error(
+            node_id,
+            "LocalTransform2D",
+            format!(
+                "root_transform.rotation must be finite, got {}",
+                transform.rotation
+            ),
+        ));
+    }
+    Ok(transform)
 }

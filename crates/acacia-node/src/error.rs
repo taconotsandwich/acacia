@@ -19,11 +19,37 @@ pub enum NodeError {
     #[error("component deserialization error: {component}: {message}")]
     ComponentDeserialize { component: String, message: String },
 
+    #[error("component serialization error: {component}: {message}")]
+    ComponentSerialize { component: String, message: String },
+
     #[error("node value deserialization error: {0}")]
     ValueDeserialize(String),
 
     #[error("script field normalization error for {script}: {message}")]
     ScriptFieldNormalization { script: String, message: String },
+
+    #[error(
+        "node {node} authored fields for script {script}, but no selected script host owns that script"
+    )]
+    UnclaimedScriptFields { node: uuid::Uuid, script: String },
+
+    #[error("script fields for {script} on node {node} must be a table")]
+    InvalidScriptFields { node: uuid::Uuid, script: String },
+
+    #[error("script metadata for {script} on node {node} is invalid: {message}")]
+    InvalidScriptMetadata {
+        node: uuid::Uuid,
+        script: String,
+        message: String,
+    },
+
+    #[error(
+        "expanded node instance has an ambiguous reference for source node {source_node} in scope {source_scope}"
+    )]
+    AmbiguousInstanceReference {
+        source_scope: uuid::Uuid,
+        source_node: uuid::Uuid,
+    },
 
     #[error("node {node} managed script {script} cannot be serialized: {message}")]
     ScriptStorage {
@@ -31,9 +57,6 @@ pub enum NodeError {
         script: String,
         message: String,
     },
-
-    #[error("scripted node-instance expansion requires a loaded field map")]
-    ScriptFieldMapRequired,
 
     #[error("node {node} serialized reference table requires a loaded scripting field map")]
     ReferenceFieldMapRequired { node: uuid::Uuid },

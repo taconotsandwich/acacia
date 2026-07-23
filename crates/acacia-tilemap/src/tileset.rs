@@ -17,7 +17,9 @@ use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::Handle;
 use acacia_render2d::{Rect2, TextureAtlas};
 use glam::{UVec2, Vec2};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
 // ---------------------------------------------------------------------------
 // Runtime types (no serde — these hold Handle<T>)
@@ -101,7 +103,8 @@ impl Asset for Tileset {}
 /// # or
 /// collision = { kind = "shape", points = [[0.0, 0.0], [16.0, 0.0], [16.0, 16.0]] }
 /// ```
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StoredTileCollision {
     Full,
@@ -109,7 +112,8 @@ pub enum StoredTileCollision {
 }
 
 /// On-disk representation of a [`TileDef`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileDef {
     pub sprite_rect: Rect2,
@@ -121,7 +125,8 @@ pub struct StoredTileDef {
 }
 
 /// On-disk representation of a [`Tileset`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileset {
     pub atlas: AssetId,

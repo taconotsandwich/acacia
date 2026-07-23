@@ -7,13 +7,30 @@ edition = "2021"
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-input/authoring",
+    "acacia-node/authoring",
+    "acacia-render/authoring",
+]
+dimension-2d = [
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-ui-paint/dimension-2d",
+]
+dimension-3d = [
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-ui-paint/dimension-3d",
+]
 server = []
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
@@ -41,3 +58,4 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }

@@ -81,7 +81,6 @@ dependencies = [
 name = "acacia-api-desc"
 version = "0.1.0"
 dependencies = [
- "acacia-core",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -176,6 +175,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.18",
+ "toml 0.8.23",
  "uuid",
  "wasm-bindgen",
  "web-sys",
@@ -205,9 +205,7 @@ name = "acacia-binary"
 version = "0.1.0"
 dependencies = [
  "serde",
- "serde_json",
  "thiserror 2.0.18",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -236,12 +234,14 @@ dependencies = [
  "acacia-node",
  "acacia-pkg",
  "acacia-project",
+ "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-storage",
  "acacia-ui-core",
+ "libloading 0.9.0",
  "semver",
  "serde",
  "serde_json",
@@ -353,6 +353,8 @@ dependencies = [
  "acacia-editor-cli",
  "acacia-engine-packages",
  "acacia-project",
+ "acacia-rhi",
+ "acacia-shader",
  "libc",
  "serde",
  "serde_json",
@@ -565,6 +567,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
@@ -575,6 +578,8 @@ dependencies = [
  "acacia-window",
  "glam 0.30.10",
  "image",
+ "serde",
+ "serde_json",
  "tempfile",
  "toml 0.8.23",
  "tracing",
@@ -1519,7 +1524,6 @@ dependencies = [
  "glam 0.30.10",
  "js-sys",
  "serde",
- "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "tracing",
@@ -1599,9 +1603,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "criterion",
- "dashmap",
  "glam 0.30.10",
- "rayon",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -1617,7 +1619,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation",
  "acacia-app",
- "acacia-asset",
  "acacia-audio",
  "acacia-behavior",
  "acacia-benchmark-support",

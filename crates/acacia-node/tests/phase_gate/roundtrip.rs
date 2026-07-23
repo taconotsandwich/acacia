@@ -72,19 +72,19 @@ fn setup_registry() -> NodeComponentRegistry {
     r.register_with_fields::<Health>(
         "Health",
         vec![
-            FieldDescriptor::new("hp", "HP", FieldType::U32),
-            FieldDescriptor::new("max_hp", "Max HP", FieldType::U32),
+            acacia_api_desc::field_descriptor!("hp", "HP", FieldType::U32),
+            acacia_api_desc::field_descriptor!("max_hp", "Max HP", FieldType::U32),
         ],
     );
     r.register_with_fields::<Speed>(
         "Speed",
-        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
     r.register_with_fields::<Damage>(
         "Damage",
         vec![
-            FieldDescriptor::new("amount", "Amount", FieldType::F32),
-            FieldDescriptor::new("kind", "Kind", FieldType::U32),
+            acacia_api_desc::field_descriptor!("amount", "Amount", FieldType::F32),
+            acacia_api_desc::field_descriptor!("kind", "Kind", FieldType::U32),
         ],
     );
     register_layers_node_descriptor(&mut r);

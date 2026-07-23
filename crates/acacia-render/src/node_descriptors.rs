@@ -12,10 +12,11 @@ use crate::skinned_mesh::SkinnedMeshRenderer;
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "SkinnedMeshRenderer3D";
     let type_id = ComponentTypeId::of::<SkinnedMeshRenderer>();
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = std::sync::Arc::new(|world, entity| {
-        world
+        Ok(world
             .get_component::<SkinnedMeshRenderer>(entity)
-            .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new()))
+            .map(|_| acacia_binary::Value::Table(acacia_binary::Table::new())))
     });
     let deserialize_fn: acacia_node::DeserializeFn =
         std::sync::Arc::new(move |world, entity, value| {
@@ -28,19 +29,21 @@ pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentReg
             world.add_component(entity, SkinnedMeshRenderer::default());
             Ok(())
         });
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(std::sync::Arc::new(|| {
-        acacia_binary::Value::Table(acacia_binary::Table::new())
+        Ok(acacia_binary::Value::Table(acacia_binary::Table::new()))
     }));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         render_descriptor("SkinnedMeshRenderer3D", "Skinned Mesh Renderer", Vec::new()),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegistry) {
@@ -64,8 +67,11 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "Decal3D";
     let type_id = ComponentTypeId::of::<Decal>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let decal = world.get_component::<Decal>(entity)?;
+        let Some(decal) = world.get_component::<Decal>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "material".to_string(),
@@ -87,7 +93,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             "channels".to_string(),
             acacia_binary::Value::Integer(decal.channels.bits() as i64),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -131,26 +137,33 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let mut default_table = acacia_binary::Table::new();
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "material".to_string(),
         acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert("priority".to_string(), acacia_binary::Value::Integer(0));
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "layer_mask".to_string(),
         acacia_binary::Value::Integer(u32::MAX as i64),
     );
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "channels".to_string(),
         acacia_binary::Value::Integer(DecalChannels::ALL.bits() as i64),
     );
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
-        acacia_binary::Value::Table(default_table.clone())
+        Ok(acacia_binary::Value::Table(default_table.clone()))
     }));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         render_descriptor(
             "Decal3D",
@@ -164,11 +177,12 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             ],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
@@ -225,8 +239,9 @@ fn render_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    #[cfg(feature = "authoring")]
     let display_name = dimensioned_component_display_name(name, display_name);
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(format!("acacia.render3d.{name}")).unwrap(),
         name,
         display_name,
@@ -240,6 +255,7 @@ fn render_descriptor(
     descriptor
 }
 
+#[cfg(feature = "authoring")]
 fn dimensioned_component_display_name(
     name: &'static str,
     display_name: &'static str,
@@ -253,10 +269,10 @@ fn dimensioned_component_display_name(
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
@@ -368,7 +384,9 @@ mod tests {
             DecalChannels::ALBEDO | DecalChannels::NORMAL
         );
 
-        let serialized = (descriptor.serialize_fn)(&world, entity).unwrap();
+        let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+            .unwrap()
+            .expect("Decal3D is present");
         let serialized = serialized.as_table().unwrap();
         let material_text = material.to_string();
         assert_eq!(

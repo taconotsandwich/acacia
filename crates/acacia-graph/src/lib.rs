@@ -12,7 +12,6 @@ mod descriptor;
 mod diagnostics;
 mod document;
 mod ids;
-mod migration;
 mod registry;
 mod source;
 mod transaction;
@@ -43,9 +42,6 @@ pub use document::{
 };
 pub use ids::{
     EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId,
-};
-pub use migration::{
-    GraphMigration, GraphMigrationError, GraphMigrationResult, GraphMigrationScope,
 };
 pub use registry::{
     EdgeKindRegistry, GraphRegistryError, GraphSchemaRegistry, GraphTypeRegistry, NodeKindRegistry,

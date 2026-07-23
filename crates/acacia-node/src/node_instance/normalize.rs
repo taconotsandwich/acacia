@@ -40,17 +40,22 @@ pub(super) use std::path::{Component, Path, PathBuf};
 
 pub(super) use uuid::Uuid;
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::field_map::{
     canonicalize_authored_script_table, FieldMapResource,
 };
 
 pub(super) use crate::error::NodeError;
-pub(super) use crate::file::{NodeData, NodeFile, Transform2DData, Transform3DData};
+#[cfg(feature = "dimension-2d")]
+pub(super) use crate::file::Transform2DData;
+#[cfg(feature = "dimension-3d")]
+pub(super) use crate::file::Transform3DData;
+pub(super) use crate::file::{NodeData, NodeFile};
 pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) use crate::plugin::NodeDimension;
 
-#[cfg(any(feature = "authoring", feature = "scripting", test))]
+#[cfg(any(feature = "authoring", feature = "managed-scripting", test))]
 use super::expand::{expand_all_instances, InstanceRootMeta};
 
 /// Node-key alias for the instance root inside the `structural` maps.
@@ -106,7 +111,7 @@ pub fn expand_project_node_instances(
 /// instances. The root file, each resolver-loaded source, every root/descendant
 /// override, and every structurally-added node are normalized independently
 /// before any deep merge.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 #[cfg(any(feature = "authoring", test))]
 pub fn expand_project_node_instances_with_field_map(
     node_file: NodeFile,
@@ -126,7 +131,7 @@ pub fn expand_project_node_instances_with_field_map(
 /// Normalize all script tables and all independently-authored override
 /// layers in a raw node file. Unknown script names and unrelated keys are
 /// preserved verbatim.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub fn normalize_node_file_script_fields(
     node_file: &mut NodeFile,
     field_map: &FieldMapResource,
@@ -139,7 +144,7 @@ pub fn normalize_node_file_script_fields(
 
 /// Normalize a single node's authored script table and each independent
 /// override or structurally-added-node layer beneath it.
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub fn normalize_node_data_script_fields(
     node: &mut NodeData,
     field_map: &FieldMapResource,
@@ -151,7 +156,7 @@ pub fn normalize_node_data_script_fields(
     Ok(())
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub fn expand_all_instances_with_field_map(
     mut node_file: NodeFile,
     resolver: &mut dyn NodeInstanceResolver,
@@ -165,7 +170,7 @@ pub fn expand_all_instances_with_field_map(
     expand_all_instances(node_file, &mut resolver)
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn normalize_script_collection(
     scripts: &mut acacia_binary::Table,
     field_map: &FieldMapResource,
@@ -190,7 +195,7 @@ fn normalize_script_collection(
     Ok(())
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn normalize_override_layers(
     overrides: &mut acacia_binary::Table,
     field_map: &FieldMapResource,
@@ -245,13 +250,13 @@ fn normalize_override_layers(
     Ok(())
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 struct NormalizingResolver<'a, R> {
     inner: R,
     field_map: &'a FieldMapResource,
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 impl<R: NodeInstanceResolver> NodeInstanceResolver for NormalizingResolver<'_, R> {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         let mut source = self.inner.resolve(source_path)?;
@@ -260,7 +265,7 @@ impl<R: NodeInstanceResolver> NodeInstanceResolver for NormalizingResolver<'_, R
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 impl NodeInstanceResolver for NormalizingResolver<'_, &mut dyn NodeInstanceResolver> {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         let mut source = self.inner.resolve(source_path)?;

@@ -12,16 +12,10 @@ use crate::serde_helpers::float_field;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 
 pub fn register_ysort_descriptor(registry: &mut NodeComponentRegistry) {
-    register_marker(
-        registry,
-        "YSort",
-        "acacia.render2d.YSort",
-        "Y Sort",
-        |w, e| {
-            w.add_component(e, YSort);
-            Ok(())
-        },
-    );
+    register_marker(registry, "YSort", "acacia.render2d.YSort", |w, e| {
+        w.add_component(e, YSort);
+        Ok(())
+    });
 }
 
 pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) {
@@ -29,7 +23,6 @@ pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) 
         registry,
         "IsometricSort",
         "acacia.render2d.IsometricSort",
-        "Isometric Sort",
         |w, e| {
             w.add_component(e, IsometricSort);
             Ok(())
@@ -44,8 +37,11 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
     }
     let type_id = ComponentTypeId::of::<ParallaxLayer>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let p = world.get_component::<ParallaxLayer>(entity)?;
+        let Some(p) = world.get_component::<ParallaxLayer>(entity) else {
+            return Ok(None);
+        };
         let mut t = acacia_binary::Table::new();
         t.insert(
             "ScrollX".into(),
@@ -55,7 +51,7 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
             "ScrollY".into(),
             acacia_binary::Value::Float(p.scroll_factor.y as f64),
         );
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -76,48 +72,52 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert("ScrollX".into(), acacia_binary::Value::Float(1.0));
         t.insert("ScrollY".into(), acacia_binary::Value::Float(1.0));
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render2d.ParallaxLayer").unwrap(),
-        schema_name,
-        "Parallax Layer",
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires2D,
-    );
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ScrollX",
-        "Scroll X",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::FieldDescriptor::new(
-        "ScrollY",
-        "Scroll Y",
-        desc::FieldType::F32,
-    ));
+    let cd = {
+        let mut cd = desc::component_descriptor!(
+            desc::DescriptorKey::new("acacia.render2d.ParallaxLayer").unwrap(),
+            schema_name,
+            "Parallax Layer",
+            desc::ComponentCategory::Rendering,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Requires2D,
+        );
+        cd.fields.push(desc::field_descriptor!(
+            "ScrollX",
+            "Scroll X",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "ScrollY",
+            "Scroll Y",
+            desc::FieldType::F32,
+        ));
+        cd
+    };
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 fn register_marker(
     registry: &mut NodeComponentRegistry,
     schema_name: &'static str,
     descriptor_key: &'static str,
-    display_name: &'static str,
     add_component: fn(&mut acacia_ecs::World, acacia_core::Entity) -> Result<(), NodeError>,
 ) {
     if registry.get_by_name(schema_name).is_some() {
@@ -130,40 +130,52 @@ fn register_marker(
     };
     let type_id = type_id_owner();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(move |world, entity| {
-        match schema_name {
+        let present = match schema_name {
             "YSort" => world.get_component::<YSort>(entity).map(|_| ()),
             "IsometricSort" => world.get_component::<IsometricSort>(entity).map(|_| ()),
             _ => None,
-        }?;
-        Some(acacia_binary::Value::Table(acacia_binary::Table::new()))
+        };
+        if present.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(acacia_binary::Value::Table(
+            acacia_binary::Table::new(),
+        )))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn =
         Arc::new(move |world, entity, _value| add_component(world, entity));
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        acacia_binary::Value::Table(acacia_binary::Table::new())
+        Ok(acacia_binary::Value::Table(acacia_binary::Table::new()))
     }));
 
-    let cd = desc::ComponentDescriptor::new(
+    let cd = desc::component_descriptor!(
         desc::DescriptorKey::new(descriptor_key).unwrap(),
         schema_name,
-        display_name,
+        match schema_name {
+            "YSort" => "Y Sort",
+            "IsometricSort" => "Isometric Sort",
+            _ => schema_name,
+        },
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
     );
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 #[cfg(test)]
@@ -182,7 +194,7 @@ mod tests {
         world.add_component(e, YSort);
 
         let d = registry.get_by_name("YSort").unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
@@ -205,7 +217,7 @@ mod tests {
         );
 
         let d = registry.get_by_name("ParallaxLayer").unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 

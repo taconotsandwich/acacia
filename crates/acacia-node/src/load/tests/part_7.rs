@@ -1,10 +1,6 @@
-/// Without the `scripting` feature there is no PendingScriptFields staging
-/// component: a file carrying script tables still loads its nodes, transforms,
-/// and components, the script tables are ignored, and a re-save emits an empty
-/// `scripts` table.
 #[cfg(not(feature = "scripting"))]
 #[test]
-fn scripting_off_round_trip_loads_nodes_and_drops_scripts() {
+fn scripting_off_rejects_script_tables_before_spawning() {
     let registry = setup_registry();
     let toml_str = r#"
 [node_file]
@@ -28,27 +24,9 @@ Speed = 5.0
 "#;
 
     let mut world = setup_world();
-    let result = load_node(&mut world, &registry, toml_str).unwrap();
-    assert_eq!(result.all_entities.len(), 1);
-
-    let entity = result.all_entities[0];
-    let transform = world
-        .get_component::<LocalTransform3D>(entity)
-        .expect("node with script tables must still load its transform");
-    assert_eq!(transform.position, Vec3::new(1.0, 2.0, 3.0));
-
-    let tree = save_node(
-        &world,
-        &registry,
-        result.node_id,
-        &result.node_name,
-        &result.all_entities,
-    )
-    .unwrap();
-    assert!(
-        tree.nodes[0].scripts.is_empty(),
-        "without the scripting feature the saved scripts table must be empty"
-    );
+    let error = load_node(&mut world, &registry, toml_str).unwrap_err();
+    assert!(matches!(error, NodeError::UnclaimedScriptFields { .. }));
+    assert_eq!(world.alive_count(), 0);
 }
 
 /// Instantiating a node asset whose script holds a node-ref pointing at a
@@ -86,7 +64,7 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
-    world.insert_resource(field_map);
+    install_script_field_map(&mut world, field_map);
     let registry = setup_registry();
 
     // Two sibling nodes; the parent's RefHolder script references the child by
@@ -189,7 +167,7 @@ fn instantiate_leaves_external_node_ref_untouched() {
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
-    world.insert_resource(field_map);
+    install_script_field_map(&mut world, field_map);
     let registry = setup_registry();
 
     let external = "00000000-0000-0000-0000-0000000000ff";
@@ -277,7 +255,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
-    world.insert_resource(field_map);
+    install_script_field_map(&mut world, field_map);
     let registry = setup_registry();
 
     // Parent references two siblings by authoring id plus one external id that
@@ -489,7 +467,14 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     field_map.register_name("MapSetRefs".to_owned(), 0xF00D_0004);
 
     let mut world = setup_world();
-    world.insert_resource(field_map);
+    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    acacia_scripting_core::field_map::replace_script_reference_fields(
+        &mut reference_fields,
+        None,
+        &field_map,
+    )
+    .unwrap();
+    world.insert_resource(reference_fields);
 
     let authored = Uuid::parse_str("00000000-0000-0000-0000-0000000000a1").unwrap();
     let spawned = Uuid::parse_str("10000000-0000-0000-0000-0000000000a1").unwrap();
@@ -512,7 +497,7 @@ AggregateMap = [{{ Key = {{ Target = "{authored}" }}, Value = {{ Nested = {{ Tar
     ))
     .unwrap();
 
-    remap_node_ref_fields(&world, "MapSetRefs", &mut fields, &remap);
+    remap_node_ref_fields(&world, Uuid::nil(), "MapSetRefs", &mut fields, &remap).unwrap();
 
     let table = fields.as_table().unwrap();
     assert_eq!(

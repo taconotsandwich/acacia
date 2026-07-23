@@ -23,6 +23,19 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
+macro_rules! enum_field {
+    ($name:expr, $display_name:expr, $variants:expr $(,)?) => {
+        field(
+            $name,
+            $display_name,
+            desc::enum_field_type!($variants
+                .iter()
+                .map(|variant| variant.to_string())
+                .collect()),
+        )
+    };
+}
+
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
@@ -74,7 +87,7 @@ pub fn register_particle_emitter_2d_descriptor(registry: &mut NodeComponentRegis
 fn emitter_fields() -> Vec<desc::FieldDescriptor> {
     vec![
         asset_ref_field("effect", "Effect"),
-        enum_field("backend", "Backend", &["Cpu", "Gpu"]),
+        enum_field!("backend", "Backend", &["Cpu", "Gpu"]),
         field("seed", "Seed", desc::FieldType::U64),
         field("max_particles", "Max Particles", desc::FieldType::U32),
         field("auto_play", "Auto Play", desc::FieldType::Bool),
@@ -93,13 +106,14 @@ fn vfx_descriptor(
     } else {
         desc::ComponentDimension::Requires3D
     };
+    #[cfg(feature = "authoring")]
     let display_name = dimensioned_component_display_name(name, display_name);
     let key = if name.ends_with("2D") {
         "acacia.particles2d.ParticleSystem2D"
     } else {
         "acacia.particles3d.ParticleSystem3D"
     };
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(key).unwrap(),
         name,
         display_name,
@@ -111,6 +125,7 @@ fn vfx_descriptor(
     descriptor
 }
 
+#[cfg(feature = "authoring")]
 fn dimensioned_component_display_name(
     name: &'static str,
     display_name: &'static str,
@@ -124,10 +139,10 @@ fn dimensioned_component_display_name(
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
@@ -135,20 +150,6 @@ fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::Fiel
         name,
         display_name,
         desc::FieldType::AssetRef { asset_type: None },
-    )
-}
-
-fn enum_field(
-    name: &'static str,
-    display_name: &'static str,
-    variants: &[&str],
-) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::FieldType::Enum {
-            variants: variants.iter().map(|v| v.to_string()).collect(),
-        },
     )
 }
 

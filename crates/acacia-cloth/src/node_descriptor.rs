@@ -11,7 +11,7 @@ pub fn register_cloth_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 fn cloth_descriptor() -> desc::ComponentDescriptor {
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.cloth.Cloth3D").unwrap(),
         "Cloth3D",
         "Cloth3D",
@@ -52,10 +52,10 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 #[cfg(test)]

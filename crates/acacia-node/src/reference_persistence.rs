@@ -1,32 +1,24 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
 use acacia_scripting_core::field_map::{
-    blob_to_value_table, dynamic_binary_to_value, DynamicFieldKind, DynamicReferenceRole,
-    FieldBlobEntry, FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
-    FIELD_TAG_REFERENCE_RID,
+    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldMapResource, ReferenceFieldRole,
+    SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID,
 };
 use acacia_scripting_core::{
-    encode_owner_payload_from_value, ReferenceId, ReferenceMark, ReferenceRoleContract,
-    ReferenceRoot, ScriptReferenceTable,
+    encode_owner_payload_from_value, ReferenceMark, ReferenceRoleContract, ReferenceRoot,
+    ScriptReferenceTable,
 };
 
-use crate::file::{
-    decode_component_fields, encode_component_payload, try_decode_component_payload, NodeData,
-};
+use crate::file::{decode_component_fields, try_decode_component_payload, NodeData};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
-pub(crate) fn repair_and_sweep_node_references(
-    node: &mut NodeData,
+pub(crate) fn sweep_unreachable_node_references(
+    node: &NodeData,
     field_map: &FieldMapResource,
     registry: &NodeComponentRegistry,
     mut table: ScriptReferenceTable,
-    dropped: &BTreeSet<ReferenceId>,
 ) -> Result<ScriptReferenceTable, String> {
-    if !dropped.is_empty() {
-        repair_script_owners(node, field_map, &table, dropped)?;
-        repair_component_owners(node, field_map, registry, &table, dropped)?;
-    }
     let mark = mark_reachable_node_references(
         &node.components,
         &node.scripts,
@@ -111,162 +103,6 @@ fn collect_component_roots(
                 .roots_from_owner_payload(SerializedTypeOwnerKind::Script, layout.type_id, &payload)
                 .map_err(|error| format!("component owner {:?}: {error}", descriptor.name))?,
         );
-    }
-    Ok(())
-}
-
-fn repair_script_owners(
-    node: &mut NodeData,
-    field_map: &FieldMapResource,
-    table: &ScriptReferenceTable,
-    dropped: &BTreeSet<ReferenceId>,
-) -> Result<(), String> {
-    for (script_name, value) in &mut node.scripts {
-        let layout = field_map.get_by_name(script_name).ok_or_else(|| {
-            format!(
-                "script owner {script_name:?} has no authoritative field-map layout; reference reachability is unknown"
-            )
-        })?;
-        if !layout_contains_references(layout) {
-            continue;
-        }
-        let owner = value
-            .as_table_mut()
-            .ok_or_else(|| format!("script owner {script_name:?} payload is not a table"))?;
-        repair_owner_table(
-            owner,
-            layout,
-            table,
-            dropped,
-            &format!("script owner {script_name:?}"),
-        )?;
-    }
-    Ok(())
-}
-
-fn repair_component_owners(
-    node: &mut NodeData,
-    field_map: &FieldMapResource,
-    registry: &NodeComponentRegistry,
-    table: &ScriptReferenceTable,
-    dropped: &BTreeSet<ReferenceId>,
-) -> Result<(), String> {
-    let keys = node.components.keys().cloned().collect::<Vec<_>>();
-    for component_key in keys {
-        let descriptor = resolve_component_descriptor(registry, &component_key).ok_or_else(|| {
-            format!(
-                "component owner {component_key:?} has no authoritative descriptor; reference reachability is unknown"
-            )
-        })?;
-        if !descriptor
-            .component_descriptor
-            .fields
-            .iter()
-            .any(|field| field.ty.contains_reference())
-        {
-            continue;
-        }
-        let stored = node
-            .components
-            .get(&component_key)
-            .cloned()
-            .ok_or_else(|| format!("component owner {component_key:?} disappeared"))?;
-        let mut owner = decode_component_owner(&component_key, &stored, descriptor)?;
-        let layout = component_owner_layout(descriptor, field_map)?;
-        repair_owner_table(
-            &mut owner,
-            layout,
-            table,
-            dropped,
-            &format!("component owner {:?}", descriptor.name),
-        )?;
-        let repaired = if component_key.parse::<DescriptorId>().is_ok() {
-            encode_component_payload(
-                &descriptor.component_descriptor,
-                acacia_binary::Value::Table(owner),
-            )
-            .map_err(|message| format!("component owner {:?}: {message}", descriptor.name))?
-        } else {
-            acacia_binary::Value::Table(owner)
-        };
-        node.components.insert(component_key, repaired);
-    }
-    Ok(())
-}
-
-fn repair_owner_table(
-    owner: &mut acacia_binary::Table,
-    layout: &FieldBlobEntry,
-    table: &ScriptReferenceTable,
-    dropped: &BTreeSet<ReferenceId>,
-    label: &str,
-) -> Result<(), String> {
-    let payload = encode_owner_payload_from_value(layout, owner)
-        .map_err(|message| format!("{label}: {message}"))?;
-    let remapped = table
-        .schema()
-        .remap_owner_payload_references(
-            SerializedTypeOwnerKind::Script,
-            layout.type_id,
-            &payload,
-            |target| {
-                Ok(if dropped.contains(&target) {
-                    ReferenceId::NULL
-                } else {
-                    target
-                })
-            },
-        )
-        .map_err(|error| format!("{label}: {error}"))?;
-    table
-        .roots_from_owner_payload(SerializedTypeOwnerKind::Script, layout.type_id, &remapped)
-        .map_err(|error| format!("{label}: {error}"))?;
-
-    if remapped.fixed() != payload.fixed() {
-        let decoded = blob_to_value_table(remapped.fixed(), &layout.fields);
-        for field in &layout.fields {
-            if field.type_tag != FIELD_TAG_REFERENCE_RID
-                || owner_table_value(owner, &field.name).is_none()
-            {
-                continue;
-            }
-            let replacement = owner_table_value(&decoded, &field.name)
-                .cloned()
-                .ok_or_else(|| {
-                    format!(
-                        "{label}: fixed RID field {:?} could not be decoded",
-                        field.name
-                    )
-                })?;
-            *owner_table_value_mut(owner, &field.name).ok_or_else(|| {
-                format!("{label}: fixed RID field {:?} disappeared", field.name)
-            })? = replacement;
-        }
-    }
-
-    for field in &layout.dynamic_fields {
-        if !field.contains_reference_rid() || owner_table_value(owner, &field.name).is_none() {
-            continue;
-        }
-        let Some(original) = payload.dynamic().get(&field.name) else {
-            continue;
-        };
-        let remapped_bytes = remapped
-            .dynamic()
-            .get(&field.name)
-            .ok_or_else(|| format!("{label}: dynamic field {:?} disappeared", field.name))?;
-        if remapped_bytes == original {
-            continue;
-        }
-        let replacement = dynamic_binary_to_value(remapped_bytes, field).ok_or_else(|| {
-            format!(
-                "{label}: dynamic field {:?} could not be decoded",
-                field.name
-            )
-        })?;
-        *owner_table_value_mut(owner, &field.name)
-            .ok_or_else(|| format!("{label}: dynamic field {:?} disappeared", field.name))? =
-            replacement;
     }
     Ok(())
 }
@@ -496,26 +332,4 @@ fn validate_contract(
         ));
     }
     Ok(())
-}
-
-fn owner_table_value<'a>(
-    table: &'a acacia_binary::Table,
-    path: &str,
-) -> Option<&'a acacia_binary::Value> {
-    if let Some(value) = table.get(path) {
-        return Some(value);
-    }
-    let (head, tail) = path.split_once('.')?;
-    owner_table_value(table.get(head)?.as_table()?, tail)
-}
-
-fn owner_table_value_mut<'a>(
-    table: &'a mut acacia_binary::Table,
-    path: &str,
-) -> Option<&'a mut acacia_binary::Value> {
-    if table.contains_key(path) {
-        return table.get_mut(path);
-    }
-    let (head, tail) = path.split_once('.')?;
-    owner_table_value_mut(table.get_mut(head)?.as_table_mut()?, tail)
 }

@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::NodeError;
 use crate::registry::{
-    default_descriptor_ref_for_component, DefaultFn, DeserializeFn, NodeComponentDescriptor,
-    NodeComponentRegistry, SerializeFn,
+    default_descriptor_ref_for_component, DeserializeFn, NodeComponentDescriptor,
+    NodeComponentRegistry,
 };
+#[cfg(any(feature = "authoring", test))]
+use crate::registry::{DefaultFn, SerializeFn};
 
 /// Describes a component type discovered from C# reflection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -112,7 +114,7 @@ impl ComponentSchema {
     }
 
     pub fn to_component_descriptor(&self) -> desc::ComponentDescriptor {
-        let mut descriptor = desc::ComponentDescriptor::new(
+        let mut descriptor = desc::component_descriptor!(
             self.descriptor_key(),
             self.registered_name(),
             self.name.clone(),
@@ -191,9 +193,7 @@ impl FieldType {
             FieldType::Vec4 => desc::FieldType::Vec4,
             FieldType::Quat => desc::FieldType::Quat,
             FieldType::Color => desc::FieldType::Color,
-            FieldType::Enum(variants) => desc::FieldType::Enum {
-                variants: variants.clone(),
-            },
+            FieldType::Enum(_variants) => desc::enum_field_type!(_variants.clone()),
             FieldType::AssetRef(_) => desc::FieldType::AssetRef { asset_type: None },
             FieldType::EntityRef => desc::FieldType::EntityRef,
             FieldType::ComponentRef(component_type) => desc::FieldType::ComponentRef {
@@ -210,7 +210,7 @@ impl FieldType {
 
 impl FieldSchema {
     pub fn to_field_descriptor(&self) -> desc::FieldDescriptor {
-        let mut descriptor = desc::FieldDescriptor::new(
+        let mut descriptor = desc::field_descriptor!(
             &self.name,
             display_name_from_field(&self.name),
             self.field_type.to_descriptor_type(),
@@ -336,12 +336,6 @@ pub fn register_schema_components(
             .map(|name| Box::leak(name.clone().into_boxed_str()) as &'static str)
             .collect();
 
-        let serialize_fn: SerializeFn = Arc::new(move |world, entity| {
-            let dc = world.get_component::<DynamicComponents>(entity)?;
-            let table = dc.get(schema_name)?;
-            Some(acacia_binary::Value::Table(table.clone()))
-        });
-
         let default_for_deser = default_table.clone();
         let deserialize_fn: DeserializeFn = Arc::new(move |world, entity, value| {
             let table = value
@@ -367,20 +361,32 @@ pub fn register_schema_components(
             Ok(())
         });
 
-        let default_table_for_default_fn = default_table;
-        let default_fn: Option<DefaultFn> = Some(Arc::new(move || {
-            acacia_binary::Value::Table(default_table_for_default_fn.clone())
-        }));
-
-        registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        let descriptor = NodeComponentDescriptor::with_component_descriptor(
             schema_name,
             schema.to_component_descriptor(),
             type_id,
-            serialize_fn,
             deserialize_fn,
-            default_fn,
             requires,
-        ));
+        );
+        #[cfg(any(feature = "authoring", test))]
+        let descriptor = {
+            let serialize_fn: SerializeFn = Arc::new(move |world, entity| {
+                let Some(dc) = world.get_component::<DynamicComponents>(entity) else {
+                    return Ok(None);
+                };
+                Ok(dc
+                    .get(schema_name)
+                    .map(|table| acacia_binary::Value::Table(table.clone())))
+            });
+            let default_table_for_default_fn = default_table;
+            let default_fn: DefaultFn = Arc::new(move || {
+                Ok(acacia_binary::Value::Table(
+                    default_table_for_default_fn.clone(),
+                ))
+            });
+            descriptor.with_authoring(serialize_fn, Some(default_fn))
+        };
+        registry.register_custom(descriptor);
     }
 }
 

@@ -2,8 +2,7 @@ use super::*;
 use crate::registry::NodeComponentRegistry;
 use crate::save::{save_node, to_toml_string};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    FieldDescriptor, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, FieldType,
 };
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{GameTag, Name};
@@ -54,13 +53,13 @@ fn setup_registry() -> NodeComponentRegistry {
     registry.register_with_fields::<Health>(
         "Health",
         vec![
-            FieldDescriptor::new("hp", "HP", FieldType::U32),
-            FieldDescriptor::new("max_hp", "Max HP", FieldType::U32),
+            acacia_api_desc::field_descriptor!("hp", "HP", FieldType::U32),
+            acacia_api_desc::field_descriptor!("max_hp", "Max HP", FieldType::U32),
         ],
     );
     registry.register_with_fields::<Speed>(
         "Speed",
-        vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
     registry
 }
@@ -68,7 +67,7 @@ fn setup_registry() -> NodeComponentRegistry {
 #[cfg(feature = "scripting")]
 fn setup_reference_component_registry() -> NodeComponentRegistry {
     let mut registry = setup_registry();
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.ReferenceHolder").unwrap(),
         "GenericReferenceOwner",
         "Generic Reference Owner",
@@ -84,14 +83,14 @@ fn setup_reference_component_registry() -> NodeComponentRegistry {
         }],
     };
     descriptor.fields = vec![
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "Root",
             "Root",
             FieldType::Reference {
                 contract: contract.clone(),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "Targets",
             "Targets",
             FieldType::Array {
@@ -100,14 +99,14 @@ fn setup_reference_component_registry() -> NodeComponentRegistry {
                 }),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "AggregateSet",
             "Aggregate Set",
             FieldType::Array {
                 element: Box::new(FieldType::Table {
                     fields: vec![
-                        FieldDescriptor::new("Target", "Target", FieldType::Reference { contract }),
-                        FieldDescriptor::new("Marker", "Marker", FieldType::I32),
+                        acacia_api_desc::field_descriptor!("Target", "Target", FieldType::Reference { contract }),
+                        acacia_api_desc::field_descriptor!("Marker", "Marker", FieldType::I32),
                     ],
                 }),
             },
@@ -123,7 +122,7 @@ fn setup_reference_component_registry() -> NodeComponentRegistry {
 #[cfg(feature = "scripting")]
 fn setup_incomplete_reference_component_registry() -> NodeComponentRegistry {
     let mut registry = setup_registry();
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.ReferenceHolder").unwrap(),
         "GenericReferenceOwner",
         "Generic Reference Owner",
@@ -131,7 +130,7 @@ fn setup_incomplete_reference_component_registry() -> NodeComponentRegistry {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields = vec![FieldDescriptor::new(
+    descriptor.fields = vec![acacia_api_desc::field_descriptor!(
         "Root",
         "Root",
         FieldType::Reference {
@@ -172,7 +171,7 @@ dimension = "general"
     let loaded = load_node(&mut world, &setup_registry(), &source).expect("load named entity");
     let original = loaded.root_entities[0];
     let cloned = world
-        .clone_entity_recursive(original, None, None)
+        .clone_entity_recursive(original, None)
         .expect("clone named entity");
 
     let original_storage = world
@@ -316,7 +315,7 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
 
     let fixture = spawn_node_clone_safety_fixture(&mut world, "source-first");
     let first_clone = world
-        .clone_entity_recursive(fixture.root, None, None)
+        .clone_entity_recursive(fixture.root, None)
         .expect("first subtree clone");
     let first_remapped_child =
         cloned_instance_member(&world, first_clone, fixture.remapped_child_source);
@@ -431,7 +430,7 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
         .is_none());
 
     let second_clone = world
-        .clone_entity_recursive(fixture.root, None, None)
+        .clone_entity_recursive(fixture.root, None)
         .expect("second subtree clone");
     let second_remapped_child =
         cloned_instance_member(&world, second_clone, fixture.remapped_child_source);
@@ -467,7 +466,7 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
 
     let reverse = spawn_node_clone_safety_fixture(&mut world, "clone-first");
     let reverse_clone = world
-        .clone_entity_recursive(reverse.root, None, None)
+        .clone_entity_recursive(reverse.root, None)
         .expect("reverse-order subtree clone");
     world.despawn_recursive(reverse_clone);
     assert_eq!(

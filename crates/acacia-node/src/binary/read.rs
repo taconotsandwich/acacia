@@ -210,7 +210,11 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
         // `transform_kind` selects which transform table to decode; it does not
         // decide the node's dimension. The authored `dimension` marker is read
         // back verbatim below, so a transformless dimensional node keeps its kind.
-        let (transform_3d, transform_2d) = match transform_kind {
+        #[cfg(feature = "dimension-3d")]
+        let mut transform_3d = None;
+        #[cfg(feature = "dimension-2d")]
+        let mut transform_2d = None;
+        match transform_kind {
             TRANSFORM_KIND_3D => {
                 #[cfg(feature = "dimension-3d")]
                 {
@@ -218,7 +222,7 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
                         .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
                     let transform: Transform3DData = acacia_binary::from_value(value)
                         .map_err(|error| NodeError::BinaryDe(format!("transform_3d: {error}")))?;
-                    (Some(transform), None)
+                    transform_3d = Some(transform);
                 }
                 #[cfg(not(feature = "dimension-3d"))]
                 return Err(NodeError::BinaryDe(
@@ -232,14 +236,14 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
                         .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
                     let transform: Transform2DData = acacia_binary::from_value(value)
                         .map_err(|error| NodeError::BinaryDe(format!("transform_2d: {error}")))?;
-                    (None, Some(transform))
+                    transform_2d = Some(transform);
                 }
                 #[cfg(not(feature = "dimension-2d"))]
                 return Err(NodeError::BinaryDe(
                     "packed node requires the dimension-2d engine slice".to_string(),
                 ));
             }
-            TRANSFORM_KIND_NONE => (None, None),
+            TRANSFORM_KIND_NONE => {}
             other => {
                 return Err(NodeError::BinaryDe(format!(
                     "unsupported transform kind: {}",
@@ -341,7 +345,9 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
             order,
             parent,
             dimension,
+            #[cfg(feature = "dimension-3d")]
             transform_3d,
+            #[cfg(feature = "dimension-2d")]
             transform_2d,
             components,
             scripts,

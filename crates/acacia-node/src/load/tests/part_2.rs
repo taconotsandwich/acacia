@@ -401,6 +401,22 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
 }
 
 #[cfg(feature = "scripting")]
+fn install_script_field_map(
+    world: &mut World,
+    field_map: acacia_scripting_core::field_map::FieldMapResource,
+) {
+    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    acacia_scripting_core::field_map::replace_script_reference_fields(
+        &mut reference_fields,
+        None,
+        &field_map,
+    )
+    .unwrap();
+    world.insert_resource(reference_fields);
+    world.insert_resource(field_map);
+}
+
+#[cfg(feature = "scripting")]
 fn rid_collection(targets: &[u64]) -> Vec<u8> {
     let mut bytes = i32::try_from(targets.len()).unwrap().to_le_bytes().to_vec();
     for target in targets {
@@ -536,4 +552,57 @@ fn missing_type_node_file() -> crate::file::NodeFile {
             overrides: None,
         }],
     }
+}
+
+#[cfg(feature = "scripting")]
+fn valid_reference_node_file() -> crate::file::NodeFile {
+    let mut file = missing_type_node_file();
+    let node = &mut file.nodes[0];
+    let mut refs = crate::file::SerializedReferenceTable::new();
+    refs.insert(
+        1,
+        surviving_reference_entry(
+            SURVIVING_REFERENCE_TYPE,
+            4,
+            &[4],
+            &[4],
+            &[(9, 4)],
+            &[4],
+        ),
+    )
+    .unwrap();
+    refs.insert(
+        4,
+        surviving_reference_entry(SURVIVING_REFERENCE_TYPE, 1, &[], &[], &[], &[]),
+    )
+    .unwrap();
+    node.refs = refs;
+
+    let aggregate = |target| {
+        let mut value = acacia_binary::Table::new();
+        value.insert(
+            "Target".to_string(),
+            acacia_binary::Value::Integer(target),
+        );
+        value.insert("Marker".to_string(), acacia_binary::Value::Integer(7));
+        acacia_binary::Value::Table(value)
+    };
+    let mut script = acacia_binary::Table::new();
+    script.insert("Root".to_string(), acacia_binary::Value::Integer(1));
+    script.insert(
+        "Targets".to_string(),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Integer(1),
+            acacia_binary::Value::Integer(4),
+        ]),
+    );
+    script.insert(
+        "AggregateSet".to_string(),
+        acacia_binary::Value::Array(vec![aggregate(1), aggregate(4)]),
+    );
+    node.scripts.insert(
+        REFERENCE_SCRIPT_NAME.to_string(),
+        acacia_binary::Value::Table(script),
+    );
+    file
 }

@@ -1,39 +1,56 @@
-use serde::{Deserialize, Serialize};
-
 use crate::{DescriptorError, DescriptorKey, DescriptorRef};
 
-// ---------------------------------------------------------------------------
-// Field descriptors
-// ---------------------------------------------------------------------------
+#[cfg(feature = "authoring")]
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "authoring",
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct FieldDescriptor {
     pub name: String,
+    #[cfg(feature = "authoring")]
     pub display_name: String,
     pub ty: FieldType,
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_value: Option<DescriptorValue>,
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attributes: Vec<FieldAttribute>,
     pub visibility: FieldVisibility,
 }
 
 impl FieldDescriptor {
-    pub fn new(name: impl Into<String>, display_name: impl Into<String>, ty: FieldType) -> Self {
+    pub fn new(name: impl Into<String>, ty: FieldType) -> Self {
         Self {
             name: name.into(),
-            display_name: display_name.into(),
             ty,
+            #[cfg(feature = "authoring")]
+            display_name: String::new(),
+            #[cfg(feature = "authoring")]
             default_value: None,
+            #[cfg(feature = "authoring")]
             attributes: Vec::new(),
             visibility: FieldVisibility::default(),
         }
     }
+
+    #[cfg(feature = "authoring")]
+    pub fn with_display_name(mut self, display_name: impl Into<String>) -> Self {
+        self.display_name = display_name.into();
+        self
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "authoring",
+    serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)
+)]
 pub enum FieldType {
     Bool,
     I32,
@@ -48,15 +65,30 @@ pub enum FieldType {
     Vec4,
     Quat,
     Color,
-    Enum { variants: Vec<String> },
-    AssetRef { asset_type: Option<DescriptorRef> },
+    Enum {
+        #[cfg(feature = "authoring")]
+        variants: Vec<String>,
+    },
+    AssetRef {
+        asset_type: Option<DescriptorRef>,
+    },
     EntityRef,
-    ComponentRef { component_type: DescriptorRef },
-    Reference { contract: ReferenceContract },
-    Table { fields: Vec<FieldDescriptor> },
-    Array { element: Box<FieldType> },
+    ComponentRef {
+        component_type: DescriptorRef,
+    },
+    Reference {
+        contract: ReferenceContract,
+    },
+    Table {
+        fields: Vec<FieldDescriptor>,
+    },
+    Array {
+        element: Box<FieldType>,
+    },
     Bytes,
-    Custom { descriptor: DescriptorRef },
+    Custom {
+        descriptor: DescriptorRef,
+    },
 }
 
 impl FieldType {
@@ -101,8 +133,9 @@ impl FieldType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "authoring", serde(deny_unknown_fields))]
 pub struct ReferenceContract {
     pub declared_type: String,
     pub implementers: Vec<ReferenceImplementer>,
@@ -174,18 +207,25 @@ pub(crate) fn dotnet_ordinal_compare(left: &str, right: &str) -> std::cmp::Order
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "authoring", serde(deny_unknown_fields))]
 pub struct ReferenceImplementer {
     pub full_name: String,
     pub type_id: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "authoring",
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct FieldVisibility {
     pub serializable: bool,
+    #[cfg(feature = "authoring")]
     pub editor_visible: bool,
+    #[cfg(feature = "authoring")]
     pub script_visible: bool,
 }
 
@@ -193,7 +233,9 @@ impl FieldVisibility {
     pub const fn hidden_runtime() -> Self {
         Self {
             serializable: false,
+            #[cfg(feature = "authoring")]
             editor_visible: false,
+            #[cfg(feature = "authoring")]
             script_visible: false,
         }
     }
@@ -203,22 +245,27 @@ impl Default for FieldVisibility {
     fn default() -> Self {
         Self {
             serializable: true,
+            #[cfg(feature = "authoring")]
             editor_visible: true,
+            #[cfg(feature = "authoring")]
             script_visible: true,
         }
     }
 }
 
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct DescriptorValue(pub serde_json::Value);
 
+#[cfg(feature = "authoring")]
 impl DescriptorValue {
     pub fn new(value: impl Into<serde_json::Value>) -> Self {
         Self(value.into())
     }
 }
 
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FieldAttribute {
@@ -227,6 +274,7 @@ pub struct FieldAttribute {
     pub arguments: serde_json::Value,
 }
 
+#[cfg(feature = "authoring")]
 impl FieldAttribute {
     pub fn marker(name: impl Into<String>) -> Self {
         Self {
@@ -234,4 +282,38 @@ impl FieldAttribute {
             arguments: serde_json::Value::Null,
         }
     }
+}
+
+#[cfg(feature = "authoring")]
+#[macro_export]
+macro_rules! field_descriptor {
+    ($name:expr, $display_name:expr, $ty:expr $(,)?) => {
+        $crate::FieldDescriptor::new($name, $ty).with_display_name($display_name)
+    };
+}
+
+#[cfg(feature = "authoring")]
+#[macro_export]
+macro_rules! enum_field_type {
+    ($variants:expr $(,)?) => {
+        $crate::FieldType::Enum {
+            variants: $variants,
+        }
+    };
+}
+
+#[cfg(not(feature = "authoring"))]
+#[macro_export]
+macro_rules! enum_field_type {
+    ($variants:expr $(,)?) => {
+        $crate::FieldType::Enum {}
+    };
+}
+
+#[cfg(not(feature = "authoring"))]
+#[macro_export]
+macro_rules! field_descriptor {
+    ($name:expr, $display_name:expr, $ty:expr $(,)?) => {
+        $crate::FieldDescriptor::new($name, $ty)
+    };
 }

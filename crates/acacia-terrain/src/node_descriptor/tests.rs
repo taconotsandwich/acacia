@@ -36,7 +36,7 @@ fn descriptor_round_trips() {
     world.add_component(entity, terrain);
 
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity).unwrap();
 
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
@@ -127,7 +127,7 @@ fn streaming_source_descriptor_round_trips_enabled_state() {
     world.add_component(entity, TerrainStreamingSource { enabled: false });
 
     let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity).unwrap();
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 

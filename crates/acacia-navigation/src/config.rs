@@ -1,10 +1,16 @@
 //! Project-level navigation configuration loaded from `acacia.toml`
 //! (`[navigation]` table). Mirrors the layout documented in spec section 9.
 
+#[cfg(any(feature = "authoring", test))]
+use acacia_app::AuthoringSettingsProvider;
 use acacia_app::{SettingsError, SettingsProvider};
-use acacia_binary::{from_value, to_value, Table, Value};
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::to_value;
+use acacia_binary::{from_value, Table, Value};
 use acacia_ecs::Resource;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
 use crate::agent_type::AgentType;
 use crate::area::NavMeshArea;
@@ -12,7 +18,8 @@ use crate::bake::NavMeshBakeSettings;
 
 /// Bake defaults shared by all agent types. Mirrors `[navigation.bake]` in
 /// `acacia.toml`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NavigationBakeDefaults {
     /// Voxel cell size (horizontal).
     pub cell_size: f32,
@@ -61,7 +68,8 @@ impl NavigationBakeDefaults {
 
 /// RVO defaults shared by all agents. Mirrors `[navigation.avoidance]` in
 /// `acacia.toml`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NavigationAvoidanceDefaults {
     /// Time horizon for agent-agent avoidance (seconds).
     pub time_horizon: f32,
@@ -81,7 +89,8 @@ impl Default for NavigationAvoidanceDefaults {
 /// Navigation configuration parsed from `acacia.toml` `[navigation]` table.
 /// Registered as a [`SettingsProvider`] so the engine settings pipeline can
 /// load and save it.
-#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NavigationConfig {
     /// Project-defined agent types.
     #[serde(default)]
@@ -101,11 +110,15 @@ impl Resource for NavigationConfig {}
 
 impl SettingsProvider for NavigationConfig {
     const KEY: &'static str = "navigation";
-    const DISPLAY_NAME: &'static str = "Navigation";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         from_value(Value::Table(table.clone())).map_err(SettingsError::from)
     }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for NavigationConfig {
+    const DISPLAY_NAME: &'static str = "Navigation";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let value = to_value(self)?;

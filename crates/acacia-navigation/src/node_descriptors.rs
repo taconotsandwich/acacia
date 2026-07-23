@@ -14,6 +14,25 @@ use crate::components::{
 };
 use crate::off_mesh_link::OffMeshLink;
 
+#[cfg(feature = "authoring")]
+macro_rules! field_with_range {
+    ($name:expr, $display_name:expr, $ty:expr, $min:expr, $max:expr $(,)?) => {{
+        let mut descriptor = desc::field_descriptor!($name, $display_name, $ty);
+        descriptor.attributes.push(desc::FieldAttribute {
+            name: "Range".to_string(),
+            arguments: serde_json::json!({ "min": $min, "max": $max }),
+        });
+        descriptor
+    }};
+}
+
+#[cfg(not(feature = "authoring"))]
+macro_rules! field_with_range {
+    ($name:expr, $display_name:expr, $ty:expr, $min:expr, $max:expr $(,)?) => {
+        desc::field_descriptor!($name, $display_name, $ty)
+    };
+}
+
 pub fn register_nav_mesh_surface_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<NavMeshSurface>(
         "NavMeshSurface",
@@ -78,35 +97,35 @@ pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) 
             "Nav Mesh Agent",
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
-                field_with_range("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
-                field_with_range(
+                field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
+                field_with_range!(
                     "angular_speed",
                     "Angular Speed",
                     desc::FieldType::F32,
                     0.0,
                     720.0,
                 ),
-                field_with_range(
+                field_with_range!(
                     "acceleration",
                     "Acceleration",
                     desc::FieldType::F32,
                     0.0,
                     30.0,
                 ),
-                field_with_range(
+                field_with_range!(
                     "stopping_distance",
                     "Stopping Distance",
                     desc::FieldType::F32,
                     0.0,
                     2.0,
                 ),
-                field_with_range("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
+                field_with_range!("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
                 field(
                     "avoidance_enabled",
                     "Avoidance Enabled",
                     desc::FieldType::Bool,
                 ),
-                field_with_range(
+                field_with_range!(
                     "avoidance_priority",
                     "Avoidance Priority",
                     desc::FieldType::U32,
@@ -128,35 +147,35 @@ pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistr
             desc::ComponentDimension::Requires2D,
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
-                field_with_range("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
-                field_with_range(
+                field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
+                field_with_range!(
                     "angular_speed",
                     "Angular Speed",
                     desc::FieldType::F32,
                     0.0,
                     720.0,
                 ),
-                field_with_range(
+                field_with_range!(
                     "acceleration",
                     "Acceleration",
                     desc::FieldType::F32,
                     0.0,
                     30.0,
                 ),
-                field_with_range(
+                field_with_range!(
                     "stopping_distance",
                     "Stopping Distance",
                     desc::FieldType::F32,
                     0.0,
                     2.0,
                 ),
-                field_with_range("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
+                field_with_range!("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
                 field(
                     "avoidance_enabled",
                     "Avoidance Enabled",
                     desc::FieldType::Bool,
                 ),
-                field_with_range(
+                field_with_range!(
                     "avoidance_priority",
                     "Avoidance Priority",
                     desc::FieldType::U32,
@@ -186,7 +205,7 @@ pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistr
                     },
                 ),
                 field("carve", "Carve", desc::FieldType::Bool),
-                field_with_range(
+                field_with_range!(
                     "carve_move_threshold",
                     "Carve Move Threshold",
                     desc::FieldType::F32,
@@ -217,7 +236,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
                     },
                 ),
                 field("carve", "Carve", desc::FieldType::Bool),
-                field_with_range(
+                field_with_range!(
                     "carve_move_threshold",
                     "Carve Move Threshold",
                     desc::FieldType::F32,
@@ -236,7 +255,7 @@ pub fn register_nav_mesh_area_modifier_descriptor(registry: &mut NodeComponentRe
             "NavMeshAreaModifier",
             "Nav Mesh Area Modifier",
             vec![
-                field_with_range("area", "Area", desc::FieldType::U32, 0.0, 63.0),
+                field_with_range!("area", "Area", desc::FieldType::U32, 0.0, 63.0),
                 field(
                     "shape",
                     "Shape",
@@ -263,7 +282,7 @@ pub fn register_off_mesh_link_descriptor(registry: &mut NodeComponentRegistry) {
                 field("end", "End", desc::FieldType::Vec3),
                 field("bidirectional", "Bidirectional", desc::FieldType::Bool),
                 field("area", "Area", desc::FieldType::U32),
-                field_with_range("width", "Width", desc::FieldType::F32, 0.0, 5.0),
+                field_with_range!("width", "Width", desc::FieldType::F32, 0.0, 5.0),
                 field("tag", "Tag", desc::FieldType::String),
             ],
         ),
@@ -272,12 +291,12 @@ pub fn register_off_mesh_link_descriptor(registry: &mut NodeComponentRegistry) {
 
 fn navigation_descriptor(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     navigation_descriptor_for_dimension(
         name,
-        display_name,
+        _display_name,
         desc::ComponentDimension::Requires3D,
         fields,
     )
@@ -285,7 +304,7 @@ fn navigation_descriptor(
 
 fn navigation_descriptor_for_dimension(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     dimension: desc::ComponentDimension,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
@@ -294,10 +313,10 @@ fn navigation_descriptor_for_dimension(
         desc::ComponentDimension::Requires3D => "acacia.navigation3d",
         desc::ComponentDimension::Any => "acacia.navigation",
     };
-    let mut descriptor = desc::ComponentDescriptor::new(
+    let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(format!("{package}.{name}")).unwrap(),
         name,
-        display_name,
+        _display_name,
         desc::ComponentCategory::Custom("navigation".to_string()),
         desc::ComponentClassification::authoring(),
         dimension,
@@ -308,28 +327,10 @@ fn navigation_descriptor_for_dimension(
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
-}
-
-/// Field descriptor with an inspector slider range. Emits a `Range`
-/// attribute in the shape used by the rest of the codebase
-/// (`acacia_node::schema::FieldAttribute::Range::to_descriptor_attribute`).
-fn field_with_range(
-    name: &'static str,
-    display_name: &'static str,
-    ty: desc::FieldType,
-    min: f64,
-    max: f64,
-) -> desc::FieldDescriptor {
-    let mut descriptor = desc::FieldDescriptor::new(name, display_name, ty);
-    descriptor.attributes.push(desc::FieldAttribute {
-        name: "Range".to_string(),
-        arguments: serde_json::json!({ "min": min, "max": max }),
-    });
-    descriptor
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 #[cfg(test)]

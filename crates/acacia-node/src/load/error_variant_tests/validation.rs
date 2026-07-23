@@ -18,6 +18,159 @@ fn setup_world() -> World {
     world
 }
 
+#[test]
+fn malformed_script_fields_are_rejected_before_spawning() {
+    let registry = NodeComponentRegistry::new();
+    let mut world = setup_world();
+    let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Malformed Script"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "3d"
+scripts = { "game.Malformed" = 7 }
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let result = load_node(&mut world, &registry, toml_str);
+    assert!(matches!(
+        result,
+        Err(NodeError::InvalidScriptFields {
+            node: actual,
+            script
+        }) if actual == node && script == "game.Malformed"
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn malformed_reserved_script_metadata_is_rejected_before_spawning() {
+    let registry = NodeComponentRegistry::new();
+    let mut world = setup_world();
+    let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Malformed Script Metadata"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "3d"
+
+[node.scripts."game.Malformed"]
+__acacia = 7
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let result = load_node(&mut world, &registry, toml_str);
+    assert!(matches!(
+        result,
+        Err(NodeError::InvalidScriptMetadata {
+            node: actual,
+            script,
+            message
+        }) if actual == node
+            && script == "game.Malformed"
+            && message.contains("__acacia metadata must be a table")
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn malformed_script_enabled_metadata_is_rejected_before_spawning() {
+    let registry = NodeComponentRegistry::new();
+    let mut world = setup_world();
+    let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Malformed Script Enabled Metadata"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "3d"
+
+[node.scripts."game.Malformed".__acacia]
+enabled = "no"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let result = load_node(&mut world, &registry, toml_str);
+    assert!(matches!(
+        result,
+        Err(NodeError::InvalidScriptMetadata {
+            node: actual,
+            script,
+            message
+        }) if actual == node
+            && script == "game.Malformed"
+            && message.contains("__acacia.enabled metadata must be a boolean")
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[cfg(not(feature = "scripting"))]
+#[test]
+fn script_data_requires_the_scripting_capability() {
+    let registry = NodeComponentRegistry::new();
+    let mut world = setup_world();
+    let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Unavailable Script Host"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "3d"
+
+[node.scripts."game.Player"]
+enabled = true
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+    let result = load_node(&mut world, &registry, toml_str);
+    assert!(matches!(
+        result,
+        Err(NodeError::UnclaimedScriptFields {
+            node: actual,
+            script
+        }) if actual == node && script == "game.Player"
+    ));
+    assert_eq!(world.alive_count(), 0);
+}
+
 /// A node UUID that collides with an entity already in the world is rejected
 /// (the collision-with-existing-world branch, distinct from in-file dupes).
 #[test]

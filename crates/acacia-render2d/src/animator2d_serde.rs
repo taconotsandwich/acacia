@@ -26,20 +26,6 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let type_id = ComponentTypeId::of::<Animator2D>();
 
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let p = world.get_component::<Animator2D>(entity)?;
-        let mut t = acacia_binary::Table::new();
-        t.insert(
-            "Clip".into(),
-            acacia_binary::Value::String(p.animation().id().to_string()),
-        );
-        t.insert(
-            "Speed".into(),
-            acacia_binary::Value::Float(p.speed() as f64),
-        );
-        Some(acacia_binary::Value::Table(t))
-    });
-
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
         let t = value
             .as_table()
@@ -55,17 +41,7 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = acacia_binary::Table::new();
-        t.insert(
-            "Clip".into(),
-            acacia_binary::Value::String(AssetId::NIL.to_string()),
-        );
-        t.insert("Speed".into(), acacia_binary::Value::Float(1.0));
-        acacia_binary::Value::Table(t)
-    }));
-
-    let mut cd = desc::ComponentDescriptor::new(
+    let mut component = desc::component_descriptor!(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
         "Animator2D",
@@ -73,26 +49,52 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
     );
-    cd.fields.push(desc::FieldDescriptor::new(
+    component.fields.push(desc::field_descriptor!(
         "Clip",
         "Clip",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    component.fields.push(desc::field_descriptor!(
         "Speed",
         "Speed",
         desc::FieldType::F32,
     ));
-
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
-        cd,
+        component,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = {
+        let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+            let Some(player) = world.get_component::<Animator2D>(entity) else {
+                return Ok(None);
+            };
+            let mut table = acacia_binary::Table::new();
+            table.insert(
+                "Clip".into(),
+                acacia_binary::Value::String(player.animation().id().to_string()),
+            );
+            table.insert(
+                "Speed".into(),
+                acacia_binary::Value::Float(player.speed() as f64),
+            );
+            Ok(Some(acacia_binary::Value::Table(table)))
+        });
+        let default_fn: acacia_node::DefaultFn = Arc::new(|| {
+            let mut table = acacia_binary::Table::new();
+            table.insert(
+                "Clip".into(),
+                acacia_binary::Value::String(AssetId::NIL.to_string()),
+            );
+            table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
+            Ok(acacia_binary::Value::Table(table))
+        });
+        descriptor.with_authoring(serialize_fn, Some(default_fn))
+    };
+    registry.register_custom(descriptor);
 }
 
 #[cfg(test)]
@@ -114,7 +116,7 @@ mod tests {
         world.add_component(e, p);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
 
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();

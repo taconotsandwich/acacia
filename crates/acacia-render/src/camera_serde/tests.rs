@@ -18,7 +18,9 @@ fn camera_enabled_serializes_as_bool() {
     );
 
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .expect("Camera3D is present");
     let enabled = value
         .as_table()
         .and_then(|table| table.get("Enabled"))
@@ -51,7 +53,9 @@ fn camera_orthographic_framing_round_trips() {
     );
 
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .expect("Camera3D is present");
     let table = value.as_table().unwrap();
     assert_eq!(
         table.get("Aspect").and_then(acacia_binary::Value::as_float),
@@ -103,6 +107,7 @@ fn camera_enabled_rejects_integer() {
 }
 
 #[test]
+#[cfg(feature = "authoring")]
 fn culling_mask_field_carries_flags_marker() {
     let mut registry = NodeComponentRegistry::new();
     register_camera_descriptor(&mut registry);
@@ -197,7 +202,9 @@ fn camera_output_metadata_round_trips() {
     );
 
     let descriptor = registry.get_by_name("Camera3D").unwrap();
-    let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+    let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .expect("Camera3D is present");
 
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();

@@ -5,16 +5,21 @@ edition = "2021"
 
 [features]
 default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
@@ -24,6 +29,9 @@ tracing.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
+[dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 
 [[test]]
 name = "shader_compile"

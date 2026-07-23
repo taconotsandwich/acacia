@@ -35,6 +35,7 @@ serde.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 half.workspace = true
 insta.workspace = true

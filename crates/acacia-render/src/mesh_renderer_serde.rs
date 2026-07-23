@@ -10,8 +10,11 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "MeshRenderer3D";
     let type_id = ComponentTypeId::of::<MeshRenderer>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let renderer = world.get_component::<MeshRenderer>(entity)?;
+        let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Material".to_string(),
@@ -33,7 +36,7 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
             "CastsShadows".to_string(),
             acacia_binary::Value::Boolean(renderer.casts_shadows),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -60,23 +63,30 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let mut default_table = acacia_binary::Table::new();
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "Material".to_string(),
         acacia_binary::Value::String(AssetId::NIL.to_string()),
     );
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert("SortLayer".to_string(), acacia_binary::Value::Integer(0));
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert("SortOrder".to_string(), acacia_binary::Value::Integer(0));
+    #[cfg(any(feature = "authoring", test))]
     default_table.insert(
         "CastsShadows".to_string(),
         acacia_binary::Value::Boolean(true),
     );
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(move || {
-        acacia_binary::Value::Table(default_table.clone())
+        Ok(acacia_binary::Value::Table(default_table.clone()))
     }));
 
-    let mut component_descriptor = desc::ComponentDescriptor::new(
+    let mut component_descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap(),
         schema_name,
         schema_name,
@@ -84,41 +94,42 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
     );
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Material",
         "Material",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "Enabled",
         "Enabled",
         desc::FieldType::Bool,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "SortLayer",
         "Sort Layer",
         desc::FieldType::U32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "SortOrder",
         "Sort Order",
         desc::FieldType::U32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
+    component_descriptor.fields.push(desc::field_descriptor!(
         "CastsShadows",
         "Casts Shadows",
         desc::FieldType::Bool,
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
         component_descriptor,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 fn parse_asset_id_field(
@@ -210,7 +221,9 @@ mod tests {
         );
 
         let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
-        let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+        let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+            .unwrap()
+            .expect("MeshRenderer3D is present");
 
         let loaded = world.spawn();
         (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();

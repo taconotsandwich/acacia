@@ -3,80 +3,41 @@
 /// spawned nodes.
 ///
 /// Node and component refs serialize as a node's authoring NodeId (a UUID
-/// string, tagged [`FIELD_TAG_NODE_REF`] in the field map). After
+/// string in the selected script host's reference metadata). After
 /// instantiation every node has a *new* NodeId, so a stored authoring UUID
 /// would resolve to nothing. A ref may sit in a fixed field (a single UUID
 /// string) or inside a dynamic collection — an `array`/`list` of node refs is a
 /// TOML array of UUID strings. For every stored authoring UUID we look it up in
 /// `authoring_to_new` and, when it names a node from this same asset, swap in the
 /// new UUID. Refs to nodes outside this asset (absent from the map) and asset
-/// refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left untouched. A
-/// no-op when no field map is loaded or the script type is unknown.
+/// refs (whose AssetId is stable) are left untouched.
 #[cfg(feature = "scripting")]
 fn remap_node_ref_fields(
     world: &World,
+    node: Uuid,
     script_name: &str,
     value: &mut acacia_binary::Value,
     authoring_to_new: &HashMap<Uuid, Uuid>,
-) {
-    use acacia_scripting_core::field_map::{
-        remap_dynamic_node_refs, FieldMapResource, FIELD_TAG_NODE_REF,
-    };
+) -> Result<(), NodeError> {
+    use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
-    let Some(table) = value.as_table_mut() else {
-        return;
-    };
-
-    let Some(field_map) = world.get_resource::<FieldMapResource>() else {
-        return;
-    };
-    let Some(entry) = field_map.get_by_name(script_name) else {
-        return;
-    };
-
-    // Fixed node/component-ref fields: a single UUID string.
-    for field in &entry.fields {
-        if field.type_tag != FIELD_TAG_NODE_REF {
-            continue;
-        }
-        if let Some(value) = script_field_value_mut(table, &field.name) {
-            remap_toml_node_ref(value, authoring_to_new);
-        }
-    }
-
-    // Dynamic collections may carry direct node refs or refs inside flattened
-    // aggregate roles. The field-map helper owns each collection's authored TOML
-    // shape and leaves stable asset ids untouched.
-    for field in &entry.dynamic_fields {
-        let Some(value) = script_field_value_mut(table, &field.name) else {
-            continue;
-        };
-        remap_dynamic_node_refs(value, field, |stored| {
+    let table = value
+        .as_table_mut()
+        .expect("script reference remapping requires a field table");
+    let registry = world
+        .get_resource::<ScriptReferenceFieldRegistry>()
+        .ok_or_else(|| NodeError::UnclaimedScriptFields {
+            node,
+            script: script_name.to_owned(),
+        })?;
+    registry
+        .remap_node_references(script_name, table, |stored| {
             remap_authoring_uuid(stored, authoring_to_new)
-        });
-    }
-}
-
-#[cfg(feature = "scripting")]
-fn script_field_value_mut<'a>(
-    table: &'a mut acacia_binary::Table,
-    path: &str,
-) -> Option<&'a mut acacia_binary::Value> {
-    if table.contains_key(path) {
-        return table.get_mut(path);
-    }
-    let (head, tail) = path.split_once('.')?;
-    script_field_value_mut(table.get_mut(head)?.as_table_mut()?, tail)
-}
-
-#[cfg(feature = "scripting")]
-fn remap_toml_node_ref(value: &mut acacia_binary::Value, authoring_to_new: &HashMap<Uuid, Uuid>) {
-    let acacia_binary::Value::String(stored) = value else {
-        return;
-    };
-    if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
-        *stored = remapped;
-    }
+        })
+        .map_err(|_| NodeError::UnclaimedScriptFields {
+            node,
+            script: script_name.to_owned(),
+        })
 }
 
 /// Rewrite a single stored authoring-UUID string to the freshly-spawned NodeId

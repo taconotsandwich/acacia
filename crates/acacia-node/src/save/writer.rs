@@ -8,15 +8,15 @@ pub(super) use acacia_ecs::tags::Name;
 pub(super) use acacia_ecs::transform2d::LocalTransform2D;
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::field_map::{
     blob_to_value_table, canonicalize_authored_script_table, dynamic_binary_to_value,
     dynamic_value_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
     FieldMapResource, DYNAMIC_TAG_AGGREGATE,
 };
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::script_type_map::ScriptTypeMap;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::{
     ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields, ReferencePayload,
     ScriptReferenceTable,
@@ -28,14 +28,14 @@ pub(super) use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
     SerializedReferenceTable, Transform2DData, Transform3DData,
 };
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) use crate::file::{set_script_table_enabled, SCRIPT_METADATA_TABLE};
 pub(super) use crate::instance::NodeInstance;
 pub(super) use crate::plugin::{node_dimension, NodeDimension};
 pub(super) use crate::registry::NodeComponentRegistry;
 
 use super::output::*;
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 use super::scripts::collect_script_tables;
 
 /// The serializer emits the strict node format: every node carries an explicit
@@ -197,7 +197,10 @@ pub(crate) fn save_node_with_root_policy(
             ) {
                 continue;
             }
-            if let Some(value) = (descriptor.serialize_fn)(world, entity) {
+            let Some(serialize_fn) = descriptor.serialize_fn.as_ref() else {
+                continue;
+            };
+            if let Some(value) = serialize_fn(world, entity)? {
                 let payload = encode_component_payload(&descriptor.component_descriptor, value)
                     .map_err(|message| NodeError::ComponentDeserialize {
                         component: descriptor.name.to_string(),
@@ -207,17 +210,17 @@ pub(crate) fn save_node_with_root_policy(
             }
         }
 
-        #[cfg(feature = "scripting")]
+        #[cfg(feature = "managed-scripting")]
         let scripts = collect_script_tables(world, entity, uuid)?;
         // Without the `scripting` feature no managed-script state can exist in
         // the world (the staging component types are not even linked), so the
         // serialized `scripts` table is exactly empty.
-        #[cfg(not(feature = "scripting"))]
+        #[cfg(not(feature = "managed-scripting"))]
         let scripts = acacia_binary::Table::new();
 
-        #[cfg(feature = "scripting")]
+        #[cfg(feature = "managed-scripting")]
         let refs = collect_reference_table(world, registry, entity, uuid, &components, &scripts)?;
-        #[cfg(not(feature = "scripting"))]
+        #[cfg(not(feature = "managed-scripting"))]
         let refs = SerializedReferenceTable::new();
 
         // Persist node instance data if the entity is a node instance root.
@@ -251,7 +254,7 @@ pub(crate) fn save_node_with_root_policy(
     Ok(NodeFile { header, nodes })
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 fn collect_reference_table(
     world: &World,
     registry: &NodeComponentRegistry,
@@ -321,7 +324,7 @@ fn collect_reference_table(
     Ok(serialized)
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(feature = "managed-scripting")]
 pub(super) fn pending_script_storage_error(
     node: Uuid,
     script: &str,

@@ -3,7 +3,7 @@
 fn load_materializes_forward_reference_cycles_in_one_transaction_and_save_preserves_them() {
     const TYPE_ID: u64 = 0xa100;
     let mut world = setup_world();
-    world.insert_resource(serialized_reference_field_map());
+    install_script_field_map(&mut world, serialized_reference_field_map());
     let source = reference_node_toml(
         r#"
 [node.refs.1]
@@ -49,7 +49,7 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
 #[test]
 fn reusable_node_instantiation_materializes_a_fresh_bound_reference_table() {
     let mut world = setup_world();
-    world.insert_resource(serialized_reference_field_map());
+    install_script_field_map(&mut world, serialized_reference_field_map());
     let source = reference_node_toml(
         r#"
 [node.refs.1]
@@ -70,7 +70,7 @@ fixed = [1, 0, 0, 0, 0, 0, 0, 0]
 #[cfg(feature = "scripting")]
 #[test]
 fn load_then_save_collects_preexisting_orphan_cycle_and_keeps_shared_reachable_cycle() {
-    let mut source = missing_type_node_file();
+    let mut source = valid_reference_node_file();
     source.nodes[0]
         .refs
         .insert(
@@ -87,7 +87,7 @@ fn load_then_save_collects_preexisting_orphan_cycle_and_keeps_shared_reachable_c
         .unwrap();
 
     let mut world = setup_world();
-    world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut world, missing_type_reference_field_map());
     let loaded = load_node_file(&mut world, &setup_registry(), &source).unwrap();
     let entity = loaded.all_entities[0];
     let table = world
@@ -144,13 +144,13 @@ fn install_generic_reference_component(
 
 #[cfg(feature = "scripting")]
 #[test]
-fn generic_component_owner_roots_and_missing_type_repair_use_the_authoritative_layout() {
+fn generic_component_owner_roots_use_the_authoritative_layout() {
     let registry = setup_reference_component_registry();
-    let mut source = missing_type_node_file();
+    let mut source = valid_reference_node_file();
     install_generic_reference_component(&mut source, &registry, 4);
     let mut world = setup_world();
     world.register_component::<GenericReferenceOwner>("GenericReferenceOwner");
-    world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut world, missing_type_reference_field_map());
     let loaded = load_node_file(&mut world, &registry, &source).unwrap();
     let entity = loaded.all_entities[0];
     assert_eq!(
@@ -179,35 +179,17 @@ fn generic_component_owner_roots_and_missing_type_repair_use_the_authoritative_l
     )
     .unwrap();
     assert_eq!(saved.nodes[0].refs.len(), 2);
-
-    let mut missing = missing_type_node_file();
-    install_generic_reference_component(&mut missing, &registry, 2);
-    let mut repaired_world = setup_world();
-    repaired_world.register_component::<GenericReferenceOwner>("GenericReferenceOwner");
-    repaired_world.insert_resource(missing_type_reference_field_map());
-    let repaired = load_node_file(&mut repaired_world, &registry, &missing).unwrap();
-    let repaired_entity = repaired.all_entities[0];
-    assert_eq!(
-        repaired_world
-            .get_component::<GenericReferenceOwner>(repaired_entity)
-            .unwrap()
-            .root,
-        0
-    );
-    assert!(repaired_world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(repaired_entity)
-        .is_none());
 }
 
 #[cfg(feature = "scripting")]
 #[test]
 fn generic_component_api_and_field_map_layout_mismatch_fails_before_spawning() {
     let registry = setup_incomplete_reference_component_registry();
-    let mut source = missing_type_node_file();
+    let mut source = valid_reference_node_file();
     install_generic_reference_component(&mut source, &registry, 4);
     let mut world = setup_world();
     world.register_component::<GenericReferenceOwner>("GenericReferenceOwner");
-    world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut world, missing_type_reference_field_map());
     let error = load_node_file(&mut world, &registry, &source).unwrap_err();
     assert!(matches!(error, NodeError::ReferenceTable { .. }));
     assert!(error.to_string().contains("no matching API reference leaf"));
@@ -281,9 +263,9 @@ fn install_live_existing_native_reference_owner(world: &mut World, entity: acaci
 fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
     for origin in ["authored", "materialized", "existing-native"] {
         let mut world = setup_world();
-        world.insert_resource(missing_type_reference_field_map());
+        install_script_field_map(&mut world, missing_type_reference_field_map());
         let loaded =
-            load_node_file(&mut world, &setup_registry(), &missing_type_node_file()).unwrap();
+            load_node_file(&mut world, &setup_registry(), &valid_reference_node_file()).unwrap();
         let entity = loaded.all_entities[0];
         let orphan = add_orphan_self_cycle(
             world
@@ -327,25 +309,25 @@ fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
 #[cfg(feature = "scripting")]
 #[test]
 fn unknown_reference_owners_fail_load_and_save_transactionally() {
-    let mut unknown_script = missing_type_node_file();
+    let mut unknown_script = valid_reference_node_file();
     unknown_script.nodes[0].scripts.insert(
         "Game.UnknownOwner".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut script_world = setup_world();
-    script_world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut script_world, missing_type_reference_field_map());
     let error = load_node_file(&mut script_world, &setup_registry(), &unknown_script).unwrap_err();
     assert!(matches!(error, NodeError::ReferenceTable { .. }));
     assert!(error.to_string().contains("reachability is unknown"));
     assert!(script_world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 
-    let mut unknown_component = missing_type_node_file();
+    let mut unknown_component = valid_reference_node_file();
     unknown_component.nodes[0].components.insert(
         "00000000-0000-0000-0000-00000000ffff".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     let mut component_world = setup_world();
-    component_world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut component_world, missing_type_reference_field_map());
     let error =
         load_node_file(&mut component_world, &setup_registry(), &unknown_component).unwrap_err();
     assert!(matches!(error, NodeError::ReferenceTable { .. }));
@@ -355,11 +337,11 @@ fn unknown_reference_owners_fail_load_and_save_transactionally() {
         .is_none());
 
     let mut save_world = setup_world();
-    save_world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut save_world, missing_type_reference_field_map());
     let loaded = load_node_file(
         &mut save_world,
         &setup_registry(),
-        &missing_type_node_file(),
+        &valid_reference_node_file(),
     )
     .unwrap();
     let entity = loaded.all_entities[0];
@@ -411,9 +393,9 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
         "invalid-fields",
     ] {
         let mut world = setup_world();
-        world.insert_resource(missing_type_reference_field_map());
+        install_script_field_map(&mut world, missing_type_reference_field_map());
         let loaded =
-            load_node_file(&mut world, &setup_registry(), &missing_type_node_file()).unwrap();
+            load_node_file(&mut world, &setup_registry(), &valid_reference_node_file()).unwrap();
         let entity = loaded.all_entities[0];
         let pending = world
             .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
@@ -460,8 +442,8 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
 
 #[cfg(feature = "scripting")]
 #[test]
-fn instance_reference_override_is_repaired_and_swept_after_expansion() {
-    let source = missing_type_node_file();
+fn instance_reference_override_is_swept_after_expansion() {
+    let source = valid_reference_node_file();
     let mut override_refs = source.nodes[0].refs.clone();
     override_refs
         .insert(
@@ -508,7 +490,7 @@ fn instance_reference_override_is_repaired_and_swept_after_expansion() {
     };
     let world_toml = to_toml_string(&world_file).unwrap();
     let mut world = setup_world();
-    world.insert_resource(missing_type_reference_field_map());
+    install_script_field_map(&mut world, missing_type_reference_field_map());
     let loaded = load_node_with_resolver(
         &mut world,
         &setup_registry(),

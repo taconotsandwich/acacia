@@ -10,6 +10,14 @@ pub struct ExpandedNodeMeta {
     pub expanded_id: Uuid,
     pub source_node_id: Uuid,
     pub source_path: String,
+    /// Expanded root of the concrete source occurrence that owns this member.
+    /// The same source asset may appear more than once in a nested instance;
+    /// this scope keeps its internal UUID mapping unambiguous.
+    pub source_scope_id: Uuid,
+    /// Additional source positions that address this same expanded node. A
+    /// nested instance root is addressable both as its nested source root and
+    /// as the instance node in its enclosing source.
+    pub reference_aliases: Vec<(Uuid, Uuid)>,
 }
 
 /// Result of expanding one instance node against its source.
@@ -115,7 +123,7 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
     validate_owner_sections(table, "")?;
     if let Some(nodes) = table_section(table, "nodes", "nodes")? {
         for (node_key, value) in nodes {
-            node_key
+            let _node_id = node_key
                 .parse::<Uuid>()
                 .map_err(|_| invalid_override_shape(format!("nodes.{node_key}"), "a UUID key"))?;
             let node = value.as_table().ok_or_else(|| {
@@ -123,8 +131,23 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             })?;
             let node_path = format!("nodes.{node_key}.");
             validate_owner_sections(node, &node_path)?;
-            for transform in ["transform_2d", "transform_3d"] {
-                table_section(node, transform, &format!("{node_path}{transform}"))?;
+            #[cfg(feature = "dimension-2d")]
+            table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?;
+            #[cfg(not(feature = "dimension-2d"))]
+            if node.contains_key("transform_2d") {
+                return Err(NodeError::UnavailableDimension {
+                    node: _node_id,
+                    dimension: "2d",
+                });
+            }
+            #[cfg(feature = "dimension-3d")]
+            table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?;
+            #[cfg(not(feature = "dimension-3d"))]
+            if node.contains_key("transform_3d") {
+                return Err(NodeError::UnavailableDimension {
+                    node: _node_id,
+                    dimension: "3d",
+                });
             }
         }
     }
@@ -229,6 +252,7 @@ impl<'a> OverrideDelta<'a> {
     }
 
     /// Descendant transform_3d override (root placement is the node's own transform).
+    #[cfg(feature = "dimension-3d")]
     pub fn transform_3d_for(
         &self,
         is_root: bool,
@@ -241,6 +265,7 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
+    #[cfg(feature = "dimension-2d")]
     pub fn transform_2d_for(
         &self,
         is_root: bool,

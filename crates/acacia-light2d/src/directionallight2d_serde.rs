@@ -20,8 +20,11 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
 
     let type_id = ComponentTypeId::of::<DirectionalLight2D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let c = world.get_component::<DirectionalLight2D>(entity)?;
+        let Some(c) = world.get_component::<DirectionalLight2D>(entity) else {
+            return Ok(None);
+        };
         let mut t = acacia_binary::Table::new();
         t.insert("Enabled".into(), acacia_binary::Value::Boolean(c.enabled));
         t.insert(
@@ -48,7 +51,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
             "DirectionY".into(),
             acacia_binary::Value::Float(c.direction.y as f64),
         );
-        Some(acacia_binary::Value::Table(t))
+        Ok(Some(acacia_binary::Value::Table(t)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
@@ -81,6 +84,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
         Ok(())
     });
 
+    #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
         t.insert("Enabled".into(), acacia_binary::Value::Boolean(true));
@@ -90,10 +94,10 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
         t.insert("Intensity".into(), acacia_binary::Value::Float(1.0));
         t.insert("DirectionX".into(), acacia_binary::Value::Float(0.0));
         t.insert("DirectionY".into(), acacia_binary::Value::Float(-1.0));
-        acacia_binary::Value::Table(t)
+        Ok(acacia_binary::Value::Table(t))
     }));
 
-    let mut cd = desc::ComponentDescriptor::new(
+    let mut cd = desc::component_descriptor!(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
         SCHEMA_NAME,
@@ -101,51 +105,52 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
     );
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "Enabled",
         "Enabled",
         desc::FieldType::Bool,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "ColorR",
         "Color R",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "ColorG",
         "Color G",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "ColorB",
         "Color B",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "Intensity",
         "Intensity",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "DirectionX",
         "Direction X",
         desc::FieldType::F32,
     ));
-    cd.fields.push(desc::FieldDescriptor::new(
+    cd.fields.push(desc::field_descriptor!(
         "DirectionY",
         "Direction Y",
         desc::FieldType::F32,
     ));
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
         cd,
         type_id,
-        serialize_fn,
         deserialize_fn,
-        default_fn,
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
+    registry.register_custom(descriptor);
 }
 
 #[cfg(test)]
@@ -172,7 +177,7 @@ mod tests {
         );
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn)(&world, e).unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap();
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 

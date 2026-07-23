@@ -12,6 +12,22 @@ use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights};
 use crate::skeleton::Skeleton;
 use crate::skinning::{Skin, SkinningData};
 
+macro_rules! animation_descriptor {
+    ($name:expr, $display_name:expr, $classification:expr, $fields:expr $(,)?) => {{
+        let name = $name;
+        let mut descriptor = desc::component_descriptor!(
+            desc::DescriptorKey::new(format!("acacia.animation.{name}")).unwrap(),
+            name,
+            $display_name,
+            desc::ComponentCategory::Animation,
+            $classification,
+            desc::ComponentDimension::Requires3D,
+        );
+        descriptor.fields = $fields;
+        descriptor
+    }};
+}
+
 pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry) {
     register_skeleton_ref_descriptor(registry);
     register_skin_ref_descriptor(registry);
@@ -27,9 +43,12 @@ pub fn register_skeleton_ref_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "SkeletonRef";
     let type_id = ComponentTypeId::of::<SkeletonRef>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<SkeletonRef>(entity)?;
-        Some(asset_table("Skeleton", component.skeleton.id()))
+        let Some(component) = world.get_component::<SkeletonRef>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(asset_table("Skeleton", component.skeleton.id())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -44,29 +63,36 @@ pub fn register_skeleton_ref_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "SkeletonRef",
             "Skeleton Ref",
             desc::ComponentClassification::authoring(),
             vec![asset_ref_field("Skeleton", "Skeleton")],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(|| asset_table("Skeleton", AssetId::NIL))),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
+        Some(Arc::new(|| Ok(asset_table("Skeleton", AssetId::NIL)))),
+    );
+    registry.register_custom(descriptor);
 }
 
 pub fn register_skin_ref_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "SkinRef";
     let type_id = ComponentTypeId::of::<SkinRef>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<SkinRef>(entity)?;
-        Some(asset_table("Skin", component.skin.id()))
+        let Some(component) = world.get_component::<SkinRef>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(asset_table("Skin", component.skin.id())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -81,29 +107,36 @@ pub fn register_skin_ref_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "SkinRef",
             "Skin Ref",
             desc::ComponentClassification::authoring(),
             vec![asset_ref_field("Skin", "Skin")],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(|| asset_table("Skin", AssetId::NIL))),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
+        Some(Arc::new(|| Ok(asset_table("Skin", AssetId::NIL)))),
+    );
+    registry.register_custom(descriptor);
 }
 
 pub fn register_morph_target_ref_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "MorphTargetRef";
     let type_id = ComponentTypeId::of::<MorphTargetRef>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<MorphTargetRef>(entity)?;
-        Some(asset_table("Morphs", component.morphs.id()))
+        let Some(component) = world.get_component::<MorphTargetRef>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(asset_table("Morphs", component.morphs.id())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -118,35 +151,42 @@ pub fn register_morph_target_ref_descriptor(registry: &mut NodeComponentRegistry
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "MorphTargetRef",
             "Morph Target Ref",
             desc::ComponentClassification::authoring(),
             vec![asset_ref_field("Morphs", "Morphs")],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(|| asset_table("Morphs", AssetId::NIL))),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
+        Some(Arc::new(|| Ok(asset_table("Morphs", AssetId::NIL)))),
+    );
+    registry.register_custom(descriptor);
 }
 
 pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "MorphWeights";
     let type_id = ComponentTypeId::of::<MorphWeights>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<MorphWeights>(entity)?;
+        let Some(component) = world.get_component::<MorphWeights>(entity) else {
+            return Ok(None);
+        };
         let mut weights = acacia_binary::Table::new();
         for (name, weight) in &component.weights {
             weights.insert(name.clone(), acacia_binary::Value::Float(*weight as f64));
         }
         let mut table = acacia_binary::Table::new();
         table.insert("Weights".to_string(), acacia_binary::Value::Table(weights));
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -173,35 +213,42 @@ pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "MorphWeights",
             "Morph Weights",
             desc::ComponentClassification::hidden_serializable(),
             vec![],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
         Some(Arc::new(|| {
             let mut table = acacia_binary::Table::new();
             table.insert(
                 "Weights".to_string(),
                 acacia_binary::Value::Table(acacia_binary::Table::new()),
             );
-            acacia_binary::Value::Table(table)
+            Ok(acacia_binary::Value::Table(table))
         })),
-        Vec::new(),
-    ));
+    );
+    registry.register_custom(descriptor);
 }
 
 pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "Animator3D";
     let type_id = ComponentTypeId::of::<Animator3D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let animator = world.get_component::<Animator3D>(entity)?;
+        let Some(animator) = world.get_component::<Animator3D>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "Graph".to_string(),
@@ -219,7 +266,7 @@ pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
             "LodLevel".to_string(),
             acacia_binary::Value::Integer(animator.lod_level as i64),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -237,9 +284,9 @@ pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "Animator3D",
             "Animator3D",
             desc::ComponentClassification::authoring(),
@@ -251,20 +298,27 @@ pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
             ],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(default_animator_table)),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
+        Some(Arc::new(|| Ok(default_animator_table()))),
+    );
+    registry.register_custom(descriptor);
 }
 
 pub fn register_pose_output_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "PoseOutput";
     let type_id = ComponentTypeId::of::<PoseOutput>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<PoseOutput>(entity)?;
-        Some(bone_count_table(component.local_transforms.len()))
+        let Some(component) = world.get_component::<PoseOutput>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(bone_count_table(component.local_transforms.len())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -274,29 +328,34 @@ pub fn register_pose_output_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "PoseOutput",
             "Pose Output",
             desc::ComponentClassification::hidden_serializable(),
             vec![field("BoneCount", "Bone Count", desc::FieldType::U32)],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(|| bone_count_table(0))),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor =
+        descriptor.with_authoring(serialize_fn, Some(Arc::new(|| Ok(bone_count_table(0)))));
+    registry.register_custom(descriptor);
 }
 
 pub fn register_skinning_data_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "SkinningData";
     let type_id = ComponentTypeId::of::<SkinningData>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<SkinningData>(entity)?;
-        Some(bone_count_table(component.matrices.len()))
+        let Some(component) = world.get_component::<SkinningData>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(bone_count_table(component.matrices.len())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -312,28 +371,33 @@ pub fn register_skinning_data_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "SkinningData",
             "Skinning Data",
             desc::ComponentClassification::hidden_serializable(),
             vec![field("BoneCount", "Bone Count", desc::FieldType::U32)],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
-        Some(Arc::new(|| bone_count_table(0))),
         Vec::new(),
-    ));
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor =
+        descriptor.with_authoring(serialize_fn, Some(Arc::new(|| Ok(bone_count_table(0)))));
+    registry.register_custom(descriptor);
 }
 
 pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "TransformAnimationTarget3D";
     let type_id = ComponentTypeId::of::<TransformAnimationTarget3D>();
 
+    #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let component = world.get_component::<TransformAnimationTarget3D>(entity)?;
+        let Some(component) = world.get_component::<TransformAnimationTarget3D>(entity) else {
+            return Ok(None);
+        };
         let mut table = acacia_binary::Table::new();
         table.insert(
             "BoneIndex".to_string(),
@@ -343,7 +407,7 @@ pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComp
             "ImportScale".to_string(),
             acacia_binary::Value::Float(component.import_scale as f64),
         );
-        Some(acacia_binary::Value::Table(table))
+        Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
@@ -360,9 +424,9 @@ pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComp
         Ok(())
     });
 
-    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
         schema_name,
-        animation_descriptor(
+        animation_descriptor!(
             "TransformAnimationTarget3D",
             "Transform Animation Target 3D",
             desc::ComponentClassification::hidden_serializable(),
@@ -372,43 +436,28 @@ pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComp
             ],
         ),
         type_id,
-        serialize_fn,
         deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let descriptor = descriptor.with_authoring(
+        serialize_fn,
         Some(Arc::new(|| {
             let mut table = acacia_binary::Table::new();
             table.insert("BoneIndex".to_string(), acacia_binary::Value::Integer(0));
             table.insert("ImportScale".to_string(), acacia_binary::Value::Float(1.0));
-            acacia_binary::Value::Table(table)
+            Ok(acacia_binary::Value::Table(table))
         })),
-        Vec::new(),
-    ));
-}
-
-fn animation_descriptor(
-    name: &'static str,
-    display_name: &'static str,
-    classification: desc::ComponentClassification,
-    fields: Vec<desc::FieldDescriptor>,
-) -> desc::ComponentDescriptor {
-    let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(format!("acacia.animation.{name}")).unwrap(),
-        name,
-        display_name,
-        desc::ComponentCategory::Animation,
-        classification,
-        // These components drive or consume 3D transforms and render data.
-        desc::ComponentDimension::Requires3D,
     );
-    descriptor.fields = fields;
-    descriptor
+    registry.register_custom(descriptor);
 }
 
 fn field(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
-    desc::FieldDescriptor::new(name, display_name, ty)
+    desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
@@ -521,6 +570,7 @@ fn integer_field(
     Ok(value)
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn asset_table(field: &'static str, asset: AssetId) -> acacia_binary::Value {
     let mut table = acacia_binary::Table::new();
     table.insert(
@@ -530,6 +580,7 @@ fn asset_table(field: &'static str, asset: AssetId) -> acacia_binary::Value {
     acacia_binary::Value::Table(table)
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn bone_count_table(bone_count: usize) -> acacia_binary::Value {
     let mut table = acacia_binary::Table::new();
     table.insert(
@@ -539,6 +590,7 @@ fn bone_count_table(bone_count: usize) -> acacia_binary::Value {
     acacia_binary::Value::Table(table)
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn default_animator_table() -> acacia_binary::Value {
     let mut table = acacia_binary::Table::new();
     table.insert(

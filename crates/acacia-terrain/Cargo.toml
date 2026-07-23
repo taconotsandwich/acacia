@@ -15,11 +15,18 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
+    "acacia-ecs/dimension-3d",
     "dep:acacia-image",
     "dep:acacia-loader",
     "dep:acacia-node",
+    "acacia-node/dimension-3d",
 ]
-authoring = ["runtime"]
+authoring = [
+    "runtime",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 source = ["runtime", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
 # modules, layered on top of `runtime`.
@@ -69,6 +76,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 criterion.workspace = true
 half.workspace = true
 image.workspace = true

@@ -5,6 +5,12 @@ edition = "2021"
 
 [features]
 default = ["render"]
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+    "acacia-render2d/authoring",
+]
 # Presentation is the default client surface. Dedicated servers disable
 # defaults and retain only assets, hydration, descriptors, and optional
 # collider generation.
@@ -28,13 +34,13 @@ physics-2d = ["dep:acacia-physics2d"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
@@ -48,6 +54,8 @@ tracing = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }

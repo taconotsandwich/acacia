@@ -1,12 +1,11 @@
 use super::*;
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, FieldDescriptor, FieldType,
-    ReferenceContract,
+    ComponentCategory, ComponentClassification, ComponentDimension, FieldType, ReferenceContract,
 };
 
 fn transform_descriptor() -> ComponentDescriptor {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.core.Transform3D").unwrap(),
         "Transform3D",
         "Transform3D",
@@ -14,19 +13,21 @@ fn transform_descriptor() -> ComponentDescriptor {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "position",
         "Position",
         FieldType::Vec3,
     ));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "rotation",
         "Rotation",
         FieldType::Quat,
     ));
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("scale", "Scale", FieldType::Vec3));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "scale",
+        "Scale",
+        FieldType::Vec3
+    ));
     descriptor
 }
 
@@ -81,7 +82,7 @@ fn schema_one_manifest_requires_exact_root_properties() {
 #[test]
 fn schema_one_reference_field_rejects_unknown_properties() {
     let mut descriptor = transform_descriptor();
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "target",
         "Target",
         FieldType::Reference {

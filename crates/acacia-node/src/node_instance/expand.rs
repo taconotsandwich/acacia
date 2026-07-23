@@ -1,6 +1,14 @@
 use super::normalize::*;
 use super::types::*;
 
+#[derive(Clone, Default)]
+struct RootTransforms {
+    #[cfg(feature = "dimension-3d")]
+    transform_3d: Transform3DData,
+    #[cfg(feature = "dimension-2d")]
+    transform_2d: Option<Transform2DData>,
+}
+
 /// Provenance for one top-level instance after expansion: which expanded
 /// entity is the instance root and the per-member source mapping used to
 /// attach [`crate::NodeInstanceSource`] at load time.
@@ -76,18 +84,18 @@ fn expand_instance_inner(
         meta: Vec::new(),
         warnings: Vec::new(),
     };
-    // The instance root's 3D placement defaults to identity when the instance
-    // node authored no `[node.transform_3d]` table (general/2D instance nodes, or
-    // a 3D node left at identity). Deep override validation is a later task; this
-    // preserves the prior identity-on-absent behavior.
-    let root_transform_3d = instance_node.transform_3d.clone().unwrap_or_default();
+    let root_transforms = RootTransforms {
+        #[cfg(feature = "dimension-3d")]
+        transform_3d: instance_node.transform_3d.clone().unwrap_or_default(),
+        #[cfg(feature = "dimension-2d")]
+        transform_2d: instance_node.transform_2d.clone(),
+    };
     expand_internal(
         instance_node.id,
         &instance_node.name,
         instance_node.order,
         instance_node.parent,
-        &root_transform_3d,
-        instance_node.transform_2d.as_ref(),
+        &root_transforms,
         instance_node.overrides.as_ref(),
         &source_path,
         source,
@@ -104,8 +112,7 @@ fn expand_internal(
     root_name: &str,
     root_order: i32,
     root_parent: Option<Uuid>,
-    root_transform_3d: &Transform3DData,
-    root_transform_2d: Option<&Transform2DData>,
+    _root_transforms: &RootTransforms,
     overrides: Option<&acacia_binary::Table>,
     source_path: &str,
     source: &NodeFile,
@@ -121,8 +128,7 @@ fn expand_internal(
         root_name,
         root_order,
         root_parent,
-        root_transform_3d,
-        root_transform_2d,
+        _root_transforms,
         overrides,
         source_path,
         source,
@@ -140,8 +146,7 @@ fn expand_body(
     root_name: &str,
     root_order: i32,
     root_parent: Option<Uuid>,
-    root_transform_3d: &Transform3DData,
-    root_transform_2d: Option<&Transform2DData>,
+    _root_transforms: &RootTransforms,
     overrides: Option<&acacia_binary::Table>,
     source_path: &str,
     source: &NodeFile,
@@ -170,22 +175,22 @@ fn expand_body(
     // source-internal node id; an orphan key (no matching source node) is left to
     // the existing orphan-warning path.
     for node in &source.nodes {
-        let Some(&dim) = source_dims.get(&node.id) else {
+        let Some(&_dim) = source_dims.get(&node.id) else {
             continue;
         };
-        let has_3d = delta.transform_3d_for(false, node.id).is_some();
-        let has_2d = delta.transform_2d_for(false, node.id).is_some();
-        if has_3d && dim != NodeDimension::D3 {
+        #[cfg(feature = "dimension-3d")]
+        if delta.transform_3d_for(false, node.id).is_some() && _dim != NodeDimension::D3 {
             return Err(NodeError::InvalidTransformOverride {
                 node: node.id,
-                node_kind: dim.as_serialized_key().to_string(),
+                node_kind: _dim.as_serialized_key().to_string(),
                 detail: "transform_3d".to_string(),
             });
         }
-        if has_2d && dim != NodeDimension::D2 {
+        #[cfg(feature = "dimension-2d")]
+        if delta.transform_2d_for(false, node.id).is_some() && _dim != NodeDimension::D2 {
             return Err(NodeError::InvalidTransformOverride {
                 node: node.id,
-                node_kind: dim.as_serialized_key().to_string(),
+                node_kind: _dim.as_serialized_key().to_string(),
                 detail: "transform_2d".to_string(),
             });
         }
@@ -240,28 +245,32 @@ fn expand_body(
             let nested_path = node.instance.clone().unwrap_or_default();
             let nested_source = resolver.resolve(&nested_path)?;
             crate::load::validate_node_file(&nested_source)?;
-            let placement_3d = if is_root {
-                root_transform_3d.clone()
-            } else {
-                let mut t = node.transform_3d.clone().unwrap_or_default();
-                if let Some(d) = delta.transform_3d_for(false, node.id) {
-                    apply_transform_3d_delta(&mut t, d);
-                }
-                t
-            };
-            let placement_2d = if is_root {
-                root_transform_2d.cloned()
-            } else {
-                node.transform_2d.clone()
+            let placement = RootTransforms {
+                #[cfg(feature = "dimension-3d")]
+                transform_3d: if is_root {
+                    _root_transforms.transform_3d.clone()
+                } else {
+                    let mut transform = node.transform_3d.clone().unwrap_or_default();
+                    if let Some(delta) = delta.transform_3d_for(false, node.id) {
+                        apply_transform_3d_delta(&mut transform, delta);
+                    }
+                    transform
+                },
+                #[cfg(feature = "dimension-2d")]
+                transform_2d: if is_root {
+                    _root_transforms.transform_2d.clone()
+                } else {
+                    node.transform_2d.clone()
+                },
             };
             let before_len = out.nodes.len();
+            let before_meta_len = out.meta.len();
             expand_internal(
                 expanded_id,
                 &node.name,
                 node.order,
                 expanded_parent,
-                &placement_3d,
-                placement_2d.as_ref(),
+                &placement,
                 node.overrides.as_ref(),
                 &nested_path,
                 &nested_source,
@@ -269,6 +278,9 @@ fn expand_body(
                 cycle_guard,
                 out,
             )?;
+            if let Some(nested_root) = out.meta.get_mut(before_meta_len) {
+                nested_root.reference_aliases.push((root_id, node.id));
+            }
             // Overlay outer component/script deltas that target this nested root.
             if let Some(root_node) = out.nodes.get_mut(before_len) {
                 if let Some(c) = delta.section_for(is_root, node.id, "components") {
@@ -308,17 +320,25 @@ fn expand_body(
             // root carries neither. (`root_transform_3d` is identity when the root
             // authored no 3D table, so we must not force a 3D table onto a
             // non-3D root.)
-            expanded.transform_3d = node
-                .transform_3d
-                .as_ref()
-                .map(|_| root_transform_3d.clone());
-            expanded.transform_2d = root_transform_2d.cloned();
+            #[cfg(feature = "dimension-3d")]
+            {
+                expanded.transform_3d = node
+                    .transform_3d
+                    .as_ref()
+                    .map(|_| _root_transforms.transform_3d.clone());
+            }
+            #[cfg(feature = "dimension-2d")]
+            {
+                expanded.transform_2d = _root_transforms.transform_2d.clone();
+            }
         } else {
+            #[cfg(feature = "dimension-3d")]
             if let Some(d) = delta.transform_3d_for(false, node.id) {
                 let mut t = expanded.transform_3d.clone().unwrap_or_default();
                 apply_transform_3d_delta(&mut t, d);
                 expanded.transform_3d = Some(t);
             }
+            #[cfg(feature = "dimension-2d")]
             if let (Some(t2), Some(d)) = (
                 expanded.transform_2d.as_mut(),
                 delta.transform_2d_for(false, node.id),
@@ -350,6 +370,8 @@ fn expand_body(
             expanded_id,
             source_node_id: node.id,
             source_path: source_path.to_string(),
+            source_scope_id: root_id,
+            reference_aliases: Vec::new(),
         });
         out.nodes.push(expanded);
     }
@@ -499,6 +521,7 @@ fn merge_scripts_section(base: &mut acacia_binary::Table, overlay: &acacia_binar
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 fn apply_transform_3d_delta(base: &mut Transform3DData, delta: &acacia_binary::Table) {
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<3>) {
         base.position = p;
@@ -511,6 +534,7 @@ fn apply_transform_3d_delta(base: &mut Transform3DData, delta: &acacia_binary::T
     }
 }
 
+#[cfg(feature = "dimension-2d")]
 fn apply_transform_2d_delta(base: &mut Transform2DData, delta: &acacia_binary::Table) {
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<2>) {
         base.position = p;
@@ -526,6 +550,7 @@ fn apply_transform_2d_delta(base: &mut Transform2DData, delta: &acacia_binary::T
     }
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn toml_f32_array<const N: usize>(value: &acacia_binary::Value) -> Option<[f32; N]> {
     let arr = value.as_array()?;
     if arr.len() != N {
