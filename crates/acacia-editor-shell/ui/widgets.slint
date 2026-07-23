@@ -5,6 +5,7 @@ import { EditorActions } from "editor_actions.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
+import { ControlLogic } from "logic.slint";
 import { TooltipBubble } from "tooltip.slint";
 import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton, ToolButton, ChoiceChip } from "primitives.slint";
 import { ListView } from "std-widgets.slint";
@@ -644,23 +645,13 @@ export component FlatSlider inherits Rectangle {
     // While true the inline FlatField is mounted in place of the slider.
     property <bool> editing: false;
 
-    property <float> span: root.maximum - root.minimum;
     property <float> display-value: root.dragging ? root.preview : root.value;
-    property <float> fraction: root.span <= 0
-        ? 0
-        : clamp((root.display-value - root.minimum) / root.span, 0, 1);
+    property <float> fraction: ControlLogic.fraction(root.minimum, root.maximum, root.display-value);
 
     property <length> knob-size: 12px;
     property <length> travel: root.width - root.knob-size;
 
     height: root.control-height;
-
-    // Pointer x (within the track) -> a clamped value in [minimum, maximum].
-    pure function px-to-value(px: length) -> float {
-        (root.span <= 0 || root.travel <= 0px)
-            ? root.minimum
-            : root.minimum + clamp((px - root.knob-size / 2) / root.travel, 0, 1) * root.span
-    }
 
     // Groove: an inset dark track spanning the knob's centre travel.
     Rectangle {
@@ -707,7 +698,7 @@ export component FlatSlider inherits Rectangle {
         // mid-drag would rebuild the consumer's rows and destroy this capture.
         moved => {
             if (self.pressed) {
-                root.preview = root.px-to-value(self.mouse-x);
+                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
             }
         }
         pointer-event(event) => {
@@ -716,7 +707,7 @@ export component FlatSlider inherits Rectangle {
             if (event.button == PointerEventButton.left
                 && event.kind == PointerEventKind.down) {
                 root.dragging = true;
-                root.preview = root.px-to-value(self.mouse-x);
+                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
             }
             // Grab lost mid-scrub (window deactivation delivers `cancel`, not `up`):
             // abort the gesture WITHOUT committing, so a half-scrub is discarded and
@@ -751,7 +742,7 @@ export component FlatSlider inherits Rectangle {
         height: 100%;
         control-height: root.control-height;
         alignment: center;
-        text: root.value.to-fixed(root.precision);
+        text: ControlLogic.format-value(root.value, root.precision);
         init => {
             self.focus();
         }

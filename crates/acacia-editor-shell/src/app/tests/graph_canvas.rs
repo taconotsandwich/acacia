@@ -18,6 +18,19 @@ fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
     // FlatSlider is the last component in the file, so the region runs to the end.
     let region = &widgets_src[start..];
 
+    // The slider's value math is driven through the Rust-backed ControlLogic global
+    // rather than a local Slint helper: the pointer map routes through
+    // value-from-pointer, and the retired px-to-value function is gone from the file
+    // entirely (no local re-derivation of the knob-inset map).
+    assert!(
+        widgets_src.contains("ControlLogic.value-from-pointer"),
+        "FlatSlider must map the pointer through ControlLogic.value-from-pointer"
+    );
+    assert!(
+        !widgets_src.contains("px-to-value"),
+        "the local px-to-value helper must be gone -- the math lives in ControlLogic"
+    );
+
     // edited() is invoked exactly twice: the pointer-release commit and the inline
     // field's `accepted` (Enter / click-away) commit. Any third occurrence means a
     // mid-gesture commit crept in.
@@ -38,7 +51,7 @@ fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
         .expect("the pointer-event handler must follow the moved handler");
     let moved = &region[moved_start..pointer_start];
     assert!(
-        moved.contains("root.preview = root.px-to-value("),
+        moved.contains("root.preview = ControlLogic.value-from-pointer("),
         "the moved handler must stream the local preview"
     );
     assert!(
