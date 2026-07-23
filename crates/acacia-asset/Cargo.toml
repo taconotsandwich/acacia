@@ -10,7 +10,7 @@ authoring = ["dep:toml"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-xxhash-rust.workspace = true
+sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

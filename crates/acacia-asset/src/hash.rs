@@ -1,13 +1,15 @@
 use std::io::Read;
 use std::path::Path;
 
+use sha2::{Digest, Sha256};
+
 pub fn hash_bytes(data: &[u8]) -> String {
-    format!("{:016x}", xxhash_rust::xxh3::xxh3_64(data))
+    encode_digest(Sha256::digest(data))
 }
 
 pub fn hash_file(path: &Path) -> Result<String, std::io::Error> {
     let mut file = std::fs::File::open(path)?;
-    let mut hasher = xxhash_rust::xxh3::Xxh3::new();
+    let mut hasher = Sha256::new();
     let mut chunk = [0u8; 65536];
     loop {
         let n = file.read(&mut chunk)?;
@@ -16,7 +18,19 @@ pub fn hash_file(path: &Path) -> Result<String, std::io::Error> {
         }
         hasher.update(&chunk[..n]);
     }
-    Ok(format!("{:016x}", hasher.digest()))
+    Ok(encode_digest(hasher.finalize()))
+}
+
+fn encode_digest(digest: impl AsRef<[u8]>) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+
+    let bytes = digest.as_ref();
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    encoded
 }
 
 #[cfg(test)]
@@ -27,7 +41,10 @@ mod tests {
     #[test]
     fn hash_bytes_known_vector_empty() {
         let h = hash_bytes(b"");
-        assert_eq!(h, format!("{:016x}", xxhash_rust::xxh3::xxh3_64(b"")));
+        assert_eq!(
+            h,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
     }
 
     #[test]
@@ -59,9 +76,9 @@ mod tests {
     }
 
     #[test]
-    fn hash_is_16_hex_chars() {
+    fn hash_is_64_hex_chars() {
         let h = hash_bytes(b"test");
-        assert_eq!(h.len(), 16);
+        assert_eq!(h.len(), 64);
         assert!(h.chars().all(|c| c.is_ascii_hexdigit()));
     }
 }
