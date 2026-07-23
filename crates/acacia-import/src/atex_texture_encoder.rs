@@ -126,6 +126,7 @@ mod tests {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = ImageImporter {
             max_texture_size: target.max_texture_size(),

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 
 use crate::error::AssetRegistryError;
+use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
 use crate::target::ImportTarget;
 use crate::uri::AssetKey;
 
@@ -18,6 +19,7 @@ pub struct ImportContext {
     pub asset_ids_by_path: HashMap<String, AssetId>,
     /// Extra files contributing to the composite input fingerprint.
     pub fingerprint_inputs: Vec<PathBuf>,
+    pub settings: ImporterSettings,
     pub target: ImportTarget,
 }
 
@@ -66,6 +68,7 @@ impl ImportContext {
         asset_id: AssetId,
         source_path: impl Into<String>,
         cache_dir: impl Into<String>,
+        settings: ImporterSettings,
     ) -> Self {
         Self {
             asset_id,
@@ -76,6 +79,7 @@ impl ImportContext {
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
             fingerprint_inputs: Vec::new(),
+            settings,
             target: ImportTarget::default(),
         }
     }
@@ -207,12 +211,15 @@ pub struct ImportAnalysis {
 pub trait Importer: Send + Sync + 'static {
     fn metadata(&self) -> ImporterMetadata;
 
+    fn settings_schema(&self) -> ImporterSettingsSchema;
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError>;
 
     fn analyze(
         &self,
         _source: &Path,
         _asset_dir: &Path,
+        _settings: &ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::default())
     }
@@ -240,6 +247,10 @@ mod tests {
                 ["bin", "raw"],
                 ImportStage::Source,
             )
+        }
+
+        fn settings_schema(&self) -> ImporterSettingsSchema {
+            ImporterSettingsSchema::empty()
         }
 
         fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -290,14 +301,23 @@ mod tests {
     fn importer_default_analysis_is_empty() {
         let importer = CopyImporter;
         let analysis = importer
-            .analyze(Path::new("/tmp/anything.bin"), Path::new("/tmp"))
+            .analyze(
+                Path::new("/tmp/anything.bin"),
+                Path::new("/tmp"),
+                &importer.settings_schema().defaults(),
+            )
             .unwrap();
         assert_eq!(analysis, ImportAnalysis::default());
     }
 
     #[test]
     fn import_context_can_be_created() {
-        let ctx = ImportContext::new(AssetId::new(), "assets/test.bin", ".acacia-cache");
+        let ctx = ImportContext::new(
+            AssetId::new(),
+            "assets/test.bin",
+            ".acacia-cache",
+            ImporterSettings::empty(),
+        );
         assert_eq!(ctx.source_path, "assets/test.bin");
         assert_eq!(ctx.cache_dir, ".acacia-cache");
         assert!(ctx.dependencies.is_empty());
@@ -308,7 +328,7 @@ mod tests {
     #[test]
     fn import_context_cache_path_includes_target_directory() {
         let id = AssetId::new();
-        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
+        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache", ImporterSettings::empty());
         let path = ctx.cache_path(id);
         assert!(
             path.contains(&format!("/{}/", ctx.target.cache_key())),
@@ -360,7 +380,7 @@ mod tests {
     #[test]
     fn import_context_cache_path_delegates_to_helper() {
         let id = AssetId::new();
-        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
+        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache", ImporterSettings::empty());
         assert_eq!(
             ctx.cache_path(id),
             target_cache_path(Path::new("/tmp/cache"), &ctx.target, id)
@@ -372,7 +392,12 @@ mod tests {
 
     #[test]
     fn import_context_add_fingerprint_input_records_dedup() {
-        let mut ctx = ImportContext::new(AssetId::new(), "src.bin", "/tmp/cache");
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            "src.bin",
+            "/tmp/cache",
+            ImporterSettings::empty(),
+        );
         let path = PathBuf::from("src.bin.spriteimport");
         ctx.add_fingerprint_input(path.clone());
         ctx.add_fingerprint_input(path.clone());
@@ -384,8 +409,12 @@ mod tests {
     fn import_context_reuses_registered_subasset_id_for_source_fragment() {
         let source_id = AssetId::new();
         let registered_subasset_id = AssetId::new();
-        let mut ctx =
-            ImportContext::new(source_id, "/project/assets/sprites/agent.png", "/tmp/cache");
+        let mut ctx = ImportContext::new(
+            source_id,
+            "/project/assets/sprites/agent.png",
+            "/tmp/cache",
+            ImporterSettings::empty(),
+        );
         ctx.source_relative_path = Some("sprites/agent.png".to_string());
         ctx.asset_ids_by_path.insert(
             "project://assets/sprites/agent.png#sprite/idle_down_0".to_string(),
@@ -406,7 +435,12 @@ mod tests {
     fn import_context_reuses_registered_subasset_id_for_canonical_key() {
         let source_id = AssetId::new();
         let registered_subasset_id = AssetId::new();
-        let mut ctx = ImportContext::new(source_id, "/project/assets/hero.multi", "/tmp/cache");
+        let mut ctx = ImportContext::new(
+            source_id,
+            "/project/assets/hero.multi",
+            "/tmp/cache",
+            ImporterSettings::empty(),
+        );
         ctx.source_relative_path = Some("hero.multi".to_string());
         ctx.asset_ids_by_path.insert(
             "project://assets/hero.multi#material/0.acaciadata".to_string(),
@@ -426,6 +460,7 @@ mod tests {
             AssetId::new(),
             "/project/assets/models/hero.fbx",
             ".acacia-cache",
+            ImporterSettings::empty(),
         );
         ctx.asset_dir = Some("/project".to_string());
         ctx.source_relative_path = Some("assets/models/hero.fbx".to_string());

@@ -71,6 +71,7 @@ fn png_without_sidecar_produces_single_texture_output() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -101,6 +102,7 @@ mode = "single"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 3);
@@ -139,6 +141,7 @@ cell_size = [16, 16]
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -184,6 +187,7 @@ rect = [16, 0, 16, 16]
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
@@ -231,6 +235,7 @@ sides = 6
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
@@ -277,6 +282,7 @@ trim = true
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -314,6 +320,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_one = importer.import(&mut ctx).expect("first import");
     let id_one = result_one
@@ -341,6 +348,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_two = importer.import(&mut ctx_two).expect("second import");
     let id_two = result_two
@@ -372,6 +380,7 @@ rect = [0, 0, 8, 8]
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result_three = importer.import(&mut ctx_three).expect("third import");
     let id_three = result_three

@@ -21,6 +21,10 @@ impl Importer for NewFormatImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = std::fs::read(&ctx.source_path)?;
         let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("newdata");
@@ -50,6 +54,10 @@ impl Importer for CollidingImporter {
             ["NEWFMT"],
             ImportStage::Source,
         )
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
     }
 
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

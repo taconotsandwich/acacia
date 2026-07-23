@@ -62,6 +62,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
         AssetId::new(),
         "model.gltf".to_string(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = emit_model(
         &mut context,

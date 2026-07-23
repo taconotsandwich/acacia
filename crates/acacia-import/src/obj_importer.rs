@@ -31,12 +31,17 @@ impl Importer for ObjImporter {
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        acacia_obj::ObjImporter.analyze(source, asset_dir)
+        acacia_obj::ObjImporter.analyze(source, asset_dir, settings)
     }
 }
 
@@ -103,6 +108,7 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ctx.target =
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)

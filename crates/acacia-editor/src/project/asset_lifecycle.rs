@@ -276,7 +276,12 @@ fn import_dependency_index_for_registry(
         let importer = registry
             .resolve(&source)
             .expect("has_importer_for_file guaranteed a catalog owner");
-        let analysis = importer.analyze(&source, &assets_dir)?;
+        let schema = importer.settings_schema();
+        let settings = schema.defaults();
+        schema
+            .validate(&settings)
+            .map_err(acacia_asset::AssetRegistryError::from)?;
+        let analysis = importer.analyze(&source, &assets_dir, &settings)?;
         for input in analysis
             .fingerprint_inputs
             .into_iter()
@@ -559,8 +564,13 @@ fn asset_lifecycle_state(
     {
         return Ok(AssetLifecycleState::ImportStale);
     }
+    let schema = importer.settings_schema();
+    let settings = schema.defaults();
+    schema
+        .validate(&settings)
+        .map_err(acacia_asset::AssetRegistryError::from)?;
     let fingerprint_inputs = importer
-        .analyze(&source_file, &project_dir.join("assets"))?
+        .analyze(&source_file, &project_dir.join("assets"), &settings)?
         .fingerprint_inputs;
     let source_salt = importer.fingerprint_salt(&source_file)?;
     let importer_fingerprint_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);

@@ -21,7 +21,15 @@ impl ImportPipeline {
                 continue;
             };
             let metadata = importer.metadata();
-            let analysis = importer.analyze(&full_path, &self.asset_dir)?;
+            let schema = importer.settings_schema();
+            let settings = schema.defaults();
+            schema.validate(&settings).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "importer '{}' has invalid default settings: {error}",
+                    metadata.id
+                ))
+            })?;
+            let analysis = importer.analyze(&full_path, &self.asset_dir, &settings)?;
             let source_salt = importer.fingerprint_salt(&full_path)?;
             let identity_salt = compose_importer_fingerprint_salt(&metadata, &source_salt);
             let fingerprint = compute_input_fingerprint(

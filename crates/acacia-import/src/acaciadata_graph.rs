@@ -727,6 +727,7 @@ mod tests {
             AssetId::from_stable_name("asset://test/material"),
             source.to_string_lossy(),
             temp.path().join("cache").to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
         )
     }
 

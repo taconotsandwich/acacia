@@ -25,10 +25,15 @@ impl Importer for AsepriteImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = aseprite_sidecar_path(source).ok_or_else(|| {
             AssetRegistryError::Import(format!(

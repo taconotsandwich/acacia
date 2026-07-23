@@ -21,6 +21,10 @@ impl Importer for CopyImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         // `ctx.cache_path` carries the exact-target subdirectory.
@@ -69,6 +73,7 @@ mod tests {
             source_relative_path: None,
             asset_ids_by_path: HashMap::new(),
             fingerprint_inputs: Vec::new(),
+            settings: acacia_asset::ImporterSettings::empty(),
             target: Default::default(),
         }
     }

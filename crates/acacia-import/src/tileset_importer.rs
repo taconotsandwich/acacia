@@ -61,10 +61,15 @@ impl Importer for TilesetImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let metadata_inputs = tiled_metadata_inputs(source);
         let fingerprint_inputs = if metadata_inputs.is_empty() {

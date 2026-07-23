@@ -95,7 +95,13 @@ fn analyzer_claims_only_the_exact_sidecar() {
     let project = TempDir::new().unwrap();
     let source = project.path().join("hero.ase");
     fs::write(&source, two_frame_fixture()).unwrap();
-    let analysis = AsepriteImporter.analyze(&source, project.path()).unwrap();
+    let analysis = AsepriteImporter
+        .analyze(
+            &source,
+            project.path(),
+            &acacia_asset::ImporterSettings::empty(),
+        )
+        .unwrap();
     let sidecar = project.path().join("hero.ase.asepriteimport");
     assert_eq!(
         analysis.claimed_sources.as_slice(),
@@ -384,6 +390,7 @@ fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportContext {
         AssetId::new(),
         source.to_string_lossy(),
         cache.to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
     );
     context.asset_dir = Some(asset_dir.to_string_lossy().to_string());
     context.source_relative_path = Some("hero.aseprite".to_string());

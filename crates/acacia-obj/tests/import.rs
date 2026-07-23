@@ -37,6 +37,7 @@ fn import_obj(name: &str) -> Imported {
         AssetId::new(),
         source.to_string_lossy().into_owned(),
         cache.path().to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = ObjImporter
         .import(&mut ctx)

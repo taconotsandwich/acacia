@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use acacia_asset::ImporterSettings;
 use acacia_dylib::{
     decode_native_importer_message, encode_native_importer_message, DylibError, ExportEntry,
     FunctionRegistry, LibManifest, NativeAnalyzeRequest, NativeAnalyzeResult,
@@ -102,6 +103,7 @@ fn test_native_importer_capability_invokes_complete_contract() {
     let analyze_request = encode_native_importer_message(&NativeAnalyzeRequest {
         source: source.clone(),
         asset_dir: temp.path().to_string_lossy().into_owned(),
+        settings: ImporterSettings::empty(),
     })
     .expect("encode analyze request");
     let analyze_response = importer
@@ -140,6 +142,7 @@ fn test_native_importer_capability_invokes_complete_contract() {
         source_relative_path: Some("source.fixture".to_owned()),
         asset_ids_by_path: BTreeMap::new(),
         fingerprint_inputs: vec!["existing.input".to_owned()],
+        settings: ImporterSettings::empty(),
         active_profile: NativeImportProfile {
             name: "desktop".to_owned(),
             texture_format: NativeTextureFormat::Original,

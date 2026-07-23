@@ -70,10 +70,15 @@ impl Importer for TiledMapImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let text = fs::read_to_string(source)?;
         let map = crate::tiled_map::from_str(&text).map_err(|error| {

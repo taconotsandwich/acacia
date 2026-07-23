@@ -61,10 +61,15 @@ impl Importer for ImageImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let mut analysis = ImportAnalysis::default();
         if let Some(sidecar) = sidecar_path(source) {
@@ -322,7 +327,11 @@ mod tests {
         let source = Path::new("/project/assets/hero.png");
         let sidecar = Path::new("/project/assets/hero.png.spriteimport").to_path_buf();
         let analysis = ImageImporter::default()
-            .analyze(source, Path::new("/project/assets"))
+            .analyze(
+                source,
+                Path::new("/project/assets"),
+                &acacia_asset::ImporterSettings::empty(),
+            )
             .expect("analyze image");
         assert!(analysis.fingerprint_inputs.contains(&sidecar));
         assert!(analysis.claimed_sources.contains(&sidecar));
@@ -342,6 +351,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -378,6 +388,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -406,6 +417,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -438,6 +450,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = ImageImporter::default()
@@ -475,6 +488,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let importer = ImageImporter {
@@ -509,6 +523,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let importer = ImageImporter {

@@ -1,0 +1,260 @@
+use super::*;
+
+fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
+    ImporterSettingField::new(setting_type, default).expect("valid field")
+}
+
+fn schema() -> ImporterSettingsSchema {
+    ImporterSettingsSchema::new([
+        (
+            "quality",
+            field(
+                ImporterSettingType::Integer {
+                    minimum: Some(0),
+                    maximum: Some(100),
+                },
+                Value::Integer(75),
+            ),
+        ),
+        (
+            "mode",
+            field(
+                ImporterSettingType::Choice {
+                    values: vec!["fast".to_owned(), "quality".to_owned()],
+                },
+                Value::String("quality".to_owned()),
+            ),
+        ),
+        (
+            "options",
+            field(
+                ImporterSettingType::Object {
+                    fields: BTreeMap::from([
+                        ("enabled".to_owned(), ImporterSettingType::Boolean),
+                        (
+                            "weights".to_owned(),
+                            ImporterSettingType::Array {
+                                element: Box::new(ImporterSettingType::Float {
+                                    minimum: Some(0.0),
+                                    maximum: Some(1.0),
+                                }),
+                            },
+                        ),
+                    ]),
+                },
+                Value::Table(BTreeMap::from([
+                    ("enabled".to_owned(), Value::Boolean(true)),
+                    (
+                        "weights".to_owned(),
+                        Value::Array(vec![Value::Float(0.25), Value::Float(0.75)]),
+                    ),
+                ])),
+            ),
+        ),
+    ])
+    .expect("valid schema")
+}
+
+#[test]
+fn settings_have_one_deterministic_canonical_encoding() {
+    let first = ImporterSettings::new([
+        ("z", Value::Float(-0.0)),
+        (
+            "nested",
+            Value::Table(BTreeMap::from([
+                ("b".to_owned(), Value::Integer(2)),
+                ("a".to_owned(), Value::Integer(1)),
+            ])),
+        ),
+        ("a", Value::Boolean(true)),
+    ])
+    .expect("valid settings");
+    let second = ImporterSettings::new([
+        ("a", Value::Boolean(true)),
+        (
+            "nested",
+            Value::Table(BTreeMap::from([
+                ("a".to_owned(), Value::Integer(1)),
+                ("b".to_owned(), Value::Integer(2)),
+            ])),
+        ),
+        ("z", Value::Float(0.0)),
+    ])
+    .expect("valid settings");
+
+    assert_eq!(first, second);
+    assert_eq!(first.canonical_bytes(), second.canonical_bytes());
+    assert_eq!(
+        String::from_utf8(first.canonical_bytes()).expect("JSON is UTF-8"),
+        r#"{"a":true,"nested":{"a":1,"b":2},"z":0.0}"#
+    );
+}
+
+#[test]
+fn settings_reject_noncanonical_values() {
+    assert!(matches!(
+        ImporterSettings::new([(" bad", Value::Boolean(true))]),
+        Err(ImporterSettingsError::InvalidKey { .. })
+    ));
+    assert!(matches!(
+        ImporterSettings::new([("scale", Value::Float(f64::NAN))]),
+        Err(ImporterSettingsError::NonFiniteFloat { .. })
+    ));
+    assert!(matches!(
+        ImporterSettings::new([("timestamp", Value::Datetime("today".to_owned()))]),
+        Err(ImporterSettingsError::DatetimeValue { .. })
+    ));
+}
+
+#[test]
+fn schema_defaults_are_complete_and_valid() {
+    let schema = schema();
+    let defaults = schema.defaults();
+
+    assert_eq!(defaults.values().len(), 3);
+    assert_eq!(defaults.get("quality"), Some(&Value::Integer(75)));
+    schema.validate(&defaults).expect("defaults validate");
+}
+
+#[test]
+fn schema_rejects_missing_unknown_and_invalid_values() {
+    let schema = schema();
+    let missing = ImporterSettings::new([
+        ("mode", Value::String("quality".to_owned())),
+        (
+            "options",
+            schema
+                .defaults()
+                .get("options")
+                .expect("options default")
+                .clone(),
+        ),
+    ])
+    .expect("canonical settings");
+    assert!(matches!(
+        schema.validate(&missing),
+        Err(ImporterSettingsError::MissingField { ref path }) if path == "$.quality"
+    ));
+
+    let mut unknown_values = schema.defaults().values().clone();
+    unknown_values.insert("other".to_owned(), Value::Boolean(false));
+    let unknown = ImporterSettings::new(unknown_values).expect("canonical settings");
+    assert!(matches!(
+        schema.validate(&unknown),
+        Err(ImporterSettingsError::UnknownField { ref path }) if path == "$.other"
+    ));
+
+    let mut invalid_values = schema.defaults().values().clone();
+    invalid_values.insert("quality".to_owned(), Value::Integer(101));
+    let invalid = ImporterSettings::new(invalid_values).expect("canonical settings");
+    assert!(matches!(
+        schema.validate(&invalid),
+        Err(ImporterSettingsError::OutOfRange { ref path }) if path == "$.quality"
+    ));
+
+    let mut invalid_values = schema.defaults().values().clone();
+    invalid_values.insert("mode".to_owned(), Value::String("unknown".to_owned()));
+    let invalid = ImporterSettings::new(invalid_values).expect("canonical settings");
+    assert!(matches!(
+        schema.validate(&invalid),
+        Err(ImporterSettingsError::InvalidChoice { ref path, .. }) if path == "$.mode"
+    ));
+}
+
+#[test]
+fn schema_rejects_invalid_declarations() {
+    let invalid_range = ImporterSettingField::new(
+        ImporterSettingType::Integer {
+            minimum: Some(10),
+            maximum: Some(1),
+        },
+        Value::Integer(5),
+    );
+    assert!(matches!(
+        invalid_range,
+        Err(ImporterSettingsError::InvalidSchema { .. })
+    ));
+
+    let duplicate_choice = ImporterSettingField::new(
+        ImporterSettingType::Choice {
+            values: vec!["same".to_owned(), "same".to_owned()],
+        },
+        Value::String("same".to_owned()),
+    );
+    assert!(matches!(
+        duplicate_choice,
+        Err(ImporterSettingsError::InvalidSchema { .. })
+    ));
+}
+
+#[test]
+fn serde_round_trip_preserves_the_canonical_object() {
+    let settings = schema().defaults();
+    let encoded = serde_json::to_vec(&settings).expect("serialize settings");
+    let decoded: ImporterSettings = serde_json::from_slice(&encoded).expect("deserialize settings");
+
+    assert_eq!(decoded, settings);
+    let error = serde_json::from_str::<ImporterSettings>(r#"["not","an","object"]"#)
+        .expect_err("root array must fail");
+    assert!(error
+        .to_string()
+        .contains("importer settings root must be an object"));
+}
+
+#[test]
+fn schema_serde_is_strict_and_round_trips_the_same_types() {
+    let schema = schema();
+    let encoded = serde_json::to_vec(&schema).expect("serialize schema");
+    let decoded: ImporterSettingsSchema =
+        serde_json::from_slice(&encoded).expect("deserialize schema");
+    assert_eq!(decoded, schema);
+
+    let unknown =
+        r#"{"field":{"setting_type":{"type":"boolean","unexpected":true},"default":true}}"#;
+    assert!(serde_json::from_str::<ImporterSettingsSchema>(unknown).is_err());
+
+    let invalid_bound =
+        r#"{"field":{"setting_type":{"type":"integer","maximum":"ten"},"default":5}}"#;
+    assert!(serde_json::from_str::<ImporterSettingsSchema>(invalid_bound).is_err());
+
+    let duplicate = r#"{"field":{"setting_type":{"type":"boolean"},"default":true},"field":{"setting_type":{"type":"boolean"},"default":false}}"#;
+    assert!(serde_json::from_str::<ImporterSettingsSchema>(duplicate).is_err());
+}
+
+#[test]
+fn homogeneous_map_accepts_user_keys_and_validates_every_value() {
+    let overrides = field(
+        ImporterSettingType::Map {
+            value: Box::new(ImporterSettingType::Integer {
+                minimum: Some(0),
+                maximum: Some(10),
+            }),
+        },
+        Value::Table(BTreeMap::new()),
+    );
+    let schema =
+        ImporterSettingsSchema::new([("material_overrides", overrides)]).expect("valid schema");
+    let settings = ImporterSettings::new([(
+        "material_overrides",
+        Value::Table(BTreeMap::from([
+            ("Body Material".to_owned(), Value::Integer(4)),
+            ("Material.001".to_owned(), Value::Integer(7)),
+        ])),
+    )])
+    .expect("canonical map settings");
+    schema.validate(&settings).expect("map values validate");
+
+    let invalid = ImporterSettings::new([(
+        "material_overrides",
+        Value::Table(BTreeMap::from([(
+            "Material.001".to_owned(),
+            Value::Integer(11),
+        )])),
+    )])
+    .expect("canonical map settings");
+    assert!(matches!(
+        schema.validate(&invalid),
+        Err(ImporterSettingsError::OutOfRange { ref path })
+            if path == "$.material_overrides.Material.001"
+    ));
+}

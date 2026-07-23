@@ -51,6 +51,7 @@ cell_size = [16, 16]
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.target = ImportTarget::default();
 
@@ -138,6 +139,7 @@ walkable = false
             .to_string_lossy()
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.target = ImportTarget::default();
 
@@ -210,6 +212,7 @@ anchor = [32.0, 176.0]
             .to_string_lossy()
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.target = ImportTarget::default();
 
@@ -263,6 +266,7 @@ rect = [0, 0, 16, 16]
             .to_string_lossy()
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.target = ImportTarget::default();
 
@@ -298,7 +302,11 @@ fn source_image_added_as_input_file_for_fingerprinting() {
     .expect("write descriptor");
 
     let result = TilesetImporter
-        .analyze(&descriptor_path, &dir)
+        .analyze(
+            &descriptor_path,
+            &dir,
+            &acacia_asset::ImporterSettings::empty(),
+        )
         .expect("analyze tileset")
         .fingerprint_inputs;
     assert_eq!(
@@ -368,6 +376,7 @@ fn missing_source_image_returns_error() {
             .to_string_lossy()
             .to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.target = ImportTarget::default();
 
@@ -413,6 +422,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
                 .to_string_lossy()
                 .to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ctx.target = ImportTarget::default();
         ctx

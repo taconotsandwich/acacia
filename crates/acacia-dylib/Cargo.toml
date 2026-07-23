@@ -13,6 +13,7 @@ default = ["hot-reload"]
 hot-reload = ["dep:flume", "dep:notify"]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset" }
 flume = { workspace = true, optional = true }
 libloading = { workspace = true }
 notify = { workspace = true, optional = true }

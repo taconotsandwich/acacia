@@ -50,7 +50,11 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
     let importers = ImporterRegistry::with_defaults();
     let importer = importers.resolve(source_file).unwrap();
     let fingerprint_inputs = importer
-        .analyze(source_file, &project_dir.join("assets"))
+        .analyze(
+            source_file,
+            &project_dir.join("assets"),
+            &acacia_asset::ImporterSettings::empty(),
+        )
         .unwrap()
         .fingerprint_inputs;
     let source_salt = importer.fingerprint_salt(source_file).unwrap();

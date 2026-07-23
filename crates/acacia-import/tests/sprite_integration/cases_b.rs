@@ -32,6 +32,7 @@ texture.compression = "astc4x4"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx_desktop.target = ImportTarget::default();
     let result_desktop = desktop_importer.import(&mut ctx_desktop).expect("desktop");
@@ -40,6 +41,7 @@ texture.compression = "astc4x4"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx_mobile.target = ImportTarget::standard("android", ImportRole::Client).unwrap();
     let result_mobile = mobile_importer.import(&mut ctx_mobile).expect("mobile");
@@ -101,6 +103,7 @@ path = "ui/*.png"
         AssetId::new(),
         atlas_path.to_string_lossy().to_string(),
         cache.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(project.to_string_lossy().to_string());
 

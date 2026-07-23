@@ -4,6 +4,7 @@ pub mod error;
 pub mod group;
 pub mod hash;
 pub mod importer;
+pub mod importer_settings;
 pub mod kind;
 pub mod manifest;
 pub mod node_instance;
@@ -25,6 +26,10 @@ pub use hash::{hash_bytes, hash_file};
 pub use importer::{
     project_import_cache_dir, project_import_manifest_path, target_cache_path, ImportAnalysis,
     ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
+};
+pub use importer_settings::{
+    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsError, ImporterSettingsSchema,
 };
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", test))]

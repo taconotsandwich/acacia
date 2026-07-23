@@ -42,6 +42,10 @@ impl Importer for VideoImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let bytes = fs::read(source)?;
@@ -154,6 +158,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = VideoImporter.import(&mut ctx).expect("import succeeds");
         assert_eq!(result.outputs[0].type_name, "VideoClip");
@@ -181,6 +186,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         assert!(VideoImporter.import(&mut ctx).is_err());
 

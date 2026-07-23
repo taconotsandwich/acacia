@@ -53,12 +53,17 @@ impl Importer for FbxImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        acacia_fbx::FbxImporter.analyze(source, asset_dir)
+        acacia_fbx::FbxImporter.analyze(source, asset_dir, settings)
     }
 }
 
@@ -188,6 +193,7 @@ Connections:  {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = FbxImporter::default().import(&mut ctx).expect("import fbx");
         assert!(Path::new(&result.outputs[0].output_path).exists());
@@ -206,6 +212,7 @@ Connections:  {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = FbxImporter::new(false)

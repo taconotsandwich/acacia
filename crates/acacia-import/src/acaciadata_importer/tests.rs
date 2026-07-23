@@ -9,6 +9,7 @@ fn importer_rejects_untyped_acaciadata() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
 
     let error = match AcaciaDataImporter::default().import(&mut context) {
@@ -35,6 +36,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             dir.path().join("cache").to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let error = importer
@@ -55,6 +57,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
 
     let result = AcaciaDataImporter::for_packages(false, false)
@@ -144,6 +147,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
 
     let error = AcaciaDataImporter::for_packages(true, false)
@@ -169,6 +173,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
 
     let error = AcaciaDataImporter::default()

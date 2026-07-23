@@ -16,6 +16,7 @@ mod tests {
             AssetId::new(),
             "model.gltf".to_string(),
             std::env::temp_dir().to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ResolvedSettings::resolve(&raw, &ctx).expect("resolve settings")
     }

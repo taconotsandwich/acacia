@@ -70,6 +70,7 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -119,6 +120,7 @@ detail_density = "detail.png"
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
@@ -184,6 +186,7 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         source_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = importer.import(&mut ctx).expect("import");
     assert_eq!(result.outputs.len(), (split * split) as usize);
@@ -328,6 +331,7 @@ fn partial_r32_height_range_sidecar_fails_import() {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let err = match importer.import(&mut ctx) {
             Err(err) => err,

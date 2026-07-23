@@ -223,6 +223,7 @@ mod tests {
             texture_id,
             "sprites/hero.png",
             temp.path().to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let emissions = [SpriteEmission {
             id_basis: "idle/0".to_string(),

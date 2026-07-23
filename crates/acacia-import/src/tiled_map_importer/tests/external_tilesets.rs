@@ -71,7 +71,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let expected_image = map_dir.join("../tilesets/world/../../images/terrain.png");
     assert_eq!(
         TiledMapImporter
-            .analyze(&map_path, &dir)
+            .analyze(&map_path, &dir, &acacia_asset::ImporterSettings::empty(),)
             .expect("analyze Tiled map")
             .fingerprint_inputs,
         vec![expected_metadata.clone(), expected_image.clone()]

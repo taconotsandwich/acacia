@@ -349,6 +349,10 @@ impl Importer for AcaciaDataImporter {
         Ok(format!("{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"))
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         match read_acaciadata_type_header(source)?.as_str() {

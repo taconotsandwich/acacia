@@ -32,7 +32,15 @@ impl ImportPipeline {
         let mut claimed = HashSet::new();
         for file_path in importable_files {
             if let Ok(importer) = self.importer_registry.resolve(file_path) {
-                let analysis = importer.analyze(file_path, &self.asset_dir)?;
+                let schema = importer.settings_schema();
+                let settings = schema.defaults();
+                schema.validate(&settings).map_err(|error| {
+                    AssetRegistryError::Import(format!(
+                        "importer '{}' has invalid default settings: {error}",
+                        importer.metadata().id
+                    ))
+                })?;
+                let analysis = importer.analyze(file_path, &self.asset_dir, &settings)?;
                 for source in analysis.claimed_sources {
                     if &source != file_path {
                         claimed.insert(source);

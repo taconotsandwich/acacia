@@ -23,3 +23,9 @@ pub enum AssetRegistryError {
         expected: u32,
     },
 }
+
+impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryError {
+    fn from(error: crate::importer_settings::ImporterSettingsError) -> Self {
+        Self::Import(error.to_string())
+    }
+}

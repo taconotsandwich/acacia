@@ -35,6 +35,7 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
         AssetId::new(),
         descriptor.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
     ctx.target = ImportTarget::default();
@@ -277,6 +278,7 @@ metadata = "sheet.json"
         AssetId::new(),
         descriptor.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
     ctx.asset_dir = Some(asset_dir.to_string_lossy().to_string());
     ctx.target = ImportTarget::default();

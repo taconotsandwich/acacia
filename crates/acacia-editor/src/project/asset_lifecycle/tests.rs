@@ -22,6 +22,10 @@ impl Importer for DependencyImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         panic!("dependency index tests do not import assets")
     }
@@ -30,6 +34,7 @@ impl Importer for DependencyImporter {
         &self,
         _source: &Path,
         asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis {
             fingerprint_inputs: vec![asset_dir.join("shared.bin")],
@@ -184,6 +189,10 @@ impl Importer for LifecycleImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("lifecycle");
         if let Some(parent) = output_path.parent() {
@@ -204,6 +213,7 @@ impl Importer for LifecycleImporter {
         &self,
         _source: &Path,
         _asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         self.analyses.fetch_add(1, Ordering::Relaxed);
         Ok(ImportAnalysis::default())

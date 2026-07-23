@@ -142,9 +142,11 @@ dependencies = [
 name = "acacia-asset"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "insta",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -373,6 +375,7 @@ dependencies = [
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "flume",
  "insta",
  "libloading 0.9.0",

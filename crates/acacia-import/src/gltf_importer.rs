@@ -52,12 +52,17 @@ impl Importer for GltfImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        acacia_gltf::GltfImporter.analyze(source, asset_dir)
+        acacia_gltf::GltfImporter.analyze(source, asset_dir, settings)
     }
 }
 
@@ -148,6 +153,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = GltfImporter::default()
@@ -178,6 +184,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
 
         let result = GltfImporter::default().import(&mut ctx);
@@ -196,6 +203,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         let result = GltfImporter::new(false)
             .import(&mut ctx)
@@ -319,6 +327,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ctx.target =
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)

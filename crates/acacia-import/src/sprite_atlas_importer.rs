@@ -95,10 +95,15 @@ impl Importer for SpriteAtlasImporter {
         )
     }
 
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
     fn analyze(
         &self,
         source: &Path,
         asset_dir: &Path,
+        _settings: &acacia_asset::ImporterSettings,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let text = fs::read_to_string(source)?;
         let file = toml::from_str::<SpriteAtlasFile>(&text).map_err(|error| {
@@ -538,6 +543,7 @@ path = "ui/*.png"
             asset_id,
             atlas_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
         );
         ctx.asset_dir = Some(project_dir.to_string_lossy().to_string());
         ctx.target = ImportTarget::default();

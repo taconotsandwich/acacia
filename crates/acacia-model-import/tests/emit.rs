@@ -175,6 +175,7 @@ fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {
         asset_id,
         "/models/Hero.fbx".to_string(),
         cache_dir.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let result = emit_model(&mut ctx, doc, settings, &PassthroughEncoder).unwrap();
     // Keep the cache dir alive for the duration of the assertions.
@@ -544,6 +545,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         asset_id,
         "/models/Hero.fbx".to_string(),
         cache_dir.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
     );
     let doc = rigged_document();
     let result = emit_model(&mut ctx, &doc, &no_lod_settings(), &PassthroughEncoder).unwrap();
