@@ -5,11 +5,13 @@ edition = "2021"
 
 [features]
 default = []
+dimension-2d = ["acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 glam = { workspace = true }

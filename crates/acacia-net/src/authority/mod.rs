@@ -34,9 +34,9 @@ mod validator;
 
 pub use baseline::ValidationBaseline;
 pub use components::{Health, Velocity};
-pub use defaults::{
-    register_default_validators, HealthValidator, LocalTransformValidator, VelocityValidator,
-};
+#[cfg(feature = "dimension-3d")]
+pub use defaults::LocalTransformValidator;
+pub use defaults::{register_default_validators, HealthValidator, VelocityValidator};
 pub use owner::{NetworkAuthorityScope, NetworkOwner};
 pub use pipeline::{
     net_authority_handle_disconnect, run_validation_once, AuthorityPlugin, NET_VALIDATE_SET,

@@ -3,13 +3,22 @@ name = "acacia-physics3d"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
+acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
 glam.workspace = true
 smallvec.workspace = true
 serde.workspace = true
@@ -18,6 +27,7 @@ tracing.workspace = true
 hashbrown.workspace = true
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
 insta.workspace = true
 uuid.workspace = true

@@ -385,12 +385,11 @@ impl PhysicsBackend3D for RapierBackend3D {
     fn step(&mut self, config: &Physics3DConfig) {
         let gravity = vec3_to_rapier(config.gravity);
 
-        let validated = config.validated();
-        self.integration_parameters.dt = validated.fixed_timestep;
-        self.integration_parameters.num_solver_iterations = validated.velocity_iterations as usize;
+        self.integration_parameters.dt = config.fixed_timestep;
+        self.integration_parameters.num_solver_iterations = config.velocity_iterations as usize;
         self.integration_parameters
-            .num_internal_stabilization_iterations = validated.position_iterations as usize;
-        self.integration_parameters.max_ccd_substeps = if validated.ccd_enabled { 1 } else { 0 };
+            .num_internal_stabilization_iterations = config.position_iterations as usize;
+        self.integration_parameters.max_ccd_substeps = if config.ccd_enabled { 1 } else { 0 };
         // Sleep thresholds (linear_sleep_threshold / angular_sleep_threshold /
         // sleep_time_threshold) are applied per-body via RigidBodyActivation in
         // physics_sync. Rapier 0.32 does not expose global sleep threshold fields

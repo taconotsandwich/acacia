@@ -5,6 +5,7 @@ pub mod components;
 pub mod config;
 pub mod error;
 pub mod mixer;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
 pub mod output;
 pub mod plugin;
@@ -44,9 +45,13 @@ pub use components::{
 pub use config::{AudioConfig, BusConfig};
 pub use error::AudioError;
 pub use mixer::{ActiveVoice, AudioMixerState, Bus};
+#[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
-    register_audio_listener2d_descriptor, register_audio_listener3d_descriptor,
-    register_audio_source2d_descriptor, register_audio_source3d_descriptor,
+    register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
+};
+#[cfg(feature = "dimension-3d")]
+pub use node_descriptors::{
+    register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
 pub use output::{audio_has_error, AudioOutputStream};
 pub use plugin::{refresh_audio_mixer_state, stop_active_audio_voices, AudioPlugin};

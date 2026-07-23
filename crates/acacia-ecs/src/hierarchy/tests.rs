@@ -5,6 +5,9 @@ use crate::disable::{Disabled, DisabledByParent};
 use crate::world::ComponentHook;
 use acacia_core::{ComponentTypeId, RemovalPolicy};
 
+#[path = "tests/transform_clone.rs"]
+mod transform_clone;
+
 #[derive(Debug, Clone, Copy)]
 struct RequiresParent;
 
@@ -291,26 +294,6 @@ fn direct_parent_despawn_respects_reentrant_child_reparenting() {
 }
 
 #[test]
-fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
-    let mut world = setup_world();
-    world.register_component::<Disabled>("Disabled");
-    world.register_component::<DisabledByParent>("DisabledByParent");
-    let parent = world.spawn();
-    let child = world.spawn();
-    world.set_parent(child, parent);
-    world.set_active(parent, false);
-    assert!(!world.is_active_in_hierarchy(child));
-
-    let cloned = world
-        .clone_entity_recursive(child, None, None)
-        .expect("live child clones");
-
-    assert!(world.get_component::<Parent>(cloned).is_none());
-    assert!(world.get_component::<DisabledByParent>(cloned).is_none());
-    assert!(world.is_active_in_hierarchy(cloned));
-}
-
-#[test]
 fn despawn_recursive_subtree() {
     let mut world = setup_world();
     let parent = world.spawn();
@@ -553,7 +536,7 @@ fn malformed_cycle_is_bounded_across_hierarchy_operations() {
         .get::<DisabledByParent>(second)
         .is_some_and(|state| state.0));
 
-    let cloned = world.clone_entity_recursive(first, None, None).unwrap();
+    let cloned = world.clone_entity_recursive(first, None).unwrap();
     assert_eq!(world.collect_descendants(cloned).len(), 1);
     assert_eq!(world.alive_count(), 5);
 
@@ -590,7 +573,7 @@ fn deep_hierarchy_operations_are_stack_safe() {
         .get::<DisabledByParent>(leaf)
         .is_some_and(|state| state.0));
 
-    let cloned = world.clone_entity_recursive(root, None, None).unwrap();
+    let cloned = world.clone_entity_recursive(root, None).unwrap();
     assert_eq!(world.collect_descendants(cloned).len(), ENTITY_COUNT - 1);
 
     world.despawn_recursive(root);
@@ -623,7 +606,7 @@ fn clone_recursive_into_roots_at_reserved_entity() {
 
     // Cloning the prototype subtree roots at the exact reserved id.
     let rooted = world
-        .clone_entity_recursive_into(proto, reserved, None)
+        .clone_entity_recursive_into(proto, reserved)
         .expect("clone into reserved root");
     assert_eq!(rooted, reserved);
 

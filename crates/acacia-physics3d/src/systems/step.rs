@@ -13,7 +13,7 @@ pub fn physics_step(
         physics_world.apply_force_entry(&entry);
     }
 
-    let mut step_config = config.validated();
+    let mut step_config = (*config).clone();
     step_config.fixed_timestep = config.fixed_update_delta(fixed_timestep.as_deref());
     physics_world.step(&step_config);
 }

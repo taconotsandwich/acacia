@@ -1,14 +1,20 @@
 use std::collections::HashMap;
 
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::Resource;
 use acacia_ecs::World;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Resource};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace, ScreenSize,
 };
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
-use glam::{Mat4, Quat, Vec3, Vec4};
+use glam::{Mat4, Vec4};
+#[cfg(feature = "dimension-2d")]
+use glam::{Quat, Vec3};
 
 use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,

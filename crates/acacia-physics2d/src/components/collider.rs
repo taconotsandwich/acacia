@@ -146,7 +146,7 @@ mod tests {
         ];
         for c in cases {
             let v = acacia_binary::to_value(&c).expect("serialize");
-            let back: Collider2D = v.try_into().expect("deserialize");
+            let back: Collider2D = acacia_binary::from_value(v).expect("deserialize");
             assert_eq!(c, back);
         }
     }
@@ -166,7 +166,7 @@ mod tests {
         ];
         for c in cases {
             let v = acacia_binary::to_value(&c).expect("serialize");
-            let back: Collider2D = v.try_into().expect("deserialize");
+            let back: Collider2D = acacia_binary::from_value(v).expect("deserialize");
             assert_eq!(c, back);
         }
     }
@@ -186,7 +186,7 @@ mod tests {
             contact_skin: 0.01,
         };
         let v = acacia_binary::to_value(p).expect("serialize");
-        let back: ColliderProps2D = v.try_into().expect("deserialize");
+        let back: ColliderProps2D = acacia_binary::from_value(v).expect("deserialize");
         assert_eq!(p, back);
     }
 

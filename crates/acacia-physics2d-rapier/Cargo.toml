@@ -5,9 +5,9 @@ edition = "2021"
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
+acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d" }
 glam.workspace = true
 smallvec.workspace = true

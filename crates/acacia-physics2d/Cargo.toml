@@ -3,13 +3,22 @@ name = "acacia-physics2d"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
+acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
 acacia-derive = { path = "../acacia-derive" }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
@@ -19,6 +28,8 @@ tracing = { workspace = true }
 bitflags.workspace = true
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 uuid = { workspace = true, features = ["v4"] }
 serde_json.workspace = true
 insta.workspace = true

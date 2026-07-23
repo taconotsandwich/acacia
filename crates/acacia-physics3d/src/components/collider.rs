@@ -207,7 +207,7 @@ mod tests {
         ];
         for c in cases {
             let value = acacia_binary::to_value(&c).expect("serialize to toml");
-            let back: Collider3D = value.try_into().expect("deserialize from toml");
+            let back: Collider3D = acacia_binary::from_value(value).expect("deserialize from toml");
             assert_eq!(c, back);
         }
     }

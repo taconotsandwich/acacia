@@ -2,10 +2,14 @@
 
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use glam::{Quat, Vec2, Vec3, Vec4};
+#[cfg(feature = "dimension-2d")]
+use glam::Vec2;
+use glam::{Quat, Vec3, Vec4};
 
 use crate::pool::TweenValue;
 
@@ -67,12 +71,20 @@ pub fn write_interpolated_value(
             // SAFETY: caller guarantees quat_val is the active variant for Rotation.
             let b = unsafe { to.quat_val };
             let q = Quat::slerp(a, b, t);
-            write_local_transform_field::<Quat>(
-                world,
-                entity,
-                core::mem::offset_of!(LocalTransform3D, rotation),
-                q,
-            )
+            #[cfg(feature = "dimension-3d")]
+            {
+                write_local_transform_field::<Quat>(
+                    world,
+                    entity,
+                    core::mem::offset_of!(LocalTransform3D, rotation),
+                    q,
+                )
+            }
+            #[cfg(not(feature = "dimension-3d"))]
+            {
+                let _ = (world, entity, q);
+                false
+            }
         }
         TweenProperty::Scale => {
             // SAFETY: caller guarantees vec3_val is the active variant for Scale.
@@ -144,6 +156,7 @@ pub fn write_interpolated_value(
 /// Write a value of type `T` at `field_offset` inside the entity's
 /// `LocalTransform3D`. Returns `false` if the entity is dead or the component is
 /// missing.
+#[cfg(feature = "dimension-3d")]
 fn write_local_transform_field<T>(
     world: &mut World,
     entity: Entity,
@@ -171,42 +184,65 @@ fn write_local_transform_field<T>(
 /// `LocalTransform2D` (writing the xy components) and falling back to the 3D
 /// `LocalTransform3D`. Returns `false` if neither component is present.
 fn write_position_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
-    if write_local_transform2d_field(
-        world,
-        entity,
-        core::mem::offset_of!(LocalTransform2D, position),
-        value.truncate(),
-    ) {
-        return true;
+    #[cfg(feature = "dimension-2d")]
+    {
+        if write_local_transform2d_field(
+            world,
+            entity,
+            core::mem::offset_of!(LocalTransform2D, position),
+            value.truncate(),
+        ) {
+            return true;
+        }
     }
-    write_local_transform_field::<Vec3>(
-        world,
-        entity,
-        core::mem::offset_of!(LocalTransform3D, position),
-        value,
-    )
+    #[cfg(feature = "dimension-3d")]
+    {
+        return write_local_transform_field::<Vec3>(
+            world,
+            entity,
+            core::mem::offset_of!(LocalTransform3D, position),
+            value,
+        );
+    }
+    #[cfg(not(feature = "dimension-3d"))]
+    {
+        let _ = (world, entity, value);
+        false
+    }
 }
 
 /// As [`write_position_field`] but for the scale field.
 fn write_scale_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
-    if write_local_transform2d_field(
-        world,
-        entity,
-        core::mem::offset_of!(LocalTransform2D, scale),
-        value.truncate(),
-    ) {
-        return true;
+    #[cfg(feature = "dimension-2d")]
+    {
+        if write_local_transform2d_field(
+            world,
+            entity,
+            core::mem::offset_of!(LocalTransform2D, scale),
+            value.truncate(),
+        ) {
+            return true;
+        }
     }
-    write_local_transform_field::<Vec3>(
-        world,
-        entity,
-        core::mem::offset_of!(LocalTransform3D, scale),
-        value,
-    )
+    #[cfg(feature = "dimension-3d")]
+    {
+        return write_local_transform_field::<Vec3>(
+            world,
+            entity,
+            core::mem::offset_of!(LocalTransform3D, scale),
+            value,
+        );
+    }
+    #[cfg(not(feature = "dimension-3d"))]
+    {
+        let _ = (world, entity, value);
+        false
+    }
 }
 
 /// Write a `Vec2` field into the entity's `LocalTransform2D` when present.
 /// Returns `false` if the entity has no 2D transform.
+#[cfg(feature = "dimension-2d")]
 fn write_local_transform2d_field(
     world: &mut World,
     entity: Entity,
@@ -229,7 +265,7 @@ fn write_local_transform2d_field(
     true
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 mod tests {
     use super::*;
 

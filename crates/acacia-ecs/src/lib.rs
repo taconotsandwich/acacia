@@ -82,8 +82,11 @@ pub mod resource;
 pub mod schedule;
 pub mod system;
 pub mod tags;
+#[cfg(feature = "dimension-2d")]
 pub mod transform2d;
+#[cfg(feature = "dimension-3d")]
 pub mod transform3d;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 pub mod world;
 pub mod world_cell;
@@ -123,7 +126,9 @@ pub use schedule::{
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub use tags::{GameTag, Layers, Name};
+#[cfg(feature = "dimension-2d")]
 pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
+#[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;
 pub use world_cell::UnsafeWorldCell;

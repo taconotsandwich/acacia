@@ -5,17 +5,23 @@
 //! the global CCD toggle in `[physics]` (shared between 2D and 3D); slice C
 //! will read from the shared `PhysicsConfig.ccd_enabled` when wiring CCD.
 
-use acacia_app::settings::SettingsError;
-use acacia_app::SettingsProvider;
-use acacia_binary::{Table, Value};
+#[cfg(any(feature = "authoring", test))]
+use acacia_app::AuthoringSettingsProvider;
+use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_binary::Table;
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::Value;
 use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec2;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
 /// Engine-driven step vs caller-driven step. `Script` mode causes the
 /// scheduler-registered `physics_step_2d` to no-op so the caller can advance
 /// the simulation manually via `App::physics2d_simulate(dt)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
 pub enum SimulationMode {
     #[default]
@@ -23,7 +29,9 @@ pub enum SimulationMode {
     Script,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default, deny_unknown_fields)]
 pub struct Physics2DConfig {
     pub gravity: Vec2,
     pub fixed_timestep: f32,
@@ -45,34 +53,48 @@ impl Default for Physics2DConfig {
 }
 
 impl Physics2DConfig {
-    /// Clamped copy. Mirrors `PhysicsConfig::validated`.
-    pub fn validated(&self) -> Self {
-        Self {
-            gravity: self.gravity,
-            fixed_timestep: self.fixed_timestep.clamp(1e-5, 0.1),
-            simulation_mode: self.simulation_mode,
-            velocity_iterations: self.velocity_iterations.clamp(1, 64),
-            position_iterations: self.position_iterations.clamp(1, 64),
+    pub fn validate(&self) -> Result<(), SettingsError> {
+        if !self.gravity.is_finite() {
+            return Err(SettingsError::InvalidValue {
+                field: "gravity".to_string(),
+                message: "all components must be finite".to_string(),
+            });
         }
+        if !self.fixed_timestep.is_finite() || !(1e-5..=0.1).contains(&self.fixed_timestep) {
+            return Err(SettingsError::InvalidValue {
+                field: "fixed_timestep".to_string(),
+                message: "must be finite and between 0.00001 and 0.1".to_string(),
+            });
+        }
+        for (field, iterations) in [
+            ("velocity_iterations", self.velocity_iterations),
+            ("position_iterations", self.position_iterations),
+        ] {
+            if !(1..=64).contains(&iterations) {
+                return Err(SettingsError::InvalidValue {
+                    field: field.to_string(),
+                    message: "must be between 1 and 64".to_string(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Resolve the delta for scheduler-driven 2D physics.
     ///
-    /// When present, the ECS fixed clock is authoritative. The authored
-    /// value is retained as a fallback for standalone schedules; Script mode
-    /// continues to use the explicit `physics2d_simulate(dt)` argument.
+    /// When present, the ECS fixed clock is authoritative. Schedules without
+    /// that clock use the validated project physics timestep.
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
-        clock
+        self.validate()
+            .unwrap_or_else(|error| panic!("invalid Physics2DConfig: {error}"));
+        let delta = clock
             .map(|clock| clock.fixed_delta_secs)
-            .filter(|delta| delta.is_finite() && *delta > 0.0)
-            .unwrap_or_else(|| {
-                let configured = self.fixed_timestep.clamp(1e-5, 0.1);
-                if configured.is_finite() {
-                    configured
-                } else {
-                    DEFAULT_FIXED_DELTA_SECS
-                }
-            })
+            .unwrap_or(self.fixed_timestep);
+        assert!(
+            delta.is_finite() && (1e-5..=0.1).contains(&delta),
+            "FixedTimestep.fixed_delta_secs must be finite and between 0.00001 and 0.1, found {delta}"
+        );
+        delta
     }
 }
 
@@ -80,66 +102,30 @@ impl Resource for Physics2DConfig {}
 
 impl SettingsProvider for Physics2DConfig {
     const KEY: &'static str = "physics2d";
-    const DISPLAY_NAME: &'static str = "Physics 2D";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        let defaults = Self::default();
-
-        let gravity = if let Some(arr) = table.get("gravity").and_then(|v| v.as_array()) {
-            let x = arr
-                .first()
-                .and_then(|v| v.as_float())
-                .unwrap_or(defaults.gravity.x as f64) as f32;
-            let y = arr
-                .get(1)
-                .and_then(|v| v.as_float())
-                .unwrap_or(defaults.gravity.y as f64) as f32;
-            Vec2::new(x, y)
-        } else {
-            defaults.gravity
-        };
-
-        let fixed_timestep = table
-            .get("fixed_timestep")
-            .and_then(|v| v.as_float())
-            .map(|f| f as f32)
-            .unwrap_or(defaults.fixed_timestep);
-
-        let simulation_mode = match table.get("simulation_mode").and_then(|v| v.as_str()) {
-            Some("script") => SimulationMode::Script,
-            Some("fixed_update") | None => SimulationMode::FixedUpdate,
-            Some(other) => {
-                return Err(SettingsError::InvalidValue {
-                    field: "simulation_mode".to_string(),
-                    message: format!(
-                        "unknown value '{other}' (expected 'fixed_update' or 'script')"
-                    ),
-                });
-            }
-        };
-
-        let velocity_iterations = table
-            .get("velocity_iterations")
-            .and_then(|v| v.as_integer())
-            .map(|i| i as u32)
-            .unwrap_or(defaults.velocity_iterations);
-
-        let position_iterations = table
-            .get("position_iterations")
-            .and_then(|v| v.as_integer())
-            .map(|i| i as u32)
-            .unwrap_or(defaults.position_iterations);
-
-        Ok(Self {
-            gravity,
-            fixed_timestep,
-            simulation_mode,
-            velocity_iterations,
-            position_iterations,
-        })
+        let config: Self = acacia_binary::from_value(acacia_binary::Value::Table(table.clone()))?;
+        config.validate()?;
+        Ok(config)
     }
 
+    fn prepare_apply(
+        self,
+        _world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        self.validate()?;
+        Ok(Box::new(move |world| {
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for Physics2DConfig {
+    const DISPLAY_NAME: &'static str = "Physics 2D";
+
     fn to_value_table(&self) -> Result<Table, SettingsError> {
+        self.validate()?;
         let mut table = Table::new();
         table.insert(
             "gravity".into(),
@@ -179,21 +165,62 @@ mod tests {
         assert_eq!(c.gravity, Vec2::new(0.0, -9.81));
         assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
         assert_eq!(c.simulation_mode, SimulationMode::FixedUpdate);
+        assert!(c.validate().is_ok());
     }
 
     #[test]
-    fn validated_clamps_fixed_timestep() {
-        let c = Physics2DConfig {
-            fixed_timestep: 1e-10,
-            ..Physics2DConfig::default()
-        };
-        assert!((c.validated().fixed_timestep - 1e-5).abs() < 1e-8);
+    fn invalid_ranges_are_rejected() {
+        for config in [
+            Physics2DConfig {
+                fixed_timestep: 1e-10,
+                ..Physics2DConfig::default()
+            },
+            Physics2DConfig {
+                fixed_timestep: 10.0,
+                ..Physics2DConfig::default()
+            },
+            Physics2DConfig {
+                velocity_iterations: 0,
+                ..Physics2DConfig::default()
+            },
+            Physics2DConfig {
+                position_iterations: 65,
+                ..Physics2DConfig::default()
+            },
+        ] {
+            assert!(config.validate().is_err());
+        }
+    }
 
-        let c2 = Physics2DConfig {
-            fixed_timestep: 10.0,
-            ..Physics2DConfig::default()
-        };
-        assert!((c2.validated().fixed_timestep - 0.1).abs() < 1e-8);
+    #[test]
+    fn malformed_present_fields_are_rejected() {
+        let mut wrong_gravity = Table::new();
+        wrong_gravity.insert("gravity".into(), Value::Array(vec![Value::Float(0.0)]));
+        assert!(Physics2DConfig::from_value_table(&wrong_gravity).is_err());
+
+        let mut wrong_timestep = Table::new();
+        wrong_timestep.insert("fixed_timestep".into(), Value::String("fast".into()));
+        assert!(Physics2DConfig::from_value_table(&wrong_timestep).is_err());
+
+        let mut negative_iterations = Table::new();
+        negative_iterations.insert("velocity_iterations".into(), Value::Integer(-1));
+        assert!(Physics2DConfig::from_value_table(&negative_iterations).is_err());
+
+        let mut wrong_mode = Table::new();
+        wrong_mode.insert("simulation_mode".into(), Value::Boolean(true));
+        assert!(Physics2DConfig::from_value_table(&wrong_mode).is_err());
+
+        let mut unknown_field = Table::new();
+        unknown_field.insert("removed_timestep".into(), Value::Float(0.01));
+        assert!(Physics2DConfig::from_value_table(&unknown_field).is_err());
+    }
+
+    #[test]
+    fn missing_fields_use_exact_defaults() {
+        assert_eq!(
+            Physics2DConfig::from_value_table(&Table::new()).unwrap(),
+            Physics2DConfig::default()
+        );
     }
 
     #[test]

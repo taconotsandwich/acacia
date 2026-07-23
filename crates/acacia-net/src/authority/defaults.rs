@@ -1,7 +1,9 @@
 //! Default validators that ship with the authority module.
 //!
-//! Three defaults are registered by [`register_default_validators`]:
-//! 1. [`LocalTransformValidator`] — distance moved / dt against
+//! Two dimension-neutral defaults are registered by
+//! [`register_default_validators`]. A third validator is registered when the
+//! `dimension-3d` capability is selected:
+//! 1. `LocalTransformValidator` — distance moved / dt against
 //!    `ctx.max_speed`; violation maps to `ViolationKind::SpeedHack` and
 //!    is **rejected** (baseline restored). The spec example uses
 //!    `self.translation` but the Rust component is named `position`
@@ -17,6 +19,7 @@
 //! Default validators are not gateway-only: the same validator runs on
 //! every owned entity that has the component.
 
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
 
 use crate::authority::components::{Health, Velocity};
@@ -33,8 +36,10 @@ use crate::authority::validator::{
 /// `LocalTransform3D` type itself via the `NetworkValidator` impl below;
 /// this struct exists only so users can name the default in docs and so
 /// the re-export surface is symmetric with the other defaults.
+#[cfg(feature = "dimension-3d")]
 pub struct LocalTransformValidator;
 
+#[cfg(feature = "dimension-3d")]
 impl NetworkValidator for LocalTransform3D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let dist = (self.position - prev.position).length();
@@ -58,7 +63,7 @@ impl NetworkValidator for LocalTransform3D {
 // Velocity: magnitude clamp.
 // ---------------------------------------------------------------------------
 
-/// Marker struct, see [`LocalTransformValidator`].
+/// Marker for the default velocity validator.
 pub struct VelocityValidator;
 
 impl NetworkValidator for Velocity {
@@ -89,7 +94,7 @@ impl NetworkValidator for Velocity {
 // Health: range clamp.
 // ---------------------------------------------------------------------------
 
-/// Marker struct, see [`LocalTransformValidator`].
+/// Marker for the default health validator.
 pub struct HealthValidator;
 
 impl NetworkValidator for Health {
@@ -120,11 +125,13 @@ impl NetworkValidator for Health {
 // Registration helper.
 // ---------------------------------------------------------------------------
 
-/// Register the three default validators on `registry`.
+/// Register the dimension-neutral defaults and the 3D transform validator when
+/// that capability is selected.
 ///
 /// Call this from your `App` setup (or rely on [`crate::authority::AuthorityPlugin`]
 /// which calls it for you).
 pub fn register_default_validators(registry: &mut ValidatorRegistry) {
+    #[cfg(feature = "dimension-3d")]
     registry.register::<LocalTransform3D>();
     registry.register::<Velocity>();
     registry.register::<Health>();
@@ -133,13 +140,18 @@ pub fn register_default_validators(registry: &mut ValidatorRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_ecs::{LocalTransform3D, World};
-    use glam::{Quat, Vec3};
+    #[cfg(feature = "dimension-3d")]
+    use acacia_ecs::LocalTransform3D;
+    use acacia_ecs::World;
+    #[cfg(feature = "dimension-3d")]
+    use glam::Quat;
+    use glam::Vec3;
 
     fn ctx(world: &World) -> ValidationCtx<'_> {
         ValidationCtx::defaults(world)
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn local_transform_validator_accepts_within_speed() {
         let world = World::new();
@@ -153,6 +165,7 @@ mod tests {
         assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn local_transform_validator_rejects_speed_hack() {
         // Speed-hack scenario from the task spec:

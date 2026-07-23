@@ -23,6 +23,7 @@ prediction = []
 interpolation = ["replication"]
 interest = []
 authority = []
+dimension-3d = ["acacia-ecs/dimension-3d"]
 rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
@@ -57,7 +58,7 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
