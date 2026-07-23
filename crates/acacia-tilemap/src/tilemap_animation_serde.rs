@@ -175,7 +175,7 @@ mod tests {
         world.add_component(source, animator);
 
         let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, source).unwrap();
+        let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, source).unwrap().unwrap();
         let loaded = world.spawn();
         (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
         let animator = world.get_component::<TilemapAnimator>(loaded).unwrap();
