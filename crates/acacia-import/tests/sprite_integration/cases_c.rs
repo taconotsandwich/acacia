@@ -1,5 +1,5 @@
 #[test]
-fn sibling_normal_sidecar_populates_stored_sprite_normal_map() {
+fn sibling_normal_settings_populate_stored_sprite_normal_map() {
     let project = temp_dir("normal-project");
     let cache = temp_dir("normal-cache");
     let asset_dir = project.join("assets");
@@ -9,38 +9,50 @@ fn sibling_normal_sidecar_populates_stored_sprite_normal_map() {
     write_solid_png(&sprite_png, 16, 16, [255, 255, 255, 255]);
     let normal_png = asset_dir.join("textures/hero_n.png");
     write_solid_png(&normal_png, 16, 16, [128, 128, 255, 255]);
-    fs::write(
-        asset_dir.join("textures/hero.png.spriteimport"),
-        r#"
-[texture]
-sibling_normal = "project://assets/textures/hero_n.png"
+    let sprite_id = AssetId::new();
+    let normal_id = AssetId::new();
+    let sprite_key = AssetKey::project("assets/textures/hero.png").unwrap();
+    let normal_key = AssetKey::project("assets/textures/hero_n.png").unwrap();
+    let settings = sprite_and_texture_settings(
+        "single",
+        |_| {},
+        |texture| {
+            texture.insert(
+                "sibling_normal".to_string(),
+                Value::String("project://assets/textures/hero_n.png".to_string()),
+            );
+        },
+    );
+    let analyze_request = ImportAnalyzeRequest::new(
+        sprite_id,
+        sprite_key.clone(),
+        sprite_png.to_string_lossy(),
+        asset_dir.to_string_lossy(),
+        settings,
+        ImportTarget::default(),
+        BTreeMap::from([(sprite_key, sprite_id), (normal_key, normal_id)]),
+    );
+    let analyze_request = analyze_request.expect("valid sprite analysis request");
+    let analysis = ImageImporter::default()
+        .analyze(&analyze_request)
+        .expect("analyze sprite");
+    let ctx =
+        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, cache.to_string_lossy())
+            .expect("valid sprite execute request");
+    let result = ImageImporter::default()
+        .execute(&ctx)
+        .expect("sprite import");
+    let sprite_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Sprite")
+        .expect("sprite output");
+    assert!(
+        sprite_output.dependencies.contains(&normal_id),
+        "sprite output should depend on the normal map"
+    );
 
-[sprite]
-mode = "single"
-"#,
-    )
-    .expect("sprite settings");
-
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache);
-    pipeline.import_all().expect("pipeline import");
-
-    let normal_id = pipeline
-        .registry()
-        .lookup_by_path("assets/textures/hero_n.png")
-        .expect("normal map entry")
-        .id();
-    let sprite_id = pipeline
-        .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/single.sprite")
-        .expect("sprite entry")
-        .id();
-    let manifest_output = pipeline
-        .manifest()
-        .output_for_profile(sprite_id, &pipeline.target().cache_key())
-        .expect("sprite manifest output");
-    assert!(manifest_output.dependencies.contains(&normal_id));
-
-    let sprite_bytes = fs::read(&manifest_output.output_path).expect("read sprite cache");
+    let sprite_bytes = fs::read(&sprite_output.output_path).expect("read sprite cache");
     let stored: StoredSprite = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
     )
@@ -92,13 +104,11 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let cache_dir = temp_dir("noop-cache");
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
-    fs::write(
-        asset_dir.join("plain.png.spriteimport"),
-        "[sprite]\nmode = \"single\"\n",
-    )
-    .expect("sprite settings");
-
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    pipeline
+        .configure_importer_settings(&source, sprite_settings("single", |_| {}))
+        .expect("configure sprite settings");
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(stale.is_empty(), "no assets should be stale: {stale:?}");
@@ -108,15 +118,16 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 }
 
 #[test]
-fn editing_sidecar_triggers_reimport() {
-    let asset_dir = temp_dir("sidecar-edit");
-    let cache_dir = temp_dir("sidecar-edit-cache");
+fn editing_registry_settings_triggers_reimport() {
+    let asset_dir = temp_dir("settings-edit");
+    let cache_dir = temp_dir("settings-edit-cache");
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
-    let sidecar = asset_dir.join("plain.png.spriteimport");
-    fs::write(&sidecar, "[sprite]\nmode = \"single\"\n").expect("sprite settings v1");
 
     let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    pipeline
+        .configure_importer_settings(&source, sprite_settings("single", |_| {}))
+        .expect("configure single sprite settings");
     pipeline.import_all().expect("first run");
     let target_key = pipeline.target().cache_key();
     let fp_before = pipeline
@@ -126,11 +137,18 @@ fn editing_sidecar_triggers_reimport() {
         .input_fingerprint
         .clone();
 
-    fs::write(
-        &sidecar,
-        "[sprite]\nmode = \"grid\"\n\n[sprite.grid]\ncell_size = [2, 2]\n",
-    )
-    .expect("updated sprite settings");
+    let grid_settings = sprite_settings("grid", |sprite| {
+        let Some(Value::Table(grid)) = sprite.get_mut("grid") else {
+            panic!("grid settings table");
+        };
+        grid.insert(
+            "cell_size".to_string(),
+            Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
+        );
+    });
+    pipeline
+        .configure_importer_settings(&source, grid_settings)
+        .expect("configure grid sprite settings");
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()

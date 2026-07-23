@@ -41,13 +41,22 @@ struct Imported {
     _cache: TempDir,
 }
 
-fn import_context(asset_id: AssetId, source: &Path, cache: &Path) -> ImportExecuteRequest {
-    let request = analyze_request(asset_id, source);
+fn import_context_with_settings(
+    asset_id: AssetId,
+    source: &Path,
+    cache: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportExecuteRequest {
+    let request = analyze_request(asset_id, source, settings);
     let analysis = FbxImporter.analyze(&request).unwrap();
     ImportExecuteRequest::from_analysis(&request, &analysis, cache.to_string_lossy()).unwrap()
 }
 
-fn analyze_request(asset_id: AssetId, source: &Path) -> ImportAnalyzeRequest {
+fn analyze_request(
+    asset_id: AssetId,
+    source: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportAnalyzeRequest {
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
     ImportAnalyzeRequest::new(
@@ -55,7 +64,7 @@ fn analyze_request(asset_id: AssetId, source: &Path) -> ImportAnalyzeRequest {
         source_key.clone(),
         source.to_string_lossy().into_owned(),
         source.parent().unwrap().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
     )
@@ -63,14 +72,31 @@ fn analyze_request(asset_id: AssetId, source: &Path) -> ImportAnalyzeRequest {
 }
 
 fn analyze(source: &Path) -> acacia_asset::ImportAnalysis {
-    let request = analyze_request(AssetId::new(), source);
+    let request = analyze_request(
+        AssetId::new(),
+        source,
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    );
     FbxImporter.analyze(&request).unwrap()
 }
 
 fn import_path(source: &Path) -> Imported {
+    import_path_with_settings(
+        source,
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    )
+}
+
+fn import_path_with_settings(source: &Path, settings: acacia_asset::ImporterSettings) -> Imported {
     let cache = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
-    let ctx = import_context(asset_id, source, cache.path());
+    let ctx = import_context_with_settings(asset_id, source, cache.path(), settings);
     let result = FbxImporter
         .execute(&ctx)
         .expect("fixture import should succeed");
@@ -233,37 +259,29 @@ fn multi_material_materials_and_node_split() {
     assert_eq!(slot1.parent, Some(cube.id));
 }
 
-// -- settings: a .fbximport sidecar override is honored ----------------------
+// -- settings ---------------------------------------------------------------
 
 #[test]
-fn sidecar_material_override_is_applied() {
-    // Copy the cube next to a sidecar so the override resolves for this source.
-    let dir = tempfile::tempdir().unwrap();
-    let model = dir.path().join("model.fbx");
-    fs::copy(fixtures_dir().join("cube.fbx"), &model).unwrap();
-    fs::write(
-        dir.path().join("model.fbximport"),
-        r#"
-[materials.CubeRed]
-base_color = [0.2, 0.9, 0.3, 1.0]
-metallic = 0.5
-roughness = 0.4
-double_sided = true
-"#,
+fn selected_catalog_scale_is_applied() {
+    let model = fixtures_dir().join("cube.fbx");
+    let mut values = acacia_model_import::model_import_settings_schema(
+        acacia_fbx::model_import_capabilities(true),
     )
-    .unwrap();
-
-    let Imported { result, _cache, .. } = import_path(&model);
-    let tables = material_tables(&result);
-    assert_eq!(tables.len(), 1);
-    let material = &tables[0];
-    assert_close(&floats(material, "base_color"), &[0.2, 0.9, 0.3, 1.0]);
-    assert!((scalar(material, "metallic") - 0.5).abs() < EPS);
-    assert!((scalar(material, "roughness") - 0.4).abs() < EPS);
-    assert_eq!(
-        material.get("double_sided").and_then(|v| v.as_bool()),
-        Some(true)
+    .defaults()
+    .values()
+    .clone();
+    values.insert(
+        "scale".to_string(),
+        acacia_asset::ImporterSettingValue::Float(2.0),
     );
+    let settings = acacia_asset::ImporterSettings::new(values).unwrap();
+
+    let Imported { result, _cache, .. } = import_path_with_settings(&model, settings);
+    let file = node_file(by_subasset(&result, "node.acacia"));
+    let pivot = find_node(&file, "Pivot");
+    let pivot_transform = pivot.transform_3d.as_ref().unwrap();
+    assert_close(&pivot_transform.position, &[0.2, 0.4, 0.6]);
+    assert_close(&pivot_transform.scale, &[0.02, 0.02, 0.02]);
 }
 
 // -- skinned: two animation takes -> two clips, graph wires clip 0 -----------
@@ -400,6 +418,7 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
 #[test]
 fn fbx_external_texture_is_tracked_by_analysis() {
     let (_dir, model, texture) = stage_textured_fbx();
+    let texture = fs::canonicalize(texture).expect("canonical texture");
 
     let mut registered = analyze(&model).fingerprint_inputs().to_vec();
     registered.sort();
@@ -408,7 +427,7 @@ fn fbx_external_texture_is_tracked_by_analysis() {
         "external texture must be a registered input: {registered:?}"
     );
 
-    let mut declared = acacia_fbx::fbx_model_input_files(&model);
+    let mut declared = acacia_fbx::fbx_model_input_files(&model).expect("load FBX inputs");
     declared.sort();
     assert_eq!(
         declared, registered,
@@ -416,37 +435,15 @@ fn fbx_external_texture_is_tracked_by_analysis() {
     );
 }
 
-/// `referenced_external_files` surfaces the external texture reference as the
-/// import-cli staging path sees it (the raw, source-relative reference string).
 #[test]
-fn fbx_referenced_external_files_lists_the_texture() {
-    let refs = acacia_fbx::referenced_external_files(&fixtures_dir().join("textured.fbx"))
-        .expect("scan external files");
-    assert!(
-        refs.iter().any(|r| r == "textures/wood.png"),
-        "external texture reference must be listed: {refs:?}"
-    );
-}
-
-/// The `.fbximport` sidecar is always fingerprinted and claimed, while the
-/// external texture remains a fingerprint-only input.
-#[test]
-fn fbx_analysis_claims_sidecar_but_not_external_texture() {
+fn fbx_analysis_fingerprints_external_texture() {
     let (dir, model, texture) = stage_textured_fbx();
-
-    let without = acacia_fbx::fbx_model_input_files(&model);
-    let sidecar = acacia_fbx::fbx_import_settings_path(&model);
-    assert!(
-        without.contains(&sidecar),
-        "absent sidecar must still be fingerprinted: {without:?}"
-    );
+    let texture = fs::canonicalize(texture).expect("canonical texture");
 
     let analysis = analyze(&model);
-    assert_eq!(analysis.claimed_sources(), [sidecar]);
-    assert!(!analysis.claimed_sources().contains(&texture));
     assert!(
         analysis.fingerprint_inputs().contains(&texture),
-        "texture remains fingerprinted: {:?}",
+        "texture must be fingerprinted: {:?}",
         analysis.fingerprint_inputs()
     );
     let _ = &dir;

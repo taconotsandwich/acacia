@@ -1,12 +1,10 @@
 use crate::data_fields::builtin_engine_data_schema;
-use crate::import_fields::import_fields_for_extension;
 use crate::material_fields::is_material_type;
 use crate::state::EditorState;
 
 use super::asset_field_edit::{
     read_data_type_header, set_project_data_field_journaled, set_project_material_field_journaled,
 };
-use super::import_edit::set_project_asset_import_field_journaled;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::is_timeline_type;
 use super::paths::{
@@ -21,13 +19,9 @@ use super::{
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
 ///
-/// `field_key` is the inspector row's `field_key`, which equals the raw TOML key
-/// (no section prefix), consistent with the "Material" and "Import" sections.
-/// Material `.acaciadata` sources route to the material editor (editing the
-/// source in place); sprite/texture and audio sources route to the import-
-/// settings editor (editing the `.spriteimport` / `.audioimport` sidecar). The
-/// edit is journaled into the returned [`AssetFilesystemOperation`] so undo/redo
-/// restore the exact prior state, and the source asset is reimported so a running
+/// `field_key` is the inspector row's source-authored field name. The edit is
+/// journaled into the returned [`AssetFilesystemOperation`] so undo/redo restore
+/// the exact prior state, and the source asset is reimported so a running
 /// viewport observes the change.
 pub fn set_project_asset_field_journaled(
     state: &mut EditorState,
@@ -46,27 +40,11 @@ pub fn set_project_asset_field_journaled(
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
 
-    // Dispatch on the source extension: sprite/texture and audio assets carry an
-    // import-settings sidecar; everything else (materials) is edited in place.
     let extension = source_file
         .extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    if let Some((import_kind, descriptors)) = import_fields_for_extension(&extension) {
-        return set_project_asset_import_field_journaled(
-            state,
-            &project_dir,
-            &registry,
-            id,
-            asset_id,
-            &source_file,
-            import_kind,
-            &descriptors,
-            field_key,
-            value,
-        );
-    }
 
     // A `.acaciadata` carries a `type` header that selects its editor: a timeline
     // routes to the timeline field path, a harvested data type to the data path.

@@ -124,6 +124,24 @@ fn project_root_for_store_path(path: &Path) -> Result<PathBuf, AssetRegistryErro
 mod tests {
     use super::*;
 
+    fn empty_pipeline(
+        asset_dir: impl Into<PathBuf>,
+        cache_dir: impl Into<PathBuf>,
+    ) -> ImportPipeline {
+        crate::ImporterRegistry::new().into_pipeline(asset_dir, cache_dir)
+    }
+
+    fn copy_pipeline(
+        asset_dir: impl Into<PathBuf>,
+        cache_dir: impl Into<PathBuf>,
+    ) -> ImportPipeline {
+        let mut registry = crate::ImporterRegistry::new();
+        registry
+            .register(crate::CopyImporter)
+            .expect("register copy importer");
+        registry.into_pipeline(asset_dir, cache_dir)
+    }
+
     #[test]
     fn independent_descriptors_contend_until_the_writer_releases() {
         let project = tempfile::tempdir().expect("create project directory");
@@ -153,10 +171,10 @@ mod tests {
         let cache_dir = project.path().join(".acacia-cache/imports");
         std::fs::create_dir_all(&asset_dir).expect("create asset directory");
 
-        let mut first = ImportPipeline::new(&asset_dir, &cache_dir);
+        let mut first = empty_pipeline(&asset_dir, &cache_dir);
         first.load_state().expect("first pipeline loads state");
 
-        let mut second = ImportPipeline::new(&asset_dir, &cache_dir);
+        let mut second = empty_pipeline(&asset_dir, &cache_dir);
         assert!(matches!(
             second.load_state(),
             Err(AssetRegistryError::ImportWriterContended { .. })
@@ -175,15 +193,8 @@ mod tests {
         std::fs::create_dir_all(&asset_dir).expect("create asset directory");
         let source = asset_dir.join("item.txt");
         std::fs::write(&source, b"content").expect("write source");
-        let mut client = ImportPipeline::new(&asset_dir, project.path().join(".acacia-cache"));
-        let mut server =
-            ImportPipeline::new(&asset_dir, project.path().join(".acacia-cache/server"));
-        client
-            .register_importer(crate::CopyImporter)
-            .expect("register client importer");
-        server
-            .register_importer(crate::CopyImporter)
-            .expect("register server importer");
+        let mut client = copy_pipeline(&asset_dir, project.path().join(".acacia-cache"));
+        let mut server = copy_pipeline(&asset_dir, project.path().join(".acacia-cache/server"));
 
         client.import_file(&source).expect("client imports source");
         assert!(matches!(
@@ -199,7 +210,7 @@ mod tests {
         let client_cache = project.path().join(".acacia-cache");
         let server_cache = project.path().join(".acacia-cache/server");
         std::fs::create_dir_all(&asset_dir).expect("create asset directory");
-        let mut client = ImportPipeline::new(&asset_dir, &client_cache);
+        let mut client = empty_pipeline(&asset_dir, &client_cache);
         client.load_state().expect("client pipeline loads state");
 
         assert!(matches!(

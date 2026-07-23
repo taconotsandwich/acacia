@@ -18,7 +18,6 @@ animation = ["acacia-model-import/animation"]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-model-import = { path = "../acacia-model-import" }
 acacia-ufbx = { path = "../acacia-ufbx" }
-toml = { workspace = true }
 ufbx = { workspace = true }
 
 [dev-dependencies]

@@ -33,6 +33,14 @@ struct Imported {
 }
 
 fn import_obj(name: &str) -> Imported {
+    import_obj_with_settings(
+        name,
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+            .defaults(),
+    )
+}
+
+fn import_obj_with_settings(name: &str, settings: acacia_asset::ImporterSettings) -> Imported {
     let source = fixtures_dir().join(name);
     let cache = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
@@ -42,7 +50,7 @@ fn import_obj(name: &str) -> Imported {
         source_key.clone(),
         source.to_string_lossy().into_owned(),
         fixtures_dir().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
     )
@@ -196,7 +204,8 @@ fn obj_materials_texture_and_inputs() {
     // fingerprints agree and the importer does not re-run on every pass.
     let mut registered = fingerprint_inputs.clone();
     registered.sort();
-    let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"));
+    let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"))
+        .expect("load OBJ inputs");
     declared.sort();
     assert_eq!(
         declared, registered,
@@ -228,6 +237,32 @@ fn obj_node_structure() {
     let slot1 = find_node(&file, "CubeObject Material 1");
     assert_eq!(slot0.parent, Some(object.id));
     assert_eq!(slot1.parent, Some(object.id));
+}
+
+#[test]
+fn selected_catalog_pipeline_is_applied() {
+    let mut values =
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+            .defaults()
+            .values()
+            .clone();
+    values.insert(
+        "material_pipeline".to_string(),
+        acacia_asset::ImporterSettingValue::String("unlit".to_string()),
+    );
+    let settings = acacia_asset::ImporterSettings::new(values).unwrap();
+
+    let Imported { result, _cache, .. } = import_obj_with_settings("cube.obj", settings);
+    let materials = result
+        .outputs
+        .iter()
+        .filter(|output| output.type_name == "Material")
+        .map(read_table)
+        .collect::<Vec<_>>();
+    assert_eq!(materials.len(), 2);
+    assert!(materials.iter().all(|material| {
+        material.get("type").and_then(toml::Value::as_str) == Some("acacia.material.unlit")
+    }));
 }
 
 // -- mesh-feature: decoded per-material geometry -----------------------------

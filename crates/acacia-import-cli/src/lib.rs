@@ -4,4 +4,6 @@ pub mod import_model;
 
 pub use error::ImportCliError;
 pub use import::cmd_import;
-pub use import_model::{cmd_import_model, ImportModelReport, StagedModel, StagedSidecar};
+pub use import_model::{
+    cmd_import_model, ImportModelReport, StagedDependency, StagedDependencyKind, StagedModel,
+};

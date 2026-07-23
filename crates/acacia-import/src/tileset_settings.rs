@@ -17,7 +17,7 @@
 //! `Option<T>` and defaults come from `#[serde(default)]`. The merge order is:
 //!   built-in defaults → `[texture]` / `[tileset]` top-level → `[platform.<active>]`
 //!
-//! The highest layer that sets a field wins, exactly as in `SpriteImportSettings`.
+//! The highest layer that sets a field wins.
 //!
 //! Grid/explicit slicing algorithms and the `StoredTileset` bridge live in
 //! [`crate::tileset_slicing`].

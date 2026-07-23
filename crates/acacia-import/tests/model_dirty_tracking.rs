@@ -1,12 +1,11 @@
 //! Dirty-tracking integration for the model importers.
 //!
 //! A model import reads more than its source file: the `.mtl` an `.obj` names,
-//! its texture images, and the `.objimport`/`.fbximport`/`.gltfimport` sidecar.
-//! Each must feed the composite input fingerprint so editing it (or creating a
-//! currently-missing sidecar) re-imports. These tests drive the real
+//! its texture images, and glTF buffers. Each must feed the composite input
+//! fingerprint so editing it re-imports. These tests drive the real
 //! [`ImportPipeline`] over an on-disk OBJ + MTL and assert the pipeline's own
-//! staleness detection fires on those edits, and that the importer logic version
-//! participates in the fingerprint.
+//! staleness detection fires on external dependency edits, and that the
+//! importer logic version participates in the fingerprint.
 
 #![cfg(any(
     feature = "acacia-import-obj",
@@ -21,7 +20,8 @@ use std::path::PathBuf;
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-use acacia_asset::{ImportTarget, Importer};
+use acacia_asset::ImportTarget;
+use acacia_asset::Importer;
 use acacia_core::AssetId;
 #[cfg(all(
     feature = "acacia-import-gltf",
@@ -45,9 +45,9 @@ use acacia_import::FbxImporter;
 use acacia_import::GltfImporter;
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 use acacia_import::ImportOptions;
-use acacia_import::ImportPipeline;
 #[cfg(feature = "acacia-import-obj")]
 use acacia_import::ObjImporter;
+use acacia_import::{ImportPipeline, ImporterRegistry};
 
 fn make_temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir()
@@ -57,6 +57,18 @@ fn make_temp_dir(label: &str) -> PathBuf {
     dir
 }
 
+fn pipeline_with_importer(
+    asset_dir: impl Into<PathBuf>,
+    cache_dir: impl Into<PathBuf>,
+    importer: impl Importer,
+) -> ImportPipeline {
+    let mut registry = ImporterRegistry::new();
+    registry
+        .register(importer)
+        .expect("register model importer");
+    registry.into_pipeline(asset_dir, cache_dir)
+}
+
 // A minimal single-triangle OBJ that names its material library, plus a
 // texture-free material so the import needs no image decoding.
 #[cfg(feature = "acacia-import-obj")]
@@ -64,13 +76,11 @@ const CUBE_OBJ: &str = "mtllib tri.mtl\no Tri\nusemtl Mat\nv 0 0 0\nv 1 0 0\nv 0
 #[cfg(feature = "acacia-import-obj")]
 const CUBE_MTL: &str = "newmtl Mat\nKd 0.8 0.1 0.1\n";
 
-/// Editing the `.mtl` an OBJ reads, and later creating its `.objimport` sidecar,
-/// each invalidate the cached import: the pipeline reports the asset stale and a
-/// re-import produces a fresh input fingerprint. Without tracking these as input
-/// files the edits would be silently ignored.
+/// Editing the `.mtl` an OBJ reads invalidates the cached import: the pipeline
+/// reports the asset stale and a re-import produces a fresh input fingerprint.
 #[test]
 #[cfg(feature = "acacia-import-obj")]
-fn obj_mtl_and_sidecar_edits_trigger_reimport() {
+fn obj_mtl_edits_trigger_reimport() {
     let asset_dir = make_temp_dir("assets");
     let cache_dir = make_temp_dir("cache");
     let obj = asset_dir.join("tri.obj");
@@ -78,10 +88,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     fs::write(&obj, CUBE_OBJ).expect("write obj");
     fs::write(&mtl, CUBE_MTL).expect("write mtl");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(ObjImporter)
-        .expect("register obj importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ObjImporter);
 
     pipeline.import_all().expect("first import");
     let id = pipeline
@@ -121,30 +128,6 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     assert_ne!(
         fp_initial, fp_after_mtl,
         "the input fingerprint must change when the .mtl changes"
-    );
-
-    // Create the `.objimport` sidecar: it did not exist at first import, so its
-    // creation adds a new tracked input and must re-trigger the import.
-    fs::write(asset_dir.join("tri.objimport"), "scale = 2.0\n").expect("write sidecar");
-    assert!(
-        pipeline
-            .stale_assets()
-            .expect("stale after sidecar create")
-            .contains(&id),
-        "creating the .objimport sidecar must mark the model stale"
-    );
-    pipeline
-        .import_all()
-        .expect("reimport after sidecar create");
-    let fp_after_sidecar = pipeline
-        .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
-        .expect("manifest entry after sidecar create")
-        .input_fingerprint
-        .clone();
-    assert_ne!(
-        fp_after_mtl, fp_after_sidecar,
-        "the input fingerprint must change when the sidecar is created"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -200,7 +183,7 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
 
 #[test]
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
-fn animation_package_transitions_invalidate_and_replace_model_outputs() {
+fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     let project_dir = make_temp_dir("animation-toggle-project");
     let asset_dir = project_dir.join("assets");
     let cache_dir = project_dir.join(".acacia-cache/test");
@@ -222,10 +205,8 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         "MorphTargetData",
     ];
 
-    let mut static_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    static_pipeline
-        .register_importer(GltfImporter::new(false))
-        .expect("register static glTF importer");
+    let mut static_pipeline =
+        pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(false));
     static_pipeline.import_file(&source).expect("static import");
     assert!(static_pipeline
         .registry()
@@ -236,10 +217,8 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .save_state_to_paths(&registry_path, &manifest_path)
         .expect("save static state");
 
-    let mut animated_pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    animated_pipeline
-        .register_importer(GltfImporter::new(true))
-        .expect("register animated glTF importer");
+    let mut animated_pipeline =
+        pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(true));
     animated_pipeline
         .load_state_from_paths(&registry_path, &manifest_path)
         .expect("load static state");
@@ -251,15 +230,12 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         .registry()
         .all_entries()
         .iter()
-        .any(|entry| animation_types.contains(&entry.type_name())));
+        .all(|entry| !animation_types.contains(&entry.type_name())));
     animated_pipeline
         .save_state_to_paths(&registry_path, &manifest_path)
         .expect("save animated state");
 
-    let mut static_again = ImportPipeline::new(&asset_dir, &cache_dir);
-    static_again
-        .register_importer(GltfImporter::new(false))
-        .expect("register static glTF importer");
+    let mut static_again = pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(false));
     static_again
         .load_state_from_paths(&registry_path, &manifest_path)
         .expect("load animated state");

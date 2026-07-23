@@ -37,8 +37,7 @@ use crate::tileset_settings::{
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, premultiply_srgb_bytes, resolve_texture_format, InputColorSpace, ATEX_MAGIC,
-    ATEX_V1,
+    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use acacia_import_support::sprite_slicing::SpriteEmission;
@@ -397,10 +396,7 @@ fn resolve_tileset_texture_format(
         Some(TilesetFormatOverride::Bc) => TextureFormatOverride::Bc,
         Some(TilesetFormatOverride::Astc) => TextureFormatOverride::Astc,
         Some(TilesetFormatOverride::Etc2) => TextureFormatOverride::Etc2,
-        None => {
-            let target_default = ctx.target().texture_format();
-            resolve_texture_format(target_default, target_default, None)
-        }
+        None => ctx.target().texture_format(),
     }
 }
 

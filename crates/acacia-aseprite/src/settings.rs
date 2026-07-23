@@ -1,46 +1,24 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_asset::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema,
+    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsSchema,
 };
-use serde::{Deserialize, Serialize};
+pub use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
+use serde::Deserialize;
 
 use crate::AsepriteError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TextureFilter {
-    Nearest,
-    Linear,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TextureWrap {
-    Clamp,
-    Repeat,
-    Mirror,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AsepriteImportSettings {
     pub pixels_per_unit: f32,
     pub atlas_padding: u32,
     pub filter: TextureFilter,
     pub wrap: TextureWrap,
-}
-
-impl Default for AsepriteImportSettings {
-    fn default() -> Self {
-        Self {
-            pixels_per_unit: 100.0,
-            atlas_padding: 1,
-            filter: TextureFilter::Nearest,
-            wrap: TextureWrap::Clamp,
-        }
-    }
+    pub generate_mips: bool,
+    pub premultiply: bool,
+    pub color_space: TextureColorSpace,
 }
 
 pub fn aseprite_import_settings_schema() -> ImporterSettingsSchema {
@@ -69,6 +47,23 @@ pub fn aseprite_import_settings_schema() -> ImporterSettingsSchema {
         ),
         ("filter", choice("nearest", &["nearest", "linear"])),
         ("wrap", choice("clamp", &["clamp", "repeat", "mirror"])),
+        (
+            "generate_mips",
+            ImporterSettingField::new(
+                ImporterSettingType::Boolean,
+                ImporterSettingValue::Boolean(true),
+            )
+            .expect("generate-mips setting must be valid"),
+        ),
+        (
+            "premultiply",
+            ImporterSettingField::new(
+                ImporterSettingType::Boolean,
+                ImporterSettingValue::Boolean(true),
+            )
+            .expect("premultiply setting must be valid"),
+        ),
+        ("color_space", choice("srgb", &["srgb", "linear"])),
     ])
     .expect("Aseprite importer settings schema must be valid")
 }
@@ -84,41 +79,34 @@ fn choice(default: &str, values: &[&str]) -> ImporterSettingField {
 }
 
 impl AsepriteImportSettings {
-    pub fn load(source: &Path) -> Result<Self, AsepriteError> {
-        let path = aseprite_sidecar_path(source).ok_or_else(|| AsepriteError::Settings {
-            path: source.to_path_buf(),
-            message: "source has no file name".to_string(),
-        })?;
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self::default());
-            }
-            Err(source) => {
-                return Err(AsepriteError::Io {
-                    path: path.clone(),
-                    source,
-                });
-            }
-        };
-        let settings: Self = toml::from_str(&text).map_err(|error| AsepriteError::Settings {
-            path: path.clone(),
-            message: error.to_string(),
-        })?;
-        settings.validate(&path)?;
+    pub fn decode(settings: &ImporterSettings, source: &Path) -> Result<Self, AsepriteError> {
+        aseprite_import_settings_schema()
+            .validate(settings)
+            .map_err(|error| AsepriteError::Settings {
+                path: source.to_path_buf(),
+                message: error.to_string(),
+            })?;
+        let settings: Self =
+            acacia_binary::from_value(settings.clone().into()).map_err(|error| {
+                AsepriteError::Settings {
+                    path: source.to_path_buf(),
+                    message: error.to_string(),
+                }
+            })?;
+        settings.validate(source)?;
         Ok(settings)
     }
 
-    pub fn validate(&self, path: &Path) -> Result<(), AsepriteError> {
+    fn validate(&self, source: &Path) -> Result<(), AsepriteError> {
         if !self.pixels_per_unit.is_finite() || self.pixels_per_unit <= 0.0 {
             return Err(AsepriteError::Settings {
-                path: path.to_path_buf(),
+                path: source.to_path_buf(),
                 message: "pixels_per_unit must be finite and greater than zero".to_string(),
             });
         }
         if self.atlas_padding > 64 {
             return Err(AsepriteError::Settings {
-                path: path.to_path_buf(),
+                path: source.to_path_buf(),
                 message: "atlas_padding must be at most 64".to_string(),
             });
         }
@@ -126,51 +114,84 @@ impl AsepriteImportSettings {
     }
 }
 
-pub fn aseprite_sidecar_path(source: &Path) -> Option<PathBuf> {
-    let file_name = source.file_name()?.to_str()?;
-    Some(source.with_file_name(format!("{file_name}.asepriteimport")))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn sidecar_name_is_exactly_appended() {
-        let path = aseprite_sidecar_path(Path::new("assets/hero.aseprite")).unwrap();
-        assert_eq!(path, Path::new("assets/hero.aseprite.asepriteimport"));
+    fn settings(
+        pixels_per_unit: f64,
+        atlas_padding: i64,
+        filter: &str,
+        wrap: &str,
+        generate_mips: bool,
+        premultiply: bool,
+        color_space: &str,
+    ) -> ImporterSettings {
+        ImporterSettings::new([
+            (
+                "pixels_per_unit",
+                ImporterSettingValue::Float(pixels_per_unit),
+            ),
+            (
+                "atlas_padding",
+                ImporterSettingValue::Integer(atlas_padding),
+            ),
+            ("filter", ImporterSettingValue::String(filter.to_string())),
+            ("wrap", ImporterSettingValue::String(wrap.to_string())),
+            (
+                "generate_mips",
+                ImporterSettingValue::Boolean(generate_mips),
+            ),
+            ("premultiply", ImporterSettingValue::Boolean(premultiply)),
+            (
+                "color_space",
+                ImporterSettingValue::String(color_space.to_string()),
+            ),
+        ])
+        .expect("valid Aseprite settings")
     }
 
     #[test]
-    fn unknown_settings_are_rejected() {
-        let error = toml::from_str::<AsepriteImportSettings>(
-            "pixels_per_unit=100\natlas_padding=1\nfilter='nearest'\nwrap='clamp'\nunknown=true",
+    fn complete_settings_decode_to_the_runtime_shape() {
+        let decoded = AsepriteImportSettings::decode(
+            &settings(48.0, 3, "linear", "repeat", false, false, "linear"),
+            Path::new("assets/hero.aseprite"),
         )
-        .unwrap_err();
-        assert!(error.to_string().contains("unknown field"));
+        .unwrap();
+
+        assert_eq!(
+            decoded,
+            AsepriteImportSettings {
+                pixels_per_unit: 48.0,
+                atlas_padding: 3,
+                filter: TextureFilter::Linear,
+                wrap: TextureWrap::Repeat,
+                generate_mips: false,
+                premultiply: false,
+                color_space: TextureColorSpace::Linear,
+            }
+        );
     }
 
     #[test]
-    fn catalog_defaults_match_the_importer_defaults() {
+    fn catalog_defaults_decode_to_the_runtime_shape() {
         let schema = aseprite_import_settings_schema();
         let defaults = schema.defaults();
+        let decoded =
+            AsepriteImportSettings::decode(&defaults, Path::new("assets/hero.aseprite")).unwrap();
 
         schema.validate(&defaults).unwrap();
         assert_eq!(
-            defaults.get("pixels_per_unit"),
-            Some(&ImporterSettingValue::Float(100.0))
-        );
-        assert_eq!(
-            defaults.get("atlas_padding"),
-            Some(&ImporterSettingValue::Integer(1))
-        );
-        assert_eq!(
-            defaults.get("filter"),
-            Some(&ImporterSettingValue::String("nearest".to_string()))
-        );
-        assert_eq!(
-            defaults.get("wrap"),
-            Some(&ImporterSettingValue::String("clamp".to_string()))
+            decoded,
+            AsepriteImportSettings {
+                pixels_per_unit: 100.0,
+                atlas_padding: 1,
+                filter: TextureFilter::Nearest,
+                wrap: TextureWrap::Clamp,
+                generate_mips: true,
+                premultiply: true,
+                color_space: TextureColorSpace::Srgb,
+            }
         );
     }
 }

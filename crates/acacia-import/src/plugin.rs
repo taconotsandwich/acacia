@@ -95,6 +95,17 @@ mod tests {
     use crate::pipeline::ImportPipeline;
     use crate::watcher::AssetWatcher;
 
+    fn copy_pipeline(
+        asset_dir: impl Into<std::path::PathBuf>,
+        cache_dir: impl Into<std::path::PathBuf>,
+    ) -> ImportPipeline {
+        let mut registry = crate::ImporterRegistry::new();
+        registry
+            .register(CopyImporter)
+            .expect("register copy importer");
+        registry.into_pipeline(asset_dir, cache_dir)
+    }
+
     /// Create a canonicalized temp directory. Canonicalizing resolves macOS
     /// symlinks (e.g. `/var` -> `/private/var`) so the paths the OS watcher
     /// reports strip cleanly against the pipeline's `asset_dir`, keeping the
@@ -149,10 +160,7 @@ mod tests {
         let cache_dir = canonical_temp_dir("no-server-cache");
 
         let mut app = App::new();
-        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline
-            .register_importer(CopyImporter)
-            .expect("register copy importer");
+        let pipeline = copy_pipeline(&asset_dir, &cache_dir);
         app.add_resource(pipeline);
         // No AssetLoaderPlugin -> no AssetServer.
         app.add_plugin(AssetWatcherPlugin);
@@ -173,10 +181,7 @@ mod tests {
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline
-            .register_importer(CopyImporter)
-            .expect("register copy importer");
+        let pipeline = copy_pipeline(&asset_dir, &cache_dir);
         app.add_resource(pipeline);
         app.add_plugin(AssetWatcherPlugin);
 
@@ -205,10 +210,7 @@ mod tests {
         let source = asset_dir.join("doc.txt");
         std::fs::write(&source, b"one").expect("write source");
 
-        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline
-            .register_importer(CopyImporter)
-            .expect("register copy importer");
+        let mut pipeline = copy_pipeline(&asset_dir, &cache_dir);
         let outcome = pipeline.import_file(&source).expect("import doc.txt");
         let id = outcome.asset_id;
         let output_path = outcome

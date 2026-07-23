@@ -151,7 +151,7 @@ enum Commands {
     },
 
     /// Import an external model file (.fbx, .gltf, .glb, .obj) into this
-    /// project's assets/imported folder, staging everything it references.
+    /// project's assets/imported folder with its discovered dependencies.
     #[cfg(feature = "import")]
     ImportModel {
         /// Path to an external .fbx, .gltf, .glb, or .obj source file.
@@ -465,17 +465,17 @@ fn main() {
             .map(|report| {
                 eprintln!("imported model: {}", report.staged_path.display());
                 eprintln!("  asset id: {}", report.asset_id);
-                if !report.staged_sidecars.is_empty() {
-                    eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
-                }
-                if !report.imported_sidecar_ids.is_empty() {
+                if !report.staged_dependencies.is_empty() {
                     eprintln!(
-                        "  imported {} sidecar asset(s)",
-                        report.imported_sidecar_ids.len()
+                        "  staged {} dependency file(s)",
+                        report.staged_dependencies.len()
                     );
                 }
-                for missing in &report.missing_sidecars {
-                    eprintln!("  warning: missing referenced sidecar {}", missing);
+                if !report.imported_texture_ids.is_empty() {
+                    eprintln!(
+                        "  imported {} texture asset(s)",
+                        report.imported_texture_ids.len()
+                    );
                 }
             }),
 

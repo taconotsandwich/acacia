@@ -2,9 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
-use acacia_import_support::compression::{
-    bake_atex_texture, target_texture_format, InputColorSpace,
-};
+use acacia_import_support::compression::{bake_atex_texture, target_texture_format};
 use acacia_import_support::sprite_emit::{
     cache_path_for_subasset, emit_sprite_outputs, encode_stored,
 };
@@ -14,7 +12,7 @@ use acacia_tilemap::tileset::{StoredTileDef, StoredTileset};
 use acacia_tilemap::{TileCell, TileData};
 use glam::Vec2;
 
-use super::{sprite_common, write_file};
+use super::{input_color_space, sprite_common, write_file};
 use crate::emit::derived_asset_id;
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TilemapCel, Tileset};
 
@@ -330,9 +328,10 @@ pub(super) fn emit_tilesets(
             sheet.width,
             sheet.height,
             ctx.target().max_texture_size(),
+            settings.generate_mips,
             target_texture_format(ctx.target()),
-            true,
-            InputColorSpace::Srgb,
+            settings.premultiply,
+            input_color_space(settings.color_space),
         )
         .map_err(AsepriteError::Import)?;
         if baked.width != sheet.width || baked.height != sheet.height {

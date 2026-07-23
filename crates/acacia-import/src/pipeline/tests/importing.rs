@@ -3,10 +3,7 @@ fn import_all_empty_dir() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert!(imported.is_empty());
@@ -71,10 +68,7 @@ fn copy_importer_copies_to_cache() {
     let source_path = asset_dir.join("hello.txt");
     fs::write(&source_path, b"hello world").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert_eq!(imported.len(), 1);
@@ -99,10 +93,7 @@ fn import_rejects_an_output_outside_the_active_target() {
     let source_path = asset_dir.join("asset.crosstarget");
     fs::write(&source_path, b"source").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CrossTargetOutputImporter)
-        .expect("register cross-target importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CrossTargetOutputImporter);
     let error = pipeline
         .import_file(&source_path)
         .expect_err("cross-target output must fail");
@@ -128,10 +119,7 @@ fn import_all_skips_hidden_files_and_directories() {
     fs::create_dir_all(&nested_cache).expect("create hidden dir");
     fs::write(nested_cache.join("project.assets.json"), b"{}").expect("write cache artifact");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all failed");
     assert_eq!(imported.len(), 1, "only the visible file imports");
@@ -153,10 +141,7 @@ fn import_file_records_typed_subasset_outputs() {
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(MultiOutputImporter)
-        .expect("register multi-output importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, MultiOutputImporter);
 
     let primary_id = pipeline
         .import_file(&source_path)
@@ -210,10 +195,7 @@ fn skipped_import_preserves_importer_output_type() {
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(MultiOutputImporter)
-        .expect("register multi-output importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, MultiOutputImporter);
 
     pipeline.import_all().expect("first import");
     assert_eq!(
@@ -246,10 +228,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     fs::write(&source_path, "with-child").expect("write source");
     fs::write(&unrelated_path, "with-child").expect("write unrelated source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(ShrinkingOutputImporter)
-        .expect("register shrinking importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ShrinkingOutputImporter);
     pipeline.import_file(&source_path).expect("first import");
     pipeline
         .import_file(&unrelated_path)
@@ -350,10 +329,7 @@ labels = []
     let manifest_path = project_dir.join("import.manifest");
     fs::write(&registry_path, registry_toml).expect("write registry");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(MultiOutputImporter)
-        .expect("register multi-output importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, MultiOutputImporter);
     pipeline
         .load_state_from_paths(&registry_path, &manifest_path)
         .expect("load registry state");
@@ -387,13 +363,14 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
     fs::write(asset_dir.join("textures/albedo.png"), b"texture").expect("write texture");
     fs::write(asset_dir.join("model.dep"), b"model").expect("write model");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(PathDependentImporter)
+    let mut importer_registry = crate::ImporterRegistry::new();
+    importer_registry
+        .register(PathDependentImporter)
         .expect("register dependent importer");
-    pipeline
-        .register_importer(StubTextureImporter)
+    importer_registry
+        .register(StubTextureImporter)
         .expect("register texture importer");
+    let mut pipeline = importer_registry.into_pipeline(&asset_dir, &cache_dir);
 
     pipeline.import_all().expect("import_all");
 
@@ -428,10 +405,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable content").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported_first = pipeline.import_all().expect("first import");
     assert_eq!(imported_first.len(), 1);
@@ -471,10 +445,7 @@ fn reimport_triggered_when_source_changed() {
     let source_path = asset_dir.join("changing.txt");
     fs::write(&source_path, b"original content").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let first = pipeline.import_all().expect("first import");
     let id = first[0].asset_id;
@@ -519,10 +490,7 @@ fn missing_and_tampered_recorded_outputs_force_rebuild() {
     let source_path = asset_dir.join("guarded.txt");
     fs::write(&source_path, b"trusted output").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let first = pipeline.import_file(&source_path).expect("first import");
     let output_path = pipeline
@@ -554,10 +522,7 @@ fn changing_output_path_for_same_asset_removes_old_artifact() {
     let source_path = asset_dir.join("asset.switch");
     fs::write(&source_path, "bin").expect("write first mode");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(ExtensionSwitchingImporter)
-        .expect("register switching importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ExtensionSwitchingImporter);
 
     let first = pipeline.import_file(&source_path).expect("first import");
     let old_path = pipeline

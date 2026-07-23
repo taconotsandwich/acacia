@@ -195,7 +195,7 @@ pub(super) fn implements_trait_for_owner(tokens: &[String], trait_name: &str, ow
 fn super_glob_guard_handles_grouping_local_uses_and_test_only_imports() {
     for source in [
         "use super::*;",
-        "use super::{MODEL_SIDECARS, *};",
+        "use super::{MODEL_DEPENDENCIES, *};",
         "use { super::* };",
         "fn local() { use super::*; }",
         "use crate::app::background_work::import_watcher::*;",
@@ -203,6 +203,6 @@ fn super_glob_guard_handles_grouping_local_uses_and_test_only_imports() {
         assert!(production_imports_glob(source));
     }
     assert!(!production_imports_glob(
-        "use super::MODEL_SIDECARS; #[cfg(test)] use super::*;"
+        "use super::MODEL_DEPENDENCIES; #[cfg(test)] use super::*;"
     ));
 }

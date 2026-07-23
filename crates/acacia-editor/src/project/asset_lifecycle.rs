@@ -18,7 +18,6 @@ use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField}
 use super::animation::animation_clip_inspector_fields;
 use super::asset_import::ProjectImportOptions;
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
-use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
 use super::paths::{
     asset_name, normalize_asset_path, resolve_asset_source_file, source_path_from_registry_path,
@@ -278,7 +277,12 @@ fn import_dependency_index_for_registry(
     let mut sources = Vec::new();
     collect_importable_files(&assets_dir, &mut sources)?;
     sources.sort();
-    let asset_registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let registry_path = project_dir.join("assets.registry");
+    let asset_registry = if registry_path.exists() {
+        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?
+    } else {
+        AssetRegistry::new()
+    };
     registry.validate_registry(&asset_registry)?;
 
     let mut owners_by_input = HashMap::<String, Vec<String>>::new();
@@ -305,6 +309,7 @@ fn import_dependency_index_for_registry(
         })?;
         let request = project_analyze_request(
             project_dir,
+            &asset_registry,
             &source_path,
             &source,
             binding.settings().clone(),
@@ -502,7 +507,6 @@ fn asset_entry_from_registry_entry_with_context(
         entry.path(),
         data_manifest,
     ));
-    inspector_fields.extend(import_inspector_fields(project_dir, entry.path()));
     inspector_fields.extend(video_inspector_fields(project_dir, entry.path(), &kind));
     #[cfg(feature = "editor-package-acacia-timeline")]
     inspector_fields.extend(timeline_inspector_fields(project_dir, entry.path()));
@@ -571,6 +575,7 @@ fn asset_lifecycle_state(
     })?;
     let request = project_analyze_request(
         project_dir,
+        registry,
         &source_path,
         &source_file,
         binding.settings().clone(),

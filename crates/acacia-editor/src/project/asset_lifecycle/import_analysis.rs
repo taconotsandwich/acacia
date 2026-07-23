@@ -1,18 +1,20 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use acacia_asset::{AssetKey, ImportAnalyzeRequest, ImportTarget, ImporterSettings};
+use acacia_asset::{
+    registry::AssetRegistry, AssetKey, ImportAnalyzeRequest, ImportTarget, ImporterSettings,
+};
 
-use super::{read_asset_registry, EditorProjectError};
+use super::EditorProjectError;
 
 pub(super) fn project_analyze_request(
     project_dir: &Path,
+    registry: &AssetRegistry,
     registry_path: &str,
     source_file: &Path,
     settings: ImporterSettings,
     target: ImportTarget,
 ) -> Result<ImportAnalyzeRequest, EditorProjectError> {
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
     let source_entry = registry.lookup_by_path(registry_path).ok_or_else(|| {
         EditorProjectError::AssetRegistry(acacia_asset::AssetRegistryError::Import(format!(
             "import source `{registry_path}` is missing from the project registry"

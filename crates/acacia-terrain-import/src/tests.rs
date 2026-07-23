@@ -34,6 +34,48 @@ fn checker_grayscale(resolution: u32) -> DynamicImage {
 }
 
 #[test]
+fn typed_image_settings_builder_returns_the_complete_contract() {
+    let settings = terrain_image_import_settings(
+        513,
+        256.0,
+        [-10.0, 90.0],
+        TerrainImageFormat::R32Float,
+        [-10.0, 90.0],
+        [2, 3],
+        vec!["splat.png".to_string()],
+        "holes.png".to_string(),
+        200,
+        "detail.png".to_string(),
+        2,
+    )
+    .unwrap();
+
+    assert_eq!(settings.tile_coordinates, [2, 3]);
+    assert_eq!(settings.format, TerrainImageFormat::R32Float);
+    assert_eq!(settings.splatmaps, ["splat.png"]);
+}
+
+#[test]
+fn typed_image_settings_builder_validates_the_complete_contract() {
+    let error = terrain_image_import_settings(
+        513,
+        256.0,
+        [0.0, 1.0],
+        TerrainImageFormat::R16Unorm,
+        [0.0, 1.0],
+        [0, 0],
+        Vec::new(),
+        String::new(),
+        127,
+        String::new(),
+        0,
+    )
+    .unwrap_err();
+
+    assert_eq!(error, TerrainImageSettingsError::SplitZero);
+}
+
+#[test]
 fn encode_heightmap_8bit_promotes_to_16bit_r16unorm() {
     let img = solid_grayscale(128, 4);
     let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R16Unorm).unwrap();
@@ -287,13 +329,13 @@ fn split_master_image_produces_n_squared_tiles() {
 
 #[test]
 fn split_master_image_rejects_size_mismatch() {
-    // 5x5 master but split=2 + tile_resolution=4 expects
-    // 1 + 2*(4-1) = 7 pixels per side; mismatch.
+    // 5x5 master but split=2 + tile_resolution=5 expects
+    // 1 + 2*(5-1) = 9 pixels per side; mismatch.
     let img = solid_grayscale(0, 5);
-    let err = split_master_image(&img, 2, 4).unwrap_err();
+    let err = split_master_image(&img, 2, 5).unwrap_err();
     assert!(matches!(
         err,
-        ImportError::SplitDimensionMismatch { expected: 7, .. }
+        ImportError::SplitDimensionMismatch { expected: 9, .. }
     ));
 }
 

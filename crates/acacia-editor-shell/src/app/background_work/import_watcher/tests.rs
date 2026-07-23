@@ -284,39 +284,6 @@ fn importable_external_input_reimports_itself_and_owners() {
     );
 }
 
-#[test]
-fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
-    let importable = exts(&["wav", "png", "fbx", "gltf", "glb", "obj", "aseprite"]);
-    let cases = [
-        ("assets/music.wav.audioimport", "assets/music.wav"),
-        ("assets/hero.png.spriteimport", "assets/hero.png"),
-        ("assets/height.png.terrainimport", "assets/height.png"),
-        ("assets/hero.fbximport", "assets/hero.fbx"),
-        ("assets/scene.gltfimport", "assets/scene.gltf"),
-        ("assets/prop.objimport", "assets/prop.obj"),
-        (
-            "assets/character.aseprite.asepriteimport",
-            "assets/character.aseprite",
-        ),
-    ];
-    let dependency_index = cases
-        .iter()
-        .map(|(sidecar, owner)| ((*sidecar).to_string(), vec![(*owner).to_string()]))
-        .collect();
-
-    for (sidecar, owner) in cases {
-        assert_eq!(classify_event(sidecar, &importable), EventClass::Ignore);
-        assert_eq!(
-            event_import_targets(sidecar, EventState::Present, &importable, &dependency_index,),
-            vec![owner.to_string()]
-        );
-        assert_eq!(
-            event_import_targets(sidecar, EventState::Removed, &importable, &dependency_index,),
-            vec![owner.to_string()]
-        );
-    }
-}
-
 #[cfg(feature = "editor-package-acacia-import-aseprite")]
 #[test]
 fn package_manifest_change_refreshes_aseprite_extensions() {
@@ -358,45 +325,6 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
             .expect("package manifest changed");
     assert!(!extensions.contains("ase"));
     assert!(!extensions.contains("aseprite"));
-}
-
-#[test]
-fn project_analyzers_index_missing_generic_sidecars() {
-    let project_dir = tempfile::tempdir().expect("create project temp dir");
-    std::fs::write(
-        project_dir.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-audio\", \"acacia-terrain\", \"acacia-import-gltf\", \"acacia-import-fbx\", \"acacia-import-obj\"]\n",
-    )
-    .expect("write project manifest");
-    let assets_dir = project_dir.path().join("assets");
-    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
-    for source in [
-        "MUSIC.WAV",
-        "hero.png",
-        "scene.gltf",
-        "character.fbx",
-        "prop.obj",
-    ] {
-        std::fs::write(assets_dir.join(source), []).expect("write source");
-    }
-
-    let index = acacia_editor::project::project_import_dependency_index(project_dir.path())
-        .expect("build project dependency index");
-
-    for (sidecar, owner) in [
-        ("assets/MUSIC.WAV.audioimport", "assets/MUSIC.WAV"),
-        ("assets/hero.png.spriteimport", "assets/hero.png"),
-        ("assets/hero.png.terrainimport", "assets/hero.png"),
-        ("assets/scene.gltfimport", "assets/scene.gltf"),
-        ("assets/character.fbximport", "assets/character.fbx"),
-        ("assets/prop.objimport", "assets/prop.obj"),
-    ] {
-        assert_eq!(
-            index.get(sidecar),
-            Some(&vec![owner.to_string()]),
-            "missing analyzer owner for {sidecar}"
-        );
-    }
 }
 
 #[test]

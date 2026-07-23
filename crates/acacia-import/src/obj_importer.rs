@@ -1,6 +1,6 @@
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 
 /// Importer for Wavefront OBJ files.
@@ -30,7 +30,18 @@ impl Importer for ObjImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_model_import::model_import_settings_schema()
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+    }
+
+    fn validate_settings(
+        &self,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), AssetRegistryError> {
+        acacia_model_import::decode_model_import_settings(
+            &request.settings,
+            acacia_obj::model_import_capabilities(),
+        )?;
+        Ok(())
     }
 
     fn analyze(
@@ -105,7 +116,7 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             source_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            ObjImporter.settings_schema().defaults(),
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
                 .unwrap(),
         );

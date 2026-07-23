@@ -2,7 +2,7 @@
 //! entries.
 //!
 //! Used by:
-//! - `ImageImporter` (PNG + `.spriteimport` sidecar) — sprites slice the
+//! - `ImageImporter` — sprites slice the
 //!   imported `Image` and emit one `StoredSprite` per slice plus a single
 //!   `StoredTextureAtlas` for the whole texture.
 //! - `SpriteAtlasImporter` (`.spriteatlas`) — sprites are pre-packed; the
@@ -14,11 +14,11 @@ use std::path::Path;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_render2d::sprite_asset::{
-    ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
-    StoredTextureAtlas,
+    AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
+    StoredSpriteMesh, StoredTextureAtlas,
 };
 
-use crate::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
+use crate::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use crate::sprite_slicing::SpriteEmission;
 
 /// Encode a `Stored*` cache record as the binary `AVAL` value payload consumed
@@ -32,28 +32,25 @@ pub fn encode_stored<T: serde::Serialize>(
     ))
 }
 
-/// Map sidecar filter -> runtime/stored enum.
-pub fn map_filter(filter: Option<SidecarFilter>) -> SpriteFilter {
+pub fn map_filter(filter: TextureFilter) -> SpriteFilter {
     match filter {
-        Some(SidecarFilter::Linear) => SpriteFilter::Linear,
-        Some(SidecarFilter::Nearest) | None => SpriteFilter::Nearest,
+        TextureFilter::Linear => SpriteFilter::Linear,
+        TextureFilter::Nearest => SpriteFilter::Nearest,
     }
 }
 
-/// Map sidecar wrap -> runtime/stored enum.
-pub fn map_wrap(wrap: Option<SidecarWrap>) -> SpriteWrap {
+pub fn map_wrap(wrap: TextureWrap) -> SpriteWrap {
     match wrap {
-        Some(SidecarWrap::Repeat) => SpriteWrap::Repeat,
-        Some(SidecarWrap::Mirror) => SpriteWrap::Mirror,
-        Some(SidecarWrap::Clamp) | None => SpriteWrap::Clamp,
+        TextureWrap::Repeat => SpriteWrap::Repeat,
+        TextureWrap::Mirror => SpriteWrap::Mirror,
+        TextureWrap::Clamp => SpriteWrap::Clamp,
     }
 }
 
-/// Map sidecar colour-space -> runtime/stored enum.
-pub fn map_color_space(cs: Option<SidecarColorSpace>) -> ColorSpace {
+pub fn map_color_space(cs: TextureColorSpace) -> ColorSpace {
     match cs {
-        Some(SidecarColorSpace::Linear) => ColorSpace::Linear,
-        Some(SidecarColorSpace::Srgb) | None => ColorSpace::Srgb,
+        TextureColorSpace::Linear => ColorSpace::Linear,
+        TextureColorSpace::Srgb => ColorSpace::Srgb,
     }
 }
 
@@ -165,20 +162,23 @@ pub fn emit_sprite_outputs(
         });
     }
 
-    // Atlas value. The importer currently bakes per-atlas defaults: the
-    // renderer reads `filter_mode` / `alpha_mode` per atlas, while the
-    // pipeline tracks per-sprite filter/wrap/premultiplied. Keeping atlas-
-    // wide defaults here means atlases composited from sprites with mixed
-    // sampler settings still render coherently; per-sprite overrides ride
-    // the `Sprite` shape and are applied where the renderer reads them.
+    let filter_mode = match common.filter {
+        SpriteFilter::Linear => FilterMode::Linear,
+        SpriteFilter::Nearest => FilterMode::Nearest,
+    };
+    let alpha_mode = if common.premultiplied {
+        AlphaMode::Premultiplied
+    } else {
+        AlphaMode::Straight
+    };
     let atlas = StoredTextureAtlas {
         texture: texture_id,
         width,
         height,
         key: String::new(),
         sprites: atlas_entries,
-        filter_mode: Default::default(),
-        alpha_mode: Default::default(),
+        filter_mode,
+        alpha_mode,
     };
     let atlas_bytes = encode_stored(&atlas).map_err(|err| {
         acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}"))
@@ -284,5 +284,12 @@ mod tests {
         assert!(outputs
             .iter()
             .all(|output| Path::new(&output.output_path).is_file()));
+        let atlas_bytes = fs::read(&outputs[1].output_path).expect("read atlas");
+        let stored: StoredTextureAtlas = acacia_binary::from_value(
+            acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"),
+        )
+        .expect("deserialize atlas");
+        assert_eq!(stored.filter_mode, FilterMode::Nearest);
+        assert_eq!(stored.alpha_mode, AlphaMode::Premultiplied);
     }
 }

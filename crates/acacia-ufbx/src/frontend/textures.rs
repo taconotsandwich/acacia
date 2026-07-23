@@ -101,9 +101,12 @@ impl<'a> Builder<'a> {
             self.doc.textures[index].sampler = Some(sampler);
             return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
-        if !reference.is_empty() {
-            return (Some(TextureBinding::Source(reference)), Some(sampler));
-        }
+        self.error.get_or_insert_with(|| {
+            format!(
+                "texture {} has no loaded bytes or resolved asset reference",
+                texture.element.element_id
+            )
+        });
         (None, None)
     }
 
@@ -152,10 +155,7 @@ impl<'a> Builder<'a> {
         }
         let index = self.doc.textures.len();
         self.doc.textures.push(ModelTexture {
-            source: TextureSource::External {
-                path: String::new(),
-                asset_id: Some(id),
-            },
+            source: TextureSource::Asset { asset_id: id },
             sampler: None,
             color_space: ColorSpace::Srgb,
         });

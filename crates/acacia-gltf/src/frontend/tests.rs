@@ -11,7 +11,7 @@ mod tests {
             .document
     }
 
-    fn resolved(raw: ModelImportSettings) -> ResolvedSettings {
+    fn resolved(raw: ModelImportSettings) -> ResolvedModelImportSettings {
         let asset_id = AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
         let request = ImportAnalyzeRequest::new(
@@ -31,7 +31,7 @@ mod tests {
             std::env::temp_dir().to_string_lossy(),
         )
         .unwrap();
-        ResolvedSettings::resolve(&raw, &ctx).expect("resolve settings")
+        ResolvedModelImportSettings::resolve(&raw, &ctx).expect("resolve settings")
     }
 
     fn embedded_image() -> ResolvedImage {
@@ -39,7 +39,6 @@ mod tests {
             reference: String::new(),
             bytes: vec![0x89, 0x50, 0x4E, 0x47],
             suggested_name: Some("texture.png".to_string()),
-            resolved: true,
         }
     }
 
@@ -102,7 +101,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         assert_eq!(model.nodes.len(), 2);
         // The default scene (index 1 -> node "B") is walked first.
@@ -124,7 +123,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         assert!(
             model
@@ -166,7 +165,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials.len(), 1);
         // The single per-material transform comes from the base-color slot.
@@ -207,7 +206,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let material = &model.materials[0];
         assert_eq!(material.tiling, [2.0, 3.0]);
@@ -239,7 +238,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
         assert_eq!(model.materials[0].offset, [0.0, 0.0]);
@@ -270,7 +269,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
         assert!(model.diagnostics.iter().any(|line| {
@@ -302,7 +301,8 @@ mod tests {
             &[],
             &[embedded_image(), embedded_image()],
             &settings,
-        );
+        )
+        .unwrap();
         assert!(distinct_model.diagnostics.iter().any(|line| {
             line.contains("Distinct")
                 && line.contains("distinct source textures")
@@ -324,7 +324,8 @@ mod tests {
                 }]
             }"#,
         );
-        let combined_model = build_document(&combined, &[], &[embedded_image()], &settings);
+        let combined_model =
+            build_document(&combined, &[], &[embedded_image()], &settings).unwrap();
         let ext = &combined_model.materials[0].ext;
         assert_eq!(ext.specular_texture, ext.specular_color_texture);
         assert_eq!(combined_model.textures[0].color_space, ColorSpace::Srgb);
@@ -369,7 +370,9 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings);
+        let model =
+            build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings)
+                .unwrap();
 
         assert!(model.diagnostics.iter().any(|line| {
             line.contains("KHR_materials_clearcoat.clearcoatTexture")
@@ -402,7 +405,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         let ext = &model.materials[0].ext;
         assert_eq!(ext.clearcoat, Some(0.7));
@@ -455,7 +458,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = (0..5).map(|_| embedded_image()).collect::<Vec<_>>();
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let samplers = &model.materials[0].ext.samplers;
         let clearcoat = samplers.clearcoat.expect("clearcoat sampler");
@@ -524,7 +527,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let ext = &model.materials[0].ext;
         assert_eq!(ext.anisotropy_strength, Some(0.0));

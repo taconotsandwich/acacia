@@ -1,6 +1,6 @@
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 
 /// Importer for FBX files.
@@ -18,6 +18,12 @@ pub struct FbxImporter {
 impl FbxImporter {
     pub const fn new(animation_enabled: bool) -> Self {
         Self { animation_enabled }
+    }
+
+    const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
+        acacia_fbx::model_import_capabilities(
+            self.animation_enabled && cfg!(feature = "acacia-animation"),
+        )
     }
 }
 
@@ -52,7 +58,15 @@ impl Importer for FbxImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_model_import::model_import_settings_schema()
+        acacia_model_import::model_import_settings_schema(self.capabilities())
+    }
+
+    fn validate_settings(
+        &self,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), AssetRegistryError> {
+        acacia_model_import::decode_model_import_settings(&request.settings, self.capabilities())?;
+        Ok(())
     }
 
     fn analyze(
@@ -60,7 +74,10 @@ impl Importer for FbxImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(acacia_fbx::FbxImporter
-            .analyze(request)?
+            .analyze_with_animation(
+                request,
+                self.animation_enabled && cfg!(feature = "acacia-animation"),
+            )?
             .with_identity_salt(self.metadata().algorithm_version)?)
     }
 }
@@ -191,7 +208,7 @@ Connections:  {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            FbxImporter::default().settings_schema().defaults(),
         );
         let result = FbxImporter::default().execute(&ctx).expect("import fbx");
         assert!(Path::new(&result.outputs[0].output_path).exists());
@@ -210,7 +227,7 @@ Connections:  {
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            FbxImporter::new(false).settings_schema().defaults(),
         );
 
         let result = FbxImporter::new(false)

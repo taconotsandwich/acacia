@@ -15,22 +15,21 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use acacia_model_import::{
     CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers,
     MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
     ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial,
     ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture,
-    ModelTransform, NodeAttachment, SamplerWrap, TextureBinding, TextureColorSpacePolicy,
-    TextureSampler, TextureSource,
+    ModelTransform, NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding,
+    TextureColorSpacePolicy, TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ufbx::{
     BakeOpts, BlendChannel, BlendShape, Camera, Light, Material, MaterialMap, Mesh, Node, Scene,
     Texture, WrapMode,
 };
-
-use crate::settings::ResolvedSettings;
 
 /// Raw bytes for textures ufbx referenced but did not embed, keyed by the ufbx
 /// texture `element_id`. OBJ/MTL maps (`map_Kd`, ...) name external image files
@@ -54,10 +53,10 @@ pub struct ExternalTexture {
 /// could not read itself (see [`ExternalTextures`]).
 pub fn build_document(
     scene: &Scene,
-    settings: &ResolvedSettings,
+    settings: &ResolvedModelImportSettings,
     diagnostics_name: &str,
     external_textures: &ExternalTextures,
-) -> ModelDocument {
+) -> Result<ModelDocument, AssetRegistryError> {
     let mut builder = Builder::new(scene, settings, diagnostics_name, external_textures);
     builder.build_materials();
     builder.build_skeleton();
@@ -65,35 +64,16 @@ pub fn build_document(
     builder.bind_skeleton_nodes();
     builder.build_animations();
     builder.build_diagnostics();
-    builder.doc
-}
-
-/// The list of external texture files a scene references, normalized, sorted,
-/// and de-duplicated. Backs `crate::fbx_importer::referenced_external_files`.
-pub fn referenced_texture_files(scene: &Scene) -> Vec<String> {
-    let mut files: Vec<String> = Vec::new();
-    for texture in &scene.textures {
-        let reference = texture_reference(texture);
-        if !reference.trim().is_empty() {
-            files.push(reference);
-        }
+    if let Some(reason) = builder.error {
+        Err(AssetRegistryError::Import(reason))
+    } else {
+        Ok(builder.doc)
     }
-    files.sort();
-    files.dedup();
-    files
 }
 
-/// The subset of [`referenced_texture_files`] whose bytes are not embedded in
-/// the source. Only these name a real file on disk the import depends on, so
-/// they are the ones the dirty-tracking fingerprint must hash. Textures ufbx
-/// embeds (non-empty `content`, e.g. binary FBX with baked media) carry no
-/// external file and are skipped.
-pub fn referenced_external_texture_files(scene: &Scene) -> Vec<String> {
+pub(crate) fn referenced_texture_files(scene: &Scene) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     for texture in &scene.textures {
-        if !texture.content.is_empty() {
-            continue;
-        }
         let reference = texture_reference(texture);
         if !reference.trim().is_empty() {
             files.push(reference);
@@ -123,11 +103,12 @@ pub fn resolve_relative(base: Option<&Path>, reference: &str) -> Option<PathBuf>
 
 struct Builder<'a> {
     scene: &'a Scene,
-    settings: &'a ResolvedSettings,
+    settings: &'a ResolvedModelImportSettings,
     /// Diagnostics sub-asset label (`fbx-import` / `obj-import`).
     diagnostics_name: &'a str,
     /// Bytes for texture references ufbx did not embed (OBJ external images).
     external_textures: &'a ExternalTextures,
+    error: Option<String>,
     doc: ModelDocument,
     /// ufbx material `element_id` -> `doc.materials` index.
     material_index: HashMap<u32, usize>,
@@ -148,7 +129,7 @@ struct Builder<'a> {
 impl<'a> Builder<'a> {
     fn new(
         scene: &'a Scene,
-        settings: &'a ResolvedSettings,
+        settings: &'a ResolvedModelImportSettings,
         diagnostics_name: &'a str,
         external_textures: &'a ExternalTextures,
     ) -> Self {
@@ -157,6 +138,7 @@ impl<'a> Builder<'a> {
             settings,
             diagnostics_name,
             external_textures,
+            error: None,
             doc: ModelDocument::default(),
             material_index: HashMap::new(),
             texture_by_asset: HashMap::new(),

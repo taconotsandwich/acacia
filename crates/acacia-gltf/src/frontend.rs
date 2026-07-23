@@ -14,14 +14,15 @@
 
 use std::collections::{HashMap, HashSet};
 
+use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use acacia_model_import::{
     CameraProjection, ColorSpace, CubicSplineMode, MaterialCore, MaterialExt, MaterialPipeline,
     MaterialSamplers, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform,
     ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelLight,
     ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin,
-    ModelTexture, ModelTransform, NodeAttachment, SamplerFilter, SamplerWrap, TextureBinding,
-    TextureColorSpacePolicy, TextureSampler, TextureSource,
+    ModelTexture, ModelTransform, NodeAttachment, ResolvedModelImportSettings, SamplerFilter,
+    SamplerWrap, TextureBinding, TextureColorSpacePolicy, TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use gltf::animation::util::ReadOutputs;
@@ -32,8 +33,6 @@ use gltf::texture::{MagFilter, MinFilter, WrappingMode};
 use gltf::Document;
 use serde_json::Value;
 
-use crate::settings::ResolvedSettings;
-
 type MaterialUvTransform = ([f32; 2], f32, [f32; 2]);
 
 const IDENTITY_MATERIAL_UV_TRANSFORM: MaterialUvTransform = ([0.0, 0.0], 0.0, [1.0, 1.0]);
@@ -42,15 +41,13 @@ const IDENTITY_MATERIAL_UV_TRANSFORM: MaterialUvTransform = ([0.0, 0.0], 0.0, [1
 /// (PNG/JPEG/...) exactly as authored -- never decoded -- so the emitter's
 /// texture encoder can transcode from the original source.
 pub(crate) struct ResolvedImage {
-    /// The original texture reference (URI) used to match sidecar `[textures]`
+    /// The original texture reference (URI) used to match configured texture
     /// overrides. Empty for buffer-view (embedded) and data-URI images.
     pub(crate) reference: String,
     /// Raw encoded image bytes. Empty when the image could not be resolved.
     pub(crate) bytes: Vec<u8>,
     /// A file-name hint used to pick the output extension.
     pub(crate) suggested_name: Option<String>,
-    /// Whether the image was successfully resolved to bytes.
-    pub(crate) resolved: bool,
 }
 
 /// Translate a parsed glTF document into a [`ModelDocument`].
@@ -58,8 +55,8 @@ pub(crate) fn build_document(
     document: &Document,
     buffers: &[gltf::buffer::Data],
     images: &[ResolvedImage],
-    settings: &ResolvedSettings,
-) -> ModelDocument {
+    settings: &ResolvedModelImportSettings,
+) -> Result<ModelDocument, AssetRegistryError> {
     let mut builder = Builder::new(document, buffers, images, settings);
     builder.build_materials();
     builder.build_skeleton();
@@ -67,14 +64,19 @@ pub(crate) fn build_document(
     builder.bind_skeleton_nodes();
     builder.build_animations();
     builder.build_diagnostics();
-    builder.doc
+    if let Some(reason) = builder.error {
+        Err(AssetRegistryError::Import(reason))
+    } else {
+        Ok(builder.doc)
+    }
 }
 
 struct Builder<'a> {
     document: &'a Document,
     buffers: &'a [gltf::buffer::Data],
     images: &'a [ResolvedImage],
-    settings: &'a ResolvedSettings,
+    settings: &'a ResolvedModelImportSettings,
+    error: Option<String>,
     doc: ModelDocument,
     /// glTF node indices in scene DFS pre-order (default scene first). Parents
     /// always precede their children.
@@ -103,7 +105,7 @@ impl<'a> Builder<'a> {
         document: &'a Document,
         buffers: &'a [gltf::buffer::Data],
         images: &'a [ResolvedImage],
-        settings: &'a ResolvedSettings,
+        settings: &'a ResolvedModelImportSettings,
     ) -> Self {
         let scene_order = compute_scene_order(document);
         let mut node_parent = HashMap::new();
@@ -117,6 +119,7 @@ impl<'a> Builder<'a> {
             buffers,
             images,
             settings,
+            error: None,
             doc: ModelDocument::default(),
             scene_order,
             node_parent,

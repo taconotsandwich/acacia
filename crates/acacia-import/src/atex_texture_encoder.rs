@@ -63,6 +63,7 @@ impl TextureEncoder for AtexTextureEncoder {
             width,
             height,
             self.max_size,
+            true,
             self.texture_format,
             self.premultiply,
             input_space,
@@ -122,20 +123,46 @@ mod tests {
         let source = source_dir.join("texture.png");
         fs::write(&source, png).expect("write source png");
 
-        let ctx = crate::test_support::execute_request(
+        let importer = ImageImporter::default();
+        let mut root = importer.settings_schema().defaults().values().clone();
+        let texture = root
+            .get_mut("texture")
+            .and_then(acacia_asset::ImporterSettingValue::as_table_mut)
+            .expect("texture settings table");
+        texture.insert(
+            "max_size".to_string(),
+            acacia_asset::ImporterSettingValue::Integer(i64::from(target.max_texture_size())),
+        );
+        let compression = match target_texture_format(target) {
+            TextureFormatOverride::Original => "none",
+            TextureFormatOverride::Bc => "bc7",
+            TextureFormatOverride::Astc => "astc4x4",
+            TextureFormatOverride::Etc2 => "etc2",
+        };
+        texture.insert(
+            "compression".to_string(),
+            acacia_asset::ImporterSettingValue::String(compression.to_string()),
+        );
+        texture.insert(
+            "color_space".to_string(),
+            acacia_asset::ImporterSettingValue::String(
+                match space {
+                    InputColorSpace::Srgb => "srgb",
+                    InputColorSpace::Linear => "linear",
+                }
+                .to_string(),
+            ),
+        );
+        let settings = acacia_asset::ImporterSettings::new(root).expect("valid image settings");
+        let ctx = crate::test_support::execute_request_for(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            source_dir.to_string_lossy().to_string(),
+            settings,
+            target.clone(),
         );
-        let result = ImageImporter {
-            max_texture_size: target.max_texture_size(),
-            texture_format: target_texture_format(target),
-            premultiply: true,
-            input_color_space: space,
-        }
-        .execute(&ctx)
-        .expect("standalone import");
+        let result = importer.execute(&ctx).expect("standalone import");
         let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone .tex");
 
         fs::remove_dir_all(&source_dir).ok();

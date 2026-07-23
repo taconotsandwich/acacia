@@ -99,42 +99,6 @@ fn dependency_index_includes_missing_inputs_and_every_owner() {
     );
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-audio",
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-terrain"
-))]
-#[test]
-fn built_in_sidecars_are_indexed_before_they_exist() {
-    let project_dir = tempfile::tempdir().expect("create project temp dir");
-    let assets_dir = project_dir.path().join("assets");
-    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
-    for source in ["MUSIC.WAV", "hero.png"] {
-        std::fs::write(assets_dir.join(source), []).expect("write source");
-    }
-
-    let registry = ImporterRegistry::with_defaults();
-    write_bound_sources(
-        project_dir.path(),
-        &registry,
-        &["assets/MUSIC.WAV", "assets/hero.png"],
-    );
-    let index = import_dependency_index_for_registry(project_dir.path(), &registry)
-        .expect("build dependency index");
-
-    for (sidecar, owner) in [
-        ("assets/MUSIC.WAV.audioimport", "assets/MUSIC.WAV"),
-        ("assets/hero.png.spriteimport", "assets/hero.png"),
-        ("assets/hero.png.terrainimport", "assets/hero.png"),
-    ] {
-        assert_eq!(
-            index.get(sidecar),
-            Some(&vec![owner.to_string()]),
-            "missing analyzer owner for {sidecar}"
-        );
-    }
-}
-
 fn write_manifest(project_dir: &Path, enabled_packages: &[&str]) {
     let packages = enabled_packages
         .iter()
@@ -272,8 +236,11 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
     }
     pipeline.save_state().expect("save imported state");
 
-    let registry = read_asset_registry(&project_dir.path().join("assets.registry"))
-        .expect("read imported registry");
+    let registry = AssetRegistry::from_toml(
+        &std::fs::read_to_string(project_dir.path().join("assets.registry"))
+            .expect("read imported registry"),
+    )
+    .expect("parse imported registry");
     let analyses = Arc::new(AtomicUsize::new(0));
     let mut scan_registry = ImporterRegistry::new();
     scan_registry

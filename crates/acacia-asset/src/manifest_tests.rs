@@ -51,7 +51,7 @@ fn current_schema_round_trips_complete_source_record() {
     );
     source_record.outputs[0].subasset = Some("sprite/idle".to_string());
     source_record.fingerprint_inputs.push(FingerprintInput {
-        path: "textures/missing.spriteimport".to_string(),
+        path: "textures/missing.input".to_string(),
         content_hash: None,
     });
 

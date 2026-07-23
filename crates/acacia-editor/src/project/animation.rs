@@ -170,7 +170,6 @@ fn edit_animation_clip_document_journaled(
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],

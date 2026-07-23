@@ -236,6 +236,63 @@ fn strict_import_input_paths_validate_deserialized_execute_requests() {
     assert!(serde_json::from_value::<ImportExecuteRequest>(missing_fingerprint).is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn strict_import_input_paths_resolve_aliases_and_reject_symlink_escapes() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let real_root = temp.path().join("assets");
+    let alias_root = temp.path().join("asset-alias");
+    std::fs::create_dir(&real_root).unwrap();
+    symlink(&real_root, &alias_root).unwrap();
+    let source = alias_root.join("source.bin");
+    let dependency = real_root.join("dependency.bin");
+    std::fs::write(&source, b"source").unwrap();
+    std::fs::write(&dependency, b"dependency").unwrap();
+
+    let source_id = AssetId::new();
+    let source_key = AssetKey::project("assets/source.bin").unwrap();
+    let request = ImportAnalyzeRequest::new(
+        source_id,
+        source_key.clone(),
+        source.to_string_lossy(),
+        alias_root.to_string_lossy(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        BTreeMap::from([(source_key.clone(), source_id)]),
+    )
+    .unwrap();
+    let analysis = ImportAnalysis::new("algorithm")
+        .unwrap()
+        .with_fingerprint_inputs(vec![std::fs::canonicalize(&dependency).unwrap()])
+        .unwrap();
+    analysis.validate_for(&request).unwrap();
+
+    let outside = temp.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("escaped.bin"), b"escaped").unwrap();
+    symlink(&outside, real_root.join("escape")).unwrap();
+    let request = ImportAnalyzeRequest::new(
+        source_id,
+        source_key.clone(),
+        real_root.join("source.bin").to_string_lossy(),
+        real_root.to_string_lossy(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        BTreeMap::from([(source_key, source_id)]),
+    )
+    .unwrap();
+    let analysis = ImportAnalysis::new("algorithm")
+        .unwrap()
+        .with_fingerprint_inputs(vec![real_root.join("escape/escaped.bin")])
+        .unwrap();
+    assert!(matches!(
+        analysis.validate_for(&request),
+        Err(ImportAnalysisError::InvalidFilesystemInput { .. })
+    ));
+}
+
 #[test]
 fn analysis_validates_resolved_references_against_the_analyze_map() {
     let source_id = AssetId::new();

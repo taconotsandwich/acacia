@@ -27,7 +27,7 @@ use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
 use acacia_import_support::sprite_settings::{
-    SidecarColorSpace, SidecarCompression, SidecarFilter, SidecarWrap,
+    TextureColorSpace, TextureCompression, TextureFilter, TextureWrap,
 };
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
@@ -52,15 +52,15 @@ pub struct AtlasSection {
     #[serde(default)]
     pub allow_rotation: Option<bool>,
     #[serde(default)]
-    pub compression: Option<SidecarCompression>,
+    pub compression: Option<TextureCompression>,
     #[serde(default)]
-    pub color_space: Option<SidecarColorSpace>,
+    pub color_space: Option<TextureColorSpace>,
     #[serde(default)]
     pub premultiply: Option<bool>,
     #[serde(default)]
-    pub filter: Option<SidecarFilter>,
+    pub filter: Option<TextureFilter>,
     #[serde(default)]
-    pub wrap: Option<SidecarWrap>,
+    pub wrap: Option<TextureWrap>,
     #[serde(default)]
     pub sources: Vec<AtlasSource>,
 }
@@ -141,10 +141,10 @@ impl Importer for SpriteAtlasImporter {
         let padding = file.atlas.padding.unwrap_or(1);
         let trim_each = file.atlas.trim.unwrap_or(true);
         let premultiply = file.atlas.premultiply.unwrap_or(true);
-        let color_space = file.atlas.color_space.unwrap_or(SidecarColorSpace::Srgb);
-        let compression = file.atlas.compression.unwrap_or(SidecarCompression::Auto);
-        let filter = file.atlas.filter;
-        let wrap = file.atlas.wrap;
+        let color_space = file.atlas.color_space.unwrap_or(TextureColorSpace::Srgb);
+        let compression = file.atlas.compression.unwrap_or(TextureCompression::Auto);
+        let filter = file.atlas.filter.unwrap_or(TextureFilter::Nearest);
+        let wrap = file.atlas.wrap.unwrap_or(TextureWrap::Clamp);
 
         let mut packing_items: Vec<PackingItem> = Vec::with_capacity(resolved_sources.len());
         for (path, meta) in &resolved_sources {
@@ -258,8 +258,8 @@ impl Importer for SpriteAtlasImporter {
         // atlases by default — atlases are nominally rendered 1:1).
         let texture_format = resolve_format(compression, &ctx.target().texture_format());
         let input_space = match color_space {
-            SidecarColorSpace::Linear => InputColorSpace::Linear,
-            SidecarColorSpace::Srgb => InputColorSpace::Srgb,
+            TextureColorSpace::Linear => InputColorSpace::Linear,
+            TextureColorSpace::Srgb => InputColorSpace::Srgb,
         };
         let rgba_bytes: Vec<u8> = page.into_raw();
         let working_bytes = if premultiply {
@@ -304,7 +304,7 @@ impl Importer for SpriteAtlasImporter {
         // Emit sprite subassets and the binary atlas record.
         let common = StoredSpriteCommon {
             pixels_per_unit: 100.0,
-            color_space: map_color_space(Some(color_space)),
+            color_space: map_color_space(color_space),
             premultiplied: premultiply,
             filter: map_filter(filter),
             wrap: map_wrap(wrap),
@@ -452,15 +452,15 @@ fn stable_id_basis(path: &Path, explicit_id: Option<&str>) -> String {
 }
 
 fn resolve_format(
-    sidecar: SidecarCompression,
+    compression: TextureCompression,
     profile_default: &TextureFormatOverride,
 ) -> TextureFormatOverride {
-    match sidecar {
-        SidecarCompression::None => TextureFormatOverride::Original,
-        SidecarCompression::Auto => *profile_default,
-        SidecarCompression::Bc7 => TextureFormatOverride::Bc,
-        SidecarCompression::Astc4x4 => TextureFormatOverride::Astc,
-        SidecarCompression::Etc2 => TextureFormatOverride::Etc2,
+    match compression {
+        TextureCompression::None => TextureFormatOverride::Original,
+        TextureCompression::Auto => *profile_default,
+        TextureCompression::Bc7 => TextureFormatOverride::Bc,
+        TextureCompression::Astc4x4 => TextureFormatOverride::Astc,
+        TextureCompression::Etc2 => TextureFormatOverride::Etc2,
     }
 }
 

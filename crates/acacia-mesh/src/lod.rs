@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::BoundingBox;
@@ -47,6 +48,27 @@ impl Default for LodGenConfig {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LodGenError {
+    reason: String,
+}
+
+impl LodGenError {
+    fn invalid(reason: impl Into<String>) -> Self {
+        Self {
+            reason: reason.into(),
+        }
+    }
+}
+
+impl fmt::Display for LodGenError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.reason.fmt(formatter)
+    }
+}
+
+impl std::error::Error for LodGenError {}
+
 /// Generate decimated LOD levels for `base` using meshopt's simplifier.
 ///
 /// Returns a [`LodGroup`] whose levels are ordered highest detail first. The
@@ -61,25 +83,26 @@ impl Default for LodGenConfig {
 ///   vertices copied into that level) and its own `lods` field is empty.
 ///
 /// A mesh that is non-indexed, empty, or too small to simplify yields an empty
-/// group. Any target ratio that fails to produce a strictly smaller, non-empty
-/// level is skipped.
+/// group. A configuration that is ambiguous or outside its documented range is
+/// rejected before simplification starts.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
+pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGenError> {
+    validate_lod_config(cfg)?;
     if !cfg.enabled {
-        return LodGroup::new(Vec::new());
+        return Ok(LodGroup::new(Vec::new()));
     }
 
     // Only indexed triangle meshes can be simplified.
     let base_triangles = base.indices.len() / 3;
     if base.indices.is_empty() || !base.indices.len().is_multiple_of(3) || base_triangles == 0 {
-        return LodGroup::new(Vec::new());
+        return Ok(LodGroup::new(Vec::new()));
     }
 
     // meshopt reads positions through a byte adapter with a 12-byte stride.
     let position_bytes: &[u8] = bytemuck::cast_slice(&base.positions);
     let adapter = match meshopt::VertexDataAdapter::new(position_bytes, 12, 0) {
         Ok(adapter) => adapter,
-        Err(_) => return LodGroup::new(Vec::new()),
+        Err(_) => return Ok(LodGroup::new(Vec::new())),
     };
 
     let mut levels: Vec<LodLevel> = Vec::new();
@@ -88,10 +111,6 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
     let mut prev_index_count = base.indices.len();
 
     for (level_idx, ratio) in cfg.target_ratios.iter().enumerate() {
-        if !ratio.is_finite() || *ratio <= 0.0 || *ratio >= 1.0 {
-            continue;
-        }
-
         let target_index_count = ((base.indices.len() as f32) * ratio).round() as usize;
         // Round down to a whole number of triangles; require at least one.
         let target_index_count = (target_index_count / 3) * 3;
@@ -124,35 +143,63 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
         }
 
         prev_index_count = level_mesh.indices.len();
-        let screen_threshold = threshold_for_level(cfg, level_idx, levels.len());
+        let screen_threshold = cfg.screen_thresholds[level_idx];
         levels.push(LodLevel {
             mesh: level_mesh,
             screen_threshold,
         });
     }
 
-    LodGroup::new(levels)
+    Ok(LodGroup::new(levels))
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn generate_lods(_base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
+pub fn generate_lods(_base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGenError> {
+    validate_lod_config(cfg)?;
     if cfg.enabled {
-        panic!("automatic mesh LOD generation is not supported by the web runtime");
+        return Err(LodGenError::invalid(
+            "automatic mesh LOD generation is not supported by the web runtime",
+        ));
     }
-    LodGroup::new(Vec::new())
+    Ok(LodGroup::new(Vec::new()))
 }
 
-/// Pick a screen threshold for a generated level. Prefers the configured
-/// threshold at `config_index`, falling back to the value for the emitted
-/// position, then to a small positive default.
-#[cfg(not(target_arch = "wasm32"))]
-fn threshold_for_level(cfg: &LodGenConfig, config_index: usize, emitted_index: usize) -> f32 {
-    cfg.screen_thresholds
-        .get(config_index)
-        .or_else(|| cfg.screen_thresholds.get(emitted_index))
-        .or_else(|| cfg.screen_thresholds.last())
-        .copied()
-        .unwrap_or(0.01)
+fn validate_lod_config(cfg: &LodGenConfig) -> Result<(), LodGenError> {
+    if cfg.target_ratios.len() != cfg.screen_thresholds.len() {
+        return Err(LodGenError::invalid(
+            "LOD target ratios and screen thresholds must have identical lengths",
+        ));
+    }
+    if cfg.enabled && cfg.target_ratios.is_empty() {
+        return Err(LodGenError::invalid(
+            "enabled LOD generation requires at least one level",
+        ));
+    }
+    validate_lod_sequence("target ratios", &cfg.target_ratios)?;
+    validate_lod_sequence("screen thresholds", &cfg.screen_thresholds)?;
+    if !cfg.target_error.is_finite() || cfg.target_error <= 0.0 {
+        return Err(LodGenError::invalid(
+            "LOD target error must be positive and finite",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_lod_sequence(name: &str, values: &[f32]) -> Result<(), LodGenError> {
+    if values
+        .iter()
+        .any(|value| !value.is_finite() || *value <= 0.0 || *value >= 1.0)
+    {
+        return Err(LodGenError::invalid(format!(
+            "LOD {name} must be finite and inside (0, 1)"
+        )));
+    }
+    if values.windows(2).any(|pair| pair[0] <= pair[1]) {
+        return Err(LodGenError::invalid(format!(
+            "LOD {name} must be strictly decreasing"
+        )));
+    }
+    Ok(())
 }
 
 /// Build a self-contained mesh from `base` that references only the vertices
@@ -338,7 +385,7 @@ mod tests {
     #[test]
     fn generate_lods_produces_decreasing_levels() {
         let base = grid_mesh(16); // 512 triangles
-        let group = generate_lods(&base, &LodGenConfig::default());
+        let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
 
         assert!(
             !group.levels.is_empty(),
@@ -380,7 +427,7 @@ mod tests {
     fn generate_lods_handles_non_indexed_mesh() {
         let mut base = grid_mesh(8);
         base.indices.clear();
-        let group = generate_lods(&base, &LodGenConfig::default());
+        let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
         assert!(group.levels.is_empty());
     }
 
@@ -391,7 +438,7 @@ mod tests {
             enabled: false,
             ..LodGenConfig::default()
         };
-        let group = generate_lods(&base, &cfg);
+        let group = generate_lods(&base, &cfg).unwrap();
         assert!(group.levels.is_empty());
     }
 
@@ -399,11 +446,33 @@ mod tests {
     fn generate_lods_tiny_mesh_yields_no_degenerate_levels() {
         // A single triangle cannot be simplified to a smaller non-empty mesh.
         let base = dummy_triangle();
-        let group = generate_lods(&base, &LodGenConfig::default());
+        let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
         for level in &group.levels {
             assert!(level.mesh.indices.len() >= 3);
             assert_eq!(level.mesh.indices.len() % 3, 0);
         }
+    }
+
+    #[test]
+    fn generate_lods_rejects_mismatched_thresholds() {
+        let base = grid_mesh(8);
+        let cfg = LodGenConfig {
+            screen_thresholds: vec![0.4],
+            ..LodGenConfig::default()
+        };
+
+        assert!(generate_lods(&base, &cfg).is_err());
+    }
+
+    #[test]
+    fn generate_lods_rejects_invalid_ordering() {
+        let base = grid_mesh(8);
+        let cfg = LodGenConfig {
+            target_ratios: vec![0.25, 0.5],
+            ..LodGenConfig::default()
+        };
+
+        assert!(generate_lods(&base, &cfg).is_err());
     }
 
     fn dummy_triangle() -> Mesh {

@@ -10,7 +10,7 @@ use acacia_loader::AssetError;
 use serde::{Deserialize, Serialize};
 
 pub use loader::MeshLoader;
-pub use lod::{generate_lods, LodGenConfig, LodGroup, LodLevel};
+pub use lod::{generate_lods, LodGenConfig, LodGenError, LodGroup, LodLevel};
 pub use primitives::{capsule_mesh, cube_mesh, plane_mesh, sphere_mesh};
 pub use vertex::{
     generate_normals, generate_tangents, orthonormalize_tangent, SurfaceVertex, VertexFormat,

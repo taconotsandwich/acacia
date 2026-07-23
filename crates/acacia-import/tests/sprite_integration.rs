@@ -1,10 +1,6 @@
 #![cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
 
-//! Integration tests for the sprite-import pipeline added in Step 2.
-//!
-//! Covers each of the five slicing modes (single/grid/manual/polygon/automatic),
-//! the `.spriteatlas` packer, `.acaciadata` animation clips, stable-rename ids,
-//! and per-platform overrides.
+//! Integration tests for sprite import and atlas emission.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +9,9 @@ use std::path::{Path, PathBuf};
 use acacia_animation::AnimationClip3D;
 use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
+    ImporterSettingValue, ImporterSettings,
 };
+use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
@@ -37,6 +35,26 @@ fn execute_request(
     source_registry_path: &str,
     target: ImportTarget,
 ) -> ImportExecuteRequest {
+    execute_request_with_settings(
+        asset_id,
+        source,
+        output_dir,
+        asset_dir,
+        source_registry_path,
+        target,
+        ImageImporter::default().settings_schema().defaults(),
+    )
+}
+
+fn execute_request_with_settings(
+    asset_id: AssetId,
+    source: &Path,
+    output_dir: &Path,
+    asset_dir: &Path,
+    source_registry_path: &str,
+    target: ImportTarget,
+    settings: ImporterSettings,
+) -> ImportExecuteRequest {
     let source_key = AssetKey::project(source_registry_path).unwrap();
     let asset_ids_by_key = BTreeMap::from([(source_key.clone(), asset_id)]);
     let analyze_request = ImportAnalyzeRequest::new(
@@ -44,7 +62,7 @@ fn execute_request(
         source_key,
         source.to_string_lossy(),
         asset_dir.to_string_lossy(),
-        ImageImporter::default().settings_schema().defaults(),
+        settings,
         target,
         asset_ids_by_key,
     )
@@ -54,6 +72,74 @@ fn execute_request(
         .expect("analyze image");
     ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
         .unwrap()
+}
+
+fn sprite_settings(mode: &str, configure: impl FnOnce(&mut Table)) -> ImporterSettings {
+    sprite_and_texture_settings(mode, configure, |_| {})
+}
+
+fn sprite_and_texture_settings(
+    mode: &str,
+    configure_sprite: impl FnOnce(&mut Table),
+    configure_texture: impl FnOnce(&mut Table),
+) -> ImporterSettings {
+    let defaults = ImageImporter::default().settings_schema().defaults();
+    let mut root = defaults.values().clone();
+    root.insert(
+        "asset_kind".to_string(),
+        ImporterSettingValue::String("sprite".to_string()),
+    );
+    let sprite = root
+        .get_mut("sprite")
+        .and_then(ImporterSettingValue::as_table_mut)
+        .expect("sprite settings table");
+    sprite.insert(
+        "mode".to_string(),
+        ImporterSettingValue::String(mode.to_string()),
+    );
+    configure_sprite(sprite);
+    let texture = root
+        .get_mut("texture")
+        .and_then(ImporterSettingValue::as_table_mut)
+        .expect("texture settings table");
+    configure_texture(texture);
+    ImporterSettings::new(root).expect("valid sprite settings")
+}
+
+fn texture_settings(configure: impl FnOnce(&mut Table)) -> ImporterSettings {
+    let defaults = ImageImporter::default().settings_schema().defaults();
+    let mut root = defaults.values().clone();
+    let texture = root
+        .get_mut("texture")
+        .and_then(ImporterSettingValue::as_table_mut)
+        .expect("texture settings table");
+    configure(texture);
+    ImporterSettings::new(root).expect("valid texture settings")
+}
+
+fn frame(id: &str, name: &str, rect: [i64; 4]) -> Value {
+    Value::Table(
+        [
+            ("id".to_string(), Value::String(id.to_string())),
+            ("name".to_string(), Value::String(name.to_string())),
+            (
+                "rect".to_string(),
+                Value::Array(rect.into_iter().map(Value::Integer).collect()),
+            ),
+            (
+                "pivot".to_string(),
+                Value::Array([0.5, 0.5].into_iter().map(Value::Float).collect()),
+            ),
+            (
+                "border".to_string(),
+                Value::Array([0.0; 4].into_iter().map(Value::Float).collect()),
+            ),
+            ("outline".to_string(), Value::Array(Vec::new())),
+            ("physics".to_string(), Value::Array(Vec::new())),
+        ]
+        .into_iter()
+        .collect(),
+    )
 }
 
 fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
@@ -90,11 +176,10 @@ fn write_two_island_png(path: &Path) {
     fs::write(path, &buf).expect("write png");
 }
 
-/// PNG with no sidecar -> single `Image` output (Step 1 regression guard).
 #[test]
-fn png_without_sidecar_produces_single_texture_output() {
-    let asset_dir = temp_dir("nosidecar");
-    let cache_dir = temp_dir("nosidecar-cache");
+fn texture_asset_kind_produces_single_texture_output() {
+    let asset_dir = temp_dir("texture");
+    let cache_dir = temp_dir("texture-cache");
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
 
@@ -115,26 +200,21 @@ fn png_without_sidecar_produces_single_texture_output() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// PNG + `single` sidecar -> 1 Image + 1 Sprite + 1 Atlas (= 3 outputs).
 #[test]
-fn png_with_single_sidecar_emits_one_sprite_and_atlas() {
+fn single_sprite_settings_emit_one_sprite_and_atlas() {
     let asset_dir = temp_dir("single");
     let cache_dir = temp_dir("single-cache");
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 8, 8, [200, 50, 50, 255]);
-    fs::write(
-        asset_dir.join("plain.png.spriteimport"),
-        "[sprite]\nmode = \"single\"\n",
-    )
-    .expect("sprite settings");
     let importer = ImageImporter::default();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/plain.png",
         ImportTarget::default(),
+        sprite_settings("single", |_| {}),
     );
     let result = importer.execute(&ctx).expect("import");
     assert_eq!(result.outputs.len(), 3);
@@ -149,26 +229,30 @@ fn png_with_single_sidecar_emits_one_sprite_and_atlas() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// PNG + grid sidecar -> 1 Image + N Sprites + 1 Atlas.
 #[test]
 fn grid_mode_emits_one_sprite_per_cell() {
     let asset_dir = temp_dir("grid");
     let cache_dir = temp_dir("grid-cache");
     let source = asset_dir.join("sheet.png");
     write_solid_png(&source, 32, 16, [255, 255, 255, 255]);
-    fs::write(
-        asset_dir.join("sheet.png.spriteimport"),
-        "[sprite]\nmode = \"grid\"\n\n[sprite.grid]\ncell_size = [16, 16]\n",
-    )
-    .expect("sprite settings");
     let importer = ImageImporter::default();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/sheet.png",
         ImportTarget::default(),
+        sprite_settings("grid", |sprite| {
+            sprite
+                .get_mut("grid")
+                .and_then(Value::as_table_mut)
+                .expect("grid settings")
+                .insert(
+                    "cell_size".to_string(),
+                    Value::Array(vec![Value::Integer(16), Value::Integer(16)]),
+                );
+        }),
     );
     let result = importer.execute(&ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -190,32 +274,23 @@ fn manual_mode_uses_per_frame_entries() {
     let cache_dir = temp_dir("manual-cache");
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 32, 16, [255, 255, 255, 255]);
-    fs::write(
-        asset_dir.join("hero.png.spriteimport"),
-        r#"
-[sprite]
-mode = "manual"
-
-[[sprite.frames]]
-id = "idle0"
-name = "idle_0"
-rect = [0, 0, 16, 16]
-
-[[sprite.frames]]
-id = "idle1"
-name = "idle_1"
-rect = [16, 0, 16, 16]
-"#,
-    )
-    .expect("sprite settings");
     let importer = ImageImporter::default();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
+        sprite_settings("manual", |sprite| {
+            sprite.insert(
+                "frames".to_string(),
+                Value::Array(vec![
+                    frame("idle0", "idle_0", [0, 0, 16, 16]),
+                    frame("idle1", "idle_1", [16, 0, 16, 16]),
+                ]),
+            );
+        }),
     );
     let result = importer.execute(&ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
@@ -246,19 +321,21 @@ fn polygon_mode_writes_sprite_with_mesh() {
     let cache_dir = temp_dir("polygon-cache");
     let source = asset_dir.join("hex.png");
     write_solid_png(&source, 16, 16, [120, 120, 120, 255]);
-    fs::write(
-        asset_dir.join("hex.png.spriteimport"),
-        "[sprite]\nmode = \"polygon\"\n\n[sprite.polygon]\nsides = 6\n",
-    )
-    .expect("sprite settings");
     let importer = ImageImporter::default();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hex.png",
         ImportTarget::default(),
+        sprite_settings("polygon", |sprite| {
+            sprite
+                .get_mut("polygon")
+                .and_then(Value::as_table_mut)
+                .expect("polygon settings")
+                .insert("sides".to_string(), Value::Integer(6));
+        }),
     );
     let result = importer.execute(&ctx).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
@@ -287,19 +364,15 @@ fn automatic_mode_finds_alpha_islands() {
     let cache_dir = temp_dir("automatic-cache");
     let source = asset_dir.join("islands.png");
     write_two_island_png(&source);
-    fs::write(
-        asset_dir.join("islands.png.spriteimport"),
-        "[sprite]\nmode = \"automatic\"\n\n[sprite.automatic]\nmin_alpha = 1\ntrim = true\n",
-    )
-    .expect("sprite settings");
     let importer = ImageImporter::default();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/islands.png",
         ImportTarget::default(),
+        sprite_settings("automatic", |_| {}),
     );
     let result = importer.execute(&ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
@@ -316,30 +389,22 @@ fn stable_id_survives_name_rename() {
     let cache_dir = temp_dir("stable-cache");
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
-    let sidecar = asset_dir.join("hero.png.spriteimport");
-    fs::write(
-        &sidecar,
-        r#"
-[sprite]
-mode = "manual"
-
-[[sprite.frames]]
-id = "first_id"
-name = "name_a"
-rect = [0, 0, 8, 8]
-"#,
-    )
-    .expect("sprite settings");
 
     let importer = ImageImporter::default();
     let asset_id = AssetId::new();
-    let ctx = execute_request(
+    let ctx = execute_request_with_settings(
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
+        sprite_settings("manual", |sprite| {
+            sprite.insert(
+                "frames".to_string(),
+                Value::Array(vec![frame("first_id", "name_a", [0, 0, 8, 8])]),
+            );
+        }),
     );
     let result_one = importer.execute(&ctx).expect("first import");
     let id_one = result_one
@@ -349,26 +414,19 @@ rect = [0, 0, 8, 8]
         .expect("sprite output")
         .asset_id;
 
-    fs::write(
-        &sidecar,
-        r#"
-[sprite]
-mode = "manual"
-
-[[sprite.frames]]
-id = "first_id"
-name = "name_b"
-rect = [0, 0, 8, 8]
-"#,
-    )
-    .expect("renamed sprite settings");
-    let ctx_two = execute_request(
+    let ctx_two = execute_request_with_settings(
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
+        sprite_settings("manual", |sprite| {
+            sprite.insert(
+                "frames".to_string(),
+                Value::Array(vec![frame("first_id", "name_b", [0, 0, 8, 8])]),
+            );
+        }),
     );
     let result_two = importer.execute(&ctx_two).expect("second import");
     let id_two = result_two
@@ -382,26 +440,19 @@ rect = [0, 0, 8, 8]
         "stable id must produce identical subasset id"
     );
 
-    fs::write(
-        &sidecar,
-        r#"
-[sprite]
-mode = "manual"
-
-[[sprite.frames]]
-id = "different_id"
-name = "name_b"
-rect = [0, 0, 8, 8]
-"#,
-    )
-    .expect("changed sprite id settings");
-    let ctx_three = execute_request(
+    let ctx_three = execute_request_with_settings(
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
+        sprite_settings("manual", |sprite| {
+            sprite.insert(
+                "frames".to_string(),
+                Value::Array(vec![frame("different_id", "name_b", [0, 0, 8, 8])]),
+            );
+        }),
     );
     let result_three = importer.execute(&ctx_three).expect("third import");
     let id_three = result_three

@@ -143,7 +143,6 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "uuid",
 ]
 
@@ -450,7 +449,6 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-graph",
  "acacia-import",
- "acacia-import-support",
  "acacia-light",
  "acacia-mesh",
  "acacia-node",
@@ -742,7 +740,6 @@ dependencies = [
  "gltf",
  "serde_json",
  "tempfile",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -918,7 +915,6 @@ dependencies = [
  "acacia-project",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -940,12 +936,13 @@ dependencies = [
  "acacia-core",
  "acacia-image",
  "acacia-render2d",
+ "acacia-terrain",
  "ctt",
  "earcutr",
  "glam 0.30.10",
  "serde",
  "tempfile",
- "toml 0.8.23",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -1813,6 +1810,7 @@ dependencies = [
 name = "acacia-terrain-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-import-support",
  "acacia-terrain",
  "clap",
  "glam 0.30.10",

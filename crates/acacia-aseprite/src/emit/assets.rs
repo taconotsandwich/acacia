@@ -7,20 +7,18 @@ use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, InputColorSpace,
 };
 use acacia_import_support::sprite_emit::{
-    cache_path_for_subasset, emit_sprite_outputs, encode_stored, sprite_fragment,
-    StoredSpriteCommon,
+    cache_path_for_subasset, emit_sprite_outputs, encode_stored, map_color_space, map_filter,
+    map_wrap, sprite_fragment, StoredSpriteCommon,
 };
+use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::SpriteEmission;
-use acacia_render2d::sprite_asset::{
-    PlaybackDirection, SpriteFilter, SpriteWrap, StoredAnimationClip2D,
-};
-use acacia_render2d::{ColorSpace, Rect2};
+use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_render2d::Rect2;
 use glam::Vec2;
 
 use super::derived_asset_id;
 use crate::composite::CompositedFrame;
 use crate::emit::packing::{render_page, PackedPage, SpriteItem};
-use crate::settings::{TextureFilter, TextureWrap};
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TagDirection};
 
 mod tilemaps;
@@ -84,9 +82,10 @@ fn emit_sprite_pages(
             page.width,
             page.height,
             ctx.target().max_texture_size(),
+            settings.generate_mips,
             target_texture_format(ctx.target()),
-            true,
-            InputColorSpace::Srgb,
+            settings.premultiply,
+            input_color_space(settings.color_space),
         )
         .map_err(AsepriteError::Import)?;
         let texture_path = cache_path_for_subasset(ctx, texture_id, "tex");
@@ -227,18 +226,18 @@ fn animation_fragment(basis: &str) -> String {
 fn sprite_common(settings: &AsepriteImportSettings) -> StoredSpriteCommon {
     StoredSpriteCommon {
         pixels_per_unit: settings.pixels_per_unit,
-        color_space: ColorSpace::Srgb,
-        premultiplied: true,
-        filter: match settings.filter {
-            TextureFilter::Nearest => SpriteFilter::Nearest,
-            TextureFilter::Linear => SpriteFilter::Linear,
-        },
-        wrap: match settings.wrap {
-            TextureWrap::Clamp => SpriteWrap::Clamp,
-            TextureWrap::Repeat => SpriteWrap::Repeat,
-            TextureWrap::Mirror => SpriteWrap::Mirror,
-        },
+        color_space: map_color_space(settings.color_space),
+        premultiplied: settings.premultiply,
+        filter: map_filter(settings.filter),
+        wrap: map_wrap(settings.wrap),
         normal_map: None,
+    }
+}
+
+fn input_color_space(color_space: TextureColorSpace) -> InputColorSpace {
+    match color_space {
+        TextureColorSpace::Srgb => InputColorSpace::Srgb,
+        TextureColorSpace::Linear => InputColorSpace::Linear,
     }
 }
 

@@ -1,3 +1,4 @@
+include!("tests/helpers.rs");
 include!("tests/fixtures.rs");
 include!("tests/dependency_fixtures.rs");
 include!("tests/importing.rs");

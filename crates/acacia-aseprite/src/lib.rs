@@ -17,5 +17,6 @@ pub use error::AsepriteError;
 pub use importer::{AsepriteImporter, ASEPRITE_IMPORTER_FINGERPRINT};
 pub use reader::decode_document;
 pub use settings::{
-    aseprite_import_settings_schema, aseprite_sidecar_path, AsepriteImportSettings,
+    aseprite_import_settings_schema, AsepriteImportSettings, TextureColorSpace, TextureFilter,
+    TextureWrap,
 };

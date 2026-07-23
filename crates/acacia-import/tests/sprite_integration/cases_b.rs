@@ -1,42 +1,38 @@
 #[test]
-fn platform_override_changes_texture_format_and_size() {
+fn complete_texture_settings_change_the_baked_format() {
     let asset_dir = temp_dir("platover");
     let cache_dir = temp_dir("platover-cache");
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
-    fs::write(
-        asset_dir.join("hero.png.spriteimport"),
-        r#"
-[texture]
-max_size = 4096
-compression = "auto"
-
-[platform.mobile]
-texture.max_size = 1024
-texture.compression = "astc4x4"
-"#,
-    )
-    .expect("sprite settings");
 
     let desktop_importer = ImageImporter::default();
     let mobile_importer = ImageImporter::default();
-    let ctx_desktop = execute_request(
+    let ctx_desktop = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
+        texture_settings(|texture| {
+            texture.insert("compression".to_string(), Value::String("none".to_string()));
+        }),
     );
     let result_desktop = desktop_importer.execute(&ctx_desktop).expect("desktop");
 
-    let ctx_mobile = execute_request(
+    let ctx_mobile = execute_request_with_settings(
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::standard("android", ImportRole::Client).unwrap(),
+        texture_settings(|texture| {
+            texture.insert(
+                "compression".to_string(),
+                Value::String("astc4x4".to_string()),
+            );
+        }),
     );
     let result_mobile = mobile_importer.execute(&ctx_mobile).expect("mobile");
 
@@ -57,7 +53,7 @@ texture.compression = "astc4x4"
     let mobile_format = u32::from_le_bytes(mobile_tex[16..20].try_into().expect("mobile fmt"));
     assert_ne!(
         desktop_format, mobile_format,
-        "platform override must select a different texture format"
+        "complete compression settings must select different texture formats"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -156,24 +152,6 @@ fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
     let sheet = asset_dir.join("textures/hero.png");
     write_solid_png(&sheet, 32, 16, [255, 255, 255, 255]);
-    fs::write(
-        asset_dir.join("textures/hero.png.spriteimport"),
-        r#"
-[sprite]
-mode = "manual"
-
-[[sprite.frames]]
-id = "idle0"
-name = "idle_0"
-rect = [0, 0, 16, 16]
-
-[[sprite.frames]]
-id = "idle1"
-name = "idle_1"
-rect = [16, 0, 16, 16]
-"#,
-    )
-    .expect("sprite settings");
 
     let anim_path = asset_dir.join("anims/hero_walk.acaciadata");
     fs::write(
@@ -197,6 +175,20 @@ duration = 0.25
 
     let registry = ImporterRegistry::with_defaults();
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline
+        .configure_importer_settings(
+            &sheet,
+            sprite_settings("manual", |sprite| {
+                sprite.insert(
+                    "frames".to_string(),
+                    Value::Array(vec![
+                        frame("idle0", "idle_0", [0, 0, 16, 16]),
+                        frame("idle1", "idle_1", [16, 0, 16, 16]),
+                    ]),
+                );
+            }),
+        )
+        .expect("configure sprite settings");
     pipeline.import_all().expect("pipeline import");
 
     // Find the hero sprite ids.

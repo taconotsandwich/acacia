@@ -23,26 +23,16 @@ pub struct AssetFilesystemOperation {
     pub(super) rewrites: Vec<AssetFileRewrite>,
 }
 
-/// An in-place rewrite of a single asset file, capturing the bytes before and
-/// after the edit so undo/redo can restore either state exactly.
-///
-/// The rewritten `file` is either a material `.acaciadata` source (edited in
-/// place) or an import-settings sidecar (`.spriteimport` / `.audioimport`) that
-/// sits *next to* the source. `reimport_file` names the file whose importer must
-/// re-run after the rewrite — equal to `file` for materials, but the *source*
-/// asset for sidecars, since the importer keys off the source, not the sidecar.
+/// An in-place rewrite of an authored asset file, capturing the bytes before
+/// and after the edit so undo/redo can restore either state exactly.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct AssetFileRewrite {
-    /// Absolute path to the rewritten file (source or sidecar).
+    /// Absolute path to the rewritten file.
     pub(super) file: PathBuf,
-    /// Absolute path to reimport after the rewrite (the source asset).
+    /// Absolute path whose importer must run after the rewrite.
     pub(super) reimport_file: PathBuf,
     /// The asset id whose source this file is, so undo/redo can reimport it.
     pub(super) asset_id: AssetId,
-    /// Whether the rewrite *created* `file` (it did not exist before). On undo a
-    /// created file is deleted rather than restored to its (empty) prior bytes,
-    /// so undoing the very first sidecar edit leaves no stray sidecar behind.
-    pub(super) created: bool,
     pub(super) before_bytes: Vec<u8>,
     pub(super) after_bytes: Vec<u8>,
 }
@@ -70,18 +60,8 @@ impl AssetFilesystemOperation {
             &self.before_registry_toml,
         )?;
         for rewrite in &self.rewrites {
-            let _ = rewrite.asset_id;
             let file = self.rewrite_undo_path(&rewrite.file);
-            if rewrite.created {
-                // The edit created this file (a fresh sidecar). Undo removes it
-                // rather than leaving an empty file, restoring the "no sidecar"
-                // state exactly.
-                if file.exists() {
-                    std::fs::remove_file(&file)?;
-                }
-            } else {
-                write_project_file_atomically(&file, &rewrite.before_bytes)?;
-            }
+            write_project_file_atomically(&file, &rewrite.before_bytes)?;
             self.reimport_rewritten(&self.rewrite_undo_path(&rewrite.reimport_file))?;
         }
         Ok(self.replay_metadata(true))
@@ -94,7 +74,6 @@ impl AssetFilesystemOperation {
             &self.after_registry_toml,
         )?;
         for rewrite in &self.rewrites {
-            let _ = rewrite.asset_id;
             write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
             self.reimport_rewritten(&rewrite.reimport_file)?;
         }
@@ -139,10 +118,8 @@ impl AssetFilesystemOperation {
     }
 
     /// Reimport the source asset behind a rewritten file so a running viewport
-    /// observes the restored/reapplied bytes. For a sidecar rewrite this is the
-    /// *source* asset (the importer keys off the source, not the sidecar).
-    /// Best-effort: an import failure (e.g. the asset has no importer) is not
-    /// fatal to the undo/redo itself.
+    /// observes the restored/reapplied bytes. Best-effort: an import failure
+    /// (for example, when the asset has no importer) is not fatal to undo/redo.
     fn reimport_rewritten(
         &self,
         reimport_file: &std::path::Path,
@@ -168,9 +145,7 @@ pub struct SettingsFileRewrite {
     pub label: String,
     /// Absolute path to the rewritten `.acaciadata` file.
     pub(super) file: PathBuf,
-    /// Whether the edit *created* `file` (it did not exist before). On undo a
-    /// created file is deleted rather than restored to empty bytes, mirroring the
-    /// sidecar `created` semantics.
+    /// Whether the edit created `file`. Undo removes a newly created file.
     pub(super) created: bool,
     pub(super) before_bytes: Vec<u8>,
     pub(super) after_bytes: Vec<u8>,

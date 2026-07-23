@@ -6,10 +6,7 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
     let source_path = asset_dir.join("asset.TXT");
     fs::write(&source_path, b"some content").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import all");
     assert_eq!(imported.len(), 1);
@@ -24,14 +21,14 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
 }
 
 #[test]
-fn pipeline_registration_rejects_duplicate_extension_ownership() {
-    let mut pipeline = ImportPipeline::new("assets", "cache");
-    pipeline
-        .register_importer(crate::CopyImporter)
+fn registry_construction_rejects_duplicate_extension_ownership() {
+    let mut importer_registry = crate::ImporterRegistry::new();
+    importer_registry
+        .register(crate::CopyImporter)
         .expect("register copy importer");
 
     assert_eq!(
-        pipeline.register_importer(ConflictingTextImporter),
+        importer_registry.register(ConflictingTextImporter),
         Err(crate::ImporterCatalogError::DuplicateExtensionOwner {
             extension: "txt".to_string(),
             owner_id: "copy".to_string(),
@@ -48,10 +45,7 @@ fn import_file_unknown_extension_returns_error() {
     let source_path = asset_dir.join("model.glb");
     fs::write(&source_path, b"glb data").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let result = pipeline.import_file(&source_path);
     assert!(result.is_err(), "should fail with no matching importer");
@@ -75,10 +69,7 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let first = pipeline
         .import_file_with_options(
@@ -110,10 +101,7 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
     let source_path = asset_dir.join("broken.fail");
     fs::write(&source_path, b"broken").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(FailingAfterWriteImporter)
-        .expect("register failing importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, FailingAfterWriteImporter);
 
     let result = pipeline.import_file(&source_path);
 
@@ -140,10 +128,7 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
     let source_path = asset_dir.join("hero.shrink");
     fs::write(&source_path, "with-child").expect("write valid source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(ShrinkingOutputImporter)
-        .expect("register shrinking importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ShrinkingOutputImporter);
     let primary_id = pipeline
         .import_file(&source_path)
         .expect("first import")
@@ -180,10 +165,7 @@ fn load_save_state_round_trip() {
     let source_path = asset_dir.join("round_trip.txt");
     fs::write(&source_path, b"round trip data").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);
@@ -191,10 +173,7 @@ fn load_save_state_round_trip() {
 
     pipeline.save_state().expect("save_state");
 
-    let mut pipeline2 = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline2
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline2 = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
     pipeline2.load_state().expect("load_state");
 
     let entry = pipeline2
@@ -232,10 +211,7 @@ fn load_state_missing_files() {
     let cache_dir = project_import_cache_dir(&project_dir);
     fs::create_dir_all(&asset_dir).expect("create asset dir");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     pipeline
         .load_state()
@@ -274,7 +250,7 @@ fn load_state_resets_schema_one_manifest_and_cache_but_preserves_registry_identi
     fs::write(&generated_artifact, b"stale generated bytes").expect("write stale artifact");
     fs::write(&unrelated_cache_file, b"unrelated cache bytes").expect("write unrelated cache");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+    let mut pipeline = empty_pipeline(&asset_dir, &cache_dir);
     pipeline.load_state().expect("reset stale generated state");
 
     let loaded = pipeline
@@ -304,10 +280,7 @@ fn load_state_rejects_corrupt_toml_state() {
     fs::write(project_dir.join("assets.registry"), "[[asset]\nid =").expect("write registry");
     fs::write(cache_dir.join("import.manifest"), "[[entry]\nasset_id =").expect("write manifest");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     assert!(pipeline.load_state().is_err());
 
@@ -333,10 +306,11 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     let source_path = asset_dir.join("red.acaciadata");
     fs::write(&source_path, mat_content).expect("write material");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::AcaciaDataImporter::default())
-        .expect("register acaciadata importer");
+    let mut pipeline = pipeline_with_importer(
+        &asset_dir,
+        &cache_dir,
+        crate::AcaciaDataImporter::default(),
+    );
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);

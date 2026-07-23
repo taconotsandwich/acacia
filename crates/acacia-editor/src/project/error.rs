@@ -116,12 +116,6 @@ pub enum EditorProjectError {
     #[error("invalid value for material field '{field}': {message}")]
     InvalidMaterialFieldValue { field: String, message: String },
 
-    #[error("unknown import field '{field}' for sidecar '.{import_kind}'")]
-    UnknownImportField { import_kind: String, field: String },
-
-    #[error("invalid value for import field '{field}': {message}")]
-    InvalidImportFieldValue { field: String, message: String },
-
     #[error("unknown timeline field '{0}'")]
     UnknownTimelineField(String),
 

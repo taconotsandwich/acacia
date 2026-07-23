@@ -1,6 +1,6 @@
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 
 /// Importer for glTF and GLB files.
@@ -17,6 +17,12 @@ pub struct GltfImporter {
 impl GltfImporter {
     pub const fn new(animation_enabled: bool) -> Self {
         Self { animation_enabled }
+    }
+
+    const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
+        acacia_gltf::model_import_capabilities(
+            self.animation_enabled && cfg!(feature = "acacia-animation"),
+        )
     }
 }
 
@@ -51,7 +57,15 @@ impl Importer for GltfImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_model_import::model_import_settings_schema()
+        acacia_model_import::model_import_settings_schema(self.capabilities())
+    }
+
+    fn validate_settings(
+        &self,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), AssetRegistryError> {
+        acacia_model_import::decode_model_import_settings(&request.settings, self.capabilities())?;
+        Ok(())
     }
 
     fn analyze(
@@ -59,7 +73,10 @@ impl Importer for GltfImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(acacia_gltf::GltfImporter
-            .analyze(request)?
+            .analyze_with_animation(
+                request,
+                self.animation_enabled && cfg!(feature = "acacia-animation"),
+            )?
             .with_identity_salt(self.metadata().algorithm_version)?)
     }
 }
@@ -151,7 +168,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            GltfImporter::default().settings_schema().defaults(),
         );
 
         let result = GltfImporter::default()
@@ -182,7 +199,7 @@ mod tests {
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            GltfImporter::default().settings_schema().defaults(),
         );
 
         let result = GltfImporter::default().execute(&ctx);
@@ -201,7 +218,7 @@ mod tests {
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            GltfImporter::new(false).settings_schema().defaults(),
         );
         let result = GltfImporter::new(false)
             .execute(&ctx)
@@ -326,7 +343,7 @@ mod tests {
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             source_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            GltfImporter::default().settings_schema().defaults(),
             acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client)
                 .unwrap(),
         );

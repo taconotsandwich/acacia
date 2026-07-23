@@ -8,7 +8,7 @@ use acacia_asset::{
 
 use crate::emit::emit_import;
 use crate::external::{collect_external_inputs, resolve_external_tilesets};
-use crate::{aseprite_sidecar_path, decode_document, AsepriteError, AsepriteImportSettings};
+use crate::{decode_document, AsepriteError, AsepriteImportSettings};
 
 pub const ASEPRITE_IMPORTER_FINGERPRINT: &str = "aseprite-native";
 
@@ -35,19 +35,13 @@ impl Importer for AsepriteImporter {
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let asset_dir = Path::new(request.asset_root());
-        let sidecar = aseprite_sidecar_path(source).ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "Aseprite source '{}' has no file name",
-                source.display()
-            ))
-        })?;
-        let mut fingerprint_inputs = vec![sidecar.clone()];
-        fingerprint_inputs.extend(collect_external_inputs(source, asset_dir).map_err(asset_error)?);
+        AsepriteImportSettings::decode(request.settings(), source).map_err(asset_error)?;
+        let mut fingerprint_inputs =
+            collect_external_inputs(source, asset_dir).map_err(asset_error)?;
         fingerprint_inputs.sort();
         fingerprint_inputs.dedup();
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(fingerprint_inputs)?
-            .with_claimed_sources(vec![sidecar])?)
+            .with_fingerprint_inputs(fingerprint_inputs)?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
@@ -60,7 +54,8 @@ impl Importer for AsepriteImporter {
             })
         })?;
         let mut document = decode_document(&bytes).map_err(asset_error)?;
-        let settings = AsepriteImportSettings::load(&source_path).map_err(asset_error)?;
+        let settings =
+            AsepriteImportSettings::decode(ctx.settings(), &source_path).map_err(asset_error)?;
         resolve_external_tilesets(&mut document, &source_path, &asset_dir).map_err(asset_error)?;
         emit_import(ctx, &document, &settings).map_err(asset_error)
     }

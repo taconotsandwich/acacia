@@ -224,14 +224,11 @@ pub enum MaterialCore {
     },
 }
 
-/// A texture slot binding: either a document texture (resolved to an asset id
-/// by the emitter) or a raw external reference the loader resolves later.
+/// A texture slot binding into [`ModelDocument::textures`].
 #[derive(Debug, Clone)]
 pub enum TextureBinding {
     /// Index into [`ModelDocument::textures`].
     Texture(usize),
-    /// Raw external path, written as the slot's `_source` fallback key.
-    Source(String),
 }
 
 /// Standard material texture slots. `None` slots are omitted from output.
@@ -367,12 +364,8 @@ pub enum TextureSource {
         /// output extension.
         suggested_name: Option<String>,
     },
-    /// A texture already present in the project. The pre-resolved asset id is
-    /// referenced directly; `None` means unresolved (slot is skipped).
-    External {
-        path: String,
-        asset_id: Option<AssetId>,
-    },
+    /// A texture already present in the project.
+    Asset { asset_id: AssetId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

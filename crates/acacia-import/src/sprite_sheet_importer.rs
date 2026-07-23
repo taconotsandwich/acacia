@@ -44,7 +44,7 @@ use acacia_import_support::compression::{
 use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
-use acacia_import_support::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
+use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_SHEET_IMPORTER_FINGERPRINT: &str = "binary-value";
@@ -259,10 +259,10 @@ impl Importer for SpriteSheetImporter {
 
         let common = StoredSpriteCommon {
             pixels_per_unit: descriptor.sheet.pixels_per_unit.unwrap_or(100.0),
-            color_space: map_color_space(Some(SidecarColorSpace::Srgb)),
+            color_space: map_color_space(TextureColorSpace::Srgb),
             premultiplied: true,
-            filter: map_filter(Some(SidecarFilter::Nearest)),
-            wrap: map_wrap(Some(SidecarWrap::Clamp)),
+            filter: map_filter(TextureFilter::Nearest),
+            wrap: map_wrap(TextureWrap::Clamp),
             normal_map: None,
         };
         let mut sprite_and_atlas = emit_sprite_outputs(

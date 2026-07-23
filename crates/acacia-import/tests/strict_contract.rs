@@ -4,9 +4,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_import::{
-    ImportPipeline, ImporterCatalogError, ImporterRegistry, ImporterResolutionError,
-};
+use acacia_import::{ImporterCatalogError, ImporterRegistry, ImporterResolutionError};
 
 struct NewFormatImporter;
 
@@ -119,8 +117,9 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
     let source = assets.join("example.NEWFMT");
     std::fs::write(&source, b"compiled content").unwrap();
 
-    let mut pipeline = ImportPipeline::new(&assets, &cache);
-    pipeline.register_importer(NewFormatImporter).unwrap();
+    let mut importer_registry = ImporterRegistry::new();
+    importer_registry.register(NewFormatImporter).unwrap();
+    let mut pipeline = importer_registry.into_pipeline(&assets, &cache);
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.new-format");

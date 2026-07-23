@@ -76,7 +76,6 @@ pub fn edit_css_stylesheet_field_journaled(
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],

@@ -4,7 +4,6 @@ pub mod data_fields;
 pub mod graph_authoring;
 mod history;
 pub mod host;
-pub mod import_fields;
 pub mod material_fields;
 pub mod play;
 pub mod project;

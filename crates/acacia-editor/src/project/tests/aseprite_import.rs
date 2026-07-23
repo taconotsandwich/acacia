@@ -23,39 +23,12 @@ fn project_with_aseprite_source(bytes: &[u8]) -> (tempfile::TempDir, EditorState
 
 #[cfg(feature = "editor-package-acacia-import-aseprite")]
 #[test]
-fn aseprite_asset_exposes_only_aseprite_import_settings() {
-    let (_temp, state, asset_id, source_file) = project_with_aseprite_source(b"invalid-aseprite");
-    let rows = import_rows(&state, &asset_id);
-    assert_eq!(rows.len(), 4);
-    assert_eq!(
-        rows.iter()
-            .map(|field| field.field_key.as_str())
-            .collect::<Vec<_>>(),
-        vec!["pixels_per_unit", "atlas_padding", "filter", "wrap"]
-    );
-    assert!(!source_file
-        .with_file_name("hero.aseprite.spriteimport")
-        .exists());
-}
-
-#[cfg(feature = "editor-package-acacia-import-aseprite")]
-#[test]
-fn failed_aseprite_settings_reimport_restores_the_sidecar() {
-    let (_temp, mut state, asset_id, source_file) =
+fn aseprite_registration_persists_catalog_default_settings() {
+    let (temp, _state, asset_id, source_file) =
         project_with_aseprite_source(b"invalid-aseprite");
-    let sidecar = source_file.with_file_name("hero.aseprite.asepriteimport");
-
-    assert!(
-        set_project_asset_field_journaled(&mut state, &asset_id, "atlas_padding", "4").is_err()
+    assert_catalog_default_binding(
+        &temp.path().join("sample-project"),
+        &asset_id,
+        &source_file,
     );
-    assert!(!sidecar.exists());
-
-    let before = toml::to_string(&acacia_aseprite::AsepriteImportSettings::default())
-        .expect("serialize Aseprite settings")
-        .into_bytes();
-    std::fs::write(&sidecar, &before).unwrap();
-    assert!(
-        set_project_asset_field_journaled(&mut state, &asset_id, "pixels_per_unit", "64").is_err()
-    );
-    assert_eq!(std::fs::read(&sidecar).unwrap(), before);
 }

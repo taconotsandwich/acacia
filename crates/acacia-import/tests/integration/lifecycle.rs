@@ -10,10 +10,6 @@ fn handle_invalidation_on_delete_causes_stale_error() {
     fs::write(&source, b"content to delete").expect("write transient.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     pipeline.import_all().expect("import");
 
     fs::remove_file(&source).expect("delete source");
@@ -39,10 +35,6 @@ fn import_pipeline_verify_cache() {
     fs::write(asset_dir.join("payload.txt"), content).expect("write payload.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1, "one file should be imported");
 
@@ -79,10 +71,6 @@ fn rename_source_tracking_distinct_ids_per_path() {
     fs::write(asset_dir.join("b.txt"), content).expect("write b.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     pipeline.import_all().expect("import_all");
 
     let id_a = pipeline
@@ -136,10 +124,6 @@ fn import_manifest_snapshot() {
         .expect("write texture.json");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     pipeline.import_all().expect("import_all");
 
     let manifest_toml = pipeline.manifest().to_toml().expect("manifest to_toml");
@@ -203,10 +187,6 @@ fn corrupt_file_import_error() {
     fs::write(&corrupt_path, &garbage).expect("write corrupt.glb");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     let result = pipeline.import_file(&corrupt_path);
     assert!(
         result.is_err(),
@@ -234,10 +214,6 @@ fn large_file_import_succeeds() {
     fs::write(asset_dir.join("large.txt"), &large_content).expect("write large.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     let imported = pipeline.import_all().expect("import large file");
     assert_eq!(imported.len(), 1, "one file must be imported");
 
@@ -272,10 +248,6 @@ fn delete_source_stale_detection() {
     fs::write(&source, b"some content").expect("write item.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     pipeline.import_all().expect("import");
 
     let stale_before = pipeline.stale_assets().expect("stale before delete");
@@ -309,10 +281,6 @@ fn delete_source_manifest_cleanup() {
     fs::write(asset_dir.join("delete_me.txt"), b"delete this").expect("write delete_me.txt");
 
     let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
     pipeline.import_all().expect("initial import");
 
     let id_deleted = pipeline

@@ -95,7 +95,7 @@ pub fn emit_model(
                     Vec::new(),
                 )?);
             }
-            TextureSource::External { asset_id, .. } => texture_ids.push(*asset_id),
+            TextureSource::Asset { asset_id } => texture_ids.push(Some(*asset_id)),
         }
     }
 
@@ -126,7 +126,11 @@ pub fn emit_model(
 
             let base = build_mesh(model_mesh);
             let levels = if lod_config.enabled {
-                generate_lods(&base, &lod_config).levels
+                generate_lods(&base, &lod_config)
+                    .map_err(|error| {
+                        AssetRegistryError::Import(format!("invalid model LOD settings: {error}"))
+                    })?
+                    .levels
             } else {
                 Vec::new()
             };

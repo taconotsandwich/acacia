@@ -80,12 +80,13 @@ fn complete_importer_settings_reach_analysis_and_execution() {
     fs::write(&source_path, b"source").expect("write source");
 
     let analyzed_settings = Arc::new(Mutex::new(None));
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(SettingsProbeImporter {
+    let mut pipeline = pipeline_with_importer(
+        &asset_dir,
+        &cache_dir,
+        SettingsProbeImporter {
             analyzed_settings: Arc::clone(&analyzed_settings),
-        })
-        .expect("register settings probe");
+        },
+    );
     let outcome = pipeline
         .import_file(&source_path)
         .expect("import with complete settings");
@@ -123,12 +124,13 @@ fn stored_custom_settings_reach_analysis_and_execution_unchanged() {
     settings_probe_schema().validate(&custom).unwrap();
 
     let analyzed_settings = Arc::new(Mutex::new(None));
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(SettingsProbeImporter {
+    let mut pipeline = pipeline_with_importer(
+        &asset_dir,
+        &cache_dir,
+        SettingsProbeImporter {
             analyzed_settings: Arc::clone(&analyzed_settings),
-        })
-        .expect("register settings probe");
+        },
+    );
     pipeline
         .configure_importer_settings(&source_path, custom.clone())
         .unwrap();

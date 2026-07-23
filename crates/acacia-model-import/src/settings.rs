@@ -1,76 +1,100 @@
-//! Shared model-import settings schema.
+//! Settings consumed by every model frontend.
 //!
-//! [`ModelImportSettings`] is a field-for-field superset of the `.fbximport`
-//! sidecar format (same field names, so existing sidecars keep deserializing)
-//! extended with a `[lod]` table, a `cubic_spline` animation policy, and a
-//! texture color-space policy. Frontends translate these raw settings into the
-//! [`crate::document::ModelDocument`]; the emitter itself reads only
-//! `generate_node` and `lod`.
+//! [`crate::decode_model_import_settings`] is the only conversion from catalog
+//! settings into this typed representation.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use crate::MaterialPipeline;
 
-/// The deserialized model-import sidecar.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModelImportCapabilities {
+    format_name: &'static str,
+    animation: bool,
+    cubic_spline: bool,
+    lod: bool,
+}
+
+impl ModelImportCapabilities {
+    pub const fn gltf(animation: bool, lod: bool) -> Self {
+        Self {
+            format_name: "glTF",
+            animation,
+            cubic_spline: animation,
+            lod,
+        }
+    }
+
+    pub const fn fbx(animation: bool, lod: bool) -> Self {
+        Self {
+            format_name: "FBX",
+            animation,
+            cubic_spline: false,
+            lod,
+        }
+    }
+
+    pub const fn obj(lod: bool) -> Self {
+        Self {
+            format_name: "OBJ",
+            animation: false,
+            cubic_spline: false,
+            lod,
+        }
+    }
+
+    pub const fn full() -> Self {
+        Self::gltf(true, true)
+    }
+
+    pub const fn format_name(self) -> &'static str {
+        self.format_name
+    }
+
+    pub const fn animation(self) -> bool {
+        self.animation
+    }
+
+    pub const fn cubic_spline(self) -> bool {
+        self.cubic_spline
+    }
+
+    pub const fn lod(self) -> bool {
+        self.lod
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ModelImportSettings {
-    #[serde(default = "default_true")]
     pub generate_node: bool,
-    #[serde(default = "default_true")]
     pub import_materials: bool,
-    #[serde(default = "default_true")]
     pub import_animations: bool,
-    #[serde(default = "default_true")]
     pub import_skinning: bool,
-    #[serde(default = "default_true")]
     pub import_morphs: bool,
-    #[serde(default = "default_sample_rate")]
     pub animation_sample_rate: f32,
-    #[serde(default)]
     pub animation_loop: bool,
-    #[serde(default = "default_scale")]
     pub scale: f32,
-    #[serde(default)]
     pub flip_uv_v: bool,
-    #[serde(default = "default_material_pipeline")]
-    pub material_pipeline: String,
+    pub material_pipeline: MaterialPipeline,
     /// How to handle cubic-spline animation sampling from formats that support
     /// it (glTF). Frontends resample to linear keyframes or keep native cubic
     /// keyframes accordingly.
-    #[serde(default)]
     pub cubic_spline: CubicSplineMode,
     /// Default color-space assignment policy for imported textures.
-    #[serde(default)]
     pub texture_color_space: TextureColorSpacePolicy,
-    // Table-valued fields last so serialization never emits a value after a
-    // table (a TOML syntax error).
-    #[serde(default)]
-    pub textures: HashMap<String, String>,
-    #[serde(default)]
-    pub materials: HashMap<String, MaterialSettingsFile>,
-    #[serde(default)]
+    pub textures: BTreeMap<String, String>,
+    pub materials: BTreeMap<String, MaterialSettingsFile>,
     pub lod: LodSettings,
 }
 
 impl Default for ModelImportSettings {
     fn default() -> Self {
-        Self {
-            generate_node: true,
-            import_materials: true,
-            import_animations: true,
-            import_skinning: true,
-            import_morphs: true,
-            animation_sample_rate: 30.0,
-            animation_loop: false,
-            scale: 1.0,
-            flip_uv_v: false,
-            material_pipeline: default_material_pipeline(),
-            cubic_spline: CubicSplineMode::default(),
-            texture_color_space: TextureColorSpacePolicy::default(),
-            textures: HashMap::new(),
-            materials: HashMap::new(),
-            lod: LodSettings::default(),
-        }
+        let capabilities = ModelImportCapabilities::full();
+        crate::decode_model_import_settings(
+            &crate::model_import_settings_schema(capabilities).defaults(),
+            capabilities,
+        )
+        .expect("the full model importer schema defaults must decode")
     }
 }
 
@@ -92,18 +116,16 @@ impl ModelImportSettings {
     }
 }
 
-/// Per-material sidecar overrides. Mirrors the `.fbximport` `[materials.*]`
-/// schema exactly.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MaterialSettingsFile {
-    pub base_color: Option<[f32; 4]>,
-    pub alpha_mode: Option<String>,
-    pub metallic: Option<f32>,
-    pub roughness: Option<f32>,
-    pub emissive_color: Option<[f32; 3]>,
-    pub emissive_strength: Option<f32>,
-    pub tiling: Option<[f32; 2]>,
-    pub offset: Option<[f32; 2]>,
+    pub base_color: [f32; 4],
+    pub alpha_mode: String,
+    pub metallic: f32,
+    pub roughness: f32,
+    pub emissive_color: [f32; 3],
+    pub emissive_strength: f32,
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
     pub albedo_texture: Option<String>,
     pub normal_texture: Option<String>,
     pub shade_texture: Option<String>,
@@ -114,17 +136,17 @@ pub struct MaterialSettingsFile {
     pub occlusion_texture: Option<String>,
     pub emissive_texture: Option<String>,
     pub alpha_texture: Option<String>,
-    pub shade_color: Option<[f32; 4]>,
-    pub rim_color: Option<[f32; 4]>,
-    pub outline_color: Option<[f32; 4]>,
-    pub shadow_strength: Option<f32>,
-    pub shadow_threshold: Option<f32>,
-    pub shadow_softness: Option<f32>,
-    pub matcap_strength: Option<f32>,
-    pub rim_strength: Option<f32>,
-    pub rim_width: Option<f32>,
-    pub outline_width: Option<f32>,
-    pub double_sided: Option<bool>,
+    pub shade_color: [f32; 4],
+    pub rim_color: [f32; 4],
+    pub outline_color: [f32; 4],
+    pub shadow_strength: f32,
+    pub shadow_threshold: f32,
+    pub shadow_softness: f32,
+    pub matcap_strength: f32,
+    pub rim_strength: f32,
+    pub rim_width: f32,
+    pub outline_width: f32,
+    pub double_sided: bool,
 }
 
 impl MaterialSettingsFile {
@@ -148,17 +170,12 @@ impl MaterialSettingsFile {
     }
 }
 
-/// Serde-friendly mirror of `acacia_mesh::LodGenConfig` (which is not itself
-/// `Deserialize` and lives behind the `mesh` feature).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Model-import representation of `acacia_mesh::LodGenConfig`.
+#[derive(Debug, Clone, PartialEq)]
 pub struct LodSettings {
-    #[serde(default = "default_lod_enabled")]
     pub enabled: bool,
-    #[serde(default = "default_lod_ratios")]
     pub target_ratios: Vec<f32>,
-    #[serde(default = "default_lod_error")]
     pub target_error: f32,
-    #[serde(default = "default_lod_thresholds")]
     pub screen_thresholds: Vec<f32>,
 }
 
@@ -185,8 +202,7 @@ impl LodSettings {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CubicSplineMode {
     /// Resample cubic-spline channels down to linear keyframes.
     #[default]
@@ -195,8 +211,7 @@ pub enum CubicSplineMode {
     Keyframes,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextureColorSpacePolicy {
     /// Assign color space per slot (base color / emissive as sRGB, data maps
     /// as linear).
@@ -206,22 +221,6 @@ pub enum TextureColorSpacePolicy {
     Srgb,
     /// Force every texture to linear.
     Linear,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-fn default_scale() -> f32 {
-    1.0
-}
-
-fn default_sample_rate() -> f32 {
-    30.0
-}
-
-fn default_material_pipeline() -> String {
-    "pbr".to_string()
 }
 
 fn default_lod_enabled() -> bool {
@@ -244,67 +243,6 @@ fn default_lod_thresholds() -> Vec<f32> {
 mod tests {
     use super::*;
 
-    const SIDECAR: &str = r#"
-material_pipeline = "unlit"
-import_morphs = false
-scale = 0.01
-
-[lod]
-enabled = true
-target_ratios = [0.6, 0.3, 0.1]
-
-[materials.Hair]
-albedo_texture = "textures/hair.png"
-alpha_mode = "cutoff:0.35"
-double_sided = true
-"#;
-
-    #[test]
-    fn deserializes_fbximport_sidecar_superset() {
-        let settings: ModelImportSettings = toml::from_str(SIDECAR).unwrap();
-
-        // Explicit fields.
-        assert_eq!(settings.material_pipeline, "unlit");
-        assert!(!settings.import_morphs);
-        assert_eq!(settings.scale, 0.01);
-
-        // Defaults fill in the rest.
-        assert!(settings.generate_node);
-        assert!(settings.import_materials);
-        assert_eq!(settings.animation_sample_rate, 30.0);
-        assert_eq!(settings.cubic_spline, CubicSplineMode::Resample);
-        assert_eq!(settings.texture_color_space, TextureColorSpacePolicy::Auto);
-
-        // New [lod] table.
-        assert!(settings.lod.enabled);
-        assert_eq!(settings.lod.target_ratios, vec![0.6, 0.3, 0.1]);
-        // Unspecified lod fields keep their defaults.
-        assert_eq!(settings.lod.target_error, 0.02);
-        assert_eq!(settings.lod.screen_thresholds, vec![0.4, 0.15]);
-
-        // Material override table round-trips its keys.
-        let hair = settings.materials.get("Hair").expect("Hair override");
-        assert_eq!(hair.albedo_texture.as_deref(), Some("textures/hair.png"));
-        assert_eq!(hair.alpha_mode.as_deref(), Some("cutoff:0.35"));
-        assert_eq!(hair.double_sided, Some(true));
-        // Unset override keys stay None.
-        assert_eq!(hair.metallic, None);
-    }
-
-    #[test]
-    fn serialize_deserialize_round_trip() {
-        let settings: ModelImportSettings = toml::from_str(SIDECAR).unwrap();
-        let text = toml::to_string(&settings).unwrap();
-        let reparsed: ModelImportSettings = toml::from_str(&text).unwrap();
-        assert_eq!(settings, reparsed);
-    }
-
-    #[test]
-    fn cubic_spline_mode_parses() {
-        let settings: ModelImportSettings = toml::from_str("cubic_spline = \"keyframes\"").unwrap();
-        assert_eq!(settings.cubic_spline, CubicSplineMode::Keyframes);
-    }
-
     #[test]
     fn asset_references_include_texture_and_material_slots_without_empty_defaults() {
         let mut settings = ModelImportSettings::default();
@@ -318,10 +256,35 @@ double_sided = true
         settings.materials.insert(
             "Body".to_owned(),
             MaterialSettingsFile {
+                base_color: [1.0; 4],
+                alpha_mode: "opaque".to_owned(),
+                metallic: 0.0,
+                roughness: 1.0,
+                emissive_color: [0.0; 3],
+                emissive_strength: 1.0,
+                tiling: [1.0; 2],
+                offset: [0.0; 2],
                 albedo_texture: Some("project://assets/albedo.png".to_owned()),
                 normal_texture: Some(" project://assets/normal.png ".to_owned()),
+                shade_texture: None,
+                shade_mask_texture: None,
+                matcap_texture: None,
+                matcap_mask_texture: None,
+                metallic_roughness_texture: None,
+                occlusion_texture: None,
                 emissive_texture: Some(String::new()),
-                ..MaterialSettingsFile::default()
+                alpha_texture: None,
+                shade_color: [0.0; 4],
+                rim_color: [0.0; 4],
+                outline_color: [0.0; 4],
+                shadow_strength: 0.0,
+                shadow_threshold: 0.0,
+                shadow_softness: 0.0,
+                matcap_strength: 0.0,
+                rim_strength: 0.0,
+                rim_width: 0.0,
+                outline_width: 0.0,
+                double_sided: false,
             },
         );
 

@@ -120,7 +120,8 @@ mod tests {
         )
         .expect("load textured fixture");
         let ctx = execute_request("textured.fbx");
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         let texture_id = scene
@@ -138,7 +139,8 @@ mod tests {
             },
         );
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
         let texture_sampler = document.textures[0].sampler.expect("texture sampler");
         let material = &document.materials[0];
         let material_sampler = material
@@ -187,7 +189,8 @@ mod tests {
         )
         .expect("load normal-only textured fixture");
         let ctx = execute_request("normal-textured.fbx");
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         let texture_id = scene
@@ -205,7 +208,8 @@ mod tests {
             },
         );
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
         let material = &document.materials[0];
 
         assert!(material.textures.albedo.is_none());
@@ -251,7 +255,8 @@ Connections:  {"#,
         )
         .expect("load distinct-specular fixture");
         let ctx = execute_request("distinct-specular.fbx");
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         for texture in &scene.textures {
@@ -264,7 +269,8 @@ Connections:  {"#,
             );
         }
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
 
         assert!(document.diagnostics.iter().any(|line| {
             line.contains("CubeTextured")

@@ -214,8 +214,8 @@ impl<'a> Builder<'a> {
         let image_index = texture.source().index();
         let resolved = self.images.get(image_index);
 
-        // A sidecar `[textures]` override wins: bind the project asset instead
-        // of embedding the source bytes.
+        // A configured texture override binds the project asset instead of
+        // embedding the source bytes.
         if let Some(image) = resolved {
             if !image.reference.is_empty() {
                 if let Some(id) = self.settings.texture_asset_id(&image.reference) {
@@ -240,17 +240,17 @@ impl<'a> Builder<'a> {
         }
 
         let Some(image) = resolved else {
-            self.diagnostics.push(format!(
-                "texture {texture_index} references image {image_index} which is out of range; \
-                 the slot is left unbound"
-            ));
+            self.error.get_or_insert_with(|| {
+                format!(
+                    "glTF texture {texture_index} references image {image_index} which is out of range"
+                )
+            });
             return None;
         };
-        if !image.resolved || image.bytes.is_empty() {
-            self.diagnostics.push(format!(
-                "texture {texture_index} references image {image_index} which could not be \
-                 resolved; the slot is left unbound"
-            ));
+        if image.bytes.is_empty() {
+            self.error.get_or_insert_with(|| {
+                format!("glTF texture {texture_index} references empty image {image_index}")
+            });
             return None;
         }
 
@@ -279,10 +279,7 @@ impl<'a> Builder<'a> {
         }
         let index = self.doc.textures.len();
         self.doc.textures.push(ModelTexture {
-            source: TextureSource::External {
-                path: String::new(),
-                asset_id: Some(id),
-            },
+            source: TextureSource::Asset { asset_id: id },
             sampler: None,
             color_space: ColorSpace::Srgb,
         });
@@ -291,4 +288,4 @@ impl<'a> Builder<'a> {
     }
 }
 
-    // -- Skeleton --------------------------------------------------------
+// -- Skeleton --------------------------------------------------------

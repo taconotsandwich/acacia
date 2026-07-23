@@ -51,10 +51,6 @@ mod error;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "project/graph.rs"]
 mod graph;
-#[path = "project/import_edit.rs"]
-mod import_edit;
-#[path = "project/import_inspector.rs"]
-mod import_inspector;
 #[path = "project/journal.rs"]
 mod journal;
 #[path = "project/lifecycle.rs"]

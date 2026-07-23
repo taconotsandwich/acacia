@@ -26,12 +26,8 @@
 //!   equal by name with no special-casing. Neither format introduces an
 //!   intermediate armature node here (the FBX joints are plain `LimbNode`s and
 //!   the glTF joints are plain nodes), so the trees are structurally identical.
-//! * **Base-color binding key.** glTF embeds the external image it resolves, so
-//!   its material writes `albedo_texture` (a texture asset id). FBX leaves the
-//!   unresolved external reference as a path, so its material writes
-//!   `albedo_source`. Both mean "base color is textured"; the test asserts the
-//!   binding is present in each and pins which key each frontend uses. This is an
-//!   established, intentional frontend difference, not a parity defect.
+//! * **Base-color binding key.** Both frontends load their external image and
+//!   write `albedo_texture` with the emitted texture asset id.
 //! * **Clip / animation names.** glTF names animations from the file; FBX names
 //!   them from the take. Names are format-specific, so only clip count and
 //!   duration are compared.
@@ -93,8 +89,7 @@ struct Twin {
     morph_names: Vec<String>,
     /// Number of emitted PBR material slots.
     material_count: usize,
-    /// The base-color binding key present on the (single) material, if any:
-    /// `"albedo_texture"` or `"albedo_source"`.
+    /// The base-color binding key present on the single material, if any.
     base_color_key: Option<String>,
 }
 
@@ -197,12 +192,9 @@ fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
 fn base_color_key(result: &ImportResult) -> Option<String> {
     let bytes = read_typed(result, "PbrMaterial");
     let table: acacia_binary::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
-    for key in ["albedo_texture", "albedo_source"] {
-        if table.contains_key(key) {
-            return Some(key.to_string());
-        }
-    }
-    None
+    table
+        .contains_key("albedo_texture")
+        .then(|| "albedo_texture".to_string())
 }
 
 // -- node-tree helpers -------------------------------------------------------
@@ -445,10 +437,6 @@ fn morph_target_names_match() {
 }
 
 /// Both frontends emit a single material slot with a bound base-color texture.
-/// The binding KEY differs by design (documented at the module level): glTF
-/// embeds its resolved external image (`albedo_texture`), FBX keeps the
-/// unresolved reference as a path (`albedo_source`). Both mean "base color is
-/// textured".
 #[test]
 fn material_slot_count_and_base_color_binding_match() {
     let (fbx, gltf) = load_twins();
@@ -465,9 +453,7 @@ fn material_slot_count_and_base_color_binding_match() {
         "gltf material must bind a base-color texture"
     );
 
-    // Pin the intentional, documented key difference so a future change that
-    // silently converges (or diverges further) is caught and re-examined.
-    assert_eq!(fbx.base_color_key.as_deref(), Some("albedo_source"));
+    assert_eq!(fbx.base_color_key.as_deref(), Some("albedo_texture"));
     assert_eq!(gltf.base_color_key.as_deref(), Some("albedo_texture"));
 
     // Silence unused-field warnings on the label without asserting on it.

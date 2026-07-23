@@ -247,7 +247,10 @@ fn mip_of(filter: Option<MinFilter>) -> SamplerFilter {
     }
 }
 
-fn effective_color_space(settings: &ResolvedSettings, default: ColorSpace) -> ColorSpace {
+fn effective_color_space(
+    settings: &ResolvedModelImportSettings,
+    default: ColorSpace,
+) -> ColorSpace {
     match settings.texture_color_space {
         TextureColorSpacePolicy::Auto => default,
         TextureColorSpacePolicy::Srgb => ColorSpace::Srgb,

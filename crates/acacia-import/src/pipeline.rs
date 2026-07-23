@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget, Importer, ImporterCatalogError};
+use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget};
 use acacia_core::AssetId;
 
 use crate::registry::ImporterRegistry;
@@ -85,20 +85,6 @@ impl ImportOutcome {
 }
 
 impl ImportPipeline {
-    /// Construct a pipeline for the editor host target.
-    pub fn new(asset_dir: impl Into<PathBuf>, cache_dir: impl Into<PathBuf>) -> Self {
-        Self::with_target(asset_dir, cache_dir, ImportTarget::default())
-    }
-
-    /// Construct a pipeline targeting an exact import configuration.
-    pub fn with_target(
-        asset_dir: impl Into<PathBuf>,
-        cache_dir: impl Into<PathBuf>,
-        target: ImportTarget,
-    ) -> Self {
-        Self::with_importer_registry(asset_dir, cache_dir, target, ImporterRegistry::new())
-    }
-
     pub(crate) fn with_importer_registry(
         asset_dir: impl Into<PathBuf>,
         cache_dir: impl Into<PathBuf>,
@@ -114,13 +100,6 @@ impl ImportPipeline {
             target,
             writer_lease: None,
         }
-    }
-
-    pub fn register_importer(
-        &mut self,
-        importer: impl Importer,
-    ) -> Result<(), ImporterCatalogError> {
-        self.importer_registry.register(importer)
     }
 
     pub fn asset_dir(&self) -> &std::path::Path {

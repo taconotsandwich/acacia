@@ -69,13 +69,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
 
     let expected_metadata = map_dir.join("../tilesets/world/terrain.tsj");
     let expected_image = map_dir.join("../tilesets/world/../../images/terrain.png");
-    let expected_image_settings =
-        acacia_import_support::sprite_settings::sidecar_path(&expected_image).unwrap();
-    let mut expected_inputs = vec![
-        expected_metadata.clone(),
-        expected_image.clone(),
-        expected_image_settings,
-    ];
+    let mut expected_inputs = vec![expected_metadata.clone(), expected_image.clone()];
     expected_inputs.sort();
     let analysis = TiledMapImporter
         .analyze(&crate::test_support::analyze_request(

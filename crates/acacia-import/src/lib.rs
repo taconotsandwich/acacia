@@ -38,8 +38,6 @@ pub mod sprite_sheet_importer;
 pub mod systems;
 #[cfg(feature = "acacia-terrain")]
 pub mod terrain_data_importer;
-#[cfg(feature = "acacia-terrain")]
-pub mod terrain_settings;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tile_data_importer;
 #[cfg(feature = "acacia-tilemap")]
@@ -179,8 +177,6 @@ pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-terrain")]
 pub use terrain_data_importer::{TerrainTileImporter, TERRAIN_TILE_IMPORTER_V1};
-#[cfg(feature = "acacia-terrain")]
-pub use terrain_settings::{TerrainHeightmapFormat, TerrainImportRole, TerrainImportSettings};
 #[cfg(feature = "acacia-tilemap")]
 pub use tile_data_importer::TileDataImporter;
 #[cfg(feature = "acacia-tilemap")]

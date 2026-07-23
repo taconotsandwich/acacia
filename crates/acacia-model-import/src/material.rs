@@ -117,7 +117,6 @@ fn write_texture_slots(
         texture_ids,
         &textures.albedo,
         "albedo_texture",
-        "albedo_source",
     );
     match pipeline {
         MaterialPipeline::Pbr => {
@@ -127,7 +126,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.normal,
                 "normal_texture",
-                "normal_source",
             );
             write_slot(
                 doc,
@@ -135,7 +133,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.metallic_roughness,
                 "metallic_roughness_texture",
-                "metallic_roughness_source",
             );
             write_slot(
                 doc,
@@ -143,7 +140,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.occlusion,
                 "occlusion_texture",
-                "occlusion_source",
             );
             write_slot(
                 doc,
@@ -151,7 +147,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.emissive,
                 "emissive_texture",
-                "emissive_source",
             );
             write_slot(
                 doc,
@@ -159,7 +154,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.alpha,
                 "alpha_texture",
-                "alpha_source",
             );
         }
         MaterialPipeline::Unlit => {}
@@ -170,7 +164,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.normal,
                 "normal_texture",
-                "normal_source",
             );
             write_slot(
                 doc,
@@ -178,7 +171,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.shade,
                 "shade_texture",
-                "shade_source",
             );
             write_slot(
                 doc,
@@ -186,7 +178,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.shade_mask,
                 "shade_mask_texture",
-                "shade_mask_source",
             );
             write_slot(
                 doc,
@@ -194,7 +185,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.matcap,
                 "matcap_texture",
-                "matcap_source",
             );
             write_slot(
                 doc,
@@ -202,7 +192,6 @@ fn write_texture_slots(
                 texture_ids,
                 &textures.matcap_mask,
                 "matcap_mask_texture",
-                "matcap_mask_source",
             );
         }
     }
@@ -381,7 +370,6 @@ fn write_slot(
     texture_ids: &[Option<AssetId>],
     binding: &Option<TextureBinding>,
     field: &str,
-    source_field: &str,
 ) {
     match binding {
         Some(TextureBinding::Texture(index)) => {
@@ -389,9 +377,6 @@ fn write_slot(
                 doc[field] = value(asset_id.to_string());
                 dependencies.push(*asset_id);
             }
-        }
-        Some(TextureBinding::Source(path)) => {
-            doc[source_field] = value(path.as_str());
         }
         None => {}
     }

@@ -43,12 +43,30 @@ struct Imported {
 }
 
 fn import_context(source: &Path, cache: &Path) -> ImportExecuteRequest {
-    let request = analyze_request(source);
+    import_context_with_settings(
+        source,
+        cache,
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    )
+}
+
+fn import_context_with_settings(
+    source: &Path,
+    cache: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportExecuteRequest {
+    let request = analyze_request(source, settings);
     let analysis = GltfImporter.analyze(&request).unwrap();
     ImportExecuteRequest::from_analysis(&request, &analysis, cache.to_string_lossy()).unwrap()
 }
 
-fn analyze_request(source: &Path) -> ImportAnalyzeRequest {
+fn analyze_request(
+    source: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportAnalyzeRequest {
     let asset_id = AssetId::new();
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
@@ -57,7 +75,7 @@ fn analyze_request(source: &Path) -> ImportAnalyzeRequest {
         source_key.clone(),
         source.to_string_lossy().into_owned(),
         source.parent().unwrap().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
     )
@@ -65,8 +83,24 @@ fn analyze_request(source: &Path) -> ImportAnalyzeRequest {
 }
 
 fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryError> {
+    import_path_with_settings(
+        source,
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    )
+}
+
+fn import_path_with_settings(
+    source: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> Result<Imported, acacia_asset::AssetRegistryError> {
     let cache = tempfile::tempdir().unwrap();
-    let ctx = import_context(source, cache.path());
+    let request = analyze_request(source, settings);
+    let analysis = GltfImporter.analyze(&request)?;
+    let ctx =
+        ImportExecuteRequest::from_analysis(&request, &analysis, cache.path().to_string_lossy())?;
     let result = GltfImporter.execute(&ctx)?;
     Ok(Imported {
         result,

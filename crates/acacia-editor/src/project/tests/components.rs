@@ -133,11 +133,10 @@ fn empty_field_set_writes_header_only() {
     assert_eq!(body, "type = \"MarkerData\"\n");
 }
 
-// ---- Import-settings sidecar editing (sprite/texture + audio) ----
+// ---- Registry-backed importer settings ----
 
 /// Create a project plus a registered source asset at `assets/<rel>` with the
-/// given placeholder bytes, returning the project dir, state, the asset id,
-/// and the absolute source file path.
+/// given bytes, returning the state, asset id, and absolute source path.
 fn project_with_source(
     rel: &str,
     bytes: &[u8],
@@ -189,17 +188,14 @@ fn valid_test_wav_bytes() -> Vec<u8> {
     ]
 }
 
-fn import_rows(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
-    state
-        .snapshot()
-        .assets
-        .into_iter()
-        .find(|asset| asset.id == asset_id)
-        .unwrap()
-        .inspector_fields
-        .into_iter()
-        .filter(|field| field.group == "Import" && field.editable)
-        .collect()
+fn assert_catalog_default_binding(project_dir: &Path, asset_id: &str, source_file: &Path) {
+    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let entry = registry
+        .lookup(asset_id.parse::<AssetId>().unwrap())
+        .unwrap();
+    let importers = asset_lifecycle::importer_registry_for_project(project_dir).unwrap();
+    let expected = importers.default_binding_for_source(source_file).unwrap();
+    assert_eq!(entry.importer(), Some(&expected));
 }
 
 #[cfg(feature = "editor-package-acacia-video")]
@@ -228,227 +224,16 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
 }
 
 #[test]
-fn sprite_asset_exposes_editable_import_section() {
-    let (_temp, state, asset_id, _file) = project_with_source("sprites/hero.png", b"png");
-    let rows = import_rows(&state, &asset_id);
-    // One editable row per sprite import descriptor.
-    assert_eq!(
-        rows.len(),
-        crate::import_fields::sprite_import_fields().len()
-    );
-    // Section is "Import", NOT "Asset" (the shell auto-promotes "Asset").
-    assert!(rows.iter().all(|field| field.group == "Import"));
-    // With no sidecar, every effective value is the inherited default (empty).
-    assert!(rows.iter().all(|field| field.value.is_empty()));
-    let filter = rows.iter().find(|f| f.field_key == "filter").unwrap();
-    assert_eq!(filter.editor_kind, "enum");
-    assert!(filter
-        .enum_variants
-        .iter()
-        .any(|variant| variant == "nearest"));
-    // Max Size is an unsigned import field, so it renders through the
-    // digit-only integer widget rather than the free-text field.
-    let max_size = rows.iter().find(|f| f.field_key == "max_size").unwrap();
-    assert_eq!(max_size.editor_kind, "int");
+fn image_registration_persists_catalog_default_settings() {
+    let (temp, _state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
+    assert_catalog_default_binding(&temp.path().join("sample-project"), &asset_id, &source_file);
 }
 
 #[cfg(feature = "editor-package-acacia-audio")]
 #[test]
-fn audio_asset_exposes_editable_import_section() {
-    let (_temp, state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");
-    let rows = import_rows(&state, &asset_id);
-    assert_eq!(rows.len(), 2);
-    assert!(rows.iter().all(|field| field.group == "Import"));
-    let load_type = rows.iter().find(|f| f.field_key == "load_type").unwrap();
-    assert_eq!(load_type.editor_kind, "enum");
-    assert_eq!(
-        load_type.enum_variants,
-        vec!["buffer".to_string(), "streaming".to_string()]
-    );
-}
-
-#[test]
-fn import_section_shows_effective_value_from_existing_sidecar() {
-    let (_temp, state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    // Author a sidecar with one explicit override and re-snapshot.
-    std::fs::write(
-        source_file.with_file_name("hero.png.spriteimport"),
-        "[texture]\nmax_size = 2048\ncompression = \"bc7\"\n",
-    )
-    .unwrap();
-    let mut state = state;
-    // Re-load the registry so the inspector re-reads the sidecar.
-    let project_dir = source_file.ancestors().nth(3).unwrap().to_path_buf();
-    state.set_assets(load_asset_registry(&project_dir).unwrap());
-
-    let rows = import_rows(&state, &asset_id);
-    let max_size = rows.iter().find(|f| f.field_key == "max_size").unwrap();
-    assert_eq!(max_size.value, "2048");
-    let compression = rows.iter().find(|f| f.field_key == "compression").unwrap();
-    assert_eq!(compression.value, "bc7");
-    // Unset fields stay inherited (empty).
-    let filter = rows.iter().find(|f| f.field_key == "filter").unwrap();
-    assert!(filter.value.is_empty());
-}
-
-#[test]
-fn edit_sprite_field_creates_sidecar_with_only_the_explicit_key() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-    assert!(!sidecar.exists());
-
-    let op = set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
-    assert!(op.has_effect());
-    assert!(sidecar.exists());
-
-    let written = std::fs::read_to_string(&sidecar).unwrap();
-    assert!(written.contains("max_size = 1024"));
-    assert!(written.contains("[texture]"));
-    // Only the explicit key is pinned; nothing else is.
-    assert!(!written.contains("filter"));
-    assert!(!written.contains("[sprite]"));
-    assert!(!written.contains("platform"));
-}
-
-#[test]
-fn edit_sprite_field_updates_existing_sidecar_preserving_other_keys() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-    std::fs::write(
-        &sidecar,
-        "[texture]\ncompression = \"bc7\"\n\n[sprite]\nmode = \"single\"\n",
-    )
-    .unwrap();
-
-    set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "512").unwrap();
-
-    let written = std::fs::read_to_string(&sidecar).unwrap();
-    // The new key lands in [texture]; pre-existing keys survive.
-    assert!(written.contains("max_size = 512"));
-    assert!(written.contains("compression = \"bc7\""));
-    assert!(written.contains("mode = \"single\""));
-}
-
-#[test]
-fn edit_sprite_field_writes_into_the_sprite_table() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-
-    set_project_asset_field_journaled(&mut state, &asset_id, "pixels_per_unit", "32").unwrap();
-
-    let parsed: SpriteImportSettings =
-        toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
-    assert_eq!(parsed.sprite.pixels_per_unit, Some(32.0));
-    assert!(parsed.texture.is_empty());
-}
-
-#[cfg(feature = "editor-package-acacia-audio")]
-#[test]
-fn edit_audio_field_creates_root_sidecar() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("audio/music.wav", b"wav");
-    let sidecar = source_file.with_file_name("music.wav.audioimport");
-    assert!(!sidecar.exists());
-
-    set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "streaming").unwrap();
-
-    let parsed: AudioImportSettings =
-        toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
-    assert_eq!(
-        parsed.load_type,
-        Some(acacia_import::audio_importer::AudioImportLoadType::Streaming)
-    );
-    assert_eq!(parsed.streaming_threshold_seconds, None);
-}
-
-#[test]
-fn undo_deletes_a_freshly_created_sidecar() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-
-    let op = set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
-    assert!(sidecar.exists());
-
-    op.undo().unwrap();
-    // A sidecar that did not exist before is removed on undo.
-    assert!(!sidecar.exists());
-
-    op.redo().unwrap();
-    assert!(sidecar.exists());
-    assert!(std::fs::read_to_string(&sidecar)
-        .unwrap()
-        .contains("max_size = 1024"));
-}
-
-#[test]
-fn undo_restores_prior_sidecar_bytes() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-    std::fs::write(&sidecar, "[texture]\ncompression = \"bc7\"\n").unwrap();
-    let before = std::fs::read(&sidecar).unwrap();
-
-    let op = set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
-    let after_edit = std::fs::read(&sidecar).unwrap();
-    assert_ne!(after_edit, before);
-
-    op.undo().unwrap();
-    assert_eq!(std::fs::read(&sidecar).unwrap(), before);
-
-    op.redo().unwrap();
-    assert_eq!(std::fs::read(&sidecar).unwrap(), after_edit);
-}
-
-#[test]
-fn edit_import_field_rejects_invalid_value() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-
-    // max_size is a U32; a non-numeric value is rejected.
-    let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "huge").unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::InvalidImportFieldValue { .. }
-    ));
-    // An out-of-grammar enum value is rejected.
-    let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "filter", "fuzzy").unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::InvalidImportFieldValue { .. }
-    ));
-    // An unknown field key is rejected.
-    let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "bogus_field", "1").unwrap_err();
-    assert!(matches!(err, EditorProjectError::UnknownImportField { .. }));
-    // No sidecar was created by any rejected edit.
-    assert!(!sidecar.exists());
-}
-
-#[cfg(feature = "editor-package-acacia-audio")]
-#[test]
-fn edit_audio_field_validates_enum_grammar() {
-    let (_temp, mut state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");
-    let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "lazy").unwrap_err();
-    assert!(matches!(
-        err,
-        EditorProjectError::InvalidImportFieldValue { .. }
-    ));
-    // A valid token is accepted.
-    set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "buffer").unwrap();
-}
-
-#[test]
-fn clearing_an_enum_field_removes_the_key() {
-    let (_temp, mut state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    let sidecar = source_file.with_file_name("hero.png.spriteimport");
-    std::fs::write(&sidecar, "[texture]\nfilter = \"nearest\"\n").unwrap();
-
-    set_project_asset_field_journaled(&mut state, &asset_id, "filter", "").unwrap();
-
-    let parsed: SpriteImportSettings =
-        toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
-    assert_eq!(parsed.texture.filter, None);
+fn audio_registration_persists_catalog_default_settings() {
+    let (temp, _state, asset_id, source_file) = project_with_source("audio/music.wav", b"wav");
+    assert_catalog_default_binding(&temp.path().join("sample-project"), &asset_id, &source_file);
 }
 
 // -- Project-settings write path --------------------------------------

@@ -87,7 +87,6 @@ pub(super) fn prepare_script_class_rename(
             file: target_file.to_path_buf(),
             reimport_file: target_file.to_path_buf(),
             asset_id,
-            created: false,
             before_bytes,
             after_bytes,
         }),

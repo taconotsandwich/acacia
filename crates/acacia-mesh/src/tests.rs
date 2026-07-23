@@ -151,7 +151,7 @@ fn mesh_loader_generated_lods_round_trip() {
     // Use the real generator so the persisted shape matches production data.
     let mut mesh = sample_mesh();
     let dense = primitives::sphere_mesh(24, 16);
-    let group = generate_lods(&dense, &LodGenConfig::default());
+    let group = generate_lods(&dense, &LodGenConfig::default()).unwrap();
     assert!(!group.levels.is_empty());
     let expected_tris: Vec<usize> = group
         .levels

@@ -22,7 +22,6 @@ base64 = { workspace = true }
 glam = { workspace = true }
 gltf = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -34,4 +33,3 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 bincode = { workspace = true }
 tempfile = { workspace = true }
-toml = { workspace = true }

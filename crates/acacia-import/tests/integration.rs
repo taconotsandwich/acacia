@@ -6,7 +6,7 @@ use acacia_asset::{
     ManifestOutput,
 };
 use acacia_core::AssetId;
-use acacia_import::{CopyImporter, ImportPipeline};
+use acacia_import::{CopyImporter, ImportPipeline, ImporterRegistry};
 
 // Generate a unique temp directory path using a random AssetId.
 fn make_temp_dir(label: &str) -> PathBuf {
@@ -20,7 +20,11 @@ fn make_temp_dir(label: &str) -> PathBuf {
 
 fn test_pipeline(asset_dir: &Path, cache_dir: &Path) -> ImportPipeline {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
-    ImportPipeline::with_target(asset_dir, cache_dir, target)
+    let mut registry = ImporterRegistry::new();
+    registry
+        .register(CopyImporter)
+        .expect("register copy importer");
+    registry.into_pipeline_with_target(asset_dir, cache_dir, target)
 }
 
 fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {

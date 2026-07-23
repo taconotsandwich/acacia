@@ -5,9 +5,6 @@ use crate::state::{
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
-#[cfg(feature = "editor-package-acacia-audio")]
-use acacia_import::audio_importer::AudioImportSettings;
-use acacia_import_support::sprite_settings::SpriteImportSettings;
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
 use acacia_scripting_core::field_map::{
     seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,

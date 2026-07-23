@@ -4,12 +4,15 @@ use std::path::Path;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
-    ImporterSettings, TextureFormatOverride,
+    ImporterSettingValue, ImporterSettings, TextureFormatOverride,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
-use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_render2d::sprite_asset::{
+    AlphaMode, ColorSpace, FilterMode, PlaybackDirection, SpriteFilter, SpriteWrap,
+    StoredAnimationClip2D, StoredSprite, StoredTextureAtlas,
+};
 use acacia_tilemap::{StoredTilemapAnimationClip, TileData};
 use tempfile::TempDir;
 
@@ -17,9 +20,9 @@ use acacia_aseprite::AsepriteImporter;
 
 #[path = "importer/assertions.rs"]
 mod assertions;
-use assertions::assert_canonical_output_suffixes;
 #[path = "importer/fixtures.rs"]
 mod fixtures;
+use assertions::assert_canonical_output_suffixes;
 use fixtures::{sparse_tilemap_fixture, tilemap_fixture, two_frame_fixture};
 
 #[test]
@@ -94,7 +97,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
 }
 
 #[test]
-fn analyzer_claims_only_the_exact_sidecar() {
+fn analyzer_accepts_complete_settings() {
     let project = TempDir::new().unwrap();
     let source = project.path().join("hero.ase");
     fs::write(&source, two_frame_fixture()).unwrap();
@@ -102,12 +105,66 @@ fn analyzer_claims_only_the_exact_sidecar() {
         &source,
         project.path(),
         ImportTarget::default(),
-        AsepriteImporter.settings_schema().defaults(),
+        aseprite_settings(64.0, 2, "linear", "mirror", true, true, "srgb"),
     );
     let analysis = AsepriteImporter.analyze(&request).unwrap();
-    let sidecar = project.path().join("hero.ase.asepriteimport");
-    assert_eq!(analysis.claimed_sources(), std::slice::from_ref(&sidecar));
-    assert_eq!(analysis.fingerprint_inputs(), [sidecar]);
+    assert_eq!(
+        analysis.identity_salt(),
+        acacia_aseprite::ASEPRITE_IMPORTER_FINGERPRINT
+    );
+}
+
+#[test]
+fn execution_applies_complete_sprite_settings() {
+    let fixture = two_frame_fixture();
+    let project = TempDir::new().unwrap();
+    let cache = TempDir::new().unwrap();
+    let source = project.path().join("hero.aseprite");
+    fs::write(&source, fixture).unwrap();
+    let context = context_with_target_and_settings(
+        &source,
+        project.path(),
+        cache.path(),
+        ImportTarget::default(),
+        aseprite_settings(48.0, 3, "linear", "repeat", false, false, "linear"),
+    );
+
+    let result = AsepriteImporter.execute(&context).unwrap();
+    let sprite: StoredSprite = read_stored(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Sprite")
+            .expect("sprite output"),
+    );
+
+    assert_eq!(sprite.pixels_per_unit, 48.0);
+    assert_eq!(sprite.filter, SpriteFilter::Linear);
+    assert_eq!(sprite.wrap, SpriteWrap::Repeat);
+    assert_eq!(sprite.color_space, ColorSpace::Linear);
+    assert!(!sprite.premultiplied);
+
+    let atlas: StoredTextureAtlas = read_stored(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "TextureAtlas")
+            .expect("atlas output"),
+    );
+    assert_eq!(atlas.filter_mode, FilterMode::Linear);
+    assert_eq!(atlas.alpha_mode, AlphaMode::Straight);
+
+    let texture_bytes = fs::read(
+        &result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Texture")
+            .expect("texture output")
+            .output_path,
+    )
+    .expect("read texture");
+    let mip_count = u32::from_le_bytes(texture_bytes[20..24].try_into().expect("mip count bytes"));
+    assert_eq!(mip_count, 1);
 }
 
 #[test]
@@ -164,9 +221,24 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     let cache = TempDir::new().unwrap();
     let source = project.path().join("map.aseprite");
     fs::write(&source, tilemap_fixture()).unwrap();
-    let context = context(&source, project.path(), cache.path());
+    let context = context_with_target_and_settings(
+        &source,
+        project.path(),
+        cache.path(),
+        ImportTarget::default(),
+        aseprite_settings(100.0, 1, "nearest", "clamp", false, false, "linear"),
+    );
     let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
+    for texture in result
+        .outputs
+        .iter()
+        .filter(|output| output.type_name == "Texture")
+    {
+        let bytes = fs::read(&texture.output_path).expect("read tilemap texture");
+        let mip_count = u32::from_le_bytes(bytes[20..24].try_into().expect("mip count bytes"));
+        assert_eq!(mip_count, 1);
+    }
 
     let tile_data_output = result
         .outputs
@@ -456,6 +528,39 @@ fn analyze_request(
         [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap()
+}
+
+fn aseprite_settings(
+    pixels_per_unit: f64,
+    atlas_padding: i64,
+    filter: &str,
+    wrap: &str,
+    generate_mips: bool,
+    premultiply: bool,
+    color_space: &str,
+) -> ImporterSettings {
+    ImporterSettings::new([
+        (
+            "pixels_per_unit",
+            ImporterSettingValue::Float(pixels_per_unit),
+        ),
+        (
+            "atlas_padding",
+            ImporterSettingValue::Integer(atlas_padding),
+        ),
+        ("filter", ImporterSettingValue::String(filter.to_string())),
+        ("wrap", ImporterSettingValue::String(wrap.to_string())),
+        (
+            "generate_mips",
+            ImporterSettingValue::Boolean(generate_mips),
+        ),
+        ("premultiply", ImporterSettingValue::Boolean(premultiply)),
+        (
+            "color_space",
+            ImporterSettingValue::String(color_space.to_string()),
+        ),
+    ])
+    .expect("valid Aseprite settings")
 }
 
 fn read_animation(output: &acacia_asset::ImportOutput) -> StoredAnimationClip2D {
