@@ -185,7 +185,7 @@ enabled = ["acacia-render"]
     let id = AssetId::new();
     write_import_output(
         &project_dir.join(".acacia-cache"),
-        "desktop",
+        &test_target_key(),
         id,
         "compute.shader-source",
         CLEAN_WGSL.as_bytes(),
