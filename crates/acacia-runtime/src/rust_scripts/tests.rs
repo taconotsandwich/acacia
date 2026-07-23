@@ -2,7 +2,7 @@
 //!
 //! These drive the real thing: a cdylib fixture (`script-plugin`) that exports
 //! BOTH the plugin manifest (`_acacia_manifest`) and the script payload
-//! (`_acacia_scripts_v1`) is compiled, loaded through the ordinary native-plugin
+//! (`_acacia_scripts`) is compiled, loaded through the ordinary native-plugin
 //! vehicle, and then wired by the very functions boot calls. The fixture's
 //! `Ticker` script bumps process-global counters in its `update`/`on_destroy`,
 //! which the host reads back across the FFI boundary - so a rising update counter
@@ -12,23 +12,48 @@
 //! Gated on `scripting-rs`: without the feature the whole subsystem is stubbed
 //! out and there is nothing to exercise.
 
+#[cfg(feature = "native-plugin-dylib")]
 use std::path::PathBuf;
+#[cfg(feature = "native-plugin-dylib")]
 use std::process::Command;
 
+#[cfg(feature = "native-plugin-dylib")]
 use acacia_app::app::DylibRegistry;
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use acacia_app::App;
-use acacia_scripting_core::{CallbackMask, PendingScriptFields, ScriptTypeId, ScriptTypeMap};
+#[cfg(feature = "native-plugin-dylib")]
+use acacia_scripting_core::PendingScriptFields;
+#[cfg(all(feature = "native-plugin-dylib", feature = "scripting"))]
+use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
+#[cfg(feature = "acacia-render")]
+use std::any::TypeId;
 
-use super::{plugin_bears_scripts, run_native_boot_attach, wire_native_rust_scripts};
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+use super::wire_native_rust_scripts;
+#[cfg(feature = "native-plugin-dylib")]
+use super::{plugin_bears_scripts, run_native_boot_attach};
 
 // The fixture's derived script name: `<crate>::<Type>`, with the crate name's
 // hyphens normalized to underscores by the `#[script]` derive.
+#[cfg(feature = "native-plugin-dylib")]
 const TICKER: &str = "script_plugin::Ticker";
+
+#[cfg(feature = "acacia-render")]
+#[test]
+fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve(acacia_gpu::GraphicsRuntimeInfo::RESOURCE_NAME),
+        Some(TypeId::of::<acacia_gpu::GraphicsRuntimeInfo>())
+    );
+    assert_eq!(resources.resolve("GpuDevice"), None);
+}
 
 /// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
 /// crate) and return the path to the compiled library. Mirrors the acacia-dylib
 /// `build_fixture` helper: the fixtures are standalone workspaces built in their
 /// own target dir, so `CARGO_TARGET_DIR` is cleared to keep them off the caller's.
+#[cfg(feature = "native-plugin-dylib")]
 fn build_fixture(name: &str) -> PathBuf {
     let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -53,6 +78,7 @@ fn build_fixture(name: &str) -> PathBuf {
 
 /// Read one of the fixture's `usize`-returning exported counters through the
 /// loaded plugin (the same `symbol_value` probe the runtime uses).
+#[cfg(feature = "native-plugin-dylib")]
 fn read_counter(app: &App, symbol: &[u8]) -> usize {
     let registry = app
         .world
@@ -68,6 +94,7 @@ fn read_counter(app: &App, symbol: &[u8]) -> usize {
 
 /// Reset the fixture's process-global counters to a known baseline (the dylib's
 /// statics are shared across every load of it in the test process).
+#[cfg(feature = "native-plugin-dylib")]
 fn reset_counters(app: &App) {
     let registry = app
         .world
@@ -85,12 +112,13 @@ fn reset_counters(app: &App) {
 /// The full happy path: load a script-bearing plugin, wire it, author a `Ticker`,
 /// attach it at boot, tick it through the installed lifecycle system, and tear it
 /// down on despawn - observing each step through the plugin's own counters.
+#[cfg(feature = "native-plugin-dylib")]
 #[test]
 fn native_script_plugin_boots_attaches_updates_and_tears_down() {
     // Serialize against the other tests that mutate the fixture's process-global
     // counters (the editor-play façade tests), so the exact-count assertions here
     // stay deterministic under cargo's parallel test runner.
-    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     let name = app
@@ -99,15 +127,15 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
     assert_eq!(name, "script_plugin");
     reset_counters(&app);
 
-    // The plugin carries the `_acacia_scripts_v1` payload.
+    // The plugin carries the `_acacia_scripts` payload.
     assert!(
         plugin_bears_scripts(&app, &name),
-        "a plugin exporting `_acacia_scripts_v1` must be detected as script-bearing"
+        "a plugin exporting `_acacia_scripts` must be detected as script-bearing"
     );
 
-    // Wire: registers `Ticker`, mints its ECS column, installs the four lifecycle
+    // Wire: registers `Ticker`, mints its ECS column, installs the three lifecycle
     // systems + the teardown observer. No C# host here, so ForeignClaims is empty.
-    // No static plugin in this dylib-vehicle test, so the static-source list is empty.
+    // No embedded plugin in this dylib test, so the host-image list is empty.
     wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
 
     // Author a `Ticker` on an entity, exactly as a node loader stages authored
@@ -159,9 +187,10 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
 /// A plain native plugin (no script payload) is not treated as script-bearing,
 /// and wiring is a clean, idempotent no-op. Also the C#-less path: no
 /// `ScriptTypeMap` resource is present, so the wiring runs with no foreign claims.
+#[cfg(feature = "native-plugin-dylib")]
 #[test]
 fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
-    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
     let dylib = build_fixture("test-plugin");
     let mut app = App::new();
     let name = app
@@ -171,7 +200,7 @@ fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
 
     assert!(
         !plugin_bears_scripts(&app, &name),
-        "a plugin without `_acacia_scripts_v1` must not be detected as script-bearing"
+        "a plugin without `_acacia_scripts` must not be detected as script-bearing"
     );
     // Absence of the payload is a plain plugin, not an error: wiring is a no-op.
     wire_native_rust_scripts(&mut app, &[]).expect("wiring with no script plugin is a clean no-op");
@@ -179,30 +208,30 @@ fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
     wire_native_rust_scripts(&mut app, &[]).expect("wiring stays a no-op on repeat");
 }
 
-/// A build that declares a static plugin name but whose host image carries no
-/// `_acacia_scripts_v1` (a plain static plugin, or none linked into the test
+/// A build that declares an embedded plugin name but whose host image carries no
+/// `_acacia_scripts` (a plain embedded plugin, or none linked into the test
 /// process) wires to a clean, idempotent no-op: the host-image probe is optional,
 /// exactly like the dylib probe. This guards the restructured collection path -
 /// which no longer early-returns just because there is no `DylibRegistry` (a
-/// pure-static boot has none) - so it must reach and safely no-op the static
-/// source instead of the old "no registry, stop" behaviour that left static
-/// plugins' scripts dormant.
+/// release embedded-host product has none) - so it must reach and safely inspect
+/// the host-image source.
+#[cfg(feature = "native-plugin-embedded")]
 #[test]
-fn static_plugin_name_without_host_scripts_symbol_is_a_noop() {
-    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
+fn embedded_plugin_name_without_host_scripts_symbol_is_a_noop() {
     let mut app = App::new();
-    // No DylibRegistry (no dylib ever loaded), a declared static plugin name, and
-    // no `_acacia_scripts_v1` in the test image: the static probe returns Ok(None),
+    // No DylibRegistry (no dylib loaded), a declared embedded plugin name, and
+    // no `_acacia_scripts` in the test image: the embedded probe returns Ok(None),
     // so wiring is a clean, idempotent no-op.
     wire_native_rust_scripts(&mut app, &["ghost_plugin".to_string()])
-        .expect("a static name with no host scripts symbol must be a clean no-op");
+        .expect("an embedded plugin with no host scripts symbol must be a clean no-op");
     wire_native_rust_scripts(&mut app, &["ghost_plugin".to_string()])
-        .expect("static-source wiring stays a no-op on repeat");
+        .expect("embedded-source wiring stays a no-op on repeat");
 }
 
 /// A cross-language id collision is a hard boot error that names both offenders.
 /// Seeds the shared script-identity table as if the C# host had already claimed
 /// the id `Ticker` hashes to, then asserts wiring fails naming both.
+#[cfg(all(feature = "native-plugin-dylib", feature = "scripting"))]
 #[test]
 fn cross_language_id_collision_is_a_hard_boot_error() {
     // Serialize against the other script-plugin tests. This test never asserts the
@@ -211,7 +240,7 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     // out of the session registry). Left unsynchronized, that load/drop races the
     // reset->read counter windows of the count-asserting tests under cargo's
     // parallel runner - the coverage hole that made those tests flake.
-    let _fixture_guard = crate::native_play_plugins::lock_native_plugin_fixture();
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     app.load_dylib_plugin(&dylib)

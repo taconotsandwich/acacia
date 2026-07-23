@@ -122,11 +122,11 @@ impl EditorApplication {
         install_wheel_scroll_hook(window.window());
         {
             let bridge = window.global::<EditorBridge>();
-            let manifest = session
-                .borrow()
-                .component_manifest()
-                .cloned()
-                .unwrap_or_else(build_builtin_manifest);
+            let manifest = session.borrow().component_manifest().cloned();
+            let manifest = match manifest {
+                Some(manifest) => manifest,
+                None => build_builtin_manifest()?,
+            };
             let declarations = managed_editor.borrow();
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));

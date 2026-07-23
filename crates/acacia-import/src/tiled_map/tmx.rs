@@ -48,10 +48,10 @@ fn parse_tmx_map_element(
     let mut version = None;
     let mut orientation = Orientation::Orthogonal;
     let mut render_order = RenderOrder::RightDown;
-    let mut width = 0u32;
-    let mut height = 0u32;
-    let mut tile_width = 0u32;
-    let mut tile_height = 0u32;
+    let mut width = None;
+    let mut height = None;
+    let mut tile_width = None;
+    let mut tile_height = None;
     let mut infinite = false;
 
     for attr in start.attributes() {
@@ -63,37 +63,23 @@ fn parse_tmx_map_element(
             b"version" => version = Some(val.into_owned()),
             b"orientation" => orientation = parse_orientation(&val)?,
             b"renderorder" => render_order = parse_render_order(&val)?,
-            b"width" => {
-                width = val.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "map.width".to_string(),
-                    value: val.to_string(),
-                })?
-            }
-            b"height" => {
-                height = val.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "map.height".to_string(),
-                    value: val.to_string(),
-                })?
-            }
-            b"tilewidth" => {
-                tile_width = val.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "map.tilewidth".to_string(),
-                    value: val.to_string(),
-                })?
-            }
-            b"tileheight" => {
-                tile_height = val.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "map.tileheight".to_string(),
-                    value: val.to_string(),
-                })?
-            }
-            b"infinite" => infinite = val == "1",
+            b"width" => width = Some(parse_u32("map.width", &val)?),
+            b"height" => height = Some(parse_u32("map.height", &val)?),
+            b"tilewidth" => tile_width = Some(parse_u32("map.tilewidth", &val)?),
+            b"tileheight" => tile_height = Some(parse_u32("map.tileheight", &val)?),
+            b"infinite" => infinite = parse_xml_bool("map.infinite", &val)?,
             _ => {}
         }
     }
     let version =
         version.ok_or_else(|| TiledParseError::MissingField("map.version".to_string()))?;
     validate_v1_version("map.version", &version)?;
+    let width = width.ok_or_else(|| TiledParseError::MissingField("map.width".to_string()))?;
+    let height = height.ok_or_else(|| TiledParseError::MissingField("map.height".to_string()))?;
+    let tile_width =
+        tile_width.ok_or_else(|| TiledParseError::MissingField("map.tilewidth".to_string()))?;
+    let tile_height =
+        tile_height.ok_or_else(|| TiledParseError::MissingField("map.tileheight".to_string()))?;
 
     let mut tilesets: Vec<TilesetRef> = Vec::new();
     let mut layers: Vec<Layer> = Vec::new();
@@ -147,7 +133,7 @@ fn parse_tmx_map_element(
 fn parse_tmx_tileset_ref_empty(
     e: &quick_xml::events::BytesStart<'_>,
 ) -> Result<TilesetRef, TiledParseError> {
-    let mut first_gid = 0u32;
+    let mut first_gid = None;
     let mut source_opt: Option<String> = None;
 
     for attr in e.attributes() {
@@ -156,17 +142,14 @@ fn parse_tmx_tileset_ref_empty(
             .unescape_value()
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"firstgid" => {
-                first_gid = val.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "tileset.firstgid".to_string(),
-                    value: val.to_string(),
-                })?
-            }
+            b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &val)?),
             b"source" => source_opt = Some(val.into_owned()),
             _ => {}
         }
     }
 
+    let first_gid = first_gid
+        .ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source_opt {
         Ok(TilesetRef::External { first_gid, source })
     } else {
@@ -180,7 +163,7 @@ fn parse_tmx_tileset_ref(
     reader: &mut Reader<&[u8]>,
     start: &quick_xml::events::BytesStart<'_>,
 ) -> Result<TilesetRef, TiledParseError> {
-    let mut first_gid = 0;
+    let mut first_gid = None;
     let mut source = None;
 
     for attribute in start.attributes() {
@@ -189,17 +172,14 @@ fn parse_tmx_tileset_ref(
             .unescape_value()
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"firstgid" => {
-                first_gid = value.parse().map_err(|_| TiledParseError::InvalidValue {
-                    field: "tileset.firstgid".to_string(),
-                    value: value.to_string(),
-                })?
-            }
+            b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &value)?),
             b"source" => source = Some(value.into_owned()),
             _ => {}
         }
     }
 
+    let first_gid = first_gid
+        .ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source {
         skip_element(reader)?;
         return Ok(TilesetRef::External { first_gid, source });
@@ -217,8 +197,8 @@ fn parse_tmx_tile_layer(
 ) -> Result<TileLayer, TiledParseError> {
     let mut id = None;
     let mut name = String::new();
-    let mut width = 0u32;
-    let mut height = 0u32;
+    let mut width = None;
+    let mut height = None;
     let mut offset_x = 0.0f64;
     let mut offset_y = 0.0f64;
     let mut opacity = 1.0f64;
@@ -237,16 +217,18 @@ fn parse_tmx_tile_layer(
                 })?)
             }
             b"name" => name = val.into_owned(),
-            b"width" => width = val.parse().unwrap_or(0),
-            b"height" => height = val.parse().unwrap_or(0),
-            b"offsetx" => offset_x = val.parse().unwrap_or(0.0),
-            b"offsety" => offset_y = val.parse().unwrap_or(0.0),
-            b"opacity" => opacity = val.parse().unwrap_or(1.0),
-            b"visible" => visible = val != "0",
+            b"width" => width = Some(parse_u32("layer.width", &val)?),
+            b"height" => height = Some(parse_u32("layer.height", &val)?),
+            b"offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
+            b"offsety" => offset_y = parse_f64("layer.offsety", &val)?,
+            b"opacity" => opacity = parse_f64("layer.opacity", &val)?,
+            b"visible" => visible = parse_xml_bool("layer.visible", &val)?,
             _ => {}
         }
     }
     let id = id.ok_or_else(|| TiledParseError::MissingField("layer.id".to_string()))?;
+    let width = width.ok_or_else(|| TiledParseError::MissingField("layer.width".to_string()))?;
+    let height = height.ok_or_else(|| TiledParseError::MissingField("layer.height".to_string()))?;
 
     let mut data: Vec<u32> = Vec::new();
     let mut properties: BTreeMap<String, PropertyValue> = BTreeMap::new();
@@ -373,10 +355,10 @@ fn parse_tmx_object_layer(
                 })?)
             }
             b"name" => name = val.into_owned(),
-            b"offsetx" => offset_x = val.parse().unwrap_or(0.0),
-            b"offsety" => offset_y = val.parse().unwrap_or(0.0),
-            b"opacity" => opacity = val.parse().unwrap_or(1.0),
-            b"visible" => visible = val != "0",
+            b"offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
+            b"offsety" => offset_y = parse_f64("layer.offsety", &val)?,
+            b"opacity" => opacity = parse_f64("layer.opacity", &val)?,
+            b"visible" => visible = parse_xml_bool("layer.visible", &val)?,
             _ => {}
         }
     }
@@ -412,4 +394,33 @@ fn parse_tmx_object_layer(
         objects,
         properties,
     })
+}
+
+fn parse_u32(field: &str, value: &str) -> Result<u32, TiledParseError> {
+    value
+        .parse()
+        .map_err(|_| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
+}
+
+fn parse_f64(field: &str, value: &str) -> Result<f64, TiledParseError> {
+    value
+        .parse()
+        .map_err(|_| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
+}
+
+fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {
+    match value {
+        "0" | "false" => Ok(false),
+        "1" | "true" => Ok(true),
+        _ => Err(TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
+    }
 }

@@ -299,48 +299,26 @@ impl Importer for TiledMapImporter {
                                 ),
                             ])
                         } else {
-                            tracing::warn!(
-                                "Object '{}' (id={}) in layer '{}': polyline with {} points \
-                                 converted to polygon (edge shape requires exactly 2 points)",
+                            return Err(AssetRegistryError::Import(format!(
+                                "object '{}' (id={}) in layer '{}' has a {}-point polyline; Collider2D edges require exactly 2 points",
                                 obj.name,
                                 obj.id,
                                 obj_layer.name,
                                 points.len()
-                            );
-                            let verts = acacia_binary::Value::Array(
-                                points
-                                    .iter()
-                                    .map(|[px, py]| {
-                                        acacia_binary::Value::Array(vec![
-                                            acacia_binary::Value::Float(*px),
-                                            acacia_binary::Value::Float(*py),
-                                        ])
-                                    })
-                                    .collect(),
-                            );
-                            Some(vec![
-                                ("shape", acacia_binary::Value::String("polygon".to_string())),
-                                ("vertices", verts),
-                            ])
+                            )));
                         }
                     }
                     ObjectShape::Ellipse => {
-                        // Non-circular ellipse — no collider.
-                        tracing::warn!(
-                            "Object '{}' (id={}) in layer '{}': non-circular ellipse \
-                             (width={}, height={}) has no Collider2D equivalent; skipping collider",
+                        return Err(AssetRegistryError::Import(format!(
+                            "object '{}' (id={}) in layer '{}' has a non-circular ellipse ({}, {}), which Collider2D cannot represent",
                             obj.name,
                             obj.id,
                             obj_layer.name,
                             obj.width,
                             obj.height
-                        );
-                        None
+                        )));
                     }
-                    ObjectShape::Point | ObjectShape::Tile { .. } | ObjectShape::Rectangle => {
-                        // Rectangle with zero size or Tile/Point: no collider.
-                        None
-                    }
+                    ObjectShape::Point | ObjectShape::Tile { .. } | ObjectShape::Rectangle => None,
                 };
 
                 if let Some(fields) = collider_fields {

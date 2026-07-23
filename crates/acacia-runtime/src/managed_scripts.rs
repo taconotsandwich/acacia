@@ -8,7 +8,10 @@ mod native_plugins;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod nativeaot;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use native_plugins::{load_native_plugins, register_static_native_plugins};
+#[cfg(feature = "native-plugin-dylib")]
+pub(crate) use native_plugins::load_native_plugins;
+#[cfg(feature = "native-plugin-embedded")]
+pub(crate) use native_plugins::register_embedded_native_plugins;
 #[cfg(feature = "scripting")]
 mod play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]

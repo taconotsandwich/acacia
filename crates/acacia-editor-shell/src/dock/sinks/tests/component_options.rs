@@ -22,7 +22,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         }],
         None,
     );
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
         "Health",
         "Health",
@@ -30,13 +30,11 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         acacia_api_desc::ComponentClassification::authoring(),
         acacia_api_desc::ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(acacia_api_desc::FieldDescriptor::new(
-            "value",
-            "Value",
-            acacia_api_desc::FieldType::F32,
-        ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "value",
+        "Value",
+        acacia_api_desc::FieldType::F32,
+    ));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
@@ -74,7 +72,7 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
     state.set_inspector_locked(true);
     state.select_node("active");
 
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
         "Health",
         "Health",
@@ -82,13 +80,11 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
         acacia_api_desc::ComponentClassification::authoring(),
         acacia_api_desc::ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(acacia_api_desc::FieldDescriptor::new(
-            "value",
-            "Value",
-            acacia_api_desc::FieldType::F32,
-        ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "value",
+        "Value",
+        acacia_api_desc::FieldType::F32,
+    ));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
@@ -142,7 +138,7 @@ fn component_picker_message_surfaces_manifest_error_even_with_native_components(
                 .to_string(),
         ),
     );
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
         "Health",
         "Health",
@@ -150,13 +146,11 @@ fn component_picker_message_surfaces_manifest_error_even_with_native_components(
         acacia_api_desc::ComponentClassification::authoring(),
         acacia_api_desc::ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(acacia_api_desc::FieldDescriptor::new(
-            "value",
-            "Value",
-            acacia_api_desc::FieldType::F32,
-        ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "value",
+        "Value",
+        acacia_api_desc::FieldType::F32,
+    ));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
@@ -217,7 +211,7 @@ fn component_options_for_general_node_offer_only_any_and_general() {
     state.select_node("logic");
 
     let mk = |key: &str, name: &str, dim: ComponentDimension| {
-        ComponentDescriptor::new(
+        acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),
             name,
             name,

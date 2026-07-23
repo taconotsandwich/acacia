@@ -29,12 +29,13 @@ pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
     decode_authored_settings_table, load_all_authored_settings, scan_authored_settings_dir,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
+    SettingsSection,
 };
 pub use settings::{
     decode_settings_table, load_all_settings, load_scoped_settings_tables, scan_settings_dir,
-    settings_asset_id, CategorySchemaDto, SettingsError, SettingsFieldDef, SettingsFieldType,
-    SettingsLoadReport, SettingsProvider, SettingsRange, SettingsRegistry, SettingsSchema,
-    SettingsScope, SettingsSection,
+    settings_asset_id, PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider,
+    SettingsRegistry, SettingsScanError, SettingsScope,
 };
 pub use time::Time;
 

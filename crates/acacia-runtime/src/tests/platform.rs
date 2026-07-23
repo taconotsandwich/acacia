@@ -25,7 +25,7 @@ fn data_dir_candidates_cover_platform_layouts() {
     assert_eq!(cwd, vec![PathBuf::from("/work/data")]);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[test]
 fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
     let root = std::env::temp_dir().join(format!(
@@ -51,28 +51,4 @@ fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
     );
 
     std::fs::remove_dir_all(root).expect("clean temp dir");
-}
-
-#[cfg(all(feature = "acacia-render3d", feature = "acacia-ui"))]
-#[test]
-fn default_world_has_camera_and_renderable() {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_render::Render3DPlugin);
-    app.add_plugin(acacia_material::UnlitPlugin);
-    app.add_plugin(acacia_ui::UiPlugin);
-    ensure_visible_world(&mut app);
-
-    assert!(app.world.all_entities().any(|entity| {
-        app.world
-            .get_component::<acacia_render::Camera3D>(entity)
-            .is_some()
-    }));
-    assert!(app.world.all_entities().any(|entity| {
-        app.world
-            .get_component::<acacia_render::MeshRenderer>(entity)
-            .is_some()
-    }));
 }

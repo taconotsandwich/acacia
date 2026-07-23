@@ -5,7 +5,11 @@ edition = "2021"
 
 [features]
 default = ["gilrs"]
-authoring = ["dep:toml"]
+authoring = [
+    "dep:toml",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+]
 gilrs = ["dep:gilrs"]
 test-support = []
 
@@ -23,6 +27,8 @@ toml = { workspace = true, optional = true, features = ["parse", "display"] }
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

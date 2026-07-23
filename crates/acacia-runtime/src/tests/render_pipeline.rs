@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[test]
 fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -36,7 +36,7 @@ fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
         apply_project_renderer: Some(fake_apply),
     });
 
-    apply_project_renderer_merge(&mut world, &config);
+    apply_project_renderer_merge(&mut world, &config).unwrap();
 
     assert_eq!(
         APPLY_CALLS.load(Ordering::SeqCst),
@@ -50,7 +50,7 @@ fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[test]
 fn runtime_3d_applies_project_renderer_merge() {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -86,7 +86,7 @@ fn runtime_3d_applies_project_renderer_merge() {
         apply_project_renderer: Some(fake_apply),
     });
 
-    apply_project_renderer_merge(&mut world, &config);
+    apply_project_renderer_merge(&mut world, &config).unwrap();
 
     assert_eq!(
         APPLY_CALLS.load(Ordering::SeqCst),

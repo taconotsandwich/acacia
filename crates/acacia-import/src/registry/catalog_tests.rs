@@ -1,6 +1,5 @@
 use std::path::Path;
 
-#[cfg(feature = "acacia-import-aseprite")]
 use acacia_asset::{
     AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer, ImporterMetadata,
 };

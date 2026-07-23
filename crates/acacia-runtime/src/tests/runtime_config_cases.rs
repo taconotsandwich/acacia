@@ -59,7 +59,6 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         graphics: acacia_loader::GraphicsManifest {
             device_preference: acacia_loader::GraphicsPreference::Auto,
             software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
-            adapter_index: None,
         },
         isometric_angle: None,
         y_sort_scale: None,
@@ -67,7 +66,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),
         persistence_secret_key_env: None,
-        static_native_plugins: Vec::new(),
+        embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
     }
 }
@@ -80,9 +79,9 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     manifest.project_name = "Mapped".to_string();
     manifest.engine_packages = vec!["acacia-core".to_string()];
     manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;
-    manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::AllowFallback;
+    manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::Require;
     manifest.isometric_angle = Some(30.0);
-    manifest.static_native_plugins = vec!["physics".to_string()];
+    manifest.embedded_native_plugins = vec!["physics".to_string()];
     manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
     std::fs::write(
         data_dir.path().join("runtime.bin"),
@@ -98,10 +97,10 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     );
     assert_eq!(
         config.graphics.software_adapter,
-        acacia_loader::SoftwareAdapterPolicy::AllowFallback
+        acacia_loader::SoftwareAdapterPolicy::Require
     );
     assert_eq!(config.isometric_angle, Some(30.0));
-    assert_eq!(config.static_native_plugins, vec!["physics".to_string()]);
+    assert_eq!(config.embedded_native_plugins, vec!["physics".to_string()]);
     assert_eq!(
         config.native_plugins.get("audio").map(String::as_str),
         Some("plugins/audio.dylib")

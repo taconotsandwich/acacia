@@ -22,6 +22,7 @@ path = "src/main.rs"
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
 default = [
     "scripting",
+    "native-plugin-dylib",
     "runtime-codecs",
     "content-lz4",
     "gamepad",
@@ -33,7 +34,24 @@ scripting = [
     "dep:acacia-script-cs",
     "dep:acacia-scripting-core",
     "acacia-script-cs/dotnet",
-    "acacia-node/scripting",
+    "acacia-node/managed-scripting",
+]
+editor-host = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-node/authoring",
+    "acacia-animation?/authoring",
+    "acacia-audio?/authoring",
+    "acacia-graph-view-ui?/authoring",
+    "acacia-input?/authoring",
+    "acacia-light2d?/authoring",
+    "acacia-physics2d?/authoring",
+    "acacia-physics3d?/authoring",
+    "acacia-render?/authoring",
+    "acacia-render2d?/authoring",
+    "acacia-terrain-runtime?/authoring",
+    "acacia-tilemap?/authoring",
+    "acacia-ui?/authoring",
 ]
 # `[build.features]` size-gating forwards (hand-managed, like `default`).
 # Selected by the acacia-build game-compile boundary: dev game builds always
@@ -60,17 +78,17 @@ content-zstd = ["acacia-loader/zstd"]
 # with the identical feature set it had before this knob existed, keeping the
 # unconfigured release binary byte-identical.
 gamepad = ["acacia-input?/default"]
-# Native-plugin hot reload (the notify file watcher in acacia-dylib): strong
-# forward, acacia-dylib is an unconditional non-wasm dependency. Every
-# runtime-graph edge to acacia-dylib declares `default-features = false`, so
-# this entry is the single switch; without it `LibWatcher::new` reports hot
-# reload as disabled and plugins load unwatched. Forwards acacia-dylib's
-# `default` (= exactly `hot-reload`) rather than `hot-reload` directly so a
-# default game build compiles acacia-dylib with the same feature set an
-# ordinary consumer sees, keeping the unconfigured release binary
-# byte-identical. The editor graph reaches acacia-dylib through
-# acacia-editor-runtime's default edge, so the editor always keeps hot reload.
-hot-reload = ["acacia-dylib/default"]
+native-plugin-dylib = [
+    "acacia-app/native-plugin-dylib",
+    "dep:acacia-dylib",
+    "acacia-dylib/loader",
+]
+native-plugin-embedded = [
+    "acacia-app/native-plugin-embedded",
+    "dep:acacia-dylib",
+    "acacia-dylib/host-symbol",
+]
+hot-reload = ["native-plugin-dylib", "acacia-app/hot-reload", "acacia-dylib/hot-reload"]
 # Static release log ceiling ([build.features].tracing_level): forwards
 # tracing's compile-time release_max_level_* features, which erase disabled
 # call sites and their format payloads from release binaries. tracing keeps
@@ -111,8 +129,29 @@ acacia-input = [
     "dep:acacia-input",
     "acacia-script-cs?/acacia-input",
 ]
-internal-core2d = ["acacia-node/dimension-2d", "acacia-script-cs?/internal-core2d"]
-internal-core3d = ["acacia-node/dimension-3d", "acacia-script-cs?/internal-core3d"]
+internal-core2d = [
+    "acacia-app/dimension-2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-audio?/dimension-2d",
+    "acacia-script-cs?/internal-core2d",
+    "acacia-script-rs?/dimension-2d",
+    "acacia-scripting-core?/dimension-2d",
+    "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
+]
+internal-core3d = [
+    "acacia-app/dimension-3d",
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-audio?/dimension-3d",
+    "acacia-net?/dimension-3d",
+    "acacia-script-cs?/internal-core3d",
+    "acacia-script-rs?/dimension-3d",
+    "acacia-scripting-core?/dimension-3d",
+    "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
+]
 # Dedicated-server data/simulation slices for packages whose ordinary runtime
 # features also install presentation systems. These names are selected by the
 # engine-package catalog and are never exposed as user-facing build switches.
@@ -187,8 +226,6 @@ acacia-physics3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
-    "internal-core2d",
-    "internal-core3d",
     "acacia-script-cs?/acacia-audio",
 ]
 acacia-animation = [
@@ -225,11 +262,6 @@ acacia-terrain = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/runtime-render",
     "acacia-script-cs?/acacia-terrain",
-]
-terrain-authoring = [
-    "acacia-terrain",
-    "acacia-terrain-runtime/authoring",
-    "acacia-script-cs?/terrain-authoring",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-script-cs?/internal-particles"]
 acacia-particles2d = [
@@ -298,7 +330,6 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "dep:acacia-scripting-core",
-    "dep:serde_json",
     "acacia-node/scripting",
 ]
 acacia-graph = [
@@ -312,17 +343,22 @@ acacia-tilemap = [
     "acacia-tilemap/render",
     "acacia-script-cs?/acacia-tilemap",
 ]
+acacia-compute = [
+    "acacia-render",
+    "acacia-gpu/compute",
+    "acacia-shader/compute",
+    "acacia-script-cs?/acacia-compute",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-app = { path = "../acacia-app" }
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 uuid.workspace = true
 glam.workspace = true
@@ -344,8 +380,8 @@ acacia-http = { path = "../acacia-http", default-features = false, optional = tr
 # default-features = false: script-table decode/staging is a graph-level
 # choice. Every runtime-graph edge to acacia-node declares
 # `default-features = false`, so the `scripting`/`scripting-rs` forwards above
-# are the single switch; a scriptless game build ignores scripts tables on
-# load instead of shipping the reference-table machinery. `console` (the
+# are the single switch; a scriptless game rejects script tables instead of
+# dropping them and does not ship the reference-table machinery. `console` (the
 # node.load console command) is only registered by the editor shell, which
 # reaches acacia-node through its own default edge.
 acacia-node = { path = "../acacia-node", default-features = false }
@@ -356,7 +392,7 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
@@ -378,15 +414,13 @@ acacia-winit = { path = "../acacia-winit", optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # default-features = false keeps the hot-reload (notify watcher) choice with
 # the crate-level `hot-reload` forward above.
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
 # native plugin vehicle, so it lives with the other native-target dependencies.
-# `default-features = false` drops the crate's `authoring` (producer) machinery:
-# the host consumes plugin manifests, it never authors scripts, and compiling
-# the producer's `#[used]` linkme slice host-side would duplicate the plugin's
-# copy in a release/dist static-link build and abort at first manifest read.
+# `default-features = false` drops the crate's `plugin` producer machinery. The
+# host consumes plugin manifests; the embedded plugin is the sole producer.
 acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false }
 ctrlc = { workspace = true, optional = true }
 
@@ -408,5 +442,6 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true

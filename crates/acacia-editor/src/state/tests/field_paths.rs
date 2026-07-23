@@ -53,7 +53,11 @@ fn set_field_path_value_traverses_existing_tables_and_arrays() {
 #[test]
 fn resolve_leaf_type_walks_an_array_of_structs() {
     let element = FieldType::Table {
-        fields: vec![FieldDescriptor::new("speed", "Speed", FieldType::F32)],
+        fields: vec![acacia_api_desc::field_descriptor!(
+            "speed",
+            "Speed",
+            FieldType::F32
+        )],
     };
     let array_ty = FieldType::Array {
         element: Box::new(element),
@@ -109,7 +113,7 @@ fn array_at_path_supports_insert_remove_reorder() {
 
     // A default for a struct element builds a table of field defaults.
     let table_ty = FieldType::Table {
-        fields: vec![FieldDescriptor::new("x", "X", FieldType::F32)],
+        fields: vec![acacia_api_desc::field_descriptor!("x", "X", FieldType::F32)],
     };
     let default = default_value_for_type(&table_ty);
     assert_eq!(default.as_table().unwrap()["x"].as_float(), Some(0.0));

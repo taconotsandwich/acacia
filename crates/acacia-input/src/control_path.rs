@@ -10,6 +10,7 @@ pub struct ActionId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DeviceId(pub u32);
 
+#[derive(Clone)]
 pub struct ControlPathInterner {
     map: HashMap<String, u32>,
     strings: Vec<String>,

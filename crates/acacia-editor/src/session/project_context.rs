@@ -62,7 +62,7 @@ impl EditorSession {
     /// Install the project-settings schemas the inspector renders when the
     /// project-settings target is active, one per registered settings provider.
     /// editor-core stays decoupled from the provider crates: the *shell* builds
-    /// this list from the engine's `SettingsRegistry` (each
+    /// this list from the linked authoring providers (each
     /// [`SettingsCategory`](crate::settings_fields::SettingsCategory) carries the
     /// file stem `key`, the display `label`, and the provider's
     /// [`SettingsSchema`](acacia_app::SettingsSchema)) and supplies it here at

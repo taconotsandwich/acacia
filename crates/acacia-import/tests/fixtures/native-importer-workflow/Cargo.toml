@@ -9,4 +9,4 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-acacia-dylib = { path = "../../../../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../../../../acacia-dylib", default-features = false, features = ["native-importer"] }

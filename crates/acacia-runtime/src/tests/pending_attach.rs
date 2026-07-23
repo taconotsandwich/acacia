@@ -91,8 +91,8 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
     );
     app.world.add_component(entity, pending);
 
-    install_pending_managed_script_attach_pass(&mut app);
-    install_pending_managed_script_attach_pass(&mut app);
+    install_pending_script_attach_pass(&mut app);
+    install_pending_script_attach_pass(&mut app);
 
     app.run_once();
     assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);

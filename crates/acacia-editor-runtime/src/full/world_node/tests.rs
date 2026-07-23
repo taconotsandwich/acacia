@@ -57,9 +57,9 @@ fn atomic_component_error(component: &str, message: impl Into<String>) -> NodeEr
 
 fn first_component_descriptor() -> NodeComponentDescriptor {
     let serialize: SerializeFn = Arc::new(|world, entity| {
-        world
+        Ok(world
             .get_component::<AtomicFirstComponent>(entity)
-            .map(|component| Value::Integer(component.value))
+            .map(|component| Value::Integer(component.value)))
     });
     let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
         let value = value
@@ -71,18 +71,17 @@ fn first_component_descriptor() -> NodeComponentDescriptor {
     NodeComponentDescriptor::new(
         "AtomicFirst",
         ComponentTypeId::of::<AtomicFirstComponent>(),
-        serialize,
         deserialize,
-        None,
         Vec::new(),
     )
+    .with_authoring(serialize, None)
 }
 
 fn late_failure_descriptor() -> NodeComponentDescriptor {
     let serialize: SerializeFn = Arc::new(|world, entity| {
-        world
+        Ok(world
             .get_component::<AtomicLateFailureComponent>(entity)
-            .map(|component| Value::Integer(component.value))
+            .map(|component| Value::Integer(component.value)))
     });
     let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
         let value = value.as_integer().ok_or_else(|| {
@@ -108,11 +107,10 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
     NodeComponentDescriptor::new(
         "AtomicLateFailure",
         ComponentTypeId::of::<AtomicLateFailureComponent>(),
-        serialize,
         deserialize,
-        None,
         Vec::new(),
     )
+    .with_authoring(serialize, None)
 }
 
 unsafe extern "C" fn capture_live_apply_dispatch_epoch(

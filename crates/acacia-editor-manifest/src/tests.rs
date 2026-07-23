@@ -1,5 +1,13 @@
 use super::*;
 
+fn build_builtin_manifest() -> DescriptorManifest {
+    super::build_builtin_manifest().unwrap()
+}
+
+fn build_builtin_manifest_for_packages(packages: &ResolvedEnginePackages) -> DescriptorManifest {
+    super::build_builtin_manifest_for_packages(packages).unwrap()
+}
+
 /// The manifest must carry every core authoring component the inspector is
 /// expected to render typed. This guards both the plugin set and their build
 /// ordering: drop a plugin and one of these names disappears.

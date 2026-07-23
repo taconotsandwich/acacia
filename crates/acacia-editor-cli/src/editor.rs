@@ -93,11 +93,11 @@ fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorMa
     if let Some(project) = project {
         let manifest = ProjectManifest::load(project)?;
         let packages = manifest.resolve_engine_packages()?;
-        return Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(
-            &packages,
-        ));
+        return acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
+            .map_err(|error| CliError::Other(error.to_string()));
     }
-    Ok(acacia_editor_manifest::build_builtin_manifest())
+    acacia_editor_manifest::build_builtin_manifest()
+        .map_err(|error| CliError::Other(error.to_string()))
 }
 
 fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorManifest, String> {

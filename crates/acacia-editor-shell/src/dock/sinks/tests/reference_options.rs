@@ -146,7 +146,7 @@ fn reference_options_filter_nodes_by_native_or_script_component_type() {
     );
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![camera, scripted, node("node-3", "Empty", None, 2)]);
-    let descriptor = acacia_api_desc::ComponentDescriptor::new(
+    let descriptor = acacia_api_desc::component_descriptor!(
         acacia_api_desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
         "Camera3D",
         "Camera 3D",

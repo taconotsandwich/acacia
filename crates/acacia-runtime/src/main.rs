@@ -1,22 +1,8 @@
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
-mod server_loop;
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 fn main() {
-    acacia_runtime::init_logging();
-    let app = acacia_runtime::build_app();
-    match server_loop::run(app) {
-        Ok(report) => {
-            tracing::info!(
-                ticks = report.ticks,
-                dropped_ticks = report.dropped_ticks,
-                exit_code = report.exit_code,
-                "dedicated server stopped"
-            );
-            if report.exit_code != 0 {
-                std::process::exit(report.exit_code);
-            }
-        }
+    match acacia_runtime::run_server() {
+        Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
+        Ok(_) => {}
         Err(err) => {
             eprintln!("acacia dedicated server failed: {err}");
             std::process::exit(1);

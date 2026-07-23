@@ -13,6 +13,7 @@ default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
+    "editor-package-acacia-compute",
     "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
@@ -42,6 +43,7 @@ default = [
 ]
 editor-package-acacia-input = [
     "dep:acacia-input",
+    "acacia-input/authoring",
     "acacia-runtime/acacia-input",
 ]
 editor-package-acacia-render = [
@@ -69,7 +71,7 @@ editor-package-acacia-render3d = [
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
     "acacia-runtime/acacia-terrain",
-    "acacia-runtime/terrain-authoring",
+    "acacia-script-cs/terrain-authoring",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
@@ -142,7 +144,7 @@ editor-package-acacia-particles3d = [
 ]
 editor-package-acacia-net = ["acacia-runtime/acacia-net"]
 editor-package-acacia-collections = ["acacia-runtime/acacia-collections"]
-editor-package-acacia-editor = []
+editor-package-acacia-editor = ["acacia-runtime/editor-host"]
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "acacia-runtime/acacia-light2d",
@@ -164,16 +166,22 @@ editor-package-acacia-tilemap = [
     "dep:acacia-tilemap",
     "acacia-runtime/acacia-tilemap",
 ]
+editor-package-acacia-compute = [
+    "editor-package-acacia-render",
+    "acacia-gpu/compute",
+    "acacia-runtime/acacia-compute",
+]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-app = { path = "../acacia-app", features = ["authoring", "console"] }
-acacia-asset = { path = "../acacia-asset" }
-acacia-binary = { path = "../acacia-binary" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-app = { path = "../acacia-app", features = ["authoring", "console", "native-plugin-dylib"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
+acacia-dylib = { path = "../acacia-dylib", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
@@ -183,7 +191,7 @@ acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
@@ -200,9 +208,11 @@ acacia-render = { path = "../acacia-render", optional = true }
 # default-on `scripting` in - so `cargo test -p acacia-editor-runtime` builds the
 # crate standalone. The standalone runtime's own default feature set is unchanged.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
+    "hot-reload",
     "scripting",
     "scripting-rs",
 ] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-script-cs = { path = "../acacia-script-cs" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
@@ -217,15 +227,13 @@ acacia-video = { path = "../acacia-video", default-features = false, features = 
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
-# `native_scripted_play` builds the `script-plugin` cdylib fixture and reads its
-# process-global tick counter through a probe `DylibRegistry` handle, so the test
-# needs `dylib_output_path` (path resolution) here.
-acacia-dylib = { path = "../acacia-dylib" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 tempfile = { workspace = true }

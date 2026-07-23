@@ -3,6 +3,7 @@ use super::App;
 impl App {
     /// Run one frame: initialize (if needed) + execute schedule.
     pub fn update(&mut self) {
+        #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
         self.process_lib_reloads();
         self.schedule.run_once(&mut self.world);
     }

@@ -19,33 +19,35 @@ pub(super) fn parse_tmj_str(json: &str) -> Result<TiledMap, TiledParseError> {
 fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
     let version = required_v1_json_version(v)?;
 
-    let orientation = parse_orientation(
-        v.get("orientation")
-            .and_then(|x| x.as_str())
-            .unwrap_or("orthogonal"),
-    )?;
+    let orientation = parse_orientation(&optional_string(
+        v,
+        "orientation",
+        "orthogonal",
+        "map.orientation",
+    )?)?;
 
-    let render_order = parse_render_order(
-        v.get("renderorder")
-            .and_then(|x| x.as_str())
-            .unwrap_or("right-down"),
-    )?;
+    let render_order = parse_render_order(&optional_string(
+        v,
+        "renderorder",
+        "right-down",
+        "map.renderorder",
+    )?)?;
 
     let width = req_u32(v, "width")?;
     let height = req_u32(v, "height")?;
     let tile_width = req_u32(v, "tilewidth")?;
     let tile_height = req_u32(v, "tileheight")?;
-    let infinite = v.get("infinite").and_then(|x| x.as_bool()).unwrap_or(false);
+    let infinite = optional_bool(v, "infinite", false, "map.infinite")?;
 
     let mut tilesets = Vec::new();
-    if let Some(arr) = v.get("tilesets").and_then(|x| x.as_array()) {
+    if let Some(arr) = optional_array(v, "tilesets", "map.tilesets")? {
         for ts in arr {
             tilesets.push(parse_tmj_tileset_ref(ts)?);
         }
     }
 
     let mut layers = Vec::new();
-    if let Some(arr) = v.get("layers").and_then(|x| x.as_array()) {
+    if let Some(arr) = optional_array(v, "layers", "map.layers")? {
         for layer in arr {
             let kind = layer
                 .get("type")
@@ -80,10 +82,10 @@ fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
 
 fn parse_tmj_tileset_ref(value: &Value) -> Result<TilesetRef, TiledParseError> {
     let first_gid = req_u32(value, "firstgid")?;
-    if let Some(source) = value.get("source").and_then(Value::as_str) {
+    if let Some(source) = optional_string_value(value, "source", "tileset.source")? {
         return Ok(TilesetRef::External {
             first_gid,
-            source: source.to_string(),
+            source,
         });
     }
 
@@ -95,17 +97,13 @@ fn parse_tmj_tileset_ref(value: &Value) -> Result<TilesetRef, TiledParseError> {
 
 fn parse_tmj_tile_layer(v: &Value) -> Result<TileLayer, TiledParseError> {
     let id = req_u32(v, "id")?;
-    let name = v
-        .get("name")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
+    let name = optional_string(v, "name", "", "layer.name")?;
     let width = req_u32(v, "width")?;
     let height = req_u32(v, "height")?;
-    let offset_x = v.get("offsetx").and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let offset_y = v.get("offsety").and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let opacity = v.get("opacity").and_then(|x| x.as_f64()).unwrap_or(1.0);
-    let visible = v.get("visible").and_then(|x| x.as_bool()).unwrap_or(true);
+    let offset_x = optional_f64(v, "offsetx", 0.0, "layer.offsetx")?;
+    let offset_y = optional_f64(v, "offsety", 0.0, "layer.offsety")?;
+    let opacity = optional_f64(v, "opacity", 1.0, "layer.opacity")?;
+    let visible = optional_bool(v, "visible", true, "layer.visible")?;
 
     let data = parse_tmj_tile_data(v, width, height)?;
     let properties = parse_properties(v.get("properties"))?;
@@ -138,11 +136,8 @@ fn parse_tmj_tile_data(v: &Value, width: u32, height: u32) -> Result<Vec<u32>, T
                 value: encoding.to_string(),
             });
         }
-        let compression = v
-            .get("compression")
-            .and_then(|x| x.as_str())
-            .unwrap_or("none");
-        let gids = decode_base64_tile_data(data_str, encoding, compression)?;
+        let compression = optional_string(v, "compression", "none", "layer.compression")?;
+        let gids = decode_base64_tile_data(data_str, encoding, &compression)?;
         if gids.len() != expected {
             return Err(TiledParseError::TileDataLength {
                 expected,
@@ -185,18 +180,14 @@ fn parse_tmj_tile_data(v: &Value, width: u32, height: u32) -> Result<Vec<u32>, T
 
 fn parse_object_layer(v: &Value) -> Result<ObjectLayer, TiledParseError> {
     let id = req_u32(v, "id")?;
-    let name = v
-        .get("name")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
-    let offset_x = v.get("offsetx").and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let offset_y = v.get("offsety").and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let opacity = v.get("opacity").and_then(|x| x.as_f64()).unwrap_or(1.0);
-    let visible = v.get("visible").and_then(|x| x.as_bool()).unwrap_or(true);
+    let name = optional_string(v, "name", "", "layer.name")?;
+    let offset_x = optional_f64(v, "offsetx", 0.0, "layer.offsetx")?;
+    let offset_y = optional_f64(v, "offsety", 0.0, "layer.offsety")?;
+    let opacity = optional_f64(v, "opacity", 1.0, "layer.opacity")?;
+    let visible = optional_bool(v, "visible", true, "layer.visible")?;
 
     let mut objects = Vec::new();
-    if let Some(arr) = v.get("objects").and_then(|x| x.as_array()) {
+    if let Some(arr) = optional_array(v, "objects", "layer.objects")? {
         for obj in arr {
             objects.push(parse_object(obj)?);
         }
@@ -214,4 +205,75 @@ fn parse_object_layer(v: &Value) -> Result<ObjectLayer, TiledParseError> {
         objects,
         properties,
     })
+}
+
+fn optional_string(
+    value: &Value,
+    key: &str,
+    default: &str,
+    field: &str,
+) -> Result<String, TiledParseError> {
+    Ok(optional_string_value(value, key, field)?.unwrap_or_else(|| default.to_string()))
+}
+
+fn optional_string_value(
+    value: &Value,
+    key: &str,
+    field: &str,
+) -> Result<Option<String>, TiledParseError> {
+    match value.get(key) {
+        None => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(value) => Err(TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
+    }
+}
+
+fn optional_f64(
+    value: &Value,
+    key: &str,
+    default: f64,
+    field: &str,
+) -> Result<f64, TiledParseError> {
+    match value.get(key) {
+        None => Ok(default),
+        Some(value) => value.as_f64().ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
+    }
+}
+
+fn optional_bool(
+    value: &Value,
+    key: &str,
+    default: bool,
+    field: &str,
+) -> Result<bool, TiledParseError> {
+    match value.get(key) {
+        None => Ok(default),
+        Some(value) => value.as_bool().ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
+    }
+}
+
+fn optional_array<'a>(
+    value: &'a Value,
+    key: &str,
+    field: &str,
+) -> Result<Option<&'a Vec<Value>>, TiledParseError> {
+    match value.get(key) {
+        None => Ok(None),
+        Some(value) => value
+            .as_array()
+            .map(Some)
+            .ok_or_else(|| TiledParseError::InvalidValue {
+                field: field.to_string(),
+                value: value.to_string(),
+            }),
+    }
 }

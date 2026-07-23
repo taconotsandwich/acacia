@@ -52,7 +52,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
     assert_eq!(
         receipt,
         RuntimeBuildReceipt {
-            version: RUNTIME_BUILD_RECEIPT_V1,
+            version: RUNTIME_BUILD_RECEIPT_VERSION,
             package: "acacia-runtime".to_string(),
             subcommand: "build".to_string(),
             locked: true,
@@ -66,21 +66,19 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
-fn build_features_default_keeps_every_knob_feature_in_every_profile() {
+fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
-    let knobs = vec![
-        "runtime-codecs".to_string(),
-        "gamepad".to_string(),
-        "hot-reload".to_string(),
-    ];
+    let release = vec!["runtime-codecs".to_string(), "gamepad".to_string()];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
-        knobs
+        release
     );
-    // Dev builds additionally carry the dev-only RUST_LOG env-filter.
-    let mut dev = knobs;
+    let mut dev = release;
     dev.push("env-filter".to_string());
-    assert_eq!(build_features_cargo_features(&features, BuildProfile::Dev), dev);
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Dev),
+        dev
+    );
 }
 
 #[test]
@@ -88,9 +86,11 @@ fn env_filter_is_dev_only_and_never_a_release_feature() {
     // Not a [build.features] knob: no project setting re-adds it. Release
     // games boot a plain info-level subscriber (no regex matcher stack).
     let features = BuildFeaturesSection::default();
-    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
-        .iter()
-        .any(|f| f == "env-filter"));
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "env-filter")
+    );
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "env-filter"));
@@ -103,9 +103,11 @@ fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
         ..BuildFeaturesSection::default()
     };
     // Shipped release graph drops the codec feature.
-    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
-        .iter()
-        .any(|f| f == "runtime-codecs"));
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "runtime-codecs")
+    );
     // Dev builds read loose source images, so they always keep codecs.
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
@@ -148,9 +150,11 @@ fn gamepad_knob_strips_the_feature_from_release_builds_only() {
         gamepad: false,
         ..BuildFeaturesSection::default()
     };
-    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
-        .iter()
-        .any(|f| f == "gamepad"));
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "gamepad")
+    );
     // Dev builds stay full-surface so a dev game behaves like a plain cargo
     // build of the runtime.
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
@@ -159,18 +163,42 @@ fn gamepad_knob_strips_the_feature_from_release_builds_only() {
 }
 
 #[test]
-fn hot_reload_knob_strips_the_feature_from_release_builds_only() {
+fn hot_reload_is_not_a_global_build_feature() {
     let features = BuildFeaturesSection {
         hot_reload: false,
         ..BuildFeaturesSection::default()
     };
-    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "hot-reload")
+    );
+    assert!(!build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "hot-reload"));
-    // Dev builds keep the watcher so native-plugin hot reload works.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
-        .iter()
-        .any(|f| f == "hot-reload"));
+    let defaults = BuildFeaturesSection::default();
+    assert!(
+        !build_features_cargo_features(&defaults, BuildProfile::Release)
+            .iter()
+            .any(|f| f == "hot-reload")
+    );
+}
+
+#[test]
+fn dynamic_plugin_features_follow_actual_dev_outputs() {
+    assert!(dynamic_plugin_cargo_features(false, BuildProfile::Dev, true).is_empty());
+    assert_eq!(
+        dynamic_plugin_cargo_features(true, BuildProfile::Dev, true),
+        ["native-plugin-dylib", "hot-reload"]
+    );
+    assert_eq!(
+        dynamic_plugin_cargo_features(true, BuildProfile::Dev, false),
+        ["native-plugin-dylib"]
+    );
+    assert_eq!(
+        dynamic_plugin_cargo_features(true, BuildProfile::Release, true),
+        ["native-plugin-dylib"]
+    );
 }
 
 #[test]

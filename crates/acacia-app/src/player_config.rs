@@ -1,14 +1,21 @@
-use acacia_binary::{from_value, to_value, Table, Value};
-use serde::{Deserialize, Serialize};
+#[cfg(any(feature = "authoring", test))]
+use acacia_binary::to_value;
+use acacia_binary::{from_value, Table, Value};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
 use acacia_ecs::Resource;
 
+#[cfg(any(feature = "authoring", test))]
 use crate::settings::{
-    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
-    SettingsSchema, SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
+    SettingsSection,
 };
+use crate::settings::{SettingsError, SettingsProvider};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
 pub enum FullscreenMode {
     Windowed,
@@ -16,14 +23,16 @@ pub enum FullscreenMode {
     Exclusive,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
 pub enum ColorSpace {
     Linear,
     Gamma,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
 pub enum CursorLockMode {
     None,
@@ -31,7 +40,8 @@ pub enum CursorLockMode {
     Confined,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
 pub enum WebCanvasResizePolicy {
     Browser,
@@ -39,7 +49,8 @@ pub enum WebCanvasResizePolicy {
     Manual,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
 pub enum WebRenderScaleMode {
     DevicePixelRatio,
@@ -47,7 +58,9 @@ pub enum WebRenderScaleMode {
     Capped,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default)]
 pub struct PlayerConfig {
     pub default_width: u32,
     pub default_height: u32,
@@ -91,24 +104,16 @@ impl Resource for PlayerConfig {}
 impl SettingsProvider for PlayerConfig {
     const KEY: &'static str = "player";
     const SCOPE: crate::SettingsScope = crate::SettingsScope::Player;
-    const DISPLAY_NAME: &'static str = "Player";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        // Start from default, serialize it to a table, then overlay the input.
-        let default_value = to_value(Self::default())?;
-        let mut base = match default_value {
-            Value::Table(table) => table,
-            _ => unreachable!("PlayerConfig serializes to a value table"),
-        };
-
-        // Merge input values over the defaults.
-        for (k, v) in table {
-            base.insert(k.clone(), v.clone());
-        }
-
-        let config: Self = from_value(Value::Table(base))?;
+        let config: Self = from_value(Value::Table(table.clone()))?;
         config.validate_web_scaling()
     }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for PlayerConfig {
+    const DISPLAY_NAME: &'static str = "Player";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let value = to_value(self)?;

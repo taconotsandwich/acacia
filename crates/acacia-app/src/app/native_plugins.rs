@@ -1,4 +1,4 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 use std::path::Path;
 
 use acacia_ecs::Resource;
@@ -6,12 +6,12 @@ use acacia_ecs::Resource;
 use super::App;
 
 /// Newtype wrapper to implement Resource for FunctionRegistry.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 pub struct DylibRegistry(pub acacia_dylib::FunctionRegistry);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 impl Resource for DylibRegistry {}
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 impl std::ops::Deref for DylibRegistry {
     type Target = acacia_dylib::FunctionRegistry;
     fn deref(&self) -> &Self::Target {
@@ -19,7 +19,7 @@ impl std::ops::Deref for DylibRegistry {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 impl std::ops::DerefMut for DylibRegistry {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
@@ -27,9 +27,9 @@ impl std::ops::DerefMut for DylibRegistry {
 }
 
 /// Newtype wrapper to implement Resource for LibWatcher.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
 pub struct DylibWatcher(pub acacia_dylib::LibWatcher);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
 impl Resource for DylibWatcher {}
 
 /// C-ABI hook invoked when a native plugin library is registered.
@@ -64,7 +64,7 @@ impl App {
     ///
     /// The shared library must export an `_acacia_manifest` symbol.
     /// Returns the library name on success.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub fn load_dylib_plugin(&mut self, path: &Path) -> Result<String, acacia_dylib::DylibError> {
         if self.world.get_resource::<DylibRegistry>().is_none() {
             self.world
@@ -82,7 +82,7 @@ impl App {
     /// stops resolving symbols against it before the handle is closed.
     ///
     /// No-op (returns `Ok`) if no `DylibRegistry` resource is present.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub fn unload_native_plugin(&mut self, name: &str) -> Result<(), acacia_dylib::DylibError> {
         self.notify_plugin_unregistered(name);
         if self.world.get_resource::<DylibRegistry>().is_none() {
@@ -95,7 +95,7 @@ impl App {
     /// Notify the scripting host that a plugin library is now resolvable at
     /// `path`, passing the canonicalized absolute path so the C# DllImport
     /// resolver can locate it. No-op if no notifier/hook is registered.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub(crate) fn notify_plugin_registered(&self, name: &str, path: &Path) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -118,16 +118,15 @@ impl App {
         }
     }
 
-    /// Register a RELEASE static-linked native plugin with the scripting host.
+    /// Register a native plugin embedded in the release host cargo graph.
     ///
-    /// In release builds the CLI compiles each native plugin as a `staticlib`
-    /// and force-links it into the host executable, so there is no dylib to
-    /// load or canonicalize. Instead we register the plugin under the `@main`
-    /// sentinel path: the C# DllImport resolver maps that to
+    /// There is no dylib to load or canonicalize. Instead the plugin is
+    /// registered under the `@main` sentinel path, which the C# resolver maps to
     /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
     /// straight out of the host process. No-op if no notifier/hook is
     /// registered.
-    pub fn register_static_native_plugin(&self, name: &str) {
+    #[cfg(feature = "native-plugin-embedded")]
+    pub fn register_embedded_native_plugin(&self, name: &str) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
         };
@@ -150,7 +149,7 @@ impl App {
 
     /// Notify the scripting host that a plugin library is no longer resolvable.
     /// No-op if no notifier/hook is registered.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub(crate) fn notify_plugin_unregistered(&self, name: &str) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -172,7 +171,7 @@ impl App {
     /// Each entry is expected to have a `path` field relative to `project_root`
     /// pointing at a crate directory whose compiled dylib is located in
     /// `<path>/target/<profile>/`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub fn discover_native_plugins(
         &mut self,
         plugins: &std::collections::HashMap<String, acacia_dylib::abi::NativePluginEntry>,
@@ -220,7 +219,7 @@ impl App {
     /// its collectible-ALC reload infrastructure (GameplayAssemblyLoader /
     /// ReloadBridge) by wiring the CoreCLR plugin notifier and triggering a full
     /// ALC reload here; left for when the editor runtime lands.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
     pub fn process_lib_reloads(&mut self) {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
@@ -257,7 +256,4 @@ impl App {
             self.notify_plugin_registered(&name, &path);
         }
     }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn process_lib_reloads(&mut self) {}
 }

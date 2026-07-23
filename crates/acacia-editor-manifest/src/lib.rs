@@ -60,7 +60,7 @@ use acacia_video::VideoPlugin;
 /// Assemble the manifest of built-in authoring components by harvesting the
 /// descriptors registered by the engine plugins during their headless `build`
 /// phase.
-pub fn build_builtin_manifest() -> DescriptorManifest {
+pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeError> {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
 
@@ -154,25 +154,25 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
             // consumers (add-component seeding, inspector display,
             // reset-to-default) read the correct value.
             if let Some(default_fn) = descriptor.default_fn.as_ref() {
-                if let acacia_binary::Value::Table(table) = default_fn() {
+                if let acacia_binary::Value::Table(table) = default_fn()? {
                     seed_field_defaults(&mut component, &table);
                 }
             }
-            component
+            Ok(component)
         })
-        .collect();
+        .collect::<Result<Vec<_>, acacia_node::NodeError>>()?;
     type_2d_asset_ref_fields(&mut manifest.components);
-    manifest
+    Ok(manifest)
 }
 
 pub fn build_builtin_manifest_for_packages(
     packages: &ResolvedEnginePackages,
-) -> DescriptorManifest {
-    let mut manifest = build_builtin_manifest();
+) -> Result<DescriptorManifest, acacia_node::NodeError> {
+    let mut manifest = build_builtin_manifest()?;
     manifest
         .components
         .retain(|component| packages.contains(component_package_id(&component.name)));
-    manifest
+    Ok(manifest)
 }
 
 pub fn component_package_id(component_name: &str) -> &'static str {

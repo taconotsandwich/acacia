@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "editor-package-acacia-render3d")]
 #[test]
 fn unresolved_renderers_get_preview_placeholder_geometry() {
     let mut app = RuntimePlayBackend::build_render_app();

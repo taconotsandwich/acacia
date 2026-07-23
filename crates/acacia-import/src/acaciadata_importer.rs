@@ -336,8 +336,7 @@ impl Importer for AcaciaDataImporter {
         // that compiler's version — a compiler bump then invalidates an otherwise
         // unchanged source. Other typed envelopes are fully described by the
         // importer version and their type discriminator.
-        let type_name =
-            read_acaciadata_type_header(source).unwrap_or_else(|_| "TextAsset".to_owned());
+        let type_name = read_acaciadata_type_header(source)?;
         let selected = match type_name.as_str() {
             #[cfg(feature = "acacia-graph")]
             "Graph" => format!(

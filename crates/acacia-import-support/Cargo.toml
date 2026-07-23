@@ -18,8 +18,8 @@ texture = [
 ]
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset" }
-acacia-binary = { path = "../acacia-binary", optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }

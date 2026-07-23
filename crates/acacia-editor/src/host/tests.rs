@@ -205,7 +205,7 @@ fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::
 }
 
 fn audio_listener_host() -> (EditorFixture, String) {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
         "AudioListener",
         "Audio Listener",
@@ -213,10 +213,12 @@ fn audio_listener_host() -> (EditorFixture, String) {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "volume",
+        "Volume",
+        FieldType::F32
+    ));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "targetEmitter",
         "Target Emitter",
         FieldType::ComponentRef {
@@ -227,7 +229,7 @@ fn audio_listener_host() -> (EditorFixture, String) {
     ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
-    let mut emitter = ComponentDescriptor::new(
+    let mut emitter = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.audio.AudioEmitter").unwrap(),
         "AudioEmitter",
         "Audio Emitter",
@@ -235,7 +237,7 @@ fn audio_listener_host() -> (EditorFixture, String) {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
+    let mut gain = acacia_api_desc::field_descriptor!("gain", "Gain", FieldType::F32);
     gain.default_value = Some(DescriptorValue::new(0.75));
     emitter.fields.push(gain);
     manifest.components.push(emitter);
@@ -560,7 +562,7 @@ fn host_reference_metadata(
 }
 
 fn audio_listener_manifest() -> DescriptorManifest {
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
         "AudioListener",
         "Audio Listener",
@@ -568,9 +570,11 @@ fn audio_listener_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "volume",
+        "Volume",
+        FieldType::F32
+    ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
     manifest

@@ -1,14 +1,14 @@
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_core::{AssetId, Entity};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_ecs::World;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_loader::Handle;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_material::{MaterialStore, UnlitMaterial};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_mesh::{cube_mesh, Mesh};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 
 #[cfg(feature = "editor-package-acacia-render")]
@@ -38,7 +38,7 @@ pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
 /// Give every unresolved mesh renderer a placeholder cube and default material
 /// so offscreen editor screenshots show world structure instead of an empty
 /// frame. Renderers whose mesh and material already resolve are left untouched.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 pub(super) fn inject_placeholder_geometry(world: &mut World) {
     let placeholder = Handle::<Mesh>::new(AssetId::new());
     placeholder.set_loading();

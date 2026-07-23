@@ -33,7 +33,7 @@ fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
 /// the dimension filter/enforcement can be exercised end to end.
 fn dimensional_component_manifest() -> DescriptorManifest {
     let mk = |key: &str, name: &str, dim: ComponentDimension| {
-        ComponentDescriptor::new(
+        acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),
             name,
             name,

@@ -4,14 +4,14 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-asset = { path = "../acacia-asset" }
-acacia-binary = { path = "../acacia-binary" }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-import-support = { path = "../acacia-import-support", features = ["sprite", "texture"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["authoring"] }
 flate2 = "=1.1.9"
 glam = { workspace = true }
 moxcms = "=0.8.1"

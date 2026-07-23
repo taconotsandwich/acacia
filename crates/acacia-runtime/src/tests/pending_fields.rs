@@ -61,7 +61,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
 
     // Clone during the pending window -- before the attach pass runs.
     let clone = world
-        .clone_entity_recursive(source, None, None)
+        .clone_entity_recursive(source, None)
         .expect("clone succeeds");
 
     attach_pending_managed_scripts(&mut world);

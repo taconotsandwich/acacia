@@ -52,7 +52,7 @@ scale = [1.0, 1.0]
 }
 
 #[test]
-fn pack_scripted_node_requires_compiled_field_map() {
+fn pack_scripted_node_requires_selected_host_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
@@ -87,9 +87,11 @@ Speed = 4.0
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = step_pack_nodes(&ctx).expect_err("scripted worlds need compiled metadata");
+    let error = step_pack_nodes(&ctx).expect_err("scripted worlds need selected host metadata");
     assert!(
-        error.to_string().contains("without compiled field_map.bin"),
+        error
+            .to_string()
+            .contains("no selected script host owns that script"),
         "unexpected error: {error}"
     );
     assert!(
@@ -134,8 +136,11 @@ speed = 9.0
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_pack_nodes(&ctx).expect("native-only scripted world packs without field_map.bin");
+    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    ctx.script_reference_fields
+        .register_script("my_game::Enemy", Vec::new())
+        .unwrap();
+    step_pack_nodes(&ctx).expect("selected native script metadata owns the authored fields");
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
     let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
@@ -143,6 +148,116 @@ speed = 9.0
         .as_table()
         .unwrap();
     assert_eq!(script["speed"].as_float(), Some(9.0));
+}
+
+#[test]
+fn pack_nested_native_instance_remaps_node_refs_and_preserves_asset_refs() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "nested-native-reference-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let leaf_child = uuid::Uuid::parse_str("71000000-0000-0000-0000-000000000002").unwrap();
+    std::fs::write(
+        project_dir.join("assets/node-assets/leaf.acacia"),
+        r#"[node_file]
+id = "71000000-0000-0000-0000-000000000000"
+name = "leaf"
+format_version = 1
+
+[[node]]
+id = "71000000-0000-0000-0000-000000000001"
+name = "LeafRoot"
+order = 0
+dimension = "general"
+
+[node.scripts."my_game::Follower"]
+target = "71000000-0000-0000-0000-000000000002"
+asset = "asset://sprites/hero"
+
+[[node]]
+id = "71000000-0000-0000-0000-000000000002"
+name = "LeafChild"
+order = 0
+parent = "71000000-0000-0000-0000-000000000001"
+dimension = "general"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/node-assets/middle.acacia"),
+        r#"[node_file]
+id = "72000000-0000-0000-0000-000000000000"
+name = "middle"
+format_version = 1
+
+[[node]]
+id = "72000000-0000-0000-0000-000000000001"
+name = "NestedLeaf"
+order = 0
+dimension = "general"
+instance = "assets/node-assets/leaf.acacia"
+"#,
+    )
+    .unwrap();
+    let world_instance = uuid::Uuid::parse_str("73000000-0000-0000-0000-000000000001").unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "73000000-0000-0000-0000-000000000000"
+name = "world"
+format_version = 1
+
+[[node]]
+id = "73000000-0000-0000-0000-000000000001"
+name = "PlacedMiddle"
+order = 0
+dimension = "general"
+instance = "assets/node-assets/middle.acacia"
+"#,
+    )
+    .unwrap();
+
+    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    ctx.script_reference_fields
+        .register_script(
+            "my_game::Follower",
+            vec![acacia_scripting_core::ScriptReferenceField::direct(
+                "target",
+            )],
+        )
+        .unwrap();
+
+    step_pack_nodes(&ctx).unwrap();
+
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    let root = roundtrip
+        .nodes
+        .iter()
+        .find(|node| node.id == world_instance)
+        .unwrap();
+    let fields = root.scripts["my_game::Follower"].as_table().unwrap();
+    assert_eq!(
+        fields["target"].as_str(),
+        Some(
+            acacia_node::remap_descendant_id(world_instance, leaf_child)
+                .to_string()
+                .as_str()
+        )
+    );
+    assert_eq!(fields["asset"].as_str(), Some("asset://sprites/hero"));
 }
 
 #[test]
@@ -185,10 +300,16 @@ Health = 100
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = step_pack_nodes(&ctx).expect_err("mixed managed+native worlds need compiled metadata");
+    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    ctx.script_reference_fields
+        .register_script("my_game::Enemy", Vec::new())
+        .unwrap();
+    let error =
+        step_pack_nodes(&ctx).expect_err("every mixed-language script needs selected metadata");
     assert!(
-        error.to_string().contains("without compiled field_map.bin"),
+        error
+            .to_string()
+            .contains("no selected script host owns that script"),
         "unexpected error: {error}"
     );
     assert!(

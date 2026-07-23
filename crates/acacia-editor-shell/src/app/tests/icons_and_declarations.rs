@@ -252,7 +252,7 @@ fn node_create_menu_entries_are_filtered_by_enabled_packages() {
     };
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-render2d", "acacia-ui"]).unwrap();
-    let manifest = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages);
+    let manifest = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).unwrap();
 
     let rows = node_create_menu_entries(&declarations, &manifest);
     let titles = (0..rows.row_count())

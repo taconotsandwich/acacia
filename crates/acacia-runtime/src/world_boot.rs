@@ -15,7 +15,7 @@ pub(crate) fn load_startup_node(
         .as_deref()
         .map(|path| data_dir.join(path))
     else {
-        tracing::info!("no startup node configured; starting default world");
+        tracing::info!("no startup node configured; starting with an empty world");
         return Ok(());
     };
 
@@ -255,7 +255,8 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 pub(crate) fn apply_project_renderer_merge(
     _world: &mut acacia_ecs::World,
     _config: &RuntimeConfig,
-) {
+) -> Result<(), RuntimeError> {
+    Ok(())
 }
 
 /// Run the additive startup merge once: invoke the managed
@@ -277,19 +278,23 @@ pub(crate) fn apply_project_renderer_merge(
 /// allowance covers those builds, where only the tests still exercise this.
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
-pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
+pub(crate) fn apply_project_renderer_merge(
+    world: &mut acacia_ecs::World,
+    config: &RuntimeConfig,
+) -> Result<(), RuntimeError> {
     let Some(apply) = world
         .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .and_then(|play| play.apply_project_renderer)
     else {
-        return;
+        return Ok(());
     };
 
     let Some(_world_guard) =
         acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
     else {
-        tracing::error!("failed to enter world pointer while applying the project renderer");
-        return;
+        return Err(RuntimeError::Startup(
+            "failed to enter world pointer while applying the project renderer".to_string(),
+        ));
     };
 
     let source_kind = if config.is_2d_only() { 1 } else { 0 };
@@ -304,148 +309,12 @@ pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config
             "Camera3D"
         };
         tracing::info!("applied project {source_label} renderer asset (additive startup merge)");
+        Ok(())
     } else {
-        tracing::error!(
-            "project renderer additive merge failed (code {rc}); the authored renderer asset \
-             was not applied -- see the managed error above"
-        );
+        Err(RuntimeError::Startup(format!(
+            "project renderer merge failed with code {rc}; see the managed error above"
+        )))
     }
-}
-
-pub(crate) fn ensure_visible_world(app: &mut App) {
-    #[cfg(not(feature = "acacia-render3d"))]
-    let _ = app;
-
-    #[cfg(feature = "acacia-render3d")]
-    {
-        let has_camera = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render::Camera3D>(entity)
-                .is_some()
-        });
-        let has_mesh = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render::MeshRenderer>(entity)
-                .is_some()
-        });
-        #[cfg(feature = "acacia-ui")]
-        let has_ui = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_ui::UICanvas>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-ui"))]
-        let has_ui = false;
-        #[cfg(feature = "acacia-render2d")]
-        let has_camera_2d = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render2d::Camera2D>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-render2d"))]
-        let has_camera_2d = false;
-        #[cfg(feature = "acacia-render2d")]
-        let has_sprite = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-render2d"))]
-        let has_sprite = false;
-        #[cfg(feature = "acacia-tilemap")]
-        let has_tilemap = app.world.all_entities().any(|entity| {
-            app.world
-                .get_component::<acacia_tilemap::Tilemap>(entity)
-                .is_some()
-        });
-        #[cfg(not(feature = "acacia-tilemap"))]
-        let has_tilemap = false;
-
-        // 2D worlds own their own camera + renderer set (`Camera2D` +
-        // `SpriteRenderer2D`/`Tilemap`). Don't spawn the 3D default camera or
-        // cube over them; that would composite a placeholder over 2D output.
-        let world_has_2d = has_camera_2d || has_sprite || has_tilemap;
-
-        if !has_camera && !world_has_2d {
-            spawn_default_camera(app);
-        }
-        if !has_mesh && !has_ui && !world_has_2d {
-            spawn_default_cube(app);
-        }
-    }
-}
-
-#[cfg(feature = "acacia-render3d")]
-fn spawn_default_camera(app: &mut App) {
-    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    let transform = acacia_ecs::GlobalTransform3D {
-        position: glam::Vec3::new(0.0, 0.0, 4.0),
-        rotation: glam::Quat::IDENTITY,
-        scale: glam::Vec3::ONE,
-    };
-    app.world.add_component(
-        entity,
-        acacia_ecs::LocalTransform3D {
-            position: transform.position,
-            rotation: transform.rotation,
-            scale: transform.scale,
-        },
-    );
-    app.world.add_component(entity, transform);
-    let camera = acacia_render::Camera3D {
-        clear_mode: acacia_render::CameraClearMode::SolidColor,
-        clear_color: [0.035, 0.04, 0.055, 1.0],
-        ..Default::default()
-    };
-    app.world.add_component(entity, camera);
-}
-
-#[cfg(feature = "acacia-render3d")]
-fn spawn_default_cube(app: &mut App) {
-    let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
-        0xacac_1a00_0000_0000_0000_0000_0000_0001,
-    ));
-    let material_id = acacia_render::MaterialId(acacia_core::AssetId::from_uuid(
-        uuid::Uuid::from_u128(0xacac_1a00_0000_0000_0000_0000_0000_0002),
-    ));
-
-    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(mesh_id);
-    mesh.set_loading();
-    mesh.set_loaded(acacia_mesh::cube_mesh());
-
-    if let Some(materials) = app
-        .world
-        .get_resource_mut::<acacia_material::MaterialStore>()
-    {
-        if !materials.contains(material_id) {
-            materials.insert(
-                material_id,
-                acacia_material::UnlitMaterial {
-                    base_color: [0.2, 0.65, 1.0, 1.0],
-                    ..Default::default()
-                },
-            );
-        }
-    }
-
-    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
-    app.world.add_component(
-        entity,
-        acacia_render::MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        acacia_render::MeshRenderer {
-            material: material_id,
-            enabled: true,
-            sort_layer: 0,
-            sort_order: 0,
-            casts_shadows: false,
-        },
-    );
 }
 
 #[cfg(all(test, feature = "server"))]

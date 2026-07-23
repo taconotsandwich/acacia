@@ -8,7 +8,7 @@ name = "acacia"
 path = "src/main.rs"
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }

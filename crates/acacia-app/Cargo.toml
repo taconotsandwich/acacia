@@ -4,8 +4,13 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-authoring = ["dep:toml"]
+authoring = ["dep:toml", "acacia-binary/authoring"]
 console = ["dep:acacia-console"]
+dimension-2d = ["acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d"]
+native-plugin-dylib = ["dep:acacia-dylib", "acacia-dylib/loader"]
+native-plugin-embedded = []
+hot-reload = ["native-plugin-dylib", "acacia-dylib/hot-reload"]
 profiler = ["dep:acacia-profiler", "acacia-ecs/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
@@ -21,14 +26,12 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# default-features = false keeps the hot-reload (notify watcher) choice at the
-# game-compile boundary (acacia-runtime's `hot-reload` forward); the watcher
-# API degrades to a constructor error without it.
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true, features = ["Performance", "Window"] }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

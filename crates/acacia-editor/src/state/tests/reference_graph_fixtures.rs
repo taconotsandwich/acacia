@@ -4,7 +4,7 @@ pub(super) fn direct_reference_component_state() -> (EditorState, String, u64, u
     let contract = direct_reference_contract();
     let enemy_id = contract.implementers[0].type_id;
     let friendly_id = contract.implementers[1].type_id;
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.Owner").unwrap(),
         "Owner",
         "Owner",
@@ -13,7 +13,7 @@ pub(super) fn direct_reference_component_state() -> (EditorState, String, u64, u
         ComponentDimension::Any,
     );
     for field in ["target", "shared_a", "shared_b"] {
-        descriptor.fields.push(FieldDescriptor::new(
+        descriptor.fields.push(acacia_api_desc::field_descriptor!(
             field,
             field,
             FieldType::Reference {
@@ -21,7 +21,7 @@ pub(super) fn direct_reference_component_state() -> (EditorState, String, u64, u
             },
         ));
     }
-    descriptor.fields.push(FieldDescriptor::new(
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "targets",
         "Targets",
         FieldType::Array {
@@ -71,27 +71,35 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
         contract: contract.clone(),
     };
     let holder = || FieldType::Table {
-        fields: vec![FieldDescriptor::new("target", "Target", reference())],
+        fields: vec![acacia_api_desc::field_descriptor!(
+            "target",
+            "Target",
+            reference()
+        )],
     };
     let aggregate = FieldType::Table {
         fields: vec![
-            FieldDescriptor::new(
+            acacia_api_desc::field_descriptor!(
                 "Holder",
                 "Holder",
                 FieldType::Table {
-                    fields: vec![FieldDescriptor::new("Target", "Target", reference())],
+                    fields: vec![acacia_api_desc::field_descriptor!(
+                        "Target",
+                        "Target",
+                        reference()
+                    )],
                 },
             ),
-            FieldDescriptor::new("Weight", "Weight", FieldType::I32),
+            acacia_api_desc::field_descriptor!("Weight", "Weight", FieldType::I32),
         ],
     };
     let dictionary_row = FieldType::Table {
         fields: vec![
-            FieldDescriptor::new("Key", "Key", FieldType::String),
-            FieldDescriptor::new("Value", "Value", reference()),
+            acacia_api_desc::field_descriptor!("Key", "Key", FieldType::String),
+            acacia_api_desc::field_descriptor!("Value", "Value", reference()),
         ],
     };
-    let mut descriptor = ComponentDescriptor::new(
+    let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://GameAssembly/Game.Owner").unwrap(),
         "Owner",
         "Owner",
@@ -100,39 +108,39 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
         ComponentDimension::Any,
     );
     descriptor.fields = vec![
-        FieldDescriptor::new("target", "Target", reference()),
-        FieldDescriptor::new("shared_a", "Shared A", reference()),
-        FieldDescriptor::new("shared_b", "Shared B", reference()),
-        FieldDescriptor::new("holder", "Holder", holder()),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!("target", "Target", reference()),
+        acacia_api_desc::field_descriptor!("shared_a", "Shared A", reference()),
+        acacia_api_desc::field_descriptor!("shared_b", "Shared B", reference()),
+        acacia_api_desc::field_descriptor!("holder", "Holder", holder()),
+        acacia_api_desc::field_descriptor!(
             "targets",
             "Targets",
             FieldType::Array {
                 element: Box::new(reference()),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "list_targets",
             "List Targets",
             FieldType::Array {
                 element: Box::new(reference()),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "dictionary_targets",
             "Dictionary Targets",
             FieldType::Array {
                 element: Box::new(dictionary_row),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "set_targets",
             "Set Targets",
             FieldType::Array {
                 element: Box::new(reference()),
             },
         ),
-        FieldDescriptor::new(
+        acacia_api_desc::field_descriptor!(
             "aggregate_targets",
             "Aggregate Targets",
             FieldType::Array {

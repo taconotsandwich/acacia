@@ -95,6 +95,7 @@ pub(super) fn render_frame(
             ui_bridge::hydrate_documents_from_project(&mut app.world, project_root);
             viewport::apply_to_world(&mut app.world, width, height, true);
 
+            #[cfg(feature = "editor-package-acacia-render3d")]
             render_preview::inject_placeholder_geometry(&mut app.world);
 
             if app.world.get_resource::<GpuDevice>().is_none() {

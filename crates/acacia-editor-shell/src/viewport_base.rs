@@ -180,6 +180,10 @@ impl ViewportRenderer {
         None
     }
 
+    pub fn poll_pending_presentation(&mut self) -> Option<ViewportPresentation> {
+        None
+    }
+
     pub fn render(&mut self) -> Vec<u8> {
         self.frame.clone()
     }

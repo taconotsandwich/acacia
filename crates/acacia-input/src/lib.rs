@@ -32,23 +32,23 @@ pub use types::*;
 // InputSettings (project-level settings for input.acaciadata)
 // ---------------------------------------------------------------------------
 
+#[cfg(any(feature = "authoring", test))]
 use acacia_app::{
-    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
-    SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
 };
+use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct InputSettings {
     pub default_scheme: Option<String>,
     pub log_capacity: usize,
-    /// Raw `[input]` sub-table from the source `.acaciadata` file, if
-    /// present. Carried verbatim so `apply_to_world` can re-parse it into an
-    /// [`crate::config::InputConfig`] and merge the action map into the
-    /// world's [`plugin::InputResource`] at boot. `None` when the project's
-    /// input file has no `[input]` block (settings-only files).
+    /// Raw `[input]` sub-table from the source `.acaciadata` file, if present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_map: Option<Table>,
 }
@@ -65,28 +65,119 @@ impl Default for InputSettings {
 
 impl Resource for InputSettings {}
 
+impl InputSettings {
+    fn validate(&self) -> Result<(), SettingsError> {
+        if self
+            .default_scheme
+            .as_ref()
+            .is_some_and(|scheme| scheme.trim().is_empty())
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "default_scheme".to_string(),
+                message: "scheme name cannot be empty".to_string(),
+            });
+        }
+        if self.log_capacity == 0 {
+            return Err(SettingsError::InvalidValue {
+                field: "log_capacity".to_string(),
+                message: "must be greater than zero".to_string(),
+            });
+        }
+        i64::try_from(self.log_capacity).map_err(|_| SettingsError::InvalidValue {
+            field: "log_capacity".to_string(),
+            message: format!("{} is outside the i64 range", self.log_capacity),
+        })?;
+        Ok(())
+    }
+
+    fn runtime_config(&self) -> Result<Option<crate::config::InputConfig>, SettingsError> {
+        self.validate()?;
+        let Some(map_table) = self.action_map.as_ref() else {
+            return Ok(None);
+        };
+        let mut input_table = map_table.clone();
+        if !input_table.contains_key("default_scheme") {
+            if let Some(scheme) = &self.default_scheme {
+                input_table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
+            }
+        }
+        if !input_table.contains_key("log_capacity") {
+            let capacity =
+                i64::try_from(self.log_capacity).map_err(|_| SettingsError::InvalidValue {
+                    field: "log_capacity".to_string(),
+                    message: format!("{} is outside the i64 range", self.log_capacity),
+                })?;
+            input_table.insert("log_capacity".to_string(), Value::Integer(capacity));
+        }
+        let mut wrapped = Table::new();
+        wrapped.insert("input".to_string(), Value::Table(input_table));
+        crate::config::InputConfig::from_value(Value::Table(wrapped))
+            .map(Some)
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "input".to_string(),
+                message: error.to_string(),
+            })
+    }
+}
+
 impl SettingsProvider for InputSettings {
     const KEY: &'static str = "input";
-    const DISPLAY_NAME: &'static str = "Input";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let defaults = Self::default();
 
-        let default_scheme = if let Some(v) = table.get("default_scheme") {
-            v.as_str().map(|s| s.to_string())
-        } else {
-            defaults.default_scheme
+        let default_scheme = match table.get("default_scheme") {
+            None => defaults.default_scheme,
+            Some(value) => {
+                let scheme = value.as_str().ok_or_else(|| SettingsError::InvalidValue {
+                    field: "default_scheme".to_string(),
+                    message: "expected a string".to_string(),
+                })?;
+                if scheme.trim().is_empty() {
+                    return Err(SettingsError::InvalidValue {
+                        field: "default_scheme".to_string(),
+                        message: "scheme name cannot be empty".to_string(),
+                    });
+                }
+                Some(scheme.to_string())
+            }
         };
 
-        let log_capacity = table
-            .get("log_capacity")
-            .and_then(|v| v.as_integer())
-            .map(|v| v as usize)
-            .unwrap_or(defaults.log_capacity);
+        let log_capacity = match table.get("log_capacity") {
+            None => defaults.log_capacity,
+            Some(value) => {
+                let raw = value
+                    .as_integer()
+                    .ok_or_else(|| SettingsError::InvalidValue {
+                        field: "log_capacity".to_string(),
+                        message: "expected an integer".to_string(),
+                    })?;
+                let capacity = usize::try_from(raw).map_err(|_| SettingsError::InvalidValue {
+                    field: "log_capacity".to_string(),
+                    message: format!("{raw} is outside the usize range"),
+                })?;
+                if capacity == 0 {
+                    return Err(SettingsError::InvalidValue {
+                        field: "log_capacity".to_string(),
+                        message: "must be greater than zero".to_string(),
+                    });
+                }
+                capacity
+            }
+        };
 
-        // Capture the `[input]` sub-table so apply_to_world can wire the
-        // action map into the runtime InputResource.
-        let action_map = table.get("input").and_then(|v| v.as_table()).cloned();
+        let action_map = match table.get("input") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_table()
+                    .ok_or_else(|| SettingsError::InvalidValue {
+                        field: "input".to_string(),
+                        message: "expected a table".to_string(),
+                    })?
+                    .clone(),
+            ),
+        };
 
         Ok(Self {
             default_scheme,
@@ -95,74 +186,61 @@ impl SettingsProvider for InputSettings {
         })
     }
 
+    fn prepare_apply(
+        self,
+        world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        let Some(config) = self.runtime_config()? else {
+            return Ok(Box::new(move |world| {
+                world.insert_resource(self);
+            }));
+        };
+        let resource = world
+            .get_resource::<plugin::InputResource>()
+            .ok_or_else(|| SettingsError::InvalidValue {
+                field: "input".to_string(),
+                message: "InputResource is not installed".to_string(),
+            })?;
+        let prepared = resource.prepare_reload_config(&config).map_err(|error| {
+            SettingsError::InvalidValue {
+                field: "input".to_string(),
+                message: error.to_string(),
+            }
+        })?;
+        Ok(Box::new(move |world| {
+            world
+                .get_resource_mut::<plugin::InputResource>()
+                .expect("InputResource disappeared after settings preparation")
+                .apply_prepared_config(prepared);
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl AuthoringSettingsProvider for InputSettings {
+    const DISPLAY_NAME: &'static str = "Input";
+
     fn to_value_table(&self) -> Result<Table, SettingsError> {
+        self.validate()?;
         let mut table = Table::new();
 
-        match &self.default_scheme {
-            Some(scheme) => {
-                table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
-            }
-            None => {
-                // Omit the key when None so the file stays clean.
-            }
+        if let Some(scheme) = &self.default_scheme {
+            table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
         }
 
-        table.insert(
-            "log_capacity".to_string(),
-            Value::Integer(self.log_capacity as i64),
-        );
+        let log_capacity =
+            i64::try_from(self.log_capacity).map_err(|_| SettingsError::InvalidValue {
+                field: "log_capacity".to_string(),
+                message: format!("{} is outside the i64 range", self.log_capacity),
+            })?;
+        table.insert("log_capacity".to_string(), Value::Integer(log_capacity));
 
         if let Some(map) = &self.action_map {
             table.insert("input".to_string(), Value::Table(map.clone()));
         }
 
         Ok(table)
-    }
-
-    fn apply_to_world(&self, world: &mut acacia_ecs::World) {
-        let Some(map_table) = self.action_map.as_ref() else {
-            return;
-        };
-
-        // Wrap the captured sub-table back into the `[input]` shape expected by
-        // `InputConfig::from_value`. ProjectSettings keeps provider fields such as
-        // `default_scheme` and `log_capacity` at the top level, so fold them into
-        // the runtime input config when the action-map table does not override
-        // them.
-        let mut input_table = map_table.clone();
-        if !input_table.contains_key("default_scheme") {
-            if let Some(scheme) = &self.default_scheme {
-                input_table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
-            }
-        }
-        if !input_table.contains_key("log_capacity") {
-            input_table.insert(
-                "log_capacity".to_string(),
-                Value::Integer(self.log_capacity as i64),
-            );
-        }
-        let mut wrapped = Table::new();
-        wrapped.insert("input".to_string(), Value::Table(input_table));
-
-        let config = match crate::config::InputConfig::from_value(Value::Table(wrapped)) {
-            Ok(c) => c,
-            Err(e) => {
-                tracing::warn!("failed to parse input.acaciadata action map: {e}");
-                return;
-            }
-        };
-
-        let Some(resource) = world.get_resource_mut::<plugin::InputResource>() else {
-            tracing::warn!(
-                "InputResource not present; skipping action-map apply. \
-                 Ensure InputPlugin is built before settings load."
-            );
-            return;
-        };
-
-        if let Err(e) = resource.reload_config(&config) {
-            tracing::warn!("InputResource::reload_config failed: {e}");
-        }
     }
 
     fn has_companion() -> bool {
@@ -236,7 +314,7 @@ path = "Keyboard/W"
     }
 
     #[test]
-    fn apply_to_world_merges_top_level_provider_fields_into_input_config() {
+    fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
         let toml_text = r#"
 type = "InputSettings"
 default_scheme = "KeyboardMouse"
@@ -258,7 +336,8 @@ path = "Mouse/LeftButton"
         let mut world = World::new();
         world.insert_resource(plugin::InputResource::new());
 
-        settings.apply_to_world(&mut world);
+        let apply = settings.prepare_apply(&world).unwrap();
+        apply(&mut world);
 
         let resource = world
             .get_resource::<plugin::InputResource>()
@@ -302,14 +381,15 @@ path = "Keyboard/ArrowUp"
 "#;
 
     #[test]
-    fn apply_to_world_merges_action_map_into_input_resource() {
+    fn prepared_apply_merges_action_map_into_input_resource() {
         let table: Table = toml::from_str(FLARE_INPUT_TOML).unwrap();
         let settings = InputSettings::from_value_table(&table).unwrap();
 
         let mut world = World::new();
         world.insert_resource(plugin::InputResource::new());
 
-        settings.apply_to_world(&mut world);
+        let apply = settings.prepare_apply(&world).unwrap();
+        apply(&mut world);
 
         let resource = world
             .get_resource::<plugin::InputResource>()
@@ -346,7 +426,7 @@ path = "Keyboard/ArrowUp"
     }
 
     /// `from_value` must yield the same `InputConfig` as the text
-    /// `from_toml` path for an `[input]`-wrapped document, so `apply_to_world`
+    /// `from_toml` path for an `[input]`-wrapped document, so `prepare_apply`
     /// can skip the TOML serialize/parse round-trip.
     #[test]
     fn from_value_matches_from_toml_text() {
@@ -384,5 +464,87 @@ path = "Keyboard/W"
         text_schemes.sort();
         value_schemes.sort();
         assert_eq!(text_schemes, value_schemes);
+    }
+
+    #[test]
+    fn present_provider_fields_require_their_declared_types_and_ranges() {
+        let mut wrong_type = Table::new();
+        wrong_type.insert("default_scheme".to_string(), Value::Integer(1));
+        assert!(InputSettings::from_value_table(&wrong_type).is_err());
+
+        let mut negative = Table::new();
+        negative.insert("log_capacity".to_string(), Value::Integer(-1));
+        assert!(InputSettings::from_value_table(&negative).is_err());
+
+        let mut zero = Table::new();
+        zero.insert("log_capacity".to_string(), Value::Integer(0));
+        assert!(InputSettings::from_value_table(&zero).is_err());
+
+        let mut wrong_map_type = Table::new();
+        wrong_map_type.insert("input".to_string(), Value::String("map".to_string()));
+        assert!(InputSettings::from_value_table(&wrong_map_type).is_err());
+    }
+
+    #[test]
+    fn action_map_requires_input_resource_before_world_mutation() {
+        let mut input = Table::new();
+        input.insert("maps".to_string(), Value::Table(Table::new()));
+        let settings = InputSettings {
+            action_map: Some(input),
+            ..InputSettings::default()
+        };
+        let original = InputSettings {
+            default_scheme: Some("Original".to_string()),
+            ..InputSettings::default()
+        };
+        let mut world = World::new();
+        world.insert_resource(original.clone());
+
+        let error = settings
+            .prepare_apply(&world)
+            .err()
+            .expect("missing InputResource must reject the settings");
+
+        assert!(error.to_string().contains("InputResource is not installed"));
+        assert_eq!(world.resource::<InputSettings>(), &original);
+    }
+
+    #[test]
+    fn programmatic_invalid_settings_are_rejected_before_world_mutation() {
+        let settings = InputSettings {
+            default_scheme: Some(" ".to_string()),
+            log_capacity: 0,
+            action_map: None,
+        };
+        let original = InputSettings::default();
+        let mut world = World::new();
+        world.insert_resource(original.clone());
+
+        assert!(settings.prepare_apply(&world).is_err());
+        assert_eq!(world.resource::<InputSettings>(), &original);
+    }
+
+    #[test]
+    fn invalid_action_map_does_not_mutate_input_resource() {
+        let table: Table = toml::from_str(
+            r#"
+[input.maps.gameplay.actions.Move]
+type = "Unknown"
+"#,
+        )
+        .unwrap();
+        let settings = InputSettings::from_value_table(&table).unwrap();
+        let mut world = World::new();
+        world.insert_resource(plugin::InputResource::new());
+
+        let error = settings
+            .prepare_apply(&world)
+            .err()
+            .expect("invalid action map must reject the settings");
+
+        assert!(error.to_string().contains("unknown action type"));
+        let resource = world.resource::<plugin::InputResource>();
+        assert!(resource.interner.is_empty());
+        assert!(resource.action_maps.maps.is_empty());
     }
 }

@@ -25,6 +25,7 @@ pub(crate) struct ManagedScriptAttachReport {
 /// `Phase::PostRender` so node assets spawned at runtime (`World.Spawn` from a
 /// script) get their authored scripts too. Each load batch completes Awake and
 /// Enable waves before Start enters the recurring script graph.
+#[cfg(test)]
 pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let _ = attach_pending_managed_scripts_report(world);
 }

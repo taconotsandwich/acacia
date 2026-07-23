@@ -1,9 +1,26 @@
 use super::*;
 
+fn script_fixture_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn fixture_counter(app: &App, symbol: &[u8]) -> usize {
+    let registry = app
+        .world
+        .get_resource::<acacia_app::app::DylibRegistry>()
+        .unwrap();
+    let counter =
+        unsafe { registry.symbol_value::<extern "C" fn() -> usize>("script_plugin", symbol) }
+            .unwrap()
+            .unwrap();
+    counter()
+}
+
 /// A project that declares a native plugin whose dev dylib has not been built
 /// must fail to enter play with a fatal, actionable error - and leave the editor
 /// with no active session (never crash it). This proves the manifest resolution
-/// and the editor-side surfacing of `setup_native_play_plugins`'s hard error.
+/// and the editor-side surfacing of the native-play loader's hard error.
 #[test]
 fn enter_with_unbuilt_native_plugin_fails_actionably() {
     let project = tempfile::tempdir().unwrap();
@@ -96,4 +113,66 @@ fn enter_loads_built_native_plugin_and_replays() {
             .is_loaded("test_plugin"),
         "replay must reload the native plugin into the fresh session"
     );
+}
+
+#[test]
+fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
+    let _guard = script_fixture_lock();
+    let fixture_dir = build_dylib_fixture("script-plugin");
+    let dylib = acacia_dylib::dylib_output_path(&fixture_dir, "script-plugin", "debug");
+    let mut probe = App::new();
+    probe.load_dylib_plugin(&dylib).unwrap();
+    let registry = probe
+        .world
+        .get_resource::<acacia_app::app::DylibRegistry>()
+        .unwrap();
+    let reset = unsafe {
+        registry.symbol_value::<extern "C" fn()>("script_plugin", b"script_plugin_reset\0")
+    }
+    .unwrap()
+    .unwrap();
+    reset();
+
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        &format!(
+            "\n[native_plugins]\nscript = {{ path = {:?}, importers = false }}\n",
+            fixture_dir.to_str().unwrap()
+        ),
+    );
+    let mut world = authored_script_world();
+    world.nodes[0].scripts.clear();
+    world.nodes[0].scripts.insert(
+        "script_plugin::Ticker".to_owned(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, project.path()).unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(fixture_counter(&probe, b"script_plugin_update_count\0"), 1);
+    let manifest = std::fs::read_to_string(
+        project
+            .path()
+            .join("build/editor/debug/scripts-native/native_behavior_manifest.json"),
+    )
+    .unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap();
+    let behavior = &manifest["behaviors"][0];
+    assert_eq!(behavior["fullName"], "script_plugin::Ticker");
+    let fields = behavior["fields"].as_array().unwrap();
+    assert_eq!(
+        fields
+            .iter()
+            .map(|field| field["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["speed", "label", "target", "texture"]
+    );
+    assert_eq!(fields[0]["ty"]["kind"], "u32");
+    assert_eq!(fields[1]["ty"]["kind"], "string");
+    assert_eq!(fields[2]["ty"]["kind"], "entityRef");
+    assert_eq!(fields[3]["ty"]["kind"], "assetRef");
+    backend.exit().unwrap();
 }

@@ -93,6 +93,13 @@ pub struct InputResource {
     scratch: InputScratch,
 }
 
+pub(crate) struct PreparedInputConfig {
+    interner: ControlPathInterner,
+    action_maps: ActionMapSet,
+    accessibility_config: AccessibilityConfig,
+    log_capacity: usize,
+}
+
 impl Resource for InputResource {}
 
 #[derive(Default)]
@@ -200,12 +207,31 @@ impl InputResource {
         &mut self,
         config: &InputConfig,
     ) -> Result<(), crate::config::InputConfigError> {
-        let (action_maps, accessibility_config, log_capacity) = config.build(&mut self.interner)?;
-        self.action_maps = action_maps;
-        self.accessibility = AccessibilityState::new(accessibility_config);
-        self.intent_log = IntentLog::new(log_capacity);
-        self.prev_values.clear();
+        let prepared = self.prepare_reload_config(config)?;
+        self.apply_prepared_config(prepared);
         Ok(())
+    }
+
+    pub(crate) fn prepare_reload_config(
+        &self,
+        config: &InputConfig,
+    ) -> Result<PreparedInputConfig, crate::config::InputConfigError> {
+        let mut interner = self.interner.clone();
+        let (action_maps, accessibility_config, log_capacity) = config.build(&mut interner)?;
+        Ok(PreparedInputConfig {
+            interner,
+            action_maps,
+            accessibility_config,
+            log_capacity,
+        })
+    }
+
+    pub(crate) fn apply_prepared_config(&mut self, prepared: PreparedInputConfig) {
+        self.interner = prepared.interner;
+        self.action_maps = prepared.action_maps;
+        self.accessibility = AccessibilityState::new(prepared.accessibility_config);
+        self.intent_log = IntentLog::new(prepared.log_capacity);
+        self.prev_values.clear();
     }
 
     pub fn set_provider(&mut self, provider: Box<dyn InputProvider>) {
@@ -321,7 +347,13 @@ impl Default for InputResource {
     }
 }
 
+mod event_processing;
 mod resource;
+
+#[cfg(test)]
+use event_processing::detect_and_update_scheme;
+pub use event_processing::process_raw_event;
+use event_processing::{apply_detected_scheme, detect_scheme};
 
 // ---------------------------------------------------------------------------
 // input_poll system
@@ -329,247 +361,6 @@ mod resource;
 
 pub fn input_poll(mut input: acacia_ecs::system::param::ResMut<InputResource>) {
     input.poll_tick();
-}
-
-/// Inspect the polled events to determine which device type is dominant this
-/// frame. If it differs from `input.active_scheme`, update the scheme and
-/// record a `SchemeChangedEvent` in `input.pending_scheme_changes`.
-#[cfg(test)]
-fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
-    let detected_scheme = detect_scheme(events, &input.action_maps);
-    apply_detected_scheme(detected_scheme, input);
-}
-
-fn detect_scheme(events: &[RawInputEvent], action_maps: &ActionMapSet) -> Option<String> {
-    let mut has_keyboard_mouse = false;
-    let mut has_gamepad = false;
-    let mut has_touch = false;
-    let mut event_device_types: Vec<&str> = Vec::new();
-
-    for event in events {
-        let Some((device, _control)) = event.control_path.split_once('/') else {
-            continue;
-        };
-        if !event_device_types.contains(&device) {
-            event_device_types.push(device);
-        }
-        match device {
-            "Keyboard" | "Mouse" => has_keyboard_mouse = true,
-            "Gamepad" => has_gamepad = true,
-            "TouchScreen" => has_touch = true,
-            _ => {}
-        }
-    }
-
-    let dominant_device = if has_keyboard_mouse {
-        event_device_types
-            .iter()
-            .copied()
-            .find(|device| *device == "Keyboard" || *device == "Mouse")
-    } else if has_gamepad {
-        Some("Gamepad")
-    } else if has_touch {
-        Some("TouchScreen")
-    } else {
-        event_device_types.first().copied()
-    };
-
-    let configured_scheme = dominant_device.and_then(|device| {
-        action_maps
-            .schemes
-            .iter()
-            .find(|scheme| scheme.devices.iter().any(|d| d == device))
-            .map(|scheme| scheme.name.as_str())
-    });
-
-    let fallback_scheme = if has_touch && !has_keyboard_mouse && !has_gamepad {
-        Some("touch")
-    } else if has_gamepad && !has_keyboard_mouse {
-        Some("gamepad")
-    } else if has_keyboard_mouse {
-        Some("keyboard_mouse")
-    } else {
-        None
-    };
-
-    configured_scheme
-        .or(fallback_scheme)
-        .map(std::string::ToString::to_string)
-}
-
-fn apply_detected_scheme(new_scheme: Option<String>, input: &mut InputResource) {
-    if let Some(scheme) = new_scheme {
-        if input.active_scheme.as_deref() != Some(scheme.as_str()) {
-            let old_scheme = input.active_scheme.take();
-            input.pending_scheme_changes.push(SchemeChangedEvent {
-                old_scheme,
-                new_scheme: scheme.clone(),
-            });
-            input.action_maps.active_scheme = Some(scheme.clone());
-            input.active_scheme = Some(scheme);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// process_raw_event -- public so integration tests can drive the pipeline
-// ---------------------------------------------------------------------------
-
-pub fn process_raw_event(
-    event: &RawInputEvent,
-    raw_state: &mut RawDeviceState,
-    interner: &mut ControlPathInterner,
-) {
-    let parts: Vec<&str> = event.control_path.splitn(2, '/').collect();
-    if parts.len() != 2 {
-        return;
-    }
-    let (device_type, control_name) = (parts[0], parts[1]);
-    if device_type == "TextInput" {
-        raw_state.keyboard.push_text(control_name);
-        return;
-    }
-
-    let control_id = crate::control_path::ControlId(interner.intern(&event.control_path));
-
-    match device_type {
-        "Keyboard" => match &event.value {
-            ActionValue::Bool(true) => raw_state.keyboard.press(control_id),
-            ActionValue::Bool(false) => raw_state.keyboard.release(control_id),
-            _ => {}
-        },
-
-        "Mouse" => match control_name {
-            "Delta" => {
-                if let ActionValue::Vector2(v) = &event.value {
-                    raw_state.mouse.delta = *v;
-                }
-            }
-            "ScrollDelta" => {
-                if let ActionValue::Vector2(v) = &event.value {
-                    raw_state.mouse.scroll_delta = *v;
-                }
-            }
-            "Position" => {
-                if let ActionValue::Vector2(v) = &event.value {
-                    raw_state.mouse.position = *v;
-                }
-            }
-            _ => match &event.value {
-                ActionValue::Bool(true) => raw_state.mouse.press(control_id),
-                ActionValue::Bool(false) => raw_state.mouse.release(control_id),
-                _ => {}
-            },
-        },
-
-        "Gamepad" => {
-            let gamepad = if let Some(pos) = raw_state
-                .gamepads
-                .iter()
-                .position(|g| g.device_id == event.device_id)
-            {
-                &mut raw_state.gamepads[pos]
-            } else {
-                raw_state
-                    .gamepads
-                    .push(crate::raw::gamepad::GamepadState::new(
-                        event.device_id,
-                        "Gamepad".to_string(),
-                        crate::types::GamepadModel::Generic,
-                    ));
-                raw_state.gamepads.last_mut().unwrap()
-            };
-            match &event.value {
-                ActionValue::None => {}
-                ActionValue::Bool(true) => gamepad.press(control_id),
-                ActionValue::Bool(false) => gamepad.release(control_id),
-                ActionValue::Axis(v) => gamepad.set_axis(control_id, *v),
-                ActionValue::Vector2(_) => {}
-                ActionValue::Vector3(_) => {}
-                ActionValue::Quaternion(_) => {}
-                ActionValue::Pose { .. } => {}
-                ActionValue::Custom { .. } => {}
-            }
-        }
-
-        "TouchScreen" => {
-            let sub_parts: Vec<&str> = control_name.splitn(2, '/').collect();
-            match sub_parts[0] {
-                "TouchCount" => {
-                    if let ActionValue::Axis(v) = &event.value {
-                        raw_state.touch.touch_count = *v as u32;
-                    }
-                }
-                finger_seg => {
-                    let Some(index) = finger_seg
-                        .strip_prefix("Finger")
-                        .and_then(|s| s.parse::<usize>().ok())
-                    else {
-                        return;
-                    };
-                    if index >= crate::raw::touch::MAX_FINGERS {
-                        return;
-                    }
-                    let finger = &mut raw_state.touch.fingers[index];
-                    let control = sub_parts.get(1).copied().unwrap_or("");
-                    match control {
-                        "Position" => {
-                            if let ActionValue::Vector2(v) = &event.value {
-                                finger.position = *v;
-                            }
-                        }
-                        "Delta" => {
-                            if let ActionValue::Vector2(v) = &event.value {
-                                finger.delta = *v;
-                            }
-                        }
-                        "Pressure" => {
-                            if let ActionValue::Axis(v) = &event.value {
-                                finger.pressure = *v;
-                            }
-                        }
-                        "Phase" => {
-                            if let ActionValue::Axis(v) = &event.value {
-                                let phase = match *v as i32 {
-                                    1 => crate::raw::touch::TouchPhase::Began,
-                                    2 => crate::raw::touch::TouchPhase::Moved,
-                                    3 => crate::raw::touch::TouchPhase::Stationary,
-                                    4 => crate::raw::touch::TouchPhase::Ended,
-                                    5 => crate::raw::touch::TouchPhase::Canceled,
-                                    _ => crate::raw::touch::TouchPhase::None,
-                                };
-                                finger.phase = phase;
-                                update_touch_count(&mut raw_state.touch);
-                            }
-                        }
-                        "Radius" => {
-                            if let ActionValue::Axis(v) = &event.value {
-                                finger.radius = *v;
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-
-        _ => raw_state.set_generic(control_id, event.value.clone()),
-    }
-}
-
-fn update_touch_count(touch: &mut crate::raw::touch::TouchState) {
-    touch.touch_count = touch
-        .fingers
-        .iter()
-        .filter(|f| {
-            matches!(
-                f.phase,
-                crate::raw::touch::TouchPhase::Began
-                    | crate::raw::touch::TouchPhase::Moved
-                    | crate::raw::touch::TouchPhase::Stationary
-            )
-        })
-        .count() as u32;
 }
 
 // ---------------------------------------------------------------------------

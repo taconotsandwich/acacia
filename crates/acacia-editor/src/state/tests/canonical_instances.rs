@@ -38,7 +38,7 @@ fn canonical_component_entry(
 /// registers them (`mesh_filter_serde.rs` / `mesh_renderer_serde.rs`), so the
 /// manifest ids match what `canonical_component_entry` derives from the keys.
 fn render3d_component_manifest() -> DescriptorManifest {
-    let mut mesh_filter = ComponentDescriptor::new(
+    let mut mesh_filter = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.render3d.MeshFilter3D").unwrap(),
         "MeshFilter3D",
         "MeshFilter3D",
@@ -46,13 +46,13 @@ fn render3d_component_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
-    mesh_filter.fields.push(FieldDescriptor::new(
+    mesh_filter.fields.push(acacia_api_desc::field_descriptor!(
         "Mesh",
         "Mesh",
         FieldType::AssetRef { asset_type: None },
     ));
 
-    let mut mesh_renderer = ComponentDescriptor::new(
+    let mut mesh_renderer = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap(),
         "MeshRenderer3D",
         "MeshRenderer3D",
@@ -60,29 +60,41 @@ fn render3d_component_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
-    mesh_renderer.fields.push(FieldDescriptor::new(
-        "Material",
-        "Material",
-        FieldType::AssetRef { asset_type: None },
-    ));
     mesh_renderer
         .fields
-        .push(FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool));
-    mesh_renderer.fields.push(FieldDescriptor::new(
-        "SortLayer",
-        "Sort Layer",
-        FieldType::U32,
-    ));
-    mesh_renderer.fields.push(FieldDescriptor::new(
-        "SortOrder",
-        "Sort Order",
-        FieldType::U32,
-    ));
-    mesh_renderer.fields.push(FieldDescriptor::new(
-        "CastsShadows",
-        "Casts Shadows",
-        FieldType::Bool,
-    ));
+        .push(acacia_api_desc::field_descriptor!(
+            "Material",
+            "Material",
+            FieldType::AssetRef { asset_type: None },
+        ));
+    mesh_renderer
+        .fields
+        .push(acacia_api_desc::field_descriptor!(
+            "Enabled",
+            "Enabled",
+            FieldType::Bool
+        ));
+    mesh_renderer
+        .fields
+        .push(acacia_api_desc::field_descriptor!(
+            "SortLayer",
+            "Sort Layer",
+            FieldType::U32,
+        ));
+    mesh_renderer
+        .fields
+        .push(acacia_api_desc::field_descriptor!(
+            "SortOrder",
+            "Sort Order",
+            FieldType::U32,
+        ));
+    mesh_renderer
+        .fields
+        .push(acacia_api_desc::field_descriptor!(
+            "CastsShadows",
+            "Casts Shadows",
+            FieldType::Bool,
+        ));
 
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(mesh_filter);

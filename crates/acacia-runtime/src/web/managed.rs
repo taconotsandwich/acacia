@@ -59,6 +59,23 @@ pub(super) fn install_web_script_metadata(
         .map_err(|err| {
             RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
         })?;
+    let mut reference_fields = app
+        .world
+        .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+        .cloned()
+        .unwrap_or_default();
+    acacia_scripting_core::field_map::replace_script_reference_fields(
+        &mut reference_fields,
+        app.world
+            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>(),
+        &resource,
+    )
+    .map_err(|error| {
+        RuntimeError::Web(format!(
+            "failed to install paired script reference metadata: {error}"
+        ))
+    })?;
+    app.world.insert_resource(reference_fields);
     app.world.insert_resource(resource);
     Ok(())
 }

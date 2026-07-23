@@ -101,7 +101,7 @@ impl PlayModeBackend for ReplacementBackend {
 }
 
 fn replacement_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
-    let descriptor = ComponentDescriptor::new(
+    let descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("test.replacement.Marker").unwrap(),
         "ReplacementMarker",
         "Replacement Marker",

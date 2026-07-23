@@ -35,16 +35,9 @@ impl EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
     fn initialize_gpu() -> Result<Option<Self>, slint::PlatformError> {
         slint::BackendSelector::new().select()?;
-        let gpu = match create_editor_gpu() {
-            Ok(gpu) => gpu,
-            Err(err) => {
-                tracing::warn!(
-                    target: "viewport",
-                    "shared editor GPU unavailable; viewport rendering is disabled: {err}"
-                );
-                return Ok(None);
-            }
-        };
+        let gpu = create_editor_gpu().map_err(|error| {
+            slint::PlatformError::from(format!("failed to initialize the editor GPU: {error}"))
+        })?;
         Ok(Some(Self { gpu }))
     }
 

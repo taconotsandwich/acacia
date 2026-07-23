@@ -1,22 +1,29 @@
 use super::*;
 
+#[cfg(feature = "native-plugin-dylib")]
+pub(crate) fn lock_native_plugin_fixture() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 use crate::asset_data::data_dir_candidates;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 use crate::coreclr_host::resolve_engine_bridge_dll;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 use crate::managed_scripts::load_native_plugins;
+#[cfg(feature = "scripting")]
 use crate::pending_scripts::{
     attach_pending_managed_scripts, attach_pending_managed_scripts_report, script_type_id_from_name,
 };
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::persistence_protection_from_config;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 use crate::world_boot::apply_project_renderer_merge;
-#[cfg(all(feature = "acacia-render3d", feature = "acacia-ui"))]
-use crate::world_boot::ensure_visible_world;
 
+#[cfg(feature = "scripting")]
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
+#[cfg(feature = "scripting")]
 fn test_authored_fields(
     entries: &[(&str, acacia_scripting_core::field_tlv::AuthoredValue)],
 ) -> Vec<u8> {
@@ -27,11 +34,14 @@ fn test_authored_fields(
     acacia_scripting_core::field_tlv::encode_fields(&owned)
 }
 
+#[cfg(feature = "scripting")]
 fn empty_test_authored_fields() -> Vec<u8> {
     acacia_scripting_core::field_tlv::encode_fields(&[])
 }
 
+#[cfg(feature = "scripting")]
 mod support;
+#[cfg(feature = "scripting")]
 use support::*;
 
 fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
@@ -44,6 +54,7 @@ fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     }
 }
 
+#[cfg(any(feature = "acacia-render2d", feature = "scripting"))]
 fn runtime_2d_config() -> RuntimeConfig {
     runtime_config_with_packages(&[
         "acacia-core",
@@ -61,20 +72,32 @@ fn runtime_2d_config() -> RuntimeConfig {
     ])
 }
 
+#[cfg(feature = "scripting")]
 fn runtime_3d_config() -> RuntimeConfig {
     RuntimeConfig::default_3d()
 }
 
+#[cfg(feature = "scripting")]
 mod attach_batch;
 mod execution_lifecycle;
+#[cfg(feature = "scripting")]
 mod managed_reference;
+#[cfg(feature = "native-plugin-dylib")]
 mod native_plugins;
+#[cfg(feature = "scripting")]
 mod pending_attach;
+#[cfg(feature = "scripting")]
 mod pending_fields;
+#[cfg(feature = "scripting")]
 mod pending_references;
+#[cfg(feature = "scripting")]
 mod pending_transactions;
 mod platform;
 mod render_2d;
+#[cfg(any(
+    feature = "scripting",
+    all(feature = "acacia-video", not(feature = "server"))
+))]
 mod render_pipeline;
 mod runtime_config_cases;
 mod source_layout;

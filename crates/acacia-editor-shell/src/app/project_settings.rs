@@ -4,8 +4,8 @@ use acacia_editor::settings_fields::SettingsCategory;
 /// per settings provider the shell links. editor-core stays decoupled from the
 /// provider crates and is handed this concrete `(key, label, schema)` list at
 /// construction; each entry's `key`/`label` come from the provider's
-/// `SettingsProvider::KEY`/`DISPLAY_NAME` and its `schema()` describes the
-/// editable fields.
+/// `SettingsProvider::KEY` and `AuthoringSettingsProvider` metadata describe
+/// the editable fields.
 ///
 /// Each provider crate is a shell dependency so its `(key, label, schema)` can
 /// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation`
@@ -19,13 +19,11 @@ use acacia_editor::settings_fields::SettingsCategory;
 /// A terrain section requires a `TerrainConfig: SettingsProvider` to exist first;
 /// only then does linking its crate become worthwhile.
 ///
-/// `NavigationConfig` does not override `SettingsProvider::schema()` (it returns
-/// the empty default), so its category currently renders no editable fields --
-/// the same situation as `Physics2DConfig`. It is still injected so the editor
-/// and runtime register the same set of providers; the section gains fields once
-/// the provider supplies a schema.
+/// `NavigationConfig` uses the empty authoring schema, so its category currently
+/// renders no editable fields. It is still injected so the editor and runtime
+/// register the same set of providers.
 pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
-    use acacia_app::SettingsProvider as _;
+    use acacia_app::{AuthoringSettingsProvider as _, SettingsProvider as _};
     #[allow(unused_mut)]
     let mut categories = vec![
         SettingsCategory::new(

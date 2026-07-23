@@ -107,10 +107,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
     let registry = acacia_node::NodeComponentRegistry::new();
     let loaded = acacia_node::load::load_node_file(&mut app.world, &registry, &file).unwrap();
     let source = loaded.root_entities[0];
-    let cloned = app
-        .world
-        .clone_entity_recursive(source, None, None)
-        .unwrap();
+    let cloned = app.world.clone_entity_recursive(source, None).unwrap();
     app.world.assign_id(cloned);
 
     assert_eq!(

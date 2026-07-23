@@ -91,13 +91,13 @@ impl App {
         }
         if self.world.get_resource::<T>().is_none() {
             let config = T::default();
-            config.apply_to_world(&mut self.world);
-            self.world.insert_resource(config);
+            let apply = config.prepare_apply(&self.world).unwrap_or_else(|error| {
+                panic!("default settings '{}' are invalid: {error}", T::KEY)
+            });
+            apply(&mut self.world);
         }
         let registry = self.world.resource_mut::<SettingsRegistry>();
-        if registry.get(T::KEY).is_none() {
-            registry.register::<T>();
-        }
+        registry.register::<T>();
         self
     }
     /// Build a `Schedule` by temporarily wrapping an existing `World` in an
