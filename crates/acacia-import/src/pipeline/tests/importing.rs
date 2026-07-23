@@ -298,9 +298,10 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
 
 #[test]
 fn import_file_preserves_canonical_registry_subasset_identity() {
-    let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
-    let state_dir = make_temp_dir();
+    let project_dir = make_temp_dir();
+    let asset_dir = project_dir.join("assets");
+    let cache_dir = project_dir.join(".acacia-cache/test");
+    fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_id = acacia_core::AssetId::new();
     let subasset_id = acacia_core::AssetId::new();
@@ -326,8 +327,8 @@ type_name = "Material"
 labels = []
 "#
     );
-    let registry_path = state_dir.join("assets.registry");
-    let manifest_path = state_dir.join("import.manifest");
+    let registry_path = project_dir.join("assets.registry");
+    let manifest_path = project_dir.join("import.manifest");
     fs::write(&registry_path, registry_toml).expect("write registry");
 
     let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
@@ -354,9 +355,8 @@ labels = []
         .join(format!("{subasset_id}.bin"))
         .exists());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
-    fs::remove_dir_all(&state_dir).ok();
+    drop(pipeline);
+    fs::remove_dir_all(&project_dir).ok();
 }
 
 #[test]

@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex};
 
 fn make_temp_dir() -> PathBuf {
     let id = acacia_core::AssetId::new();
-    let dir = std::env::temp_dir().join(format!("acacia-test-{}", id));
+    let dir = std::env::temp_dir()
+        .join(format!("acacia-test-{}", id))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }

@@ -88,7 +88,9 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
 
 fn unique_tmp(prefix: &str) -> PathBuf {
     let id = AssetId::new();
-    let dir = std::env::temp_dir().join(format!("{prefix}-{id}"));
+    let dir = std::env::temp_dir()
+        .join(format!("{prefix}-{id}"))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create tmpdir");
     dir
 }

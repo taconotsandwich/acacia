@@ -14,6 +14,7 @@ use super::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, Im
 
 impl ImportPipeline {
     pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, AssetRegistryError> {
+        self.ensure_writer_lease()?;
         let importable_files = self.discover_importable_files()?;
 
         for file_path in &importable_files {
@@ -85,6 +86,7 @@ impl ImportPipeline {
         path: &Path,
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
+        self.ensure_writer_lease()?;
         let importer_id = self.select_importer(path, options.importer_id.as_deref())?;
         let relative_path = self.relative_asset_path(path);
         let registry_path = self.registry_asset_path(path);

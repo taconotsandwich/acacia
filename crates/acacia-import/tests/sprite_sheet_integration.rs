@@ -15,7 +15,9 @@ use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-render2d-spritesheet-int-{label}-{id}"));
+    let path = std::env::temp_dir()
+        .join(format!("acacia-render2d-spritesheet-int-{label}-{id}"))
+        .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }

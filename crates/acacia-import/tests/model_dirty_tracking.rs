@@ -50,7 +50,9 @@ use acacia_import::ImportPipeline;
 use acacia_import::ObjImporter;
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
+    let dir = std::env::temp_dir()
+        .join(format!("acacia-model-dirty-{label}-{}", AssetId::new()))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }
@@ -199,8 +201,10 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
 #[test]
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 fn animation_package_transitions_invalidate_and_replace_model_outputs() {
-    let asset_dir = make_temp_dir("animation-toggle-assets");
-    let cache_dir = make_temp_dir("animation-toggle-cache");
+    let project_dir = make_temp_dir("animation-toggle-project");
+    let asset_dir = project_dir.join("assets");
+    let cache_dir = project_dir.join(".acacia-cache/test");
+    fs::create_dir_all(&asset_dir).expect("create asset directory");
     let source = asset_dir.join("skinned.gltf");
     fs::copy(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -208,7 +212,7 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
         &source,
     )
     .expect("copy skinned glTF fixture");
-    let registry_path = cache_dir.join("assets.registry");
+    let registry_path = project_dir.join("assets.registry");
     let manifest_path = cache_dir.join("import.manifest");
     let animation_types = [
         "Skeleton",
@@ -280,6 +284,6 @@ fn animation_package_transitions_invalidate_and_replace_model_outputs() {
             .is_none_or(|type_name| !animation_types.contains(&type_name))
     }));
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    drop(static_again);
+    fs::remove_dir_all(&project_dir).ok();
 }

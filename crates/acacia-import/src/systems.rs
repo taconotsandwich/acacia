@@ -15,6 +15,15 @@ pub fn poll_watcher_system(
     server: Res<AssetServer>,
 ) {
     let events = watcher.drain();
+    let attempted_import = events
+        .iter()
+        .any(|event| matches!(event, WatchEvent::Modified(_) | WatchEvent::Created(_)));
+    if attempted_import {
+        if let Err(error) = pipeline.ensure_writer_lease() {
+            tracing::error!(%error, "asset watcher could not begin import batch");
+            return;
+        }
+    }
     for event in events {
         match &event {
             WatchEvent::Modified(path) | WatchEvent::Created(path) => {
@@ -50,6 +59,11 @@ pub fn poll_watcher_system(
                     server.mark_missing(entry.id);
                 }
             }
+        }
+    }
+    if attempted_import {
+        if let Err(error) = pipeline.save_state() {
+            tracing::error!(%error, "asset watcher failed to publish import state");
         }
     }
 }

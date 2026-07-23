@@ -21,8 +21,11 @@ mod paths;
 mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
+#[path = "pipeline/writer_lease.rs"]
+mod writer_lease;
 
 pub use fingerprint::{compose_importer_fingerprint_salt, compute_input_fingerprint};
+pub use state::write_empty_import_manifest;
 
 pub struct ImportPipeline {
     registry: AssetRegistry,
@@ -31,6 +34,7 @@ pub struct ImportPipeline {
     cache_dir: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
+    writer_lease: Option<writer_lease::ProjectImportWriterLease>,
 }
 
 impl acacia_ecs::Resource for ImportPipeline {}
@@ -109,6 +113,7 @@ impl ImportPipeline {
             cache_dir: cache_dir.into(),
             asset_dir: asset_dir.into(),
             target,
+            writer_lease: None,
         }
     }
 

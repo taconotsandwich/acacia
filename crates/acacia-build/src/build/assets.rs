@@ -2,10 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    resolve_node_instance_source, AssetRegistry, ImportManifest, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
+    resolve_node_instance_source, AssetRegistry, NodeInstanceAsset, ResolvedNodeInstanceSource,
 };
-use acacia_import::{project_importer_registry, HostPluginRole};
+use acacia_import::{project_importer_registry, write_empty_import_manifest, HostPluginRole};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
@@ -70,11 +69,7 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
         .map_err(|error| CliError::Other(error.to_string()))?;
 
     if !ctx.asset_dir.exists() {
-        std::fs::create_dir_all(&ctx.cache_dir)?;
-        let manifest = ImportManifest::new().to_toml().map_err(|error| {
-            CliError::Other(format!("failed to create import manifest: {error}"))
-        })?;
-        std::fs::write(ctx.cache_dir.join("import.manifest"), manifest)?;
+        write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir)?;
         eprintln!("  no assets/ directory, wrote an empty import manifest");
         return Ok(());
     }

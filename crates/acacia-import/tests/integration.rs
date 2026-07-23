@@ -11,7 +11,9 @@ use acacia_import::{CopyImporter, ImportPipeline};
 // Generate a unique temp directory path using a random AssetId.
 fn make_temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let dir = std::env::temp_dir().join(format!("acacia-integ-{}-{}", label, id));
+    let dir = std::env::temp_dir()
+        .join(format!("acacia-integ-{}-{}", label, id))
+        .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }

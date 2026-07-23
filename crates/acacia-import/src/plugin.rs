@@ -100,8 +100,9 @@ mod tests {
     /// reports strip cleanly against the pipeline's `asset_dir`, keeping the
     /// re-imported asset id equal to the one loaded up front.
     fn canonical_temp_dir(tag: &str) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("acacia-watcher-plugin-{tag}-{}", AssetId::new()));
+        let dir = std::env::temp_dir()
+            .join(format!("acacia-watcher-plugin-{tag}-{}", AssetId::new()))
+            .join("assets");
         std::fs::create_dir_all(&dir).expect("create temp dir");
         std::fs::canonicalize(&dir).unwrap_or(dir)
     }
