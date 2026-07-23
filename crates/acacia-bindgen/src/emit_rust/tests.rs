@@ -209,7 +209,7 @@ fn generated_ffi_retention_is_package_gated() {
         "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
     ));
     assert!(output.contains(
-            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n        fn acacia_animator2d_play();"
+            "#[cfg(feature = \"acacia-render2d\")]\n        fn acacia_animator2d_play();"
         ));
     assert!(output.contains(
             "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
@@ -224,7 +224,7 @@ fn generated_ffi_retention_is_package_gated() {
             "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_emitter_get as *const () as usize);"
         ));
     assert!(output.contains(
-            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n    black_box(acacia_animator2d_play as *const () as usize);"
+            "#[cfg(feature = \"acacia-render2d\")]\n    black_box(acacia_animator2d_play as *const () as usize);"
         ));
 }
 

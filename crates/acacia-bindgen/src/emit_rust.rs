@@ -316,12 +316,6 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
             "internal-core3d".to_string(),
         ]);
     }
-    if function.name.starts_with("acacia_animator2d") {
-        return FfiRetentionCfg::All(vec![
-            "acacia-animation".to_string(),
-            "acacia-render2d".to_string(),
-        ]);
-    }
     // Blend-shape entry points on SkinnedMeshRenderer are only compiled when
     // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
     // is present, which additionally requires `acacia-animation` on top of

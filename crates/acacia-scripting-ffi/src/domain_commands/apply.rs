@@ -15,7 +15,7 @@ pub(super) fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCom
         DomainCommand::Physics2d(cmd) => super::physics2d::apply(world, cmd),
         #[cfg(feature = "acacia-animation")]
         DomainCommand::Animation(cmd) => super::animation::apply(world, cmd),
-        #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
+        #[cfg(feature = "acacia-render2d")]
         DomainCommand::Animation2d(cmd) => super::animation2d::apply(world, cmd),
     }
 }
