@@ -8,7 +8,9 @@ use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
 use acacia_render::camera_source::CameraSourceKind;
-use acacia_render::config::compile_authored_renderer;
+use acacia_render::config::{
+    authored_feature_required_package, compile_authored_renderer, PipelineConfig,
+};
 use acacia_render::settings::RenderPipelineSettings;
 
 use crate::build::BuildContext;
@@ -117,12 +119,60 @@ fn compile_project_renderer_payload(ctx: &BuildContext) -> Result<Option<Vec<u8>
             "failed to compile project renderer '{renderer_ref}': {error}"
         ))
     })?;
+    validate_renderer_packages(ctx, &config, renderer_ref)?;
     let payload = config.to_binary().map_err(|error| {
         CliError::Other(format!(
             "failed to encode compiled project renderer: {error}"
         ))
     })?;
     Ok(Some(payload))
+}
+
+/// The engine package whose crate hosts the boot-time renderer applier (the
+/// scripting-FFI feature builder reached through `acacia-script-cs`). A build
+/// that bakes any renderer payload must enable it, or nothing applies the
+/// payload at boot.
+const SCRIPTING_APPLIER_PACKAGE: &str = "acacia-script-cs";
+
+/// Reject a compiled renderer this build cannot honor at runtime, before its
+/// payload is baked into the manifest.
+///
+/// Every authored feature's concrete `RenderFeature` is implemented by exactly
+/// one engine package (the render catalog records which). If the build has not
+/// enabled that package, the runtime's boot-time feature builder has no way to
+/// construct the feature -- the authored renderer would fail at player startup
+/// rather than at build. So catch it here with an actionable message. A build
+/// that bakes any renderer at all also needs the scripting package that hosts
+/// the applier, since a payload with no applier is silently inert.
+fn validate_renderer_packages(
+    ctx: &BuildContext,
+    config: &PipelineConfig,
+    renderer_ref: &str,
+) -> Result<(), CliError> {
+    for feature in &config.features {
+        let Some(required) = authored_feature_required_package(&feature.id) else {
+            continue;
+        };
+        if !ctx.engine_packages.contains(required) {
+            return Err(CliError::Other(format!(
+                "project renderer '{renderer_ref}' authors feature '{feature_id}', whose \
+                 implementation ships in the '{required}' engine package, but this build does \
+                 not enable it. Either add the '{required}' package to the build, or remove \
+                 '{feature_id}' from the authored renderer.",
+                feature_id = feature.id,
+            )));
+        }
+    }
+    if !ctx.engine_packages.contains(SCRIPTING_APPLIER_PACKAGE) {
+        return Err(CliError::Other(format!(
+            "project renderer '{renderer_ref}' bakes a renderer pipeline, but this build does \
+             not enable the '{SCRIPTING_APPLIER_PACKAGE}' engine package that hosts the \
+             boot-time renderer applier, so the payload would never be applied. Either add the \
+             '{SCRIPTING_APPLIER_PACKAGE}' package to the build, or remove the authored renderer \
+             selection."
+        )));
+    }
+    Ok(())
 }
 
 /// A build is 2D-only -- and therefore selects the Camera2D renderer -- when it

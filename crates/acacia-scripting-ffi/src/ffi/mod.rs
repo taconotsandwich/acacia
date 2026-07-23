@@ -77,7 +77,7 @@ pub mod physics_debug;
 #[cfg(feature = "acacia-physics3d")]
 pub mod physics_query;
 pub mod profiler;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
 pub mod render_pipeline;
 #[cfg(feature = "acacia-physics3d")]
 pub mod rigidbody;

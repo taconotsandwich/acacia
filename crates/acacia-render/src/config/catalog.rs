@@ -21,6 +21,15 @@ pub struct AuthoredFeatureDescriptor {
     pub authored_type: &'static str,
     pub feature_id: &'static str,
     pub domain: AuthoredFeatureDomain,
+    /// The engine package whose crate implements this feature's concrete
+    /// `RenderFeature`. A build that bakes an authored renderer referencing this
+    /// feature must enable this package, or the runtime has no way to construct
+    /// it. This is distinct from `domain`: `domain` records which renderer kind
+    /// may *author* the feature, while this records which package *implements*
+    /// it. `acacia::composite`, for example, is `Shared` (any renderer may
+    /// author it) yet implemented by `acacia-material`, so it requires the
+    /// `acacia-render3d` package.
+    pub required_package: &'static str,
     pub replacement_supported: bool,
 }
 
@@ -28,12 +37,14 @@ const fn descriptor(
     authored_type: &'static str,
     feature_id: &'static str,
     domain: AuthoredFeatureDomain,
+    required_package: &'static str,
     replacement_supported: bool,
 ) -> AuthoredFeatureDescriptor {
     AuthoredFeatureDescriptor {
         authored_type,
         feature_id,
         domain,
+        required_package,
         replacement_supported,
     }
 }
@@ -42,85 +53,151 @@ const SHARED: AuthoredFeatureDomain = AuthoredFeatureDomain::Shared;
 const RENDERER_2D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer2D;
 const RENDERER_3D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer3D;
 
+/// Engine package ids that implement authored render features. Each catalog
+/// entry names the one whose crate constructs its `RenderFeature`.
+const PKG_RENDER2D: &str = "acacia-render2d";
+const PKG_RENDER3D: &str = "acacia-render3d";
+const PKG_UI: &str = "acacia-ui";
+
 const FEATURES: &[AuthoredFeatureDescriptor] = &[
     descriptor(
         "AcaciaShadowFeature",
         "acacia::shadow_csm",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
     descriptor(
         "AcaciaForwardPlusLightingFeature",
         "acacia::forward_plus_lighting",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaGBufferFeature", "acacia::gbuffer", RENDERER_3D, true),
+    descriptor(
+        "AcaciaGBufferFeature",
+        "acacia::gbuffer",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaDepthCopyFeature",
         "acacia::depth_copy",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaDecalFeature", "acacia::decals", RENDERER_3D, true),
-    descriptor("AcaciaSsaoFeature", "acacia::ssao", RENDERER_3D, true),
+    descriptor(
+        "AcaciaDecalFeature",
+        "acacia::decals",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
+        "AcaciaSsaoFeature",
+        "acacia::ssao",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaDeferredLightingFeature",
         "acacia::deferred_lighting",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
     descriptor(
         "AcaciaOpaqueFeature",
         "acacia::opaque_unlit",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaSkyboxFeature", "acacia::skybox", RENDERER_3D, true),
+    descriptor(
+        "AcaciaSkyboxFeature",
+        "acacia::skybox",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaTransparentFeature",
         "acacia::transparent",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaBloomFeature", "acacia::bloom", SHARED, true),
+    descriptor(
+        "AcaciaBloomFeature",
+        "acacia::bloom",
+        SHARED,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaColorGradingFeature",
         "acacia::color_grading",
         SHARED,
+        PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaTonemapFeature", "acacia::tonemap", SHARED, true),
+    descriptor(
+        "AcaciaTonemapFeature",
+        "acacia::tonemap",
+        SHARED,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaAntiAliasingFeature",
         "acacia::anti_aliasing",
         SHARED,
+        PKG_RENDER3D,
         true,
     ),
     descriptor(
         "AcaciaRender2DFeature",
         "acacia::render2d",
         RENDERER_2D,
+        PKG_RENDER2D,
         true,
     ),
     descriptor(
         "AcaciaUiWorldSpaceFeature",
         "acacia::ui_world_space",
         SHARED,
+        PKG_UI,
         true,
     ),
     descriptor(
         "AcaciaUiScreenCameraFeature",
         "acacia::ui_screen_camera",
         SHARED,
+        PKG_UI,
         true,
     ),
-    descriptor("AcaciaUiOverlayFeature", "acacia::ui_overlay", SHARED, true),
-    descriptor("AcaciaCompositeFeature", "acacia::composite", SHARED, true),
+    descriptor(
+        "AcaciaUiOverlayFeature",
+        "acacia::ui_overlay",
+        SHARED,
+        PKG_UI,
+        true,
+    ),
+    descriptor(
+        "AcaciaCompositeFeature",
+        "acacia::composite",
+        SHARED,
+        PKG_RENDER3D,
+        true,
+    ),
     descriptor(
         "AcaciaIndirectDrawFeature",
         "acacia::indirect_draw",
         RENDERER_3D,
+        PKG_RENDER3D,
         true,
     ),
 ];
@@ -139,6 +216,19 @@ pub fn authored_feature_descriptor(
     FEATURES
         .iter()
         .find(|descriptor| descriptor.authored_type == authored_type)
+}
+
+/// The engine package that implements the concrete `RenderFeature` for a
+/// canonical feature id (e.g. `acacia::composite`), or `None` if the id is not a
+/// catalog feature. Build-time validation uses this to reject a baked renderer
+/// that references a feature whose implementing package the build has not
+/// enabled -- the runtime would otherwise have no way to construct it.
+#[must_use]
+pub fn authored_feature_required_package(feature_id: &str) -> Option<&'static str> {
+    FEATURES
+        .iter()
+        .find(|descriptor| descriptor.feature_id == feature_id)
+        .map(|descriptor| descriptor.required_package)
 }
 
 pub(crate) fn normalize_feature_settings(
@@ -421,94 +511,5 @@ fn normalize_skybox(out: &mut Table, source: &Table) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The canonical native-backed feature set the build-time compiler resolves,
-    /// as `(managed authored type, engine feature id)` pairs. The managed side
-    /// asserts the identical set from the other direction (its concrete feature
-    /// classes and their `IsNativeBacked` flags) in the C# test
-    /// `AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds`
-    /// (dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs).
-    /// Adding a native feature means updating both sides; whichever drifts fails.
-    const CANONICAL: &[(&str, &str)] = &[
-        ("AcaciaShadowFeature", "acacia::shadow_csm"),
-        (
-            "AcaciaForwardPlusLightingFeature",
-            "acacia::forward_plus_lighting",
-        ),
-        ("AcaciaGBufferFeature", "acacia::gbuffer"),
-        ("AcaciaDepthCopyFeature", "acacia::depth_copy"),
-        ("AcaciaDecalFeature", "acacia::decals"),
-        ("AcaciaSsaoFeature", "acacia::ssao"),
-        ("AcaciaDeferredLightingFeature", "acacia::deferred_lighting"),
-        ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
-        ("AcaciaSkyboxFeature", "acacia::skybox"),
-        ("AcaciaTransparentFeature", "acacia::transparent"),
-        ("AcaciaBloomFeature", "acacia::bloom"),
-        ("AcaciaColorGradingFeature", "acacia::color_grading"),
-        ("AcaciaTonemapFeature", "acacia::tonemap"),
-        ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
-        ("AcaciaRender2DFeature", "acacia::render2d"),
-        ("AcaciaUiWorldSpaceFeature", "acacia::ui_world_space"),
-        ("AcaciaUiScreenCameraFeature", "acacia::ui_screen_camera"),
-        ("AcaciaUiOverlayFeature", "acacia::ui_overlay"),
-        ("AcaciaCompositeFeature", "acacia::composite"),
-        ("AcaciaIndirectDrawFeature", "acacia::indirect_draw"),
-    ];
-
-    fn sorted<T: Clone + Ord>(mut values: Vec<T>) -> Vec<T> {
-        values.sort();
-        values
-    }
-
-    #[test]
-    fn catalog_matches_canonical_native_backed_set() {
-        let actual = sorted(
-            FEATURES
-                .iter()
-                .map(|feature| (feature.authored_type, feature.feature_id))
-                .collect(),
-        );
-        let expected = sorted(CANONICAL.to_vec());
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn catalog_entries_are_unique() {
-        let mut types = sorted(FEATURES.iter().map(|f| f.authored_type).collect());
-        let mut ids = sorted(FEATURES.iter().map(|f| f.feature_id).collect());
-        let type_count = types.len();
-        let id_count = ids.len();
-        types.dedup();
-        ids.dedup();
-        assert_eq!(
-            types.len(),
-            type_count,
-            "duplicate authored type in catalog"
-        );
-        assert_eq!(ids.len(), id_count, "duplicate feature id in catalog");
-    }
-
-    #[test]
-    fn every_descriptor_normalizes_default_settings() {
-        // Each catalog entry the compiler may encounter must yield valid default
-        // settings from an empty authored source, so an authored feature with no
-        // overrides bakes cleanly.
-        for feature in FEATURES {
-            normalize_feature_settings(feature, &Table::new()).unwrap_or_else(|error| {
-                panic!(
-                    "{} failed to normalize defaults: {error}",
-                    feature.authored_type
-                )
-            });
-        }
-    }
-
-    #[test]
-    fn lookup_resolves_fully_qualified_managed_type() {
-        let descriptor = authored_feature_descriptor("Acacia.Engine.AcaciaGBufferFeature")
-            .expect("fully qualified managed type resolves");
-        assert_eq!(descriptor.feature_id, "acacia::gbuffer");
-    }
-}
+#[path = "catalog_tests.rs"]
+mod tests;

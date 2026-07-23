@@ -269,6 +269,7 @@ enum FfiRetentionCfg {
     None,
     Feature(String),
     All(Vec<String>),
+    Any(Vec<String>),
 }
 
 fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
@@ -284,6 +285,14 @@ fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "{indent}#[cfg(all({features}))]").unwrap();
+        }
+        FfiRetentionCfg::Any(packages) => {
+            let features = packages
+                .iter()
+                .map(|package| format!("feature = \"{package}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "{indent}#[cfg(any({features}))]").unwrap();
         }
     }
 }
@@ -324,6 +333,16 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         return FfiRetentionCfg::All(vec![
             "acacia-render3d".to_string(),
             "acacia-animation".to_string(),
+        ]);
+    }
+    // The render-pipeline feature builder is compiled in any build with a
+    // renderer package -- a 2D-only player constructs its authored render2d/ui
+    // features through the same entry points -- so these natives must be
+    // retained under either renderer feature, not the 3D one alone.
+    if function.name.starts_with("acacia_render_pipeline") {
+        return FfiRetentionCfg::Any(vec![
+            "acacia-render2d".to_string(),
+            "acacia-render3d".to_string(),
         ]);
     }
     let package = function.package.trim();

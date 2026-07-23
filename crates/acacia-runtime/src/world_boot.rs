@@ -280,11 +280,16 @@ pub(crate) fn apply_project_renderer_merge(
 /// Merge a decoded renderer pipeline onto the live pipeline through the render
 /// crate's composition authority (reached via the scripting-FFI feature
 /// builder, the single crate that constructs the concrete downstream features).
+///
+/// Available whenever the build carries scripting plus at least one renderer
+/// package: the feature builder constructs 2D features (render2d, ui overlays)
+/// under `acacia-render2d` and the full 3D stack under `acacia-render3d`, so a
+/// 2D-only player can honor an authored 2D camera renderer.
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "acacia-render",
     feature = "scripting",
-    feature = "acacia-render3d"
+    any(feature = "acacia-render2d", feature = "acacia-render3d")
 ))]
 fn apply_compiled_renderer(
     world: &mut acacia_ecs::World,
@@ -296,14 +301,19 @@ fn apply_compiled_renderer(
     Ok(())
 }
 
-/// Fallback for render-capable builds without the concrete feature builder
-/// (the builder lives behind `acacia-render3d`, alongside the material/post
-/// feature crates). A baked payload cannot be honored here, so surface it as a
-/// hard failure rather than silently dropping the authored renderer.
+/// Fallback for render-capable builds without the concrete feature builder. The
+/// builder lives in the scripting-FFI crate and needs both `scripting` and a
+/// renderer package (`acacia-render2d` or `acacia-render3d`) to construct any
+/// authored feature; a render-core-only or scripting-less build has neither. A
+/// baked payload cannot be honored here, so surface it as a hard failure rather
+/// than silently dropping the authored renderer.
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "acacia-render",
-    not(all(feature = "scripting", feature = "acacia-render3d"))
+    not(all(
+        feature = "scripting",
+        any(feature = "acacia-render2d", feature = "acacia-render3d")
+    ))
 ))]
 fn apply_compiled_renderer(
     _world: &mut acacia_ecs::World,
@@ -311,7 +321,7 @@ fn apply_compiled_renderer(
 ) -> Result<(), RuntimeError> {
     Err(RuntimeError::Startup(
         "project baked a renderer pipeline, but this build lacks the render feature builder \
-         (requires the acacia-render3d package)"
+         (requires scripting plus a renderer package: acacia-render2d or acacia-render3d)"
             .to_string(),
     ))
 }

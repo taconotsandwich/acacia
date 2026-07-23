@@ -8,7 +8,8 @@ mod merge;
 mod validation;
 
 pub use catalog::{
-    authored_feature_descriptor, AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
+    authored_feature_descriptor, authored_feature_required_package, AuthoredFeatureDescriptor,
+    AuthoredFeatureDomain, RendererContext,
 };
 pub use compiler::compile_authored_renderer;
 pub use merge::merge_pipeline_config_into;
