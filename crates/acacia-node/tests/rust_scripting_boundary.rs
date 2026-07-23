@@ -19,6 +19,9 @@ fn node(id: Uuid, parent: Option<Uuid>, scripts: acacia_binary::Table) -> NodeDa
         order: 0,
         parent,
         dimension: Some("2d".to_owned()),
+        #[cfg(feature = "dimension-3d")]
+        transform_3d: None,
+        #[cfg(feature = "dimension-2d")]
         transform_2d: Some(Transform2DData::default()),
         components: acacia_binary::Table::new(),
         scripts,
