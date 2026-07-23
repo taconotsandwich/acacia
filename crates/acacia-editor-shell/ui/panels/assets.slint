@@ -26,7 +26,7 @@ export component AssetsPanel inherits Rectangle {
     property <length> folder-pane-width: 200px;
     property <length> folder-pane-min: 120px;
     property <length> folder-pane-max: 400px;
-    property <length> summary-height: EditorBridge.has-asset-selection ? 34px : 0px;
+    property <length> summary-height: EditorBridge.has-asset-selection ? Theme.asset-summary-height : 0px;
     // The full-width header sits above BOTH panes; everything below it offsets by
     // the toolbar height.
     property <length> body-top: Theme.toolbar-height;
@@ -231,7 +231,7 @@ export component AssetsPanel inherits Rectangle {
         x: root.folder-pane-width;
         y: root.body-top;
         width: root.content-width;
-        height: 34px;
+        height: Theme.asset-summary-height;
         background: Theme.header-bg;
         clip: true;
         Rectangle {

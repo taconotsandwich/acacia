@@ -156,8 +156,8 @@ export component AssetListView inherits ScrollView {
                                     // kind shows its tinted Heroicon glyph instead of the
                                     // placeholder swatch (see AssetRow.has-thumbnail/icon).
                                     Rectangle {
-                                        width: 22px;
-                                        height: 22px;
+                                        width: Theme.asset-list-thumb-size;
+                                        height: Theme.asset-list-thumb-size;
                                         y: (parent.height - self.height) / 2;
                                         if tile.has-thumbnail: Image {
                                             source: tile.thumbnail;
