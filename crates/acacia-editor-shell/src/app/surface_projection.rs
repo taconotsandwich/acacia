@@ -67,6 +67,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
     target.set_panel_drag_title(source.get_panel_drag_title());
     target.set_assets_list_view(source.get_assets_list_view());
+    target.set_asset_thumb_zoom(source.get_asset_thumb_zoom());
     target.set_component_filter(source.get_component_filter());
     target.set_reference_filter(source.get_reference_filter());
     target.set_reference_kind(source.get_reference_kind());

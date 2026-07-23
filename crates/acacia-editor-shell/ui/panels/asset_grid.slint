@@ -11,8 +11,12 @@ export component AssetGridView inherits ScrollView {
     callback show-item-menu(length, length);
                     width: 100%;
                     height: 100%;
-                    property <length> tile-w: 96px;
-                    property <length> tile-h: 116px;
+                    // Thumbnail-zoom drives tile width and preview height; the caption
+                    // rows and their inter-child gaps stay fixed, so at zoom 1.0 every
+                    // size equals the former 96x116 tile exactly.
+                    property <length> tile-w: Theme.asset-tile-w * EditorBridge.asset-thumb-zoom;
+                    property <length> tile-preview: Theme.asset-tile-preview * EditorBridge.asset-thumb-zoom;
+                    property <length> tile-h: self.tile-preview + (2 * Theme.spacing-tight) + Theme.asset-tile-caption-block;
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
                     property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
@@ -74,7 +78,7 @@ export component AssetGridView inherits ScrollView {
                                         // outside the two icon-size tokens by design.
                                         icon-size: 32px;
                                         width: 100%;
-                                        height: 60px;
+                                        height: root.tile-preview;
                                     }
                                     Text {
                                         text: folder.name;
@@ -145,7 +149,7 @@ export component AssetGridView inherits ScrollView {
                                     spacing: Theme.spacing-tight;
                                     Rectangle {
                                         width: 100%;
-                                        height: 60px;
+                                        height: root.tile-preview;
                                         // Image assets show their decoded preview; every
                                         // other kind shows its tinted Heroicon glyph
                                         // centered in the tile (see has-thumbnail/icon).

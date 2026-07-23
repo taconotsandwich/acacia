@@ -1,7 +1,7 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, FlatSlider, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -27,6 +27,9 @@ export component AssetsPanel inherits Rectangle {
     property <length> folder-pane-min: 120px;
     property <length> folder-pane-max: 400px;
     property <length> summary-height: EditorBridge.has-asset-selection ? Theme.asset-summary-height : 0px;
+    // The thumbnail-zoom footer claims a status-strip band off the content region's
+    // bottom in grid view; the dense list has no zoom slider, so it claims nothing.
+    property <length> footer-height: EditorBridge.assets-list-view ? 0px : Theme.status-height;
     // The full-width header sits above BOTH panes; everything below it offsets by
     // the toolbar height.
     property <length> body-top: Theme.toolbar-height;
@@ -316,7 +319,36 @@ export component AssetsPanel inherits Rectangle {
         x: root.folder-pane-width;
         y: root.content-top;
         width: root.content-width;
-        height: Math.max(0px, root.height - root.content-top);
+        height: Math.max(0px, root.height - root.content-top - root.footer-height);
+    }
+
+    // Grid-view thumbnail-zoom footer: a status-strip band docked at the content
+    // region's bottom edge (Unity Project-window style), hidden in the dense list.
+    // Its right-aligned slider scales the thumbnail grid; commit-on-release.
+    if !EditorBridge.assets-list-view: Rectangle {
+        x: root.folder-pane-width;
+        y: root.height - Theme.status-height;
+        width: root.content-width;
+        height: Theme.status-height;
+        background: Theme.status-bg;
+        clip: true;
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+        FlatSlider {
+            x: parent.width - self.width - Theme.status-pad-h;
+            y: (parent.height - self.height) / 2;
+            width: 120px;
+            control-height: Theme.status-height;
+            minimum: 0.7;
+            maximum: 2.0;
+            value: EditorBridge.asset-thumb-zoom;
+            edited(v) => {
+                EditorBridge.asset-thumb-zoom = v;
+            }
+        }
     }
 
     // Splitter between the folder pane and the content area. A wide invisible
