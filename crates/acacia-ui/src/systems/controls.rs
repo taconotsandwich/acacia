@@ -145,11 +145,22 @@ pub(super) fn slider_fraction(node: &DomNode) -> f32 {
     acacia_ui_controls::fraction_of_value(min, max, slider_value(node))
 }
 
+/// Stream a computed slider value into the `value` attribute in canonical form,
+/// repainting only when the byte-identical text actually changes. The single
+/// write path shared by the pointer and keyboard drivers.
+fn write_slider_value(state: &mut UICanvasState, idx: u32, value: f32) {
+    let formatted = acacia_ui_controls::format_canonical(value);
+    let node = &mut state.dom.nodes[idx as usize];
+    if node.attribute("value") != Some(formatted.as_str()) {
+        node.set_attribute("value", &formatted);
+        state.dom.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+    }
+}
+
 /// Map a pointer x (canvas space) onto the slider track and write the resulting
-/// clamped value back to the `value` attribute, repainting only when it
-/// actually changes. Pointer positions outside the track clamp to `min`/`max`,
-/// which is what gives click-on-track and drag-past-the-edge their expected
-/// behaviour.
+/// clamped value back to the `value` attribute. Pointer positions outside the
+/// track clamp to `min`/`max`, which is what gives click-on-track and
+/// drag-past-the-edge their expected behaviour.
 pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32, pointer_x: f32) {
     let Some(rect) = absolute_layout_rect(state, idx) else {
         return;
@@ -157,12 +168,20 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
     let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
     let value =
         acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
-    let formatted = acacia_ui_controls::format_canonical(value);
-    let node = &mut state.dom.nodes[idx as usize];
-    if node.attribute("value") != Some(formatted.as_str()) {
-        node.set_attribute("value", &formatted);
-        state.dom.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
-    }
+    write_slider_value(state, idx, value);
+}
+
+/// Nudge a focused slider's value by a keyboard step and write the clamped
+/// result back through the same streaming path as the pointer driver.
+pub(super) fn step_slider_value(
+    state: &mut UICanvasState,
+    idx: u32,
+    op: acacia_ui_controls::StepOp,
+) {
+    let node = &state.dom.nodes[idx as usize];
+    let (min, max) = slider_range(node);
+    let stepped = acacia_ui_controls::step_value(slider_value(node), min, max, op);
+    write_slider_value(state, idx, stepped);
 }
 
 // ---------------------------------------------------------------------------

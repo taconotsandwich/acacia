@@ -21,6 +21,7 @@ pub fn ui_input_system(world: &mut World) {
         scroll_delta,
         typed_text,
         edit_keys,
+        slider_step,
     ) = {
         let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
             return;
@@ -68,6 +69,23 @@ pub fn ui_input_system(world: &mut World) {
             home: key_down("Keyboard/Home"),
             end: key_down("Keyboard/End"),
         };
+        // Slider stepping shares the arrow/home/end keys with text editing; they
+        // route by focused control kind, so at most one consumer acts per frame.
+        let slider_step = if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
+            Some(StepOp::Increment)
+        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
+            Some(StepOp::Decrement)
+        } else if key_down("Keyboard/PageUp") {
+            Some(StepOp::PageIncrement)
+        } else if key_down("Keyboard/PageDown") {
+            Some(StepOp::PageDecrement)
+        } else if key_down("Keyboard/Home") {
+            Some(StepOp::Home)
+        } else if key_down("Keyboard/End") {
+            Some(StepOp::End)
+        } else {
+            None
+        };
         (
             mx,
             my,
@@ -77,6 +95,7 @@ pub fn ui_input_system(world: &mut World) {
             scroll,
             typed_text,
             edit_keys,
+            slider_step,
         )
     };
 
@@ -187,26 +206,37 @@ pub fn ui_input_system(world: &mut World) {
             }
         }
 
-        // Native control focus: a pointer press focuses a text input, and a
-        // press anywhere else (another control, or empty space) blurs. Focus is
-        // canvas-level runtime state, mirrored onto `PseudoState::FOCUS` in the
-        // pseudo pass below so `:focus` keeps resolving.
+        // Native control focus: a pointer press focuses a text input or slider,
+        // and a press anywhere else (another control, or empty space) blurs.
+        // Focus is canvas-level runtime state, mirrored onto `PseudoState::FOCUS`
+        // in the pseudo pass below so `:focus` keeps resolving.
         if pointer_down.is_some() && !disabled_target {
             let focus_target = hovered_node
                 .and_then(|hovered| nearest_interactive_control(&state.dom, hovered))
                 .filter(|&idx| {
-                    control_kind(&state.dom.nodes[idx as usize]) == Some(ControlKind::TextInput)
+                    matches!(
+                        control_kind(&state.dom.nodes[idx as usize]),
+                        Some(ControlKind::TextInput | ControlKind::Slider)
+                    )
                 });
             if state.focused_node != focus_target {
                 if let Some(previous) = state.focused_node {
                     state.dom.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
                 }
                 if let Some(next) = focus_target {
-                    state.caret = state.dom.nodes[next as usize]
-                        .text_content
-                        .as_deref()
-                        .map(|text| text.chars().count())
-                        .unwrap_or(0);
+                    // Only a text input carries an editable caret; a slider seats
+                    // it at the origin.
+                    state.caret = if control_kind(&state.dom.nodes[next as usize])
+                        == Some(ControlKind::TextInput)
+                    {
+                        state.dom.nodes[next as usize]
+                            .text_content
+                            .as_deref()
+                            .map(|text| text.chars().count())
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
                     state.dom.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
                 }
                 state.focused_node = focus_target;
@@ -310,6 +340,18 @@ pub fn ui_input_system(world: &mut World) {
             }
         }
 
+        // Native slider stepping: arrow/page/home/end keys nudge a focused
+        // slider through the shared step math and stream the clamped result via
+        // the same value-attribute write path as a pointer drag.
+        if let (Some(op), Some(focused)) = (slider_step, state.focused_node) {
+            let is_slider = control_kind(&state.dom.nodes[focused as usize])
+                == Some(ControlKind::Slider)
+                && !state.dom.nodes[focused as usize].is_disabled();
+            if is_slider {
+                controls::step_slider_value(state, focused, op);
+            }
+        }
+
         for i in 0..state.dom.nodes.len() {
             let idx = i as u32;
             let mut new_state = acacia_ui_style::PseudoState::empty();
@@ -365,8 +407,12 @@ pub fn ui_input_system(world: &mut World) {
             &mut transition_empty_nodes,
         );
 
-        if state.focused_node.is_some() {
-            any_focused_input = true;
+        // Only a focused text input drives the window IME; a focused slider
+        // takes keyboard steps without opening text input.
+        if let Some(focused) = state.focused_node {
+            if control_kind(&state.dom.nodes[focused as usize]) == Some(ControlKind::TextInput) {
+                any_focused_input = true;
+            }
         }
     }
 
