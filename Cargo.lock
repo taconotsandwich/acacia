@@ -400,11 +400,11 @@ name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-import-protocol",
  "flume",
  "insta",
  "libloading 0.9.0",
  "notify",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",

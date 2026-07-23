@@ -100,6 +100,17 @@ pub enum DylibError {
 
     #[cfg(feature = "native-importer")]
     #[error(
+        "invalid `{operation}` request for native importer `{importer}` in library `{library}`: {reason}"
+    )]
+    InvalidNativeImporterRequest {
+        library: String,
+        importer: String,
+        operation: &'static str,
+        reason: String,
+    },
+
+    #[cfg(feature = "native-importer")]
+    #[error(
         "invalid `{operation}` response from native importer `{importer}` in library `{library}`: {reason}"
     )]
     InvalidNativeImporterResponse {

@@ -40,7 +40,17 @@ name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-import-protocol",
  "libloading",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-import-protocol"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
  "serde",
  "serde_json",
  "thiserror",
@@ -230,7 +240,9 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 name = "native-importer-workflow"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-dylib",
+ "acacia-import-protocol",
 ]
 
 [[package]]

@@ -21,7 +21,6 @@ mod image_import_settings;
 pub mod image_importer;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh_importer;
-pub mod native_importer;
 pub mod node_importer;
 #[cfg(feature = "acacia-import-obj")]
 pub mod obj_importer;
@@ -135,7 +134,6 @@ pub use fbx_importer::FbxImporter;
 pub use gltf_importer::GltfImporter;
 #[cfg(feature = "acacia-render")]
 pub use image_importer::ImageImporter;
-pub use native_importer::NativeImporterAdapter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_FINGERPRINT};
 #[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;

@@ -6,7 +6,7 @@ use acacia_project::{
     native_plugins::{prepare_host_importer_artifacts, NativePluginError},
 };
 
-use crate::{ImporterCatalogError, ImporterRegistry, NativeImporterAdapter};
+use crate::{ImporterCatalogError, ImporterRegistry};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
@@ -68,14 +68,14 @@ where
             })?;
 
         for importer in importers {
-            let importer_id = importer.id().to_owned();
-            registry
-                .register(NativeImporterAdapter::new(importer))
-                .map_err(|source| ProjectImporterCatalogError::RegisterImporter {
+            let importer_id = importer.catalog_entry().metadata().id.clone();
+            registry.register(importer).map_err(|source| {
+                ProjectImporterCatalogError::RegisterImporter {
                     plugin: artifact.key.clone(),
                     importer: importer_id,
                     source,
-                })?;
+                }
+            })?;
         }
     }
 

@@ -1,135 +1,119 @@
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_dylib::{
-    decode_native_importer_message, encode_native_importer_message, export_lib,
-    release_owned_native_importer_response, NativeAnalyzeRequest, NativeAnalyzeResult, NativeBytes,
-    NativeFingerprintRequest, NativeFingerprintResult, NativeImportOutput, NativeImportRequest,
-    NativeImportResult, NativeImporterDeclaration, NativeImporterManifest, NativeImporterResponse,
-    ABI_V1, NATIVE_IMPORTER_STAGE_SOURCE,
+use acacia_asset::{
+    invoke_importer, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
+    ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
+    ImporterSettingsSchema,
 };
+use acacia_dylib::{
+    export_lib, release_owned_native_importer_response, NativeBytes, NativeImporterDeclaration,
+    NativeImporterManifest, NativeImporterResponse, ABI_V1,
+};
+use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
 static ANALYZED: AtomicBool = AtomicBool::new(false);
-static FINGERPRINTED: AtomicBool = AtomicBool::new(false);
 
-static EXTENSIONS: [NativeBytes; 1] = [NativeBytes::from_static(b"nwf")];
+const WORKFLOW_CATALOG_ENTRY: &[u8] = br#"{
+    "metadata":{
+        "id":"test.native-workflow",
+        "algorithm_version":"1",
+        "package":"native-workflow",
+        "extensions":["nwf"],
+        "stage":"source"
+    },
+    "settings_schema":{}
+}"#;
 
 static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
-    id: NativeBytes::from_static(b"test.native-workflow"),
-    algorithm_version: NativeBytes::from_static(b"1"),
-    package: NativeBytes::from_static(b"native-workflow"),
-    extensions: EXTENSIONS.as_ptr(),
-    extension_count: EXTENSIONS.len(),
-    stage: NATIVE_IMPORTER_STAGE_SOURCE,
-    analyze: Some(analyze),
-    fingerprint_salt: Some(fingerprint_salt),
-    import: Some(import),
+    catalog_entry: NativeBytes::from_static(WORKFLOW_CATALOG_ENTRY),
+    invoke: Some(invoke),
 }];
 
-macro_rules! encode_response {
-    ($value:expr) => {
-        match encode_native_importer_message(&$value) {
-            Ok(payload) => NativeImporterResponse::success(payload),
-            Err(error) => NativeImporterResponse::failure(error.to_string()),
+struct WorkflowImporter;
+
+impl Importer for WorkflowImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        ImporterMetadata::new(
+            "test.native-workflow",
+            "1",
+            "native-workflow",
+            ["nwf"],
+            ImportStage::Source,
+        )
+    }
+
+    fn settings_schema(&self) -> ImporterSettingsSchema {
+        ImporterSettingsSchema::empty()
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        ANALYZED.store(true, Ordering::Release);
+        Ok(
+            ImportAnalysis::new(format!("native-workflow:{}", request.source_path))?
+                .with_fingerprint_inputs(vec![PathBuf::from(format!(
+                    "{}.fingerprint",
+                    request.source_path
+                ))])?,
+        )
+    }
+
+    fn execute(
+        &self,
+        request: &mut ImportExecuteRequest,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        if !ANALYZED.load(Ordering::Acquire) {
+            return Err(AssetRegistryError::Import(
+                "execute action ran before analyze".to_owned(),
+            ));
         }
-    };
+
+        let source = std::fs::read(&request.source_path)?;
+        let output_path = request.output_path(request.asset_id);
+        std::fs::write(&output_path, source)?;
+
+        Ok(ImportResult::single(
+            request.asset_id,
+            "NativeWorkflowAsset",
+            output_path,
+            Vec::new(),
+        ))
+    }
 }
 
-unsafe extern "C-unwind" fn analyze(request: NativeBytes) -> NativeImporterResponse {
-    let bytes = match request_bytes(&request) {
+unsafe extern "C-unwind" fn invoke(request: NativeBytes) -> NativeImporterResponse {
+    let request_bytes = match copy_request_bytes(request) {
         Ok(bytes) => bytes,
-        Err(response) => return response,
+        Err(error) => return NativeImporterResponse::failure(error),
     };
-    let request: NativeAnalyzeRequest = match decode_native_importer_message(bytes) {
+    let request = match decode_importer_request(&request_bytes) {
         Ok(request) => request,
         Err(error) => return NativeImporterResponse::failure(error.to_string()),
     };
-    ANALYZED.store(true, Ordering::Release);
-    encode_response!(NativeAnalyzeResult {
-        fingerprint_inputs: vec![format!("{}.fingerprint", request.source)],
-        claimed_sources: Vec::new(),
-    })
+    let response = match invoke_importer(&WorkflowImporter, request) {
+        Ok(response) => response,
+        Err(error) => return NativeImporterResponse::failure(error.to_string()),
+    };
+    match encode_importer_response(&response) {
+        Ok(payload) => NativeImporterResponse::success(payload),
+        Err(error) => NativeImporterResponse::failure(error.to_string()),
+    }
 }
 
-unsafe extern "C-unwind" fn fingerprint_salt(request: NativeBytes) -> NativeImporterResponse {
-    let bytes = match request_bytes(&request) {
-        Ok(bytes) => bytes,
-        Err(response) => return response,
-    };
-    let request: NativeFingerprintRequest = match decode_native_importer_message(bytes) {
-        Ok(request) => request,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    FINGERPRINTED.store(true, Ordering::Release);
-    encode_response!(NativeFingerprintResult {
-        salt: format!("native-workflow:{}", request.source),
-    })
-}
-
-unsafe extern "C-unwind" fn import(request: NativeBytes) -> NativeImporterResponse {
-    let bytes = match request_bytes(&request) {
-        Ok(bytes) => bytes,
-        Err(response) => return response,
-    };
-    let request: NativeImportRequest = match decode_native_importer_message(bytes) {
-        Ok(request) => request,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    if !ANALYZED.load(Ordering::Acquire) || !FINGERPRINTED.load(Ordering::Acquire) {
-        return NativeImporterResponse::failure(
-            "import callback ran before analyze and fingerprint_salt",
-        );
+fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
+    if request.len == 0 {
+        return Ok(Vec::new());
     }
-
-    let expected_fingerprint_inputs = vec![format!("{}.fingerprint", request.source_path)];
-    if request.fingerprint_inputs != expected_fingerprint_inputs {
-        return NativeImporterResponse::failure("fingerprint inputs did not reach import intact");
+    if request.data.is_null() {
+        return Err("request pointer is null".to_owned());
     }
-
-    let source = match std::fs::read(&request.source_path) {
-        Ok(source) => source,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    let fingerprint_input = match std::fs::read(&expected_fingerprint_inputs[0]) {
-        Ok(input) => input,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    let output_path = Path::new(&request.cache_dir)
-        .join(&request.active_profile.name)
-        .join("native-workflow.bin");
-    let Some(output_parent) = output_path.parent() else {
-        return NativeImporterResponse::failure("output path has no parent");
-    };
-    if let Err(error) = std::fs::create_dir_all(output_parent) {
-        return NativeImporterResponse::failure(error.to_string());
+    if request.len > isize::MAX as usize {
+        return Err("request length exceeds isize::MAX".to_owned());
     }
-    let mut output = source;
-    output.push(b'|');
-    output.extend_from_slice(&fingerprint_input);
-    if let Err(error) = std::fs::write(&output_path, output) {
-        return NativeImporterResponse::failure(error.to_string());
-    }
-
-    encode_response!(NativeImportResult {
-        outputs: vec![NativeImportOutput {
-            subasset: None,
-            type_name: "NativeWorkflowAsset".to_owned(),
-            output_path: output_path.to_string_lossy().into_owned(),
-            dependencies: Vec::new(),
-        }],
-        fingerprint_inputs: request.fingerprint_inputs,
-    })
-}
-
-fn request_bytes(request: &NativeBytes) -> Result<&[u8], NativeImporterResponse> {
-    let bytes = if request.len == 0 {
-        &[]
-    } else if request.data.is_null() {
-        return Err(NativeImporterResponse::failure("request pointer is null"));
-    } else {
-        unsafe { std::slice::from_raw_parts(request.data, request.len) }
-    };
-    Ok(bytes)
+    Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
 }
 
 #[no_mangle]

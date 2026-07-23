@@ -9,4 +9,6 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
+acacia-asset = { path = "../../../../acacia-asset" }
 acacia-dylib = { path = "../../../../acacia-dylib", default-features = false, features = ["native-importer"] }
+acacia-import-protocol = { path = "../../../../acacia-import-protocol" }

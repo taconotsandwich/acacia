@@ -40,7 +40,7 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     assert_eq!(first.artifacts[0].kind, ArtifactChangeKind::Added);
     assert_eq!(
         std::fs::read(&first.artifacts[0].output_path).unwrap(),
-        b"source-bytes|fingerprint-bytes"
+        b"source-bytes"
     );
 
     let record = pipeline
