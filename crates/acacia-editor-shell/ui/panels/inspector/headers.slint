@@ -29,7 +29,7 @@ export component InspectorHeader inherits Rectangle {
 
     // The node and no-selection headers are a single shared-height strip; only
     // the asset header keeps a meta sub-row (Type / path) below the name row.
-    height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
+    height: root.asset-target ? (Theme.toolbar-height + Theme.inspector-asset-meta-height) : Theme.toolbar-height;
     background: Theme.header-bg;
 
     overrides-ctx := ContextMenuArea {

@@ -17,7 +17,7 @@ export component InspectorDataRow inherits Rectangle {
     property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
     property <bool> stacked-value: false;
 
-    height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
+    height: root.section-row ? Theme.inspector-header-height : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? Theme.inspector-ui-element-height : (root.stacked-value ? Theme.inspector-stacked-height : Theme.inspector-row-height)));
 
     if root.item.editor-kind == "section-header": SectionHeader {
         width: 100%;

@@ -26,7 +26,7 @@ export component FieldEditorRow inherits Rectangle {
         && root.item.field-key-y == root.item.field-key-z
         && root.item.field-key-z == root.item.field-key-w;
     property <bool> stacked-value: false;
-    property <length> row-height: root.stacked-value ? 54px : 32px;
+    property <length> row-height: root.stacked-value ? Theme.inspector-stacked-height : Theme.inspector-row-height;
     property <length> field-height: Theme.inspector-field-height;
     property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
     property <length> label-y: root.stacked-value ? 3px : root.control-y;

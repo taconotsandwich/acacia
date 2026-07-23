@@ -13,8 +13,8 @@ import { ComponentPickerButton } from "inspector/picker.slint";
 export component InspectorPanel inherits Rectangle {
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
-    property <length> header-height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
-    property <length> footer-height: 40px;
+    property <length> header-height: root.asset-target ? (Theme.toolbar-height + Theme.inspector-asset-meta-height) : Theme.toolbar-height;
+    property <length> footer-height: Theme.inspector-footer-height;
     property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
     property <length> content-y: root.header-height;
     property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
