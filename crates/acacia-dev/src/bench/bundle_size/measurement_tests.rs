@@ -155,6 +155,16 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(validate_feature_tree(&format!("{exact}acacia-node feature \"authoring\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}ash v0.38.0\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-editor v0.1.0\n")).is_err());
+    validate_feature_tree(&format!(
+        "{exact}\u{251c}\u{2500}\u{2500} foldhash v0.2.0\n\
+         \u{2502}   \u{2514}\u{2500}\u{2500} rustc-hash v2.1.1\n\
+         \u{251c}\u{2500}\u{2500} not_serde_json v1.0.0\n"
+    ))
+    .expect("substring lookalikes are not forbidden crates");
+    assert!(validate_feature_tree(&format!(
+        "{exact}\u{2514}\u{2500}\u{2500} ash v0.38.0\n"
+    ))
+    .is_err());
     assert!(
         validate_feature_tree(&format!("{exact}acacia-gpu feature \"editor-backend\"\n")).is_err()
     );

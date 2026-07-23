@@ -418,20 +418,35 @@ fn validate_feature_tree(tree: &str) -> Result<(), String> {
         "acacia-shader feature \"authoring\"",
     ];
     for &required in REQUIRED {
-        if !tree.contains(required) {
+        if !tree_mentions(tree, required) {
             return Err(format!(
                 "minimal runtime feature graph is missing '{required}'"
             ));
         }
     }
     for &forbidden in FORBIDDEN {
-        if tree.contains(forbidden) {
+        if tree_mentions(tree, forbidden) {
             return Err(format!(
                 "minimal runtime feature graph unexpectedly contains '{forbidden}'"
             ));
         }
     }
     Ok(())
+}
+
+/// True when `needle` occurs at a crate-name boundary, so `ash v` matches the
+/// `ash` crate but not `foldhash v` or `rustc-hash v`.
+fn tree_mentions(tree: &str, needle: &str) -> bool {
+    let mut start = 0;
+    while let Some(offset) = tree[start..].find(needle) {
+        let index = start + offset;
+        let preceding = tree[..index].chars().next_back();
+        if !preceding.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return true;
+        }
+        start = index + needle.len();
+    }
+    false
 }
 
 #[cfg(test)]
