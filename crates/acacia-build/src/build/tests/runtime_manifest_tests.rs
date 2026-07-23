@@ -328,6 +328,68 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
 }
 
 #[test]
+fn runtime_settings_skip_authoring_consumed_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"authored\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/sort_layers.acaciadata",
+        "order = [\"Default\", \"UI\"]\n",
+    );
+    write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
+    write_settings_file(
+        project_dir,
+        "settings/project/rendering_2d.acaciadata",
+        "y_sort_scale = 100.0\n",
+    );
+    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 3\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let staged_project = ctx.build_dir.join("data/settings/project");
+    assert!(staged_project.join("input.acaciadata").is_file());
+    for consumed in [
+        "sort_layers.acaciadata",
+        "tags.acaciadata",
+        "rendering_2d.acaciadata",
+        "terrain.acaciadata",
+    ] {
+        assert!(
+            !staged_project.join(consumed).exists(),
+            "authoring-consumed '{consumed}' must not be staged"
+        );
+    }
+    assert!(!ctx
+        .build_dir
+        .join("data/settings/player/persistence.acaciadata")
+        .exists());
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        manifest.project_settings,
+        vec!["settings/project/input.acaciadata".to_string()],
+        "the manifest must list only provider-owned settings"
+    );
+}
+
+#[test]
 fn runtime_manifest_serialises_persistence_protection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

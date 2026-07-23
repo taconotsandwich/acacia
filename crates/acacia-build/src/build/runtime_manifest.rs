@@ -239,6 +239,28 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .collect()
 }
 
+/// Authored settings files the build pipeline itself consumes: `persistence`
+/// and `rendering_2d` bake into `runtime.bin` fields, `sort_layers` and `tags`
+/// bake into asset and world data at import, and `terrain` is scaffold-seeded
+/// with no reader yet. None of them has a runtime `SettingsProvider`, and the
+/// player's settings loader rejects any staged key without a provider, so
+/// staging them would fail every boot.
+const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
+    (SettingsScope::Player, "persistence.acaciadata"),
+    (SettingsScope::Project, "rendering_2d.acaciadata"),
+    (SettingsScope::Project, "sort_layers.acaciadata"),
+    (SettingsScope::Project, "tags.acaciadata"),
+    (SettingsScope::Project, "terrain.acaciadata"),
+];
+
+fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool {
+    AUTHORING_CONSUMED_SETTINGS
+        .iter()
+        .any(|(consumed_scope, consumed_name)| {
+            *consumed_scope == scope && *consumed_name == file_name
+        })
+}
+
 fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
     let mut paths = Vec::new();
     for scope in SettingsScope::RUNTIME {
@@ -256,6 +278,9 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
                 continue;
             }
             if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
+                if is_authoring_consumed_settings(scope, file_name) {
+                    continue;
+                }
                 paths.push(format!("settings/{}/{file_name}", scope.directory_name()));
             }
         }
@@ -287,6 +312,12 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                 continue;
             }
             if let Some(file_name) = path.file_name() {
+                if file_name
+                    .to_str()
+                    .is_some_and(|name| is_authoring_consumed_settings(scope, name))
+                {
+                    continue;
+                }
                 let text = std::fs::read_to_string(&path)?;
                 let table: acacia_binary::Table = toml::from_str(&text).map_err(|e| {
                     CliError::Other(format!("failed to parse settings {}: {e}", path.display()))
