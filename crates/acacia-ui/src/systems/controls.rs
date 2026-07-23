@@ -120,8 +120,7 @@ pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<La
 
 fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
     node.attribute(name)
-        .and_then(|value| value.trim().parse::<f32>().ok())
-        .filter(|value| value.is_finite())
+        .and_then(acacia_ui_controls::parse_value)
         .unwrap_or(default)
 }
 
@@ -158,7 +157,7 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
     let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
     let value =
         acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
-    let formatted = format!("{value}");
+    let formatted = acacia_ui_controls::format_canonical(value);
     let node = &mut state.dom.nodes[idx as usize];
     if node.attribute("value") != Some(formatted.as_str()) {
         node.set_attribute("value", &formatted);
