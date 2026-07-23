@@ -452,6 +452,9 @@ export global Theme {
     out property <length> control-radius: 2px;
 
     out property <length> menu-height: 30px;
+    // Item-row heights inside dropdown menus and combo-box lists.
+    out property <length> menu-row-height: 28px;
+    out property <length> combo-row-height: 26px;
     // Shared height for the panel header strips (Assets / Game View / Log /
     // Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
     out property <length> toolbar-height: 32px;
@@ -505,6 +508,12 @@ export global Theme {
     // One depth step of indentation in a tree row.
     out property <length> indent-step: 12px;
 
+    // Chip/pill padding (inline tags such as component badges).
+    out property <length> chip-pad-h: 12px;
+    out property <length> chip-pad-v: 6px;
+    // Status-bar horizontal inset.
+    out property <length> status-pad-h: 10px;
+
     // JetBrains Mono icon/text baseline compensation: the glyph metrics sit a
     // pixel low, so centered icons/text next to it get nudged up by this.
     out property <length> baseline-nudge: -1px;
@@ -512,8 +521,26 @@ export global Theme {
     // Compact inspector control height (distinct from `field-height` used by
     // standalone fields).
     out property <length> inspector-field-height: 24px;
+    out property <length> inspector-row-height: 32px;
+    out property <length> inspector-header-height: 34px;
+    out property <length> inspector-ui-element-height: 30px;
+    // Stacked label-above-value row (label on its own line above the value).
+    out property <length> inspector-stacked-height: 54px;
+    out property <length> inspector-footer-height: 40px;
+    // Asset-target meta sub-row appended under an inspector header.
+    out property <length> inspector-asset-meta-height: 52px;
+    out property <length> inspector-badge-height: 18px;
+
+    // Timeline/animation lane row height.
+    out property <length> lane-height: 44px;
+
     // Asset list-view row height (holds a 22px thumbnail).
     out property <length> asset-grid-row-height: 30px;
+    out property <length> asset-summary-height: 34px;
+    out property <length> asset-tile-w: 96px;
+    out property <length> asset-tile-preview: 60px;
+    // Fixed caption/meta block below the tile preview.
+    out property <length> asset-tile-caption-block: 48px;
 
     // Format a direct asset count as a proper singular/plural caption ("1 asset" /
     // "N assets"). Shared so the folder-pane tree, list view, and grid view all
