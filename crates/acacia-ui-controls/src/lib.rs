@@ -7,6 +7,7 @@ mod format;
 mod range;
 mod scrub;
 mod slider;
+pub mod text;
 
 pub use format::{format_canonical, format_display, parse_value};
 pub use range::normalize;
@@ -15,3 +16,4 @@ pub use slider::{
     fraction_from_pointer, fraction_of_value, step_value, value_at_fraction, value_from_pointer,
     StepOp,
 };
+pub use text::{apply_text_edit, TextEditKeys};

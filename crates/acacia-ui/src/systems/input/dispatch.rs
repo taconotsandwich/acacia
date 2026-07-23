@@ -296,7 +296,7 @@ pub fn ui_input_system(world: &mut World) {
                     .clone()
                     .unwrap_or_default();
                 let (new_text, new_caret) =
-                    controls::apply_text_edit(&text, state.caret, &typed_text, edit_keys);
+                    acacia_ui_controls::apply_text_edit(&text, state.caret, &typed_text, edit_keys);
                 if new_text != text {
                     state.dom.nodes[focused as usize].text_content = Some(new_text);
                     state.caret = new_caret;
