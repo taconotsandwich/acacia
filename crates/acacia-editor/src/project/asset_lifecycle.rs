@@ -17,7 +17,7 @@ use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField}
 
 #[cfg(feature = "editor-package-acacia-animation")]
 use super::animation::animation_clip_inspector_fields;
-use super::asset_import::{ProjectImportOptions, ProjectImportOutcome};
+use super::asset_import::ProjectImportOptions;
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
@@ -206,7 +206,7 @@ pub(crate) fn import_project_file(
     project_dir: &Path,
     source_file: &Path,
     options: ProjectImportOptions,
-) -> Result<ProjectImportOutcome, EditorProjectError> {
+) -> Result<ImportOutcome, EditorProjectError> {
     let cache_dir = project_import_cache_dir(project_dir);
     let assets_dir = project_dir.join("assets");
     let registry_path = project_dir.join("assets.registry");
@@ -222,7 +222,7 @@ pub(crate) fn import_project_file(
         },
     )?;
     pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
-    Ok(project_import_outcome(outcome))
+    Ok(outcome)
 }
 
 /// The lowercased file extensions that have a registered importer for this
@@ -345,16 +345,6 @@ fn importer_registry_for_project(
         packages.contains(package)
     })
     .map_err(Into::into)
-}
-
-fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
-    ProjectImportOutcome {
-        asset_id: outcome.asset_id,
-        importer_id: outcome.importer_id,
-        source_path: outcome.source_path,
-        executed: outcome.executed,
-        artifacts: outcome.artifacts.into_iter().map(Into::into).collect(),
-    }
 }
 
 pub(crate) fn read_asset_registry(

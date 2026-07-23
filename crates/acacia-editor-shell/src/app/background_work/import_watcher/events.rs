@@ -3,9 +3,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
-use acacia_editor::project::{ProjectArtifactChangeKind, ProjectImportOutcome};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
+use acacia_import::{ArtifactChangeKind, ImportOutcome};
 
 pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
 
@@ -33,7 +33,7 @@ pub(super) enum ImportWorkerMessage {
     /// The worker finished the batch: `outcomes` imported, `failures` did not.
     Completed {
         job_id: EditorJobId,
-        outcomes: Vec<ProjectImportOutcome>,
+        outcomes: Vec<ImportOutcome>,
         failures: Vec<ImportFailure>,
         dependency_index: Result<ImportDependencyIndex, String>,
         cancelled: bool,
@@ -166,15 +166,15 @@ pub(super) fn imported_asset_changes(
     changes
 }
 
-pub(super) fn import_outcome_changes(outcomes: &[ProjectImportOutcome]) -> ImportedAssetChanges {
+pub(super) fn import_outcome_changes(outcomes: &[ImportOutcome]) -> ImportedAssetChanges {
     let mut changes = ImportedAssetChanges::default();
     for artifact in outcomes.iter().flat_map(|outcome| &outcome.artifacts) {
         match artifact.kind {
-            ProjectArtifactChangeKind::Added | ProjectArtifactChangeKind::Updated => {
+            ArtifactChangeKind::Added | ArtifactChangeKind::Updated => {
                 changes.changed.push(artifact.asset_id);
             }
-            ProjectArtifactChangeKind::Removed => changes.removed.push(artifact.asset_id),
-            ProjectArtifactChangeKind::Unchanged => {}
+            ArtifactChangeKind::Removed => changes.removed.push(artifact.asset_id),
+            ArtifactChangeKind::Unchanged => {}
         }
     }
     changes.changed.sort_by_key(ToString::to_string);
@@ -408,7 +408,7 @@ pub(super) fn asset_file_name(rel_path: &str) -> &str {
 }
 
 /// The completion message for a fully-successful batch.
-pub(super) fn completed_message(outcomes: &[ProjectImportOutcome]) -> String {
+pub(super) fn completed_message(outcomes: &[ImportOutcome]) -> String {
     match outcomes {
         [single] => format!("Auto-imported {}.", asset_file_name(&single.source_path)),
         many => format!("Auto-imported {} assets.", many.len()),

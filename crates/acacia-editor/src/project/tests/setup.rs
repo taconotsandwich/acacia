@@ -476,7 +476,7 @@ fn project_build_managed_dotnet_helpers_are_split_from_script_workflow() {
 }
 
 #[test]
-fn project_asset_import_and_mesh_creation_are_split_from_facade() {
+fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
     let project_src = include_str!("../../project.rs");
     let asset_import_src = include_str!("../asset_import.rs");
     let asset_create_src = include_str!("../asset_create.rs");
@@ -494,7 +494,6 @@ fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     );
     for token in [
         "pub struct ProjectImportOptions",
-        "pub struct ProjectImportOutcome",
         "pub fn import_project_asset(",
         "pub fn import_project_asset_with_options(",
         "pub fn reimport_project_asset(",
@@ -511,9 +510,16 @@ fn project_asset_import_and_mesh_creation_are_split_from_facade() {
         );
     }
     assert!(
-        asset_lifecycle_src
-            .contains("use super::asset_import::{ProjectImportOptions, ProjectImportOutcome};"),
-        "asset lifecycle must depend on the import module for import API types"
+        asset_import_src.contains("use acacia_import::ImportOutcome;"),
+        "asset import orchestration must consume the core import outcome"
+    );
+    assert!(
+        asset_lifecycle_src.contains("use super::asset_import::ProjectImportOptions;"),
+        "asset lifecycle must depend on the import module only for editor options"
+    );
+    assert!(
+        asset_lifecycle_src.contains(") -> Result<ImportOutcome, EditorProjectError>"),
+        "asset lifecycle must return the core import outcome directly"
     );
     assert!(
         asset_create_src.contains("pub fn create_primitive_mesh_asset("),

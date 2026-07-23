@@ -99,7 +99,7 @@ use asset_import::import_project_asset_sources;
 pub use asset_import::{
     apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
     import_project_file_headless, reimport_project_asset, reimport_stale_project_assets,
-    ProjectArtifactChange, ProjectArtifactChangeKind, ProjectImportOptions, ProjectImportOutcome,
+    ProjectImportOptions,
 };
 pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
