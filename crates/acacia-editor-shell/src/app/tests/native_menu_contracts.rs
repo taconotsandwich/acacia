@@ -380,7 +380,7 @@ fn all_panel_insets_use_content_inset() {
         ("profiler.slint", profiler_src, 1),
         // Game View: header strip.
         ("game_view.slint", game_view_src, 1),
-        // Viewport: bottom status strip.
+        // Viewport: empty-state label/detail leading insets.
         ("viewport.slint", viewport_src, 1),
         // Inspector: node footer + asset footer (the absolute-x leading columns
         // are asserted separately below).
