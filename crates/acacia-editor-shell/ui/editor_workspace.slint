@@ -3,7 +3,6 @@ import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
 import { EditorActions } from "editor_actions.slint";
 import { DockLeaf, SplitHandle } from "dock/region.slint";
-import { ToolButton } from "widgets.slint";
 import { NewProjectDialog } from "new_project_dialog.slint";
 
     // Global editor shortcuts with no native menu equivalent (F2, Delete/Backspace,
@@ -77,77 +76,6 @@ export component EditorWorkspace inherits FocusScope {
     VerticalLayout {
         width: 100%;
         height: 100%;
-        // Collapsed toolbar: a single transport cluster pinned at the top-right.
-        // Save/Undo/Redo and the selection label moved to the native menu bar /
-        // status bar / Inspector header; the transform tools moved to the World
-        // View world overlay. This strip is not part of the dock layout. Its
-        // height is dedicated (smaller than the shared `toolbar-height`, which
-        // pins the panel headers) since it now holds only the 24px transport
-        // group.
-        Rectangle {
-            height: Theme.toolbar-strip-height;
-            background: Theme.toolbar-bg;
-            // Bottom hairline separating the toolbar from the dock area.
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.border;
-            }
-
-            // Transport cluster, far-right, flat on the strip — no enclosing
-            // box. Each ToolButton draws its own idle/hover/active chrome
-            // (transparent idle, a hover wash, and an active fill when toggled
-            // on), so the segments read as a group against the toolbar
-            // background without a wrapping header-bg rectangle. The trailing
-            // edge honours the shared `content-inset` so the cluster sits the
-            // same distance from the window edge as every other panel.
-            cluster := HorizontalLayout {
-                x: parent.width - self.width - Theme.content-inset;
-                y: (parent.height - self.height - 1px) / 2;
-                width: self.preferred-width;
-                height: self.preferred-height;
-                spacing: 2px;
-                // Play / Stop. One button whose glyph and active fill follow
-                // is-playing; blocked from entering play while a background
-                // build is in flight (Stop stays usable — play implies no
-                // concurrent build).
-                ToolButton {
-                    icon: EditorBridge.is-playing ? Icons.stop : Icons.play;
-                    tooltip: EditorBridge.is-playing ? "Stop play mode" : "Enter play mode";
-                    active: EditorBridge.is-playing;
-                    enabled: EditorBridge.can-stop-play
-                        || (EditorBridge.can-enter-play && !EditorBridge.is-building);
-                    clicked => {
-                        if (EditorBridge.can-stop-play) {
-                            EditorActions.exit-play();
-                        } else if (EditorBridge.can-enter-play && !EditorBridge.is-building) {
-                            EditorActions.enter-play();
-                        }
-                    }
-                }
-                // Pause: toggles the held-simulation state; only meaningful
-                // while playing.
-                ToolButton {
-                    icon: Icons.pause;
-                    tooltip: EditorBridge.is-paused ? "Resume play mode" : "Pause play mode";
-                    active: EditorBridge.is-paused;
-                    enabled: EditorBridge.can-pause-play;
-                    clicked => {
-                        EditorActions.pause-play();
-                    }
-                }
-                // Step: advance one frame; only while playing and paused.
-                ToolButton {
-                    icon: Icons.step;
-                    tooltip: "Step one frame";
-                    enabled: EditorBridge.can-step-frame;
-                    clicked => {
-                        EditorActions.step-frame();
-                    }
-                }
-            }
-        }
-
         // Dock area: absolutely-positioned leaves + splitter gutters, driven by
         // the Rust solver. Reports its pixel size back so the solver can lay the
         // tree out against it. Its window-relative origin (needed by the panel-tab

@@ -12,72 +12,74 @@ fn game_view_input_surface_covers_rendered_frame() {
         );
 }
 
-/// INVARIANT: the top-strip transport cluster sits FLAT on the toolbar — the
-/// three Play/Pause/Step segments are parented directly on the strip with no
-/// wrapping bordered/rounded `header-bg` box. The user reported the buttons
-/// reading as a boxed-off widget ("the top right play pause button should be
-/// directly on the top panel"); the fix drops the enclosing Rectangle and
-/// lays the `cluster` HorizontalLayout straight onto the strip, each
-/// ToolButton drawing its own hover/active chrome. The cluster's
-/// trailing edge is anchored to `Theme.content-inset` so it respects the same
-/// edge distance as every other panel.
+/// INVARIANT: the playback transport is a compact overlay pill floating over
+/// the render surfaces, not a full-window strip. The user reported the editor
+/// had "too much space"; the worst offender was an otherwise-empty 26px band
+/// spanning the whole window just to right-align three buttons. The fix deletes
+/// the band and moves the Play/Pause/Step cluster into a shared
+/// `TransportCluster` pill (ui/transport.slint) that overlays the World View and
+/// Game View at their top-right corner, reusing the exact chrome of the World
+/// View tool pill (Theme.header-bg fill, 1px Theme.border, 4px radius, 2px
+/// padding, 1px segment spacing). This pins that new reality: the pill exists
+/// with the shared chrome, carries exactly the three ToolButton segments, and is
+/// overlaid top-right in both render panels.
 ///
-/// The match is scoped to the strip block — from the toolbar-strip-height
-/// Rectangle that opens the strip up to the `cluster :=` layout — so an
-/// unrelated `header-bg` elsewhere in the (large) file can't mask a
-/// regression here.
+/// The chrome checks are scoped to the TransportCluster component body (bounded
+/// by the next export — ViewportPanel — in the joined source) so an unrelated
+/// pill elsewhere in the join can't mask a regression here.
 #[test]
 fn transport_cluster_has_no_enclosing_box() {
-    let main_src = super::main_ui_source();
+    let src = super::transport_ui_source();
 
-    // Locate the toolbar strip and the transport cluster within it.
-    let strip_marker = "height: Theme.toolbar-strip-height;";
-    let strip_start = main_src
-        .find(strip_marker)
-        .expect("toolbar strip (Theme.toolbar-strip-height Rectangle) must exist");
-    let cluster_marker = "cluster := HorizontalLayout {";
-    let cluster_start = main_src
-        .find(cluster_marker)
-        .expect("transport cluster HorizontalLayout must exist");
-    assert!(
-        cluster_start > strip_start,
-        "the transport cluster must live inside the toolbar strip"
-    );
+    // The shared pill component, bounded to its own body: the next export in the
+    // join is the ViewportPanel that instantiates it.
+    let comp_start = src
+        .find("export component TransportCluster inherits Rectangle {")
+        .expect("the shared TransportCluster pill must exist in transport.slint");
+    let comp_end = src[comp_start..]
+        .find("export component ViewportPanel")
+        .map(|n| comp_start + n)
+        .expect("transport.slint must precede viewport.slint in the joined source");
+    let pill = &src[comp_start..comp_end];
 
-    // The strip-to-cluster region holds only the strip background, the bottom
-    // hairline, and the cluster's leading comment — no wrapping box. A
-    // `header-bg` background here would be the old enclosing Rectangle.
-    let strip_head = &main_src[strip_start..cluster_start];
-    assert!(
-        !strip_head.contains("Theme.header-bg"),
-        "the transport cluster must NOT be wrapped in a header-bg box; \
-             parent the cluster directly on the strip"
-    );
-    // The old box also carried its own rounded border; with the box gone,
-    // neither a border nor a radius should appear before the cluster.
-    assert!(
-        !strip_head.contains("border-radius: 4px"),
-        "no rounded enclosing box should precede the transport cluster"
-    );
-
-    // The cluster itself is the bare layout (no background / border of its
-    // own) and is pinned to the shared trailing inset.
-    let cluster_block = &main_src[cluster_start..];
-    let cluster_body_end = cluster_block
-        .find("ToolButton {")
-        .expect("cluster must contain a ToolButton");
-    let cluster_header = &cluster_block[..cluster_body_end];
-    assert!(
-        cluster_header.contains("parent.width - self.width - Theme.content-inset"),
-        "the transport cluster's trailing edge must honour Theme.content-inset"
-    );
-    for forbidden in ["background:", "border-width", "border-radius"] {
+    // The pill reuses the World View tool-pill chrome verbatim.
+    for chrome in [
+        "background: Theme.header-bg;",
+        "border-radius: 4px;",
+        "border-width: 1px;",
+        "border-color: Theme.border;",
+        "cluster := HorizontalLayout {",
+        "padding: 2px;",
+        "spacing: 1px;",
+    ] {
         assert!(
-            !cluster_header.contains(forbidden),
-            "the transport cluster layout must not declare `{forbidden}`: \
-                 it sits flat on the strip with no enclosing box"
+            pill.contains(chrome),
+            "the transport pill must reuse the viewport pill idiom: `{chrome}`"
         );
     }
+    // Exactly the three transport segments, each a ToolButton drawing its own
+    // idle/hover/active chrome (no per-segment wrapping box).
+    assert_eq!(
+        pill.matches("ToolButton {").count(),
+        3,
+        "the transport pill must hold exactly three ToolButton segments (Play/Stop, Pause, Step)"
+    );
+
+    // The pill overlays BOTH render surfaces, pinned to the top-right corner
+    // (mirroring the World View tool pill anchored top-left at 8,8). The
+    // component header ("TransportCluster inherits ...") and the panel imports
+    // ("{ TransportCluster }") are not instantiations, so the count is exactly
+    // the two panel overlays.
+    assert_eq!(
+        src.matches("TransportCluster {").count(),
+        2,
+        "TransportCluster must be instantiated once in viewport.slint and once in game_view.slint"
+    );
+    assert_eq!(
+        src.matches("x: parent.width - self.width - 8px;").count(),
+        2,
+        "each transport overlay must be pinned to the render surface's top-right corner"
+    );
 }
 
 /// INVARIANT: transport menu items and buttons must read the explicit
@@ -90,6 +92,9 @@ fn transport_chrome_uses_play_capability_properties() {
     for (name, src) in [
         ("main.slint", super::main_ui_source()),
         ("region.slint", super::dock_region_ui_source()),
+        // The actual transport buttons now live in the shared pill; assert the
+        // fine-grained gating on the buttons themselves, not only the menus.
+        ("transport.slint", super::transport_ui_source()),
     ] {
         for required in [
             "EditorBridge.can-stop-play",

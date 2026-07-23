@@ -422,7 +422,6 @@ export global Theme {
     out property <color> window-bg: #050505;
     out property <color> panel-bg: #0a0a0a;
     out property <color> header-bg: #111111;
-    out property <color> toolbar-bg: #080808;
     out property <color> status-bg: #080808;
     // Popup/overlay surface, darker than any panel so it floats above them.
     out property <color> popup-bg: #070707;
@@ -458,11 +457,6 @@ export global Theme {
     // Shared height for the panel header strips (Assets / Game View / Log /
     // Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
     out property <length> toolbar-height: 26px;
-    // The main window's top toolbar strip. Smaller than `toolbar-height` because
-    // it now carries only the collapsed 24px transport cluster, not a full row of
-    // labelled actions; kept separate so shrinking it never disturbs the panel
-    // headers that pin to `toolbar-height`.
-    out property <length> toolbar-strip-height: 26px;
     out property <length> status-height: 20px;
     out property <length> row-height: 20px;
     out property <length> field-height: 22px;

@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { ToolButton } from "../widgets.slint";
+import { TransportCluster } from "../transport.slint";
 
 // Live engine viewport panel: the rendered frame scaled to fit the full panel.
 // The black background shows through letterboxing. The viewport carries no
@@ -268,6 +269,16 @@ export component ViewportPanel inherits Rectangle {
                     }
                 }
             }
+        }
+
+        // Compact playback transport, floating at the render surface's
+        // top-right corner. The World View tool pill stays anchored top-left
+        // (8,8); this mirrors it on the opposite edge and rides above the frame
+        // and camera TouchArea as a small fixed-size element, so pointer events
+        // outside its bounds fall through to the viewport below.
+        TransportCluster {
+            x: parent.width - self.width - 8px;
+            y: 8px;
         }
     }
 }
