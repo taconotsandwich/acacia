@@ -1,6 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_asset::{
+    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::AsepriteError;
@@ -38,6 +41,46 @@ impl Default for AsepriteImportSettings {
             wrap: TextureWrap::Clamp,
         }
     }
+}
+
+pub fn aseprite_import_settings_schema() -> ImporterSettingsSchema {
+    ImporterSettingsSchema::new([
+        (
+            "pixels_per_unit",
+            ImporterSettingField::new(
+                ImporterSettingType::Float {
+                    minimum: Some(f64::EPSILON),
+                    maximum: None,
+                },
+                ImporterSettingValue::Float(100.0),
+            )
+            .expect("pixels-per-unit setting must be valid"),
+        ),
+        (
+            "atlas_padding",
+            ImporterSettingField::new(
+                ImporterSettingType::Integer {
+                    minimum: Some(0),
+                    maximum: Some(64),
+                },
+                ImporterSettingValue::Integer(1),
+            )
+            .expect("atlas-padding setting must be valid"),
+        ),
+        ("filter", choice("nearest", &["nearest", "linear"])),
+        ("wrap", choice("clamp", &["clamp", "repeat", "mirror"])),
+    ])
+    .expect("Aseprite importer settings schema must be valid")
+}
+
+fn choice(default: &str, values: &[&str]) -> ImporterSettingField {
+    ImporterSettingField::new(
+        ImporterSettingType::Choice {
+            values: values.iter().map(|value| (*value).to_string()).collect(),
+        },
+        ImporterSettingValue::String(default.to_string()),
+    )
+    .expect("Aseprite choice setting must be valid")
 }
 
 impl AsepriteImportSettings {
@@ -105,5 +148,29 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("unknown field"));
+    }
+
+    #[test]
+    fn catalog_defaults_match_the_importer_defaults() {
+        let schema = aseprite_import_settings_schema();
+        let defaults = schema.defaults();
+
+        schema.validate(&defaults).unwrap();
+        assert_eq!(
+            defaults.get("pixels_per_unit"),
+            Some(&ImporterSettingValue::Float(100.0))
+        );
+        assert_eq!(
+            defaults.get("atlas_padding"),
+            Some(&ImporterSettingValue::Integer(1))
+        );
+        assert_eq!(
+            defaults.get("filter"),
+            Some(&ImporterSettingValue::String("nearest".to_string()))
+        );
+        assert_eq!(
+            defaults.get("wrap"),
+            Some(&ImporterSettingValue::String("clamp".to_string()))
+        );
     }
 }

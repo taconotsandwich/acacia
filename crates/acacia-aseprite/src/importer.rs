@@ -26,7 +26,7 @@ impl Importer for AsepriteImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        crate::settings::aseprite_import_settings_schema()
     }
 
     fn analyze(

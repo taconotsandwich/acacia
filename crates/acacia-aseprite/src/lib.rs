@@ -16,4 +16,6 @@ pub use document::{
 pub use error::AsepriteError;
 pub use importer::{AsepriteImporter, ASEPRITE_IMPORTER_FINGERPRINT};
 pub use reader::decode_document;
-pub use settings::{aseprite_sidecar_path, AsepriteImportSettings};
+pub use settings::{
+    aseprite_import_settings_schema, aseprite_sidecar_path, AsepriteImportSettings,
+};

@@ -72,7 +72,7 @@ impl Importer for ObjImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        acacia_model_import::model_import_settings_schema()
     }
 
     fn execute(&self, ctx: &mut ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

@@ -16,6 +16,8 @@ pub mod fbx_importer;
 #[cfg(feature = "acacia-import-gltf")]
 pub mod gltf_importer;
 #[cfg(feature = "acacia-render")]
+mod image_import_settings;
+#[cfg(feature = "acacia-render")]
 pub mod image_importer;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh_importer;

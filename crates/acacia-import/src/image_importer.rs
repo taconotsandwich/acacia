@@ -62,7 +62,7 @@ impl Importer for ImageImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        crate::image_import_settings::image_import_settings_schema()
     }
 
     fn analyze(

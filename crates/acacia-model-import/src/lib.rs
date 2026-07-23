@@ -154,6 +154,7 @@ mod emit;
 mod material;
 mod node_build;
 mod settings;
+mod settings_schema;
 mod texture;
 
 pub use document::{
@@ -169,4 +170,5 @@ pub use settings::{
     CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportSettings,
     TextureColorSpacePolicy,
 };
+pub use settings_schema::model_import_settings_schema;
 pub use texture::{EncodedTexture, PassthroughEncoder, TextureEncodeRequest, TextureEncoder};

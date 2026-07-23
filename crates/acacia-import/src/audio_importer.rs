@@ -4,7 +4,8 @@ use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType,
+    ImporterSettingValue, ImporterSettingsSchema,
 };
 use acacia_audio::stream::imported::write_imported_audio_header;
 use acacia_audio::{AudioClipLoadType, AudioCodec};
@@ -13,6 +14,36 @@ use serde::{Deserialize, Serialize};
 /// Default streaming threshold (seconds): clips longer than this stream unless
 /// the sidecar pins an explicit `load_type`.
 pub const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
+
+pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
+    ImporterSettingsSchema::new([
+        (
+            "load_type",
+            ImporterSettingField::new(
+                ImporterSettingType::Choice {
+                    values: ["auto", "buffer", "streaming"]
+                        .into_iter()
+                        .map(str::to_string)
+                        .collect(),
+                },
+                ImporterSettingValue::String("auto".to_string()),
+            )
+            .expect("audio load-type setting must be valid"),
+        ),
+        (
+            "streaming_threshold_seconds",
+            ImporterSettingField::new(
+                ImporterSettingType::Float {
+                    minimum: Some(0.0),
+                    maximum: None,
+                },
+                ImporterSettingValue::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS),
+            )
+            .expect("audio streaming-threshold setting must be valid"),
+        ),
+    ])
+    .expect("audio importer settings schema must be valid")
+}
 
 /// Supported audio source formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +122,7 @@ impl Importer for AudioImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        audio_import_settings_schema()
     }
 
     fn analyze(
@@ -291,6 +322,24 @@ mod tests {
         let exts = importer.metadata().extensions;
         assert!(exts.iter().any(|extension| extension == "wav"));
         assert!(exts.iter().any(|extension| extension == "ogg"));
+    }
+
+    #[test]
+    fn catalog_defaults_select_duration_based_loading() {
+        let schema = audio_import_settings_schema();
+        let defaults = schema.defaults();
+
+        schema.validate(&defaults).unwrap();
+        assert_eq!(
+            defaults.get("load_type"),
+            Some(&ImporterSettingValue::String("auto".to_string()))
+        );
+        assert_eq!(
+            defaults.get("streaming_threshold_seconds"),
+            Some(&ImporterSettingValue::Float(
+                DEFAULT_STREAMING_THRESHOLD_SECONDS
+            ))
+        );
     }
 
     #[test]
