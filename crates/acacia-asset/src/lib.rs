@@ -15,6 +15,7 @@ pub mod kind;
 #[cfg(any(feature = "authoring", test))]
 pub mod manifest;
 #[cfg(any(feature = "authoring", test))]
+mod manifest_storage;
 pub mod node_instance;
 #[cfg(any(feature = "authoring", test))]
 pub mod registry;
@@ -41,8 +42,8 @@ pub use import_action::{
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    normalize_importer_extension, project_import_cache_dir, project_import_manifest_path,
-    target_cache_path, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
+    normalize_importer_extension, project_import_cache_dir, target_cache_dir, target_cache_path,
+    target_import_manifest_path, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
     ImporterCatalogError, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", test))]
@@ -57,8 +58,10 @@ pub use manifest::{import_record_outputs_are_valid, read_import_output};
 #[cfg(any(feature = "authoring", test))]
 pub use manifest::{
     normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
-    ManifestKey, ManifestOutput, IMPORT_MANIFEST_SCHEMA,
+    ManifestOutput, IMPORT_MANIFEST_SCHEMA,
 };
+#[cfg(any(feature = "authoring", test))]
+pub use manifest_storage::{read_target_import_manifest, write_target_import_manifest};
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", test))]
@@ -69,5 +72,5 @@ pub use node_instance::{
 #[cfg(any(feature = "authoring", test))]
 pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};
 #[cfg(any(feature = "authoring", test))]
-pub use target::{validate_target_cache_key, ImportRole, ImportTarget, TextureFormatOverride};
+pub use target::{ImportRole, ImportTarget, TextureFormatOverride};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

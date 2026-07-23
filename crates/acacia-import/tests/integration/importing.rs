@@ -3,7 +3,7 @@
 ///
 /// `import_all` returns an outcome for every source it processed. Staleness
 /// detection is performed via `stale_assets()` and by comparing the strict
-/// source/profile records before and after the second import.
+/// source records before and after the second import.
 #[test]
 fn import_modify_reimport_only_changed() {
     let asset_dir = make_temp_dir("assets");
@@ -170,7 +170,7 @@ fn import_all_creates_registry_and_manifest() {
         "registry must have 3 entries"
     );
 
-    // Every outcome must resolve through its source/profile record to one exact output.
+    // Every outcome must resolve through its target manifest record to one exact output.
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
         let record = import_record(&pipeline, &source_path);
@@ -210,14 +210,13 @@ fn import_all_creates_registry_and_manifest() {
 
     let restored_manifest =
         ImportManifest::from_toml(&manifest_toml).expect("manifest from_toml round-trip");
-    let target_key = pipeline.target().cache_key();
 
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
         let original = import_record(&pipeline, &source_path);
         let restored = restored_manifest
-            .get_for_profile(&source_path, &target_key)
-            .expect("restored source/target record");
+            .get(&source_path)
+            .expect("restored source record");
         assert_eq!(
             original, restored,
             "complete record must survive round-trip for {}",

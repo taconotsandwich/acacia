@@ -9,7 +9,8 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let source_id = AssetId::new();
     let subasset_id = AssetId::subasset(source_id, "node.acacia");
     let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), subasset_id);
+    let target = ImportTarget::default();
+    let cache_path = target_cache_path(&cache_dir, &target, subasset_id);
     std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
     std::fs::write(
         &cache_path,
@@ -20,7 +21,6 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     manifest
         .upsert(ImportRecord {
             source_path: "assets/hero.glb".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -37,33 +37,8 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
         })
         .unwrap();
     std::fs::write(
-        cache_dir.join("import.manifest"),
+        acacia_asset::target_import_manifest_path(&cache_dir, &target),
         manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    let mut import_manifest = acacia_asset::ImportManifest::new();
-    import_manifest
-        .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/hero.glb".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
-            importer_id: "test-model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-model".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![acacia_asset::ManifestOutput {
-                asset_id: subasset_id,
-                subasset: Some("node.acacia".to_string()),
-                type_name: "Node".to_string(),
-                output_path: cache_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&cache_path).unwrap(),
-                dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    std::fs::write(
-        project_import_cache_dir(project.path()).join("import.manifest"),
-        import_manifest.to_toml().unwrap(),
     )
     .unwrap();
     std::fs::write(

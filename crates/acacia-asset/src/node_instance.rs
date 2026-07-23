@@ -16,7 +16,10 @@ use std::path::{Component, Path, PathBuf};
 use acacia_core::AssetId;
 
 #[cfg(any(feature = "authoring", test))]
-use crate::{import_record_outputs_are_valid, ImportManifest, ManifestOutput};
+use crate::{
+    import_record_outputs_are_valid, read_target_import_manifest, target_cache_dir, ImportTarget,
+    ManifestOutput,
+};
 
 #[cfg(any(feature = "authoring", test))]
 mod project_registry;
@@ -43,7 +46,7 @@ pub enum ResolvedNodeInstanceSource {
 /// A literal `.acacia` path is authored TOML read from `project_root`. Every
 /// other path, including primary imported assets and `#` fragments, must match
 /// a registered asset and resolves to the exact packed artifact recorded by the
-/// current import manifest for the requested profile and [`AssetId`].
+/// current import manifest for the requested target and [`AssetId`].
 ///
 /// The file part (everything before any `#`) must stay inside the project:
 /// absolute paths and `..` components are rejected, matching acacia-node's own
@@ -51,8 +54,8 @@ pub enum ResolvedNodeInstanceSource {
 #[cfg(any(feature = "authoring", test))]
 pub fn resolve_node_instance_source(
     project_root: &Path,
-    cache_dir: &Path,
-    profile: &str,
+    cache_root: &Path,
+    target: &ImportTarget,
     assets: &[NodeInstanceAsset<'_>],
     source_path: &str,
 ) -> Result<ResolvedNodeInstanceSource, io::Error> {
@@ -69,14 +72,14 @@ pub fn resolve_node_instance_source(
         return std::fs::read_to_string(project_root.join(file_part))
             .map(ResolvedNodeInstanceSource::AuthoredToml);
     }
-    read_imported_node_output(cache_dir, profile, assets, source_path)
+    read_imported_node_output(cache_root, target, assets, source_path)
         .map(ResolvedNodeInstanceSource::ImportedPacked)
 }
 
 #[cfg(any(feature = "authoring", test))]
 fn read_imported_node_output(
-    cache_dir: &Path,
-    profile: &str,
+    cache_root: &Path,
+    target: &ImportTarget,
     assets: &[NodeInstanceAsset<'_>],
     source_path: &str,
 ) -> Result<Vec<u8>, io::Error> {
@@ -90,32 +93,29 @@ fn read_imported_node_output(
                 format!("no registered asset for imported node source '{source_path}'"),
             )
         })?;
-    let manifest_path = cache_dir.join("import.manifest");
-    let manifest_source = std::fs::read_to_string(&manifest_path).map_err(|err| {
-        io::Error::new(
-            err.kind(),
-            format!(
-                "cannot read import manifest for imported node source '{source_path}' at {} ({err})",
-                manifest_path.display()
-            ),
-        )
-    })?;
-    let manifest = ImportManifest::from_toml(&manifest_source).map_err(|err| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!(
-                "cannot load import manifest for imported node source '{source_path}' at {} ({err})",
-                manifest_path.display()
-            ),
-        )
-    })?;
+    let manifest = read_target_import_manifest(cache_root, target)
+        .map_err(|err| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "cannot load import manifest for imported node source '{source_path}' ({err})"
+                ),
+            )
+        })?
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("no import manifest for imported node source '{source_path}'"),
+            )
+        })?;
     let record = manifest
-        .record_for_output(asset_id, profile)
+        .record_for_output(asset_id)
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
                 format!(
-                    "import manifest has no output for imported node source '{source_path}' ({asset_id}) in profile '{profile}'"
+                    "import manifest has no output for imported node source '{source_path}' ({asset_id}) in target '{}'",
+                    target.cache_key()
                 ),
             )
         })?;
@@ -133,19 +133,21 @@ fn read_imported_node_output(
             ),
         ));
     }
-    let output_path = confined_output_path(cache_dir, output, source_path, profile)?;
-    if !import_record_outputs_are_valid(cache_dir, record).map_err(|error| {
+    let output_path = confined_output_path(cache_root, target, output, source_path)?;
+    if !import_record_outputs_are_valid(cache_root, target, record).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "cannot validate import output for imported node source '{source_path}' in profile '{profile}' ({error})"
+                "cannot validate import output for imported node source '{source_path}' in target '{}' ({error})",
+                target.cache_key()
             ),
         )
     })? {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "import output for imported node source '{source_path}' in profile '{profile}' failed exact cache validation"
+                "import output for imported node source '{source_path}' in target '{}' failed exact cache validation",
+                target.cache_key()
             ),
         ));
     }
@@ -162,17 +164,17 @@ fn read_imported_node_output(
 
 #[cfg(any(feature = "authoring", test))]
 fn confined_output_path(
-    cache_dir: &Path,
+    cache_root: &Path,
+    target: &ImportTarget,
     output: &ManifestOutput,
     source_path: &str,
-    profile: &str,
 ) -> Result<PathBuf, io::Error> {
-    let cache_root = std::fs::canonicalize(cache_dir).map_err(|err| {
+    let resolved_cache_root = std::fs::canonicalize(cache_root).map_err(|err| {
         io::Error::new(
             err.kind(),
             format!(
                 "cannot resolve import cache for imported node source '{source_path}' at {} ({err})",
-                cache_dir.display()
+                cache_root.display()
             ),
         )
     })?;
@@ -181,7 +183,8 @@ fn confined_output_path(
         io::Error::new(
             err.kind(),
             format!(
-                "import manifest output for imported node source '{source_path}' in profile '{profile}' is missing at {} ({err})",
+                "import manifest output for imported node source '{source_path}' in target '{}' is missing at {} ({err})",
+                target.cache_key(),
                 recorded.display()
             ),
         )
@@ -190,28 +193,31 @@ fn confined_output_path(
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "import manifest output for imported node source '{source_path}' in profile '{profile}' is not a file: {}",
+                "import manifest output for imported node source '{source_path}' in target '{}' is not a file: {}",
+                target.cache_key(),
                 resolved.display()
             ),
         ));
     }
-    if !resolved.starts_with(&cache_root) {
+    if !resolved.starts_with(&resolved_cache_root) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!(
-                "import manifest output for imported node source '{source_path}' in profile '{profile}' escapes cache root {}: {}",
-                cache_root.display(),
+                "import manifest output for imported node source '{source_path}' in target '{}' escapes cache root {}: {}",
+                target.cache_key(),
+                resolved_cache_root.display(),
                 resolved.display()
             ),
         ));
     }
-    let profile_dir = cache_root.join(profile);
-    let relative = resolved.strip_prefix(&profile_dir).map_err(|_| {
+    let target_dir = target_cache_dir(&resolved_cache_root, target);
+    let relative = resolved.strip_prefix(&target_dir).map_err(|_| {
         io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!(
-                "import manifest output for imported node source '{source_path}' in profile '{profile}' is outside active profile directory {}: {}",
-                profile_dir.display(),
+                "import manifest output for imported node source '{source_path}' in target '{}' is outside active target directory {}: {}",
+                target.cache_key(),
+                target_dir.display(),
                 recorded.display()
             ),
         )
@@ -224,8 +230,9 @@ fn confined_output_path(
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!(
-                "import manifest output for imported node source '{source_path}' in profile '{profile}' is not an artifact path under {}: {}",
-                profile_dir.display(),
+                "import manifest output for imported node source '{source_path}' in target '{}' is not an artifact path under {}: {}",
+                target.cache_key(),
+                target_dir.display(),
                 recorded.display()
             ),
         ));
@@ -255,15 +262,18 @@ fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(),
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{hash_file, DependencySnapshot, FingerprintInput, ImportRecord, ImportTarget};
+    use crate::{
+        hash_file, target_import_manifest_path, DependencySnapshot, FingerprintInput,
+        ImportManifest, ImportRecord, ImportTarget,
+    };
 
     fn assets<'a>(id: AssetId, path: &'a str) -> Vec<NodeInstanceAsset<'a>> {
         vec![NodeInstanceAsset { id, path }]
     }
 
     fn write_manifest_output(
-        cache_dir: &Path,
-        profile: &str,
+        cache_root: &Path,
+        target: &ImportTarget,
         id: AssetId,
         type_name: &str,
         output_path: &Path,
@@ -272,7 +282,6 @@ mod tests {
         manifest
             .upsert(ImportRecord {
                 source_path: format!("assets/{id}.fbx"),
-                profile_name: profile.to_string(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
                 input_fingerprint: "test-fingerprint".to_string(),
@@ -292,9 +301,9 @@ mod tests {
                 }],
             })
             .unwrap();
-        std::fs::create_dir_all(cache_dir).unwrap();
+        std::fs::create_dir_all(target_cache_dir(cache_root, target)).unwrap();
         std::fs::write(
-            cache_dir.join("import.manifest"),
+            target_import_manifest_path(cache_root, target),
             manifest.to_toml().unwrap(),
         )
         .unwrap();
@@ -308,15 +317,12 @@ mod tests {
         std::fs::write(node_dir.join("hero.acacia"), "name = \"Hero\"\n").unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
         let id = AssetId::new();
-        let cache_path = cache_dir.join("desktop/packed-node.bin");
-        std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-        std::fs::write(&cache_path, b"packed-node").unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &cache_path);
+        let target = ImportTarget::default();
 
         let source = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "worlds/hero.acacia"),
             "worlds/hero.acacia",
         )
@@ -331,17 +337,18 @@ mod tests {
     fn resolves_registered_imported_primary_from_exact_manifest_output() {
         let project = tempfile::tempdir().unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
+        let target = ImportTarget::default();
         let id = AssetId::new();
-        let cache_path = cache_dir.join("desktop/imported-primary.bin");
+        let cache_path = target_cache_dir(&cache_dir, &target).join("imported-primary.bin");
         let packed = b"packed-primary";
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, packed).unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &cache_path);
+        write_manifest_output(&cache_dir, &target, id, "Node", &cache_path);
 
         let source = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.fbx"),
             "assets/hero.fbx",
         )
@@ -356,16 +363,17 @@ mod tests {
     fn imported_node_source_rejects_a_non_node_manifest_output() {
         let project = tempfile::tempdir().unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
+        let target = ImportTarget::default();
         let id = AssetId::new();
-        let cache_path = cache_dir.join("desktop/not-node.bin");
+        let cache_path = target_cache_dir(&cache_dir, &target).join("not-node.bin");
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, b"not-node").unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Texture", &cache_path);
+        write_manifest_output(&cache_dir, &target, id, "Texture", &cache_path);
 
         let error = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.model"),
             "assets/hero.model",
         )
@@ -379,17 +387,17 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
         let id = AssetId::new();
-        let target_key = ImportTarget::default().cache_key();
-        let cache_path = cache_dir.join(&target_key).join("model-node.acacia");
+        let target = ImportTarget::default();
+        let cache_path = target_cache_dir(&cache_dir, &target).join("model-node.acacia");
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         let packed = b"packed-fragment";
         std::fs::write(&cache_path, packed).unwrap();
-        write_manifest_output(&cache_dir, &target_key, id, "Node", &cache_path);
+        write_manifest_output(&cache_dir, &target, id, "Node", &cache_path);
 
         let source = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            &target_key,
+            &target,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
         )
@@ -404,24 +412,19 @@ mod tests {
     fn fragment_path_requires_the_exact_registry_path() {
         let project = tempfile::tempdir().unwrap();
         let cache_dir = project.path().join(".acacia-cache/imports");
+        let target = ImportTarget::default();
         let id = AssetId::new();
-        let cache_path = cache_dir.join("desktop/prefixed-node.toml");
+        let cache_path = target_cache_dir(&cache_dir, &target).join("prefixed-node.toml");
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         let packed = b"packed-prefixed-fragment";
         std::fs::write(&cache_path, packed).unwrap();
-        write_manifest_output(
-            &cache_dir,
-            &ImportTarget::default().cache_key(),
-            id,
-            "Node",
-            &cache_path,
-        );
+        write_manifest_output(&cache_dir, &target, id, "Node", &cache_path);
 
         // Entry stored with the `assets/` prefix, instance path without it.
         let error = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "hero.fbx#node.acacia",
         )
@@ -432,10 +435,11 @@ mod tests {
     #[test]
     fn fragment_path_unknown_subasset_errors_without_panic() {
         let project = tempfile::tempdir().unwrap();
+        let target = ImportTarget::default();
         let err = resolve_node_instance_source(
             project.path(),
             &project.path().join(".acacia-cache/imports"),
-            "desktop",
+            &target,
             &[],
             "assets/ghost.fbx#node.acacia",
         )
@@ -453,11 +457,12 @@ mod tests {
         let source = project.path().join("assets/hero.fbx");
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
         std::fs::write(&source, b"not a node").unwrap();
+        let target = ImportTarget::default();
 
         let err = resolve_node_instance_source(
             project.path(),
             &project.path().join(".acacia-cache/imports"),
-            "desktop",
+            &target,
             &[],
             "assets/hero.fbx",
         )
@@ -471,12 +476,13 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
         let cache_dir = project.path().join(".acacia-cache/imports");
-        let missing_path = cache_dir.join("desktop/missing-node.acacia");
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &missing_path);
+        let target = ImportTarget::default();
+        let missing_path = target_cache_dir(&cache_dir, &target).join("missing-node.acacia");
+        write_manifest_output(&cache_dir, &target, id, "Node", &missing_path);
         let err = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
         )
@@ -488,40 +494,19 @@ mod tests {
     }
 
     #[test]
-    fn fragment_path_does_not_fall_back_to_another_profile() {
-        let project = tempfile::tempdir().unwrap();
-        let id = AssetId::new();
-        let cache_dir = project.path().join(".acacia-cache/imports");
-        let desktop_path = cache_dir.join("desktop/hero-node.acacia");
-        std::fs::create_dir_all(desktop_path.parent().unwrap()).unwrap();
-        std::fs::write(&desktop_path, "name = \"DesktopHero\"\n").unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &desktop_path);
-
-        let err = resolve_node_instance_source(
-            project.path(),
-            &cache_dir,
-            "web",
-            &assets(id, "assets/hero.fbx#node.acacia"),
-            "assets/hero.fbx#node.acacia",
-        )
-        .expect_err("a missing web output must not use the desktop artifact");
-        assert_eq!(err.kind(), io::ErrorKind::NotFound);
-        assert!(err.to_string().contains("profile 'web'"));
-    }
-
-    #[test]
     fn fragment_path_rejects_manifest_output_outside_cache() {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
         let cache_dir = project.path().join(".acacia-cache/imports");
+        let target = ImportTarget::default();
         let outside_path = project.path().join("outside-node.acacia");
         std::fs::write(&outside_path, "name = \"Outside\"\n").unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &outside_path);
+        write_manifest_output(&cache_dir, &target, id, "Node", &outside_path);
 
         let err = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
         )
@@ -535,16 +520,17 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
         let cache_dir = project.path().join(".acacia-cache/imports");
-        let cache_path = cache_dir.join("desktop/model-node.acacia");
+        let target = ImportTarget::default();
+        let cache_path = target_cache_dir(&cache_dir, &target).join("model-node.acacia");
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, "name = \"ImportedHero\"\n").unwrap();
-        write_manifest_output(&cache_dir, "desktop", id, "Node", &cache_path);
+        write_manifest_output(&cache_dir, &target, id, "Node", &cache_path);
         std::fs::write(&cache_path, "name = \"Tampered\"\n").unwrap();
 
         let err = resolve_node_instance_source(
             project.path(),
             &cache_dir,
-            "desktop",
+            &target,
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
         )
@@ -556,10 +542,11 @@ mod tests {
     #[test]
     fn absolute_path_is_rejected() {
         let project = tempfile::tempdir().unwrap();
+        let target = ImportTarget::default();
         let err = resolve_node_instance_source(
             project.path(),
             &project.path().join(".acacia-cache/imports"),
-            "desktop",
+            &target,
             &[],
             "/etc/hosts",
         )
@@ -571,10 +558,11 @@ mod tests {
     #[test]
     fn parent_dir_path_is_rejected() {
         let project = tempfile::tempdir().unwrap();
+        let target = ImportTarget::default();
         let err = resolve_node_instance_source(
             project.path(),
             &project.path().join(".acacia-cache/imports"),
-            "desktop",
+            &target,
             &[],
             "../enemy.acacia",
         )
@@ -587,10 +575,11 @@ mod tests {
     fn fragment_with_escaping_file_part_is_rejected() {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
+        let target = ImportTarget::default();
         let err = resolve_node_instance_source(
             project.path(),
             &project.path().join(".acacia-cache/imports"),
-            "desktop",
+            &target,
             &assets(id, "../hero.fbx#node.acacia"),
             "../hero.fbx#node.acacia",
         )

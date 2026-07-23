@@ -338,17 +338,15 @@ fn project_assets_report_import_lifecycle_state() {
 
     let mut manifest = ImportManifest::new();
     let asset_id = registered.id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let output_path = project_dir
-        .join(".acacia-cache/imports")
-        .join(&target_key)
+    let target = acacia_asset::ImportTarget::default();
+    let cache_root = acacia_asset::project_import_cache_dir(&project_dir);
+    let output_path = acacia_asset::target_cache_dir(&cache_root, &target)
         .join(format!("{asset_id}.asset"));
     std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
     std::fs::write(&output_path, "node_asset-v1").unwrap();
     manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key,
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
@@ -364,8 +362,9 @@ fn project_assets_report_import_lifecycle_state() {
             }],
         })
         .unwrap();
+    let manifest_path = acacia_asset::target_import_manifest_path(&cache_root, &target);
     std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
+        manifest_path,
         manifest.to_toml().unwrap(),
     )
     .unwrap();

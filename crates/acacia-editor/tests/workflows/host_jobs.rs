@@ -87,19 +87,18 @@ fn host_route_asset_job_undo_workflow() {
         .and_then(EditorHostValue::as_str)
         .unwrap()
         .to_string();
-    let import_manifest_dir = project_dir.join(".acacia-cache/imports");
-    std::fs::create_dir_all(&import_manifest_dir).unwrap();
-    let manifest_path = import_manifest_dir.join("import.manifest");
+    let target = acacia_asset::ImportTarget::default();
+    let import_cache_root = acacia_asset::project_import_cache_dir(&project_dir);
+    let manifest_path = acacia_asset::target_import_manifest_path(&import_cache_root, &target);
     let mut import_manifest =
         ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
     let host_asset_id = asset_id.parse().unwrap();
     let dependency_asset_id = dependency_id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
     let dependency_hash = import_manifest
-        .output_for_profile(dependency_asset_id, &target_key)
+        .output(dependency_asset_id)
         .map(|output| output.output_hash.clone());
     let mut host_record = import_manifest
-        .record_for_output(host_asset_id, &target_key)
+        .record_for_output(host_asset_id)
         .unwrap()
         .clone();
     host_record.dependency_snapshots = vec![DependencySnapshot {

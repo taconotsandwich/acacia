@@ -120,11 +120,11 @@ impl NodeInstanceResolver for EditorResolver<'_> {
                 })
                 .collect();
             let cache_dir = project_import_cache_dir(Path::new(self.project_path));
-            let target_key = ImportTarget::default().cache_key();
+            let target = ImportTarget::default();
             let source = resolve_node_instance_source(
                 Path::new(self.project_path),
                 &cache_dir,
-                &target_key,
+                &target,
                 &entries,
                 source_path,
             )

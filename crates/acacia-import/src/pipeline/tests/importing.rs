@@ -74,9 +74,8 @@ fn copy_importer_copies_to_cache() {
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let expected_cache_file = cache_dir
-        .join(default_target_cache_key())
-        .join(format!("{}.bin", id));
+    let expected_cache_file =
+        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), id);
     assert!(expected_cache_file.exists(), "cache file should exist");
 
     let cached_content = fs::read(&expected_cache_file).expect("read cache");
@@ -160,23 +159,23 @@ fn import_file_records_typed_subasset_outputs() {
         .expect("material subasset registry entry");
     assert_eq!(material_entry.type_name(), "Material");
 
-    let target_key = default_target_cache_key();
-    assert!(cache_dir
-        .join(&target_key)
-        .join(format!("{}.bin", primary_id))
-        .exists());
-    assert!(cache_dir
-        .join(&target_key)
-        .join(format!("{}.bin", material_entry.id()))
-        .exists());
+    assert!(
+        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), primary_id).exists()
+    );
+    assert!(acacia_asset::target_cache_path(
+        &cache_dir,
+        pipeline.target(),
+        material_entry.id()
+    )
+    .exists());
     assert!(pipeline
         .manifest()
-        .output_for_profile(primary_id, &target_key)
+        .output(primary_id)
         .is_some());
     assert_eq!(
         pipeline
             .manifest()
-            .output_for_profile(material_entry.id(), &target_key)
+            .output(material_entry.id())
             .expect("material manifest output")
             .dependencies,
         vec![primary_id]
@@ -240,16 +239,17 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .lookup_by_path(child_path)
         .expect("child registry entry")
         .id();
-    let target_key = default_target_cache_key();
-    let child_cache = cache_dir.join(&target_key).join(format!("{child_id}.tex"));
+    let child_cache =
+        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), child_id)
+            .with_extension("tex");
     let unrelated_child_id = pipeline
         .registry()
         .lookup_by_path("assets/other.shrink#child/0.tex")
         .expect("unrelated child")
         .id();
-    let unrelated_cache = cache_dir
-        .join(&target_key)
-        .join(format!("{unrelated_child_id}.tex"));
+    let unrelated_cache =
+        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), unrelated_child_id)
+            .with_extension("tex");
     assert!(child_cache.exists());
     assert!(unrelated_cache.exists());
 
@@ -260,7 +260,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     assert!(pipeline.registry().lookup(child_id).is_some());
     assert!(pipeline
         .manifest()
-        .output_for_profile(child_id, &target_key)
+        .output(child_id)
         .is_some());
     assert!(child_cache.exists());
 
@@ -273,14 +273,14 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     assert!(pipeline.registry().lookup_by_path(child_path).is_none());
     assert!(pipeline
         .manifest()
-        .output_for_profile(child_id, &target_key)
+        .output(child_id)
         .is_none());
     assert!(!child_cache.exists(), "non-bin target artifact is removed");
 
     assert!(pipeline.registry().lookup(unrelated_child_id).is_some());
     assert!(pipeline
         .manifest()
-        .output_for_profile(unrelated_child_id, &target_key)
+        .output(unrelated_child_id)
         .is_some());
     assert!(unrelated_cache.exists(), "unrelated source cache survives");
 
@@ -326,13 +326,10 @@ labels = []
 "#
     );
     let registry_path = project_dir.join("assets.registry");
-    let manifest_path = project_dir.join("import.manifest");
     fs::write(&registry_path, registry_toml).expect("write registry");
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, MultiOutputImporter);
-    pipeline
-        .load_state_from_paths(&registry_path, &manifest_path)
-        .expect("load registry state");
+    pipeline.load_state().expect("load registry state");
 
     let imported_id = pipeline
         .import_file(&source_path)
@@ -345,10 +342,7 @@ labels = []
         .lookup_by_path("assets/hero.multi#material/0.acaciadata")
         .expect("material subasset registry entry");
     assert_eq!(material_entry.id(), subasset_id);
-    assert!(cache_dir
-        .join(default_target_cache_key())
-        .join(format!("{subasset_id}.bin"))
-        .exists());
+    assert!(acacia_asset::target_cache_path(&cache_dir, pipeline.target(), subasset_id).exists());
 
     drop(pipeline);
     fs::remove_dir_all(&project_dir).ok();
@@ -387,7 +381,7 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
     assert_eq!(
         pipeline
             .manifest()
-            .output_for_profile(model_id, &default_target_cache_key())
+            .output(model_id)
             .expect("model manifest output")
             .dependencies,
         vec![texture_id]
@@ -412,7 +406,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
 
     let fp_after_first = pipeline
         .manifest()
-        .get_for_profile("assets/data.txt", &default_target_cache_key())
+        .get("assets/data.txt")
         .expect("manifest record")
         .input_fingerprint
         .clone();
@@ -423,7 +417,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
 
     let fp_after_second = pipeline
         .manifest()
-        .get_for_profile("assets/data.txt", &default_target_cache_key())
+        .get("assets/data.txt")
         .expect("manifest record after second import")
         .input_fingerprint
         .clone();
@@ -451,7 +445,7 @@ fn reimport_triggered_when_source_changed() {
     let id = first[0].asset_id;
     let fp_after_first = pipeline
         .manifest()
-        .get_for_profile("assets/changing.txt", &default_target_cache_key())
+        .get("assets/changing.txt")
         .expect("record")
         .input_fingerprint
         .clone();
@@ -461,7 +455,7 @@ fn reimport_triggered_when_source_changed() {
     pipeline.import_all().expect("second import");
     let fp_after_second = pipeline
         .manifest()
-        .get_for_profile("assets/changing.txt", &default_target_cache_key())
+        .get("assets/changing.txt")
         .expect("record after second")
         .input_fingerprint
         .clone();
@@ -471,11 +465,11 @@ fn reimport_triggered_when_source_changed() {
         "fingerprint should change after source modification"
     );
 
-    let cached = fs::read(
-        cache_dir
-            .join(default_target_cache_key())
-            .join(format!("{}.bin", id)),
-    )
+    let cached = fs::read(acacia_asset::target_cache_path(
+        &cache_dir,
+        pipeline.target(),
+        id,
+    ))
     .expect("read cache");
     assert_eq!(cached, b"modified content");
 

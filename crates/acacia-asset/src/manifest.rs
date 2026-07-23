@@ -6,29 +6,10 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AssetRegistryError;
-use crate::validate_target_cache_key;
+#[cfg(any(feature = "authoring", test))]
+use crate::{read_target_import_manifest, target_cache_dir, ImportTarget};
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 2;
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ManifestKey {
-    pub source_path: String,
-    pub profile_name: String,
-}
-
-impl ManifestKey {
-    pub fn new(
-        source_path: impl AsRef<str>,
-        profile_name: impl Into<String>,
-    ) -> Result<Self, AssetRegistryError> {
-        let profile_name = profile_name.into();
-        validate_target_cache_key(&profile_name)?;
-        Ok(Self {
-            source_path: normalize_manifest_path(source_path.as_ref())?,
-            profile_name,
-        })
-    }
-}
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 3;
 
 /// One file involved in the input fingerprint. A missing `content_hash`
 /// records that the path did not exist when the import completed.
@@ -64,12 +45,11 @@ pub struct ManifestOutput {
     pub dependencies: Vec<AssetId>,
 }
 
-/// Complete import state for one normalized source path and platform profile.
+/// Complete import state for one normalized source path in this manifest's target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImportRecord {
     pub source_path: String,
-    pub profile_name: String,
     pub importer_id: String,
     pub algorithm_version: String,
     pub input_fingerprint: String,
@@ -94,7 +74,7 @@ struct ManifestFile {
 
 #[derive(Debug, Clone)]
 pub struct ImportManifest {
-    records: HashMap<ManifestKey, ImportRecord>,
+    records: HashMap<String, ImportRecord>,
 }
 
 impl ImportManifest {
@@ -134,11 +114,7 @@ impl ImportManifest {
             .cloned()
             .map(canonicalize_record)
             .collect::<Result<Vec<_>, _>>()?;
-        records.sort_by(|a, b| {
-            a.source_path
-                .cmp(&b.source_path)
-                .then_with(|| a.profile_name.cmp(&b.profile_name))
-        });
+        records.sort_by(|a, b| a.source_path.cmp(&b.source_path));
         Ok(toml::to_string(&ManifestFile {
             schema: IMPORT_MANIFEST_SCHEMA,
             records,
@@ -150,95 +126,65 @@ impl ImportManifest {
         record: ImportRecord,
     ) -> Result<Option<ImportRecord>, AssetRegistryError> {
         let record = canonicalize_record(record)?;
-        let key = ManifestKey::new(&record.source_path, record.profile_name.clone())?;
-        self.validate_output_ownership(&record, Some(&key))?;
+        let key = record.source_path.clone();
+        self.validate_output_ownership(&record, Some(key.as_str()))?;
         Ok(self.records.insert(key, record))
     }
 
-    pub fn remove_source(&mut self, source_path: &str) -> Vec<ImportRecord> {
+    pub fn remove_source(&mut self, source_path: &str) -> Option<ImportRecord> {
         let Ok(source_path) = normalize_manifest_path(source_path) else {
-            return Vec::new();
+            return None;
         };
-        let keys: Vec<ManifestKey> = self
-            .records
-            .keys()
-            .filter(|key| key.source_path == source_path)
-            .cloned()
-            .collect();
-        keys.into_iter()
-            .filter_map(|key| self.records.remove(&key))
-            .collect()
+        self.records.remove(&source_path)
     }
 
-    pub fn remove_for_profile(
-        &mut self,
-        source_path: &str,
-        profile_name: &str,
-    ) -> Option<ImportRecord> {
-        let key = ManifestKey::new(source_path, profile_name.to_string()).ok()?;
-        self.records.remove(&key)
-    }
-
-    pub fn get_for_profile(&self, source_path: &str, profile_name: &str) -> Option<&ImportRecord> {
-        let key = ManifestKey::new(source_path, profile_name.to_string()).ok()?;
-        self.records.get(&key)
+    pub fn get(&self, source_path: &str) -> Option<&ImportRecord> {
+        let source_path = normalize_manifest_path(source_path).ok()?;
+        self.records.get(&source_path)
     }
 
     pub fn needs_reimport(
         &self,
         source_path: &str,
-        profile_name: &str,
         importer_id: &str,
         algorithm_version: &str,
         input_fingerprint: &str,
     ) -> bool {
-        self.get_for_profile(source_path, profile_name)
-            .is_none_or(|record| {
-                record.importer_id != importer_id
-                    || record.algorithm_version != algorithm_version
-                    || record.input_fingerprint != input_fingerprint
-            })
-    }
-
-    pub fn record_for_output(
-        &self,
-        asset_id: AssetId,
-        profile_name: &str,
-    ) -> Option<&ImportRecord> {
-        self.records.values().find(|record| {
-            record.profile_name == profile_name
-                && record
-                    .outputs
-                    .iter()
-                    .any(|output| output.asset_id == asset_id)
+        self.get(source_path).is_none_or(|record| {
+            record.importer_id != importer_id
+                || record.algorithm_version != algorithm_version
+                || record.input_fingerprint != input_fingerprint
         })
     }
 
-    pub fn output_for_profile(
-        &self,
-        asset_id: AssetId,
-        profile_name: &str,
-    ) -> Option<&ManifestOutput> {
-        self.record_for_output(asset_id, profile_name)
-            .and_then(|record| {
-                record
-                    .outputs
-                    .iter()
-                    .find(|output| output.asset_id == asset_id)
-            })
+    pub fn record_for_output(&self, asset_id: AssetId) -> Option<&ImportRecord> {
+        self.records.values().find(|record| {
+            record
+                .outputs
+                .iter()
+                .any(|output| output.asset_id == asset_id)
+        })
     }
 
-    pub fn dependencies_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<AssetId> {
-        self.output_for_profile(asset_id, profile_name)
+    pub fn output(&self, asset_id: AssetId) -> Option<&ManifestOutput> {
+        self.record_for_output(asset_id).and_then(|record| {
+            record
+                .outputs
+                .iter()
+                .find(|output| output.asset_id == asset_id)
+        })
+    }
+
+    pub fn dependencies_of(&self, asset_id: AssetId) -> Vec<AssetId> {
+        self.output(asset_id)
             .map(|output| output.dependencies.clone())
             .unwrap_or_default()
     }
 
-    pub fn dependents_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<AssetId> {
+    pub fn dependents_of(&self, asset_id: AssetId) -> Vec<AssetId> {
         let mut dependents: Vec<AssetId> = self
             .records
             .values()
-            .filter(|record| record.profile_name == profile_name)
             .flat_map(|record| record.outputs.iter())
             .filter(|output| output.dependencies.contains(&asset_id))
             .map(|output| output.asset_id)
@@ -247,16 +193,15 @@ impl ImportManifest {
         dependents
     }
 
-    pub fn dependent_sources_of(&self, asset_id: AssetId, profile_name: &str) -> Vec<String> {
+    pub fn dependent_sources_of(&self, asset_id: AssetId) -> Vec<String> {
         let mut sources: Vec<String> = self
             .records
             .values()
             .filter(|record| {
-                record.profile_name == profile_name
-                    && record
-                        .outputs
-                        .iter()
-                        .any(|output| output.dependencies.contains(&asset_id))
+                record
+                    .outputs
+                    .iter()
+                    .any(|output| output.dependencies.contains(&asset_id))
             })
             .map(|record| record.source_path.clone())
             .collect();
@@ -280,11 +225,11 @@ impl ImportManifest {
     #[cfg(any(feature = "authoring", test))]
     fn insert_new(&mut self, record: ImportRecord) -> Result<(), AssetRegistryError> {
         let record = canonicalize_record(record)?;
-        let key = ManifestKey::new(&record.source_path, record.profile_name.clone())?;
+        let key = record.source_path.clone();
         if self.records.contains_key(&key) {
             return Err(AssetRegistryError::Duplicate(format!(
-                "import record for {} ({})",
-                key.source_path, key.profile_name
+                "import record for {}",
+                key
             )));
         }
         self.validate_output_ownership(&record, None)?;
@@ -295,20 +240,18 @@ impl ImportManifest {
     fn validate_output_ownership(
         &self,
         candidate: &ImportRecord,
-        replacing: Option<&ManifestKey>,
+        replacing: Option<&str>,
     ) -> Result<(), AssetRegistryError> {
         for (key, record) in &self.records {
-            if replacing == Some(key) {
+            if replacing == Some(key.as_str()) {
                 continue;
             }
             for output in &candidate.outputs {
                 for existing in &record.outputs {
-                    if record.profile_name == candidate.profile_name
-                        && existing.asset_id == output.asset_id
-                    {
+                    if existing.asset_id == output.asset_id {
                         return Err(AssetRegistryError::Duplicate(format!(
-                            "manifest output {} for profile {}",
-                            output.asset_id, candidate.profile_name
+                            "manifest output {}",
+                            output.asset_id
                         )));
                     }
                     if existing.output_path == output.output_path {
@@ -332,22 +275,22 @@ impl Default for ImportManifest {
 
 #[cfg(any(feature = "authoring", test))]
 pub fn read_import_output(
-    cache_dir: &Path,
-    profile_name: &str,
+    cache_root: &Path,
+    target: &ImportTarget,
     asset_id: AssetId,
 ) -> Result<Option<Vec<u8>>, AssetRegistryError> {
-    validate_target_cache_key(profile_name)?;
-    let manifest_path = cache_dir.join("import.manifest");
-    let manifest = ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path)?)?;
-    let Some(record) = manifest.record_for_output(asset_id, profile_name) else {
+    let Some(manifest) = read_target_import_manifest(cache_root, target)? else {
         return Ok(None);
     };
-    if !import_record_outputs_are_valid(cache_dir, record)? {
+    let Some(record) = manifest.record_for_output(asset_id) else {
+        return Ok(None);
+    };
+    if !import_record_outputs_are_valid(cache_root, target, record)? {
         return Err(AssetRegistryError::Import(format!(
-            "import output {} for profile '{}' failed exact cache validation under {}",
+            "import output {} for target '{}' failed exact cache validation under {}",
             asset_id,
-            profile_name,
-            cache_dir.display()
+            target.cache_key(),
+            cache_root.display()
         )));
     }
     let output = record
@@ -362,30 +305,30 @@ pub fn read_import_output(
 
 #[cfg(any(feature = "authoring", test))]
 pub fn import_record_outputs_are_valid(
-    cache_dir: &Path,
+    cache_root: &Path,
+    target: &ImportTarget,
     record: &ImportRecord,
 ) -> Result<bool, AssetRegistryError> {
-    validate_target_cache_key(&record.profile_name)?;
     if record.outputs.is_empty() {
         return Ok(false);
     }
 
-    let cache_root = match std::fs::canonicalize(cache_dir) {
+    let resolved_cache_root = match std::fs::canonicalize(cache_root) {
         Ok(path) => path,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
     };
-    let profile_dir = cache_dir.join(&record.profile_name);
-    let profile_metadata = match std::fs::symlink_metadata(&profile_dir) {
+    let target_dir = target_cache_dir(cache_root, target);
+    let target_metadata = match std::fs::symlink_metadata(&target_dir) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
     };
-    if !profile_metadata.file_type().is_dir() {
+    if !target_metadata.file_type().is_dir() {
         return Ok(false);
     }
-    let profile_root = std::fs::canonicalize(&profile_dir)?;
-    if !profile_root.starts_with(&cache_root) {
+    let target_root = std::fs::canonicalize(&target_dir)?;
+    if !target_root.starts_with(&resolved_cache_root) {
         return Ok(false);
     }
 
@@ -400,10 +343,11 @@ pub fn import_record_outputs_are_valid(
             return Ok(false);
         }
         let resolved = std::fs::canonicalize(&recorded_path)?;
-        let Ok(relative) = resolved.strip_prefix(&profile_root) else {
+        let Ok(relative) = resolved.strip_prefix(&target_root) else {
             return Ok(false);
         };
         if relative.as_os_str().is_empty()
+            || relative.starts_with("import.manifest")
             || relative
                 .components()
                 .any(|component| !matches!(component, std::path::Component::Normal(_)))
@@ -454,7 +398,6 @@ pub fn normalize_manifest_path(path: &str) -> Result<String, AssetRegistryError>
 
 fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRegistryError> {
     record.source_path = normalize_manifest_path(&record.source_path)?;
-    validate_target_cache_key(&record.profile_name)?;
     validate_canonical_value("manifest importer_id", &record.importer_id)?;
     validate_canonical_value("manifest algorithm_version", &record.algorithm_version)?;
     validate_canonical_value("manifest input_fingerprint", &record.input_fingerprint)?;

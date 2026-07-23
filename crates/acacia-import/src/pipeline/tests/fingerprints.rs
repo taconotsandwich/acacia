@@ -11,7 +11,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("first import");
     let fp_no_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
+        .get("assets/with.sidecared")
         .expect("record")
         .input_fingerprint
         .clone();
@@ -24,7 +24,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("second import");
     let fp_with_sidecar = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
+        .get("assets/with.sidecared")
         .expect("record after sidecar")
         .input_fingerprint
         .clone();
@@ -38,7 +38,7 @@ fn reimport_triggered_when_sidecar_changes() {
     pipeline.import_all().expect("third import");
     let fp_after_edit = pipeline
         .manifest()
-        .get_for_profile("assets/with.sidecared", &default_target_cache_key())
+        .get("assets/with.sidecared")
         .expect("record after sidecar edit")
         .input_fingerprint
         .clone();
@@ -52,8 +52,10 @@ fn reimport_triggered_when_sidecar_changes() {
 }
 #[test]
 fn two_targets_produce_distinct_cache_files() {
-    let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let project_dir = make_temp_dir();
+    let asset_dir = project_dir.join("assets");
+    let cache_dir = project_dir.join("cache");
+    fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_path = asset_dir.join("shared.txt");
     fs::write(&source_path, b"shared content").expect("write source");
@@ -72,7 +74,7 @@ fn two_targets_produce_distinct_cache_files() {
     let mut android = pipeline_with_importer_and_target(
         &asset_dir,
         &cache_dir,
-        android_target,
+        android_target.clone(),
         crate::CopyImporter,
     );
     // Load the editor-recorded registry so the same source path resolves
@@ -84,14 +86,11 @@ fn two_targets_produce_distinct_cache_files() {
         .import_file(&source_path)
         .expect("Android import")
         .asset_id;
+    android.save_state().expect("save Android state");
 
     assert_eq!(id, id_android, "asset id should match across targets");
-    let editor_cache = cache_dir
-        .join(editor.target().cache_key())
-        .join(format!("{}.bin", id));
-    let android_cache = cache_dir
-        .join(android.target().cache_key())
-        .join(format!("{}.bin", id));
+    let editor_cache = acacia_asset::target_cache_path(&cache_dir, editor.target(), id);
+    let android_cache = acacia_asset::target_cache_path(&cache_dir, android.target(), id);
     assert!(
         editor_cache.exists(),
         "editor cache must exist at {}",
@@ -103,12 +102,40 @@ fn two_targets_produce_distinct_cache_files() {
         android_cache.display()
     );
     assert_ne!(editor_cache, android_cache);
+    let editor_manifest_path =
+        acacia_asset::target_import_manifest_path(&cache_dir, editor.target());
+    let android_manifest_path =
+        acacia_asset::target_import_manifest_path(&cache_dir, &android_target);
+    assert_ne!(editor_manifest_path, android_manifest_path);
+    let editor_manifest = acacia_asset::ImportManifest::from_toml(
+        &fs::read_to_string(&editor_manifest_path).expect("read editor manifest"),
+    )
+    .expect("parse editor manifest");
+    let android_manifest = acacia_asset::ImportManifest::from_toml(
+        &fs::read_to_string(&android_manifest_path).expect("read Android manifest"),
+    )
+    .expect("parse Android manifest");
+    assert_eq!(
+        editor_manifest
+            .get("assets/shared.txt")
+            .expect("editor record")
+            .outputs[0]
+            .asset_id,
+        id
+    );
+    assert_eq!(
+        android_manifest
+            .get("assets/shared.txt")
+            .expect("Android record")
+            .outputs[0]
+            .asset_id,
+        id
+    );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_dir).ok();
 }
 #[test]
-fn manifest_without_required_schema_is_rejected() {
+fn malformed_current_schema_manifest_is_rejected() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     fs::create_dir_all(&cache_dir).expect("cache dir");
@@ -116,21 +143,19 @@ fn manifest_without_required_schema_is_rejected() {
     let source_path = asset_dir.join("source.txt");
     fs::write(&source_path, b"source content").expect("write source");
 
-    let placeholder_id = AssetId::new();
-    let schema_less_manifest = format!(
-        r#"
-[[entries]]
-asset_id = "{}"
-source_hash = "stale"
-output_hash = "stale_out"
-dependencies = []
-"#,
-        placeholder_id
-    );
-    fs::write(cache_dir.join("import.manifest"), schema_less_manifest)
-        .expect("write schema-less manifest");
-
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let manifest_path =
+        acacia_asset::target_import_manifest_path(&cache_dir, pipeline.target());
+    fs::create_dir_all(manifest_path.parent().expect("manifest parent"))
+        .expect("create target cache");
+    fs::write(
+        manifest_path,
+        format!(
+            "schema = {}\nrecords = [",
+            acacia_asset::IMPORT_MANIFEST_SCHEMA
+        ),
+    )
+    .expect("write malformed current manifest");
     assert!(pipeline.load_state().is_err());
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -214,7 +239,7 @@ fn importer_analysis_identity_change_reimports_with_same_binding() {
     assert_eq!(
         second_pipeline
             .manifest()
-            .get_for_profile("assets/asset.handover", &default_target_cache_key())
+            .get("assets/asset.handover")
             .expect("handover record")
             .importer_id,
         "handover"

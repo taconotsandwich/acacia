@@ -1,14 +1,14 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::AssetRegistry;
+use crate::{AssetRegistry, ImportTarget};
 
 use super::{resolve_node_instance_source, NodeInstanceAsset, ResolvedNodeInstanceSource};
 
 pub struct ProjectNodeInstanceSourceResolver {
     project_root: PathBuf,
     cache_dir: PathBuf,
-    profile: String,
+    target: ImportTarget,
     registry: AssetRegistry,
 }
 
@@ -16,13 +16,13 @@ impl ProjectNodeInstanceSourceResolver {
     pub fn new(
         project_root: impl Into<PathBuf>,
         cache_dir: impl Into<PathBuf>,
-        profile: impl Into<String>,
+        target: ImportTarget,
         registry: AssetRegistry,
     ) -> Self {
         Self {
             project_root: project_root.into(),
             cache_dir: cache_dir.into(),
-            profile: profile.into(),
+            target,
             registry,
         }
     }
@@ -40,7 +40,7 @@ impl ProjectNodeInstanceSourceResolver {
         resolve_node_instance_source(
             &self.project_root,
             &self.cache_dir,
-            &self.profile,
+            &self.target,
             &entries,
             source_path,
         )

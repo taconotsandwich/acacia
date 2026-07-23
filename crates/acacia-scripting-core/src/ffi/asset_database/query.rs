@@ -298,8 +298,15 @@ pub unsafe extern "C" fn acacia_asset_db_get_dependencies(
         Ok(value) => value,
         Err(_) => return null_result(out_len),
     };
-    let json = dependency_paths_for(path, false);
-    alloc_result(&json, out_len)
+    match dependency_paths_for(path, false) {
+        Ok(json) => alloc_result(&json, out_len),
+        Err(error) => {
+            set_last_error(&format!(
+                "asset dependency manifest refresh failed: {error}"
+            ));
+            null_result(out_len)
+        }
+    }
 }
 
 /// Get dependent paths (reverse dependencies) for the asset at the given path.
@@ -319,8 +326,15 @@ pub unsafe extern "C" fn acacia_asset_db_get_dependents(
         Ok(value) => value,
         Err(_) => return null_result(out_len),
     };
-    let json = dependency_paths_for(path, true);
-    alloc_result(&json, out_len)
+    match dependency_paths_for(path, true) {
+        Ok(json) => alloc_result(&json, out_len),
+        Err(error) => {
+            set_last_error(&format!(
+                "asset dependency manifest refresh failed: {error}"
+            ));
+            null_result(out_len)
+        }
+    }
 }
 
 /// Get subdirectory paths under the given project-relative folder. Returns a
@@ -405,15 +419,18 @@ pub unsafe extern "C" fn acacia_asset_db_list_directory(
     alloc_result(&json, out_len)
 }
 
-fn dependency_paths_for(path: &str, reverse: bool) -> String {
+fn dependency_paths_for(
+    path: &str,
+    reverse: bool,
+) -> Result<String, acacia_asset::AssetRegistryError> {
     let Some(path) = normalize_asset_db_path(path) else {
-        return "[]".to_string();
+        return Ok("[]".to_string());
     };
 
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    state.refresh_from_project_files();
+    state.refresh_from_project_files()?;
     let Some(entry) = state.entry_by_path(&path) else {
-        return "[]".to_string();
+        return Ok("[]".to_string());
     };
     let related = if reverse {
         state.dependents_by_id.get(&entry.id)
@@ -429,5 +446,5 @@ fn dependency_paths_for(path: &str, reverse: bool) -> String {
     normalize_strings(&mut paths);
 
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-    json_string_array(&refs)
+    Ok(json_string_array(&refs))
 }

@@ -4,8 +4,8 @@ mod animation;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
-    ImportTarget, ManifestOutput,
+    hash_file, project_import_cache_dir, target_cache_dir, target_cache_path,
+    target_import_manifest_path, ImportManifest, ImportRecord, ImportTarget, ManifestOutput,
 };
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
@@ -22,13 +22,13 @@ const CRATE_SOURCE_ID: u128 = 0x801;
 const KNOB_SOURCE_ID: u128 = 0x802;
 
 fn write_fragment_manifest(
-    cache_dir: &std::path::Path,
+    cache_root: &std::path::Path,
     source_path: &str,
     asset_id: AssetId,
     output_path: &std::path::Path,
 ) {
     write_manifest_output(
-        cache_dir,
+        cache_root,
         source_path,
         asset_id,
         Some("node.acacia"),
@@ -38,14 +38,14 @@ fn write_fragment_manifest(
 }
 
 fn write_manifest_output(
-    cache_dir: &std::path::Path,
+    cache_root: &std::path::Path,
     source_path: &str,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
     output_path: &std::path::Path,
 ) {
-    let manifest_path = cache_dir.join("import.manifest");
+    let manifest_path = target_import_manifest_path(cache_root, &ImportTarget::default());
     let mut manifest = if manifest_path.exists() {
         ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
     } else {
@@ -54,7 +54,6 @@ fn write_manifest_output(
     manifest
         .upsert(ImportRecord {
             source_path: source_path.to_string(),
-            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -199,8 +198,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     }
 
     let project = tempfile::tempdir().unwrap();
-    let cache_dir =
-        project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
+    let import_cache_dir = project_import_cache_dir(project.path());
+    let cache_dir = target_cache_dir(&import_cache_dir, &ImportTarget::default());
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let crate_mesh_id = AssetId::new();
@@ -230,7 +229,6 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         compiled_unlit_material([0.0, 0.2, 0.9, 1.0]),
     )
     .unwrap();
-    let import_cache_dir = project_import_cache_dir(project.path());
     for (id, path, type_name) in [
         (crate_mesh_id, crate_mesh_path.as_path(), "Mesh"),
         (knob_mesh_id, knob_mesh_path.as_path(), "Mesh"),
@@ -283,9 +281,9 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     .unwrap();
 
     // The live editor viewport configuration (`viewport_startup`): project
-    // root plus the per-profile import cache as the mesh cache dir.
+    // root plus the exact import target.
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir);
+    renderer.set_import_cache(import_cache_dir, ImportTarget::default());
 
     // The world document the reflect path serializes: a root plus the
     // authored instance node, exactly what drag-to-instantiate saves.

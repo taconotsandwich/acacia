@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    load_project_asset_registry, AssetRegistry, ProjectNodeInstanceSourceResolver,
+    load_project_asset_registry, AssetRegistry, ImportTarget, ProjectNodeInstanceSourceResolver,
     ResolvedNodeInstanceSource,
 };
 use acacia_import::{
@@ -50,7 +50,7 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     let importer_registry = importer_registry_for_build(ctx)?;
 
     if !ctx.asset_dir.exists() {
-        write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir)?;
+        write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir, &import_target)?;
         eprintln!("  no assets/ directory, wrote an empty import manifest");
         return Ok(());
     }
@@ -183,7 +183,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     let mut resolver = ProjectRegistryResolver::new(
         &ctx.project_dir,
         ctx.cache_dir.clone(),
-        ctx.target.import_target(ctx.role).cache_key(),
+        ctx.target.import_target(ctx.role),
         asset_registry,
     );
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
@@ -241,7 +241,7 @@ fn pack_node_file(
     let tree_file = acacia_node::parse_node_file(&content)
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
     // Imported-model `#`-fragment instances resolve through the exact output
-    // path recorded for the build's target profile in the import manifest.
+    // path recorded for the build's exact target in its import manifest.
     let expansion = match field_map {
         Some(field_map) => {
             acacia_node::expand_all_instances_with_field_map(tree_file, resolver, field_map)
@@ -365,14 +365,14 @@ impl ProjectRegistryResolver {
     fn new(
         project_root: &Path,
         cache_dir: PathBuf,
-        profile: String,
+        target: ImportTarget,
         registry: AssetRegistry,
     ) -> Self {
         Self {
             source_resolver: ProjectNodeInstanceSourceResolver::new(
                 project_root,
                 cache_dir,
-                profile,
+                target,
                 registry,
             ),
             cache: HashMap::new(),

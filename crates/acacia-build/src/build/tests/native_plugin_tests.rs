@@ -211,8 +211,40 @@ fn rust_scripting_requires_one_native_script_host() {
 fn pack_nodes_expands_imported_model_fragment_instance() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let source_id = AssetId::new();
-    let subasset_id = AssetId::subasset(source_id, "node.acacia");
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-import-gltf"]
+"#,
+    )
+    .unwrap();
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let importer_registry = acacia_import::project_importer_registry(
+        project_dir,
+        &ctx.manifest,
+        acacia_import::HostPluginRole::Client,
+        |package| ctx.engine_packages.contains(package),
+    )
+    .unwrap();
+    let mut asset_registry = acacia_asset::AssetRegistry::new();
+    let source_id = importer_registry
+        .register_imported_source(&mut asset_registry, "assets/hero.glb", "Model")
+        .unwrap();
+    let subasset_id = asset_registry
+        .register_generated_subasset(source_id, "node.acacia", "Node")
+        .unwrap();
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        asset_registry.to_toml().unwrap(),
+    )
+    .unwrap();
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
@@ -259,34 +291,12 @@ scale = [1.0, 1.0, 1.0]
     let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();
     write_node_import_output(
         &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        &test_target(),
         subasset_id,
         "hero-node.bin",
         &imported_bytes,
     );
 
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        r#"
-[project]
-name = "test"
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = []
-"#,
-    )
-    .unwrap();
-
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_pack_nodes(&ctx)
         .expect("packing a world with an imported-model fragment instance must expand it");
 

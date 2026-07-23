@@ -28,11 +28,10 @@ fn test_pipeline(asset_dir: &Path, cache_dir: &Path) -> ImportPipeline {
 }
 
 fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {
-    let target_key = pipeline.target().cache_key();
     pipeline
         .manifest()
-        .get_for_profile(source_path, &target_key)
-        .unwrap_or_else(|| panic!("manifest record for {source_path} ({target_key})"))
+        .get(source_path)
+        .unwrap_or_else(|| panic!("manifest record for {source_path}"))
 }
 
 fn primary_output(record: &ImportRecord, asset_id: AssetId) -> &ManifestOutput {

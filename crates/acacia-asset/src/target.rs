@@ -202,10 +202,6 @@ impl Default for ImportTarget {
     }
 }
 
-pub fn validate_target_cache_key(cache_key: &str) -> Result<(), AssetRegistryError> {
-    validate_target_token("cache key", cache_key)
-}
-
 fn validate_target_token(name: &str, value: &str) -> Result<(), AssetRegistryError> {
     let mut bytes = value.bytes();
     let starts_canonically = bytes

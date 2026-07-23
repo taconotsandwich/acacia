@@ -85,7 +85,7 @@ pub(super) fn step_pack_content_groups(
     };
 
     let import_target = ctx.target.import_target(ctx.role);
-    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &import_target.cache_key())?;
+    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &import_target)?;
 
     // Graph authoring node-views (and the stylesheets they link) are editor-only
     // source presentation, never runtime UI. Exclude them from every group,
@@ -138,7 +138,7 @@ pub(super) fn step_pack_content_groups(
             }
             let Some(cache_file) = output_index.lookup(*asset_id)? else {
                 return Err(CliError::Other(format!(
-                    "content group '{group_name}' references asset {asset_id} but the import manifest has no output for profile '{}'",
+                    "content group '{group_name}' references asset {asset_id} but the import manifest has no output for target '{}'",
                     import_target.cache_key()
                 )));
             };

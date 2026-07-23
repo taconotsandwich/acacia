@@ -125,8 +125,8 @@ mod gpu_tests {
     use super::super::super::THUMBNAIL_RENDER_SIZE;
     use super::*;
     use acacia_asset::{
-        hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
-        ImportTarget, ManifestOutput,
+        hash_file, project_import_cache_dir, target_cache_dir, target_cache_path,
+        target_import_manifest_path, ImportManifest, ImportRecord, ImportTarget, ManifestOutput,
     };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
@@ -166,12 +166,12 @@ mod gpu_tests {
     }
 
     fn write_fragment_manifest(
-        cache_dir: &std::path::Path,
+        cache_root: &std::path::Path,
         asset_id: AssetId,
         output_path: &std::path::Path,
     ) {
         write_manifest_output(
-            cache_dir,
+            cache_root,
             "assets/hero.glb",
             asset_id,
             Some("node.acacia"),
@@ -181,14 +181,14 @@ mod gpu_tests {
     }
 
     fn write_manifest_output(
-        cache_dir: &std::path::Path,
+        cache_root: &std::path::Path,
         source_path: &str,
         asset_id: AssetId,
         subasset: Option<&str>,
         type_name: &str,
         output_path: &std::path::Path,
     ) {
-        let manifest_path = cache_dir.join("import.manifest");
+        let manifest_path = target_import_manifest_path(cache_root, &ImportTarget::default());
         let mut manifest = if manifest_path.exists() {
             ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
         } else {
@@ -197,7 +197,6 @@ mod gpu_tests {
         manifest
             .upsert(ImportRecord {
                 source_path: source_path.to_string(),
-                profile_name: ImportTarget::default().cache_key(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
                 input_fingerprint: "test-fingerprint".to_string(),
@@ -263,7 +262,7 @@ mod gpu_tests {
         };
 
         let dir = tempfile::tempdir().unwrap();
-        let cache_dir = dir.path().join(ImportTarget::default().cache_key());
+        let cache_dir = target_cache_dir(dir.path(), &ImportTarget::default());
         std::fs::create_dir_all(&cache_dir).unwrap();
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
@@ -319,7 +318,7 @@ mod gpu_tests {
             ],
         };
 
-        renderer.set_mesh_cache_dir(cache_dir);
+        renderer.set_import_cache(dir.path().to_path_buf(), ImportTarget::default());
         renderer.reload_runtime_world(&world).unwrap();
 
         // Mirror the production capture point exactly: render `THUMBNAIL_SETTLE_FRAMES`
@@ -399,9 +398,8 @@ mod gpu_tests {
         };
 
         let project = tempfile::tempdir().unwrap();
-        // The per-profile import cache doubles as the renderer's mesh cache dir.
-        let cache_dir =
-            project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
+        let import_cache_dir = project_import_cache_dir(project.path());
+        let cache_dir = target_cache_dir(&import_cache_dir, &ImportTarget::default());
         std::fs::create_dir_all(&cache_dir).unwrap();
 
         let mesh_id = AssetId::new();
@@ -411,7 +409,6 @@ mod gpu_tests {
         let material_path = cache_dir.join(format!("{material_id}.materialdata"));
         std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
         std::fs::write(&material_path, default_unlit_material()).unwrap();
-        let import_cache_dir = project_import_cache_dir(project.path());
         write_manifest_output(
             &import_cache_dir,
             &format!("assets/{mesh_id}.source"),
@@ -452,7 +449,7 @@ mod gpu_tests {
         .unwrap();
 
         renderer.set_project_root(project.path().to_path_buf());
-        renderer.set_mesh_cache_dir(cache_dir);
+        renderer.set_import_cache(import_cache_dir, ImportTarget::default());
 
         let bounds = (mesh.bounds.min, mesh.bounds.max);
         let framed = thumbnail_preview_world(fragment, Some(bounds));

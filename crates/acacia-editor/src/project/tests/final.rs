@@ -65,8 +65,9 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
 #[test]
 fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let node_id = Uuid::from_u128(0x2222);
     let node_file = NodeFile {
         header: NodeHeader {
@@ -91,14 +92,14 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
         }],
     };
     let relative_path = "assets/node-assets/card.acacia";
-    let node_path = temp.path().join(relative_path);
+    let node_path = project_dir.join(relative_path);
     std::fs::create_dir_all(node_path.parent().unwrap()).unwrap();
     write_node_file(&node_path, &node_file).unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = ImporterRegistry::with_defaults()
         .register_imported_source(&mut registry, relative_path, "UIDocument")
         .unwrap();
-    write_asset_registry(&temp.path().join("assets.registry"), &registry).unwrap();
+    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
 
     let result = edit_node_asset_node_field_journaled(
         &mut state,

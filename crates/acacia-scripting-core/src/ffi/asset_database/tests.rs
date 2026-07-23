@@ -339,11 +339,16 @@ fn dependency_queries_use_manifest_and_registry_files() {
     let cache_dir = project_dir.join(".acacia-cache/imports");
     let _ = std::fs::remove_dir_all(&project_dir);
     std::fs::create_dir_all(&assets_dir).unwrap();
-    std::fs::create_dir_all(&cache_dir).unwrap();
+    let target = acacia_asset::ImportTarget::default();
+    let target_dir = acacia_asset::target_cache_dir(&cache_dir, &target);
+    std::fs::create_dir_all(&target_dir).unwrap();
+    let material_output = target_dir.join("material.data");
+    let texture_output = target_dir.join("texture.data");
+    std::fs::write(&material_output, b"material").unwrap();
+    std::fs::write(&texture_output, b"texture").unwrap();
 
     let material_id = "550e8400-e29b-41d4-a716-446655440001";
     let texture_id = "550e8400-e29b-41d4-a716-446655440002";
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
     std::fs::write(
         project_dir.join("assets.registry"),
         format!(
@@ -373,14 +378,13 @@ importer_id = "image"
     )
     .unwrap();
     std::fs::write(
-        cache_dir.join("import.manifest"),
+        acacia_asset::target_import_manifest_path(&cache_dir, &target),
         format!(
             r#"
-schema = 2
+schema = 3
 
 [[records]]
 source_path = "assets/materials/hero.mat"
-profile_name = "{target_key}"
 importer_id = "test.material"
 algorithm_version = "1"
 input_fingerprint = "material"
@@ -388,18 +392,17 @@ fingerprint_inputs = []
 
 [[records.dependency_snapshots]]
 asset_id = "{texture_id}"
-output_hash = "texture-out"
+output_hash = "{texture_hash}"
 
 [[records.outputs]]
 asset_id = "{material_id}"
 type_name = "Material"
-output_path = "/tmp/material.data"
-output_hash = "material-out"
+output_path = "{material_output}"
+output_hash = "{material_hash}"
 dependencies = ["{texture_id}"]
 
 [[records]]
 source_path = "assets/textures/hero.png"
-profile_name = "{target_key}"
 importer_id = "test.texture"
 algorithm_version = "1"
 input_fingerprint = "texture"
@@ -409,10 +412,14 @@ dependency_snapshots = []
 [[records.outputs]]
 asset_id = "{texture_id}"
 type_name = "Texture"
-output_path = "/tmp/texture.data"
-output_hash = "texture-out"
+output_path = "{texture_output}"
+output_hash = "{texture_hash}"
 dependencies = []
-"#
+"#,
+            material_output = material_output.display(),
+            material_hash = acacia_asset::hash_file(&material_output).unwrap(),
+            texture_output = texture_output.display(),
+            texture_hash = acacia_asset::hash_file(&texture_output).unwrap(),
         ),
     )
     .unwrap();

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    load_project_asset_registry, project_import_cache_dir, AssetRegistry,
+    load_project_asset_registry, project_import_cache_dir, AssetRegistry, ImportTarget,
     ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
 use acacia_node::{
@@ -42,7 +42,7 @@ pub fn canonicalize_project_node_file(
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
         project_import_cache_dir(project_root),
-        acacia_asset::ImportTarget::default().cache_key(),
+        ImportTarget::default(),
         asset_registry,
     );
     let (expanded, metas) = expand_all_instances(node_file.clone(), &mut resolver)
@@ -70,14 +70,14 @@ impl ProjectRegistryResolver {
     fn new(
         project_root: &Path,
         cache_dir: PathBuf,
-        profile: String,
+        target: ImportTarget,
         registry: AssetRegistry,
     ) -> Self {
         Self {
             source_resolver: ProjectNodeInstanceSourceResolver::new(
                 project_root,
                 cache_dir,
-                profile,
+                target,
                 registry,
             ),
             cache: HashMap::new(),
@@ -112,8 +112,8 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
 mod tests {
     use super::*;
     use acacia_asset::{
-        hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
-        ImportRecord, ImportTarget, ManifestOutput,
+        hash_file, target_cache_path, target_import_manifest_path, DependencySnapshot,
+        FingerprintInput, ImportManifest, ImportRecord, ManifestOutput,
     };
     use acacia_core::AssetId;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
@@ -226,12 +226,11 @@ mod tests {
         world
     }
 
-    fn write_manifest_output(cache_dir: &Path, id: AssetId, output_path: &Path) {
+    fn write_manifest_output(cache_root: &Path, id: AssetId, output_path: &Path) {
         let mut manifest = ImportManifest::new();
         manifest
             .upsert(ImportRecord {
                 source_path: "assets/hero.glb".to_string(),
-                profile_name: ImportTarget::default().cache_key(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
                 input_fingerprint: "test-fingerprint".to_string(),
@@ -248,7 +247,7 @@ mod tests {
             })
             .unwrap();
         std::fs::write(
-            cache_dir.join("import.manifest"),
+            target_import_manifest_path(cache_root, &ImportTarget::default()),
             manifest.to_toml().unwrap(),
         )
         .unwrap();

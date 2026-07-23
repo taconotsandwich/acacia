@@ -148,7 +148,13 @@ impl PlayModeBackend for RuntimePlayBackend {
 
             let load = load_node_file_into_world(&mut app.world, &canonical)
                 .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
-            ui_bridge::hydrate_documents_from_project(&mut app.world, project_root);
+            ui_bridge::hydrate_documents_from_project(&mut app.world, project_root).map_err(
+                |error| {
+                    PlayError::backend(format!(
+                        "failed to hydrate UI documents from the import manifest: {error}"
+                    ))
+                },
+            )?;
 
             #[cfg(feature = "editor-package-acacia-render")]
             {

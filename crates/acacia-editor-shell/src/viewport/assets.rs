@@ -1,12 +1,12 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
-use std::collections::HashSet;
-use std::path::Path;
-
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_loader::HandleState;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use std::collections::HashSet;
+
+use super::ViewportImportCache;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ViewportAssetStatus {
@@ -19,12 +19,17 @@ pub(super) struct ViewportAssetStatus {
     pub missing: usize,
 }
 
-pub(super) fn read_imported_output(profile_cache_dir: &Path, id: AssetId) -> Option<Vec<u8>> {
-    let profile = profile_cache_dir.file_name()?.to_str()?;
-    let cache_root = profile_cache_dir.parent()?;
-    acacia_asset::read_import_output(cache_root, profile, id)
-        .ok()
-        .flatten()
+pub(super) fn validate_import_cache(
+    cache: &ViewportImportCache,
+) -> Result<(), acacia_asset::AssetRegistryError> {
+    acacia_asset::read_target_import_manifest(&cache.root, &cache.target).map(|_| ())
+}
+
+pub(super) fn read_imported_output(
+    cache: &ViewportImportCache,
+    id: AssetId,
+) -> Result<Option<Vec<u8>>, acacia_asset::AssetRegistryError> {
+    acacia_asset::read_import_output(&cache.root, &cache.target, id)
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {

@@ -419,11 +419,10 @@ enabled = []
 }
 
 #[test]
-fn empty_import_succeeds() {
+fn missing_assets_directory_writes_the_target_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
 
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
         r#"
@@ -440,4 +439,9 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
+    let target = ctx.target.import_target(ctx.role);
+    let manifest = acacia_asset::read_target_import_manifest(&ctx.cache_dir, &target)
+        .unwrap()
+        .expect("the selected target manifest must exist");
+    assert!(manifest.is_empty());
 }

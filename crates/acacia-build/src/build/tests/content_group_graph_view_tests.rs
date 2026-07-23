@@ -55,7 +55,7 @@ compression = "none"
     ] {
         write_import_output(
             &cache_dir,
-            &test_target_key(),
+            &test_target(),
             id,
             &format!("graph-{id}.artifact"),
             bytes,
@@ -172,7 +172,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
     std::fs::write(source_dir.join("source.css"), "source").unwrap();
     write_import_output(
         &cache_dir,
-        &test_target_key(),
+        &test_target(),
         view_id,
         "view.generated",
         br#"<link rel="stylesheet" href="recorded.css">"#,
@@ -208,7 +208,7 @@ type_name = "TextAsset"
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, &test_target_key()).unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, &test_target()).unwrap();
 
     let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,
@@ -232,9 +232,10 @@ fn graph_view_source_file_does_not_replace_missing_manifest_output() {
         r#"<link rel="stylesheet" href="source.css">"#,
     )
     .unwrap();
-    std::fs::create_dir_all(&cache_dir).unwrap();
+    let target = test_target();
+    std::fs::create_dir_all(acacia_asset::target_cache_dir(&cache_dir, &target)).unwrap();
     std::fs::write(
-        cache_dir.join("import.manifest"),
+        acacia_asset::target_import_manifest_path(&cache_dir, &target),
         acacia_asset::ImportManifest::new().to_toml().unwrap(),
     )
     .unwrap();
@@ -257,7 +258,7 @@ importer_id = "ui-document"
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, &test_target_key()).unwrap();
+    let output_index = ImportOutputIndex::load(&cache_dir, &target).unwrap();
 
     let error = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,

@@ -25,9 +25,10 @@ use std::str::FromStr;
 fn build_and_pack_content_groups(
     ctx: &BuildContext,
 ) -> Result<shader_validation::ShaderBuildOutput, CliError> {
-    let manifest_path = ctx.cache_dir.join("import.manifest");
+    let target = ctx.target.import_target(ctx.role);
+    let manifest_path = acacia_asset::target_import_manifest_path(&ctx.cache_dir, &target);
     if !manifest_path.exists() {
-        std::fs::create_dir_all(&ctx.cache_dir)?;
+        std::fs::create_dir_all(acacia_asset::target_cache_dir(&ctx.cache_dir, &target))?;
         std::fs::write(
             manifest_path,
             acacia_asset::ImportManifest::new()
@@ -42,13 +43,13 @@ fn build_and_pack_content_groups(
 
 fn record_import_output(
     cache_dir: &Path,
-    profile: &str,
+    target: &acacia_asset::ImportTarget,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
     output_path: &Path,
 ) {
-    let manifest_path = cache_dir.join("import.manifest");
+    let manifest_path = acacia_asset::target_import_manifest_path(cache_dir, target);
     let mut manifest = if manifest_path.exists() {
         acacia_asset::ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap())
             .unwrap()
@@ -63,10 +64,9 @@ fn record_import_output(
     manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: format!("assets/test-{asset_id}.asset"),
-            profile_name: profile.to_string(),
             importer_id: "test.importer".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: format!("test-{asset_id}-{profile}"),
+            input_fingerprint: format!("test-{asset_id}-{}", target.cache_key()),
             fingerprint_inputs: Vec::new(),
             dependency_snapshots: Vec::new(),
             outputs: vec![acacia_asset::ManifestOutput {
@@ -79,44 +79,37 @@ fn record_import_output(
             }],
         })
         .unwrap();
-    std::fs::create_dir_all(cache_dir).unwrap();
+    std::fs::create_dir_all(acacia_asset::target_cache_dir(cache_dir, target)).unwrap();
     std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
 }
 
 fn write_import_output(
     cache_dir: &Path,
-    profile: &str,
+    target: &acacia_asset::ImportTarget,
     asset_id: AssetId,
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
-    let output_path = cache_dir.join(profile).join(file_name);
+    let output_path = acacia_asset::target_cache_dir(cache_dir, target).join(file_name);
     std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
     std::fs::write(&output_path, contents).unwrap();
-    record_import_output(
-        cache_dir,
-        profile,
-        asset_id,
-        None,
-        "TestAsset",
-        &output_path,
-    );
+    record_import_output(cache_dir, target, asset_id, None, "TestAsset", &output_path);
     output_path
 }
 
 fn write_node_import_output(
     cache_dir: &Path,
-    profile: &str,
+    target: &acacia_asset::ImportTarget,
     asset_id: AssetId,
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
-    let output_path = cache_dir.join(profile).join(file_name);
+    let output_path = acacia_asset::target_cache_dir(cache_dir, target).join(file_name);
     std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
     std::fs::write(&output_path, contents).unwrap();
     record_import_output(
         cache_dir,
-        profile,
+        target,
         asset_id,
         Some("node.acacia"),
         "Node",
@@ -141,6 +134,7 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
             Some("png") => "image",
             Some("wav") => "audio",
             Some("glb") => "gltf",
+            Some("wgsl") => "shader",
             extension => panic!("test registry path has no catalog owner: {extension:?}"),
         };
         registry.push_str(&format!(
@@ -148,12 +142,6 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
         ));
     }
     registry
-}
-
-fn test_target_key() -> String {
-    TargetPlatform::Linux
-        .import_target(ImportRole::Client)
-        .cache_key()
 }
 
 include!("tests/project_context_tests.rs");

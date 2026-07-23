@@ -43,10 +43,7 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
         b"source-bytes"
     );
 
-    let record = pipeline
-        .manifest()
-        .get_for_profile("assets/sample.nwf", &target.cache_key())
-        .unwrap();
+    let record = pipeline.manifest().get("assets/sample.nwf").unwrap();
     assert_eq!(record.importer_id, "test.native-workflow");
     assert_eq!(record.algorithm_version, "1");
     assert_eq!(record.fingerprint_inputs.len(), 2);

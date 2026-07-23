@@ -1,25 +1,20 @@
 use super::*;
+use crate::{target_cache_dir, target_import_manifest_path, ImportRole, ImportTarget};
 
-fn output(profile_name: &str, asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
+fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
     ManifestOutput {
         asset_id,
         subasset: None,
         type_name: "TestAsset".to_string(),
-        output_path: format!("{profile_name}/{asset_id}.bin"),
+        output_path: format!("cache/{asset_id}.bin"),
         output_hash: format!("hash-{asset_id}"),
         dependencies,
     }
 }
 
-fn record(
-    source_path: &str,
-    profile_name: &str,
-    asset_id: AssetId,
-    dependencies: Vec<AssetId>,
-) -> ImportRecord {
+fn record(source_path: &str, asset_id: AssetId, dependencies: Vec<AssetId>) -> ImportRecord {
     ImportRecord {
         source_path: source_path.to_string(),
-        profile_name: profile_name.to_string(),
         importer_id: "acacia.test".to_string(),
         algorithm_version: "1".to_string(),
         input_fingerprint: format!("fingerprint-{source_path}"),
@@ -35,7 +30,7 @@ fn record(
                 output_hash: Some(format!("dependency-{asset_id}")),
             })
             .collect(),
-        outputs: vec![output(profile_name, asset_id, dependencies)],
+        outputs: vec![output(asset_id, dependencies)],
     }
 }
 
@@ -45,7 +40,6 @@ fn current_schema_round_trips_complete_source_record() {
     let dependency_id = AssetId::new();
     let mut source_record = record(
         "textures\\characters\\..\\hero.png",
-        "desktop",
         asset_id,
         vec![dependency_id],
     );
@@ -59,9 +53,7 @@ fn current_schema_round_trips_complete_source_record() {
     manifest.upsert(source_record).expect("insert record");
     let serialized = manifest.to_toml().expect("serialize manifest");
     let reparsed = ImportManifest::from_toml(&serialized).expect("parse manifest");
-    let parsed = reparsed
-        .get_for_profile("textures/hero.png", "desktop")
-        .expect("record");
+    let parsed = reparsed.get("textures/hero.png").expect("record");
 
     assert_eq!(parsed.source_path, "textures/hero.png");
     assert_eq!(parsed.importer_id, "acacia.test");
@@ -73,28 +65,6 @@ fn current_schema_round_trips_complete_source_record() {
         .fingerprint_inputs
         .iter()
         .any(|input| input.content_hash.is_none()));
-}
-
-#[test]
-fn stale_schema_is_reported_before_record_shape_is_read() {
-    let error = ImportManifest::from_toml(
-        r#"
-schema = 1
-
-[[entries]]
-asset_id = "this old shape is intentionally invalid"
-"#,
-    )
-    .expect_err("schema 1 must be rejected");
-
-    assert!(matches!(
-        error,
-        AssetRegistryError::UnsupportedSchema {
-            kind: "import manifest",
-            version: 1,
-            expected: IMPORT_MANIFEST_SCHEMA,
-        }
-    ));
 }
 
 #[test]
@@ -114,15 +84,15 @@ fn source_paths_normalize_without_changing_case() {
 }
 
 #[test]
-fn upsert_uses_normalized_source_and_profile_as_identity() {
+fn upsert_uses_normalized_source_as_identity() {
     let first_id = AssetId::new();
     let second_id = AssetId::new();
     let mut manifest = ImportManifest::new();
     manifest
-        .upsert(record("sprites/./hero.png", "desktop", first_id, vec![]))
+        .upsert(record("sprites/./hero.png", first_id, vec![]))
         .expect("first insert");
     let replaced = manifest
-        .upsert(record("sprites\\hero.png", "desktop", second_id, vec![]))
+        .upsert(record("sprites\\hero.png", second_id, vec![]))
         .expect("replacement")
         .expect("previous record");
 
@@ -130,7 +100,7 @@ fn upsert_uses_normalized_source_and_profile_as_identity() {
     assert_eq!(manifest.len(), 1);
     assert_eq!(
         manifest
-            .get_for_profile("sprites/hero.png", "desktop")
+            .get("sprites/hero.png")
             .expect("current record")
             .outputs[0]
             .asset_id,
@@ -143,99 +113,56 @@ fn needs_reimport_checks_importer_version_and_fingerprint() {
     let id = AssetId::new();
     let mut manifest = ImportManifest::new();
     manifest
-        .upsert(record("asset.test", "desktop", id, vec![]))
+        .upsert(record("asset.test", id, vec![]))
         .expect("insert");
 
-    assert!(!manifest.needs_reimport(
-        "asset.test",
-        "desktop",
-        "acacia.test",
-        "1",
-        "fingerprint-asset.test"
-    ));
+    assert!(!manifest.needs_reimport("asset.test", "acacia.test", "1", "fingerprint-asset.test"));
     assert!(manifest.needs_reimport(
         "asset.test",
-        "desktop",
         "acacia.replacement",
         "1",
         "fingerprint-asset.test"
     ));
-    assert!(manifest.needs_reimport(
-        "asset.test",
-        "desktop",
-        "acacia.test",
-        "2",
-        "fingerprint-asset.test"
-    ));
-    assert!(manifest.needs_reimport("asset.test", "desktop", "acacia.test", "1", "changed"));
-    assert!(manifest.needs_reimport(
-        "asset.test",
-        "mobile",
-        "acacia.test",
-        "1",
-        "fingerprint-asset.test"
-    ));
+    assert!(manifest.needs_reimport("asset.test", "acacia.test", "2", "fingerprint-asset.test"));
+    assert!(manifest.needs_reimport("asset.test", "acacia.test", "1", "changed"));
 }
 
 #[test]
-fn output_and_reverse_dependency_queries_are_profile_scoped() {
+fn output_and_reverse_dependency_queries_are_manifest_scoped() {
     let dependency = AssetId::new();
-    let desktop_dependent = AssetId::new();
-    let mobile_dependent = AssetId::new();
+    let dependent = AssetId::new();
     let mut manifest = ImportManifest::new();
     manifest
-        .upsert(record(
-            "desktop.asset",
-            "desktop",
-            desktop_dependent,
-            vec![dependency],
-        ))
-        .expect("desktop record");
-    manifest
-        .upsert(record(
-            "mobile.asset",
-            "mobile",
-            mobile_dependent,
-            vec![dependency],
-        ))
-        .expect("mobile record");
+        .upsert(record("dependent.asset", dependent, vec![dependency]))
+        .expect("dependent record");
 
+    assert_eq!(manifest.dependencies_of(dependent), vec![dependency]);
+    assert_eq!(manifest.dependents_of(dependency), vec![dependent]);
     assert_eq!(
-        manifest.dependencies_of(desktop_dependent, "desktop"),
-        vec![dependency]
+        manifest.dependent_sources_of(dependency),
+        vec!["dependent.asset"]
     );
-    assert_eq!(
-        manifest.dependents_of(dependency, "desktop"),
-        vec![desktop_dependent]
-    );
-    assert_eq!(
-        manifest.dependent_sources_of(dependency, "desktop"),
-        vec!["desktop.asset"]
-    );
-    assert!(manifest
-        .output_for_profile(mobile_dependent, "desktop")
-        .is_none());
 }
 
 #[test]
-fn duplicate_output_id_in_one_profile_is_rejected() {
+fn duplicate_output_id_is_rejected() {
     let shared_id = AssetId::new();
     let mut manifest = ImportManifest::new();
     manifest
-        .upsert(record("first.asset", "desktop", shared_id, vec![]))
+        .upsert(record("first.asset", shared_id, vec![]))
         .expect("first record");
     let error = manifest
-        .upsert(record("second.asset", "desktop", shared_id, vec![]))
+        .upsert(record("second.asset", shared_id, vec![]))
         .expect_err("duplicate output must fail");
 
     assert!(matches!(&error, AssetRegistryError::Duplicate(_)));
 }
 
 #[test]
-fn duplicate_output_path_is_rejected_across_assets_and_profiles() {
-    let mut first = record("first.asset", "desktop", AssetId::new(), vec![]);
+fn duplicate_output_path_is_rejected_across_assets() {
+    let mut first = record("first.asset", AssetId::new(), vec![]);
     first.outputs[0].output_path = "shared/artifact.bin".to_string();
-    let mut second = record("second.asset", "mobile", AssetId::new(), vec![]);
+    let mut second = record("second.asset", AssetId::new(), vec![]);
     second.outputs[0].output_path = "shared/./artifact.bin".to_string();
 
     let mut manifest = ImportManifest::new();
@@ -249,23 +176,9 @@ fn duplicate_output_path_is_rejected_across_assets_and_profiles() {
 }
 
 #[test]
-fn same_output_id_can_have_profile_specific_artifacts() {
-    let shared_id = AssetId::new();
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(record("asset.test", "desktop", shared_id, vec![]))
-        .expect("desktop record");
-    manifest
-        .upsert(record("asset.test", "mobile", shared_id, vec![]))
-        .expect("mobile record");
-
-    assert_eq!(manifest.len(), 2);
-}
-
-#[test]
 fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
     let id = AssetId::new();
-    let mut duplicate_inputs = record("asset.test", "desktop", id, vec![]);
+    let mut duplicate_inputs = record("asset.test", id, vec![]);
     duplicate_inputs.fingerprint_inputs.push(FingerprintInput {
         path: "./asset.test".to_string(),
         content_hash: Some("other-hash".to_string()),
@@ -275,17 +188,15 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
         Err(AssetRegistryError::Duplicate(_))
     ));
 
-    let mut duplicate_outputs = record("asset.test", "desktop", id, vec![]);
-    duplicate_outputs
-        .outputs
-        .push(output("desktop", id, vec![]));
+    let mut duplicate_outputs = record("asset.test", id, vec![]);
+    duplicate_outputs.outputs.push(output(id, vec![]));
     assert!(matches!(
         ImportManifest::new().upsert(duplicate_outputs),
         Err(AssetRegistryError::Duplicate(_))
     ));
 
-    let mut duplicate_paths = record("asset.test", "desktop", id, vec![]);
-    let mut second_output = output("desktop", AssetId::new(), vec![]);
+    let mut duplicate_paths = record("asset.test", id, vec![]);
+    let mut second_output = output(AssetId::new(), vec![]);
     second_output.output_path = duplicate_paths.outputs[0].output_path.clone();
     duplicate_paths.outputs.push(second_output);
     assert!(matches!(
@@ -297,11 +208,11 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
 #[test]
 fn dependency_snapshots_must_exactly_cover_output_dependencies() {
     let dependency = AssetId::new();
-    let mut missing = record("missing.asset", "desktop", AssetId::new(), vec![dependency]);
+    let mut missing = record("missing.asset", AssetId::new(), vec![dependency]);
     missing.dependency_snapshots.clear();
     assert!(ImportManifest::new().upsert(missing).is_err());
 
-    let mut extra = record("extra.asset", "desktop", AssetId::new(), vec![]);
+    let mut extra = record("extra.asset", AssetId::new(), vec![]);
     extra.dependency_snapshots.push(DependencySnapshot {
         asset_id: dependency,
         output_hash: None,
@@ -310,27 +221,22 @@ fn dependency_snapshots_must_exactly_cover_output_dependencies() {
 }
 
 #[test]
-fn remove_source_returns_every_profile_record() {
+fn remove_source_returns_the_target_record() {
     let id = AssetId::new();
     let retained_id = AssetId::new();
     let mut manifest = ImportManifest::new();
     manifest
-        .upsert(record("asset.test", "desktop", id, vec![]))
-        .expect("desktop record");
+        .upsert(record("asset.test", id, vec![]))
+        .expect("target record");
     manifest
-        .upsert(record("asset.test", "mobile", id, vec![]))
-        .expect("mobile record");
-    manifest
-        .upsert(record("retained.test", "desktop", retained_id, vec![]))
+        .upsert(record("retained.test", retained_id, vec![]))
         .expect("retained record");
 
     let removed = manifest.remove_source("./asset.test");
 
-    assert_eq!(removed.len(), 2);
+    assert_eq!(removed.expect("removed record").outputs[0].asset_id, id);
     assert_eq!(manifest.len(), 1);
-    assert!(manifest
-        .get_for_profile("retained.test", "desktop")
-        .is_some());
+    assert!(manifest.get("retained.test").is_some());
 }
 
 #[test]
@@ -339,18 +245,18 @@ fn serialization_is_deterministic() {
     let second_id = AssetId::new();
     let mut first = ImportManifest::new();
     first
-        .upsert(record("b.asset", "desktop", second_id, vec![]))
+        .upsert(record("b.asset", second_id, vec![]))
         .expect("b");
     first
-        .upsert(record("a.asset", "desktop", first_id, vec![]))
+        .upsert(record("a.asset", first_id, vec![]))
         .expect("a");
 
     let mut second = ImportManifest::new();
     second
-        .upsert(record("a.asset", "desktop", first_id, vec![]))
+        .upsert(record("a.asset", first_id, vec![]))
         .expect("a");
     second
-        .upsert(record("b.asset", "desktop", second_id, vec![]))
+        .upsert(record("b.asset", second_id, vec![]))
         .expect("b");
 
     assert_eq!(
@@ -360,14 +266,13 @@ fn serialization_is_deterministic() {
 }
 
 #[test]
-fn duplicate_source_profile_in_file_is_rejected() {
+fn duplicate_source_in_file_is_rejected() {
     let source = format!(
         r#"
 schema = {IMPORT_MANIFEST_SCHEMA}
 
 [[records]]
 source_path = "asset.test"
-profile_name = "desktop"
 importer_id = "acacia.test"
 algorithm_version = "1"
 input_fingerprint = "one"
@@ -377,7 +282,6 @@ outputs = []
 
 [[records]]
 source_path = "./asset.test"
-profile_name = "desktop"
 importer_id = "acacia.test"
 algorithm_version = "1"
 input_fingerprint = "two"
@@ -412,35 +316,69 @@ fn empty_manifest_round_trips() {
     assert!(parsed.is_empty());
 }
 
+#[cfg(unix)]
+#[test]
+fn target_manifest_reader_rejects_a_symlinked_target_directory() {
+    let cache = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let target = ImportTarget::default();
+    std::fs::write(
+        outside.path().join("import.manifest"),
+        ImportManifest::new().to_toml().unwrap(),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(outside.path(), target_cache_dir(cache.path(), &target)).unwrap();
+
+    assert!(read_target_import_manifest(cache.path(), &target).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn target_manifest_reader_rejects_a_symlinked_manifest_file() {
+    let cache = tempfile::tempdir().unwrap();
+    let outside = tempfile::NamedTempFile::new().unwrap();
+    let target = ImportTarget::default();
+    std::fs::create_dir_all(target_cache_dir(cache.path(), &target)).unwrap();
+    std::fs::write(outside.path(), ImportManifest::new().to_toml().unwrap()).unwrap();
+    std::os::unix::fs::symlink(
+        outside.path(),
+        target_import_manifest_path(cache.path(), &target),
+    )
+    .unwrap();
+
+    assert!(read_target_import_manifest(cache.path(), &target).is_err());
+}
+
 #[test]
 fn read_import_output_uses_exact_recorded_path_and_verifies_hash() {
     let cache = tempfile::tempdir().unwrap();
-    let profile_dir = cache.path().join("desktop");
-    std::fs::create_dir_all(&profile_dir).unwrap();
+    let target = ImportTarget::default();
+    let target_dir = target_cache_dir(cache.path(), &target);
+    std::fs::create_dir_all(&target_dir).unwrap();
     let asset_id = AssetId::new();
-    let output_path = profile_dir.join("artifact.with-new-extension");
+    let output_path = target_dir.join("artifact.with-new-extension");
     std::fs::write(&output_path, b"recorded bytes").unwrap();
 
-    let mut source_record = record("assets/source.newtype", "desktop", asset_id, Vec::new());
+    let mut source_record = record("assets/source.newtype", asset_id, Vec::new());
     source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
     source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
     let mut manifest = ImportManifest::new();
     manifest.upsert(source_record).unwrap();
     std::fs::write(
-        cache.path().join("import.manifest"),
+        target_import_manifest_path(cache.path(), &target),
         manifest.to_toml().unwrap(),
     )
     .unwrap();
 
     assert_eq!(
-        read_import_output(cache.path(), "desktop", asset_id)
+        read_import_output(cache.path(), &target, asset_id)
             .unwrap()
             .unwrap(),
         b"recorded bytes"
     );
 
     std::fs::write(&output_path, b"tampered bytes").unwrap();
-    assert!(read_import_output(cache.path(), "desktop", asset_id).is_err());
+    assert!(read_import_output(cache.path(), &target, asset_id).is_err());
 }
 
 #[test]
@@ -451,33 +389,38 @@ fn read_import_output_rejects_recorded_paths_outside_cache() {
     let output_path = outside.path().join("artifact.data");
     std::fs::write(&output_path, b"outside").unwrap();
 
-    let mut source_record = record("assets/source.newtype", "desktop", asset_id, Vec::new());
+    let target = ImportTarget::default();
+    let mut source_record = record("assets/source.newtype", asset_id, Vec::new());
     source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
     source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
     let mut manifest = ImportManifest::new();
     manifest.upsert(source_record).unwrap();
+    std::fs::create_dir_all(target_cache_dir(cache.path(), &target)).unwrap();
     std::fs::write(
-        cache.path().join("import.manifest"),
+        target_import_manifest_path(cache.path(), &target),
         manifest.to_toml().unwrap(),
     )
     .unwrap();
 
-    assert!(read_import_output(cache.path(), "desktop", asset_id).is_err());
+    assert!(read_import_output(cache.path(), &target, asset_id).is_err());
 }
 
 #[test]
-fn exact_output_validation_rejects_another_profile_directory() {
+fn exact_output_validation_rejects_another_target_directory() {
     let cache = tempfile::tempdir().unwrap();
-    let mobile_dir = cache.path().join("mobile");
-    std::fs::create_dir_all(&mobile_dir).unwrap();
+    let active = ImportTarget::default();
+    let other = ImportTarget::standard("android", ImportRole::Client).unwrap();
+    std::fs::create_dir_all(target_cache_dir(cache.path(), &active)).unwrap();
+    let other_dir = target_cache_dir(cache.path(), &other);
+    std::fs::create_dir_all(&other_dir).unwrap();
     let asset_id = AssetId::new();
-    let output_path = mobile_dir.join("desktop-record.bin");
-    std::fs::write(&output_path, b"wrong profile").unwrap();
+    let output_path = other_dir.join("active-record.bin");
+    std::fs::write(&output_path, b"wrong target").unwrap();
 
-    let mut source_record = record("assets/source.test", "desktop", asset_id, Vec::new());
+    let mut source_record = record("assets/source.test", asset_id, Vec::new());
     source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
     source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
-    assert!(!import_record_outputs_are_valid(cache.path(), &source_record).unwrap());
+    assert!(!import_record_outputs_are_valid(cache.path(), &active, &source_record).unwrap());
 }
 
 #[cfg(unix)]
@@ -485,20 +428,21 @@ fn exact_output_validation_rejects_another_profile_directory() {
 fn exact_output_validation_accepts_a_canonical_equivalent_cache_path() {
     let temp = tempfile::tempdir().unwrap();
     let cache = temp.path().join("cache");
-    let profile_dir = cache.join("desktop");
-    std::fs::create_dir_all(&profile_dir).unwrap();
+    let target = ImportTarget::default();
+    let target_dir = target_cache_dir(&cache, &target);
+    std::fs::create_dir_all(&target_dir).unwrap();
     let cache_alias = temp.path().join("cache-alias");
     std::os::unix::fs::symlink(&cache, &cache_alias).unwrap();
     let asset_id = AssetId::new();
-    let output_path = profile_dir.join("artifact.bin");
+    let output_path = target_dir.join("artifact.bin");
     std::fs::write(&output_path, b"artifact").unwrap();
 
-    let mut source_record = record("assets/source.test", "desktop", asset_id, Vec::new());
-    source_record.outputs[0].output_path = cache_alias
-        .join("desktop/artifact.bin")
+    let mut source_record = record("assets/source.test", asset_id, Vec::new());
+    source_record.outputs[0].output_path = target_cache_dir(&cache_alias, &target)
+        .join("artifact.bin")
         .to_string_lossy()
         .to_string();
     source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
 
-    assert!(import_record_outputs_are_valid(&cache, &source_record).unwrap());
+    assert!(import_record_outputs_are_valid(&cache, &target, &source_record).unwrap());
 }

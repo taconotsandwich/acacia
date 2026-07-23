@@ -1,20 +1,19 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{target_cache_dir, AssetRegistryError, ImportTarget};
 use acacia_core::AssetId;
 
 pub(super) struct CacheWriteTransaction {
     cache_dir: PathBuf,
-    target_key: String,
+    target: ImportTarget,
     root: PathBuf,
     output_root: PathBuf,
 }
 
 impl CacheWriteTransaction {
-    pub(super) fn new(cache_dir: &Path, target_key: &str) -> Result<Self, AssetRegistryError> {
-        acacia_asset::validate_target_cache_key(target_key)?;
-        validate_cache_target_root(cache_dir, target_key)?;
+    pub(super) fn new(cache_dir: &Path, target: &ImportTarget) -> Result<Self, AssetRegistryError> {
+        validate_cache_target_root(cache_dir, target)?;
         let root = cache_dir
             .join(".import-staging")
             .join(AssetId::new().to_string());
@@ -22,7 +21,7 @@ impl CacheWriteTransaction {
         std::fs::create_dir_all(&output_root)?;
         Ok(Self {
             cache_dir: cache_dir.to_path_buf(),
-            target_key: target_key.to_string(),
+            target: target.clone(),
             root,
             output_root,
         })
@@ -50,18 +49,25 @@ impl CacheWriteTransaction {
                 staged_path.display()
             )));
         }
-        let target_relative = relative_path.strip_prefix(&self.target_key).map_err(|_| {
+        let staged_target_dir = target_cache_dir(&self.output_root, &self.target);
+        let target_relative = staged_path.strip_prefix(&staged_target_dir).map_err(|_| {
             AssetRegistryError::Import(format!(
                 "importer output {} is outside active target '{}'",
                 staged_path.display(),
-                self.target_key
+                self.target.cache_key()
             ))
         })?;
         if target_relative.as_os_str().is_empty() {
             return Err(AssetRegistryError::Import(format!(
                 "importer output {} does not identify an artifact under active target '{}'",
                 staged_path.display(),
-                self.target_key
+                self.target.cache_key()
+            )));
+        }
+        if target_relative.starts_with("import.manifest") {
+            return Err(AssetRegistryError::Import(format!(
+                "importer output {} collides with the active target manifest",
+                staged_path.display()
             )));
         }
         let metadata = std::fs::symlink_metadata(staged_path)?;
@@ -79,7 +85,7 @@ impl CacheWriteTransaction {
                 staged_path.display()
             )));
         }
-        Ok(self.cache_dir.join(relative_path))
+        Ok(target_cache_dir(&self.cache_dir, &self.target).join(target_relative))
     }
 
     pub(super) fn commit(
@@ -87,7 +93,7 @@ impl CacheWriteTransaction {
         staged_outputs: &[(PathBuf, PathBuf)],
         stale_outputs: &[PathBuf],
     ) -> Result<(), AssetRegistryError> {
-        validate_cache_target_root(&self.cache_dir, &self.target_key)?;
+        validate_cache_target_root(&self.cache_dir, &self.target)?;
         let backup_root = self.root.join("backups");
         std::fs::create_dir_all(&backup_root)?;
 
@@ -96,10 +102,10 @@ impl CacheWriteTransaction {
             .map(|(_, final_path)| final_path.as_path())
             .collect();
         for final_path in &final_paths {
-            validate_cache_output_path(&self.cache_dir, &self.target_key, final_path)?;
+            validate_cache_output_path(&self.cache_dir, &self.target, final_path)?;
         }
         for stale_path in stale_outputs {
-            validate_cache_output_path(&self.cache_dir, &self.target_key, stale_path)?;
+            validate_cache_output_path(&self.cache_dir, &self.target, stale_path)?;
         }
 
         let mut backups = Vec::new();
@@ -147,9 +153,9 @@ impl CacheWriteTransaction {
 
 fn validate_cache_target_root(
     cache_dir: &Path,
-    target_key: &str,
+    target: &ImportTarget,
 ) -> Result<(), AssetRegistryError> {
-    let target_dir = cache_dir.join(target_key);
+    let target_dir = target_cache_dir(cache_dir, target);
     match std::fs::symlink_metadata(&target_dir) {
         Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
         Ok(_) => Err(AssetRegistryError::Import(format!(
@@ -163,10 +169,10 @@ fn validate_cache_target_root(
 
 fn validate_cache_output_path(
     cache_dir: &Path,
-    target_key: &str,
+    target: &ImportTarget,
     output_path: &Path,
 ) -> Result<(), AssetRegistryError> {
-    let target_dir = cache_dir.join(target_key);
+    let target_dir = target_cache_dir(cache_dir, target);
     let relative = output_path.strip_prefix(&target_dir).map_err(|_| {
         AssetRegistryError::Import(format!(
             "cache output {} is outside active target {}",
@@ -186,6 +192,12 @@ fn validate_cache_output_path(
             "cache output {} is not a confined artifact path under {}",
             output_path.display(),
             target_dir.display()
+        )));
+    }
+    if relative.starts_with("import.manifest") {
+        return Err(AssetRegistryError::Import(format!(
+            "cache output {} collides with the active target manifest",
+            output_path.display()
         )));
     }
 
@@ -274,12 +286,14 @@ fn remove_path(path: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    const TEST_TARGET: &str = "p5_linux-a6_x86_64-rclient-fbc-m4096";
+    fn test_target() -> ImportTarget {
+        ImportTarget::standard("linux", acacia_asset::ImportRole::Client).unwrap()
+    }
 
     #[test]
     fn final_path_requires_the_active_target_directory() {
         let cache = tempfile::tempdir().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
+        let transaction = CacheWriteTransaction::new(cache.path(), &test_target()).unwrap();
         let staged = transaction.output_root().join("other-target/artifact.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         std::fs::write(&staged, b"mobile").unwrap();
@@ -291,18 +305,37 @@ mod tests {
     }
 
     #[test]
+    fn final_path_reserves_the_target_manifest_namespace() {
+        let cache = tempfile::tempdir().unwrap();
+        let target = test_target();
+        let transaction = CacheWriteTransaction::new(cache.path(), &target).unwrap();
+        let staged =
+            target_cache_dir(transaction.output_root(), &target).join("import.manifest/artifact");
+        std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
+        std::fs::write(&staged, b"artifact").unwrap();
+
+        let error = transaction
+            .final_path(&staged)
+            .expect_err("target manifest namespace must be reserved");
+        assert!(error
+            .to_string()
+            .contains("collides with the active target manifest"));
+    }
+
+    #[test]
     fn commit_never_treats_a_stale_directory_as_an_artifact() {
         let cache = tempfile::tempdir().unwrap();
-        let retained = cache.path().join(TEST_TARGET).join("shared/retained.bin");
+        let target = test_target();
+        let retained = target_cache_dir(cache.path(), &target).join("shared/retained.bin");
         std::fs::create_dir_all(retained.parent().unwrap()).unwrap();
         std::fs::write(&retained, b"retained").unwrap();
 
-        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
-        let staged = transaction.output_root().join(TEST_TARGET).join("new.bin");
+        let transaction = CacheWriteTransaction::new(cache.path(), &target).unwrap();
+        let staged = target_cache_dir(transaction.output_root(), &target).join("new.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         std::fs::write(&staged, b"new").unwrap();
         let final_path = transaction.final_path(&staged).unwrap();
-        let stale_directory = cache.path().join(TEST_TARGET).join("shared");
+        let stale_directory = target_cache_dir(cache.path(), &target).join("shared");
 
         transaction
             .commit(&[(staged, final_path)], &[stale_directory])
@@ -317,8 +350,9 @@ mod tests {
 
         let cache = tempfile::tempdir().unwrap();
         let outside = tempfile::NamedTempFile::new().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
-        let staged = transaction.output_root().join(TEST_TARGET).join("link.bin");
+        let target = test_target();
+        let transaction = CacheWriteTransaction::new(cache.path(), &target).unwrap();
+        let staged = target_cache_dir(transaction.output_root(), &target).join("link.bin");
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
         symlink(outside.path(), &staged).unwrap();
 
@@ -334,11 +368,12 @@ mod tests {
         use std::os::unix::fs::symlink;
 
         let cache = tempfile::tempdir().unwrap();
-        let target = cache.path().join("target");
-        std::fs::create_dir_all(&target).unwrap();
-        symlink(&target, cache.path().join(TEST_TARGET)).unwrap();
+        let target = test_target();
+        let outside = cache.path().join("target");
+        std::fs::create_dir_all(&outside).unwrap();
+        symlink(&outside, target_cache_dir(cache.path(), &target)).unwrap();
 
-        let error = CacheWriteTransaction::new(cache.path(), TEST_TARGET)
+        let error = CacheWriteTransaction::new(cache.path(), &target)
             .err()
             .expect("symlinked target roots must fail before import execution");
         assert!(error.to_string().contains("not a regular directory"));
@@ -351,8 +386,9 @@ mod tests {
 
         let cache = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        let transaction = CacheWriteTransaction::new(cache.path(), TEST_TARGET).unwrap();
-        let staged_target = transaction.output_root().join(TEST_TARGET);
+        let target = test_target();
+        let transaction = CacheWriteTransaction::new(cache.path(), &target).unwrap();
+        let staged_target = target_cache_dir(transaction.output_root(), &target);
         std::fs::create_dir_all(&staged_target).unwrap();
         symlink(outside.path(), staged_target.join("linked")).unwrap();
         let staged = staged_target.join("linked/artifact.bin");

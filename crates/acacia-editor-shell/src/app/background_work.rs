@@ -13,7 +13,7 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{EditorBridge, MainWindow};
 
-use super::console::{log_entry_to_console, push_console_info, sync_console};
+use super::console::{log_entry_to_console, push_console_error, push_console_info, sync_console};
 use super::play_actions::presentation::PlayPresentation;
 use super::project_window::ProjectWindowCoordinator;
 use super::render_coordinator::RenderCoordinator;
@@ -261,11 +261,24 @@ impl BackgroundWorkCoordinator {
             state.last_import_fingerprint_scan = now;
         }
         if !asset_changes.is_empty() {
-            tick.render
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
-            state
-                .thumbnail_renderer
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let refresh_result = tick
+                .render
+                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed)
+                .and_then(|()| {
+                    state
+                        .thumbnail_renderer
+                        .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed)
+                        .map(|_| ())
+                });
+            if let Err(error) = refresh_result {
+                push_console_error(
+                    tick.window,
+                    tick.session,
+                    tick.ui.floating_windows(),
+                    error,
+                    "assets",
+                );
+            }
             state.thumbnail_queue.invalidate_all();
             tick.ui.thumbnails().clear_renders();
             let snapshot = tick.session.borrow().snapshot();

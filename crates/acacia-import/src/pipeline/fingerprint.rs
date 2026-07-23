@@ -23,7 +23,7 @@ pub fn compose_importer_fingerprint_salt(
 }
 
 /// Compute the composite input fingerprint for an import:
-/// `H(source_bytes || Σ input_file_bytes || importer_salt || profile_fingerprint)`.
+/// `H(source_bytes || Σ input_file_bytes || importer_salt || target_fingerprint)`.
 ///
 /// Missing inputs contribute a stable `missing` marker, so creating an optional
 /// sidecar later changes the fingerprint even when the primary source does not.

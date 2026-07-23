@@ -229,18 +229,14 @@ fn imports_gltf_with_external_buffer_and_image() {
     );
 
     let texture_id = report.imported_texture_ids[0];
-    let manifest_text =
-        fs::read_to_string(acacia_asset::project_import_manifest_path(project.path()))
-            .expect("read import manifest");
-    let manifest =
-        acacia_asset::ImportManifest::from_toml(&manifest_text).expect("parse import manifest");
+    let manifest = acacia_asset::read_target_import_manifest(
+        &acacia_asset::project_import_cache_dir(project.path()),
+        &acacia_asset::ImportTarget::default(),
+    )
+    .expect("read import manifest")
+    .expect("target import manifest exists");
     assert!(
-        !manifest
-            .dependents_of(
-                texture_id,
-                &acacia_asset::ImportTarget::default().cache_key()
-            )
-            .is_empty(),
+        !manifest.dependents_of(texture_id).is_empty(),
         "a model output must declare the preimported texture as an exact dependency"
     );
 

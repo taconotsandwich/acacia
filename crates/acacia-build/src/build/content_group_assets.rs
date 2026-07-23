@@ -2,7 +2,8 @@ use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
-    import_record_outputs_are_valid, AssetRegistry, ImportManifest, ManifestOutput,
+    import_record_outputs_are_valid, read_target_import_manifest, target_cache_dir, AssetRegistry,
+    ImportManifest, ImportTarget, ManifestOutput,
 };
 use acacia_core::AssetId;
 
@@ -29,9 +30,9 @@ pub(super) fn editor_only_graph_view_asset_ids(
 
         let cache_file = output_index.lookup(entry.id())?.ok_or_else(|| {
             CliError::Other(format!(
-                "Graph view '{}' has no recorded import output for profile '{}'",
+                "Graph view '{}' has no recorded import output for target '{}'",
                 entry.path(),
-                output_index.profile
+                output_index.target.cache_key()
             ))
         })?;
         let markup = std::fs::read_to_string(cache_file)?;
@@ -112,61 +113,51 @@ fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
         .collect()
 }
 
-/// Strict view of the generated import manifest for one build profile.
+/// Strict view of the generated import manifest for one exact target.
 /// Artifact locations come only from the import record that produced them;
-/// cache filenames and other profiles are never probed.
+/// cache filenames and other targets are never probed.
 pub(super) struct ImportOutputIndex {
-    cache_profile_dir: PathBuf,
+    target_cache_dir: PathBuf,
     cache_root: PathBuf,
-    profile: String,
+    target: ImportTarget,
     manifest: ImportManifest,
 }
 
 impl ImportOutputIndex {
-    pub(super) fn load(cache_dir: &Path, profile: &str) -> Result<Self, CliError> {
-        let manifest_path = cache_dir.join("import.manifest");
-        let source = std::fs::read_to_string(&manifest_path).map_err(|error| {
-            CliError::Other(format!(
-                "failed to read import manifest '{}': {error}",
-                manifest_path.display()
-            ))
-        })?;
-        let manifest = ImportManifest::from_toml(&source).map_err(|error| {
-            CliError::Other(format!(
-                "failed to load import manifest '{}': {error}",
-                manifest_path.display()
-            ))
-        })?;
+    pub(super) fn load(cache_dir: &Path, target: &ImportTarget) -> Result<Self, CliError> {
+        let manifest = read_target_import_manifest(cache_dir, target)
+            .map_err(|error| CliError::Other(format!("failed to load import manifest: {error}")))?
+            .ok_or_else(|| {
+                CliError::Other("failed to read import manifest: missing".to_string())
+            })?;
         let cache_root = std::fs::canonicalize(cache_dir).map_err(|error| {
             CliError::Other(format!(
                 "failed to resolve import cache root '{}': {error}",
                 cache_dir.display()
             ))
         })?;
-        let cache_profile_dir = cache_root.join(profile);
+        let target_cache_dir = target_cache_dir(&cache_root, target);
         let index = Self {
-            cache_profile_dir,
+            target_cache_dir,
             cache_root,
-            profile: profile.to_string(),
+            target: target.clone(),
             manifest,
         };
-        for record in index
-            .manifest
-            .all_records()
-            .filter(|record| record.profile_name == index.profile)
-        {
+        for record in index.manifest.all_records() {
             for output in &record.outputs {
                 index.resolve_output(output)?;
             }
-            if !import_record_outputs_are_valid(cache_dir, record).map_err(|error| {
+            if !import_record_outputs_are_valid(cache_dir, target, record).map_err(|error| {
                 CliError::Other(format!(
-                    "failed to validate import outputs for '{}' in profile '{}': {error}",
-                    record.source_path, record.profile_name
+                    "failed to validate import outputs for '{}' in target '{}': {error}",
+                    record.source_path,
+                    target.cache_key()
                 ))
             })? {
                 return Err(CliError::Other(format!(
-                    "import outputs for '{}' in profile '{}' failed exact cache validation",
-                    record.source_path, record.profile_name
+                    "import outputs for '{}' in target '{}' failed exact cache validation",
+                    record.source_path,
+                    target.cache_key()
                 )));
             }
         }
@@ -175,7 +166,7 @@ impl ImportOutputIndex {
 
     pub(super) fn lookup(&self, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
         self.manifest
-            .output_for_profile(asset_id, &self.profile)
+            .output(asset_id)
             .map(|output| self.resolve_output(output))
             .transpose()
     }
@@ -184,37 +175,37 @@ impl ImportOutputIndex {
         let recorded = PathBuf::from(&output.output_path);
         let resolved = std::fs::canonicalize(&recorded).map_err(|error| {
             CliError::Other(format!(
-                "import manifest output {} for profile '{}' is missing at '{}': {error}",
+                "import manifest output {} for target '{}' is missing at '{}': {error}",
                 output.asset_id,
-                self.profile,
+                self.target.cache_key(),
                 recorded.display()
             ))
         })?;
         if !resolved.is_file() {
             return Err(CliError::Other(format!(
-                "import manifest output {} for profile '{}' is not a file: '{}'",
+                "import manifest output {} for target '{}' is not a file: '{}'",
                 output.asset_id,
-                self.profile,
+                self.target.cache_key(),
                 resolved.display()
             )));
         }
         if !resolved.starts_with(&self.cache_root) {
             return Err(CliError::Other(format!(
-                "import manifest output {} for profile '{}' escapes cache root '{}': '{}'",
+                "import manifest output {} for target '{}' escapes cache root '{}': '{}'",
                 output.asset_id,
-                self.profile,
+                self.target.cache_key(),
                 self.cache_root.display(),
                 resolved.display()
             )));
         }
         let relative = resolved
-            .strip_prefix(&self.cache_profile_dir)
+            .strip_prefix(&self.target_cache_dir)
             .map_err(|_| {
                 CliError::Other(format!(
-                    "import manifest output {} for profile '{}' is outside active profile directory '{}': '{}'",
+                    "import manifest output {} for target '{}' is outside active target directory '{}': '{}'",
                     output.asset_id,
-                    self.profile,
-                    self.cache_profile_dir.display(),
+                    self.target.cache_key(),
+                    self.target_cache_dir.display(),
                     recorded.display()
                 ))
             })?;
@@ -224,10 +215,10 @@ impl ImportOutputIndex {
                 .any(|component| !matches!(component, Component::Normal(_)))
         {
             return Err(CliError::Other(format!(
-                "import manifest output {} for profile '{}' is not an artifact path under '{}': '{}'",
+                "import manifest output {} for target '{}' is not an artifact path under '{}': '{}'",
                 output.asset_id,
-                self.profile,
-                self.cache_profile_dir.display(),
+                self.target.cache_key(),
+                self.target_cache_dir.display(),
                 recorded.display()
             )));
         }

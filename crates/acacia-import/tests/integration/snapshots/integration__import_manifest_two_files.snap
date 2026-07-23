@@ -3,11 +3,10 @@ source: crates/acacia-import/tests/integration/lifecycle.rs
 assertion_line: 179
 expression: sorted_manifest
 ---
-schema = 2
+schema = 3
 
 [[records]]
 source_path = "assets/mesh.txt"
-profile_name = "p5_linux-a6_x86_64-rclient-fbc-m4096"
 importer_id = "copy"
 algorithm_version = "v1"
 input_fingerprint = "<redacted>"
@@ -24,7 +23,6 @@ output_path = "<cache-dir>/p5_linux-a6_x86_64-rclient-fbc-m4096/00000000-0000-00
 output_hash = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34"
 [[records]]
 source_path = "assets/texture.json"
-profile_name = "p5_linux-a6_x86_64-rclient-fbc-m4096"
 importer_id = "copy"
 algorithm_version = "v1"
 input_fingerprint = "<redacted>"

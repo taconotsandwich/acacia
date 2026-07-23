@@ -51,12 +51,20 @@ impl AssetDatabaseState {
             })
             .collect();
         self.rebuild_indexes();
-        self.refresh_dependencies_from_project_files();
+        if let Err(error) = self.refresh_dependencies_from_project_files() {
+            crate::error_buffer::set_last_error(&format!(
+                "asset dependency manifest refresh failed: {error}"
+            ));
+        }
     }
 
     fn set_project_assets_path(&mut self, path: PathBuf) {
         self.project_assets_path = Some(path);
-        self.refresh_from_project_files();
+        if let Err(error) = self.refresh_from_project_files() {
+            crate::error_buffer::set_last_error(&format!(
+                "asset database project refresh failed: {error}"
+            ));
+        }
     }
 
     fn rebuild_indexes(&mut self) {
@@ -68,12 +76,14 @@ impl AssetDatabaseState {
         }
     }
 
-    pub(crate) fn refresh_from_project_files(&mut self) {
+    pub(crate) fn refresh_from_project_files(
+        &mut self,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
         if self.entries.is_empty() {
             self.load_registry_entries_from_project_file();
             self.rebuild_indexes();
         }
-        self.refresh_dependencies_from_project_files();
+        self.refresh_dependencies_from_project_files()
     }
 
     fn load_registry_entries_from_project_file(&mut self) {
@@ -105,24 +115,23 @@ impl AssetDatabaseState {
         }
     }
 
-    fn refresh_dependencies_from_project_files(&mut self) {
+    fn refresh_dependencies_from_project_files(
+        &mut self,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
         self.dependencies_by_id.clear();
         self.dependents_by_id.clear();
 
         let Some(project_root) = self.project_root() else {
-            return;
+            return Ok(());
         };
-        let manifest_path = acacia_asset::project_import_manifest_path(&project_root);
-        let Ok(contents) = std::fs::read_to_string(manifest_path) else {
-            return;
-        };
-        let Ok(manifest) = acacia_asset::ImportManifest::from_toml(&contents) else {
-            return;
+        let cache_root = acacia_asset::project_import_cache_dir(&project_root);
+        let target = acacia_asset::ImportTarget::default();
+        let Some(manifest) = acacia_asset::read_target_import_manifest(&cache_root, &target)?
+        else {
+            return Ok(());
         };
 
-        for record in manifest.all_records().filter(|record| {
-            record.profile_name == acacia_asset::ImportTarget::default().cache_key()
-        }) {
+        for record in manifest.all_records() {
             for output in &record.outputs {
                 let asset_id = output.asset_id.to_string();
                 let mut dependency_ids: Vec<String> = output
@@ -151,6 +160,7 @@ impl AssetDatabaseState {
         for dependents in self.dependents_by_id.values_mut() {
             normalize_strings(dependents);
         }
+        Ok(())
     }
 
     fn project_root(&self) -> Option<PathBuf> {

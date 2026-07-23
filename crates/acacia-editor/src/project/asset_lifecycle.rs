@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    import_record_outputs_are_valid, project_import_cache_dir, project_import_manifest_path,
+    import_record_outputs_are_valid, project_import_cache_dir, read_target_import_manifest,
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, ImportTarget, ImportValidateSettingsRequest,
 };
@@ -222,18 +222,20 @@ pub(crate) fn import_project_file(
 ) -> Result<ImportOutcome, EditorProjectError> {
     let cache_dir = project_import_cache_dir(project_dir);
     let assets_dir = project_dir.join("assets");
-    let registry_path = project_dir.join("assets.registry");
-    let manifest_path = project_import_manifest_path(project_dir);
-    let mut pipeline =
-        importer_registry_for_project(project_dir)?.into_pipeline(&assets_dir, &cache_dir);
-    pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
+    let target = ImportTarget::default();
+    let mut pipeline = importer_registry_for_project(project_dir)?.into_pipeline_with_target(
+        &assets_dir,
+        &cache_dir,
+        target,
+    );
+    pipeline.load_state()?;
     let outcome = pipeline.import_file_with_options(
         source_file,
         ImportOptions {
             force: options.force,
         },
     )?;
-    pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
+    pipeline.save_state()?;
     Ok(outcome)
 }
 
@@ -481,7 +483,7 @@ fn asset_entry_from_registry_entry_with_context(
     let lifecycle_state =
         asset_lifecycle_state(project_dir, registry, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
-        .record_for_output(entry.id(), &ImportTarget::default().cache_key())
+        .record_for_output(entry.id())
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
@@ -540,8 +542,7 @@ fn asset_lifecycle_state(
     };
 
     let target = ImportTarget::default();
-    let Some(import_record) = import_manifest.record_for_output(entry.id(), &target.cache_key())
-    else {
+    let Some(import_record) = import_manifest.record_for_output(entry.id()) else {
         return Ok(AssetLifecycleState::Registered);
     };
 
@@ -599,12 +600,16 @@ fn asset_lifecycle_state(
 
     let dependencies_match = import_record.dependency_snapshots.iter().all(|snapshot| {
         import_manifest
-            .output_for_profile(snapshot.asset_id, &target.cache_key())
+            .output(snapshot.asset_id)
             .map(|output| output.output_hash.as_str())
             == snapshot.output_hash.as_deref()
     });
     if !dependencies_match
-        || !import_record_outputs_are_valid(&project_import_cache_dir(project_dir), import_record)?
+        || !import_record_outputs_are_valid(
+            &project_import_cache_dir(project_dir),
+            &target,
+            import_record,
+        )?
     {
         return Ok(AssetLifecycleState::ImportStale);
     }
@@ -615,12 +620,11 @@ fn asset_lifecycle_state(
 pub(crate) fn read_import_manifest(
     project_dir: &Path,
 ) -> Result<ImportManifest, EditorProjectError> {
-    let manifest_path = project_import_manifest_path(project_dir);
-    if manifest_path.exists() {
-        let contents = std::fs::read_to_string(manifest_path)?;
-        return Ok(ImportManifest::from_toml(&contents)?);
-    }
-    Ok(ImportManifest::new())
+    let target = ImportTarget::default();
+    Ok(
+        read_target_import_manifest(&project_import_cache_dir(project_dir), &target)?
+            .unwrap_or_default(),
+    )
 }
 
 #[cfg(test)]

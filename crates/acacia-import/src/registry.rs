@@ -187,7 +187,7 @@ impl ImporterRegistry {
     }
 
     /// Build an `ImportPipeline` from this registry, transferring all
-    /// importers into the pipeline. Uses the default `desktop` profile.
+    /// importers into the pipeline. Uses the default editor target.
     pub fn into_pipeline(
         self,
         asset_dir: impl Into<std::path::PathBuf>,

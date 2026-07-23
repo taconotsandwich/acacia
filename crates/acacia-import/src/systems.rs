@@ -48,10 +48,7 @@ pub fn poll_watcher_system(
                     .replace('\\', "/");
                 let registry_path = format!("assets/{relative}");
 
-                if let Some(record) = pipeline
-                    .manifest()
-                    .get_for_profile(&registry_path, &pipeline.target().cache_key())
-                {
+                if let Some(record) = pipeline.manifest().get(&registry_path) {
                     for output in &record.outputs {
                         server.mark_missing(output.asset_id);
                     }

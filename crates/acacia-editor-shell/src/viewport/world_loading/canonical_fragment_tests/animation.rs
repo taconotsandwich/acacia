@@ -4,7 +4,7 @@ use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
 use acacia_animation::skeleton::{BoneTransform, Skeleton};
 use acacia_animation::skinning::{Skin, SkinInfluence};
-use acacia_asset::{project_import_cache_dir, target_cache_path, ImportTarget};
+use acacia_asset::{project_import_cache_dir, target_cache_dir, target_cache_path, ImportTarget};
 use acacia_core::AssetId;
 use acacia_node::{remap_descendant_id, NodeFile, NodeHeader, NodeSettings};
 use glam::Mat4;
@@ -95,7 +95,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
 
     let project = tempfile::tempdir().unwrap();
     let cache_root = project_import_cache_dir(project.path());
-    let cache_dir = cache_root.join(ImportTarget::default().cache_key());
+    let cache_dir = target_cache_dir(&cache_root, &ImportTarget::default());
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let skeleton_id = AssetId::new();
@@ -227,7 +227,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
 
     let mut renderer = ViewportRenderer::new(64, 64);
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir.clone());
+    renderer.set_import_cache(cache_root.clone(), ImportTarget::default());
     renderer.reload_world(&world).unwrap();
 
     let entity_for = |renderer: &ViewportRenderer, source_id: u128| {
@@ -305,7 +305,9 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         "AnimationClip3D",
         &clip_path,
     );
-    renderer.refresh_imported_assets(&[skeleton_id, clip_id], &[]);
+    renderer
+        .refresh_imported_assets(&[skeleton_id, clip_id], &[])
+        .unwrap();
 
     assert_eq!(
         renderer

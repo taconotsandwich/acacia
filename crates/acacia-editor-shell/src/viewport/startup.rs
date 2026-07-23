@@ -100,7 +100,7 @@ impl ViewportRenderer {
             gpu_ready,
             world_entities: Vec::new(),
             entity_to_node: HashMap::new(),
-            mesh_cache_dir: None,
+            import_cache: None,
             project_root: None,
             gizmo_axes,
             gizmo_tips,

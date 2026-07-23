@@ -22,10 +22,3 @@ fn pipeline_with_importer_and_target(
         .expect("test importer metadata must be valid");
     registry.into_pipeline_with_target(asset_dir, cache_dir, target)
 }
-
-fn empty_pipeline(
-    asset_dir: impl Into<PathBuf>,
-    cache_dir: impl Into<PathBuf>,
-) -> ImportPipeline {
-    crate::ImporterRegistry::new().into_pipeline(asset_dir, cache_dir)
-}

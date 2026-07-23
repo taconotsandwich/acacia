@@ -98,7 +98,7 @@ fn obj_mtl_edits_trigger_reimport() {
         .id();
     let fp_initial = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
+        .get("assets/tri.obj")
         .expect("manifest entry after first import")
         .input_fingerprint
         .clone();
@@ -121,7 +121,7 @@ fn obj_mtl_edits_trigger_reimport() {
     pipeline.import_all().expect("reimport after mtl edit");
     let fp_after_mtl = pipeline
         .manifest()
-        .get_for_profile("assets/tri.obj", &pipeline.target().cache_key())
+        .get("assets/tri.obj")
         .expect("manifest entry after mtl edit")
         .input_fingerprint
         .clone();
@@ -195,8 +195,6 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         &source,
     )
     .expect("copy skinned glTF fixture");
-    let registry_path = project_dir.join("assets.registry");
-    let manifest_path = cache_dir.join("import.manifest");
     let animation_types = [
         "Skeleton",
         "Skin",
@@ -213,15 +211,11 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all_entries()
         .iter()
         .all(|entry| !animation_types.contains(&entry.type_name())));
-    static_pipeline
-        .save_state_to_paths(&registry_path, &manifest_path)
-        .expect("save static state");
+    static_pipeline.save_state().expect("save static state");
 
     let mut animated_pipeline =
         pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(true));
-    animated_pipeline
-        .load_state_from_paths(&registry_path, &manifest_path)
-        .expect("load static state");
+    animated_pipeline.load_state().expect("load static state");
     let animated = animated_pipeline
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");
@@ -231,14 +225,10 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all_entries()
         .iter()
         .all(|entry| !animation_types.contains(&entry.type_name())));
-    animated_pipeline
-        .save_state_to_paths(&registry_path, &manifest_path)
-        .expect("save animated state");
+    animated_pipeline.save_state().expect("save animated state");
 
     let mut static_again = pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(false));
-    static_again
-        .load_state_from_paths(&registry_path, &manifest_path)
-        .expect("load animated state");
+    static_again.load_state().expect("load animated state");
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())
         .expect("static reimport");

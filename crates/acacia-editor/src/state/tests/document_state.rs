@@ -5,11 +5,11 @@ fn write_fragment_manifest(
     asset_id: acacia_core::AssetId,
     output_path: &std::path::Path,
 ) {
+    let target = acacia_asset::ImportTarget::default();
     let mut manifest = acacia_asset::ImportManifest::new();
     manifest
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/hero.glb".to_string(),
-            profile_name: acacia_asset::ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -25,11 +25,9 @@ fn write_fragment_manifest(
             }],
         })
         .unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
+    let manifest_path = acacia_asset::target_import_manifest_path(cache_dir, &target);
+    std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
+    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
 }
 
 #[test]

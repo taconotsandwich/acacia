@@ -316,7 +316,7 @@ value = 1.0
         .id();
     let animation_output = pipeline
         .manifest()
-        .output_for_profile(animation_id, &pipeline.target().cache_key())
+        .output(animation_id)
         .expect("3D animation manifest output");
     let bytes = fs::read(&animation_output.output_path).expect("read animclip");
     let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");

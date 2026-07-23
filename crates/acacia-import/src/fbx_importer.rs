@@ -158,8 +158,7 @@ Connections:  {
         let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
         let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
 
-        let target_key = pipeline.target().cache_key();
-        let cache_path = cache_dir.join(&target_key).join(format!("{asset_id}.bin"));
+        let cache_path = acacia_asset::target_cache_path(&cache_dir, pipeline.target(), asset_id);
         assert!(
             cache_path.exists(),
             "FBX import must write canonical cache file at {}",
@@ -167,7 +166,7 @@ Connections:  {
         );
         let manifest_output = pipeline
             .manifest()
-            .output_for_profile(asset_id, &target_key)
+            .output(asset_id)
             .expect("manifest output should be recorded");
         assert_eq!(
             manifest_output.output_hash,

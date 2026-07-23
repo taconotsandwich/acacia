@@ -260,9 +260,8 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // The .bin tile-data cache file should exist on disk under the same
     // target directory so the runtime loader can read it.
-    let tile_data_path = cache_dir
-        .join(pipeline.target().cache_key())
-        .join(format!("{tile_data_id}.bin"));
+    let tile_data_path =
+        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), tile_data_id);
     assert!(
         tile_data_path.exists(),
         "tile data .bin should exist at {}",

@@ -155,7 +155,7 @@ fn import_manifest_snapshot() {
         stabilized = stabilized.replace(real_id.as_str(), placeholder);
     }
     // Redact the composite input fingerprint — it depends on the importer
-    // version and the platform-profile fingerprint, both of which we don't
+    // version and the exact target fingerprint, both of which we don't
     // want to bake into the snapshot.
     let stabilized = redact_fingerprint(&stabilized);
 
@@ -293,12 +293,10 @@ fn delete_source_manifest_cleanup() {
         id_deleted,
     );
     assert!(PathBuf::from(&deleted_output.output_path).is_file());
-    let target_key = pipeline.target().cache_key();
-
     assert!(
         pipeline
             .manifest()
-            .get_for_profile("assets/delete_me.txt", &target_key)
+            .get("assets/delete_me.txt")
             .is_some(),
         "manifest must have an entry for the file before deletion"
     );
@@ -308,7 +306,7 @@ fn delete_source_manifest_cleanup() {
     assert!(
         pipeline
             .manifest()
-            .get_for_profile("assets/delete_me.txt", &target_key)
+            .get("assets/delete_me.txt")
             .is_some(),
         "manifest must still contain the entry for the deleted file (no automatic cleanup)"
     );
@@ -317,7 +315,6 @@ fn delete_source_manifest_cleanup() {
     assert!(
         fresh_manifest.needs_reimport(
             "assets/delete_me.txt",
-            &target_key,
             "copy",
             "v1",
             "anyhash"
@@ -331,7 +328,7 @@ fn delete_source_manifest_cleanup() {
 
 /// Replace `input_fingerprint = "..."` values in TOML with a stable
 /// placeholder so the snapshot is independent of the importer-version /
-/// profile-hash contribution to the composite fingerprint.
+/// target-hash contribution to the composite fingerprint.
 fn redact_fingerprint(toml: &str) -> String {
     let mut out = String::with_capacity(toml.len());
     for line in toml.lines() {

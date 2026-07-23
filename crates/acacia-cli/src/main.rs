@@ -164,7 +164,7 @@ enum Commands {
 
     /// Import every asset in `<project>/assets` for the exact target.
     /// Writes cached artifacts under `<project>/.acacia-cache/imports/<target>/`
-    /// and updates `assets.registry` + `import.manifest`.
+    /// with its `import.manifest`, and updates `assets.registry`.
     #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).

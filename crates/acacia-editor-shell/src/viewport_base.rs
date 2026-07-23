@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
 use acacia_editor::play::PlayUiCanvasSnapshot;
@@ -45,7 +46,7 @@ impl ViewportRenderer {
         }
     }
 
-    pub fn set_mesh_cache_dir(&mut self, _dir: PathBuf) {}
+    pub fn set_import_cache(&mut self, _root: PathBuf, _target: ImportTarget) {}
 
     pub fn set_project_root(&mut self, _dir: PathBuf) {}
 
@@ -75,8 +76,8 @@ impl ViewportRenderer {
         &mut self,
         _changed: &[AssetId],
         _removed: &[AssetId],
-    ) -> ImportedAssetRefresh {
-        ImportedAssetRefresh::default()
+    ) -> Result<ImportedAssetRefresh, String> {
+        Ok(ImportedAssetRefresh::default())
     }
 
     pub fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {

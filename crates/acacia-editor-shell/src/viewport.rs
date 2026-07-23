@@ -86,6 +86,7 @@ mod world_hydration;
 #[path = "viewport/world_loading.rs"]
 mod world_loading;
 
+use acacia_asset::ImportTarget;
 use acacia_core::Entity;
 #[cfg(test)]
 use acacia_ecs::LocalTransform2D;
@@ -148,11 +149,11 @@ pub struct ViewportRenderer {
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     entity_to_node: HashMap<Entity, String>,
-    /// The project's exact-target mesh import cache directory
-    /// (`<project>/.acacia-cache/imports/<target>`), set by the shell once the
-    /// project is known. When absent, mesh references remain unresolved.
-    mesh_cache_dir: Option<PathBuf>,
-    /// The project root directory, set by the shell alongside `mesh_cache_dir`.
+    /// The project's import cache root and exact target, set by the shell once
+    /// the project is known. When absent, imported asset references remain
+    /// unresolved.
+    import_cache: Option<ViewportImportCache>,
+    /// The project root directory, set by the shell alongside `import_cache`.
     /// Used to resolve material source bytes from `assets.registry` when a
     /// referenced material is absent from the import cache. When absent,
     /// materials only resolve through the cache.
@@ -215,6 +216,12 @@ impl ViewportRenderer {
     pub fn apply_authored_renderer(&mut self, config: &PipelineConfig) -> Result<(), String> {
         apply_authored_pipeline(&mut self.app.world, config)
     }
+}
+
+#[derive(Clone)]
+struct ViewportImportCache {
+    root: PathBuf,
+    target: ImportTarget,
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]

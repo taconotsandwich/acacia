@@ -53,9 +53,7 @@ impl ImportPipeline {
                 &identity_salt,
                 &self.target,
             )?;
-            let record = self
-                .manifest
-                .get_for_profile(entry.path(), &self.target.cache_key());
+            let record = self.manifest.get(entry.path());
             let record_valid = match record {
                 Some(record) => {
                     self.primary_output_matches(record, entry.id())
@@ -66,7 +64,6 @@ impl ImportPipeline {
             };
             let needs_reimport = self.manifest.needs_reimport(
                 entry.path(),
-                &self.target.cache_key(),
                 &metadata.id,
                 &metadata.algorithm_version,
                 &fingerprint,

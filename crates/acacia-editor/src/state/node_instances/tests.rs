@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
-    ImportRecord, ManifestOutput,
+    hash_file, target_cache_path, target_import_manifest_path, DependencySnapshot,
+    FingerprintInput, ImportManifest, ImportRecord, ManifestOutput,
 };
 use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
 use uuid::Uuid;
@@ -49,11 +49,11 @@ fn write_manifest_output(
     subasset: Option<&str>,
     output_path: &Path,
 ) {
+    let target = ImportTarget::default();
     let mut manifest = ImportManifest::new();
     manifest
         .upsert(ImportRecord {
             source_path: "assets/hero.fbx".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
@@ -73,12 +73,9 @@ fn write_manifest_output(
             }],
         })
         .unwrap();
-    std::fs::create_dir_all(cache_dir).unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
+    let manifest_path = target_import_manifest_path(cache_dir, &target);
+    std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
+    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
 }
 
 #[test]

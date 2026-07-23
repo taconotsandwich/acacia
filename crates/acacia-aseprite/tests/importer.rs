@@ -3,8 +3,8 @@ use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
-    ImporterSettingValue, ImporterSettings, TextureFormatOverride,
+    target_cache_dir, ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget,
+    Importer, ImporterSettingValue, ImporterSettings, TextureFormatOverride,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -52,7 +52,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .iter()
         .all(|output| output.type_name != "BinaryAsset"));
     assert!(result.outputs.iter().all(|output| {
-        Path::new(&output.output_path).starts_with(cache.path().join(context.target().cache_key()))
+        Path::new(&output.output_path).starts_with(target_cache_dir(cache.path(), context.target()))
     }));
 
     let fragments = result

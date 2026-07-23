@@ -1,80 +1,3 @@
-#[test]
-fn project_assets_ignore_noncanonical_manifest_path() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
-    let asset_path = project_dir.join("assets/custom/player.txt");
-    std::fs::write(&asset_path, "node_asset-v1").unwrap();
-    register_project_asset(&mut state, "assets/custom/player.txt").unwrap();
-    let registered = get_project_asset_by_path(&state, "assets/custom/player.txt")
-        .unwrap()
-        .unwrap();
-
-    let asset_id: AssetId = registered.id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let output_path = project_dir
-        .join(".acacia-cache/imports")
-        .join(&target_key)
-        .join(asset_id.to_string())
-        .to_string_lossy()
-        .to_string();
-    let output = |output_hash: &str| ManifestOutput {
-        asset_id,
-        subasset: None,
-        type_name: "TextAsset".to_string(),
-        output_path: output_path.clone(),
-        output_hash: output_hash.to_string(),
-        dependencies: Vec::new(),
-    };
-    let mut noncanonical_manifest = ImportManifest::new();
-    noncanonical_manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key.clone(),
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: "stale-fingerprint".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![output("noncanonical-output")],
-        })
-        .unwrap();
-    let mut imports_manifest = ImportManifest::new();
-    imports_manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key,
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![output("canonical-output")],
-        })
-        .unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/import.manifest"),
-        noncanonical_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        imports_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-
-    refresh_project_assets(&mut state).unwrap();
-    let asset = get_project_asset_by_path(&state, "assets/custom/player.txt")
-        .unwrap()
-        .unwrap();
-
-    assert_eq!(asset.lifecycle_state, AssetLifecycleState::Imported);
-}
-
 #[cfg(unix)]
 #[test]
 fn import_project_asset_rejects_symlink_source_outside_project() {
@@ -114,11 +37,12 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
         .register_generated_subasset(primary_id, "child", "SubAsset")
         .unwrap();
     write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    let target = acacia_asset::ImportTarget::default();
+    let cache_root = acacia_asset::project_import_cache_dir(&project_dir);
     let mut manifest = ImportManifest::new();
     manifest
         .upsert(ImportRecord {
             source_path: "assets/custom/multi.txt".to_string(),
-            profile_name: acacia_asset::ImportTarget::default().cache_key(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
             input_fingerprint: "stale-fingerprint".to_string(),
@@ -133,10 +57,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 asset_id,
                 subasset,
                 type_name: type_name.to_string(),
-                output_path: project_dir
-                    .join(".acacia-cache/imports")
-                    .join(acacia_asset::ImportTarget::default().cache_key())
-                    .join(asset_id.to_string())
+                output_path: acacia_asset::target_cache_path(&cache_root, &target, asset_id)
                     .to_string_lossy()
                     .to_string(),
                 output_hash: "old-output".to_string(),
@@ -145,12 +66,9 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
             .collect(),
         })
         .unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
+    let manifest_path = acacia_asset::target_import_manifest_path(&cache_root, &target);
+    std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
+    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
     refresh_project_assets(&mut state).unwrap();
 
     let imported = reimport_stale_project_assets(&mut state).unwrap();
@@ -285,28 +203,6 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
     assert!(registry
         .lookup_by_path("assets/custom/unsupported.binpack")
         .is_none());
-}
-
-#[test]
-fn project_open_ignores_malformed_noncanonical_manifest_path() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    scaffold::create_project(
-        &project_dir,
-        "sample-project",
-        scaffold::ScaffoldOptions::default(),
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/import.manifest"),
-        "not = [toml",
-    )
-    .unwrap();
-    let mut state = EditorState::default();
-
-    open_project_into_state(&mut state, &project_dir).unwrap();
-
-    assert_eq!(state.snapshot().project_name, "sample-project");
 }
 
 #[test]

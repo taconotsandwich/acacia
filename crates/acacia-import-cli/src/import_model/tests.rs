@@ -237,15 +237,15 @@ mod tests {
             expected.display()
         );
         assert!(
-            acacia_asset::project_import_manifest_path(project.path()).exists(),
+            acacia_asset::target_import_manifest_path(
+                &project_import_cache_dir(project.path()),
+                &target,
+            )
+            .exists(),
             "the import manifest must land in the editor import cache"
         );
         assert!(
-            !project
-                .path()
-                .join(".acacia-cache")
-                .join(target.cache_key())
-                .exists(),
+            !acacia_asset::target_cache_dir(&project.path().join(".acacia-cache"), &target).exists(),
             "import-model must not write into the build cache layout"
         );
     }
@@ -265,7 +265,11 @@ mod tests {
             "external import should persist the asset registry"
         );
         assert!(
-            acacia_asset::project_import_manifest_path(project.path()).exists(),
+            acacia_asset::target_import_manifest_path(
+                &project_import_cache_dir(project.path()),
+                &acacia_asset::ImportTarget::default(),
+            )
+            .exists(),
             "external import should persist the import manifest"
         );
     }

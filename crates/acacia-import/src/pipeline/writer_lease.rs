@@ -214,7 +214,11 @@ mod tests {
         client.load_state().expect("client pipeline loads state");
 
         assert!(matches!(
-            crate::write_empty_import_manifest(project.path(), &server_cache),
+            crate::write_empty_import_manifest(
+                project.path(),
+                &server_cache,
+                &acacia_asset::ImportTarget::default(),
+            ),
             Err(AssetRegistryError::ImportWriterContended { .. })
         ));
     }

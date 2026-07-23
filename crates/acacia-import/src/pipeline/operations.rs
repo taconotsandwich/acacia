@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, import_record_outputs_are_valid, AssetKey, AssetRegistryError, DependencySnapshot,
-    ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
+    hash_file, import_record_outputs_are_valid, target_cache_dir, AssetKey, AssetRegistryError,
+    DependencySnapshot, ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
     ImportValidateSettingsRequest, ManifestOutput,
 };
 use acacia_core::AssetId;
@@ -31,20 +31,16 @@ impl ImportPipeline {
             outcomes.push(outcome);
         }
 
-        let propagation_sources =
-            ordered_propagation_sources(&self.manifest, &changed_assets, &self.target.cache_key());
+        let propagation_sources = ordered_propagation_sources(&self.manifest, &changed_assets);
         for source in propagation_sources {
-            let triggered = self
-                .manifest
-                .get_for_profile(&source, &self.target.cache_key())
-                .is_some_and(|record| {
-                    record.outputs.iter().any(|output| {
-                        output
-                            .dependencies
-                            .iter()
-                            .any(|dependency| changed_assets.contains(dependency))
-                    })
-                });
+            let triggered = self.manifest.get(&source).is_some_and(|record| {
+                record.outputs.iter().any(|output| {
+                    output
+                        .dependencies
+                        .iter()
+                        .any(|dependency| changed_assets.contains(dependency))
+                })
+            });
             if !triggered {
                 continue;
             }
@@ -118,10 +114,7 @@ impl ImportPipeline {
                 &identity_salt,
                 &self.target,
             )?;
-            let previous_record = self
-                .manifest
-                .get_for_profile(&registry_path, &self.target.cache_key())
-                .cloned();
+            let previous_record = self.manifest.get(&registry_path).cloned();
             let previous_outputs_valid = match previous_record.as_ref() {
                 Some(record) => self.recorded_outputs_are_valid(record)?,
                 None => false,
@@ -157,7 +150,6 @@ impl ImportPipeline {
         if !options.force
             && !self.manifest.needs_reimport(
                 &registry_path,
-                &self.target.cache_key(),
                 &metadata.id,
                 &metadata.algorithm_version,
                 &preflight.value,
@@ -183,11 +175,8 @@ impl ImportPipeline {
         }
 
         let result = (|| {
-            let cache_transaction =
-                CacheWriteTransaction::new(&self.cache_dir, &self.target.cache_key())?;
-            let target_cache_dir = cache_transaction
-                .output_root()
-                .join(self.target.cache_key());
+            let cache_transaction = CacheWriteTransaction::new(&self.cache_dir, &self.target)?;
+            let target_cache_dir = target_cache_dir(cache_transaction.output_root(), &self.target);
             std::fs::create_dir_all(&target_cache_dir)?;
 
             let analyze_request = self.analyze_request(asset_id, &registry_path, path, settings)?;
@@ -310,7 +299,6 @@ impl ImportPipeline {
             let dependency_snapshots = self.dependency_snapshots_for(&outputs);
             let record = ImportRecord {
                 source_path: registry_path.clone(),
-                profile_name: self.target.cache_key(),
                 importer_id: metadata.id.to_string(),
                 algorithm_version: metadata.algorithm_version.to_string(),
                 input_fingerprint: preflight.value,
@@ -321,7 +309,7 @@ impl ImportPipeline {
             let mut next_manifest = self.manifest.clone();
             next_manifest.upsert(record)?;
             let stored_record = next_manifest
-                .get_for_profile(&registry_path, &self.target.cache_key())
+                .get(&registry_path)
                 .expect("the candidate import record was inserted")
                 .clone();
             let artifacts = compare_artifacts(previous_record.as_ref(), &stored_record.outputs);
@@ -371,7 +359,7 @@ impl ImportPipeline {
     pub(super) fn dependency_snapshots_match(&self, record: &ImportRecord) -> bool {
         record.dependency_snapshots.iter().all(|snapshot| {
             self.manifest
-                .output_for_profile(snapshot.asset_id, &self.target.cache_key())
+                .output(snapshot.asset_id)
                 .map(|output| output.output_hash.as_str())
                 == snapshot.output_hash.as_deref()
         })
@@ -381,8 +369,7 @@ impl ImportPipeline {
         &self,
         record: &ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        Ok(record.profile_name == self.target.cache_key()
-            && import_record_outputs_are_valid(&self.cache_dir, record)?)
+        import_record_outputs_are_valid(&self.cache_dir, &self.target, record)
     }
 
     fn dependency_snapshots_for(&self, outputs: &[ManifestOutput]) -> Vec<DependencySnapshot> {
@@ -405,7 +392,7 @@ impl ImportPipeline {
                     .map(|hash| (*hash).to_string())
                     .or_else(|| {
                         self.manifest
-                            .output_for_profile(asset_id, &self.target.cache_key())
+                            .output(asset_id)
                             .map(|output| output.output_hash.clone())
                     }),
             })
@@ -422,7 +409,6 @@ enum PropagationVisit {
 fn ordered_propagation_sources(
     manifest: &ImportManifest,
     changed_assets: &HashSet<AssetId>,
-    profile_name: &str,
 ) -> Vec<String> {
     let mut pending_assets: Vec<AssetId> = changed_assets.iter().copied().collect();
     pending_assets.sort_by_key(ToString::to_string);
@@ -432,11 +418,11 @@ fn ordered_propagation_sources(
         if !visited_assets.insert(asset_id) {
             continue;
         }
-        for source in manifest.dependent_sources_of(asset_id, profile_name) {
+        for source in manifest.dependent_sources_of(asset_id) {
             if !affected_sources.insert(source.clone()) {
                 continue;
             }
-            if let Some(record) = manifest.get_for_profile(&source, profile_name) {
+            if let Some(record) = manifest.get(&source) {
                 pending_assets.extend(record.outputs.iter().map(|output| output.asset_id));
             }
         }
@@ -451,7 +437,6 @@ fn ordered_propagation_sources(
             &source,
             &affected_sources,
             manifest,
-            profile_name,
             &mut visits,
             &mut ordered,
         );
@@ -463,7 +448,6 @@ fn visit_propagation_source(
     source: &str,
     affected_sources: &HashSet<String>,
     manifest: &ImportManifest,
-    profile_name: &str,
     visits: &mut HashMap<String, PropagationVisit>,
     ordered: &mut Vec<String>,
 ) {
@@ -474,25 +458,18 @@ fn visit_propagation_source(
     visits.insert(source.to_string(), PropagationVisit::Visiting);
 
     let mut upstream_sources = manifest
-        .get_for_profile(source, profile_name)
+        .get(source)
         .into_iter()
         .flat_map(|record| record.outputs.iter())
         .flat_map(|output| output.dependencies.iter())
-        .filter_map(|dependency| manifest.record_for_output(*dependency, profile_name))
+        .filter_map(|dependency| manifest.record_for_output(*dependency))
         .map(|record| record.source_path.clone())
         .filter(|upstream| upstream != source && affected_sources.contains(upstream))
         .collect::<Vec<_>>();
     upstream_sources.sort();
     upstream_sources.dedup();
     for upstream in upstream_sources {
-        visit_propagation_source(
-            &upstream,
-            affected_sources,
-            manifest,
-            profile_name,
-            visits,
-            ordered,
-        );
+        visit_propagation_source(&upstream, affected_sources, manifest, visits, ordered);
     }
 
     visits.insert(source.to_string(), PropagationVisit::Complete);

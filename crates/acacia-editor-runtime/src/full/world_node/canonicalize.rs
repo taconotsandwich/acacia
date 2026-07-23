@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_asset::{
-    load_project_asset_registry, project_import_cache_dir, AssetRegistry,
+    load_project_asset_registry, project_import_cache_dir, AssetRegistry, ImportTarget,
     ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
@@ -42,7 +42,7 @@ pub(in crate::full) fn canonicalize_file(
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
         project_import_cache_dir(project_root),
-        acacia_asset::ImportTarget::default().cache_key(),
+        ImportTarget::default(),
         asset_registry,
     );
     let expansion = match field_map {
@@ -128,14 +128,14 @@ impl ProjectRegistryResolver {
     fn new(
         project_root: &Path,
         cache_dir: PathBuf,
-        profile: String,
+        target: ImportTarget,
         registry: AssetRegistry,
     ) -> Self {
         Self {
             source_resolver: ProjectNodeInstanceSourceResolver::new(
                 project_root,
                 cache_dir,
-                profile,
+                target,
                 registry,
             ),
             cache: HashMap::new(),

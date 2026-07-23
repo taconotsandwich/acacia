@@ -13,14 +13,22 @@ use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
 use crate::registry::{AssetRegistry, RegistryEntry};
 use crate::target::ImportTarget;
 
-/// Default cache file path for `asset_id` under `cache_dir`, keyed by the exact target.
+/// Cache directory for one exact target under `cache_root`.
+pub fn target_cache_dir(cache_root: &Path, target: &ImportTarget) -> PathBuf {
+    cache_root.join(target.cache_key())
+}
+
+/// Default cache file path for `asset_id` under `cache_root`, keyed by the exact target.
 ///
 /// Importers use this as an output starting point and may choose another
 /// extension. Consumers resolve the exact emitted path from `ImportManifest`.
-pub fn target_cache_path(cache_dir: &Path, target: &ImportTarget, asset_id: AssetId) -> PathBuf {
-    cache_dir
-        .join(target.cache_key())
-        .join(format!("{asset_id}.bin"))
+pub fn target_cache_path(cache_root: &Path, target: &ImportTarget, asset_id: AssetId) -> PathBuf {
+    target_cache_dir(cache_root, target).join(format!("{asset_id}.bin"))
+}
+
+/// Import manifest for one exact target under `cache_root`.
+pub fn target_import_manifest_path(cache_root: &Path, target: &ImportTarget) -> PathBuf {
+    target_cache_dir(cache_root, target).join("import.manifest")
 }
 
 /// The editor-facing import cache root for a project:
@@ -29,27 +37,20 @@ pub fn target_cache_path(cache_dir: &Path, target: &ImportTarget, asset_id: Asse
 /// A project has TWO import-cache layouts under `.acacia-cache/`, and they are
 /// intentionally distinct:
 ///
-/// - This one, `.acacia-cache/imports/<profile>/<artifact>` plus the manifest at
-///   [`project_import_manifest_path`], is written by the `acacia import` and
+/// - This one, `.acacia-cache/imports/<target>/`, contains one target manifest
+///   plus its artifacts. It is written by the `acacia import` and
 ///   `acacia import-model` CLIs and the editor's import watcher, and read by
 ///   everything editor-facing (thumbnails, viewport, play mode, node-instance
 ///   expansion).
 /// - Packed game builds use a separate cache owned by `acacia-build`
-///   (`.acacia-cache/<profile>/...`, `BuildContext::cache_dir`), re-imported
+///   (`.acacia-cache/<target>/...`, `BuildContext::cache_dir`), re-imported
 ///   per build target. The two never share files.
 ///
 /// Every writer and reader of the editor-facing cache must derive its root
-/// from this helper (and per-asset files via [`target_cache_path`]) so the
+/// from this helper and its target directory via [`target_cache_dir`] so the
 /// layout cannot drift between them.
 pub fn project_import_cache_dir(project_root: &Path) -> PathBuf {
     project_root.join(".acacia-cache").join("imports")
-}
-
-/// The import manifest of the editor-facing import cache:
-/// `{project_root}/.acacia-cache/imports/import.manifest`. See
-/// [`project_import_cache_dir`] for the layout contract.
-pub fn project_import_manifest_path(project_root: &Path) -> PathBuf {
-    project_import_cache_dir(project_root).join("import.manifest")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -601,24 +602,23 @@ mod tests {
     #[test]
     fn project_import_cache_layout_is_pinned() {
         let root = Path::new("/proj");
+        let target = ImportTarget::default();
         assert_eq!(
             project_import_cache_dir(root),
             PathBuf::from("/proj/.acacia-cache/imports")
         );
         assert_eq!(
-            project_import_manifest_path(root),
-            PathBuf::from("/proj/.acacia-cache/imports/import.manifest")
+            target_cache_dir(&project_import_cache_dir(root), &target),
+            project_import_cache_dir(root).join(target.cache_key())
+        );
+        assert_eq!(
+            target_import_manifest_path(&project_import_cache_dir(root), &target),
+            target_cache_dir(&project_import_cache_dir(root), &target).join("import.manifest")
         );
         let id = AssetId::new();
         assert_eq!(
-            target_cache_path(
-                &project_import_cache_dir(root),
-                &ImportTarget::default(),
-                id
-            ),
-            project_import_cache_dir(root)
-                .join(ImportTarget::default().cache_key())
-                .join(format!("{id}.bin"))
+            target_cache_path(&project_import_cache_dir(root), &target, id),
+            target_cache_dir(&project_import_cache_dir(root), &target).join(format!("{id}.bin"))
         );
     }
 

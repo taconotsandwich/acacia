@@ -112,7 +112,7 @@ impl ImportPipeline {
 
     pub fn output_path(&self, id: AssetId) -> Option<PathBuf> {
         self.manifest
-            .output_for_profile(id, &self.target.cache_key())
+            .output(id)
             .map(|output| PathBuf::from(&output.output_path))
     }
 

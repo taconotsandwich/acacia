@@ -72,7 +72,10 @@ pub(super) fn canvas_snapshots(
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &Path) -> usize {
+pub(super) fn hydrate_documents_from_project(
+    world: &mut World,
+    project_root: &Path,
+) -> Result<usize, acacia_asset::AssetRegistryError> {
     let pending: std::collections::HashSet<AssetId> = world
         .iter_all_instances::<acacia_ui::UICanvas>()
         .iter()
@@ -87,18 +90,15 @@ pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &P
         .collect();
 
     if pending.is_empty() {
-        return 0;
+        return Ok(0);
     }
 
     let loader = acacia_ui::UIDocumentLoader;
     let mut loaded = 0;
     let cache_dir = acacia_asset::project_import_cache_dir(project_root);
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
+    let target = acacia_asset::ImportTarget::default();
     for asset_id in pending {
-        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, &target_key, asset_id)
-            .ok()
-            .flatten()
-        else {
+        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, &target, asset_id)? else {
             continue;
         };
         let mut ctx = LoadContext::new(asset_id);
@@ -112,10 +112,13 @@ pub(super) fn hydrate_documents_from_project(world: &mut World, project_root: &P
         assets.insert(asset_id, document);
         loaded += 1;
     }
-    loaded
+    Ok(loaded)
 }
 
 #[cfg(not(feature = "editor-package-acacia-ui"))]
-pub(super) fn hydrate_documents_from_project(_world: &mut World, _project_root: &Path) -> usize {
-    0
+pub(super) fn hydrate_documents_from_project(
+    _world: &mut World,
+    _project_root: &Path,
+) -> Result<usize, acacia_asset::AssetRegistryError> {
+    Ok(0)
 }

@@ -46,13 +46,17 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
 
+    let target = ctx.target.import_target(ctx.role);
     let import_manifest = acacia_asset::ImportManifest::from_toml(
-        &std::fs::read_to_string(ctx.cache_dir.join("import.manifest")).unwrap(),
+        &std::fs::read_to_string(acacia_asset::target_import_manifest_path(
+            &ctx.cache_dir,
+            &target,
+        ))
+        .unwrap(),
     )
     .unwrap();
-    let target_key = ctx.target.import_target(ctx.role).cache_key();
     let output = import_manifest
-        .output_for_profile(fixed_id, &target_key)
+        .output(fixed_id)
         .expect("import manifest records the preassigned asset output");
     assert!(Path::new(&output.output_path).is_file());
     let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
@@ -61,15 +65,29 @@ enabled = []
 }
 
 #[test]
-fn import_output_index_uses_only_the_target_profile_record() {
+fn import_output_index_reads_the_selected_target_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let cache_dir = dir.path().join(".acacia-cache");
     let id = AssetId::new();
+    let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
+    let linux_target = TargetPlatform::Linux.import_target(ImportRole::Client);
 
-    let web_path = write_import_output(&cache_dir, "web", id, "web-texture.ktx2", b"web");
-    write_import_output(&cache_dir, "desktop", id, "desktop-texture.dds", b"desktop");
+    let web_path = write_import_output(
+        &cache_dir,
+        &web_target,
+        id,
+        "web-texture.ktx2",
+        b"web",
+    );
+    write_import_output(
+        &cache_dir,
+        &linux_target,
+        id,
+        "linux-texture.dds",
+        b"linux",
+    );
 
-    let index = ImportOutputIndex::load(&cache_dir, "web").unwrap();
+    let index = ImportOutputIndex::load(&cache_dir, &web_target).unwrap();
     let web_path = std::fs::canonicalize(web_path).unwrap();
     assert_eq!(
         index.lookup(id).unwrap().as_deref(),

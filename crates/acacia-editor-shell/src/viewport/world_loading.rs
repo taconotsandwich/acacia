@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use acacia_asset::ImportTarget;
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
@@ -16,15 +17,14 @@ use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_fi
 use super::assets::{viewport_asset_status, ViewportAssetStatus};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
-use super::ViewportRenderer;
+use super::{ViewportImportCache, ViewportRenderer};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
-    /// Point the viewport at the project's mesh import cache so `set_world` can
-    /// load real geometry. `dir` is the exact-target import directory. Takes effect on the next
-    /// `set_world`/`reload_world`.
-    pub fn set_mesh_cache_dir(&mut self, dir: PathBuf) {
-        self.mesh_cache_dir = Some(dir);
+    /// Point the viewport at one exact project import target. Takes effect on
+    /// the next `set_world`/`reload_world`.
+    pub fn set_import_cache(&mut self, root: PathBuf, target: ImportTarget) {
+        self.import_cache = Some(ViewportImportCache { root, target });
     }
 
     /// Point the viewport at the project root for resolving project-authored
@@ -112,7 +112,7 @@ impl ViewportRenderer {
         }
         // Track the spawned entities so the next reload can clear exactly them.
         self.world_entities.extend(result.load.all_entities);
-        self.hydrate_loaded_world_assets();
+        self.hydrate_loaded_world_assets()?;
         if camera_mode == WorldCameraMode::Editor && !self.view_mode_locked {
             self.view_mode = if self.has_2d_editor_surface() && !self.has_3d_editor_surface() {
                 ViewportViewMode::D2
