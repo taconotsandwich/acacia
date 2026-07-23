@@ -164,6 +164,7 @@ mod authoring_surfaces;
 mod background_work_contracts;
 mod cfg_token_contract;
 mod context_menus;
+mod controls_logic;
 mod dock_tooltips;
 mod floating_drag;
 mod floating_wiring;

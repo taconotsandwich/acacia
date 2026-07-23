@@ -5,6 +5,7 @@ use super::animation_actions::wire_animation_actions;
 use super::asset_actions::wire_asset_actions;
 use super::build_actions::wire_build_actions;
 use super::console_actions::wire_console_actions;
+use super::controls_logic::wire_controls_logic;
 use super::game_view::wire_game_view_actions;
 #[cfg(feature = "editor-package-acacia-graph")]
 use super::graph_actions::wire_graph_actions;
@@ -47,4 +48,7 @@ pub(super) fn wire_actions(window: &MainWindow, actions: &ActionContext) {
 
     wire_console_actions(window, actions);
     wire_profiler_actions(window, actions);
+
+    // Stateless shared widget math, wired per window like the asset drag helpers.
+    wire_controls_logic(window);
 }

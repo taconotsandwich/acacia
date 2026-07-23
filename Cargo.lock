@@ -626,6 +626,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-tilemap",
  "acacia-ui",
+ "acacia-ui-controls",
  "acacia-ui-paint",
  "acacia-video",
  "acacia-window",
