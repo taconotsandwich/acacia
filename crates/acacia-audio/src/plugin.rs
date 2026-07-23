@@ -98,7 +98,9 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     register_audio_node_components(app);
 
-    app.register_settings::<AudioConfig>();
+    if app.world.get_resource::<AudioConfig>().is_none() {
+        app.register_settings::<AudioConfig>();
+    }
 
     if app
         .world
