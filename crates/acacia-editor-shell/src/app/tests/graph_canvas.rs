@@ -9,7 +9,10 @@
 /// `edited()` fires solely from discrete single commits -- the pointer-release
 /// commit, the inline FlatField's Enter commit, and one keyboard step per
 /// keypress -- never from the `moved` scrub handler or the pointer-down arm. This
-/// pins the capture-safe commit model at the source level.
+/// pins the capture-safe commit model at the source level. The scrub additionally
+/// forwards that clamped preview through the `moved` callback to consumers that opt
+/// in (the assets thumb-zoom slider), which is purely additive and still never
+/// commits.
 #[test]
 fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
     let widgets_src = include_str!("../../../ui/widgets.slint");
@@ -122,6 +125,21 @@ fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
         "the moved handler must never commit -- preview only"
     );
 
+    // The `moved` scrub callback streams the clamped preview to opt-in consumers
+    // (the assets thumb-zoom slider reflows tiles live). It fires from EXACTLY the
+    // two scrub sites that seed the preview -- the pointer-down press and the
+    // drag-move -- and never from a commit path (keyboard step, inline field,
+    // release), so a stream never rides alongside a second commit.
+    assert_eq!(
+        region.matches("root.moved(").count(),
+        2,
+        "moved must stream from exactly the two scrub sites (press-seed and drag-move)"
+    );
+    assert!(
+        moved.contains("root.moved("),
+        "the drag-move scrub must stream the live value through moved"
+    );
+
     // Inside the pointer-event handler, the only commit lives under the release
     // (`up`) branch: the pointer-down arm and the `cancel` abort do not commit.
     let pointer = &region[pointer_start..];
@@ -132,6 +150,10 @@ fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
     assert!(
         !before_release.contains("root.edited("),
         "neither the pointer-down arm nor the cancel abort may commit"
+    );
+    assert!(
+        before_release.contains("root.moved("),
+        "the pointer-down press-seed must stream the live value through moved"
     );
 
     // The double-click opens the inline editor rather than committing.

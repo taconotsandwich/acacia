@@ -619,6 +619,12 @@ export component RowIconButton inherits Rectangle {
 // unchanged value -- never commits, never triggers the consumer's row rebuild, and
 // therefore cannot destroy this widget before `double-clicked` opens the editor.
 //
+// A consumer that needs the live value DURING the drag opts in through
+// `moved(clamped)`: it streams that same LOCAL preview on every scrub tick (the
+// pointer-down press-seed and each drag-move) so e.g. the assets thumb-zoom slider
+// reflows its tile grid live. `moved` is purely additive -- it never commits, an
+// unwired consumer ignores it, and `edited` remains the single commit per gesture.
+//
 // Double-click swaps the control for an inline FlatField prefilled with the value
 // for exact numeric entry: Enter commits through `edited(clamped)` (a parse
 // failure is a no-op that reverts), Escape cancels back to the slider. The field
@@ -655,6 +661,12 @@ export component FlatSlider inherits Rectangle {
     in property <bool> interactive: true;
     // Fired once per gesture, on release / inline commit, with the clamped value.
     callback edited(float);
+    // Streams the clamped LIVE scrub value to consumers that opt in (the assets
+    // thumb-zoom slider reflows tiles during the drag). Fires only from the scrub
+    // gesture -- the pointer-down press-seed and the drag-move -- never from
+    // keyboard stepping or the inline field. An unwired consumer is a no-op;
+    // `edited` stays the single commit for every consumer.
+    callback moved(float);
 
     // True from pointer-down to release; `preview` carries the live scrub value so
     // the fill/knob can track the pointer without committing.
@@ -766,10 +778,14 @@ export component FlatSlider inherits Rectangle {
         enabled: root.enabled && !root.editing && root.interactive;
         mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
         // Scrub: stream the LOCAL preview only -- never edited() here. Committing
-        // mid-drag would rebuild the consumer's rows and destroy this capture.
+        // mid-drag would rebuild the consumer's rows and destroy this capture. The
+        // clamped preview is ALSO streamed through `moved` so opt-in consumers (the
+        // assets thumb-zoom slider) reflow live; `moved` never commits, and edited()
+        // stays the single commit for every consumer.
         moved => {
             if (self.pressed) {
                 root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
+                root.moved(clamp(root.preview, root.minimum, root.maximum));
             }
         }
         pointer-event(event) => {
@@ -784,6 +800,7 @@ export component FlatSlider inherits Rectangle {
                 key-focus.focus();
                 root.dragging = true;
                 root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
+                root.moved(clamp(root.preview, root.minimum, root.maximum));
             }
             // Grab lost mid-scrub (window deactivation delivers `cancel`, not `up`):
             // abort the gesture WITHOUT committing, so a half-scrub is discarded and

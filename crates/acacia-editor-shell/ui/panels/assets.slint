@@ -321,7 +321,8 @@ export component AssetsPanel inherits Rectangle {
 
     // Grid-view thumbnail-zoom footer: a status-strip band docked at the content
     // region's bottom edge (Unity Project-window style), hidden in the dense list.
-    // Its right-aligned slider scales the thumbnail grid; commit-on-release.
+    // Its right-aligned slider scales the thumbnail grid, streaming live during the
+    // drag (moved) and committing the final value on release (edited).
     if !EditorBridge.assets-list-view: Rectangle {
         x: root.folder-pane-width;
         y: root.height - Theme.status-height;
@@ -342,6 +343,14 @@ export component AssetsPanel inherits Rectangle {
             minimum: 0.7;
             maximum: 2.0;
             value: EditorBridge.asset-thumb-zoom;
+            // Stream the live scrub value so the tile grid reflows during the drag,
+            // not only on release. This slider's consumer does not rebuild the
+            // slider's row (unlike the graph property rows), so streaming keeps the
+            // pointer capture intact.
+            moved(v) => {
+                EditorBridge.asset-thumb-zoom = v;
+            }
+            // Final commit (idempotent with the last streamed value).
             edited(v) => {
                 EditorBridge.asset-thumb-zoom = v;
             }
