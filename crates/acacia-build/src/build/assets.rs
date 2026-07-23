@@ -197,6 +197,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             },
         )?;
     }
+    let registry = super::authoring_registry::authoring_component_registry();
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -204,7 +205,8 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path = pack_node_file(ctx, &entry, field_map.as_ref(), &script_references)?;
+                let out_path =
+                    pack_node_file(ctx, &entry, field_map.as_ref(), &script_references, &registry)?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -216,7 +218,13 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_path = startup_world_source_path(ctx, startup_world)?;
-        let out_path = pack_node_file(ctx, &startup_path, field_map.as_ref(), &script_references)?;
+        let out_path = pack_node_file(
+            ctx,
+            &startup_path,
+            field_map.as_ref(),
+            &script_references,
+            &registry,
+        )?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }
@@ -231,6 +239,7 @@ fn pack_node_file(
     source_path: &Path,
     field_map: Option<&FieldMapResource>,
     script_references: &ScriptReferenceFieldRegistry,
+    registry: &acacia_node::NodeComponentRegistry,
 ) -> Result<PathBuf, CliError> {
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
@@ -257,6 +266,16 @@ fn pack_node_file(
                 source_path.display()
             ))
         })?;
+    // Players decode only descriptor-id component keys, so authored names
+    // must leave the build in canonical form or fail here, not at boot.
+    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, registry);
+    if !issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "failed to canonicalize components in {}: {}",
+            source_path.display(),
+            issues.join("; ")
+        )));
+    }
     let mut out_path = ctx
         .build_dir
         .join("data")

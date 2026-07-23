@@ -1,12 +1,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_asset::{
     project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
     ResolvedNodeInstanceSource,
 };
-use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
     expand_all_instances, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
 };
@@ -16,42 +14,12 @@ pub fn canonicalize_node_file(
     registry: &NodeComponentRegistry,
     keep_scripts: bool,
 ) -> (NodeFile, Vec<String>) {
-    let mut warnings = Vec::new();
-    let mut out = node_file.clone();
+    let (mut out, issues) = acacia_node::canonicalize_node_components(node_file, registry);
+    let mut warnings: Vec<String> = issues
+        .into_iter()
+        .map(|issue| format!("Skipped {issue}."))
+        .collect();
     for node in &mut out.nodes {
-        let mut canonical = acacia_binary::Table::new();
-        for (name, value) in node.components.iter() {
-            if name.parse::<DescriptorId>().is_ok() {
-                canonical.insert(name.clone(), value.clone());
-                continue;
-            }
-            let descriptor = registry.get_by_name(name).or_else(|| {
-                DescriptorKey::new(name.clone())
-                    .ok()
-                    .and_then(|key| registry.get_by_descriptor_key(&key))
-            });
-            match descriptor {
-                Some(descriptor) => {
-                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
-                    {
-                        Ok(payload) => {
-                            canonical
-                                .insert(component_storage_key(descriptor.descriptor.id), payload);
-                        }
-                        Err(err) => warnings.push(format!(
-                            "Skipped component '{name}' on '{}': {err}",
-                            node.name
-                        )),
-                    }
-                }
-                None => warnings.push(format!(
-                    "Skipped component '{name}' on '{}': no runtime descriptor registered.",
-                    node.name
-                )),
-            }
-        }
-        node.components = canonical;
-
         if !keep_scripts && !node.scripts.is_empty() {
             warnings.push(format!(
                 "Scripts on '{}' are not executed in the Viewport.",

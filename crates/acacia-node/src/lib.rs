@@ -1,4 +1,6 @@
 pub mod binary;
+#[cfg(any(feature = "authoring", test))]
+pub mod canonicalize;
 pub mod error;
 pub mod file;
 mod instance;
@@ -19,6 +21,8 @@ pub mod save;
 #[cfg(any(feature = "authoring", test))]
 pub mod schema;
 
+#[cfg(any(feature = "authoring", test))]
+pub use canonicalize::canonicalize_node_components;
 pub use error::NodeError;
 #[cfg(any(feature = "authoring", test))]
 pub use file::set_script_table_enabled;

@@ -26,6 +26,24 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 # acacia-build is CLI-side (acacia-cli/acacia-run), never part of the shipped
 # runtime graph, so pulling the wgpu-bearing tool crate here is acceptable.
 acacia-shader-aot = { path = "../acacia-shader-aot" }
+# Build-tool side only: node packing rewrites authored component names into
+# the descriptor-id form players decode, which needs every engine package's
+# descriptor schema (see build/authoring_registry.rs). Feature selections stay
+# CPU-side; no GPU surface is created here.
+acacia-animation = { path = "../acacia-animation" }
+acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"] }
+acacia-cloth = { path = "../acacia-cloth", features = ["runtime"] }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui" }
+acacia-light2d = { path = "../acacia-light2d" }
+acacia-navigation = { path = "../acacia-navigation" }
+acacia-physics2d = { path = "../acacia-physics2d" }
+acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false }
+acacia-ui = { path = "../acacia-ui" }
+acacia-vfx = { path = "../acacia-vfx" }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
 acacia-storage = { path = "../acacia-storage" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 serde = { workspace = true, features = ["derive"] }

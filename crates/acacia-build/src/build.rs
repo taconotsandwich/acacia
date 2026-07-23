@@ -10,6 +10,8 @@ use crate::platform::{
 
 #[path = "build/assets.rs"]
 mod assets;
+#[path = "build/authoring_registry.rs"]
+mod authoring_registry;
 #[path = "build/browser_wasm.rs"]
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
