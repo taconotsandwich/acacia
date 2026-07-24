@@ -2,6 +2,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     vec![
         quality_dependency_contract_step(),
         quality_warnings_step(),
+        quality_machete_step(),
     ]
 }
 
@@ -21,4 +22,13 @@ fn quality_warnings_step() -> Step {
         vec!["run", "-p", "acacia-dev", "--", "warnings"],
     )
     .with_timeout(Duration::from_secs(1_800))
+}
+
+fn quality_machete_step() -> Step {
+    Step::command(
+        "cargo-machete unused-dependency gate",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "machete"],
+    )
+    .with_timeout(Duration::from_secs(300))
 }

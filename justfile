@@ -30,6 +30,9 @@ line-cap:
 warnings *args:
     @cargo run --quiet -p acacia-dev -- warnings {{args}}
 
+machete *args:
+    @cargo run --quiet -p acacia-dev -- machete {{args}}
+
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 

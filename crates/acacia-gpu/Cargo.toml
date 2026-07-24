@@ -15,7 +15,6 @@ server = []
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-rhi = { path = "../acacia-rhi" }
-tracing.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true

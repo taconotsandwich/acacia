@@ -14,7 +14,6 @@ server = []
 embedded-font = []
 
 [dependencies]
-acacia-core = { path = "../acacia-core" }
 acacia-ecs  = { path = "../acacia-ecs" }
 cosmic-text.workspace  = true
 thiserror.workspace    = true

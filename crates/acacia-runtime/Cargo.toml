@@ -358,10 +358,8 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 tracing.workspace = true
 tracing-subscriber.workspace = true
-serde.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-glam.workspace = true
 xxhash-rust.workspace = true
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }

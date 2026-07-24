@@ -11,6 +11,5 @@ server = []
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-core = { path = "../acacia-core" }
 acacia-node = { path = "../acacia-node" }
 acacia-render = { path = "../acacia-render", features = ["render3d"] }

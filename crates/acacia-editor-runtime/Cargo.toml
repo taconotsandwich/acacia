@@ -3,6 +3,9 @@ name = "acacia-editor-runtime"
 version = "0.1.0"
 edition = "2021"
 
+[package.metadata.cargo-machete]
+ignored = ["acacia-graph-view", "acacia-physics2d"]
+
 [lib]
 name = "acacia_editor_runtime"
 path = "src/lib.rs"

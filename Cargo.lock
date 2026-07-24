@@ -73,7 +73,6 @@ dependencies = [
  "serde",
  "thiserror 2.0.18",
  "toml 0.8.23",
- "tracing",
  "uuid",
 ]
 
@@ -187,7 +186,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
- "acacia-ecs",
  "acacia-scripting-core",
  "thiserror 2.0.18",
 ]
@@ -274,7 +272,6 @@ dependencies = [
  "acacia-asset",
  "acacia-build",
  "acacia-editor-cli",
- "acacia-engine-packages",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
@@ -312,8 +309,6 @@ dependencies = [
 name = "acacia-collections"
 version = "0.1.0"
 dependencies = [
- "acacia-core",
- "acacia-ecs",
  "glam 0.30.10",
  "insta",
  "parry3d",
@@ -355,7 +350,6 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
- "proc-macro2",
  "quote",
  "syn",
 ]
@@ -414,10 +408,8 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "criterion",
- "dashmap",
  "glam 0.30.10",
  "insta",
- "parking_lot",
  "proptest",
  "rayon",
  "serde",
@@ -457,7 +449,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-video",
- "bincode 1.3.3",
  "dirs",
  "glam 0.30.10",
  "image",
@@ -759,7 +750,6 @@ dependencies = [
  "pollster 1.0.0",
  "serde_json",
  "thiserror 2.0.18",
- "tracing",
  "web-sys",
 ]
 
@@ -983,7 +973,6 @@ name = "acacia-light"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
- "acacia-core",
  "acacia-node",
  "acacia-render",
 ]
@@ -1180,7 +1169,6 @@ dependencies = [
 name = "acacia-net-derive"
 version = "0.1.0"
 dependencies = [
- "proc-macro2",
  "quote",
  "syn",
 ]
@@ -1242,7 +1230,6 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
- "acacia-derive",
  "acacia-ecs",
  "acacia-node",
  "bitflags 2.13.0",
@@ -1293,7 +1280,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "tracing",
  "uuid",
 ]
 
@@ -1334,7 +1320,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
- "toml_edit 0.22.27",
 ]
 
 [[package]]
@@ -1484,7 +1469,6 @@ dependencies = [
  "acacia-rhi",
  "naga",
  "parking_lot",
- "raw-window-handle",
  "unicode-ident",
  "wgpu",
 ]
@@ -1545,10 +1529,8 @@ dependencies = [
  "acacia-window",
  "acacia-winit",
  "ctrlc",
- "glam 0.30.10",
  "js-sys",
  "raw-window-handle",
- "serde",
  "tempfile",
  "thiserror 2.0.18",
  "tracing",
@@ -1691,7 +1673,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.18",
  "tokio",
  "toml 0.8.23",
  "tracing",
@@ -1750,7 +1731,6 @@ name = "acacia-skybox"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
- "acacia-core",
  "acacia-material",
  "acacia-render",
 ]
@@ -1904,7 +1884,6 @@ dependencies = [
  "acacia-window",
  "glam 0.30.10",
  "taffy 0.7.7",
- "thiserror 2.0.18",
  "tracing",
  "uuid",
 ]
@@ -1948,35 +1927,28 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-shader",
- "acacia-ui-layout",
- "acacia-ui-text",
  "acacia-wgsl-minify",
  "acacia-window",
  "bytemuck",
  "glam 0.30.10",
- "thiserror 2.0.18",
 ]
 
 [[package]]
 name = "acacia-ui-style"
 version = "0.1.0"
 dependencies = [
- "acacia-core",
  "bitflags 2.13.0",
  "cssparser",
  "precomputed-hash",
  "proptest",
  "selectors",
- "smallvec",
  "thiserror 2.0.18",
- "tracing",
 ]
 
 [[package]]
 name = "acacia-ui-text"
 version = "0.1.0"
 dependencies = [
- "acacia-core",
  "acacia-ecs",
  "cosmic-text",
  "hashbrown 0.17.1",

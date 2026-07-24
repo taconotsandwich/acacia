@@ -21,12 +21,9 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
-acacia-ui-layout = { path = "../acacia-ui-layout" }
-acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
 bytemuck = { workspace = true }
 glam = { workspace = true }
-thiserror = { workspace = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

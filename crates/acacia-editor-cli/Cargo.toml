@@ -3,6 +3,9 @@ name = "acacia-editor-cli"
 version = "0.1.0"
 edition = "2021"
 
+[package.metadata.cargo-machete]
+ignored = ["acacia-api-desc"]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

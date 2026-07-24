@@ -20,8 +20,6 @@ smallvec.workspace = true
 glam.workspace = true
 rayon.workspace = true
 tracing.workspace = true
-parking_lot.workspace = true
-dashmap.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

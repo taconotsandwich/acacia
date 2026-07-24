@@ -23,7 +23,6 @@ glam.workspace = true
 smallvec.workspace = true
 serde.workspace = true
 bitflags.workspace = true
-tracing.workspace = true
 hashbrown.workspace = true
 
 [dev-dependencies]
