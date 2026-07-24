@@ -371,3 +371,43 @@ fn world_actions_are_split_by_domain() {
         );
     }
 }
+
+/// INVARIANT: the World Hierarchy and Asset Structure row hover bubbles must
+/// anchor to their OWN row (`parent`), not to the panel root. Anchoring `y`
+/// against `root` dropped every tooltip below the whole panel instead of under
+/// the hovered row -- the same bug fixed for the asset-browser tiles. Each
+/// bubble now hangs off `parent.height` and clamps its `x` against the row's own
+/// width while keeping the depth-based indent term.
+#[test]
+fn tree_row_tooltips_anchor_to_their_row_not_the_panel_root() {
+    for (name, src) in [
+        (
+            "world_hierarchy.slint",
+            include_str!("../../../ui/panels/world_hierarchy.slint"),
+        ),
+        (
+            "asset_structure.slint",
+            include_str!("../../../ui/panels/asset_structure.slint"),
+        ),
+    ] {
+        assert!(
+            !src.contains("y: root.height + 3px"),
+            "{name}: row tooltips must not anchor y to the panel root (drops below the whole panel)"
+        );
+        assert_eq!(
+            src.matches("y: parent.height + 3px").count(),
+            1,
+            "{name}: the row tooltip must anchor y to its own row"
+        );
+        assert!(
+            !src.contains("Math.min(root.width - self.width - 6px"),
+            "{name}: the row tooltip x clamp must reference the row width, not the panel root"
+        );
+        assert!(
+            src.contains(
+                "Math.min(parent.width - self.width - 6px, 10px + row.depth * Theme.indent-step)"
+            ),
+            "{name}: the row tooltip must clamp x inside its own row using the depth indent"
+        );
+    }
+}
