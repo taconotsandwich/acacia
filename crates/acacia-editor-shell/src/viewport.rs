@@ -96,6 +96,7 @@ use acacia_gizmos::GizmoAxis;
 use acacia_gizmos::GizmoTool;
 #[cfg(test)]
 use acacia_node::{Transform2DData, Transform3DData};
+use acacia_render::config::{apply_authored_pipeline, PipelineConfig};
 use acacia_render::frame_target::FrameTarget;
 #[cfg(test)]
 use acacia_window::{WindowState, Windows};
@@ -204,6 +205,16 @@ pub struct ViewportRenderer {
     /// viewport leaves it `None`, so its worlds are never touched.
     #[cfg(feature = "editor-package-acacia-ui")]
     ui_selection_highlight_id: Option<String>,
+}
+
+impl ViewportRenderer {
+    /// Merge a compiled authored renderer into this viewport's live render
+    /// pipeline through the shared constructor-registry apply path, giving the
+    /// Game View the same authored-renderer treatment built players apply at
+    /// boot. Additive: the editor-only routing the app installs is preserved.
+    pub fn apply_authored_renderer(&mut self, config: &PipelineConfig) -> Result<(), String> {
+        apply_authored_pipeline(&mut self.app.world, config)
+    }
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]

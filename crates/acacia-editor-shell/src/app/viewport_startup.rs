@@ -62,6 +62,8 @@ pub(super) fn create_startup_renderers(
             &mut play_renderer,
             "game view",
         );
+        #[cfg(feature = "editor-package-acacia-render")]
+        apply_project_renderer_to_game_view(window, session, floating_windows, &mut play_renderer);
         configure_project_assets_for_renderer(
             window,
             session,
@@ -150,6 +152,36 @@ fn configure_project_assets_for_renderer(
     renderer.set_project_root(open_project_root.clone());
     if let Err(err) = configure_viewport_project_assets(renderer, &open_project_root) {
         push_missing_runtime_data_notice(window, session, floating_windows, err, source);
+    }
+}
+
+/// Give the Game View play-mode parity with built players: compile the project's
+/// authored renderer and merge it into the game-view renderer once per project
+/// load. Compile or merge failures land in the game-view console rather than
+/// failing the editor, and an unauthored project changes nothing.
+#[cfg(feature = "editor-package-acacia-render")]
+fn apply_project_renderer_to_game_view(
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    floating_windows: &FloatingWindows,
+    play_renderer: &mut ViewportRenderer,
+) {
+    let Some(open_project_root) = loaded_project_root(session) else {
+        return;
+    };
+    let outcome = crate::viewport_world::compile_project_renderer(&open_project_root)
+        .and_then(|config| match config {
+            Some(config) => play_renderer.apply_authored_renderer(&config),
+            None => Ok(()),
+        });
+    if let Err(err) = outcome {
+        push_console_error(
+            window,
+            session,
+            floating_windows,
+            format!("game view authored renderer failed: {err}"),
+            "game view",
+        );
     }
 }
 

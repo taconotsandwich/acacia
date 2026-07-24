@@ -507,4 +507,68 @@ mod tests {
             "styled screen-camera UI must generate visible rect geometry"
         );
     }
+
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[test]
+    fn editor_viewport_registers_render2d_authored_constructor() {
+        use acacia_render::config::RenderFeatureConstructorRegistry;
+
+        let app = build_editor_viewport_app();
+        let registry = app
+            .world
+            .get_resource::<RenderFeatureConstructorRegistry>()
+            .expect("viewport must install the render-feature constructor registry");
+        assert!(
+            registry.contains("acacia::render2d"),
+            "the editor composes SpriteRenderPrepPlugin, so the 2D authored constructor must be \
+             registered explicitly for the Game View to apply an authored 2D renderer"
+        );
+    }
+
+    #[test]
+    fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
+        use acacia_render::config::{
+            apply_authored_pipeline, FeatureConfig, PipelineConfig, RenderTargetConfig,
+        };
+
+        let mut app = build_editor_viewport_app();
+        let config = PipelineConfig {
+            asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+            rendering_path: None,
+            render_target: RenderTargetConfig::default(),
+            features: vec![FeatureConfig {
+                id: "acacia::bloom".to_string(),
+                enabled: true,
+                settings: acacia_binary::Table::new(),
+            }],
+        };
+
+        apply_authored_pipeline(&mut app.world, &config)
+            .expect("authored bloom merges into the editor pipeline");
+
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let pos = |id: &str| {
+            ids.iter()
+                .position(|feature_id| *feature_id == id)
+                .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
+        };
+
+        assert!(
+            pos("acacia::bloom") < pos("acacia::tonemap"),
+            "authored bloom must draw before tonemap, got {ids:?}"
+        );
+        assert!(
+            ids.contains(&"acacia::composite"),
+            "the editor-only composite routing must survive the additive merge, got {ids:?}"
+        );
+        assert!(
+            ids.contains(&"acacia::immediate_overlay"),
+            "the editor-only immediate-overlay routing must survive the additive merge, got {ids:?}"
+        );
+        assert!(
+            pipeline.validate().is_ok(),
+            "editor viewport pipeline must satisfy every feature dependency after the merge"
+        );
+    }
 }
