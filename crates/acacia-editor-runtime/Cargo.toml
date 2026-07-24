@@ -51,11 +51,11 @@ editor-package-acacia-input = [
 ]
 editor-package-acacia-render = [
     "dep:acacia-gpu",
-    "acacia-gpu/editor-backend",
     "dep:acacia-render",
     "dep:acacia-rhi-wgpu",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
+    "acacia-gpu/editor-backend",
     "acacia-runtime/acacia-render",
 ]
 editor-package-acacia-render2d = [

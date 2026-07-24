@@ -57,7 +57,11 @@ fn validate_generated_feature_entry(
     mismatches: &mut Vec<String>,
 ) -> Result<(), String> {
     if let Some(dep) = entry.strip_prefix("dep:") {
-        match manifest.dependencies.get(dep) {
+        match manifest
+            .dependencies
+            .get(dep)
+            .or_else(|| manifest.build_dependencies.get(dep))
+        {
             Some(info) if info.optional => {}
             Some(_) => mismatches.push(format!(
                 "{} feature {feature} uses {entry}, but dependency {dep} is not optional",

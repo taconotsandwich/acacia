@@ -14,6 +14,7 @@ pub(super) struct CargoDependencyInfo {
 pub(super) struct CargoManifestInfo {
     pub(super) features: BTreeMap<String, Vec<String>>,
     pub(super) dependencies: BTreeMap<String, CargoDependencyInfo>,
+    pub(super) build_dependencies: BTreeMap<String, CargoDependencyInfo>,
 }
 
 pub(super) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo, String> {
@@ -25,6 +26,7 @@ pub(super) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo,
     Ok(CargoManifestInfo {
         features: read_cargo_features_from_text(path, &text)?,
         dependencies: read_cargo_dependencies(path, &manifest)?,
+        build_dependencies: read_cargo_build_dependencies(path, &manifest)?,
     })
 }
 
@@ -48,6 +50,7 @@ pub(super) fn read_cargo_manifest_info_optional_features(
     Ok(CargoManifestInfo {
         features,
         dependencies: read_cargo_dependencies(path, &manifest)?,
+        build_dependencies: read_cargo_build_dependencies(path, &manifest)?,
     })
 }
 
@@ -55,13 +58,34 @@ pub(super) fn read_cargo_dependencies(
     path: &Path,
     manifest: &toml::Value,
 ) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
+    read_cargo_dependency_table(path, manifest, "dependencies")
+}
+
+/// Optional build-dependencies participate in `[features]` exactly like
+/// optional regular dependencies (`dep:acacia-shader-aot` toggles the
+/// shader-library bake in editor-runtime and editor-shell build scripts), so
+/// the feature-entry contract needs them in the manifest model. They stay in
+/// their own map: build edges never link into the produced artifact, so the
+/// dependency-attribution walks must not see them.
+pub(super) fn read_cargo_build_dependencies(
+    path: &Path,
+    manifest: &toml::Value,
+) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
+    read_cargo_dependency_table(path, manifest, "build-dependencies")
+}
+
+fn read_cargo_dependency_table(
+    path: &Path,
+    manifest: &toml::Value,
+    table_name: &str,
+) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
     let mut dependencies = BTreeMap::new();
-    if let Some(table) = manifest.get("dependencies").and_then(toml::Value::as_table) {
+    if let Some(table) = manifest.get(table_name).and_then(toml::Value::as_table) {
         merge_cargo_dependencies(path, table, &mut dependencies)?;
     }
     if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
         for target in targets.values() {
-            if let Some(table) = target.get("dependencies").and_then(toml::Value::as_table) {
+            if let Some(table) = target.get(table_name).and_then(toml::Value::as_table) {
                 merge_cargo_dependencies(path, table, &mut dependencies)?;
             }
         }

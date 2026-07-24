@@ -120,6 +120,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 path: None,
             },
         )]),
+        build_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
@@ -156,6 +157,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 path: None,
             },
         )]),
+        build_dependencies: BTreeMap::new(),
     };
     assert!(activated_engine_dependencies(
         &fixed_tilemap,
@@ -195,6 +197,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 path: None,
             },
         )]),
+        build_dependencies: BTreeMap::new(),
     };
     assert!(activated_engine_dependencies(
         &default_gated_vfx,
@@ -250,6 +253,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
                 path: None,
             },
         )]),
+        build_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &vfx_manifest,
@@ -305,6 +309,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
                 path: None,
             },
         )]),
+        build_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &manifest,

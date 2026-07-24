@@ -143,7 +143,10 @@ editor-package-acacia-tilemap = [
     "editor-package-acacia-render2d",
     "acacia-import/acacia-tilemap",
 ]
-editor-package-acacia-compute = ["editor-package-acacia-render"]
+editor-package-acacia-compute = [
+    "editor-package-acacia-render",
+    "acacia-import/acacia-compute",
+]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
