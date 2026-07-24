@@ -1,8 +1,10 @@
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::LocalTransform2D;
 
 use super::test_support::*;
 use super::*;
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_simple_hierarchy() {
     let mut world = setup_world();
@@ -71,6 +73,7 @@ fn save_rejects_empty_entity_set() {
     assert!(matches!(result, Err(NodeError::InvalidRootCount(0))));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_rejects_multiple_roots() {
     let mut world = setup_world();
@@ -97,6 +100,7 @@ fn save_rejects_multiple_roots() {
 
 /// A 3D-marked entity that also carries a `LocalTransform2D` component is a
 /// marker/component disagreement: save refuses it rather than guessing.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn save_rejects_entity_with_both_2d_and_3d_transforms() {
     let mut world = setup_world();
@@ -122,6 +126,7 @@ fn save_rejects_entity_with_both_2d_and_3d_transforms() {
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn sibling_order_matches_children_list() {
     let mut world = setup_world();
@@ -157,6 +162,7 @@ fn sibling_order_matches_children_list() {
     assert_eq!(tree.nodes[3].order, 20);
 }
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn save_produces_valid_toml() {
     let mut world = setup_world();
@@ -177,7 +183,7 @@ fn save_produces_valid_toml() {
     assert!(parsed.nodes[0].transform_3d.is_some());
     assert!(parsed.nodes[0].transform_2d.is_none());
 }
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn save_scripts_from_active_managed_script_store() {
     let mut world = setup_world();

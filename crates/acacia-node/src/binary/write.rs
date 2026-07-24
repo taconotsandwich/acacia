@@ -8,6 +8,9 @@
 /// 5. Concatenated per-node serialized-reference-table blobs
 /// 6. String table: concatenated null-terminated strings
 pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
+    // The both-present conflict can only arise when both dimension slices are
+    // built; without them a node carries at most one transform field.
+    #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
     for node in &tree.nodes {
         if node.transform_2d.is_some() && node.transform_3d.is_some() {
             return Err(NodeError::BinarySer(format!(
@@ -33,24 +36,29 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
         // which is stored explicitly below; a transformless dimensional node
         // (e.g. a `dimension = "3d"` root with no transform) writes an empty
         // payload here yet keeps its authored dimension.
-        let (transform_kind, transform_bytes) = match (&node.transform_2d, &node.transform_3d) {
-            (Some(transform_2d), _) => (
-                TRANSFORM_KIND_2D,
-                binary_value::encode(
-                    &acacia_binary::to_value(transform_2d)
-                        .map_err(|e| NodeError::BinarySer(e.to_string()))?,
-                ),
-            ),
-            (None, Some(transform_3d)) => (
-                TRANSFORM_KIND_3D,
-                binary_value::encode(
-                    &acacia_binary::to_value(transform_3d)
-                        .map_err(|e| NodeError::BinarySer(e.to_string()))?,
-                ),
-            ),
-            // No transform table: keep the empty (len 0) sentinel; do not encode.
-            (None, None) => (TRANSFORM_KIND_NONE, Vec::new()),
-        };
+        // A node carries at most one transform table (enforced above when both
+        // dimension slices are built). Encode whichever is present; a general or
+        // transformless node keeps the empty (len 0) sentinel and does not encode.
+        #[allow(unused_mut)]
+        let mut transform_kind = TRANSFORM_KIND_NONE;
+        #[allow(unused_mut)]
+        let mut transform_bytes: Vec<u8> = Vec::new();
+        #[cfg(feature = "dimension-2d")]
+        if let Some(transform_2d) = &node.transform_2d {
+            transform_kind = TRANSFORM_KIND_2D;
+            transform_bytes = binary_value::encode(
+                &acacia_binary::to_value(transform_2d)
+                    .map_err(|e| NodeError::BinarySer(e.to_string()))?,
+            );
+        }
+        #[cfg(feature = "dimension-3d")]
+        if let Some(transform_3d) = &node.transform_3d {
+            transform_kind = TRANSFORM_KIND_3D;
+            transform_bytes = binary_value::encode(
+                &acacia_binary::to_value(transform_3d)
+                    .map_err(|e| NodeError::BinarySer(e.to_string()))?,
+            );
+        }
         let transform_entry = string_table.add_bytes(&transform_bytes);
 
         // Authored dimension marker. Node validation above rejects missing

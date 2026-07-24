@@ -68,7 +68,9 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some("general".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::from_iter([
                     (

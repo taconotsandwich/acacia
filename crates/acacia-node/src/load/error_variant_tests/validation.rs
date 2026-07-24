@@ -6,18 +6,22 @@
 use super::*;
 use crate::registry::NodeComponentRegistry;
 use acacia_ecs::hierarchy::{Children, Parent};
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{Disabled, DisabledByParent, World};
 
 fn setup_world() -> World {
     let mut world = World::new();
+    #[cfg(feature = "dimension-3d")]
     world.register_component::<LocalTransform3D>("LocalTransform3D");
+    #[cfg(feature = "dimension-3d")]
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn malformed_script_fields_are_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
@@ -53,6 +57,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn malformed_reserved_script_metadata_is_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
@@ -93,6 +98,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn malformed_script_enabled_metadata_is_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
@@ -133,7 +139,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
-#[cfg(not(feature = "scripting"))]
+#[cfg(all(not(feature = "scripting"), feature = "dimension-3d"))]
 #[test]
 fn script_data_requires_the_scripting_capability() {
     let registry = NodeComponentRegistry::new();
@@ -173,6 +179,7 @@ scale = [1.0, 1.0, 1.0]
 
 /// A node UUID that collides with an entity already in the world is rejected
 /// (the collision-with-existing-world branch, distinct from in-file dupes).
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn world_uuid_collision_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -208,6 +215,7 @@ scale = [1.0, 1.0, 1.0]
 
 /// A parent cycle (A -> B -> A) has no root, so topological sort drops nodes
 /// and the loader reports a cyclic/unreachable hierarchy.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn cyclic_hierarchy_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -250,6 +258,7 @@ scale = [1.0, 1.0, 1.0]
 
 /// Non-finite component in a `[node.transform_2d]` position is rejected
 /// during the typed transform parse.
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn non_finite_2d_position_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -281,6 +290,7 @@ scale = [1.0, 1.0]
 }
 
 /// A non-finite `[node.transform_2d]` rotation scalar is rejected.
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn non_finite_2d_rotation_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -313,6 +323,7 @@ scale = [1.0, 1.0]
 }
 
 /// `.` and `..` are reserved node names.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn name_dot_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -345,6 +356,7 @@ scale = [1.0, 1.0, 1.0]
 }
 
 /// A control character in a node name is rejected.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn name_control_char_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -378,6 +390,7 @@ scale = [1.0, 1.0, 1.0]
 }
 
 /// A node name longer than 256 bytes is rejected.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn name_too_long_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -412,6 +425,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn load_node_allows_multiple_world_roots() {
     let registry = NodeComponentRegistry::new();
@@ -455,6 +469,7 @@ scale = [1.0, 1.0, 1.0]
         .all(|entity| world.get_component::<Parent>(*entity).is_none()));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn load_node_propagates_disabled_markers() {
     let mut registry = NodeComponentRegistry::new();
@@ -509,6 +524,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(!world.is_active_in_hierarchy(child));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn load_node_rejects_short_disabled_component_key() {
     let mut registry = NodeComponentRegistry::new();
@@ -545,6 +561,7 @@ scale = [1.0, 1.0, 1.0]
 /// Every loaded entity carries a dimension marker matching the authored
 /// `dimension` key. A single file cannot mix dimensions, so the 2D and 3D
 /// cases load from separate files into one world.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn loaded_nodes_carry_authored_dimension_markers() {
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
@@ -614,9 +631,12 @@ scale = [1.0, 1.0]
 /// A world set up to load 2D nodes: the 2D propagation pass materializes
 /// `GlobalTransform2D`, so both 2D transform types must be registered.
 fn setup_world_2d() -> World {
+    #[cfg(feature = "dimension-2d")]
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     let mut world = setup_world();
+    #[cfg(feature = "dimension-2d")]
     world.register_component::<LocalTransform2D>("LocalTransform2D");
+    #[cfg(feature = "dimension-2d")]
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world
 }

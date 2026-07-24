@@ -1,3 +1,4 @@
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn non_unit_rotation_is_normalized_on_load() {
     let registry = setup_registry();
@@ -28,6 +29,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_node_asset_rejects_invalid_root_transform_override() {
     let registry = setup_registry();
@@ -69,6 +71,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_node_asset_rejects_duplicate_source_uuids_without_spawning() {
     let registry = setup_registry();
@@ -112,6 +115,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_node_asset_rejects_multiple_roots_without_spawning() {
     let registry = setup_registry();
@@ -151,6 +155,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn unknown_component_errors() {
     let registry = setup_registry();
@@ -189,6 +194,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn invalid_node_name_errors_without_spawning() {
     let registry = setup_registry();
@@ -221,6 +227,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn malformed_descriptor_envelope_errors() {
     let registry = setup_registry();
@@ -262,6 +269,7 @@ fields = 1
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn short_component_alias_is_rejected() {
     let mut registry = NodeComponentRegistry::new();

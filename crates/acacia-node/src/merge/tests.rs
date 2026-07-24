@@ -14,6 +14,10 @@ format_version = 1
     );
 
     for (uuid, node_name, props) in nodes {
+        // Three-way merge is dimension-independent; author the node with whatever
+        // root dimension the built engine can validate so the fixture parses in
+        // every feature configuration.
+        #[cfg(feature = "dimension-3d")]
         s.push_str(&format!(
             r#"
 [[node]]
@@ -26,6 +30,17 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
+"#,
+            uuid, node_name
+        ));
+        #[cfg(not(feature = "dimension-3d"))]
+        s.push_str(&format!(
+            r#"
+[[node]]
+id = "{}"
+name = "{}"
+order = 0
+dimension = "general"
 "#,
             uuid, node_name
         ));

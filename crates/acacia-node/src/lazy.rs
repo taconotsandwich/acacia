@@ -386,6 +386,7 @@ scale = [1.0, 1.0, 1.0]
         assert_eq!(tree.header.format_version, 1);
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn on_demand_parse_returns_full_node() {
         let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();
@@ -402,6 +403,7 @@ scale = [1.0, 1.0, 1.0]
             .contains_key("22222222-0000-0000-0000-000000000001"));
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn on_demand_parse_caches_result() {
         let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();

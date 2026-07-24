@@ -20,8 +20,13 @@ pub(super) fn node(id: u128, name: &str, parent: Option<u128>) -> NodeData {
         name: name.to_string(),
         order: 0,
         parent: parent.map(Uuid::from_u128),
+        #[cfg(feature = "dimension-3d")]
         dimension: Some("3d".to_string()),
+        #[cfg(not(feature = "dimension-3d"))]
+        dimension: Some("general".to_string()),
+        #[cfg(feature = "dimension-3d")]
         transform_3d: Some(Transform3DData::default()),
+        #[cfg(feature = "dimension-2d")]
         transform_2d: None,
         components: acacia_binary::Table::new(),
         scripts: acacia_binary::Table::new(),

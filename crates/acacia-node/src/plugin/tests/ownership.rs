@@ -1,3 +1,4 @@
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn additive_load_two_nodes() {
     let mut world = World::new();
@@ -99,6 +100,7 @@ scale = [1.0, 1.0, 1.0]
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn unload_despawns_only_owned_entities() {
     let mut world = World::new();
@@ -199,6 +201,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(manager.is_loaded(tree2_id));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn entity_without_owner_survives_unload() {
     let mut world = World::new();
@@ -263,6 +266,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(!world.is_alive(owned));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn removing_owner_makes_entity_persistent() {
     let mut world = World::new();
@@ -343,6 +347,7 @@ fn duplicate_node_id_error() {
     assert!(err.to_string().contains(&node_file_id.to_string()));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn uuid_collision_across_nodes() {
     let mut world = World::new();

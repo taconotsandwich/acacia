@@ -128,6 +128,7 @@ fn expand_root_uses_instance_name_and_order() {
     assert_eq!(result.nodes[0].order, 42);
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn expand_project_node_instances_uses_project_relative_paths() {
     let stamp = std::time::SystemTime::now()
@@ -208,6 +209,7 @@ scale = [1.0, 1.0]
     let _ = std::fs::remove_dir_all(project_root);
 }
 
+#[cfg(feature = "dimension-2d")]
 #[test]
 fn expand_project_node_instances_rejects_parent_dirs() {
     let world: NodeFile = toml::from_str(
@@ -287,6 +289,7 @@ fn expand_nested_descendant_override() {
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn expand_root_transform_uses_instance_placement() {
     let source = NodeFile {

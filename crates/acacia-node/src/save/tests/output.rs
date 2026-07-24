@@ -1,5 +1,7 @@
+#[cfg(feature = "dimension-3d")]
 use std::fs;
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::LocalTransform2D;
 
 use super::test_support::*;
@@ -24,6 +26,7 @@ multi = """
     assert!(cleaned.contains("0.30000001192092896\n\"\"\""));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_missing_entity_uuid_returns_error() {
     let mut world = setup_world();
@@ -43,6 +46,7 @@ fn save_missing_entity_uuid_returns_error() {
 /// Verify that `write_node_file` leaves no `.acacia.tmp` remnant file
 /// after a successful write, and that the final file contains the expected
 /// TOML content.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn atomic_write_no_partial_file() {
     let mut world = setup_world();
@@ -82,6 +86,7 @@ fn atomic_write_no_partial_file() {
 ///
 /// Note: The header (format_version, node id, etc.) uses a fixed UUID
 /// so the snapshot is deterministic.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn binary_header_snapshot() {
     let mut world = setup_world();
@@ -117,6 +122,7 @@ fn binary_header_snapshot() {
 
 /// Saving an entity with no dimension marker is refused: the kind is
 /// unknown, so the serializer cannot decide the `dimension` key or transform.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_rejects_entity_without_dimension_marker() {
     let mut world = setup_world();
@@ -135,6 +141,7 @@ fn save_rejects_entity_without_dimension_marker() {
 }
 
 /// A General-marked entity that carries a transform component is refused.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_rejects_general_marker_with_transform() {
     let mut world = setup_world();
@@ -172,6 +179,7 @@ fn save_rejects_3d_marker_without_transform() {
 /// A General-marked entity (no transform) saves to a strict node file whose node
 /// carries `dimension = "general"` and neither transform table; loading it
 /// back stamps the General marker and attaches no transform component.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn save_general_node_round_trip() {
     let mut world = World::new();
@@ -208,6 +216,7 @@ fn save_general_node_round_trip() {
 /// `[node.transform_2d]`. Each round-trips back to its marker and exactly its
 /// matching transform component. (2D and 3D cannot share a file under the
 /// strict edge rule, so they save to separate files.)
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn save_dimensional_nodes_round_trip() {
     let registry = NodeComponentRegistry::new();
@@ -263,6 +272,7 @@ fn save_dimensional_nodes_round_trip() {
 
 /// A strict file with an explicit `dimension` key loads and re-saves with
 /// the dimension preserved.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn strict_file_resaves_with_dimension() {
     let registry = NodeComponentRegistry::new();

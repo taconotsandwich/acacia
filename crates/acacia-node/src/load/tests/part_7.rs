@@ -1,4 +1,4 @@
-#[cfg(not(feature = "scripting"))]
+#[cfg(all(not(feature = "scripting"), feature = "dimension-3d"))]
 #[test]
 fn scripting_off_rejects_script_tables_before_spawning() {
     let registry = setup_registry();

@@ -10,6 +10,7 @@ fn assert_load_rejected_without_spawning(toml: &str) {
 /// transform components its kind dictates: 3D -> LocalTransform3D only, 2D ->
 /// LocalTransform2D only, general -> none. The dimensions can't be mixed in
 /// one file under the strict edge rule, so they load from separate files.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn dimension_key_is_authoritative_and_sets_components() {
     use acacia_ecs::transform2d::LocalTransform2D as Lt2;
@@ -102,6 +103,7 @@ dimension = "general"
 
 /// A node missing the required `dimension` key is a parse error naming
 /// the node.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn missing_dimension_rejected() {
     let toml = r#"
@@ -186,6 +188,7 @@ dimension = "3d"
 /// Each dimension/transform-key disagreement is a parse error:
 /// 3d-with-transform_2d, 2d-with-transform_3d, general-with-transform_3d,
 /// general-with-transform_2d.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn dimension_transform_disagreement_rejected() {
     let cases = [
@@ -236,6 +239,7 @@ dimension = "{dim}"
 /// Strict edge rules at load: a 2D node under a 3D parent, a 3D node
 /// under a 2D parent, and a dimensional (3D) node under a general parent are
 /// all rejected with `InvalidDimensionEdge`.
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn strict_edge_violations_rejected() {
     // 2D under 3D.
@@ -334,6 +338,7 @@ scale = [1.0, 1.0, 1.0]
 /// Strict edge rules at load: a general node under a dimensional parent
 /// and a general node under a general parent both load cleanly (a general
 /// node's parent may be any kind).
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn general_under_any_parent_allowed() {
     let registry = NodeComponentRegistry::new();
@@ -415,6 +420,7 @@ dimension = "general"
 
 /// Root placement (`root_transform`) on a general-rooted asset is an explicit
 /// error: a general node has no transform to place.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_root_transform_on_general_root_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -453,6 +459,7 @@ dimension = "general"
 
 /// Root placement on a 2D-rooted asset is now an explicit error rather than a
 /// silent ignore (a 2D placement override is future work, not a silent miss).
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn instantiate_root_transform_on_2d_root_rejected() {
     let registry = NodeComponentRegistry::new();
@@ -496,6 +503,7 @@ scale = [1.0, 1.0]
 
 /// Root placement on a 3D-rooted asset keeps working: the override replaces
 /// the root's authored position.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_root_transform_on_3d_root_applies() {
     let registry = NodeComponentRegistry::new();

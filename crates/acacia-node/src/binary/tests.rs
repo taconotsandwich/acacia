@@ -28,12 +28,17 @@ mod tests {
                     name: "Root".to_string(),
                     order: 0,
                     parent: None,
+                    #[cfg(feature = "dimension-3d")]
                     dimension: Some("3d".to_string()),
+                    #[cfg(not(feature = "dimension-3d"))]
+                    dimension: Some("general".to_string()),
+                    #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(Transform3DData {
                         position: [1.0, 2.0, 3.0],
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
                     }),
+                    #[cfg(feature = "dimension-2d")]
                     transform_2d: None,
                     components: components.clone(),
                     scripts: acacia_binary::Table::new(),
@@ -46,8 +51,13 @@ mod tests {
                     name: "Child".to_string(),
                     order: 10,
                     parent: Some(root_id),
+                    #[cfg(feature = "dimension-3d")]
                     dimension: Some("3d".to_string()),
+                    #[cfg(not(feature = "dimension-3d"))]
+                    dimension: Some("general".to_string()),
+                    #[cfg(feature = "dimension-3d")]
                     transform_3d: Some(Transform3DData::default()),
+                    #[cfg(feature = "dimension-2d")]
                     transform_2d: None,
                     components: acacia_binary::Table::new(),
                     scripts: acacia_binary::Table::new(),
@@ -258,8 +268,13 @@ mod tests {
                 name: "NodeAssetRoot".to_string(),
                 order: 0,
                 parent: None,
+                #[cfg(feature = "dimension-3d")]
                 dimension: Some("3d".to_string()),
+                #[cfg(not(feature = "dimension-3d"))]
+                dimension: Some("general".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(Transform3DData::default()),
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
@@ -295,8 +310,13 @@ mod tests {
                 name: "ScriptedNode".to_string(),
                 order: 0,
                 parent: None,
+                #[cfg(feature = "dimension-3d")]
                 dimension: Some("3d".to_string()),
+                #[cfg(not(feature = "dimension-3d"))]
+                dimension: Some("general".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(Transform3DData::default()),
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
                 scripts,
@@ -311,6 +331,7 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
+    #[cfg(feature = "dimension-2d")]
     #[test]
     fn node_with_2d_transform_round_trip() {
         let root_id = Uuid::parse_str("99999999-0000-0000-0000-000000000001").unwrap();
@@ -327,7 +348,9 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some("2d".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: Some(Transform2DData {
                     position: [12.0, -4.0],
                     rotation: 0.5,
@@ -346,6 +369,7 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
+    #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
     #[test]
     fn node_with_both_2d_and_3d_transform_rejected() {
         let root_id = Uuid::parse_str("88888888-0000-0000-0000-000000000001").unwrap();
@@ -362,11 +386,13 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some("3d".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: Some(Transform3DData {
                     position: [1.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
                 }),
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: Some(Transform2DData::default()),
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
@@ -380,6 +406,7 @@ mod tests {
         assert!(matches!(error, NodeError::BinarySer(_)));
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn transformless_3d_node_preserves_dimension() {
         // Regression: a node authored `dimension = "3d"` with NO transform table
@@ -402,7 +429,9 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some("3d".to_string()),
+                #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
+                #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
@@ -422,13 +451,9 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
-    /// Build a single-root tree with the given dimension marker and transform
-    /// tables, for exercising dimension preservation across pack/unpack.
-    fn single_root_tree(
-        dimension: &str,
-        transform_3d: Option<Transform3DData>,
-        transform_2d: Option<Transform2DData>,
-    ) -> NodeFile {
+    /// Build a single-root, transformless tree with the given dimension marker,
+    /// for exercising dimension preservation across pack/unpack.
+    fn single_root_tree(dimension: &str) -> NodeFile {
         let root_id = Uuid::parse_str("66666666-0000-0000-0000-000000000001").unwrap();
         NodeFile {
             header: NodeHeader {
@@ -443,8 +468,10 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some(dimension.to_string()),
-                transform_3d,
-                transform_2d,
+                #[cfg(feature = "dimension-3d")]
+                transform_3d: None,
+                #[cfg(feature = "dimension-2d")]
+                transform_2d: None,
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
@@ -461,32 +488,34 @@ mod tests {
         assert_eq!(tree, restored);
     }
 
+    #[cfg(feature = "dimension-2d")]
     #[test]
     fn transformless_2d_node_preserves_dimension() {
-        assert_dimension_round_trips(single_root_tree("2d", None, None), "2d");
+        assert_dimension_round_trips(single_root_tree("2d"), "2d");
     }
 
     #[test]
     fn transformless_general_node_preserves_dimension() {
-        assert_dimension_round_trips(single_root_tree("general", None, None), "general");
+        assert_dimension_round_trips(single_root_tree("general"), "general");
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn transform_3d_node_preserves_dimension() {
-        assert_dimension_round_trips(
-            single_root_tree("3d", Some(Transform3DData::default()), None),
-            "3d",
-        );
+        let mut tree = single_root_tree("3d");
+        tree.nodes[0].transform_3d = Some(Transform3DData::default());
+        assert_dimension_round_trips(tree, "3d");
     }
 
+    #[cfg(feature = "dimension-2d")]
     #[test]
     fn transform_2d_node_preserves_dimension() {
-        assert_dimension_round_trips(
-            single_root_tree("2d", None, Some(Transform2DData::default())),
-            "2d",
-        );
+        let mut tree = single_root_tree("2d");
+        tree.nodes[0].transform_2d = Some(Transform2DData::default());
+        assert_dimension_round_trips(tree, "2d");
     }
 
+    #[cfg(feature = "dimension-3d")]
     #[test]
     fn scaffolded_3d_root_with_children_survives_round_trip() {
         // End-to-end shape of `acacia new`'s startup world: a transformless
@@ -502,7 +531,9 @@ mod tests {
             order: 0,
             parent: Some(root_id),
             dimension: Some("3d".to_string()),
+            #[cfg(feature = "dimension-3d")]
             transform_3d: Some(Transform3DData::default()),
+            #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
@@ -523,8 +554,13 @@ mod tests {
                     name: "Root".to_string(),
                     order: 0,
                     parent: None,
+                    #[cfg(feature = "dimension-3d")]
                     dimension: Some("3d".to_string()),
+                    #[cfg(not(feature = "dimension-3d"))]
+                    dimension: Some("general".to_string()),
+                    #[cfg(feature = "dimension-3d")]
                     transform_3d: None,
+                    #[cfg(feature = "dimension-2d")]
                     transform_2d: None,
                     components: acacia_binary::Table::new(),
                     scripts: acacia_binary::Table::new(),

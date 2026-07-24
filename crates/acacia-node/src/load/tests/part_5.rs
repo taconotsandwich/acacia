@@ -37,7 +37,9 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
             order: 0,
             parent: None,
             dimension: Some("3d".into()),
+            #[cfg(feature = "dimension-3d")]
             transform_3d: Some(Transform3DData::default()),
+            #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: source_scripts,
@@ -112,6 +114,7 @@ speed = 9
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
     let mut registry = NodeComponentRegistry::new();
@@ -154,6 +157,7 @@ value = 2.5
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn unregistered_short_component_alias_is_rejected() {
     let registry = setup_registry();
@@ -187,6 +191,7 @@ value = 2.5
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn ten_entity_integration() {
     let mut world = setup_world();
@@ -321,6 +326,7 @@ fn ten_entity_integration() {
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn round_trip_identity() {
     let mut world1 = setup_world();
@@ -388,6 +394,7 @@ fn round_trip_identity() {
     assert_eq!(toml1, toml2);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn missing_parent_errors_without_spawning() {
     let registry = setup_registry();
@@ -421,6 +428,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn non_finite_transform_errors_without_spawning() {
     let registry = setup_registry();
@@ -453,6 +461,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn zero_length_rotation_errors_without_spawning() {
     let registry = setup_registry();

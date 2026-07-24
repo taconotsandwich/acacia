@@ -2,6 +2,7 @@ use super::*;
 pub(super) use crate::registry::NodeComponentRegistry;
 pub(super) use acacia_api_desc::FieldType;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
+#[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;
 #[cfg(feature = "scripting")]
@@ -27,6 +28,7 @@ pub(super) struct Speed {
 
 pub(super) fn setup_world() -> World {
     let mut world = World::new();
+    #[cfg(feature = "dimension-3d")]
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
@@ -68,6 +70,7 @@ pub(super) fn insert_managed_script(
 /// Spawn a 3D node: stamps the authoritative `NodeDimension::D3` marker and
 /// the matching `LocalTransform3D`, mirroring `create_node` for tests that
 /// need a specific transform.
+#[cfg(feature = "dimension-3d")]
 pub(super) fn spawn_3d(world: &mut World, transform: LocalTransform3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, NodeDimension::D3);
@@ -134,7 +137,7 @@ pub(super) fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldE
     }
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 pub(super) fn save_active_dynamic_script(
     fields: Vec<DynamicFieldEntry>,
     live: acacia_binary::Table,

@@ -5,7 +5,9 @@ pub(super) use std::path::Path;
 pub(super) use acacia_core::Entity;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 pub(super) use acacia_ecs::tags::Name;
+#[cfg(feature = "dimension-2d")]
 pub(super) use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_ecs::World;
 #[cfg(feature = "managed-scripting")]
@@ -26,8 +28,12 @@ pub(super) use uuid::Uuid;
 pub(super) use crate::error::NodeError;
 pub(super) use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    SerializedReferenceTable, Transform2DData, Transform3DData,
+    SerializedReferenceTable,
 };
+#[cfg(feature = "dimension-2d")]
+pub(super) use crate::file::Transform2DData;
+#[cfg(feature = "dimension-3d")]
+pub(super) use crate::file::Transform3DData;
 #[cfg(feature = "managed-scripting")]
 pub(super) use crate::file::{set_script_table_enabled, SCRIPT_METADATA_TABLE};
 pub(super) use crate::instance::NodeInstance;
@@ -107,69 +113,97 @@ pub(crate) fn save_node_with_root_policy(
         // A general node emits no transform table, a 2D node only `transform_2d`,
         // a 3D node only `transform_3d` (even at identity). Refuse to serialize an
         // entity whose marker and component set disagree.
+        #[cfg(feature = "dimension-2d")]
         let lt2d = world.get_component::<LocalTransform2D>(entity).copied();
+        #[cfg(feature = "dimension-3d")]
         let lt3d = world.get_component::<LocalTransform3D>(entity).copied();
         let dimension = node_dimension(world, entity)
             .ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
-        let (transform_3d_data, transform_2d_data) = match dimension {
+        #[cfg(feature = "dimension-3d")]
+        let mut transform_3d_data: Option<Transform3DData> = None;
+        #[cfg(feature = "dimension-2d")]
+        let mut transform_2d_data: Option<Transform2DData> = None;
+        match dimension {
             NodeDimension::General => {
-                if lt3d.is_some() || lt2d.is_some() {
+                #[cfg(feature = "dimension-3d")]
+                if lt3d.is_some() {
                     return Err(marker_component_mismatch(
                         uuid,
                         &name,
                         "is marked General but carries a transform component",
                     ));
                 }
-                (None, None)
+                #[cfg(feature = "dimension-2d")]
+                if lt2d.is_some() {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked General but carries a transform component",
+                    ));
+                }
             }
-            NodeDimension::D2 => match (lt2d, lt3d) {
-                (Some(lt2), None) => (
-                    None,
-                    Some(Transform2DData {
+            NodeDimension::D2 => {
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let Some(lt2) = lt2d else {
+                        return Err(marker_component_mismatch(
+                            uuid,
+                            &name,
+                            "is marked 2D but has no LocalTransform2D component",
+                        ));
+                    };
+                    #[cfg(feature = "dimension-3d")]
+                    if lt3d.is_some() {
+                        return Err(marker_component_mismatch(
+                            uuid,
+                            &name,
+                            "is marked 2D but also carries a LocalTransform3D component",
+                        ));
+                    }
+                    transform_2d_data = Some(Transform2DData {
                         position: [lt2.position.x, lt2.position.y],
                         rotation: lt2.rotation,
                         scale: [lt2.scale.x, lt2.scale.y],
-                    }),
-                ),
-                (None, _) => {
-                    return Err(marker_component_mismatch(
-                        uuid,
-                        &name,
-                        "is marked 2D but has no LocalTransform2D component",
-                    ))
+                    });
                 }
-                (Some(_), Some(_)) => {
-                    return Err(marker_component_mismatch(
-                        uuid,
-                        &name,
-                        "is marked 2D but also carries a LocalTransform3D component",
-                    ))
-                }
-            },
-            NodeDimension::D3 => match (lt3d, lt2d) {
-                (Some(lt), None) => (
-                    Some(Transform3DData {
+                #[cfg(not(feature = "dimension-2d"))]
+                return Err(marker_component_mismatch(
+                    uuid,
+                    &name,
+                    "is marked 2D but the dimension-2d engine slice is not built",
+                ));
+            }
+            NodeDimension::D3 => {
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let Some(lt) = lt3d else {
+                        return Err(marker_component_mismatch(
+                            uuid,
+                            &name,
+                            "is marked 3D but has no LocalTransform3D component",
+                        ));
+                    };
+                    #[cfg(feature = "dimension-2d")]
+                    if lt2d.is_some() {
+                        return Err(marker_component_mismatch(
+                            uuid,
+                            &name,
+                            "is marked 3D but also carries a LocalTransform2D component",
+                        ));
+                    }
+                    transform_3d_data = Some(Transform3DData {
                         position: [lt.position.x, lt.position.y, lt.position.z],
                         rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
                         scale: [lt.scale.x, lt.scale.y, lt.scale.z],
-                    }),
-                    None,
-                ),
-                (None, _) => {
-                    return Err(marker_component_mismatch(
-                        uuid,
-                        &name,
-                        "is marked 3D but has no LocalTransform3D component",
-                    ))
+                    });
                 }
-                (Some(_), Some(_)) => {
-                    return Err(marker_component_mismatch(
-                        uuid,
-                        &name,
-                        "is marked 3D but also carries a LocalTransform2D component",
-                    ))
-                }
-            },
+                #[cfg(not(feature = "dimension-3d"))]
+                return Err(marker_component_mismatch(
+                    uuid,
+                    &name,
+                    "is marked 3D but the dimension-3d engine slice is not built",
+                ));
+            }
         };
 
         let parent_uuid = match world
@@ -236,7 +270,9 @@ pub(crate) fn save_node_with_root_policy(
             // Authoritative dimension key, taken from the marker. Emitted on
             // every node in the strict format.
             dimension: Some(dimension.as_serialized_key().to_string()),
+            #[cfg(feature = "dimension-3d")]
             transform_3d: transform_3d_data,
+            #[cfg(feature = "dimension-2d")]
             transform_2d: transform_2d_data,
             components,
             scripts,

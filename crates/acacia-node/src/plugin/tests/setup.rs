@@ -13,7 +13,9 @@ use acacia_console::{CommandRegistry, CommandResult};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::Layers;
+#[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
@@ -27,6 +29,7 @@ struct CustomComponent {
     value: f32,
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn node_plugin_full_round_trip() {
     let mut app = App::new();
@@ -112,6 +115,12 @@ fn node_plugin_registers_node_asset_loader() {
     let id = acacia_core::AssetId::new();
     let node_file_id = Uuid::new_v4();
     let node_id = Uuid::new_v4();
+    // The loader registration is dimension-independent; use whatever root
+    // dimension the built engine can validate so the asset parses everywhere.
+    #[cfg(feature = "dimension-3d")]
+    let dimension = "3d";
+    #[cfg(not(feature = "dimension-3d"))]
+    let dimension = "general";
     let toml = format!(
         r#"[node_file]
 id = "{node_file_id}"
@@ -121,7 +130,7 @@ format_version = 1
 [[node]]
 id = "{node_id}"
 name = "Root"
-dimension = "3d"
+dimension = "{dimension}"
 "#
     );
 
@@ -143,6 +152,7 @@ fn loaded_node_registry_default() {
     assert!(manager.loaded_nodes().is_empty());
 }
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn create_node_3d_has_3d_transforms_and_marker() {
     let mut world = World::new();
@@ -157,6 +167,7 @@ fn create_node_3d_has_3d_transforms_and_marker() {
     assert!(world.get_component::<Layers>(entity).is_some());
 }
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn create_node_2d_has_2d_transforms_and_marker() {
     let mut world = World::new();
@@ -171,6 +182,7 @@ fn create_node_2d_has_2d_transforms_and_marker() {
     assert!(world.get_component::<Layers>(entity).is_some());
 }
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn create_node_general_has_no_transforms_and_marker() {
     let mut world = World::new();
@@ -218,7 +230,9 @@ fn minimal_node_file(name: &str) -> NodeFile {
             order: 0,
             parent: None,
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            #[cfg(feature = "dimension-3d")]
             transform_3d: Some(Default::default()),
+            #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
@@ -229,6 +243,7 @@ fn minimal_node_file(name: &str) -> NodeFile {
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn load_node_async_returns_operation() {
     let mut app = App::new();
@@ -248,6 +263,7 @@ fn load_node_async_returns_operation() {
     std::fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn node_load_operation_tick_advances_state() {
     let mut app = App::new();
@@ -268,6 +284,7 @@ fn node_load_operation_tick_advances_state() {
     std::fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn load_with_sources_maps_each_node_to_its_entity() {
     let mut app = App::new();
@@ -285,6 +302,7 @@ fn load_with_sources_maps_each_node_to_its_entity() {
     assert!(result.load.all_entities.contains(&entity));
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
     let mut app = App::new();
@@ -301,7 +319,9 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
         order: 1,
         parent: None,
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+        #[cfg(feature = "dimension-3d")]
         transform_3d: Some(Default::default()),
+        #[cfg(feature = "dimension-2d")]
         transform_2d: None,
         components: acacia_binary::Table::new(),
         scripts: acacia_binary::Table::new(),
@@ -318,6 +338,7 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
     assert!(app.world.lookup_by_id(second_root_id).is_some());
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn save_world_node_allows_multiple_roots() {
     let mut app = App::new();
@@ -462,7 +483,7 @@ fn load_node_async_missing_node_file_fails_operation() {
     assert_eq!(op.state(), NodeLoadOpState::Failed);
 }
 
-#[cfg(feature = "console")]
+#[cfg(all(feature = "console", feature = "dimension-3d"))]
 #[test]
 fn node_load_console_command_loads_node_immediately() {
     let path = temp_node_path("console_load");
