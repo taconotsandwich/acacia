@@ -259,11 +259,11 @@ pub(super) fn smoke_assert_inspector_paths(
         ));
     }
     if !bridge.get_has_inspector_selection()
-        || bridge.get_inspector_can_rename()
+        || !bridge.get_inspector_can_rename()
         || bridge.get_inspector_has_enabled_toggle()
     {
         return Err(smoke_error(
-            "asset Inspector target affordances should be read-only",
+            "asset Inspector target should be renameable with no enable toggle",
         ));
     }
 

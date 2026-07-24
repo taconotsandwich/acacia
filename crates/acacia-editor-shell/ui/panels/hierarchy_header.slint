@@ -22,6 +22,10 @@ export component HierarchyScopeHeader inherits Rectangle {
         spacing: Theme.spacing-norm;
 
         Text {
+            // Title takes its own content width and anchors to the layout's
+            // leading inset; the detail caption (below) absorbs the slack and
+            // right-aligns, so the caption pins to the panel's trailing edge
+            // instead of floating at a fixed mid-panel column.
             text: root.title;
             color: Theme.text;
             font-size: Theme.font-label;
@@ -29,7 +33,6 @@ export component HierarchyScopeHeader inherits Rectangle {
             font-weight: 700;
             vertical-alignment: center;
             overflow: elide;
-            width: 120px;
         }
         Text {
             text: root.detail;
@@ -37,6 +40,7 @@ export component HierarchyScopeHeader inherits Rectangle {
             font-size: Theme.font-body;
             font-family: Theme.ui-font;
             vertical-alignment: center;
+            horizontal-alignment: right;
             horizontal-stretch: 1;
             overflow: elide;
         }

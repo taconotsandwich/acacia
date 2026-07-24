@@ -271,7 +271,12 @@ pub(super) fn search_asset_leaf_row(asset: &AssetEntry) -> ReferenceOptionRow {
     }
 }
 
-/// Select the assets shown in the browser grid for `folder`, honoring `filter`.
+/// Select the assets shown in the browser content pane for `folder`, honoring
+/// `filter`. Both the browse (empty filter) and search paths scope to the
+/// folder's whole subtree: the content pane lists every asset under `folder`
+/// recursively, so the root scope reads as the entire project. Search layers a
+/// name/path substring match over that same recursive scope. Folder tiles
+/// (see [`child_folder_nodes`]) stay direct children for navigation.
 pub(super) fn filtered_assets_in_folder<'a>(
     assets: &'a [AssetEntry],
     folder: &str,
@@ -279,7 +284,7 @@ pub(super) fn filtered_assets_in_folder<'a>(
 ) -> Vec<&'a AssetEntry> {
     let needle = filter.trim().to_lowercase();
     if needle.is_empty() {
-        return asset_tree::assets_in_folder(assets, folder, false);
+        return asset_tree::assets_in_folder(assets, folder, true);
     }
     asset_tree::assets_in_folder(assets, folder, true)
         .into_iter()
@@ -326,17 +331,27 @@ pub(super) fn set_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot)
     bridge.set_folder_rows(vec_model(rows));
 }
 
+/// The direct child folders of `folder`, the browser's navigation tiles. Only
+/// immediate children render as tiles even though the content grid lists the
+/// whole subtree; the tree is derived from asset paths, so a folder appears iff
+/// some asset lives in it or below it.
+pub(super) fn child_folder_nodes(assets: &[AssetEntry], folder: &str) -> Vec<FolderNode> {
+    let selected = asset_tree::normalize_folder_arg(folder);
+    asset_tree::folder_tree(assets)
+        .into_iter()
+        .filter(|node| {
+            !node.path.is_empty() && asset_tree::asset_parent_folder(&node.path) == selected
+        })
+        .collect()
+}
+
 pub(super) fn set_asset_child_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     if !bridge.get_asset_filter().trim().is_empty() {
         bridge.set_asset_child_folder_rows(vec_model(Vec::<FolderRow>::new()));
         return;
     }
-    let selected = asset_tree::normalize_folder_arg(&snapshot.asset_browser_folder);
-    let rows = asset_tree::folder_tree(&snapshot.assets)
+    let rows = child_folder_nodes(&snapshot.assets, &snapshot.asset_browser_folder)
         .iter()
-        .filter(|node| {
-            !node.path.is_empty() && asset_tree::asset_parent_folder(&node.path) == selected
-        })
         .map(|node| folder_row(node, ""))
         .collect::<Vec<_>>();
     bridge.set_asset_child_folder_rows(vec_model(rows));

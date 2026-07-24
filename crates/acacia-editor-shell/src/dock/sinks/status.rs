@@ -47,9 +47,9 @@ pub(super) fn set_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
 }
 
 /// Mirror whether an asset is currently selected and expose its name. Drives the
-/// enabled state of the selection-dependent asset actions and seeds the rename
-/// field. The snapshot has no `selected_asset_name`, so it is derived here by
-/// matching the selected id against the asset list.
+/// enabled state of the selection-dependent asset actions and seeds the inspector
+/// header's Labels/State fields. The snapshot has no `selected_asset_name`, so it
+/// is derived here by matching the selected id against the asset list.
 pub(super) fn set_asset_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_has_asset_selection(!snapshot.selected_asset_id.is_empty());
     let fields = selected_asset_fields(snapshot);
@@ -60,7 +60,8 @@ pub(super) fn set_asset_selection(bridge: &EditorBridge, snapshot: &EditorPanelS
     bridge.set_selected_asset_labels(SharedString::from(fields.labels.as_str()));
 }
 
-/// The selection-strip strings for the currently selected asset. The snapshot
+/// The selected-asset strings surfaced in the inspector header (Labels / State /
+/// path) and the asset preview. The snapshot
 /// has no precomputed `selected_asset_*`, so each is derived here by matching
 /// the selected id against the asset list; everything is empty when nothing
 /// matches. `labels` joins the asset's normalized labels with ", ".

@@ -26,10 +26,18 @@ export component InspectorHeader inherits Rectangle {
     property <length> overrides-gap: root.show-overrides-menu ? 6px : 0px;
     property <length> header-action-width: root.has-target ? 66px + root.overrides-button-width + root.overrides-gap : 0px;
     property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
+    // Asset meta sub-rows: the value column starts one caption-width right of the
+    // field column; the Labels row splits that column between an editable labels
+    // field and a trailing State caption that ends flush with the value column.
+    property <length> meta-value-x: root.field-x + 38px;
+    property <length> meta-value-width: Math.max(0px, root.field-width - 38px);
+    property <length> meta-state-width: 104px;
+    property <length> meta-labels-width: Math.max(0px, root.meta-value-width - root.meta-state-width - 8px);
 
     // The node and no-selection headers are a single shared-height strip; only
-    // the asset header keeps a meta sub-row (Type / path) below the name row.
-    height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
+    // the asset header keeps a meta block (Type / Labels+State / path) below the
+    // name row.
+    height: root.asset-target ? (Theme.toolbar-height + Theme.inspector-asset-meta-height) : Theme.toolbar-height;
     background: Theme.header-bg;
 
     overrides-ctx := ContextMenuArea {
@@ -131,7 +139,7 @@ export component InspectorHeader inherits Rectangle {
         icon-size: Theme.icon-size;
     }
 
-    if root.has-target: FlatField {
+    if root.has-target: name-field := FlatField {
         x: root.field-x;
         y: root.field-y;
         width: root.field-width;
@@ -142,12 +150,29 @@ export component InspectorHeader inherits Rectangle {
         text: root.has-target
             ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
             : "";
-        // rename-node resolves the inspector target at commit time, so a blur
-        // commit must be dropped when the target swapped under the focused field.
+        // rename-node / rename-asset resolve the inspector target at commit time,
+        // so a blur commit must be dropped when the target swapped under the
+        // focused field; the commit-stamp (target id + type) tracks that swap.
         commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
+        // Rename-on-create: a just-created asset (e.g. New Script) reveals itself
+        // as the inspector target, which lands here as a commit-stamp change (the
+        // target id flips to the new asset). If it matches the creation command's
+        // pending path, steal focus into this field so the user can immediately
+        // type the real name, then clear the flag so it only fires once.
+        changed commit-stamp => {
+            if (EditorBridge.pending-asset-rename-path != ""
+                && EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path) {
+                EditorBridge.pending-asset-rename-path = "";
+                name-field.focus();
+            }
+        }
         accepted(value) => {
             if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
-                EditorActions.rename-node(value);
+                if (root.asset-target) {
+                    EditorActions.rename-asset(value);
+                } else {
+                    EditorActions.rename-node(value);
+                }
             }
         }
     }
@@ -197,8 +222,9 @@ export component InspectorHeader inherits Rectangle {
         }
     }
 
-    // The asset header keeps a Type / path meta block below the name-row band;
-    // both rows hang off the shared toolbar-height strip so they track it.
+    // The asset header keeps a Type / Labels+State / path meta block below the
+    // name-row band; all three rows hang off the shared toolbar-height strip so
+    // they track it.
     if root.asset-target: InspectorText {
         x: root.field-x;
         y: Theme.toolbar-height + 6px;
@@ -210,9 +236,9 @@ export component InspectorHeader inherits Rectangle {
     }
 
     if root.asset-target: ReadOnlyValue {
-        x: root.field-x + 38px;
+        x: root.meta-value-x;
         y: Theme.toolbar-height + 4px;
-        width: Math.max(0px, root.field-width - 38px);
+        width: root.meta-value-width;
         control-height: 22px;
         text-size: Theme.font-caption;
         // A data asset reads as its concrete type with the registry kind in
@@ -224,9 +250,48 @@ export component InspectorHeader inherits Rectangle {
             : EditorBridge.inspector-target-kind;
     }
 
+    // Labels row: the asset's comma-separated labels are editable inline (the
+    // function the deleted browser strip used to host), with the import State
+    // trailing on the same row. set-asset-labels resolves the selected asset at
+    // commit time, so the commit-stamp (selected-asset-path) drops a blur commit
+    // when the selection swapped under the focused field.
     if root.asset-target: InspectorText {
         x: root.field-x;
+        y: Theme.toolbar-height + 30px;
+        width: 34px;
+        height: 18px;
+        text: "Labels";
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+
+    if root.asset-target: FlatField {
+        x: root.meta-value-x;
         y: Theme.toolbar-height + 28px;
+        width: root.meta-labels-width;
+        control-height: 22px;
+        text-size: Theme.font-caption;
+        text: EditorBridge.selected-asset-labels;
+        placeholder: "comma-separated";
+        commit-stamp: EditorBridge.selected-asset-path;
+        accepted(value) => {
+            EditorActions.set-asset-labels(value);
+        }
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.meta-value-x + root.meta-labels-width + 8px;
+        y: Theme.toolbar-height + 30px;
+        width: root.meta-state-width;
+        height: 18px;
+        text: "State: " + EditorBridge.selected-asset-state;
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: Theme.toolbar-height + 50px;
         width: root.field-width;
         height: 18px;
         text: EditorBridge.selected-asset-path;
@@ -242,12 +307,19 @@ export component SectionHeader inherits Rectangle {
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
     property <bool> can-toggle-enabled: root.node-target && root.item.script;
-    // Leading column: the chevron sits at the shared content inset; the optional
-    // enable check and the title add their fixed deltas on top so the section
-    // header's columns line up with the inspector header above it.
+    // Section titles own the outer text column at Theme.text-column, constant
+    // regardless of whether the section has an enable checkbox; the field-row
+    // labels beneath nest one Theme.indent-step deeper INSIDE their own label
+    // column (see field_editor.slint), so the value boxes never shift. The fold
+    // chevron sits in the leading gutter centered on the content inset, to the
+    // LEFT of the title column; the optional enable checkbox moves to the
+    // trailing edge (just left of the component-actions button) so it never
+    // pushes the title off its column.
     property <length> chevron-x: Theme.content-inset;
-    property <length> check-x: Theme.content-inset + 24px;
-    property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
+    property <length> title-x: Theme.text-column;
+    property <length> enable-check-width: root.can-toggle-enabled ? 18px : 0px;
+    property <length> enable-check-gap: root.can-toggle-enabled ? Theme.spacing-norm : 0px;
+    property <length> check-x: root.width - root.action-right - root.action-button-width - root.enable-check-width;
     property <length> action-right: 6px;
     // Reserved width for the component-actions button (below) so it never
     // overlaps the Script badge or "Modified" text; 0 wherever the button
@@ -274,9 +346,11 @@ export component SectionHeader inherits Rectangle {
     }
 
     DisclosureChevron {
-        x: root.chevron-x - 2px;
+        // Fold chevron in the leading gutter: its glyph is centered on the shared
+        // content inset, so it sits to the LEFT of the title's text column.
+        x: root.chevron-x - self.width / 2;
         y: 0;
-        width: 20px;
+        width: Theme.icon-size-sm + Theme.spacing-tight;
         height: 100%;
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
@@ -301,7 +375,7 @@ export component SectionHeader inherits Rectangle {
     InspectorText {
         x: root.title-x;
         y: 0;
-        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - 72px);
+        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - root.enable-check-width - root.enable-check-gap - 72px);
         height: 100%;
         text: root.item.group;
         content-color: root.item.enabled ? Theme.text : Theme.dim-text;
@@ -310,7 +384,7 @@ export component SectionHeader inherits Rectangle {
     }
 
     if root.item.script: InspectorBadge {
-        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - 6px);
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - root.enable-check-width - root.enable-check-gap - 6px);
         y: 8px;
         text: "Script";
         stroke: Theme.border;
@@ -390,15 +464,15 @@ export component SectionHeader inherits Rectangle {
     }
 
     // Right-click target: covers the title/action area and responds only to
-    // right-button-down. It intentionally starts after the fold/enable columns
-    // (so it cannot swallow the chevron or script enable checkbox) and stops
-    // before the component-actions button's reserved strip (so it cannot
-    // swallow that button's own clicks -- Slint resolves overlapping
-    // TouchAreas by declaration order and this one is declared after the
-    // button).
+    // right-button-down. It intentionally starts after the fold-chevron gutter
+    // (at title-x, so it cannot swallow the chevron) and stops before both the
+    // trailing enable-checkbox strip and the component-actions button's reserved
+    // strip (so it cannot swallow the enable checkbox or that button's own clicks
+    // -- Slint resolves overlapping TouchAreas by declaration order and this one
+    // is declared after the button).
     TouchArea {
         x: root.title-x;
-        width: Math.max(0px, root.width - root.title-x - root.action-button-width);
+        width: Math.max(0px, root.width - root.title-x - root.action-button-width - (root.can-toggle-enabled ? root.action-right + root.enable-check-width : 0px));
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {

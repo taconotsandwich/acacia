@@ -26,22 +26,38 @@ export component FieldEditorRow inherits Rectangle {
         && root.item.field-key-y == root.item.field-key-z
         && root.item.field-key-z == root.item.field-key-w;
     property <bool> stacked-value: false;
-    property <length> row-height: root.stacked-value ? 54px : 32px;
+    property <length> row-height: root.stacked-value ? Theme.inspector-stacked-height : Theme.inspector-row-height;
     property <length> field-height: Theme.inspector-field-height;
     property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
     property <length> label-y: root.stacked-value ? 3px : root.control-y;
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
-    property <length> label-column: root.width < 520px ? 118px : 132px;
+    // Proportional label/value split (Unity/Godot-style): the label column tracks
+    // roughly three-tenths of the row width, clamped so it neither collapses on a
+    // narrow inspector nor starves the value widget on a wide one.
+    property <length> label-column: Math.max(72px, Math.min(128px, root.width * 0.30));
     // One inset for every target type: the label column must not jump when the
     // selection moves between a node, an asset, and the project settings. Field
-    // rows indent one step past the shared content inset so their labels read as
-    // nested under the section header (whose chevron sits at content-inset).
-    property <length> leading-padding: Theme.content-inset + 6px;
-    property <length> gutter-x: root.leading-padding;
-    property <length> label-x: root.leading-padding + 6px;
+    // labels hug the row's leading edge at a 6px inset that MIRRORS the value
+    // area's 6px trailing inset (see value-width below), so the row is framed
+    // symmetrically on both sides. Section titles keep the shared text column
+    // above the fields (Theme.text-column, see headers.slint) — the labels are
+    // deliberately NOT nested under it. The in-line value column follows the
+    // label at label-x + label-column, so it too shifts left and every value
+    // box widens. The 2px override accent bar sits at the far-left edge, to the
+    // labels' left.
+    // Stacked-layout value inset only: when the value box drops onto its own
+    // line below the label it starts at leading-padding + 8px; the in-line
+    // value follows the label instead (see value-x).
+    property <length> leading-padding: Theme.content-inset;
+    // The 2px accent bar hugs the far-left edge (occupying 2..4px), leaving a
+    // 2px clearance before the label text at 6px — Unity-style override marker.
+    property <length> gutter-x: 2px;
+    // 6px literal, deliberately NOT Theme.content-inset: it mirrors the value
+    // area's 6px right-edge inset for symmetric row framing (per user ruling).
+    property <length> label-x: 6px;
     property <length> value-x: root.stacked-value
         ? root.leading-padding + 8px
-        : root.label-x + root.label-column + 10px;
+        : root.label-x + root.label-column + 4px;
     // Array element rows (array-index >= 0) reserve a right-side strip for the
     // move-up / move-down / remove structure buttons; the value area shrinks to
     // make room. The "array-header" row's add button sits in the value strip
@@ -57,15 +73,15 @@ export component FieldEditorRow inherits Rectangle {
     property <length> action-width: root.array-element-row
         ? root.structure-strip-width + 8px
         : (root.item.is-overridden ? 26px : 0px);
-    property <length> value-width: Math.max(0px, root.width - root.value-x - 10px - root.action-width);
+    property <length> value-width: Math.max(0px, root.width - root.value-x - 6px - root.action-width);
     // Left edge of the structure strip, flush with the right side of the value
     // area (which already shrank by `action-width`). The buttons share the field
     // widgets' top/bottom edges by sitting at `control-y` with field height.
     property <length> structure-strip-x: root.value-x + root.value-width + 8px;
-    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 4px) / 2);
-    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 8px) / 3);
-    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
-    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 38px) / 4);
+    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 2px) / 2);
+    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 4px) / 3);
+    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 6px) / 4);
+    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 24px) / 4);
     property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
     // Live identity of the value this row edits. The text/channel fields
     // capture it at typing time and drop a blur commit whose identity changed

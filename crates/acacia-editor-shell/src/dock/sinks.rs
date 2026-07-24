@@ -87,7 +87,10 @@ use asset_structure::{
 #[cfg(test)]
 pub(crate) use assets::asset_kind_icon;
 #[cfg(test)]
-use assets::{asset_data_type_label, asset_icon, asset_row, filtered_assets_in_folder, folder_row};
+use assets::{
+    asset_data_type_label, asset_icon, asset_row, child_folder_nodes, filtered_assets_in_folder,
+    folder_row,
+};
 use assets::{
     asset_folder_tree_rows, asset_state_label, reference_asset_matches, search_asset_leaf_row,
     set_asset_browser_folder, set_asset_child_folders, set_assets, set_folders,

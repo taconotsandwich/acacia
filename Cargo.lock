@@ -650,6 +650,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-tilemap",
  "acacia-ui",
+ "acacia-ui-controls",
  "acacia-ui-paint",
  "acacia-video",
  "acacia-window",
@@ -1890,6 +1891,7 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-shader",
+ "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",
@@ -1902,6 +1904,10 @@ dependencies = [
  "tracing",
  "uuid",
 ]
+
+[[package]]
+name = "acacia-ui-controls"
+version = "0.1.0"
 
 [[package]]
 name = "acacia-ui-core"

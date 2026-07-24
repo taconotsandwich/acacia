@@ -178,6 +178,13 @@ fn render_editor_screenshot() {
             "PatrolRoute",
             &["4", "0", "3"],
         ),
+        // Trailing inline action band (Add Component for this single node),
+        // matching the production sink that appends it as the last row.
+        InspectorRow {
+            editor_kind: s("inspector-actions"),
+            array_index: -1,
+            ..Default::default()
+        },
     ]));
 
     window.set_size(slint::PhysicalSize::new(W, H));
@@ -269,8 +276,8 @@ fn render_editor_screenshot() {
         arow("c", "Marble.acaciadata", "material", false),
         arow("d", "Wood.acaciadata", "material", false),
     ]));
-    // Show the asset selection strip (name | labels | kind | state | path) so
-    // its boxed controls are visible in the captured shot.
+    // Seed the selected-asset bridge fields the Inspector asset header (labels /
+    // state) and the footer's selection-gated actions read.
     bridge.set_has_asset_selection(true);
     bridge.set_selected_asset_name(s("King.glb"));
     bridge.set_selected_asset_labels(s("piece, white"));
@@ -487,7 +494,7 @@ fn render_editor_screenshot() {
     bridge.set_inspector_target_source(s("Asset"));
     bridge.set_inspector_target_type(s("asset"));
     bridge.set_inspector_selection_count(1);
-    bridge.set_inspector_can_rename(false);
+    bridge.set_inspector_can_rename(true);
     bridge.set_inspector_has_enabled_toggle(false);
     let mat_field = |name: &str, key: &str, value: &str, kind: &str| InspectorRow {
         group: s("Material"),
@@ -530,6 +537,12 @@ fn render_editor_screenshot() {
         mat_field("Alpha Mode", "alpha_mode", "Opaque", "text"),
         mat_field("Albedo Texture", "albedo_texture", "Marble.png", "asset"),
         mat_field("Double Sided", "double_sided", "false", "bool"),
+        // Trailing inline action band (Open / Reimport for this asset target).
+        InspectorRow {
+            editor_kind: s("inspector-actions"),
+            array_index: -1,
+            ..Default::default()
+        },
     ]));
     dock.push_models(&ui);
     capture("editor-material-inspector.png");

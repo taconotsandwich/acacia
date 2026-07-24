@@ -156,8 +156,8 @@ export component AssetListView inherits ScrollView {
                                     // kind shows its tinted Heroicon glyph instead of the
                                     // placeholder swatch (see AssetRow.has-thumbnail/icon).
                                     Rectangle {
-                                        width: 22px;
-                                        height: 22px;
+                                        width: Theme.asset-list-thumb-size;
+                                        height: Theme.asset-list-thumb-size;
                                         y: (parent.height - self.height) / 2;
                                         if tile.has-thumbnail: Image {
                                             source: tile.thumbnail;
@@ -207,11 +207,12 @@ export component AssetListView inherits ScrollView {
                             }
                         }
                         // Full-name tooltip: the name column elides long names, so
-                        // hovering the row reveals the untruncated string, mirroring
-                        // hierarchy.slint's row tooltip.
+                        // hovering the row reveals the untruncated string. Anchored to
+                        // the row (parent) so it drops just under THIS row, and clamped
+                        // against the list canvas's right edge.
                         TooltipBubble {
-                            x: Math.min(root.width - self.width - 6px, Theme.content-inset);
-                            y: root.height + 3px;
+                            x: Math.min(Theme.content-inset, list-canvas.width - parent.x - self.width - 6px);
+                            y: parent.height + 3px;
                             text: tile.name;
                             shown: list-touch.has-hover;
                         }

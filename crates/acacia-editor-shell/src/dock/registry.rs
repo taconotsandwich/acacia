@@ -367,7 +367,7 @@ pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTr
     let center = match (render, tools) {
         (Some(render), Some(tools)) => Some(DockNode::Split {
             orientation: Orientation::Vertical,
-            children: vec![child(0.60, render), child(0.40, tools)],
+            children: vec![child(0.68, render), child(0.32, tools)],
         }),
         (Some(render), None) => Some(render),
         (None, Some(tools)) => Some(tools),
@@ -376,13 +376,13 @@ pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTr
 
     let mut children = Vec::new();
     if let Some(left) = left {
-        children.push(child(0.24, left));
+        children.push(child(0.18, left));
     }
     if let Some(center) = center {
-        children.push(child(0.50, center));
+        children.push(child(0.58, center));
     }
     if let Some(right) = right {
-        children.push(child(0.26, right));
+        children.push(child(0.24, right));
     }
     horizontal_root(children)
 }

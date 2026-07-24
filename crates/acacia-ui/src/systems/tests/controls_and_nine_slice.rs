@@ -87,6 +87,90 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 }
 
+/// Focus a `0..100` slider by clicking the track centre (which seats the value
+/// at 50), press `key`, and return the resulting canonical `value` attribute.
+fn stepped_slider_value(key: &str) -> String {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" min="0" max="100"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    key_frame(&mut world, [50.0, 5.0], &[key]);
+    canvas(&world, entity)
+        .dom
+        .node(s)
+        .attribute("value")
+        .expect("stepping should write a value")
+        .to_string()
+}
+
+#[test]
+fn native_slider_keys_step_the_value() {
+    assert_eq!(stepped_slider_value("ArrowUp"), "51");
+    assert_eq!(stepped_slider_value("ArrowRight"), "51");
+    assert_eq!(stepped_slider_value("ArrowDown"), "49");
+    assert_eq!(stepped_slider_value("ArrowLeft"), "49");
+    assert_eq!(stepped_slider_value("PageUp"), "60");
+    assert_eq!(stepped_slider_value("PageDown"), "40");
+    assert_eq!(stepped_slider_value("Home"), "0");
+    assert_eq!(stepped_slider_value("End"), "100");
+}
+
+#[test]
+fn native_slider_click_focuses_and_click_elsewhere_blurs() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+#other { width: 40px; height: 10px; }
+</style></head><body><slider id="s"></slider><panel id="other"></panel></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    assert_eq!(
+        canvas(&world, entity).focused_node,
+        Some(s),
+        "clicking the slider should focus it"
+    );
+    pointer_frame(&mut world, [50.0, 5.0], &[]);
+
+    // A fresh press outside the slider blurs it.
+    pointer_frame(&mut world, [120.0, 5.0], &["Left"]);
+    assert_eq!(
+        canvas(&world, entity).focused_node,
+        None,
+        "clicking outside the slider should blur it"
+    );
+}
+
+#[test]
+fn native_slider_focus_does_not_request_window_text_input() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s"></slider></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+
+    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    let requested = world
+        .resource::<acacia_window::WindowCommands>()
+        .queue
+        .iter()
+        .any(|command| {
+            matches!(
+                command,
+                acacia_window::WindowCommand::SetTextInputEnabled { enabled: true, .. }
+            )
+        });
+    assert!(
+        !requested,
+        "focusing a slider must not request window text input"
+    );
+}
+
 #[test]
 fn native_text_input_focus_type_edit_and_blur() {
     let doc = r#"<html><head><style>

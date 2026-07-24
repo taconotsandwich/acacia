@@ -125,6 +125,21 @@ fn inspector_ui_source() -> &'static str {
     )
 }
 
+// The transport pill (TransportCluster) plus the two render-surface panels that
+// overlay it. Joining them lets the transport contracts assert the shared
+// component's chrome/gating alongside its top-right instantiation in each panel.
+fn transport_ui_source() -> &'static str {
+    static SOURCE: OnceLock<String> = OnceLock::new();
+    joined_ui_source(
+        &SOURCE,
+        &[
+            include_str!("../../../ui/transport.slint"),
+            include_str!("../../../ui/panels/viewport.slint"),
+            include_str!("../../../ui/panels/game_view.slint"),
+        ],
+    )
+}
+
 mod build_targets;
 mod render_scheduling;
 mod viewport_presentation;
@@ -164,6 +179,7 @@ mod authoring_surfaces;
 mod background_work_contracts;
 mod cfg_token_contract;
 mod context_menus;
+mod controls_logic;
 mod dock_tooltips;
 mod floating_drag;
 mod floating_wiring;
@@ -187,6 +203,7 @@ mod play_presentation;
 mod play_sessions;
 mod production_modules;
 mod project_paths;
+mod scrubber_source;
 mod selection;
 mod session_authority;
 mod settings_dispatch;

@@ -11,8 +11,12 @@ export component AssetGridView inherits ScrollView {
     callback show-item-menu(length, length);
                     width: 100%;
                     height: 100%;
-                    property <length> tile-w: 96px;
-                    property <length> tile-h: 116px;
+                    // Thumbnail-zoom drives tile width and preview height; the caption
+                    // rows and their inter-child gaps stay fixed, so at zoom 1.0 every
+                    // size equals the former 96x116 tile exactly.
+                    property <length> tile-w: Theme.asset-tile-w * EditorBridge.asset-thumb-zoom;
+                    property <length> tile-preview: Theme.asset-tile-preview * EditorBridge.asset-thumb-zoom;
+                    property <length> tile-h: self.tile-preview + (2 * Theme.spacing-tight) + Theme.asset-tile-caption-block;
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
                     property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
@@ -70,11 +74,11 @@ export component AssetGridView inherits ScrollView {
                                     AlignedIcon {
                                         source: Icons.folder;
                                         tint: Theme.text;
-                                        // Large grid-tile display glyph (60px tile): a hero size
+                                        // Large grid-tile display glyph (40px hero size):
                                         // outside the two icon-size tokens by design.
-                                        icon-size: 32px;
+                                        icon-size: 40px;
                                         width: 100%;
-                                        height: 60px;
+                                        height: root.tile-preview;
                                     }
                                     Text {
                                         text: folder.name;
@@ -87,18 +91,19 @@ export component AssetGridView inherits ScrollView {
                                         overflow: elide;
                                         wrap: no-wrap;
                                     }
-                                    Text {
-                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
-                                        color: Theme.dim-text;
-                                        font-size: Theme.font-caption;
-                                        font-family: Theme.ui-font;
-                                        height: 18px;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                        wrap: no-wrap;
-                                    }
                                 }
+                            }
+                            // The direct-child asset count (or "Folder") moved off the
+                            // single-line tile into this hover tooltip. Anchored to the
+                            // tile (parent) so it drops just under THIS tile, and centered
+                            // under it like the shared widget tooltips; edge overflow is
+                            // handled by TooltipLayer's window clamp, so no canvas clamp is
+                            // needed here.
+                            TooltipBubble {
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height + 3px;
+                                text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
+                                shown: folder-grid-touch.has-hover;
                             }
                         }
 
@@ -145,7 +150,7 @@ export component AssetGridView inherits ScrollView {
                                     spacing: Theme.spacing-tight;
                                     Rectangle {
                                         width: 100%;
-                                        height: 60px;
+                                        height: root.tile-preview;
                                         // Image assets show their decoded preview; every
                                         // other kind shows its tinted Heroicon glyph
                                         // centered in the tile (see has-thumbnail/icon).
@@ -159,10 +164,10 @@ export component AssetGridView inherits ScrollView {
                                         if !tile.has-thumbnail: Icon {
                                             source: Icons.kind-icon(tile.icon);
                                             tint: Theme.dim-text;
-                                            // Large grid-tile display glyph (60px tile): a hero size
+                                            // Large grid-tile display glyph (40px hero size):
                                             // outside the two icon-size tokens by design.
-                                            width: 32px;
-                                            height: 32px;
+                                            width: 40px;
+                                            height: 40px;
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
                                         }
@@ -178,27 +183,20 @@ export component AssetGridView inherits ScrollView {
                                         overflow: elide;
                                         wrap: no-wrap;
                                     }
-                                    Text {
-                                        text: tile.kind + " / " + tile.state;
-                                        color: Theme.dim-text;
-                                        font-size: Theme.font-caption;
-                                        font-family: Theme.ui-font;
-                                        height: 18px;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                        wrap: no-wrap;
-                                    }
                                 }
                             }
                         }
                         // Full-name tooltip: the name caption elides long names, so
-                        // hovering the tile reveals the untruncated string, mirroring
-                        // hierarchy.slint's row tooltip.
+                        // hovering the tile reveals the untruncated string plus the
+                        // kind/state that no longer has its own caption row. Anchored to
+                        // the tile (parent) so it drops just under THIS tile, and centered
+                        // under it like the shared widget tooltips; edge overflow is
+                        // handled by TooltipLayer's window clamp, so no canvas clamp is
+                        // needed here.
                         TooltipBubble {
-                            x: Math.min(root.width - self.width - 6px, 6px);
-                            y: root.height + 3px;
-                            text: tile.name;
+                            x: (parent.width - self.width) / 2;
+                            y: parent.height + 3px;
+                            text: tile.name + " (" + tile.kind + " / " + tile.state + ")";
                             shown: grid-touch.has-hover;
                         }
                     }

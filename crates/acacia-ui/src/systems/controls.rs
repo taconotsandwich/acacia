@@ -120,8 +120,7 @@ pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<La
 
 fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
     node.attribute(name)
-        .and_then(|value| value.trim().parse::<f32>().ok())
-        .filter(|value| value.is_finite())
+        .and_then(acacia_ui_controls::parse_value)
         .unwrap_or(default)
 }
 
@@ -130,11 +129,7 @@ fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
 pub(super) fn slider_range(node: &DomNode) -> (f32, f32) {
     let min = parse_attr_f32(node, "min", 0.0);
     let max = parse_attr_f32(node, "max", 1.0);
-    if max < min {
-        (min, min)
-    } else {
-        (min, max)
-    }
+    acacia_ui_controls::normalize(min, max)
 }
 
 /// The slider's current value, clamped into its range. Absent `value` reads as
@@ -147,38 +142,14 @@ pub(super) fn slider_value(node: &DomNode) -> f32 {
 /// The slider's fill fraction in `0.0..=1.0`.
 pub(super) fn slider_fraction(node: &DomNode) -> f32 {
     let (min, max) = slider_range(node);
-    if max > min {
-        let span = f64::from(max) - f64::from(min);
-        ((f64::from(slider_value(node)) - f64::from(min)) / span).clamp(0.0, 1.0) as f32
-    } else {
-        0.0
-    }
+    acacia_ui_controls::fraction_of_value(min, max, slider_value(node))
 }
 
-fn slider_value_at_fraction(min: f32, max: f32, fraction: f32) -> f32 {
-    let min = f64::from(min);
-    let max = f64::from(max);
-    let fraction = f64::from(fraction.clamp(0.0, 1.0));
-    (min + (max - min) * fraction).clamp(min, max) as f32
-}
-
-/// Map a pointer x (canvas space) onto the slider track and write the resulting
-/// clamped value back to the `value` attribute, repainting only when it
-/// actually changes. Pointer positions outside the track clamp to `min`/`max`,
-/// which is what gives click-on-track and drag-past-the-edge their expected
-/// behaviour.
-pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32, pointer_x: f32) {
-    let Some(rect) = absolute_layout_rect(state, idx) else {
-        return;
-    };
-    let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
-    let fraction = if rect.width > 0.0 {
-        ((pointer_x - rect.x) / rect.width).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let value = slider_value_at_fraction(min, max, fraction);
-    let formatted = format!("{value}");
+/// Stream a computed slider value into the `value` attribute in canonical form,
+/// repainting only when the byte-identical text actually changes. The single
+/// write path shared by the pointer and keyboard drivers.
+fn write_slider_value(state: &mut UICanvasState, idx: u32, value: f32) {
+    let formatted = acacia_ui_controls::format_canonical(value);
     let node = &mut state.dom.nodes[idx as usize];
     if node.attribute("value") != Some(formatted.as_str()) {
         node.set_attribute("value", &formatted);
@@ -186,73 +157,36 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
     }
 }
 
+/// Map a pointer x (canvas space) onto the slider track and write the resulting
+/// clamped value back to the `value` attribute. Pointer positions outside the
+/// track clamp to `min`/`max`, which is what gives click-on-track and
+/// drag-past-the-edge their expected behaviour.
+pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32, pointer_x: f32) {
+    let Some(rect) = absolute_layout_rect(state, idx) else {
+        return;
+    };
+    let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
+    let value =
+        acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
+    write_slider_value(state, idx, value);
+}
+
+/// Nudge a focused slider's value by a keyboard step and write the clamped
+/// result back through the same streaming path as the pointer driver.
+pub(super) fn step_slider_value(
+    state: &mut UICanvasState,
+    idx: u32,
+    op: acacia_ui_controls::StepOp,
+) {
+    let node = &state.dom.nodes[idx as usize];
+    let (min, max) = slider_range(node);
+    let stepped = acacia_ui_controls::step_value(slider_value(node), min, max, op);
+    write_slider_value(state, idx, stepped);
+}
+
 // ---------------------------------------------------------------------------
 // Text editing
 // ---------------------------------------------------------------------------
-
-/// Which editing keys fired this frame. Printable characters arrive separately
-/// as committed text (winit's `TextInput`), never through these flags.
-#[derive(Default, Clone, Copy, Debug)]
-pub(super) struct TextEditKeys {
-    pub backspace: bool,
-    pub delete: bool,
-    pub left: bool,
-    pub right: bool,
-    pub home: bool,
-    pub end: bool,
-}
-
-impl TextEditKeys {
-    /// Whether any edit key fired this frame.
-    pub(super) fn any(&self) -> bool {
-        self.backspace || self.delete || self.left || self.right || self.home || self.end
-    }
-}
-
-/// Apply this frame's caret navigation, deletions, and inserted text to
-/// `(text, caret)`, returning the new `(text, caret)`. Navigation and deletion
-/// are applied first, then printable characters are inserted at the caret.
-/// `caret` is a char index in `0..=text.chars().count()`; control characters in
-/// `typed` are ignored (IME/composition is out of scope for v1).
-pub(super) fn apply_text_edit(
-    text: &str,
-    caret: usize,
-    typed: &str,
-    keys: TextEditKeys,
-) -> (String, usize) {
-    let mut chars: Vec<char> = text.chars().collect();
-    let mut caret = caret.min(chars.len());
-
-    if keys.home {
-        caret = 0;
-    }
-    if keys.end {
-        caret = chars.len();
-    }
-    if keys.left {
-        caret = caret.saturating_sub(1);
-    }
-    if keys.right && caret < chars.len() {
-        caret += 1;
-    }
-    if keys.backspace && caret > 0 {
-        chars.remove(caret - 1);
-        caret -= 1;
-    }
-    if keys.delete && caret < chars.len() {
-        chars.remove(caret);
-    }
-
-    for ch in typed.chars() {
-        if ch.is_control() {
-            continue;
-        }
-        chars.insert(caret, ch);
-        caret += 1;
-    }
-
-    (chars.into_iter().collect(), caret)
-}
 
 /// The caret's x offset from the text origin, given the shaped input text and a
 /// char-index caret. Caret at 0 (or empty text) sits at the origin; a caret
@@ -470,84 +404,9 @@ mod tests {
         node.set_attribute("value", "0");
 
         assert!((slider_fraction(&node) - 0.5).abs() < 1e-6);
-        assert!(slider_value_at_fraction(min, max, 0.25).is_finite());
-        assert_eq!(slider_value_at_fraction(min, max, 0.0), min);
-        assert_eq!(slider_value_at_fraction(min, max, 1.0), max);
-    }
-
-    #[test]
-    fn text_edit_inserts_typed_characters_at_caret() {
-        let (text, caret) = apply_text_edit("ac", 1, "b", TextEditKeys::default());
-        assert_eq!(text, "abc");
-        assert_eq!(caret, 2);
-    }
-
-    #[test]
-    fn text_edit_ignores_control_characters() {
-        let keys = TextEditKeys::default();
-        let (text, caret) = apply_text_edit("", 0, "\u{8}\t\r\n", keys);
-        assert_eq!(text, "");
-        assert_eq!(caret, 0);
-    }
-
-    #[test]
-    fn text_edit_backspace_removes_before_caret() {
-        let keys = TextEditKeys {
-            backspace: true,
-            ..Default::default()
-        };
-        let (text, caret) = apply_text_edit("abc", 2, "", keys);
-        assert_eq!(text, "ac");
-        assert_eq!(caret, 1);
-    }
-
-    #[test]
-    fn text_edit_delete_removes_at_caret() {
-        let keys = TextEditKeys {
-            delete: true,
-            ..Default::default()
-        };
-        let (text, caret) = apply_text_edit("abc", 1, "", keys);
-        assert_eq!(text, "ac");
-        assert_eq!(caret, 1);
-    }
-
-    #[test]
-    fn text_edit_navigation_moves_caret_only() {
-        let left = TextEditKeys {
-            left: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 2, "", left), ("abc".to_owned(), 1));
-        let right = TextEditKeys {
-            right: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 1, "", right), ("abc".to_owned(), 2));
-        let home = TextEditKeys {
-            home: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 3, "", home), ("abc".to_owned(), 0));
-        let end = TextEditKeys {
-            end: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 0, "", end), ("abc".to_owned(), 3));
-    }
-
-    #[test]
-    fn text_edit_navigation_clamps_at_bounds() {
-        let left = TextEditKeys {
-            left: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 0, "", left).1, 0);
-        let right = TextEditKeys {
-            right: true,
-            ..Default::default()
-        };
-        assert_eq!(apply_text_edit("abc", 3, "", right).1, 3);
+        assert!(acacia_ui_controls::value_at_fraction(min, max, 0.25).is_finite());
+        assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 0.0), min);
+        assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 1.0), max);
     }
 
     #[test]

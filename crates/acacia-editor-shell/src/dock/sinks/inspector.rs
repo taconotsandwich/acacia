@@ -113,6 +113,13 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     }
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let _ = ui_rows;
+    // Trailing action band, formerly a bottom-pinned footer. It now rides the
+    // ListView as the last row (Slint 1.17 forbids any static/`if` child beside
+    // the single `for`, so the band must be a real model row). The delegate
+    // (`inspector-actions` in rows.slint) reads the live target type/selection
+    // to render Add Component / the multi-select notice / Open+Reimport, and
+    // collapses to a 0px no-op for every non-node/non-asset target.
+    rows.push(blank_inspector_row("inspector-actions"));
     set_inspector_rows_preserving(bridge, rows);
     bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
     bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));
@@ -262,7 +269,13 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
             swatch_color = parse_swatch_color(&field.value);
             editor_kind = "rgba".to_string();
             if values.len() == 3 {
-                values.push("1".to_string());
+                // A 3-component color implies an opaque alpha. The RGBA row
+                // renders each channel string verbatim, so the synthesized
+                // channel must adopt the sibling channels' decimal precision to
+                // read identically. Commit re-parses every channel as a float,
+                // so this precision is display-only and round-trips unchanged.
+                let decimals = values[0].split_once('.').map_or(0, |(_, frac)| frac.len());
+                values.push(format!("{:.*}", decimals, 1.0));
             }
         }
         "asset" => {

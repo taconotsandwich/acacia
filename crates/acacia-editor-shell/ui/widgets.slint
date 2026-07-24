@@ -5,6 +5,7 @@ import { EditorActions } from "editor_actions.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
+import { ControlLogic } from "logic.slint";
 import { TooltipBubble } from "tooltip.slint";
 import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton, ToolButton, ChoiceChip } from "primitives.slint";
 import { ListView } from "std-widgets.slint";
@@ -102,8 +103,8 @@ export component FlatField inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 5px;
-        padding-right: 5px;
+        padding-left: Theme.field-pad-h;
+        padding-right: Theme.field-pad-h;
         Rectangle {
             clip: true;
             input := TextInput {
@@ -391,7 +392,7 @@ component ComboOptionItem inherits Rectangle {
     in property <length> text-size: Theme.font-label;
     callback clicked;
 
-    height: 26px;
+    height: Theme.combo-row-height;
     background: option-touch.pressed
         ? Theme.selection-bg
         : (option-touch.has-hover
@@ -399,8 +400,10 @@ component ComboOptionItem inherits Rectangle {
             : (root.selected ? Theme.selection-bg-dim : transparent));
 
     AlignedText {
-        x: 8px;
-        width: Math.max(0px, parent.width - 16px);
+        // Same leading inset as the closed combo's value text, so an option row's
+        // label lines up with the selected value shown in the collapsed field.
+        x: Theme.field-pad-h;
+        width: Math.max(0px, parent.width - Theme.field-pad-h - 8px);
         height: 100%;
         text: root.label;
         color: Theme.text;
@@ -445,7 +448,10 @@ export component ComboField inherits Rectangle {
         : (touch.pressed ? Theme.selection-bg : Theme.field-bg);
 
     HorizontalLayout {
-        padding-left: 8px;
+        // Left inset matches FlatField's inner text inset so a combo's value text
+        // lines up with a plain field's text in the same inspector value column;
+        // the right side keeps its wider pad for the dropdown chevron.
+        padding-left: Theme.field-pad-h;
         padding-right: 6px;
         spacing: Theme.spacing-norm;
         AlignedText {
@@ -483,7 +489,7 @@ export component ComboField inherits Rectangle {
         y: root.height + 4px;
         width: Math.max(120px, root.width);
         // Enum sets are small; size to the options with a sane ceiling.
-        height: Math.min(260px, root.options.length * 26px + 2px);
+        height: Math.min(260px, root.options.length * Theme.combo-row-height + 2px);
 
         Rectangle {
             width: 100%;
@@ -524,7 +530,7 @@ export component MenuActionRow inherits Rectangle {
     property <bool> has-icon: root.icon.width > 0;
     property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
 
-    height: 28px;
+    height: Theme.menu-row-height;
     background: root.enabled
         ? (touch.pressed
             ? Theme.selection-bg
@@ -613,6 +619,12 @@ export component RowIconButton inherits Rectangle {
 // unchanged value -- never commits, never triggers the consumer's row rebuild, and
 // therefore cannot destroy this widget before `double-clicked` opens the editor.
 //
+// A consumer that needs the live value DURING the drag opts in through
+// `moved(clamped)`: it streams that same LOCAL preview on every scrub tick (the
+// pointer-down press-seed and each drag-move) so e.g. the assets thumb-zoom slider
+// reflows its tile grid live. `moved` is purely additive -- it never commits, an
+// unwired consumer ignores it, and `edited` remains the single commit per gesture.
+//
 // Double-click swaps the control for an inline FlatField prefilled with the value
 // for exact numeric entry: Enter commits through `edited(clamped)` (a parse
 // failure is a no-op that reverts), Escape cancels back to the slider. The field
@@ -621,6 +633,19 @@ export component RowIconButton inherits Rectangle {
 // FlatField's own clear-focus before `cancelled`, click-away IS a blur (which
 // restores root focus) ahead of `edit-finished`, and Enter's `accepted` leaves the
 // field which then blurs -- so closing never strands a focused, destroyed field.
+//
+// Keyboard stepping shares that single-commit discipline. A pointer press focuses
+// an internal FocusScope (click-to-focus only, never on hover); while focused and
+// not inline-editing, the arrow/page/home/end keys resolve ONE nudge through
+// ControlLogic.step-value and fire `edited(...)` exactly once per keypress -- the
+// same commit path as a drag release, gated on an actual change so a bound-pinned
+// value never commits. Every other key rejects so the editor's global shortcuts
+// (F2/Delete/Escape, menu accelerators) stay live. Because a commit rebuilds the
+// consumer's rows and destroys this instance, a step into a rebuilding row (the
+// graph's property rows) loses focus after that commit -- there is no generic
+// post-rebuild refocus for a for-loop delegate without new bridge identity
+// plumbing. Non-rebuilding consumers (the assets thumb-zoom slider) keep focus and
+// step continuously.
 export component FlatSlider inherits Rectangle {
     in property <float> value;
     in property <float> minimum: 0;
@@ -636,6 +661,12 @@ export component FlatSlider inherits Rectangle {
     in property <bool> interactive: true;
     // Fired once per gesture, on release / inline commit, with the clamped value.
     callback edited(float);
+    // Streams the clamped LIVE scrub value to consumers that opt in (the assets
+    // thumb-zoom slider reflows tiles during the drag). Fires only from the scrub
+    // gesture -- the pointer-down press-seed and the drag-move -- never from
+    // keyboard stepping or the inline field. An unwired consumer is a no-op;
+    // `edited` stays the single commit for every consumer.
+    callback moved(float);
 
     // True from pointer-down to release; `preview` carries the live scrub value so
     // the fill/knob can track the pointer without committing.
@@ -644,22 +675,22 @@ export component FlatSlider inherits Rectangle {
     // While true the inline FlatField is mounted in place of the slider.
     property <bool> editing: false;
 
-    property <float> span: root.maximum - root.minimum;
     property <float> display-value: root.dragging ? root.preview : root.value;
-    property <float> fraction: root.span <= 0
-        ? 0
-        : clamp((root.display-value - root.minimum) / root.span, 0, 1);
+    property <float> fraction: ControlLogic.fraction(root.minimum, root.maximum, root.display-value);
 
     property <length> knob-size: 12px;
     property <length> travel: root.width - root.knob-size;
 
     height: root.control-height;
 
-    // Pointer x (within the track) -> a clamped value in [minimum, maximum].
-    pure function px-to-value(px: length) -> float {
-        (root.span <= 0 || root.travel <= 0px)
-            ? root.minimum
-            : root.minimum + clamp((px - root.knob-size / 2) / root.travel, 0, 1) * root.span
+    // One keyboard nudge: resolve the stepped value through the shared Rust step
+    // map and commit it through the SAME single-commit path as a drag release, but
+    // only when the value actually changes (an out-of-range op, or a value already
+    // pinned at the bound, resolves to a no-op and never fires a spurious rebuild).
+    function step(op: int) {
+        if (ControlLogic.step-value(root.value, root.minimum, root.maximum, op) != root.value) {
+            root.edited(ControlLogic.step-value(root.value, root.minimum, root.maximum, op));
+        }
     }
 
     // Groove: an inset dark track spanning the knob's centre travel.
@@ -671,7 +702,7 @@ export component FlatSlider inherits Rectangle {
         border-radius: Theme.control-radius;
         background: Theme.field-bg;
         border-width: 1px;
-        border-color: root.enabled && (touch.has-hover || root.dragging)
+        border-color: root.enabled && (touch.has-hover || root.dragging || key-focus.has-focus)
             ? Theme.accent
             : Theme.soft-border;
         // Accent fill from the groove start to the knob centre.
@@ -695,7 +726,50 @@ export component FlatSlider inherits Rectangle {
         border-color: root.enabled ? Theme.border : Theme.soft-border;
         background: !root.enabled
             ? Theme.dim-text.darker(0.15)
-            : (touch.pressed || touch.has-hover ? Theme.accent : Theme.text);
+            : (touch.pressed || touch.has-hover || key-focus.has-focus ? Theme.accent : Theme.text);
+    }
+
+    // Click-to-focus keyboard stepping. A pointer press in `touch` (below, on top
+    // in z-order) hands focus here; while focused and not inline-editing, the
+    // arrow/page/home/end keys nudge the value through `step`. Declared before
+    // `touch` so the TouchArea stays topmost for the pointer gesture -- the same
+    // arrangement the graph canvas parks its nav TouchArea over its FocusScope.
+    key-focus := FocusScope {
+        width: 100%;
+        height: 100%;
+        // Withdrawn while inline-editing (the FlatField owns focus) and while
+        // non-interactive/disabled, so it never claims keys the slider must not
+        // act on -- the same gate as the scrub TouchArea.
+        enabled: root.enabled && !root.editing && root.interactive;
+        // Accepted step keys commit one nudge; every other key rejects so the
+        // editor's global shortcuts (F2/Delete/Escape, menu accelerators) survive.
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow || event.text == Key.RightArrow) {
+                root.step(0);
+                return accept;
+            }
+            if (event.text == Key.DownArrow || event.text == Key.LeftArrow) {
+                root.step(1);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.step(2);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.step(3);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.step(4);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.step(5);
+                return accept;
+            }
+            return reject;
+        }
     }
 
     touch := TouchArea {
@@ -704,10 +778,14 @@ export component FlatSlider inherits Rectangle {
         enabled: root.enabled && !root.editing && root.interactive;
         mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
         // Scrub: stream the LOCAL preview only -- never edited() here. Committing
-        // mid-drag would rebuild the consumer's rows and destroy this capture.
+        // mid-drag would rebuild the consumer's rows and destroy this capture. The
+        // clamped preview is ALSO streamed through `moved` so opt-in consumers (the
+        // assets thumb-zoom slider) reflow live; `moved` never commits, and edited()
+        // stays the single commit for every consumer.
         moved => {
             if (self.pressed) {
-                root.preview = root.px-to-value(self.mouse-x);
+                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
+                root.moved(clamp(root.preview, root.minimum, root.maximum));
             }
         }
         pointer-event(event) => {
@@ -715,8 +793,14 @@ export component FlatSlider inherits Rectangle {
             // also the start of a jump-to-position click). Non-committing.
             if (event.button == PointerEventButton.left
                 && event.kind == PointerEventKind.down) {
+                // Click-to-focus: a primary press claims keyboard focus so the
+                // arrow/page/home/end keys step the value. A double-click's first
+                // press focuses here; `double-clicked` then swaps to the inline
+                // field, which grabs focus itself (blurring this scope).
+                key-focus.focus();
                 root.dragging = true;
-                root.preview = root.px-to-value(self.mouse-x);
+                root.preview = ControlLogic.value-from-pointer(self.mouse-x, 0px, root.width, root.knob-size, root.minimum, root.maximum);
+                root.moved(clamp(root.preview, root.minimum, root.maximum));
             }
             // Grab lost mid-scrub (window deactivation delivers `cancel`, not `up`):
             // abort the gesture WITHOUT committing, so a half-scrub is discarded and
@@ -751,7 +835,7 @@ export component FlatSlider inherits Rectangle {
         height: 100%;
         control-height: root.control-height;
         alignment: center;
-        text: root.value.to-fixed(root.precision);
+        text: ControlLogic.format-value(root.value, root.precision);
         init => {
             self.focus();
         }

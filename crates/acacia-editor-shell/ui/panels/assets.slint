@@ -1,37 +1,45 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
-import { Tooltips, TooltipBubble } from "../tooltip.slint";
+import { AlignedIcon, AlignedText, FlatSlider } from "../widgets.slint";
+import { TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 import { AssetContent } from "asset_content.slint";
 
 // Asset browser panel: a two-pane browser under one full-width header. The header
 // strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
-// carries a leading "+ Create" button, the folder breadcrumb, and a search field.
+// carries the full-width search field (the folder/selection path lives in the
+// footer strip now, Unity-style).
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
-// grid); a draggable splitter sets its width. The RIGHT side carries a
-// selection-scoped rename strip and the wrapping thumbnail grid or dense list for
-// assets directly in that folder. Creation, import, and refresh live in the
-// browser right-click context menu; the visible grid/list toggle mirrors the
-// same View menu. Content only; the titled frame / tab header is supplied by
-// whatever docks it. All data and actions flow through the EditorBridge global
-// so a re-tabbed panel needs no per-instance sync.
+// grid); a draggable splitter sets its width. The RIGHT side is a pure content
+// pane -- the wrapping thumbnail grid or dense list listing every asset under the
+// current folder scope RECURSIVELY (so the root scope reads as the whole project),
+// while folder tiles stay direct children for navigation (asset rename, labels, and
+// state live in the Inspector header now, so the content pane reads like an OS file
+// explorer). Creation, import, and refresh
+// live in the browser right-click context menu; grid/list density is driven by the
+// footer zoom slider (leftmost = dense list, Unity-style), with an explicit View
+// menu in that same right-click menu. Content only; the titled frame / tab header is
+// supplied by whatever docks it. All data and actions flow through the
+// EditorBridge global so a re-tabbed panel needs no per-instance sync.
 export component AssetsPanel inherits Rectangle {
     background: Theme.panel-bg;
 
     // Folder-pane width is locally owned and live-dragged by the internal
     // splitter (NOT persisted; the dock's indexed splitter solver is separate).
-    property <length> folder-pane-width: 200px;
+    property <length> folder-pane-width: 150px;
     property <length> folder-pane-min: 120px;
     property <length> folder-pane-max: 400px;
-    property <length> summary-height: EditorBridge.has-asset-selection ? 34px : 0px;
+    // The view-density footer claims a status-strip band off the content region's
+    // bottom in BOTH grid and list mode: its zoom slider is now the single control
+    // for thumbnail size and grid/list density (leftmost = dense list, Unity-style),
+    // so it is always present and always claims its band.
+    property <length> footer-height: Theme.status-height;
     // The full-width header sits above BOTH panes; everything below it offsets by
     // the toolbar height.
     property <length> body-top: Theme.toolbar-height;
     property <length> body-height: Math.max(0px, root.height - root.body-top);
-    property <length> content-top: root.body-top + root.summary-height;
     property <length> content-width: Math.max(0px, root.width - root.folder-pane-width);
 
     // Left folder pane: sits BELOW the full-width header. Its right edge is the
@@ -61,13 +69,10 @@ export component AssetsPanel inherits Rectangle {
                         padding-left: Theme.content-inset + row.depth * Theme.indent-step;
                         padding-right: Theme.content-inset;
                         spacing: Theme.spacing-norm;
-                        IconTextRow {
-                            icon: Icons.folder;
+                        AlignedText {
                             text: row.name;
-                            content-color: Theme.text;
-                            icon-size: Theme.icon-size;
+                            color: Theme.text;
                             label-font-size: Theme.font-label;
-                            gap: 5px;
                             horizontal-stretch: 1;
                         }
                         AlignedText {
@@ -82,8 +87,8 @@ export component AssetsPanel inherits Rectangle {
     }
 
     // Full-width header strip: spans the WHOLE panel (over the folder pane too),
-    // matching Unity's Project window. Leading "+ Create" button, then the
-    // breadcrumb, then the search field.
+    // matching Unity's Project window. Search only -- the folder/selection path
+    // moved to the footer strip, so the search field spans the whole strip.
     Rectangle {
         x: 0px;
         y: 0px;
@@ -100,36 +105,12 @@ export component AssetsPanel inherits Rectangle {
             padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
-            // "+ Create" button: opens the SAME browser context menu as a
-            // right-click on empty space (creation / import / view actions). It
-            // anchors the native menu just under itself, read fresh from the
-            // button's absolute position at click time (absolute-position is not
-            // reactive, so it must be read synchronously here).
-            create-button := FlatButton {
-                icon: Icons.plus;
-                tooltip: "Create";
-                control-height: Theme.field-height;
-                clicked => {
-                    Tooltips.tooltip-text = "";
-                    asset-content.show-browser-menu-at(
-                        create-button.absolute-position.x,
-                        create-button.absolute-position.y + create-button.height);
-                }
-            }
-            // Breadcrumb: the current folder scope, the only textual indicator of
-            // which folder the grid/list is showing.
-            AlignedText {
-                text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
             // Search box: substring match on the asset name, scoped to the
-            // current folder subtree. Empty shows the folder-scoped grid. The
+            // current folder subtree. Empty lists that whole subtree recursively. The
             // glyph and field are direct layout children (no centering wrapper):
             // the strip padding centers the field box, mirroring the hierarchy
-            // filter.
+            // filter. With the breadcrumb gone, the field stretches to fill the
+            // whole strip; the glyph stays fixed at its left.
             Rectangle {
                 width: 14px;
                 Icon {
@@ -142,7 +123,7 @@ export component AssetsPanel inherits Rectangle {
                 }
             }
             Rectangle {
-                width: Math.min(320px, Math.max(168px, root.width / 4));
+                horizontal-stretch: 1;
                 height: Theme.field-height;
                 border-radius: Theme.control-radius;
                 border-width: 1px;
@@ -198,125 +179,82 @@ export component AssetsPanel inherits Rectangle {
                     overflow: elide;
                 }
             }
-            // View-mode toggles: plain flat segments on the strip (no bordered
-            // pill), matching the Log panel's filter toggles. Each draws its own
-            // hover/active chrome, so the pair reads as a group against the
-            // header background without a wrapping box.
-            FlatButton {
-                icon: Icons.grid;
-                tooltip: "Thumbnail Grid";
-                active: !EditorBridge.assets-list-view;
-                control-height: Theme.field-height;
-                clicked => {
-                    EditorBridge.assets-list-view = false;
-                }
-            }
-            FlatButton {
-                icon: Icons.list;
-                tooltip: "Dense List";
-                active: EditorBridge.assets-list-view;
-                control-height: Theme.field-height;
-                clicked => {
-                    EditorBridge.assets-list-view = true;
-                }
-            }
         }
     }
-
-    // Selection strip: rename + labels fields with kind/state captions. The
-    // asset's path is NOT repeated here -- the inspector header already shows
-    // it, and the fixed columns must fit the content pane without pushing
-    // anything past the panel edge.
-    if EditorBridge.has-asset-selection: Rectangle {
-        x: root.folder-pane-width;
-        y: root.body-top;
-        width: root.content-width;
-        height: 34px;
-        background: Theme.header-bg;
-        clip: true;
-        Rectangle {
-            y: parent.height - 1px;
-            height: 1px;
-            background: Theme.border;
-        }
-        HorizontalLayout {
-            padding-left: Theme.content-inset;
-            padding-right: Theme.content-inset;
-            // Fixed-height layout children pin to padding-top, so split the
-            // strip's slack evenly to center the 26px field boxes.
-            padding-top: 4px;
-            padding-bottom: 4px;
-            spacing: 10px;
-            AlignedText {
-                text: "Name";
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
-                width: 34px;
-            }
-            asset-name-field := FlatField {
-                text: EditorBridge.selected-asset-name;
-                placeholder: "Asset name";
-                horizontal-stretch: 1;
-                // rename-asset resolves the selected asset at commit time, so a
-                // blur commit must be dropped when the selection swapped under
-                // the focused field.
-                commit-stamp: EditorBridge.selected-asset-path;
-                // Rename-on-create: a just-created asset (e.g. New Script) reveals
-                // itself as the selection, which lands here as a commit-stamp
-                // change. If it matches the creation command's pending path,
-                // steal focus into this field so the user can immediately type
-                // the real name, then clear the flag so it only fires once.
-                changed commit-stamp => {
-                    if (EditorBridge.pending-asset-rename-path != ""
-                        && EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path) {
-                        EditorBridge.pending-asset-rename-path = "";
-                        asset-name-field.focus();
-                    }
-                }
-                accepted(value) => {
-                    EditorActions.rename-asset(value);
-                }
-            }
-            AlignedText {
-                text: "Labels";
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
-                width: 42px;
-            }
-            FlatField {
-                text: EditorBridge.selected-asset-labels;
-                placeholder: "comma-separated";
-                width: 168px;
-                // set-asset-labels resolves the selected asset at commit time;
-                // same stale-blur hazard as the name field above.
-                commit-stamp: EditorBridge.selected-asset-path;
-                accepted(value) => {
-                    EditorActions.set-asset-labels(value);
-                }
-            }
-            AlignedText {
-                text: "Type: " + EditorBridge.selected-asset-kind;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                width: 132px;
-                overflow: elide;
-            }
-            AlignedText {
-                text: "State: " + EditorBridge.selected-asset-state;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                width: 92px;
-                overflow: elide;
-            }
-        }
-    }
-
 
     asset-content := AssetContent {
         x: root.folder-pane-width;
-        y: root.content-top;
+        y: root.body-top;
         width: root.content-width;
-        height: Math.max(0px, root.height - root.content-top);
+        height: Math.max(0px, root.height - root.body-top - root.footer-height);
+    }
+
+    // Footer strip: a status-strip band docked at the content region's bottom edge
+    // (Unity Project-window style), present in BOTH grid and list mode. On the LEFT,
+    // a dim path caption -- the selected asset's project path, or the current folder
+    // scope when nothing is selected. On the RIGHT, the density slider is the single
+    // grid/list control -- it scales the thumbnail grid and, at its minimum, flips
+    // the browser into the dense list -- streaming live during the drag (moved) and
+    // committing on release (edited). The caption is width-capped short of the slider
+    // so it never pushes into it.
+    Rectangle {
+        x: root.folder-pane-width;
+        y: root.height - Theme.status-height;
+        width: root.content-width;
+        height: Theme.status-height;
+        background: Theme.status-bg;
+        clip: true;
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+        // Path caption: the live selection path from the status sink
+        // (e.g. "assets/models/King.glb"), falling back to the current folder
+        // scope ("Assets" at root, else "Assets/<folder>" -- no spaces). Dim and
+        // small like the workspace status strip; elided and stopped short of the
+        // slider's left edge so it never overlaps it.
+        Text {
+            x: Theme.status-pad-h;
+            y: 0;
+            height: 100%;
+            width: Math.max(0px, zoom-slider.x - Theme.status-pad-h - Theme.spacing-norm);
+            text: EditorBridge.selected-asset-path != ""
+                ? EditorBridge.selected-asset-path
+                : (EditorBridge.asset-browser-folder == ""
+                    ? "Assets"
+                    : "Assets/" + EditorBridge.asset-browser-folder);
+            color: Theme.dim-text;
+            font-size: Theme.font-caption;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        zoom-slider := FlatSlider {
+            x: parent.width - self.width - Theme.status-pad-h;
+            y: (parent.height - self.height) / 2;
+            width: 120px;
+            control-height: Theme.status-height;
+            minimum: 0.7;
+            maximum: 2.0;
+            value: EditorBridge.asset-thumb-zoom;
+            // Stream the live scrub value so the tile grid reflows during the drag,
+            // not only on release, and derive the grid/list mode from the same value:
+            // FlatSlider clamps to `minimum` (0.7), so the left end delivers exactly
+            // 0.7 and flips the browser into the dense list, while anything to the
+            // right of it returns to the thumbnail grid. This slider's consumer does
+            // not rebuild the slider's row (unlike the graph property rows), so
+            // streaming keeps the pointer capture intact.
+            moved(v) => {
+                EditorBridge.asset-thumb-zoom = v;
+                EditorBridge.assets-list-view = v <= 0.7;
+            }
+            // Final commit (idempotent with the last streamed value).
+            edited(v) => {
+                EditorBridge.asset-thumb-zoom = v;
+                EditorBridge.assets-list-view = v <= 0.7;
+            }
+        }
     }
 
     // Splitter between the folder pane and the content area. A wide invisible

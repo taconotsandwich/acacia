@@ -55,7 +55,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: root.vec2-cell-width + 4px;
+            x: root.vec2-cell-width + 2px;
             width: root.vec2-cell-width;
             axis: "Y";
             text: root.item.value-y;
@@ -103,7 +103,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: root.vec3-cell-width + 4px;
+            x: root.vec3-cell-width + 2px;
             width: root.vec3-cell-width;
             axis: "Y";
             text: root.item.value-y;
@@ -122,7 +122,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: (root.vec3-cell-width + 4px) * 2;
+            x: (root.vec3-cell-width + 2px) * 2;
             width: root.vec3-cell-width;
             axis: "Z";
             text: root.item.value-z;
@@ -166,7 +166,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: root.vec4-cell-width + 4px;
+            x: root.vec4-cell-width + 2px;
             width: root.vec4-cell-width;
             axis: "Y";
             text: root.item.value-y;
@@ -183,7 +183,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: (root.vec4-cell-width + 4px) * 2;
+            x: (root.vec4-cell-width + 2px) * 2;
             width: root.vec4-cell-width;
             axis: "Z";
             text: root.item.value-z;
@@ -200,7 +200,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: (root.vec4-cell-width + 4px) * 3;
+            x: (root.vec4-cell-width + 2px) * 3;
             width: root.vec4-cell-width;
             axis: "W";
             text: root.item.value-w;
@@ -227,14 +227,14 @@ export component FieldVectorEditors inherits Rectangle {
         Rectangle {
             x: 0;
             y: (root.field-height - self.height) / 2;
-            width: 18px;
-            height: 18px;
+            width: 14px;
+            height: 14px;
             background: root.item.swatch-color;
             border-color: Theme.border;
             border-width: 1px;
         }
         ChannelField {
-            x: 26px;
+            x: 18px;
             width: root.rgba-cell-width;
             axis: "R";
             text: root.item.value-x;
@@ -257,7 +257,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: 26px + root.rgba-cell-width + 4px;
+            x: 18px + root.rgba-cell-width + 2px;
             width: root.rgba-cell-width;
             axis: "G";
             text: root.item.value-y;
@@ -280,7 +280,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: 26px + (root.rgba-cell-width + 4px) * 2;
+            x: 18px + (root.rgba-cell-width + 2px) * 2;
             width: root.rgba-cell-width;
             axis: "B";
             text: root.item.value-z;
@@ -303,7 +303,7 @@ export component FieldVectorEditors inherits Rectangle {
             }
         }
         ChannelField {
-            x: 26px + (root.rgba-cell-width + 4px) * 3;
+            x: 18px + (root.rgba-cell-width + 2px) * 3;
             width: root.rgba-cell-width;
             axis: "A";
             text: root.item.value-w;

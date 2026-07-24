@@ -12,7 +12,6 @@
 fn blur_commits_are_identity_stamped() {
     let widgets_src = include_str!("../../../ui/widgets.slint");
     let inspector_src = super::inspector_ui_source();
-    let assets_src = super::assets_ui_source();
     let hierarchy_src = super::hierarchy_ui_source();
 
     // Both text widgets capture the stamp at typing time and gate the blur
@@ -29,7 +28,7 @@ fn blur_commits_are_identity_stamped() {
     }
 
     // Every inspector value row binds the shared row identity; the header
-    // rename, assets selection strip, and hierarchy inline rename bind the
+    // rename, the asset Labels field, and hierarchy inline rename bind the
     // identity their commit handlers resolve at commit time.
     assert!(
         inspector_src.contains("property <string> row-stamp"),
@@ -48,11 +47,11 @@ fn blur_commits_are_identity_stamped() {
         "the inspector header rename field must stamp the inspector target"
     );
     assert_eq!(
-        assets_src
+        inspector_src
             .matches("commit-stamp: EditorBridge.selected-asset-path;")
             .count(),
-        2,
-        "the assets selection strip name+labels fields must stamp the selected asset"
+        1,
+        "the inspector asset Labels field must stamp the selected asset path"
     );
     assert!(
         hierarchy_src.contains("commit-stamp: EditorBridge.inspector-target-id"),

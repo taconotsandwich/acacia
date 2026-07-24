@@ -29,6 +29,7 @@ mod build_actions;
 mod command_helpers;
 mod console;
 mod console_actions;
+mod controls_logic;
 mod dock_actions;
 mod dock_floating;
 mod floating_forwarders;

@@ -18,18 +18,18 @@ fn play_controls_are_not_render_package_gated_in_every_surface() {
         );
     }
 
-    let main = super::main_ui_source();
-    let cluster_pos = main
+    let transport = super::transport_ui_source();
+    let cluster_pos = transport
         .find("cluster := HorizontalLayout")
-        .expect("main.slint: transport cluster not found");
-    let cluster = &main[cluster_pos..];
+        .expect("transport.slint: transport cluster not found");
+    let cluster = &transport[cluster_pos..];
     let cluster_end = cluster
         .find("// Pause:")
-        .expect("main.slint: transport cluster Play button block not bounded");
+        .expect("transport.slint: transport cluster Play button block not bounded");
     let cluster_play = &cluster[..cluster_end];
     assert!(
         !cluster_play.contains("can-use-render-view-mode"),
-        "main.slint: the toolbar transport Play button must not be gated on acacia-render"
+        "transport.slint: the transport Play button must not be gated on acacia-render"
     );
 }
 

@@ -3,6 +3,7 @@ import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { ComboField, FlatButton, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
+import { TransportCluster } from "../transport.slint";
 
 component Separator inherits Rectangle {
     width: 1px;
@@ -225,6 +226,15 @@ export component GameViewPanel inherits Rectangle {
                         overflow: elide;
                     }
                 }
+            }
+
+            // Compact playback transport, floating at the render surface's
+            // top-right corner (mirrors the World View pill). Rides above the
+            // centered game frame; pointer events outside its bounds fall
+            // through to the frame's input TouchArea below.
+            TransportCluster {
+                x: parent.width - self.width - 8px;
+                y: 8px;
             }
     }
 }

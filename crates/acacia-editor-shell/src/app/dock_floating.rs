@@ -9,6 +9,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
 use super::asset_actions::{asset_drag_id, asset_drag_payload};
+use super::controls_logic::wire_controls_logic;
 use super::floating_forwarders::wire_floating_action_forwarders;
 use super::floating_windows::FloatingWindows;
 use super::inspector_helpers::layer_mask_bit_set;
@@ -121,6 +122,9 @@ impl FloatingWindows {
         floating
             .global::<crate::EditorActions>()
             .on_asset_drag_id(|data| asset_drag_id(&data));
+        // Shared widget math is a per-window global too: an unwired floating
+        // ControlLogic would silently answer 0.0 for every slider/scrub query.
+        wire_controls_logic(&floating);
         {
             let source = window.global::<EditorBridge>();
             let target = floating.global::<EditorBridge>();

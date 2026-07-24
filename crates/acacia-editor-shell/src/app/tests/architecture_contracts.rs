@@ -287,6 +287,7 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
             let stateless = [
                 "wire_floating_action_forwarders",
                 "wire_game_view_actions",
+                "wire_controls_logic",
                 "fn wire_actions(&self, window: &MainWindow)",
             ]
             .iter()

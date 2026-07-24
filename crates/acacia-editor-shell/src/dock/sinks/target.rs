@@ -116,7 +116,10 @@ pub(super) fn set_inspector_target(
         bridge.set_inspector_target_icon(SharedString::from(asset_icon(asset)));
         bridge.set_inspector_target_source(SharedString::from("Asset"));
         bridge.set_inspector_target_type(SharedString::from("asset"));
-        bridge.set_inspector_can_rename(false);
+        // The inspector name field renames assets (via rename-asset) as well as
+        // nodes now that the asset browser's own rename strip is gone; the asset
+        // still exposes no enable toggle.
+        bridge.set_inspector_can_rename(true);
         bridge.set_inspector_has_enabled_toggle(false);
         bridge.set_inspector_target_enabled(true);
         return;

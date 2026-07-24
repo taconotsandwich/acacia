@@ -7,19 +7,42 @@ fn names(assets: &[&AssetEntry]) -> Vec<String> {
 }
 
 #[test]
-fn filtered_assets_empty_filter_is_folder_scoped_non_recursive() {
+fn filtered_assets_empty_filter_is_folder_scoped_recursive() {
     let assets = vec![
         AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
         AssetEntry::new("b", "Brick", "Texture", "art/brick.png"),
-        // Lives in a subfolder of "art"; must NOT appear with an empty filter.
+        // Lives in a subfolder of "art"; the content pane lists the whole
+        // subtree, so it appears with an empty filter too.
         AssetEntry::new("c", "Button", "Texture", "art/ui/button.png"),
     ];
 
-    // Empty and whitespace-only filters both keep the non-recursive grid.
+    // Empty and whitespace-only filters both list the folder's whole subtree.
     for filter in ["", "   "] {
         let rows = filtered_assets_in_folder(&assets, "art", filter);
-        assert_eq!(names(&rows), vec!["Brick", "Hero"]);
+        assert_eq!(names(&rows), vec!["Brick", "Button", "Hero"]);
     }
+}
+
+#[test]
+fn browser_scope_lists_the_whole_subtree_while_tiles_stay_direct() {
+    let assets = vec![
+        AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
+        // Nested two folders below the root scope.
+        AssetEntry::new("b", "Button", "Texture", "art/ui/button.png"),
+    ];
+
+    // The content pane at the root lists every asset in the project, including
+    // the one nested two levels deep.
+    let rows = filtered_assets_in_folder(&assets, "", "");
+    assert_eq!(names(&rows), vec!["Button", "Hero"]);
+
+    // Folder tiles stay direct children: the root offers only "art" to navigate
+    // into, never the deeper "art/ui".
+    let tiles = child_folder_nodes(&assets, "")
+        .into_iter()
+        .map(|node| node.path)
+        .collect::<Vec<_>>();
+    assert_eq!(tiles, vec!["art".to_string()]);
 }
 
 #[test]
@@ -108,6 +131,21 @@ fn color_row_derives_swatch_and_keeps_raw_value() {
     assert_eq!(row.swatch_color, Color::from_argb_f32(1.0, 0.2, 0.4, 0.6));
     // Non-reference rows never carry a raw reference value.
     assert_eq!(row.raw_value.as_str(), "");
+}
+
+#[test]
+fn implied_alpha_color_matches_rgb_channel_formatting() {
+    // A 3-component color leaves alpha implied opaque. All four channels must
+    // read with one precision: the synthesized alpha adopts the sibling
+    // channels' decimals rather than a bare canonical "1".
+    let field = ref_field("color", "1.000, 1.000, 1.000");
+    let row = inspector_row(&field, &options(&[], &[]));
+
+    assert_eq!(row.editor_kind.as_str(), "rgba");
+    assert_eq!(row.value_x.as_str(), "1.000");
+    assert_eq!(row.value_y.as_str(), "1.000");
+    assert_eq!(row.value_z.as_str(), "1.000");
+    assert_eq!(row.value_w.as_str(), "1.000");
 }
 
 #[test]

@@ -367,8 +367,8 @@ fn all_panel_insets_use_content_inset() {
         ("region.slint", region_src, 2),
         // Hierarchy: reparent-mark strip, filter header, tree rows.
         ("hierarchy.slint", hierarchy_src, 3),
-        // Assets: folder-tree rows, breadcrumb header, selection strip,
-        // dense-list folder rows, dense-list asset rows.
+        // Assets: folder-tree rows, search header, dense-list folder rows,
+        // dense-list asset rows.
         ("assets.slint", assets_src, 5),
         // Log: action strip, log rows, selected-detail pane.
         ("log.slint", log_src, 3),
@@ -380,7 +380,7 @@ fn all_panel_insets_use_content_inset() {
         ("profiler.slint", profiler_src, 1),
         // Game View: header strip.
         ("game_view.slint", game_view_src, 1),
-        // Viewport: bottom status strip.
+        // Viewport: empty-state label/detail leading insets.
         ("viewport.slint", viewport_src, 1),
         // Inspector: node footer + asset footer (the absolute-x leading columns
         // are asserted separately below).
@@ -401,13 +401,23 @@ fn all_panel_insets_use_content_inset() {
     for needle in [
         "property <length> checkbox-x: Theme.content-inset;",
         "property <length> chevron-x: Theme.content-inset;",
-        "property <length> leading-padding: Theme.content-inset + 6px;",
+        "property <length> leading-padding: Theme.content-inset;",
     ] {
         assert!(
             inspector_src.contains(needle),
             "inspector.slint must anchor its leading column to the constant: `{needle}`"
         );
     }
+
+    // The inspector's field-row labels hug the row's leading edge at a 6px inset
+    // that mirrors the value area's 6px trailing inset, framing the row
+    // symmetrically; they are deliberately NOT nested under the section-title
+    // text column. Pinning the exact literal guards against a regression back to
+    // a nested (text-column + indent-step) label column.
+    assert!(
+        inspector_src.contains("property <length> label-x: 6px;"),
+        "inspector.slint must left-align field labels to a 6px inset symmetric with the value area's 6px trailing inset"
+    );
 
     // No normalized header/row leading inset still uses the legacy per-strip
     // (`panel-pad-h`) or per-row (`row-pad-h`) horizontal pads: those left a
