@@ -3,6 +3,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_dependency_contract_step(),
         quality_warnings_step(),
         quality_machete_step(),
+        quality_deny_step(),
     ]
 }
 
@@ -31,4 +32,13 @@ fn quality_machete_step() -> Step {
         vec!["run", "-p", "acacia-dev", "--", "machete"],
     )
     .with_timeout(Duration::from_secs(300))
+}
+
+fn quality_deny_step() -> Step {
+    Step::command(
+        "cargo-deny supply-chain policy",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "deny"],
+    )
+    .with_timeout(Duration::from_secs(600))
 }

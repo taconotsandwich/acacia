@@ -12,6 +12,7 @@ use std::{
 mod actions;
 mod bench;
 mod coverage;
+mod deny;
 mod engine_packages;
 mod inspect;
 mod line_cap;
@@ -74,6 +75,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "check" => verify::check(args),
         "check-bindgen" => check_bindgen(),
         "coverage" => coverage::coverage(args),
+        "deny" => deny::deny(args),
         "editor-build-plan" => editor_build_plan(args),
         "engine-package-report" => engine_package_report(args),
         "engine-package-sync" => engine_package_sync(args),
