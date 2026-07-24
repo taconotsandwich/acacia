@@ -15,8 +15,9 @@ import { AssetContent } from "asset_content.slint";
 // pane -- the wrapping thumbnail grid or dense list for assets directly in that
 // folder (asset rename, labels, and state live in the Inspector header now, so
 // the content pane reads like an OS file explorer). Creation, import, and refresh
-// live in the browser right-click context menu; the visible grid/list toggle
-// mirrors the same View menu. Content only; the titled frame / tab header is
+// live in the browser right-click context menu; grid/list density is driven by the
+// footer zoom slider (leftmost = dense list, Unity-style), with an explicit View
+// menu in that same right-click menu. Content only; the titled frame / tab header is
 // supplied by whatever docks it. All data and actions flow through the
 // EditorBridge global so a re-tabbed panel needs no per-instance sync.
 export component AssetsPanel inherits Rectangle {
@@ -27,9 +28,11 @@ export component AssetsPanel inherits Rectangle {
     property <length> folder-pane-width: 150px;
     property <length> folder-pane-min: 120px;
     property <length> folder-pane-max: 400px;
-    // The thumbnail-zoom footer claims a status-strip band off the content region's
-    // bottom in grid view; the dense list has no zoom slider, so it claims nothing.
-    property <length> footer-height: EditorBridge.assets-list-view ? 0px : Theme.status-height;
+    // The view-density footer claims a status-strip band off the content region's
+    // bottom in BOTH grid and list mode: its zoom slider is now the single control
+    // for thumbnail size and grid/list density (leftmost = dense list, Unity-style),
+    // so it is always present and always claims its band.
+    property <length> footer-height: Theme.status-height;
     // The full-width header sits above BOTH panes; everything below it offsets by
     // the toolbar height.
     property <length> body-top: Theme.toolbar-height;
@@ -197,28 +200,6 @@ export component AssetsPanel inherits Rectangle {
                     overflow: elide;
                 }
             }
-            // View-mode toggles: plain flat segments on the strip (no bordered
-            // pill), matching the Log panel's filter toggles. Each draws its own
-            // hover/active chrome, so the pair reads as a group against the
-            // header background without a wrapping box.
-            FlatButton {
-                icon: Icons.grid;
-                tooltip: "Thumbnail Grid";
-                active: !EditorBridge.assets-list-view;
-                control-height: Theme.field-height;
-                clicked => {
-                    EditorBridge.assets-list-view = false;
-                }
-            }
-            FlatButton {
-                icon: Icons.list;
-                tooltip: "Dense List";
-                active: EditorBridge.assets-list-view;
-                control-height: Theme.field-height;
-                clicked => {
-                    EditorBridge.assets-list-view = true;
-                }
-            }
         }
     }
 
@@ -229,11 +210,12 @@ export component AssetsPanel inherits Rectangle {
         height: Math.max(0px, root.height - root.body-top - root.footer-height);
     }
 
-    // Grid-view thumbnail-zoom footer: a status-strip band docked at the content
-    // region's bottom edge (Unity Project-window style), hidden in the dense list.
-    // Its right-aligned slider scales the thumbnail grid, streaming live during the
-    // drag (moved) and committing the final value on release (edited).
-    if !EditorBridge.assets-list-view: Rectangle {
+    // View-density footer: a status-strip band docked at the content region's
+    // bottom edge (Unity Project-window style), present in BOTH grid and list mode.
+    // Its right-aligned slider is now the single grid/list control -- it scales the
+    // thumbnail grid and, at its minimum, flips the browser into the dense list --
+    // streaming live during the drag (moved) and committing on release (edited).
+    Rectangle {
         x: root.folder-pane-width;
         y: root.height - Theme.status-height;
         width: root.content-width;
@@ -254,15 +236,20 @@ export component AssetsPanel inherits Rectangle {
             maximum: 2.0;
             value: EditorBridge.asset-thumb-zoom;
             // Stream the live scrub value so the tile grid reflows during the drag,
-            // not only on release. This slider's consumer does not rebuild the
-            // slider's row (unlike the graph property rows), so streaming keeps the
-            // pointer capture intact.
+            // not only on release, and derive the grid/list mode from the same value:
+            // FlatSlider clamps to `minimum` (0.7), so the left end delivers exactly
+            // 0.7 and flips the browser into the dense list, while anything to the
+            // right of it returns to the thumbnail grid. This slider's consumer does
+            // not rebuild the slider's row (unlike the graph property rows), so
+            // streaming keeps the pointer capture intact.
             moved(v) => {
                 EditorBridge.asset-thumb-zoom = v;
+                EditorBridge.assets-list-view = v <= 0.7;
             }
             // Final commit (idempotent with the last streamed value).
             edited(v) => {
                 EditorBridge.asset-thumb-zoom = v;
+                EditorBridge.assets-list-view = v <= 0.7;
             }
         }
     }

@@ -143,15 +143,21 @@ export component AssetContent inherits Rectangle {
                     MenuItem {
                         title: "Thumbnail Grid";
                         enabled: EditorBridge.assets-list-view;
+                        // Normalize the zoom alongside the mode so the footer slider
+                        // and the browser density stay consistent (grid = 1.0).
                         activated => {
                             EditorBridge.assets-list-view = false;
+                            EditorBridge.asset-thumb-zoom = 1.0;
                         }
                     }
                     MenuItem {
                         title: "Dense List";
                         enabled: !EditorBridge.assets-list-view;
+                        // Snap the zoom to the slider minimum so the footer slider
+                        // sits at its left end, matching the dense list (0.7).
                         activated => {
                             EditorBridge.assets-list-view = true;
+                            EditorBridge.asset-thumb-zoom = 0.7;
                         }
                     }
                 }
