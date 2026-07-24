@@ -53,8 +53,11 @@ order = 0
 parent = "00000000-0000-0000-0000-0000000000d0"
 dimension = "3d"
 
+# Node-forward is local +Z, so a camera at +Z looks away from the origin. Rotate
+# it 180 degrees about Y (quat [0,1,0,0]) so it faces -Z back at the box.
 [node.transform_3d]
 position = [0.0, 0.0, 3.0]
+rotation = [0.0, 1.0, 0.0, 0.0]
 
 [node.components.Camera3D]
 ClearMode = "SolidColor"
@@ -115,6 +118,44 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
     false
 }
 
+// Author the imported UI-document artifact `render_frame` reads from the
+// project import cache: the exact output bytes under the default target profile
+// plus the manifest entry that validates and locates them.
+fn author_ui_import_cache(project_root: &Path, asset_id: &str, html: &str) {
+    use acacia_asset::{ImportManifest, ImportRecord, ImportTarget, ManifestOutput};
+    let cache_root = acacia_asset::project_import_cache_dir(project_root);
+    let profile = ImportTarget::default().cache_key();
+    let profile_dir = cache_root.join(&profile);
+    std::fs::create_dir_all(&profile_dir).expect("create import profile dir");
+    let output_path = profile_dir.join(format!("{asset_id}.uidoc"));
+    std::fs::write(&output_path, html.as_bytes()).expect("write imported UI document");
+    let mut manifest = ImportManifest::new();
+    manifest
+        .upsert(ImportRecord {
+            source_path: "assets/ui/hud.html".to_string(),
+            profile_name: profile,
+            importer_id: "test.render_frame".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: format!("input-{asset_id}"),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![ManifestOutput {
+                asset_id: asset_id.parse().expect("valid asset id"),
+                subasset: None,
+                type_name: "UIDocument".to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(&output_path).expect("hash output"),
+                dependencies: Vec::new(),
+            }],
+        })
+        .expect("record import output");
+    std::fs::write(
+        cache_root.join("import.manifest"),
+        manifest.to_toml().expect("manifest toml"),
+    )
+    .expect("write import manifest");
+}
+
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_camera_clear_to_image() {
@@ -149,9 +190,7 @@ fn render_ui_canvas_overlay_to_image() {
     let project = tempfile::tempdir().expect("create temp project");
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
-    std::fs::write(
-        ui_dir.join("hud.html"),
-        r##"
+    let hud_html = r##"
         <html>
           <head>
             <style>
@@ -167,9 +206,8 @@ fn render_ui_canvas_overlay_to_image() {
             <panel id="hud-panel"></panel>
           </body>
         </html>
-        "##,
-    )
-    .expect("write UI document");
+        "##;
+    std::fs::write(ui_dir.join("hud.html"), hud_html).expect("write UI document");
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
@@ -184,6 +222,9 @@ type_name = "UIDocument"
         ),
     )
     .expect("write registry");
+    // Play hydrates UI documents from the import cache (not the raw source), so
+    // author the imported artifact the runtime reads back.
+    author_ui_import_cache(project.path(), UI_DOCUMENT_ID, hud_html);
 
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-ui.png");

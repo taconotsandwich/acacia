@@ -48,7 +48,11 @@ editor-package-acacia-input = [
 ]
 editor-package-acacia-render = [
     "dep:acacia-gpu",
+    "acacia-gpu/editor-backend",
     "dep:acacia-render",
+    "dep:acacia-rhi-wgpu",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
     "acacia-runtime/acacia-render",
 ]
 editor-package-acacia-render2d = [
@@ -200,6 +204,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # Editor play drives both scripting hosts: `scripting` is the C# managed host the
 # backend calls unconditionally (`managed_play_is_loaded`, `setup_managed_play`,
 # ...), and `scripting-rs` adds the native Rust-script host so play mode loads
@@ -216,6 +221,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-script-cs = { path = "../acacia-script-cs" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
@@ -232,6 +238,13 @@ serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true
 uuid = { workspace = true }
+
+[build-dependencies]
+# Bakes the wgpu shader library embedded by the render-capable play backend's
+# offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
+# the headless `render_frame` path has the `ShaderVariantCache` the material and
+# UI GPU pipelines require.
+acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false }

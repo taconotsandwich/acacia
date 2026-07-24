@@ -51,6 +51,20 @@ pub(super) fn build_physics_app() -> App {
     app
 }
 
+// Open a GPU device on the Acacia RHI wgpu backend for the offscreen render
+// app. Explicit backend selection (rather than the native linked default) keeps
+// the device backend aligned with the wgpu shader library baked into this crate.
+#[cfg(feature = "editor-package-acacia-render")]
+fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
+    acacia_gpu::GpuDevice::new_with_backend_factory(
+        None,
+        &acacia_gpu::GraphicsConfig::default(),
+        "wgpu",
+        std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+    )
+    .ok()
+}
+
 #[cfg(feature = "editor-package-acacia-render")]
 pub(super) fn build_render_app() -> App {
     let mut app = App::new();
@@ -60,7 +74,26 @@ pub(super) fn build_render_app() -> App {
     app.add_plugin(Render3DPlugin);
     #[cfg(not(feature = "editor-package-acacia-render3d"))]
     app.add_plugin(RenderCorePlugin);
-    app.add_plugin(GpuPlugin);
+    // The offscreen render app embeds a wgpu-baked shader library, so its GPU
+    // device must run on the Acacia RHI wgpu backend for the baked artifacts to
+    // match the linked backend -- the native `GpuPlugin` default is Metal on
+    // macOS, which the wgpu library has no artifact for. Mirrors the editor
+    // shell's viewport GPU. Absent a device the caller reports "no GPU adapter"
+    // and skips gracefully.
+    if let Some(gpu) = create_offscreen_gpu() {
+        GpuPlugin::insert_device(&mut app, gpu);
+    }
+    // The material and UI GPU pipelines require a `ShaderVariantCache` (routed
+    // through Acacia RHI). Install the asset server and baked shader library
+    // before the render plugins so the headless offscreen route renders
+    // geometry and UI overlays instead of a bare clear.
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_plugin(acacia_shader::ShaderPlugin::new(std::sync::Arc::new(
+        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
+            "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
+        )))
+        .expect("editor runtime shader library must be a valid baked artifact"),
+    )));
     #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(UnlitPlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]
