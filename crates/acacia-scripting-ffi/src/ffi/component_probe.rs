@@ -129,10 +129,10 @@ mod tests {
         feature = "acacia-particles3d"
     ))]
     use super::*;
-    #[cfg(feature = "internal-core3d")]
-    use acacia_ecs::LocalTransform3D;
     #[cfg(all(feature = "internal-core3d", feature = "internal-core2d"))]
     use acacia_ecs::LocalTransform2D;
+    #[cfg(feature = "internal-core3d")]
+    use acacia_ecs::LocalTransform3D;
     #[cfg(any(
         feature = "internal-core3d",
         all(feature = "acacia-render2d", feature = "acacia-physics2d"),

@@ -498,7 +498,11 @@ mod tests {
         // rebuilt, and repositioned to its canonical home after composite --
         // exactly where a Replace would land it. build_feature must never run.
         let mut pipeline = RenderPipeline::new();
-        for id in ["acacia::render2d", "acacia::ui_overlay", "acacia::composite"] {
+        for id in [
+            "acacia::render2d",
+            "acacia::ui_overlay",
+            "acacia::composite",
+        ] {
             pipeline.add_feature(Box::new(TaggedFeature {
                 id,
                 tag: "baseline",
@@ -519,13 +523,20 @@ mod tests {
         let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
         assert_eq!(
             ids,
-            vec!["acacia::render2d", "acacia::composite", "acacia::ui_overlay"]
+            vec![
+                "acacia::render2d",
+                "acacia::composite",
+                "acacia::ui_overlay"
+            ]
         );
         let overlay = info
             .iter()
             .find(|f| f.id == "acacia::ui_overlay")
             .expect("overlay present");
-        assert_eq!(overlay.name, "baseline", "kept instance must not be rebuilt");
+        assert_eq!(
+            overlay.name, "baseline",
+            "kept instance must not be rebuilt"
+        );
     }
 
     #[test]

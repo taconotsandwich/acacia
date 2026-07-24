@@ -138,11 +138,12 @@ impl SerializedReferenceTable {
         for (rid, entry) in self.entries() {
             let entry_error = |error: ReferenceTableError| format!("RID {rid}: {error}");
             let reference_id = ReferenceId::new(rid).map_err(entry_error)?;
-            let (canonical_type_id, canonical_payload) = schema.canonicalize_reference_payload(
-                entry.type_id,
-                &ReferencePayload::new(entry.fixed.clone(), entry.dynamic.clone()),
-            )
-            .map_err(entry_error)?;
+            let (canonical_type_id, canonical_payload) = schema
+                .canonicalize_reference_payload(
+                    entry.type_id,
+                    &ReferencePayload::new(entry.fixed.clone(), entry.dynamic.clone()),
+                )
+                .map_err(entry_error)?;
             transaction
                 .insert_loaded(reference_id, canonical_type_id, canonical_payload)
                 .map_err(entry_error)?;

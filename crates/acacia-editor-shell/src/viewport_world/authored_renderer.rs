@@ -92,17 +92,16 @@ fn resolve_asset_table(
     let id = reference
         .parse::<AssetId>()
         .map_err(|_| format!("renderer asset reference '{reference}' is not a valid asset id"))?;
-    let entry = registry
-        .lookup(id)
-        .ok_or_else(|| format!("renderer asset '{reference}' is not registered in assets.registry"))?;
+    let entry = registry.lookup(id).ok_or_else(|| {
+        format!("renderer asset '{reference}' is not registered in assets.registry")
+    })?;
     read_data_table(&project_root.join(&entry.path))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
-    toml::from_str(&text)
-        .map_err(|error| format!("failed to parse {}: {error}", path.display()))
+    toml::from_str(&text).map_err(|error| format!("failed to parse {}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -168,7 +167,9 @@ enabled = ["acacia-render3d"]
         write_file(
             project_dir,
             "rendering/default_renderer.acaciadata",
-            &format!("type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{BLOOM_FEATURE_ID}\"]\n"),
+            &format!(
+                "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{BLOOM_FEATURE_ID}\"]\n"
+            ),
         );
         write_file(
             project_dir,

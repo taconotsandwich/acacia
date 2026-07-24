@@ -208,9 +208,8 @@ fn generated_ffi_retention_is_package_gated() {
     assert!(output.contains(
         "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
     ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-render2d\")]\n        fn acacia_animator2d_play();"
-        ));
+    assert!(output
+        .contains("#[cfg(feature = \"acacia-render2d\")]\n        fn acacia_animator2d_play();"));
     assert!(output.contains(
             "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
         ));

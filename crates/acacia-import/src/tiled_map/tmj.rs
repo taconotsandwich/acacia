@@ -83,10 +83,7 @@ fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
 fn parse_tmj_tileset_ref(value: &Value) -> Result<TilesetRef, TiledParseError> {
     let first_gid = req_u32(value, "firstgid")?;
     if let Some(source) = optional_string_value(value, "source", "tileset.source")? {
-        return Ok(TilesetRef::External {
-            first_gid,
-            source,
-        });
+        return Ok(TilesetRef::External { first_gid, source });
     }
 
     Ok(TilesetRef::Embedded {
@@ -254,10 +251,12 @@ fn optional_bool(
 ) -> Result<bool, TiledParseError> {
     match value.get(key) {
         None => Ok(default),
-        Some(value) => value.as_bool().ok_or_else(|| TiledParseError::InvalidValue {
-            field: field.to_string(),
-            value: value.to_string(),
-        }),
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| TiledParseError::InvalidValue {
+                field: field.to_string(),
+                value: value.to_string(),
+            }),
     }
 }
 

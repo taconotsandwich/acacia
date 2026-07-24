@@ -228,7 +228,11 @@ pub(super) fn build_pipeline_from_config(
             skybox_config = skybox_config_from_settings(&feature_config.settings)?;
         }
 
-        let feature = build_feature(&feature_config.id, &feature_config.settings, builtin_context)?;
+        let feature = build_feature(
+            &feature_config.id,
+            &feature_config.settings,
+            builtin_context,
+        )?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
     }
     if let Err(errors) = pipeline.validate() {

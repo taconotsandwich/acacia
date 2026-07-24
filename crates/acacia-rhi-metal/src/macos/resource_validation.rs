@@ -54,9 +54,10 @@ pub(super) fn buffer_resource_options(
             MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
             Some(AddressSpace::Separate),
         ) => MTLResourceOptions::StorageModeManaged,
-        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
-            MTLResourceOptions::StorageModeShared
-        }
+        (
+            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
+            _,
+        ) => MTLResourceOptions::StorageModeShared,
     }
 }
 
@@ -258,9 +259,10 @@ pub(super) fn texture_storage_mode(
             MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
             Some(AddressSpace::Separate),
         ) => MTLStorageMode::Managed,
-        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
-            MTLStorageMode::Shared
-        }
+        (
+            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
+            _,
+        ) => MTLStorageMode::Shared,
     }
 }
 
@@ -517,11 +519,7 @@ mod memory_policy_tests {
                 texture_storage_mode(intent, Some(AddressSpace::Separate)),
                 MTLStorageMode::Managed
             );
-            for uncertain in [
-                None,
-                Some(AddressSpace::Mixed),
-                Some(AddressSpace::Unknown),
-            ] {
+            for uncertain in [None, Some(AddressSpace::Mixed), Some(AddressSpace::Unknown)] {
                 assert_eq!(
                     buffer_resource_options(intent, uncertain),
                     MTLResourceOptions::StorageModeShared
@@ -548,11 +546,7 @@ mod memory_policy_tests {
 
     #[test]
     fn uncertain_memory_topologies_choose_the_coherent_policy() {
-        for address_space in [
-            None,
-            Some(AddressSpace::Mixed),
-            Some(AddressSpace::Unknown),
-        ] {
+        for address_space in [None, Some(AddressSpace::Mixed), Some(AddressSpace::Unknown)] {
             assert_eq!(
                 buffer_resource_options(MemoryIntent::CpuReadback, address_space),
                 MTLResourceOptions::StorageModeShared

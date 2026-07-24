@@ -52,11 +52,7 @@ pub(crate) fn adapter_info(index: u32, device: &ProtocolObject<dyn MTLDevice>) -
     }
 }
 
-fn device_class(
-    location: MTLDeviceLocation,
-    low_power: bool,
-    removable: bool,
-) -> DeviceClass {
+fn device_class(location: MTLDeviceLocation, low_power: bool, removable: bool) -> DeviceClass {
     if removable || location == MTLDeviceLocation::External {
         DeviceClass::External
     } else if low_power {

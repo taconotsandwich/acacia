@@ -148,8 +148,8 @@ fn parse_tmx_tileset_ref_empty(
         }
     }
 
-    let first_gid = first_gid
-        .ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
+    let first_gid =
+        first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source_opt {
         Ok(TilesetRef::External { first_gid, source })
     } else {
@@ -178,8 +178,8 @@ fn parse_tmx_tileset_ref(
         }
     }
 
-    let first_gid = first_gid
-        .ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
+    let first_gid =
+        first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source {
         skip_element(reader)?;
         return Ok(TilesetRef::External { first_gid, source });
@@ -397,21 +397,17 @@ fn parse_tmx_object_layer(
 }
 
 fn parse_u32(field: &str, value: &str) -> Result<u32, TiledParseError> {
-    value
-        .parse()
-        .map_err(|_| TiledParseError::InvalidValue {
-            field: field.to_string(),
-            value: value.to_string(),
-        })
+    value.parse().map_err(|_| TiledParseError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+    })
 }
 
 fn parse_f64(field: &str, value: &str) -> Result<f64, TiledParseError> {
-    value
-        .parse()
-        .map_err(|_| TiledParseError::InvalidValue {
-            field: field.to_string(),
-            value: value.to_string(),
-        })
+    value.parse().map_err(|_| TiledParseError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+    })
 }
 
 fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {

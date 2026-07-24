@@ -161,10 +161,9 @@ acacia-runtime feature \"tracing-max-off\"\n";
          \u{251c}\u{2500}\u{2500} not_serde_json v1.0.0\n"
     ))
     .expect("substring lookalikes are not forbidden crates");
-    assert!(validate_feature_tree(&format!(
-        "{exact}\u{2514}\u{2500}\u{2500} ash v0.38.0\n"
-    ))
-    .is_err());
+    assert!(
+        validate_feature_tree(&format!("{exact}\u{2514}\u{2500}\u{2500} ash v0.38.0\n")).is_err()
+    );
     assert!(
         validate_feature_tree(&format!("{exact}acacia-gpu feature \"editor-backend\"\n")).is_err()
     );

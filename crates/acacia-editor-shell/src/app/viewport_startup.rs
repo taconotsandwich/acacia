@@ -169,10 +169,12 @@ fn apply_project_renderer_to_game_view(
     let Some(open_project_root) = loaded_project_root(session) else {
         return;
     };
-    let outcome = crate::viewport_world::compile_project_renderer(&open_project_root)
-        .and_then(|config| match config {
-            Some(config) => play_renderer.apply_authored_renderer(&config),
-            None => Ok(()),
+    let outcome =
+        crate::viewport_world::compile_project_renderer(&open_project_root).and_then(|config| {
+            match config {
+                Some(config) => play_renderer.apply_authored_renderer(&config),
+                None => Ok(()),
+            }
         });
     if let Err(err) = outcome {
         push_console_error(

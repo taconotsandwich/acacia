@@ -39,6 +39,9 @@ where
     });
 
     logic.on_format_value(|value, precision| {
-        SharedString::from(acacia_ui_controls::format_display(value, precision.max(0) as usize))
+        SharedString::from(acacia_ui_controls::format_display(
+            value,
+            precision.max(0) as usize,
+        ))
     });
 }

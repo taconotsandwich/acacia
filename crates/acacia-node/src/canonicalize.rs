@@ -114,10 +114,7 @@ mod tests {
         let mut components = acacia_binary::Table::new();
         let mut health = acacia_binary::Table::new();
         health.insert("current".to_string(), acacia_binary::Value::Integer(3));
-        components.insert(
-            "Health".to_string(),
-            acacia_binary::Value::Table(health),
-        );
+        components.insert("Health".to_string(), acacia_binary::Value::Table(health));
 
         let registry = registry_with_health();
         let (out, issues) = canonicalize_node_components(&node_file_with(components), &registry);
@@ -138,7 +135,10 @@ mod tests {
             &decoded.fields,
         )
         .unwrap();
-        assert_eq!(fields.get("current"), Some(&acacia_binary::Value::Integer(3)));
+        assert_eq!(
+            fields.get("current"),
+            Some(&acacia_binary::Value::Integer(3))
+        );
     }
 
     #[test]
@@ -149,8 +149,10 @@ mod tests {
             acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
 
-        let (out, issues) =
-            canonicalize_node_components(&node_file_with(components), &NodeComponentRegistry::new());
+        let (out, issues) = canonicalize_node_components(
+            &node_file_with(components),
+            &NodeComponentRegistry::new(),
+        );
 
         assert!(out.nodes[0].components.is_empty());
         assert_eq!(
@@ -164,10 +166,7 @@ mod tests {
         let mut components = acacia_binary::Table::new();
         let mut health = acacia_binary::Table::new();
         health.insert("bogus".to_string(), acacia_binary::Value::Integer(1));
-        components.insert(
-            "Health".to_string(),
-            acacia_binary::Value::Table(health),
-        );
+        components.insert("Health".to_string(), acacia_binary::Value::Table(health));
 
         let registry = registry_with_health();
         let (out, issues) = canonicalize_node_components(&node_file_with(components), &registry);

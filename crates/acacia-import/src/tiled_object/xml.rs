@@ -346,21 +346,17 @@ fn parse_property_attrs(
 }
 
 fn parse_u32(field: &str, value: &str) -> Result<u32, TiledParseError> {
-    value
-        .parse()
-        .map_err(|_| TiledParseError::InvalidValue {
-            field: field.to_string(),
-            value: value.to_string(),
-        })
+    value.parse().map_err(|_| TiledParseError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+    })
 }
 
 fn parse_f64(field: &str, value: &str) -> Result<f64, TiledParseError> {
-    value
-        .parse()
-        .map_err(|_| TiledParseError::InvalidValue {
-            field: field.to_string(),
-            value: value.to_string(),
-        })
+    value.parse().map_err(|_| TiledParseError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+    })
 }
 
 fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {

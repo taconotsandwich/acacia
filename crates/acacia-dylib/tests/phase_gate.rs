@@ -532,10 +532,8 @@ fn test_symbol_value_present_absent_and_unknown() {
         .expect_err("an unknown plugin name must error");
     assert!(matches!(err, DylibError::NotLoaded { .. }), "got: {err:?}");
 
-    let err = unsafe {
-        registry.symbol_value::<extern "C" fn()>("test_plugin", b"bad\0symbol")
-    }
-    .expect_err("a malformed symbol name must not be reported as absent");
+    let err = unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"bad\0symbol") }
+        .expect_err("a malformed symbol name must not be reported as absent");
     assert!(
         matches!(err, DylibError::SymbolLookupFailed { .. }),
         "got: {err:?}"

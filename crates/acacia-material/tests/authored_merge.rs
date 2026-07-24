@@ -93,7 +93,9 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+        "ldr",
+    )));
     pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
     pipeline
 }
@@ -162,7 +164,11 @@ settings = { threshold = 1.0, intensity = 0.8, scatter = 0.7, max_iterations = 6
     // Inserted directly before tonemap, after skybox -- its canonical home.
     assert!(skybox < bloom, "bloom must follow skybox");
     assert!(bloom < tonemap, "bloom must precede tonemap");
-    assert_eq!(bloom + 1, tonemap, "bloom must sit immediately before tonemap");
+    assert_eq!(
+        bloom + 1,
+        tonemap,
+        "bloom must sit immediately before tonemap"
+    );
 }
 
 #[test]
@@ -366,7 +372,9 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+        "ldr",
+    )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -398,7 +406,11 @@ enabled = true
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
-        vec!["acacia::render2d", "acacia::composite", "acacia::ui_overlay"]
+        vec![
+            "acacia::render2d",
+            "acacia::composite",
+            "acacia::ui_overlay"
+        ]
     );
     let overlay = info
         .iter()
@@ -413,7 +425,9 @@ enabled = true
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+        "ldr",
+    )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -442,7 +456,11 @@ enabled = true
     let ids = pipeline_ids(&world);
     assert_eq!(
         ids,
-        vec!["acacia::render2d", "acacia::composite", "acacia::ui_overlay"]
+        vec![
+            "acacia::render2d",
+            "acacia::composite",
+            "acacia::ui_overlay"
+        ]
     );
 }
 
@@ -554,7 +572,9 @@ enabled = true
         .find(|feature| feature.id == "acacia::render2d")
         .expect("render2d present");
     assert!(
-        render2d.produces.contains(&PipelineSlot::Color("ldr".into())),
+        render2d
+            .produces
+            .contains(&PipelineSlot::Color("ldr".into())),
         "render2d must still target the ldr intermediate, got {:?}",
         render2d.produces
     );
@@ -567,7 +587,9 @@ enabled = true
         .find(|feature| feature.id == "acacia::ui_overlay")
         .expect("overlay present");
     assert!(
-        overlay.requires.contains(&PipelineSlot::Color("ldr".into())),
+        overlay
+            .requires
+            .contains(&PipelineSlot::Color("ldr".into())),
         "ui_overlay must require the ldr intermediate on a combined pipeline, got {:?}",
         overlay.requires
     );

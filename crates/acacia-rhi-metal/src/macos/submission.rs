@@ -95,8 +95,9 @@ impl MetalDevice {
                             })?;
                     let encoder = command_buffer.blitCommandEncoder().ok_or_else(|| {
                         RhiError::DeviceLost {
-                            reason: "Metal could not create a managed-buffer synchronization encoder"
-                                .to_string(),
+                            reason:
+                                "Metal could not create a managed-buffer synchronization encoder"
+                                    .to_string(),
                         }
                     })?;
                     encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));

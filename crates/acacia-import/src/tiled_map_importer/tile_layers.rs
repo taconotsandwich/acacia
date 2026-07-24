@@ -51,8 +51,7 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
                 let resolved = tileset_infos.iter().any(|tileset| {
-                    gid >= tileset.first_gid
-                        && gid - tileset.first_gid < tileset.tile_count
+                    gid >= tileset.first_gid && gid - tileset.first_gid < tileset.tile_count
                 });
                 if !resolved {
                     return Err(AssetRegistryError::Import(format!(
@@ -162,11 +161,7 @@ pub(super) fn emit_tile_layer_data(
             }
 
             debug_assert!(
-                emitted_for_layer > 0
-                    || tile_layer
-                        .data
-                        .iter()
-                        .all(|gid| gid & GID_TILE_MASK == 0)
+                emitted_for_layer > 0 || tile_layer.data.iter().all(|gid| gid & GID_TILE_MASK == 0)
             );
         }
         // Object layers do not influence sort_order; the existing
