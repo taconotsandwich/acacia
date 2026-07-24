@@ -251,12 +251,10 @@ fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
     latest
 }
 
-fn write_ui_fixture(project: &std::path::Path) {
+fn write_ui_fixture(project: &std::path::Path) -> std::path::PathBuf {
     let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
-    std::fs::write(
-        ui_dir.join("hud.html"),
-        r##"
+    let hud_html = r##"
         <html>
           <head>
             <style>
@@ -272,9 +270,8 @@ fn write_ui_fixture(project: &std::path::Path) {
             <panel id="hud-panel"></panel>
           </body>
         </html>
-        "##,
-    )
-    .expect("write UI document");
+        "##;
+    std::fs::write(ui_dir.join("hud.html"), hud_html).expect("write UI document");
     std::fs::write(
         project.join("assets.registry"),
         format!(
@@ -289,6 +286,54 @@ type_name = "UIDocument"
         ),
     )
     .expect("write registry");
+    // The viewport hydrates UI documents from the project import cache (not the
+    // raw source), so author the imported artifact the renderer reads back and
+    // return the exact-target import directory the test points the viewport at.
+    author_ui_import_cache(project, UI_DOCUMENT_ID, hud_html)
+}
+
+// Author the imported UI-document artifact the viewport reads from the project
+// import cache: the exact output bytes under the default target profile plus the
+// manifest entry that validates and locates them. Returns the exact-target import
+// directory (`cache_root/<profile>`) for `set_mesh_cache_dir`.
+fn author_ui_import_cache(
+    project_root: &std::path::Path,
+    asset_id: &str,
+    html: &str,
+) -> std::path::PathBuf {
+    use acacia_asset::{ImportManifest, ImportRecord, ImportTarget, ManifestOutput};
+    let cache_root = acacia_asset::project_import_cache_dir(project_root);
+    let profile = ImportTarget::default().cache_key();
+    let profile_dir = cache_root.join(&profile);
+    std::fs::create_dir_all(&profile_dir).expect("create import profile dir");
+    let output_path = profile_dir.join(format!("{asset_id}.uidoc"));
+    std::fs::write(&output_path, html.as_bytes()).expect("write imported UI document");
+    let mut manifest = ImportManifest::new();
+    manifest
+        .upsert(ImportRecord {
+            source_path: "assets/ui/hud.html".to_string(),
+            profile_name: profile,
+            importer_id: "test.viewport_render".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: format!("input-{asset_id}"),
+            fingerprint_inputs: Vec::new(),
+            dependency_snapshots: Vec::new(),
+            outputs: vec![ManifestOutput {
+                asset_id: asset_id.parse().expect("valid asset id"),
+                subasset: None,
+                type_name: "UIDocument".to_string(),
+                output_path: output_path.to_string_lossy().to_string(),
+                output_hash: acacia_asset::hash_file(&output_path).expect("hash output"),
+                dependencies: Vec::new(),
+            }],
+        })
+        .expect("record import output");
+    std::fs::write(
+        cache_root.join("import.manifest"),
+        manifest.to_toml().expect("manifest toml"),
+    )
+    .expect("write import manifest");
+    profile_dir
 }
 
 #[test]
@@ -300,9 +345,10 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    write_ui_fixture(project.path());
+    let cache_dir = write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
+    renderer.set_mesh_cache_dir(cache_dir);
     renderer.set_world(&ui_world()).expect("load UI world");
 
     let bytes = render_ready(&mut renderer);
@@ -323,9 +369,10 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    write_ui_fixture(project.path());
+    let cache_dir = write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
+    renderer.set_mesh_cache_dir(cache_dir);
     renderer
         .set_world(&camera_ui_world())
         .expect("load screen-space camera UI world");
@@ -348,9 +395,10 @@ fn editor_viewport_renders_world_space_ui_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    write_ui_fixture(project.path());
+    let cache_dir = write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
+    renderer.set_mesh_cache_dir(cache_dir);
     renderer
         .set_world(&world_ui_world())
         .expect("load world-space UI world");
