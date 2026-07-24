@@ -36,18 +36,20 @@ export component FieldEditorRow inherits Rectangle {
     // narrow inspector nor starves the value widget on a wide one.
     property <length> label-column: Math.max(72px, Math.min(128px, root.width * 0.30));
     // One inset for every target type: the label column must not jump when the
-    // selection moves between a node, an asset, and the project settings. Field
-    // labels own the shared text column at Theme.text-column (18px); the section
-    // titles above them outdent LEFT to the leading content inset so a title
-    // reads as the parent of its fields without spending any field-row width on
-    // the hierarchy -- the labels keep the full column here. The override accent
-    // gutter stays at the leading content inset to the column's left.
+    // selection moves between a node, an asset, and the project settings. Section
+    // titles own the shared text column at Theme.text-column (18px); the field
+    // labels nest one Theme.indent-step deeper (text-column + indent-step) INSIDE
+    // their label column so each reads as a child of the section title above it.
+    // The value column is pinned at Theme.text-column + label-column, so the
+    // label nesting costs zero value width and the value boxes never move. The
+    // override accent gutter stays at the leading content inset to the column's
+    // left.
     property <length> leading-padding: Theme.content-inset;
     property <length> gutter-x: root.leading-padding;
-    property <length> label-x: Theme.text-column;
+    property <length> label-x: Theme.text-column + Theme.indent-step;
     property <length> value-x: root.stacked-value
         ? root.leading-padding + 8px
-        : root.label-x + root.label-column + 4px;
+        : Theme.text-column + root.label-column + 4px;
     // Array element rows (array-index >= 0) reserve a right-side strip for the
     // move-up / move-down / remove structure buttons; the value area shrinks to
     // make room. The "array-header" row's add button sits in the value strip
@@ -99,7 +101,7 @@ export component FieldEditorRow inherits Rectangle {
     InspectorText {
         x: root.label-x;
         y: root.label-y;
-        width: root.stacked-value ? Math.max(0px, root.width - root.label-x - 10px) : root.label-column;
+        width: root.stacked-value ? Math.max(0px, root.width - root.label-x - 10px) : Math.max(0px, root.label-column - Theme.indent-step);
         height: root.label-height;
         text: root.item.name;
         content-color: root.item.is-overridden ? Theme.text : Theme.dim-text;

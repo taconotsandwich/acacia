@@ -350,9 +350,6 @@ export component DisclosureChevron inherits Rectangle {
     in property <bool> expanded;
     in property <bool> enabled: true;
     in property <string> tooltip;
-    // Glyph size, overridable so a caller in a tight gutter can shrink the
-    // chevron; defaults to the shared compact icon size for every list/tree row.
-    in property <length> icon-size: Theme.icon-size-sm;
     callback toggled;
 
     property <string> effective-tooltip: root.tooltip != ""
@@ -367,7 +364,7 @@ export component DisclosureChevron inherits Rectangle {
         width: 100%;
         source: root.expanded ? Icons.chevron-down : Icons.chevron-right;
         tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.15);
-        icon-size: root.icon-size;
+        icon-size: Theme.icon-size-sm;
         y-nudge: Theme.baseline-nudge;
     }
 

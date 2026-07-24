@@ -400,7 +400,7 @@ fn all_panel_insets_use_content_inset() {
     // so every indent level shifts together; deeper columns add their delta.
     for needle in [
         "property <length> checkbox-x: Theme.content-inset;",
-        "property <length> chevron-x: Theme.content-inset / 2;",
+        "property <length> chevron-x: Theme.content-inset;",
         "property <length> leading-padding: Theme.content-inset;",
     ] {
         assert!(
@@ -408,6 +408,15 @@ fn all_panel_insets_use_content_inset() {
             "inspector.slint must anchor its leading column to the constant: `{needle}`"
         );
     }
+
+    // The inspector's field-row labels nest one indent step deeper than the
+    // shared section-title text column (Theme.text-column), so a section title
+    // reads as the parent of the fields beneath it. Pinning the exact expression
+    // guards against a regression back to a flat (or outdented-title) hierarchy.
+    assert!(
+        inspector_src.contains("property <length> label-x: Theme.text-column + Theme.indent-step;"),
+        "inspector.slint must nest field labels one indent step inside the label column"
+    );
 
     // No normalized header/row leading inset still uses the legacy per-strip
     // (`panel-pad-h`) or per-row (`row-pad-h`) horizontal pads: those left a

@@ -495,13 +495,13 @@ export global Theme {
     // their delta on top, so relative offsets between levels are preserved.
     out property <length> content-inset: 8px;
 
-    // Inspector field-label column: field-row labels begin here, one step right
-    // of the leading content inset. Section-header TITLES outdent LEFT to the
-    // content inset (see headers.slint) so a title reads as the parent of the
-    // fields beneath it without costing any field-row width -- the hierarchy
-    // comes from the title's outdented x, not from indenting the labels. One
-    // constant so field labels stay on the same x across node, asset, and
-    // settings targets.
+    // Inspector section-title column: section-header titles begin here, one step
+    // right of the leading content inset so the fold chevron sits in the gutter
+    // to its left. The field-row labels beneath a section nest one indent step
+    // deeper (text-column + indent-step, see field_editor.slint) INSIDE their
+    // label column so they read as children of the section title while the value
+    // boxes stay put. One constant so section titles stay on the same x
+    // regardless of whether the section carries an enable checkbox.
     out property <length> text-column: content-inset + 10px;
 
     // Header/toolbar strip insets (the dense action strips atop each panel).
