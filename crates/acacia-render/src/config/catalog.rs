@@ -208,6 +208,15 @@ fn short_type(authored_type: &str) -> &str {
         .unwrap_or(authored_type)
 }
 
+/// The full authored-feature catalog: every feature id a compiled renderer may
+/// reference, paired with its authored asset type, authoring domain, and the
+/// package that implements it. Exposed so downstream parity tests can check that
+/// a build's populated constructor registry covers exactly these features.
+#[must_use]
+pub fn authored_feature_catalog() -> &'static [AuthoredFeatureDescriptor] {
+    FEATURES
+}
+
 #[must_use]
 pub fn authored_feature_descriptor(
     authored_type: &str,

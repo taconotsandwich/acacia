@@ -5,14 +5,17 @@ use serde::Serialize;
 mod catalog;
 mod compiler;
 mod merge;
+mod registry;
+pub mod settings;
 mod validation;
 
 pub use catalog::{
-    authored_feature_descriptor, authored_feature_required_package, AuthoredFeatureDescriptor,
-    AuthoredFeatureDomain, RendererContext,
+    authored_feature_catalog, authored_feature_descriptor, authored_feature_required_package,
+    AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
 };
 pub use compiler::compile_authored_renderer;
 pub use merge::merge_pipeline_config_into;
+pub use registry::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
     validate_renderer_asset_type,
