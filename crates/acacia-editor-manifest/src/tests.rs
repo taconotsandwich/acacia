@@ -444,6 +444,88 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     }
 }
 
+/// Drift guard: walk every builtin descriptor and prove its package
+/// attribution is deliberate. A component may resolve to the always-enabled
+/// core package only if it is on the explicit core allowlist (`Layers` /
+/// `Disabled`); anything else that lands on `component_package_id`'s silent
+/// `_ => REQUIRED_ENGINE_PACKAGE` fallback turns this red. That keeps the
+/// editor's Add Component package filter aligned with the build-side authoring
+/// provenance instead of silently attributing new components to core (which
+/// would offer them in every project regardless of composition).
+#[test]
+fn every_builtin_component_has_a_deliberate_package_attribution() {
+    // The authoring components genuinely owned by the always-enabled core
+    // package: `Layers` (`acacia.core.Layers`) and `Disabled`
+    // (`acacia.core.Disabled`), both registered by `NodePlugin`. Any other name
+    // resolving to core means a component was misattributed to the fallback.
+    const CORE_ALLOWLIST: &[&str] = &["Layers", "Disabled"];
+
+    let manifest = build_builtin_manifest();
+    let drifted: Vec<&str> = manifest
+        .components
+        .iter()
+        .filter(|component| component_package_id(&component.name) == REQUIRED_ENGINE_PACKAGE)
+        .map(|component| component.name.as_str())
+        .filter(|name| !CORE_ALLOWLIST.contains(name))
+        .collect();
+    assert!(
+        drifted.is_empty(),
+        "these components fall through to the silent core-package fallback: {drifted:?}; \
+         add an explicit `component_package_id` arm for each one's owning engine package \
+         (or, if genuinely core-owned, to CORE_ALLOWLIST)"
+    );
+}
+
+/// Every package id `component_package_id` can return must name a real engine
+/// package (the always-enabled core package, or a catalog spec). This walks
+/// the harvested attributions plus the arms the headless harvest does not
+/// exercise (`GraphView`), so a typo or a stale package id fails loudly rather
+/// than filtering that component out of every project.
+#[test]
+fn every_resolvable_package_id_is_a_catalog_engine_package() {
+    let catalog = acacia_engine_packages::catalog();
+    let is_engine_package =
+        |id: &str| id == REQUIRED_ENGINE_PACKAGE || catalog.iter().any(|spec| spec.id == id);
+
+    let manifest = build_builtin_manifest();
+    let mut ids: Vec<&str> = manifest
+        .components
+        .iter()
+        .map(|component| component_package_id(&component.name))
+        .collect();
+    // `GraphView` maps to `acacia-graph` but is not harvested by the headless
+    // manifest build (no graph plugin is added), so validate its arm directly.
+    ids.push(component_package_id("GraphView"));
+
+    for id in ids {
+        assert!(
+            is_engine_package(id),
+            "component_package_id returned `{id}`, which is not an engine catalog package"
+        );
+    }
+}
+
+/// Spot-check the corrected attributions against the build-side authoring
+/// provenance: the 2D lights belong to `acacia-light2d` (not `acacia-render2d`),
+/// `GraphView` to `acacia-graph`, and `Layers` to the core package.
+#[test]
+fn spot_check_component_package_attributions() {
+    for light in [
+        "PointLight2D",
+        "DirectionalLight2D",
+        "AmbientLight2D",
+        "ShadowCaster2D",
+    ] {
+        assert_eq!(
+            component_package_id(light),
+            "acacia-light2d",
+            "{light} belongs to acacia-light2d"
+        );
+    }
+    assert_eq!(component_package_id("GraphView"), "acacia-graph");
+    assert_eq!(component_package_id("Layers"), REQUIRED_ENGINE_PACKAGE);
+}
+
 fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
     manifest
         .components

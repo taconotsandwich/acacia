@@ -186,7 +186,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Camera3D"
         | "MeshFilter3D"
         | "MeshRenderer3D"
+        | "SkinnedMeshRenderer3D"
         | "BillboardRenderer3D"
+        | "Decal3D"
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
@@ -199,7 +201,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
             "acacia-physics2d"
         }
 
-        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => {
+        // NB: the 3D collider-props authoring descriptor registers under the
+        // bare name `ColliderProps` (its `Component::name`), not `ColliderProps3D`.
+        "Rigidbody3D" | "Collider3D" | "ColliderProps" | "CharacterController3D" | "Joint3D" => {
             "acacia-physics3d"
         }
 
@@ -207,7 +211,15 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",
 
         "RootMotionDelta" => "acacia-animation",
-        "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "acacia-animation",
+        "SkeletonRef"
+        | "PoseOutput"
+        | "SocketAttachment"
+        | "Animator3D"
+        | "SkinningData"
+        | "SkinRef"
+        | "MorphTargetRef"
+        | "MorphWeights"
+        | "TransformAnimationTarget3D" => "acacia-animation",
 
         "Tilemap"
         | "TilemapAnimator"
@@ -216,7 +228,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TilemapColliderChild" => "acacia-tilemap",
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            "acacia-render2d"
+            "acacia-light2d"
         }
 
         "NavMeshSurface"
@@ -226,14 +238,26 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
-        "Terrain" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" => "acacia-terrain",
+        "Terrain"
+        | "TerrainTile"
+        | "TerrainCollider"
+        | "TerrainGpuStorage"
+        | "TerrainStreamingSource" => "acacia-terrain",
         "Cloth3D" | "ClothMeshOutput" => "acacia-cloth",
 
         "ParticleEmitter" => "acacia-particles3d",
         "ParticleEmitter2D" => "acacia-particles2d",
 
         "UICanvas" => "acacia-ui",
+        "GraphView" => "acacia-graph",
         "VideoPlayer" => "acacia-video",
+
+        // `Layers` (`acacia.core.Layers`) and `Disabled` (`acacia.core.Disabled`)
+        // are the authoring components owned by the always-enabled core package
+        // (`NodePlugin` registers them). Naming them explicitly keeps them out of
+        // the silent `_` fallback so the drift guard can treat core as a
+        // deliberate attribution here and a bug everywhere else.
+        "Layers" | "Disabled" => REQUIRED_ENGINE_PACKAGE,
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }
