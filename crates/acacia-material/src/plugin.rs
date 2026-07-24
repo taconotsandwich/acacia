@@ -2,6 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, World};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
 use acacia_loader::AssetServer;
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::shadow::{ShadowConfig, ShadowState};
 use acacia_render::{
     invalidate_mesh_gpu_cache_system, ImmediateDepthFeature, ImmediateOverlayFeature,
@@ -59,6 +60,13 @@ impl Plugin for UnlitPlugin {
         if app.world.get_resource::<RenderPipeline>().is_none() {
             app.add_resource(RenderPipeline::new());
         }
+
+        // Register constructors for every authored feature this render3d package
+        // owns. UnlitPlugin is the base plugin every render3d composition adds, so
+        // the registry mirrors the compiled package composition by construction.
+        crate::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
+            &mut app.world,
+        ));
 
         // Ensure AssetServer exists and register the material loader
         if app.world.get_resource::<AssetServer>().is_none() {

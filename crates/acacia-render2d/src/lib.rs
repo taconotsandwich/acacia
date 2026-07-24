@@ -118,7 +118,9 @@ pub use render_feature::{
     Render2DDrawRegistry, Render2DFeature, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
-pub use render_plugin::{Render2DPlugin, SpriteRenderPrepPlugin};
+pub use render_plugin::{
+    register_authored_feature_constructors, Render2DPlugin, SpriteRenderPrepPlugin,
+};
 #[cfg(feature = "render")]
 pub use render_resources::SpriteRenderResources;
 #[cfg(feature = "render")]

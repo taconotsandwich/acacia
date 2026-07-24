@@ -1,6 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature, UiScreenCameraDrawList,
@@ -110,6 +111,13 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     {
         crate::canvas_serde::register_ui_canvas_descriptor(registry);
     }
+
+    // Register the three UI overlay constructors this package owns. Hosted in
+    // acacia-ui-paint (which owns the concrete feature types) and called from the
+    // shared build path so both UiPlugin variants register the same set.
+    acacia_ui_paint::register_authored_feature_constructors(
+        RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
+    );
 
     if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
         insert_ui_overlay_feature(pipeline, overlay_target);

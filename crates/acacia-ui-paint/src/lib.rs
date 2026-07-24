@@ -1,3 +1,4 @@
+pub mod authored_features;
 pub mod batch;
 pub mod batcher;
 pub mod feature;
@@ -9,6 +10,7 @@ pub mod pipeline;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 
+pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
     BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
     UiScreenCameraDrawList, UiWorldSpaceDrawList,

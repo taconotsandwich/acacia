@@ -5,6 +5,7 @@
 //! pipeline can opt out by bundling only `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::atlas_upload::register_atlas_upload_system;
@@ -35,7 +36,21 @@ impl Plugin for Render2DPlugin {
             );
         }
         register_sprite_render_prep(app);
+        // Register the one authored feature this package owns. Render2DPlugin is
+        // only added when the composition includes acacia-render2d, so the
+        // registry mirrors the compiled package composition by construction.
+        register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
+            &mut app.world,
+        ));
     }
+}
+
+/// Register the constructor for the one authored feature `acacia-render2d` owns
+/// (`acacia::render2d`) into `registry`.
+pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
+    registry.register("acacia::render2d", |_settings, _context| {
+        Ok(Box::new(Render2DFeature::with_target("ldr")))
+    });
 }
 
 fn register_sprite_render_prep(app: &mut App) {
@@ -213,5 +228,38 @@ mod tests {
                 "acacia::light2d"
             ]
         );
+    }
+
+    #[test]
+    fn registers_exactly_the_render2d_catalog_feature() {
+        use acacia_render::config::authored_feature_catalog;
+
+        let mut registry = RenderFeatureConstructorRegistry::new();
+        register_authored_feature_constructors(&mut registry);
+        for descriptor in authored_feature_catalog() {
+            let expected = descriptor.required_package == "acacia-render2d";
+            assert_eq!(
+                registry.contains(descriptor.feature_id),
+                expected,
+                "feature {} presence must match its acacia-render2d ownership",
+                descriptor.feature_id
+            );
+        }
+    }
+
+    #[test]
+    fn constructs_render2d_feature_from_empty_settings() {
+        use acacia_render::config::RendererContext;
+
+        let mut registry = RenderFeatureConstructorRegistry::new();
+        register_authored_feature_constructors(&mut registry);
+        let feature = registry
+            .construct(
+                "acacia::render2d",
+                &acacia_binary::Table::new(),
+                RendererContext::Standard,
+            )
+            .expect("render2d constructs from empty settings");
+        assert_eq!(feature.id(), "acacia::render2d");
     }
 }
