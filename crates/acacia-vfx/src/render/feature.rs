@@ -129,7 +129,7 @@ impl RenderFeature for VfxBillboardFeature {
                     if entry.count == 0 {
                         continue;
                     }
-                    let view_bind_group = match key.view {
+                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
                         #[cfg(feature = "particles3d")]
                         VfxEmitterView::ThreeD => view.bind_group(),
                         #[cfg(feature = "particles2d")]
