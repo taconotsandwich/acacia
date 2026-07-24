@@ -2,6 +2,7 @@
 name = "acacia-editor-shell"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [package.metadata.cargo-machete]
 ignored = ["acacia-graph-view", "wgpu"]

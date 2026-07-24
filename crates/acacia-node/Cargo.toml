@@ -2,6 +2,7 @@
 name = "acacia-node"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [features]
 default = ["console", "managed-scripting", "dimension-2d", "dimension-3d"]

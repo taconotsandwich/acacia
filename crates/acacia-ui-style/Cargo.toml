@@ -2,6 +2,7 @@
 name = "acacia-ui-style"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [features]
 # W7: workspace-wide `server` feature gate. See

@@ -2,6 +2,7 @@
 name = "acacia-script-rs"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [features]
 # The plugin-side surface: the `#[script]` / `export_scripts!` macros and their

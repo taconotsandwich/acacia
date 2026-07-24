@@ -2,6 +2,7 @@
 name = "acacia-scripting-core"
 version = "0.1.0"
 edition = "2021"
+publish = false
 autobenches = false
 
 [features]

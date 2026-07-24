@@ -2,6 +2,7 @@
 name = "acacia-scripting-ffi"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [package.metadata.cargo-machete]
 ignored = ["acacia-post", "acacia-ui-layout"]

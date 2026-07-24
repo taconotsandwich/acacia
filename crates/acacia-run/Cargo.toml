@@ -2,6 +2,7 @@
 name = "acacia-run"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [dependencies]
 acacia-build = { path = "../acacia-build" }

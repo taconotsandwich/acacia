@@ -2,6 +2,7 @@
 name = "acacia-wgsl-minify"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Compile-time, line-count-preserving WGSL minifier used as a build dependency by the engine's renderer crates."
 
 [lib]

@@ -2,6 +2,7 @@
 name = "acacia-net"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # W7: dual rlib + cdylib so the C# bridge can load `libacacia_net.so`
 # (or `acacia_net.dll`, `libacacia_net.dylib`) by name via

@@ -2,6 +2,7 @@
 name = "acacia-vfx"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [features]
 default = ["particles2d", "particles3d", "physics-2d", "physics-3d"]

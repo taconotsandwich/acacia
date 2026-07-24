@@ -2,6 +2,7 @@
 name = "acacia-terrain-import"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "Source-format heightmap/splatmap import CLI for acacia-terrain."
 
 [[bin]]

@@ -2,6 +2,7 @@
 name    = "acacia-video"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [features]
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`

@@ -2,6 +2,7 @@
 name = "acacia-graph-view-build"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 [dependencies]
 acacia-graph-view = { path = "../acacia-graph-view" }
