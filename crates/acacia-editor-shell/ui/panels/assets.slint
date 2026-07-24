@@ -1,15 +1,15 @@
 import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatButton, FlatSlider } from "../widgets.slint";
-import { Tooltips, TooltipBubble } from "../tooltip.slint";
+import { AlignedIcon, AlignedText, FlatSlider } from "../widgets.slint";
+import { TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 import { AssetContent } from "asset_content.slint";
 
 // Asset browser panel: a two-pane browser under one full-width header. The header
 // strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
-// carries a leading "+ Create" button, the folder breadcrumb, and a search field.
+// carries the folder breadcrumb and a search field.
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
 // grid); a draggable splitter sets its width. The RIGHT side is a pure content
 // pane -- the wrapping thumbnail grid or dense list for assets directly in that
@@ -84,8 +84,7 @@ export component AssetsPanel inherits Rectangle {
     }
 
     // Full-width header strip: spans the WHOLE panel (over the folder pane too),
-    // matching Unity's Project window. Leading "+ Create" button, then the
-    // breadcrumb, then the search field.
+    // matching Unity's Project window. The breadcrumb, then the search field.
     Rectangle {
         x: 0px;
         y: 0px;
@@ -102,22 +101,6 @@ export component AssetsPanel inherits Rectangle {
             padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
-            // "+ Create" button: opens the SAME browser context menu as a
-            // right-click on empty space (creation / import / view actions). It
-            // anchors the native menu just under itself, read fresh from the
-            // button's absolute position at click time (absolute-position is not
-            // reactive, so it must be read synchronously here).
-            create-button := FlatButton {
-                icon: Icons.plus;
-                tooltip: "Create";
-                control-height: Theme.field-height;
-                clicked => {
-                    Tooltips.tooltip-text = "";
-                    asset-content.show-browser-menu-at(
-                        create-button.absolute-position.x,
-                        create-button.absolute-position.y + create-button.height);
-                }
-            }
             // Breadcrumb: the current folder scope, the only textual indicator of
             // which folder the grid/list is showing.
             AlignedText {

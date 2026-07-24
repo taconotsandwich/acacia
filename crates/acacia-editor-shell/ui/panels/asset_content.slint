@@ -10,13 +10,6 @@ import { AssetListView } from "asset_list.slint";
 import { AssetGridView } from "asset_grid.slint";
 
 export component AssetContent inherits Rectangle {
-    callback show-browser-menu-at(length, length);
-    show-browser-menu-at(abs-x, abs-y) => {
-        browser-ctx.show({
-            x: abs-x - browser-ctx.absolute-position.x,
-            y: abs-y - browser-ctx.absolute-position.y,
-        });
-    }
     background: Theme.panel-bg;
         clip: true;
 
