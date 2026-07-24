@@ -32,9 +32,9 @@ export component FieldEditorRow inherits Rectangle {
     property <length> label-y: root.stacked-value ? 3px : root.control-y;
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
     // Proportional label/value split (Unity/Godot-style): the label column tracks
-    // roughly a third of the row width, clamped so it neither collapses on a
+    // roughly three-tenths of the row width, clamped so it neither collapses on a
     // narrow inspector nor starves the value widget on a wide one.
-    property <length> label-column: Math.max(90px, Math.min(150px, root.width * 0.34));
+    property <length> label-column: Math.max(72px, Math.min(128px, root.width * 0.30));
     // One inset for every target type: the label column must not jump when the
     // selection moves between a node, an asset, and the project settings. Field
     // labels start at Theme.text-column -- the SAME column the section-header
@@ -46,7 +46,7 @@ export component FieldEditorRow inherits Rectangle {
     property <length> label-x: Theme.text-column;
     property <length> value-x: root.stacked-value
         ? root.leading-padding + 8px
-        : root.label-x + root.label-column + 6px;
+        : root.label-x + root.label-column + 4px;
     // Array element rows (array-index >= 0) reserve a right-side strip for the
     // move-up / move-down / remove structure buttons; the value area shrinks to
     // make room. The "array-header" row's add button sits in the value strip
