@@ -19,6 +19,7 @@ mod line_cap;
 mod process_helpers;
 mod ui_session;
 mod verify;
+mod warnings;
 
 #[cfg(test)]
 use self::actions::{
@@ -81,6 +82,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "line-cap" => line_cap::line_cap(args),
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
+        "warnings" => warnings::warnings(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

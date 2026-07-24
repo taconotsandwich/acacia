@@ -27,6 +27,9 @@ inspect *args:
 line-cap:
     @cargo run --quiet -p acacia-dev -- line-cap
 
+warnings *args:
+    @cargo run --quiet -p acacia-dev -- warnings {{args}}
+
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 

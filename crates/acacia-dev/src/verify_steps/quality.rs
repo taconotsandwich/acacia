@@ -1,5 +1,8 @@
 pub(crate) fn quality_steps() -> Vec<Step> {
-    vec![quality_dependency_contract_step()]
+    vec![
+        quality_dependency_contract_step(),
+        quality_warnings_step(),
+    ]
 }
 
 fn quality_dependency_contract_step() -> Step {
@@ -9,4 +12,13 @@ fn quality_dependency_contract_step() -> Step {
         vec!["test", "-p", "acacia-dev", "--test", "dependency_contract"],
     )
     .with_timeout(Duration::from_secs(120))
+}
+
+fn quality_warnings_step() -> Step {
+    Step::command(
+        "clippy warnings ratchet",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "warnings"],
+    )
+    .with_timeout(Duration::from_secs(1_800))
 }
