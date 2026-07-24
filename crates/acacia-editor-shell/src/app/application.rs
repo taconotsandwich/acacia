@@ -330,7 +330,7 @@ impl EditorApplication {
             super::dock_actions::rollback_failed_float(window, actions, panel.as_str(), error);
         }
         if std::env::var_os("ACACIA_EDITOR_SHELL_CLOSE_PROBE").is_some() {
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-render3d")]
             if let Some(gpu_context) = self.gpu_context.as_ref() {
                 gpu_context.exercise_close_probe();
             }

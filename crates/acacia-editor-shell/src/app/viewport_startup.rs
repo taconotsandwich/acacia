@@ -62,7 +62,7 @@ pub(super) fn create_startup_renderers(
             &mut play_renderer,
             "game view",
         );
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-render3d")]
         apply_project_renderer_to_game_view(window, session, floating_windows, &mut play_renderer);
         configure_project_assets_for_renderer(
             window,
@@ -102,11 +102,11 @@ fn create_viewport_renderer(
     height: u32,
     gpu_context: Option<&EditorGpuContext>,
 ) -> ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-render3d")]
     if let Some(gpu_context) = gpu_context {
         return ViewportRenderer::new_with_gpu(width, height, gpu_context.gpu().clone());
     }
-    #[cfg(not(feature = "editor-package-acacia-render"))]
+    #[cfg(not(feature = "editor-package-acacia-render3d"))]
     let _ = gpu_context;
     ViewportRenderer::new(width, height)
 }
@@ -159,7 +159,7 @@ fn configure_project_assets_for_renderer(
 /// authored renderer and merge it into the game-view renderer once per project
 /// load. Compile or merge failures land in the game-view console rather than
 /// failing the editor, and an unauthored project changes nothing.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-render3d")]
 fn apply_project_renderer_to_game_view(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
