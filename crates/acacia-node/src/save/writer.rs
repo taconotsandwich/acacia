@@ -26,14 +26,14 @@ pub(super) use acacia_scripting_core::{
 pub(super) use uuid::Uuid;
 
 pub(super) use crate::error::NodeError;
-pub(super) use crate::file::{
-    component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    SerializedReferenceTable,
-};
 #[cfg(feature = "dimension-2d")]
 pub(super) use crate::file::Transform2DData;
 #[cfg(feature = "dimension-3d")]
 pub(super) use crate::file::Transform3DData;
+pub(super) use crate::file::{
+    component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
+    SerializedReferenceTable,
+};
 #[cfg(feature = "managed-scripting")]
 pub(super) use crate::file::{set_script_table_enabled, SCRIPT_METADATA_TABLE};
 pub(super) use crate::instance::NodeInstance;
