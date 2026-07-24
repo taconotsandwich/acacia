@@ -16,6 +16,7 @@ rapier3d.workspace = true
 hashbrown.workspace = true
 
 [dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 serde_json.workspace = true
 insta.workspace = true
 uuid.workspace = true
