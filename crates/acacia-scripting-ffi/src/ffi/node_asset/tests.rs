@@ -150,6 +150,7 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     assert!(clear_world_ptr());
 }
 
+#[cfg(feature = "internal-core3d")]
 #[test]
 fn node_asset_instantiate_uses_loaded_node_asset() {
     clear_world_ptr();
@@ -233,6 +234,7 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
 /// Requesting root placement (`has_transform == 1`) on a general-rooted asset is
 /// rejected: a general node has no transform to place. The failure surfaces as a
 /// null entity plus a descriptive last-error, never a silent identity placement.
+#[cfg(feature = "internal-core3d")]
 #[test]
 fn node_asset_instantiate_general_root_with_transform_rejected() {
     clear_world_ptr();
@@ -265,6 +267,47 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
     assert!(
         detail.contains("root placement") && detail.contains("general"),
         "error must name the placement violation, got: {detail}"
+    );
+}
+
+/// Without the 3D engine package, requesting root placement (`has_transform ==
+/// 1`) is rejected up front: the 3D-root branch is compiled out, so the call
+/// short-circuits to a null entity plus a last-error naming the missing package,
+/// never touching the world. This locks the featureless gate contract added when
+/// `internal-core3d` became a real toggle.
+#[cfg(not(feature = "internal-core3d"))]
+#[test]
+fn node_asset_instantiate_with_transform_requires_core3d() {
+    clear_world_ptr();
+    let mut world = World::new();
+    acacia_node::register_node_runtime_components(&mut world);
+    world.insert_resource(acacia_node::NodeComponentRegistry::default());
+
+    let handle = load_handle(
+        &mut world,
+        &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
+    );
+
+    let entity = acacia_node_asset_instantiate(handle, identity_transform(), 1);
+    clear_world_ptr();
+
+    assert_eq!(
+        entity,
+        FfiEntity(0),
+        "root placement without the 3D package is rejected"
+    );
+    let mut buf = [0u8; 256];
+    let len = unsafe {
+        acacia_scripting_core::error_buffer::acacia_get_last_error(
+            buf.as_mut_ptr(),
+            buf.len() as i32,
+        )
+    };
+    assert!(len > 0, "a descriptive error is set on rejection");
+    let detail = std::str::from_utf8(&buf[..len as usize]).expect("error is valid utf8");
+    assert!(
+        detail.contains("requires the 3D engine package"),
+        "error must name the missing 3D package, got: {detail}"
     );
 }
 

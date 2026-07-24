@@ -123,9 +123,24 @@ pub fn managed_component_at(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(
+        feature = "internal-core3d",
+        all(feature = "acacia-render2d", feature = "acacia-physics2d"),
+        feature = "acacia-particles3d"
+    ))]
     use super::*;
-    use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
+    #[cfg(feature = "internal-core3d")]
+    use acacia_ecs::LocalTransform3D;
+    #[cfg(all(feature = "internal-core3d", feature = "internal-core2d"))]
+    use acacia_ecs::LocalTransform2D;
+    #[cfg(any(
+        feature = "internal-core3d",
+        all(feature = "acacia-render2d", feature = "acacia-physics2d"),
+        feature = "acacia-particles3d"
+    ))]
+    use acacia_ecs::World;
 
+    #[cfg(feature = "internal-core3d")]
     const COMPONENT_CATEGORY: u32 = 0;
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
     const COLLIDER_2D_CATEGORY: u32 = 1;
@@ -133,6 +148,7 @@ mod tests {
     const RENDERER_3D_CATEGORY: u32 = 7;
     #[cfg(feature = "acacia-particles3d")]
     const PARTICLE_EMITTER_KIND: u32 = 31;
+    #[cfg(feature = "internal-core3d")]
     const TRANSFORM_3D_KIND: u32 = 33;
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
     const CAMERA_2D_KIND: u32 = 34;
@@ -140,10 +156,12 @@ mod tests {
     const RIGIDBODY_2D_KIND: u32 = 35;
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
     const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
+    #[cfg(all(feature = "internal-core3d", feature = "internal-core2d"))]
     const TRANSFORM_2D_KIND: u32 = 53;
     #[cfg(feature = "acacia-particles3d")]
     const PARTICLE_SYSTEM_RENDERER_3D_KIND: u32 = 60;
 
+    #[cfg(all(feature = "internal-core3d", feature = "internal-core2d"))]
     #[test]
     fn generated_probe_splits_transform_3d_and_transform_2d() {
         let mut world = World::new();
@@ -184,6 +202,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "internal-core3d")]
     #[test]
     fn generated_component_category_counts_transform() {
         let mut world = World::new();
