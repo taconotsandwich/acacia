@@ -140,9 +140,7 @@
           Condition="'$(SkipCargoBuildForTests)' != 'true'">
     <Message Importance="normal"
              Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
-    <Exec Command="cargo build -p acacia-runtime --lib --features acacia-ui,acacia-render3d"
-          WorkingDirectory="$(CargoWorkspaceRoot)"
-          ContinueOnError="true"
-          IgnoreExitCode="true" />
+    <Exec Command="cargo build -p acacia-runtime --lib --features acacia-ui,acacia-render2d,acacia-render3d"
+          WorkingDirectory="$(CargoWorkspaceRoot)" />
   </Target>
 </Project>
