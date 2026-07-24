@@ -129,6 +129,7 @@ include!("tests/project_context_tests.rs");
 include!("tests/project_web_tests.rs");
 include!("tests/asset_node_tests.rs");
 include!("tests/runtime_manifest_tests.rs");
+include!("tests/settings_stage_tests.rs");
 include!("tests/renderer_pipeline_tests.rs");
 include!("tests/managed_runtime_tests.rs");
 include!("tests/link_bundle_tests.rs");

@@ -1,0 +1,297 @@
+#[test]
+fn runtime_settings_stage_project_and_player_but_not_user_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"scoped\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/layers.acaciadata",
+        "layer_names = \"Default\"\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/player/player.acaciadata",
+        "default_width = 1280\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/user/editor.acaciadata",
+        "grid_size = 32\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx
+        .build_dir
+        .join("data/settings/project/layers.acaciadata")
+        .is_file());
+    assert!(ctx
+        .build_dir
+        .join("data/settings/player/player.acaciadata")
+        .is_file());
+    assert!(!ctx.build_dir.join("data/settings/user").exists());
+
+    let staged = std::fs::read(
+        ctx.build_dir
+            .join("data/settings/project/layers.acaciadata"),
+    )
+    .unwrap();
+    assert!(
+        staged.starts_with(b"AVAL"),
+        "staged project settings must be baked to binary AVAL"
+    );
+    let acacia_binary::Value::Table(decoded) =
+        acacia_binary::binary_value::decode(&staged).expect("baked settings must decode")
+    else {
+        panic!("baked settings root must be a table");
+    };
+    assert!(
+        decoded.contains_key("layer_names"),
+        "baked settings must preserve the authored key"
+    );
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(manifest
+        .project_settings
+        .contains(&"settings/project/layers.acaciadata".to_string()));
+    assert!(manifest
+        .project_settings
+        .contains(&"settings/player/player.acaciadata".to_string()));
+    assert!(!manifest
+        .project_settings
+        .contains(&"settings/user/editor.acaciadata".to_string()));
+}
+
+#[test]
+fn runtime_settings_skip_authoring_consumed_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"authored\"\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/sort_layers.acaciadata",
+        "order = [\"Default\", \"UI\"]\n",
+    );
+    write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
+    write_settings_file(
+        project_dir,
+        "settings/project/rendering_2d.acaciadata",
+        "y_sort_scale = 100.0\n",
+    );
+    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 3\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let staged_project = ctx.build_dir.join("data/settings/project");
+    assert!(staged_project.join("input.acaciadata").is_file());
+    for consumed in [
+        "sort_layers.acaciadata",
+        "tags.acaciadata",
+        "rendering_2d.acaciadata",
+        "terrain.acaciadata",
+    ] {
+        assert!(
+            !staged_project.join(consumed).exists(),
+            "authoring-consumed '{consumed}' must not be staged"
+        );
+    }
+    assert!(!ctx
+        .build_dir
+        .join("data/settings/player/persistence.acaciadata")
+        .exists());
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        manifest.project_settings,
+        vec!["settings/project/input.acaciadata".to_string()],
+        "the manifest must list only provider-owned settings"
+    );
+}
+
+/// A build that enables one provider package must stage that provider's settings
+/// plus every non-provider key, and skip the settings of provider packages it
+/// leaves out -- so the player never receives a file it cannot decode at boot.
+#[test]
+fn runtime_settings_skip_provider_settings_for_disabled_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"partial\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/audio_mixer.acaciadata",
+        "master_volume = 1.0\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/physics.acaciadata",
+        "fixed_timestep = 0.016\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/layers.acaciadata",
+        "layer_names = \"Default\"\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/custom_plugin.acaciadata",
+        "value = 1\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let staged_project = ctx.build_dir.join("data/settings/project");
+    for staged in ["audio_mixer.acaciadata", "layers.acaciadata", "custom_plugin.acaciadata"] {
+        assert!(
+            staged_project.join(staged).is_file(),
+            "'{staged}' must be staged"
+        );
+    }
+    for skipped in ["input.acaciadata", "physics.acaciadata"] {
+        assert!(
+            !staged_project.join(skipped).exists(),
+            "disabled-provider '{skipped}' must not be staged"
+        );
+    }
+
+    let manifest = decode_runtime_manifest(&ctx);
+    for listed in [
+        "settings/project/audio_mixer.acaciadata",
+        "settings/project/layers.acaciadata",
+        "settings/project/custom_plugin.acaciadata",
+    ] {
+        assert!(
+            manifest.project_settings.contains(&listed.to_string()),
+            "manifest must list '{listed}'"
+        );
+    }
+    for excluded in [
+        "settings/project/input.acaciadata",
+        "settings/project/physics.acaciadata",
+    ] {
+        assert!(
+            !manifest.project_settings.contains(&excluded.to_string()),
+            "manifest must not list '{excluded}'"
+        );
+    }
+}
+
+/// A dedicated-server build registers no client-only provider (input), but keeps
+/// providers whose packages carry a server runtime feature (physics3d), so only
+/// the server-decodable settings stage.
+#[test]
+fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"server\"\n[engine.packages]\nenabled = [\"acacia-input\", \"acacia-physics3d\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/physics.acaciadata",
+        "fixed_timestep = 0.016\n",
+    );
+
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let staged_project = ctx.build_dir.join("data/settings/project");
+    assert!(
+        staged_project.join("physics.acaciadata").is_file(),
+        "physics stays: acacia-physics3d registers its provider on servers"
+    );
+    assert!(
+        !staged_project.join("input.acaciadata").exists(),
+        "input is client-only and must not stage for a server build"
+    );
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(manifest
+        .project_settings
+        .contains(&"settings/project/physics.acaciadata".to_string()));
+    assert!(!manifest
+        .project_settings
+        .contains(&"settings/project/input.acaciadata".to_string()));
+}
+
+/// Navigation and terrain register their providers in no player at all, so their
+/// settings are never staged even when their packages are enabled.
+#[test]
+fn runtime_settings_never_stage_player_undecodable_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/navigation.acaciadata",
+        "cell_size = 0.5\n",
+    );
+    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let staged_project = ctx.build_dir.join("data/settings/project");
+    for undecodable in ["navigation.acaciadata", "terrain.acaciadata"] {
+        assert!(
+            !staged_project.join(undecodable).exists(),
+            "'{undecodable}' has no player provider and must not be staged"
+        );
+    }
+
+    let manifest = decode_runtime_manifest(&ctx);
+    for undecodable in [
+        "settings/project/navigation.acaciadata",
+        "settings/project/terrain.acaciadata",
+    ] {
+        assert!(
+            !manifest.project_settings.contains(&undecodable.to_string()),
+            "manifest must not list '{undecodable}'"
+        );
+    }
+}

@@ -2,10 +2,14 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_app::{SettingsProvider, SettingsScope};
 use acacia_asset::AssetRegistry;
+use acacia_audio::AudioConfig;
 use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
+use acacia_navigation::NavigationConfig;
+use acacia_physics2d::Physics2DConfig;
+use acacia_physics3d::Physics3DConfig;
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
 use acacia_render::camera_source::CameraSourceKind;
 use acacia_render::config::{
@@ -239,18 +243,19 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .collect()
 }
 
-/// Authored settings files the build pipeline itself consumes: `persistence`
-/// and `rendering_2d` bake into `runtime.bin` fields, `sort_layers` and `tags`
-/// bake into asset and world data at import, and `terrain` is scaffold-seeded
-/// with no reader yet. None of them has a runtime `SettingsProvider`, and the
+/// Authored settings files the build pipeline itself consumes rather than
+/// staging for the runtime: `persistence` and `rendering_2d` bake into
+/// `runtime.bin` fields, and `sort_layers` and `tags` bake into asset and world
+/// data at import. None of them has a runtime `SettingsProvider`, and the
 /// player's settings loader rejects any staged key without a provider, so
-/// staging them would fail every boot.
+/// staging them would fail every boot. Provider-owned keys whose registering
+/// package may be compiled out of the player are gated separately by
+/// [`PROVIDER_OWNED_SETTINGS`].
 const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
     (SettingsScope::Player, "persistence.acaciadata"),
     (SettingsScope::Project, "rendering_2d.acaciadata"),
     (SettingsScope::Project, "sort_layers.acaciadata"),
     (SettingsScope::Project, "tags.acaciadata"),
-    (SettingsScope::Project, "terrain.acaciadata"),
 ];
 
 fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool {
@@ -259,6 +264,127 @@ fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool
         .any(|(consumed_scope, consumed_name)| {
             *consumed_scope == scope && *consumed_name == file_name
         })
+}
+
+/// A runtime settings key whose `SettingsProvider` is registered only by
+/// specific engine packages, listed per build role.
+struct ProviderOwnedSettings {
+    /// The settings file stem, equal to the provider's `SettingsProvider::KEY`.
+    key: &'static str,
+    /// Packages that register the provider for a client build.
+    client_packages: &'static [&'static str],
+    /// Packages that register the provider for a dedicated-server build.
+    server_packages: &'static [&'static str],
+}
+
+/// Provider-owned runtime settings and the engine packages that register their
+/// `SettingsProvider` at boot, per build role.
+///
+/// A staged settings file is matched to its provider at boot by file stem; when
+/// a build compiles out the package that owns the provider, the runtime
+/// `SettingsRegistry` has no provider for that stem and the player hard-fails.
+/// So a provider-owned key is staged only when this build's role enables an
+/// owning package; otherwise it is skipped with a warning. An empty owner slice
+/// means no player of that role registers the provider at all, so the key is
+/// never staged for it.
+///
+/// Keys absent from this table stage unconditionally: the core player/layers
+/// settings whose providers every player registers, plus any key a project's own
+/// native plugin registers (the build cannot know those package names). The
+/// table and the staged directory MUST stay in lockstep with the manifest's
+/// `project_settings` list, because web boot fetches exactly the files the
+/// manifest names (crates/acacia-runtime/src/web/boot_data.rs), so a file staged
+/// but unlisted -- or listed but unstaged -- breaks the web player.
+const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
+    // InputPlugin registers InputSettings and is `not(feature = "server")`
+    // gated, so only client builds carry the provider
+    // (crates/acacia-runtime/src/plugins/base/domain.rs). acacia-build does not
+    // link acacia-input, so the key is a literal; the source of truth for its
+    // value is `acacia_input::InputSettings::KEY`.
+    ProviderOwnedSettings {
+        key: "input",
+        client_packages: &["acacia-input"],
+        server_packages: &[],
+    },
+    // AudioPlugin registers AudioConfig and is `not(server)` gated
+    // (crates/acacia-runtime/src/plugins/base/media.rs).
+    ProviderOwnedSettings {
+        key: <AudioConfig as SettingsProvider>::KEY,
+        client_packages: &["acacia-audio"],
+        server_packages: &[],
+    },
+    // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
+    // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
+    // rendering package transitively enables acacia-render.
+    ProviderOwnedSettings {
+        key: <RenderPipelineSettings as SettingsProvider>::KEY,
+        client_packages: &["acacia-render"],
+        server_packages: &[],
+    },
+    // Physics3DPlugin registers Physics3DConfig with no server gate, and the
+    // package carries its feature in server_runtime_features
+    // (crates/acacia-runtime/src/plugins/base/domain.rs).
+    ProviderOwnedSettings {
+        key: <Physics3DConfig as SettingsProvider>::KEY,
+        client_packages: &["acacia-physics3d"],
+        server_packages: &["acacia-physics3d"],
+    },
+    // Physics2DPlugin registers Physics2DConfig with no server gate, and the
+    // package carries its feature in server_runtime_features
+    // (crates/acacia-runtime/src/plugins/packages/data.rs).
+    ProviderOwnedSettings {
+        key: <Physics2DConfig as SettingsProvider>::KEY,
+        client_packages: &["acacia-physics2d"],
+        server_packages: &["acacia-physics2d"],
+    },
+    // NavigationPlugin registers NavigationConfig only in the editor
+    // (crates/acacia-editor-manifest/src/lib.rs); no player registers it, so a
+    // built player of either role could never decode a navigation settings file.
+    ProviderOwnedSettings {
+        key: <NavigationConfig as SettingsProvider>::KEY,
+        client_packages: &[],
+        server_packages: &[],
+    },
+    // No `SettingsProvider` exists for terrain in any crate, so no player of
+    // either role can decode a terrain settings file.
+    ProviderOwnedSettings {
+        key: "terrain",
+        client_packages: &[],
+        server_packages: &[],
+    },
+];
+
+/// Owning packages for a provider settings key under this build's role.
+fn provider_owner_packages<'a>(
+    ctx: &BuildContext,
+    row: &'a ProviderOwnedSettings,
+) -> &'a [&'static str] {
+    if ctx.is_server() {
+        row.server_packages
+    } else {
+        row.client_packages
+    }
+}
+
+/// Returns the provider-ownership row for a settings file the target player
+/// could not decode: either no owning package is enabled for this build's role,
+/// or no player registers the provider at all. `None` means the file stages
+/// normally.
+fn skipped_settings_provider(
+    ctx: &BuildContext,
+    file_stem: &str,
+) -> Option<&'static ProviderOwnedSettings> {
+    let row = PROVIDER_OWNED_SETTINGS
+        .iter()
+        .find(|row| row.key == file_stem)?;
+    if provider_owner_packages(ctx, row)
+        .iter()
+        .any(|package| ctx.engine_packages.contains(package))
+    {
+        None
+    } else {
+        Some(row)
+    }
 }
 
 fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
@@ -280,6 +406,11 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
             if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
                 if is_authoring_consumed_settings(scope, file_name) {
                     continue;
+                }
+                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
+                    if skipped_settings_provider(ctx, stem).is_some() {
+                        continue;
+                    }
                 }
                 paths.push(format!("settings/{}/{file_name}", scope.directory_name()));
             }
@@ -312,11 +443,31 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                 continue;
             }
             if let Some(file_name) = path.file_name() {
-                if file_name
-                    .to_str()
-                    .is_some_and(|name| is_authoring_consumed_settings(scope, name))
-                {
+                let name_str = file_name.to_str();
+                if name_str.is_some_and(|name| is_authoring_consumed_settings(scope, name)) {
                     continue;
+                }
+                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
+                    if let Some(row) = skipped_settings_provider(ctx, stem) {
+                        let scope_name = scope.directory_name();
+                        let file = name_str.unwrap_or(stem);
+                        let owners = provider_owner_packages(ctx, row);
+                        if owners.is_empty() {
+                            eprintln!(
+                                "  skipping settings/{scope_name}/{file}: no player registers a \
+                                 settings provider for '{}'",
+                                row.key
+                            );
+                        } else {
+                            eprintln!(
+                                "  skipping settings/{scope_name}/{file}: provider '{}' requires \
+                                 engine package(s) {} not enabled for this build",
+                                row.key,
+                                owners.join(", ")
+                            );
+                        }
+                        continue;
+                    }
                 }
                 let text = std::fs::read_to_string(&path)?;
                 let table: acacia_binary::Table = toml::from_str(&text).map_err(|e| {
