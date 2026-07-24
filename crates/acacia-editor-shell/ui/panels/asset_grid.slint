@@ -95,10 +95,12 @@ export component AssetGridView inherits ScrollView {
                             }
                             // The direct-child asset count (or "Folder") moved off the
                             // single-line tile into this hover tooltip. Anchored to the
-                            // tile (parent) so it drops just under THIS tile, and clamped
-                            // against the grid canvas's right edge using the tile's own x.
+                            // tile (parent) so it drops just under THIS tile, and centered
+                            // under it like the shared widget tooltips; edge overflow is
+                            // handled by TooltipLayer's window clamp, so no canvas clamp is
+                            // needed here.
                             TooltipBubble {
-                                x: Math.min(6px, grid-canvas.width - parent.x - self.width - 6px);
+                                x: (parent.width - self.width) / 2;
                                 y: parent.height + 3px;
                                 text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
                                 shown: folder-grid-touch.has-hover;
@@ -187,10 +189,12 @@ export component AssetGridView inherits ScrollView {
                         // Full-name tooltip: the name caption elides long names, so
                         // hovering the tile reveals the untruncated string plus the
                         // kind/state that no longer has its own caption row. Anchored to
-                        // the tile (parent) so it drops just under THIS tile, and clamped
-                        // against the grid canvas's right edge using the tile's own x.
+                        // the tile (parent) so it drops just under THIS tile, and centered
+                        // under it like the shared widget tooltips; edge overflow is
+                        // handled by TooltipLayer's window clamp, so no canvas clamp is
+                        // needed here.
                         TooltipBubble {
-                            x: Math.min(6px, grid-canvas.width - parent.x - self.width - 6px);
+                            x: (parent.width - self.width) / 2;
                             y: parent.height + 3px;
                             text: tile.name + " (" + tile.kind + " / " + tile.state + ")";
                             shown: grid-touch.has-hover;

@@ -349,8 +349,11 @@ fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
 /// INVARIANT: the grid-view hover bubbles must anchor to their OWN tile
 /// (`parent`), not to the AssetGridView root. Anchoring `y` against `root`
 /// dropped every tooltip below the whole pane instead of under the hovered
-/// tile; each bubble now hangs off `parent.height` and clamps its `x` inside
-/// the grid canvas using the tile's own `x`.
+/// tile; each bubble now hangs off `parent.height` and centers its `x` under
+/// the tile like the shared widget tooltips. Left-pinning the bubble at the
+/// tile corner let the painted 260px bubble extend far right of a narrow tile,
+/// so the canvas clamp is gone and TooltipLayer's window clamp keeps it
+/// on-screen.
 #[test]
 fn grid_tooltips_anchor_to_their_tile_not_the_view_root() {
     let grid_src = include_str!("../../../ui/panels/asset_grid.slint");
@@ -364,12 +367,21 @@ fn grid_tooltips_anchor_to_their_tile_not_the_view_root() {
         2,
         "both grid tooltips (folder tile and asset tile) must anchor y to their own tile"
     );
+    // Whitespace-collapse so the bubble's centered `x` can be pinned together
+    // with its tooltip `y` in one needle. That combination is unique to the two
+    // bubbles: the large grid-tile Icon centers its `x` the same way but pairs
+    // it with a vertically-centered `y`, so it is not counted here.
+    let squished: String = grid_src.split_whitespace().collect::<Vec<_>>().join(" ");
     assert_eq!(
-        grid_src
-            .matches("x: Math.min(6px, grid-canvas.width - parent.x - self.width - 6px)")
+        squished
+            .matches("x: (parent.width - self.width) / 2; y: parent.height + 3px;")
             .count(),
         2,
-        "both grid tooltips must clamp x inside the grid canvas using the tile's own x"
+        "both grid tooltips must center x under their own tile like the shared widget tooltips"
+    );
+    assert!(
+        !grid_src.contains("grid-canvas.width - parent.x"),
+        "the canvas x-clamp must be gone; TooltipLayer's window clamp handles screen edges"
     );
 }
 
