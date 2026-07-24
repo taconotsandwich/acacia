@@ -18,7 +18,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 slint = { version = "=1.17.1", features = ["unstable-winit-030"] }
 thiserror = { workspace = true }
-toml = { workspace = true }
+toml = { workspace = true, features = ["parse", "display"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "=0.3.2", features = ["NSRunningApplication"] }
