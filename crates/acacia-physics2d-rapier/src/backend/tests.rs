@@ -96,14 +96,24 @@
             alive_set.insert(entity);
         }
 
+        // First cleanup grows the reused scratch buffer to fit the tracked working
+        // set and drains it in place.
         w.cleanup_dead(&alive_set);
         let capacity = w.cleanup_tracked_entities.capacity();
-        assert!(capacity >= 32);
+        assert!(
+            capacity >= 32,
+            "scratch must fit the 32-entity tracked working set"
+        );
         assert!(w.cleanup_tracked_entities.is_empty());
 
-        w.cleanup_dead(&alive_set);
-        assert_eq!(w.cleanup_tracked_entities.capacity(), capacity);
-        assert!(w.cleanup_tracked_entities.is_empty());
+        // Every later cleanup over the same set reuses that buffer verbatim: the
+        // scratch is a retained `Vec` drained with `pop`, never reallocated, so its
+        // capacity is stable across calls.
+        for _ in 0..3 {
+            w.cleanup_dead(&alive_set);
+            assert_eq!(w.cleanup_tracked_entities.capacity(), capacity);
+            assert!(w.cleanup_tracked_entities.is_empty());
+        }
     }
 
     #[test]

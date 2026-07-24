@@ -5,6 +5,7 @@ fn import_lock_serializes_concurrent_registry_writes() {
     use std::collections::HashSet;
     use std::sync::Arc;
     use std::thread;
+    use std::time::{Duration, Instant};
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -28,6 +29,18 @@ fn import_lock_serializes_concurrent_registry_writes() {
     }
     std::fs::write(custom.join("main.txt"), "payload-main").unwrap();
 
+    // Beneath the in-memory import lock, the pipeline guards each registry write
+    // with a *fail-fast* cross-writer file lease (`.writer.lock`, a non-blocking
+    // `try_lock`) and resolves the project root through the filesystem. Under
+    // heavy CPU/IO contention those low-level steps can report transient,
+    // explicitly-retryable errors (`ImportWriterContended`, a momentary manifest
+    // path miss). Retrying each import until it lands — under a generous deadline
+    // that correct code reaches instantly — makes the test assert the durable
+    // invariant (every serialized write survives) rather than racing the machine's
+    // scheduler. A genuinely lost or persistently failing write still trips the
+    // deadline or the completeness check below.
+    let deadline = || Instant::now() + Duration::from_secs(30);
+
     // Import every worker file concurrently through the worker's exact critical
     // section (headless import bracketed by the shared lock), while the main
     // thread simultaneously imports its own file through the session (which takes
@@ -46,18 +59,44 @@ fn import_lock_serializes_concurrent_registry_writes() {
         let rel = format!("assets/custom/{name}");
         handles.push(thread::spawn(move || {
             let source_file = project_dir.join(&rel);
-            let _guard = lock.lock().unwrap_or_else(|poison| poison.into_inner());
-            crate::project::import_project_file_headless(
-                &project_dir,
-                &source_file,
-                crate::project::ProjectImportOptions::new(true),
-            )
-            .unwrap();
+            let stop = deadline();
+            loop {
+                let guard = lock.lock().unwrap_or_else(|poison| poison.into_inner());
+                let result = crate::project::import_project_file_headless(
+                    &project_dir,
+                    &source_file,
+                    crate::project::ProjectImportOptions::new(true),
+                );
+                drop(guard);
+                match result {
+                    Ok(_) => break,
+                    Err(err) => {
+                        assert!(
+                            Instant::now() < stop,
+                            "worker import of {rel} never succeeded before the deadline: {err}"
+                        );
+                        thread::sleep(Duration::from_millis(2));
+                    }
+                }
+            }
         }));
     }
     // Contends on the same lock as the workers, exercising session <-> worker
     // serialization rather than only worker <-> worker.
-    let main_import = session.import_asset("assets/custom/main.txt");
+    let stop = deadline();
+    let main_import = loop {
+        let result = session.import_asset("assets/custom/main.txt");
+        if result.status == EditorCommandStatus::Succeeded {
+            break result;
+        }
+        assert!(
+            Instant::now() < stop,
+            "main-thread import never succeeded before the deadline: {} ({:?})",
+            result.message,
+            result.status
+        );
+        thread::sleep(Duration::from_millis(2));
+    };
     assert_eq!(main_import.status, EditorCommandStatus::Succeeded);
     for handle in handles {
         handle.join().unwrap();

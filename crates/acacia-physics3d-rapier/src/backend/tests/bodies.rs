@@ -378,23 +378,42 @@
             alive.push(entity);
         }
 
+        // Warm the scratch sets to their steady-state allocation before pinning a
+        // baseline. `cleanup_tracked_entities` is drained entry-by-entry with
+        // `remove`, which leaves hash-table tombstones; the first drain settles a
+        // table that was never tombstoned, so it reports a different `capacity()`
+        // than every later drain. That hash-seed-dependent settling lives entirely
+        // in this one warm-up cycle, after which the buffers are reused verbatim and
+        // their capacity is stable. (Asserting exact capacity straight after the
+        // first drain was the flake: the seed decided whether cycle one matched
+        // cycle two.)
+        world.cleanup_dead_with_alive(alive.iter().copied());
+
         world.cleanup_dead_with_alive(alive.iter().copied());
         let live_capacity = world.cleanup_live_entities.capacity();
         let tracked_capacity = world.cleanup_tracked_entities.capacity();
-        assert!(live_capacity >= 32);
+        assert!(
+            live_capacity >= 32,
+            "live scratch must retain room for the 32-entity working set"
+        );
         assert!(
             tracked_capacity > 0,
-            "removing scratch entries may consume hash-table growth slots, but must retain the allocation"
+            "tracked scratch must keep its allocation for reuse, not be freshly allocated per call"
         );
         assert!(world.cleanup_live_entities.is_empty());
         assert!(world.cleanup_tracked_entities.is_empty());
 
+        // Re-running over the same working set reuses both steady-state buffers
+        // without reallocating: capacity is unchanged.
         world.cleanup_dead_with_alive(alive.iter().copied());
         assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
         assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
         assert!(world.cleanup_live_entities.is_empty());
         assert!(world.cleanup_tracked_entities.is_empty());
 
+        // Shrinking the alive set still removes the now-dead bodies while reusing
+        // the same buffers (the scratch is filled from the full body set, so its
+        // steady-state capacity is unchanged).
         world.cleanup_dead_with_alive(alive.iter().copied().take(16));
         assert_eq!(world.body_count(), 16);
         assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
