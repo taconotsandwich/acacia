@@ -9,7 +9,7 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 default = []
-ffi = ["dep:acacia-scripting-core"]
+ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
