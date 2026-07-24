@@ -16,8 +16,6 @@ pub(super) const DEFAULT_AUDIO_MIXER: &str = include_str!("data/audio_mixer.toml
 
 pub(super) const DEFAULT_AUDIO_MIXER_GRAPH: &str = include_str!("data/audio_mixer_graph.toml");
 
-pub(super) const DEFAULT_TERRAIN: &str = include_str!("data/terrain.toml");
-
 pub(super) const DEFAULT_PLAYER: &str = include_str!("data/player.toml");
 
 pub(super) const DEFAULT_PERSISTENCE: &str = include_str!("data/persistence.toml");

@@ -362,7 +362,6 @@ fn create_project_package_driven(
     let has_audio_settings = resolved_packages.contains("acacia-audio");
     let has_physics3d_settings = resolved_packages.contains("acacia-physics3d");
     let has_physics2d_settings = resolved_packages.contains("acacia-physics2d");
-    let has_terrain_settings = resolved_packages.contains("acacia-terrain");
     let scaffold_csharp = resolved_packages.contains("acacia-script-cs");
 
     std::fs::create_dir_all(project_dir.join("settings/project"))?;
@@ -449,12 +448,6 @@ fn create_project_package_driven(
         std::fs::write(
             project_dir.join("settings/project/audio_mixer.toml"),
             DEFAULT_AUDIO_MIXER_GRAPH,
-        )?;
-    }
-    if has_terrain_settings {
-        std::fs::write(
-            project_dir.join("settings/project/terrain.acaciadata"),
-            DEFAULT_TERRAIN,
         )?;
     }
     std::fs::write(
