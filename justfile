@@ -36,6 +36,43 @@ machete *args:
 deny *args:
     @cargo run --quiet -p acacia-dev -- deny {{args}}
 
+_mutants-guard:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! cargo mutants --version >/dev/null 2>&1; then
+        printf '%s\n' 'cargo-mutants is not installed; run "cargo install --locked cargo-mutants@27.1.0"'
+        exit 1
+    fi
+
+mutants-render: _mutants-guard
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo mutants --package acacia-render \
+        --file crates/acacia-render/src/config/merge.rs \
+        --file crates/acacia-render/src/config/registry.rs \
+        --output target/mutants \
+        --no-shuffle \
+        --config mutants.toml
+
+mutants-diff base="main": _mutants-guard
+    #!/usr/bin/env bash
+    set -euo pipefail
+    merge_base="$(git merge-base HEAD "{{base}}")"
+    diff_file="$(mktemp)"
+    trap 'rm -f "$diff_file"' EXIT
+    git diff "$merge_base" -- > "$diff_file"
+    if [[ ! -s "$diff_file" ]]; then
+        printf '%s\n' 'No changes to test.'
+        exit 0
+    fi
+    cargo mutants --in-diff "$diff_file" --output target/mutants --config mutants.toml
+
+# Manual/overnight only.
+mutants-sweep: _mutants-guard
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo mutants --output target/mutants --config mutants.toml
+
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 

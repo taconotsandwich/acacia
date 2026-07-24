@@ -1,0 +1,16 @@
+timeout_multiplier = 5.0
+minimum_test_timeout = 120
+additional_cargo_args = ["--locked"]
+
+exclude_globs = [
+    "bindings/output/**",
+    "crates/acacia-bindgen/**",
+    "crates/acacia-derive/**",
+    "crates/acacia-net-derive/**",
+    "crates/acacia-script-rs-derive/**",
+    "crates/acacia-dev/**",
+    "**/shaders/**",
+    "**/tests/**",
+]
+
+exclude_re = ['<impl (?:(?:std|core)::fmt::|fmt::)?Debug for .*>::fmt\b']
