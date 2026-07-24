@@ -12,12 +12,12 @@ fn live_surface_timer_forwards_gpu_images_without_cpu_pixel_buffers() {
 
 #[test]
 fn editor_viewports_use_the_explicit_wgpu_rhi_context() {
-    let gpu_context = include_str!("../gpu_context.rs");
+    let editor_gpu = include_str!("../../viewport_world/app.rs");
     let startup = include_str!("../viewport_startup.rs");
 
-    assert!(gpu_context.contains("GpuDevice::new_with_backend_factory"));
-    assert!(gpu_context.contains("WgpuBackendFactory::new"));
-    assert!(!gpu_context.contains("require_wgpu_"));
+    assert!(editor_gpu.contains("GpuDevice::new_with_backend_factory"));
+    assert!(editor_gpu.contains("WgpuBackendFactory::new"));
+    assert!(!editor_gpu.contains("require_wgpu_"));
     assert!(startup.contains("ViewportRenderer::new_with_gpu"));
     assert!(startup.contains("gpu_context.gpu().clone()"));
 }

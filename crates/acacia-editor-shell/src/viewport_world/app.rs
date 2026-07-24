@@ -19,6 +19,16 @@ use super::ui;
 use super::video;
 use super::{pipeline, render3d};
 
+#[cfg(feature = "editor-package-acacia-render")]
+pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
+    GpuDevice::new_with_backend_factory(
+        None,
+        &acacia_gpu::GraphicsConfig::default(),
+        "wgpu",
+        Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+    )
+}
+
 #[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
     build_editor_viewport_app_with_gpu(shared_test_gpu())
@@ -27,8 +37,7 @@ pub fn build_editor_viewport_app() -> App {
 #[cfg(test)]
 pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
     static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| crate::app::create_editor_gpu().ok())
-        .clone()
+    GPU.get_or_init(|| create_editor_gpu().ok()).clone()
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {

@@ -157,7 +157,7 @@ mod gpu_tests {
     }
 
     fn editor_renderer() -> Option<ViewportRenderer> {
-        let gpu = crate::app::create_editor_gpu().ok()?;
+        let gpu = crate::viewport_world::app::create_editor_gpu().ok()?;
         Some(ViewportRenderer::new_with_gpu(
             THUMBNAIL_RENDER_SIZE,
             THUMBNAIL_RENDER_SIZE,

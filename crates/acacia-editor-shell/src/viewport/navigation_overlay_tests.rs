@@ -85,7 +85,7 @@ fn navigation_overlay_is_suppressed_outside_editor_3d_surface() {
 
 #[test]
 fn navigation_overlay_rasterizes_loaded_debug_mesh() {
-    let Ok(gpu) = crate::app::create_editor_gpu() else {
+    let Ok(gpu) = crate::viewport_world::app::create_editor_gpu() else {
         eprintln!("skipping navigation overlay render test: no GPU adapter available");
         return;
     };

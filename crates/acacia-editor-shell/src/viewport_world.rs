@@ -1,5 +1,5 @@
 #[path = "viewport_world/app.rs"]
-mod app;
+pub(crate) mod app;
 #[path = "viewport_world/assets.rs"]
 mod assets;
 #[path = "viewport_world/canonicalize.rs"]

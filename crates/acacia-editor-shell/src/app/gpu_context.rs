@@ -1,18 +1,5 @@
 #[cfg(feature = "editor-package-acacia-render")]
-use std::sync::Arc;
-
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_gpu::{GpuDevice, GraphicsConfig};
-
-#[cfg(feature = "editor-package-acacia-render")]
-pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
-    GpuDevice::new_with_backend_factory(
-        None,
-        &GraphicsConfig::default(),
-        "wgpu",
-        Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )
-}
+use acacia_gpu::GpuDevice;
 
 pub(super) struct EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
@@ -35,7 +22,7 @@ impl EditorGpuContext {
     #[cfg(feature = "editor-package-acacia-render")]
     fn initialize_gpu() -> Result<Option<Self>, slint::PlatformError> {
         slint::BackendSelector::new().select()?;
-        let gpu = create_editor_gpu().map_err(|error| {
+        let gpu = crate::viewport_world::app::create_editor_gpu().map_err(|error| {
             slint::PlatformError::from(format!("failed to initialize the editor GPU: {error}"))
         })?;
         Ok(Some(Self { gpu }))
