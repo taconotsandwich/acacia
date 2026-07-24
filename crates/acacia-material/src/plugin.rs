@@ -255,8 +255,10 @@ impl UnlitPlugin {
             &mut textures,
             &mut bind_groups,
             &mut samplers,
-            &shadow_config,
-            &target_settings,
+            crate::gpu_init::GpuPipelineConfig {
+                shadow: &shadow_config,
+                target: &target_settings,
+            },
         );
 
         // Re-insert GPU stores

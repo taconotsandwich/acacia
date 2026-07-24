@@ -470,7 +470,7 @@ impl GpuDevice {
                     .to_string(),
             ));
         }
-        if range.start % 4 != 0 {
+        if !range.start.is_multiple_of(4) {
             return Err(GpuError::Command(
                 "buffer readback offset must be four-byte aligned".to_string(),
             ));

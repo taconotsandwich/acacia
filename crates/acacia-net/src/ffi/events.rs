@@ -6,6 +6,14 @@ use crate::core::net::NetEvent;
 use super::common::{status_invalid, status_ok, with_net};
 use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DETAIL_CAPACITY};
 
+/// Drain queued net events into a caller-provided buffer, writing the number
+/// of events copied to `out_count` and returning a status code.
+///
+/// # Safety
+///
+/// `out_count` must point to writable storage for one `i32`. When `capacity`
+/// is greater than zero, `out_events` must point to writable storage for at
+/// least `capacity` [`FfiNetEvent`] records.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,

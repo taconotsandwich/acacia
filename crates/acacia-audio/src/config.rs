@@ -426,8 +426,10 @@ volume_db = -2.5
 
     #[test]
     fn programmatic_invalid_config_is_rejected_before_world_mutation() {
-        let mut invalid = AudioConfig::default();
-        invalid.sample_rate = 0;
+        let invalid = AudioConfig {
+            sample_rate: 0,
+            ..AudioConfig::default()
+        };
         let original = AudioConfig::default();
         let mut world = acacia_ecs::World::new();
         world.insert_resource(original.clone());

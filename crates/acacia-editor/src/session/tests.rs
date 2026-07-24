@@ -2,7 +2,7 @@ use super::*;
 use crate::state::Node;
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, FieldDescriptor, FieldType,
+    DescriptorKey, FieldType,
 };
 
 fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {

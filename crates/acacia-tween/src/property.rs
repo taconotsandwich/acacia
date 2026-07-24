@@ -197,12 +197,12 @@ fn write_position_field(world: &mut World, entity: Entity, value: Vec3) -> bool 
     }
     #[cfg(feature = "dimension-3d")]
     {
-        return write_local_transform_field::<Vec3>(
+        write_local_transform_field::<Vec3>(
             world,
             entity,
             core::mem::offset_of!(LocalTransform3D, position),
             value,
-        );
+        )
     }
     #[cfg(not(feature = "dimension-3d"))]
     {
@@ -226,12 +226,12 @@ fn write_scale_field(world: &mut World, entity: Entity, value: Vec3) -> bool {
     }
     #[cfg(feature = "dimension-3d")]
     {
-        return write_local_transform_field::<Vec3>(
+        write_local_transform_field::<Vec3>(
             world,
             entity,
             core::mem::offset_of!(LocalTransform3D, scale),
             value,
-        );
+        )
     }
     #[cfg(not(feature = "dimension-3d"))]
     {

@@ -118,8 +118,10 @@ fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
 fn packed_content_compiles_exactly_its_selected_decoder() {
     use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
-    let mut release = BuildReleaseSection::default();
-    release.pack_compression = PackCompression::None;
+    let mut release = BuildReleaseSection {
+        pack_compression: PackCompression::None,
+        ..Default::default()
+    };
     assert_eq!(
         content_compression_cargo_feature(&release, BuildProfile::Release),
         None

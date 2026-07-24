@@ -100,8 +100,10 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         &mut textures,
         &mut bind_groups,
         &mut samplers,
-        &shadow_config,
-        target_settings,
+        acacia_material::GpuPipelineConfig {
+            shadow: &shadow_config,
+            target: target_settings,
+        },
     );
     world.insert_resource(gpu);
     world.insert_resource(buffers);

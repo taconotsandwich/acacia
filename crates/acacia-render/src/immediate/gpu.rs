@@ -141,11 +141,11 @@ impl ImmediateDrawGpu {
         };
 
         let mut cache = self.pipelines.lock().unwrap();
-        if !cache.contains_key(&key) {
+        if let std::collections::hash_map::Entry::Vacant(entry) = cache.entry(key) {
             let Ok(pipelines) = self.create_pipeline_set(gpu, key) else {
                 return;
             };
-            cache.insert(key, pipelines);
+            entry.insert(pipelines);
         }
         let pipelines = &cache[&key];
 

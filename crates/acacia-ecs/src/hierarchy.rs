@@ -239,6 +239,7 @@ impl World {
     /// cloned subtree, or `None` if `source` is dead.
     ///
     /// - `parent`: if `Some`, the clone is attached as a child.
+    ///
     /// Component data is cloned via `clone_fn` when available, or raw memcpy
     /// otherwise. The `Parent` and `Children` components are NOT copied from the
     /// source — they are rebuilt to reflect the cloned hierarchy.

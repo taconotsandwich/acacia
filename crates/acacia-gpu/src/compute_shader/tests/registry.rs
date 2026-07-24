@@ -112,7 +112,7 @@ fn uniform_package(fields: Vec<ComputeUniformField>) -> ComputeShaderPackage {
 
 #[test]
 fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
-    let fields = vec![
+    let fields = [
         ComputeUniformField {
             name: "multiplier".to_string(),
             offset: 0,

@@ -104,7 +104,7 @@ impl ReadbackRegistry {
     pub fn get_data(&self, handle: ReadbackHandle) -> Option<&[u8]> {
         let request = self.requests.get(handle).ok()?;
         (request.status == ReadbackStatus::Done)
-            .then(|| request.data.as_deref())
+            .then_some(request.data.as_deref())
             .flatten()
     }
 

@@ -268,10 +268,22 @@ impl<'w> UnsafeWorldCell<'w> {
         unsafe { &mut *World::events_raw_mut(self.world) }
     }
 
+    /// Read the world's current change-detection cursor.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure the wrapped `World` is valid and that no
+    /// exclusive (`&mut`) reference to it is live for the duration of the call.
     pub unsafe fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
         unsafe { (&*self.world).change_cursor() }
     }
 
+    /// Read the change-detection cursor for the next tick.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure the wrapped `World` is valid and that no
+    /// exclusive (`&mut`) reference to it is live for the duration of the call.
     pub unsafe fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
         unsafe { (&*self.world).next_change_cursor() }
     }

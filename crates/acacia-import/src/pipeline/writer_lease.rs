@@ -25,10 +25,14 @@ impl ProjectImportWriterLease {
                 source,
             }
         })?;
+        // The lease file is only an advisory-lock handle (`_file`); its bytes are
+        // never read or written, so preserve the existing open behaviour of
+        // creating-or-opening without disturbing any existing file.
         let file = OpenOptions::new()
             .create(true)
             .read(true)
             .write(true)
+            .truncate(false)
             .open(&path)
             .map_err(|source| AssetRegistryError::ImportWriterLeaseOpen {
                 path: path.clone(),

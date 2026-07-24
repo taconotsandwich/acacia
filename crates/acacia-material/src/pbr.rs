@@ -14,8 +14,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
-    TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
+    AlphaMode, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPipelineKind,
+    MaterialTextureBindings, TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
 };
 
 mod bind_group;

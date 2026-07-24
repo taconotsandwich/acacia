@@ -34,6 +34,13 @@ pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
     }))
 }
 
+/// Destroy an editor host handle created by `acacia_editor_host_create`.
+///
+/// # Safety
+///
+/// `host` must be a pointer returned by `acacia_editor_host_create` that has
+/// not already been destroyed. Passing null is a no-op; any other invalid
+/// pointer is undefined behaviour. The pointer is dangling after this call.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostHandle) {
     if host.is_null() {
@@ -43,6 +50,14 @@ pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostH
     drop(Box::from_raw(host));
 }
 
+/// Dispatch a JSON request against the editor host, returning a JSON response
+/// buffer that the caller must release with `acacia_editor_host_free_buffer`.
+///
+/// # Safety
+///
+/// `host` must be a live pointer from `acacia_editor_host_create`. When
+/// `request_len` is non-zero, `request_ptr` must point to at least
+/// `request_len` readable, initialized bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
     host: *mut AcaciaEditorHostHandle,
@@ -84,6 +99,12 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
     string_buffer(handle.host.dispatch_json(&mut handle.session, request_json))
 }
 
+/// Release a buffer previously returned by `acacia_editor_host_dispatch_json`.
+///
+/// # Safety
+///
+/// `buffer` must be a buffer returned by `acacia_editor_host_dispatch_json`
+/// that has not already been freed. An empty (null-pointer) buffer is a no-op.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHostBuffer) {
     if buffer.ptr.is_null() {

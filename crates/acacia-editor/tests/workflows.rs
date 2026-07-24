@@ -1,6 +1,6 @@
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorValue, FieldDescriptor, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
+    FieldType,
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::{

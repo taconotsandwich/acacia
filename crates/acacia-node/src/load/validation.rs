@@ -89,7 +89,7 @@ pub fn materialize_node_reference_table(
             message: error.to_string(),
         })?;
     let table = crate::reference_persistence::sweep_unreachable_node_references(
-        &node, field_map, registry, table,
+        node, field_map, registry, table,
     )
     .map_err(|message| NodeError::ReferenceTable {
         node: node.id,
@@ -228,13 +228,24 @@ fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
                     message: message.to_string(),
                 }
             })?;
-            #[cfg(not(feature = "scripting"))]
-            return Err(NodeError::UnclaimedScriptFields {
-                node: node.id,
-                script: script.clone(),
-            });
+            reject_unclaimed_script_fields(node.id, script)?;
         }
     }
+    Ok(())
+}
+
+/// Reject a node that carries script field tables when scripting support is not
+/// compiled in. With scripting enabled this is a no-op.
+#[cfg(not(feature = "scripting"))]
+fn reject_unclaimed_script_fields(node: Uuid, script: &str) -> Result<(), NodeError> {
+    Err(NodeError::UnclaimedScriptFields {
+        node,
+        script: script.to_string(),
+    })
+}
+
+#[cfg(feature = "scripting")]
+fn reject_unclaimed_script_fields(_node: Uuid, _script: &str) -> Result<(), NodeError> {
     Ok(())
 }
 

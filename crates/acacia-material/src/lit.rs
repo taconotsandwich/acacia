@@ -13,7 +13,9 @@ use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
-use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind};
+use crate::material::{
+    AlphaMode, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPipelineKind,
+};
 
 mod pipeline;
 

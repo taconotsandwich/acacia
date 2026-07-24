@@ -123,7 +123,7 @@ impl PipelineCache {
                 buffers: desc.vertex.buffers,
             },
             primitive: desc.primitive,
-            depth_stencil: desc.depth_stencil.clone(),
+            depth_stencil: desc.depth_stencil,
             multisample: desc.multisample,
             fragment,
             multiview_mask: None,

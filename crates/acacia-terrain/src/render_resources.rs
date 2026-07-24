@@ -206,9 +206,9 @@ impl TerrainRenderResources {
             crate::grid_mesh::MIN_BASE_RESOLUTION,
             crate::grid_mesh::MAX_BASE_RESOLUTION,
         );
-        if !self.grid_meshes.contains_key(&resolution) {
-            self.grid_meshes
-                .insert(resolution, ClipmapGridMesh::build(gpu, resolution)?);
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.grid_meshes.entry(resolution)
+        {
+            entry.insert(ClipmapGridMesh::build(gpu, resolution)?);
         }
         Ok(self
             .grid_meshes

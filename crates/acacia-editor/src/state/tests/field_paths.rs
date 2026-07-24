@@ -3,7 +3,7 @@ use super::{
     set_field_path_value,
     FieldPathSeg::{Index, Key},
 };
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::FieldType;
 
 #[test]
 fn parse_field_path_handles_keys_indices_and_nesting() {

@@ -69,7 +69,7 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
         &format!("native plugin '{package_name}' dependency graph"),
     )?;
     let package_id = metadata.package_id(&manifest_path, package_name)?;
-    Ok(metadata.has_direct_normal_dependency(&package_id, "acacia-script-rs")?)
+    metadata.has_direct_normal_dependency(&package_id, "acacia-script-rs")
 }
 
 pub(super) fn validate_release_host_graph(
@@ -289,10 +289,9 @@ fn release_graph_error(forbidden: &str) -> Result<(), CliError> {
 mod tests {
     use super::*;
 
-    fn metadata(
-        packages: &[(&str, &str)],
-        nodes: &[(&str, &[(&str, &str)], &[&str])],
-    ) -> CargoMetadata {
+    type NodeSpec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
+
+    fn metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> CargoMetadata {
         CargoMetadata {
             packages: packages
                 .iter()

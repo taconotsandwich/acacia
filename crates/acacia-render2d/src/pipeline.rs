@@ -360,7 +360,7 @@ pub fn create_sprite_pipeline(
         write_mask: ColorWrites::ALL,
     };
 
-    let lit_targets = [Some(color_target.clone()), Some(normal_target)];
+    let lit_targets = [Some(color_target), Some(normal_target)];
     let unlit_targets = [Some(color_target)];
     let targets: &[Option<ColorTargetState>] = if desc.lit {
         &lit_targets

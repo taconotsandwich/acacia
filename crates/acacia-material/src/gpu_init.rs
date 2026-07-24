@@ -11,6 +11,7 @@ use crate::draw::{create_model_bind_group_layout, DrawLists};
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer;
 use crate::lit::{LitMaterial, LitPipelineRes};
+use crate::material::ForwardPipelineLayouts;
 use crate::pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrPipelineRes};
 use crate::shadow_feature::ShadowDepthPipelineRes;
 use crate::stylized::{StylizedMaterial, StylizedPipelineRes};
@@ -50,6 +51,15 @@ pub struct GpuPipelineInit {
     pub default_stylized_material_bg: BindGroupHandle,
 }
 
+/// Render configuration shared by every pipeline built in
+/// [`init_gpu_pipeline_resources`]: the shadow settings and the render-target
+/// format settings. Grouped so the initializer keeps a small argument list.
+#[derive(Clone, Copy)]
+pub struct GpuPipelineConfig<'a> {
+    pub shadow: &'a ShadowConfig,
+    pub target: &'a RenderTargetSettings,
+}
+
 /// Create all GPU pipeline resources needed for the PBR rendering pipeline.
 ///
 /// This is the single source of truth for pipeline initialization. Called by
@@ -61,8 +71,7 @@ pub fn init_gpu_pipeline_resources(
     textures: &mut TextureStore,
     bind_groups: &mut BindGroupStore,
     samplers: &mut SamplerCache,
-    shadow_config: &ShadowConfig,
-    target_settings: &RenderTargetSettings,
+    config: GpuPipelineConfig,
 ) -> Result<GpuPipelineInit, ShaderError> {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
     let model_bg_layout = create_model_bind_group_layout(gpu, bind_groups);
@@ -75,7 +84,7 @@ pub fn init_gpu_pipeline_resources(
         camera_ub.layout,
         model_bg_layout,
         instance_bg_layout,
-        target_settings,
+        config.target,
     )?;
     let fullscreen_pipeline = FullscreenPipelineRes::new(gpu, shaders)?;
 
@@ -124,16 +133,14 @@ pub fn init_gpu_pipeline_resources(
 
     // PBR pipeline resources
     let light_buffer = LightBuffer::new(gpu, buffers, bind_groups);
-    let lit_pipeline = LitPipelineRes::new(
-        gpu,
-        shaders,
-        bind_groups,
-        camera_ub.layout,
-        light_buffer.bind_group_layout,
+    let forward_layouts = ForwardPipelineLayouts {
+        camera_bg_layout: camera_ub.layout,
+        light_bg_layout: light_buffer.bind_group_layout,
         model_bg_layout,
         instance_bg_layout,
-        target_settings,
-    )?;
+    };
+    let lit_pipeline =
+        LitPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
     let (_, default_lit_material_bg) = default_lit_mat.create_bind_group(
         gpu,
         buffers,
@@ -144,23 +151,15 @@ pub fn init_gpu_pipeline_resources(
         white_fallback_texture,
         material_sampler,
     );
-    let pbr_pipeline = PbrPipelineRes::new(
-        gpu,
-        shaders,
-        bind_groups,
-        camera_ub.layout,
-        light_buffer.bind_group_layout,
-        model_bg_layout,
-        instance_bg_layout,
-        target_settings,
-    )?;
+    let pbr_pipeline =
+        PbrPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
     let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
         gpu,
         shaders,
         camera_ub.layout,
         light_buffer.bind_group_layout,
         bind_groups,
-        target_settings,
+        config.target,
     )?;
     let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
         gpu,
@@ -168,7 +167,7 @@ pub fn init_gpu_pipeline_resources(
         buffers,
         bind_groups,
         model_bg_layout,
-        shadow_config,
+        config.shadow,
     )?;
 
     // Default PBR material bind group
@@ -193,7 +192,7 @@ pub fn init_gpu_pipeline_resources(
         camera_ub.layout,
         model_bg_layout,
         instance_bg_layout,
-        target_settings,
+        config.target,
     )?;
     let stylized_material_bg_layout = stylized_pipeline.material_bg_layout;
     let default_stylized_mat = StylizedMaterial::default();

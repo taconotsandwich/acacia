@@ -65,10 +65,7 @@ impl LitPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &mut BindGroupStore,
-        camera_bg_layout: BindGroupLayoutHandle,
-        light_bg_layout: BindGroupLayoutHandle,
-        model_bg_layout: BindGroupLayoutHandle,
-        instance_bg_layout: BindGroupLayoutHandle,
+        layouts: ForwardPipelineLayouts,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
@@ -112,11 +109,11 @@ impl LitPipelineRes {
                 package: &forward_plus_crossfade_package,
             })?;
 
-        let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
-        let light_layout = bind_groups.get_layout(light_bg_layout).unwrap();
-        let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
+        let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
+        let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
+        let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
+        let instance_layout = bind_groups.get_layout(layouts.instance_bg_layout).unwrap();
         let forward_plus_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("forward_plus_lighting"),
@@ -472,11 +469,11 @@ impl LitPipelineRes {
             forward_plus_cutoff_pipeline_crossfade,
             forward_plus_blend_pipeline_crossfade,
             forward_plus_bg_layout,
-            camera_bg_layout,
-            light_bg_layout,
-            model_bg_layout,
+            camera_bg_layout: layouts.camera_bg_layout,
+            light_bg_layout: layouts.light_bg_layout,
+            model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
-            instance_bg_layout,
+            instance_bg_layout: layouts.instance_bg_layout,
             empty_bg,
             gpu_driven_instance_bgl,
             bindless_pipeline,

@@ -69,7 +69,7 @@ mod tests {
     fn display_respects_precision() {
         assert_eq!(format_display(1.5, 1), "1.5");
         assert_eq!(format_display(2.0, 3), "2.000");
-        assert_eq!(format_display(3.14159, 2), "3.14");
+        assert_eq!(format_display(4.56789, 2), "4.57");
         assert_eq!(format_display(1.23456, 3), "1.235");
         assert_eq!(format_display(42.0, 0), "42");
     }

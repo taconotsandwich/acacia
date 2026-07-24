@@ -243,8 +243,11 @@ fn canonicalize_value(
         Value::Float(value) if !value.is_finite() => Err(ImporterSettingsError::NonFiniteFloat {
             path: path.to_owned(),
         }),
-        Value::Float(value) if value == 0.0 => Ok(Value::Float(0.0)),
-        Value::Float(value) => Ok(Value::Float(value)),
+        Value::Float(value) => {
+            // Canonicalize -0.0 to 0.0; every other finite value passes through.
+            let canonical = if value == 0.0 { 0.0 } else { value };
+            Ok(Value::Float(canonical))
+        }
         Value::Datetime(_) => Err(ImporterSettingsError::DatetimeValue {
             path: path.to_owned(),
         }),

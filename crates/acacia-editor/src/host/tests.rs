@@ -5,9 +5,8 @@ use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorValue, FieldDescriptor, FieldType, ReferenceContract,
-    ReferenceImplementer,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
+    FieldType, ReferenceContract, ReferenceImplementer,
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor_protocol::{

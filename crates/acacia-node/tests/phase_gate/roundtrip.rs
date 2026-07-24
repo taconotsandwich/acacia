@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::Layers;
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};

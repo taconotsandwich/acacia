@@ -56,7 +56,7 @@ pub use gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput,
     UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
 };
-pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineInit};
+pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit};
 pub use ibl_build::{build_ibl_from_skybox, IblBuildState};
 pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,

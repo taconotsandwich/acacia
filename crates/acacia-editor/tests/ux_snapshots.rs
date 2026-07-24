@@ -4,8 +4,8 @@ use std::{
 };
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorRef,
+    DescriptorValue, FieldDescriptor, FieldType,
 };
 use acacia_editor::{
     host::EditorHost,
