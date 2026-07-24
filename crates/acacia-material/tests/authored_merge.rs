@@ -432,6 +432,60 @@ enabled = true
 }
 
 #[test]
+fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries() {
+    // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
+    // light2d) whose authored 2D renderer lists render2d and ui_overlay with
+    // empty settings tables. The plugin-built baseline targets the swapchain
+    // (Render2DFeature::default), matching the real 2D runtime's overlay flavor
+    // (UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
+    // exists in a 2D-only player, so a render2d reconstructed to the ldr
+    // intermediate would leave the swapchain-targeted overlay unsatisfiable.
+    // The settings-less entries must keep the plugin-built instances, so render2d
+    // stays on the swapchain and the merged pipeline validates.
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::default()));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        FRAME_TARGET_GRAPH_OUTPUT,
+    )));
+    world.insert_resource(pipeline);
+    world.insert_resource(full_registry());
+
+    let config = config_from_toml(
+        r#"type = "AcaciaRenderer2DAsset"
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::ui_overlay"
+enabled = true
+"#,
+    );
+    apply_authored_pipeline(&mut world, &config).expect("2D-only settings-less merge succeeds");
+
+    let info = world
+        .get_resource::<RenderPipeline>()
+        .expect("pipeline present")
+        .feature_info();
+    let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
+    assert_eq!(ids, vec!["acacia::render2d", "acacia::ui_overlay"]);
+    // render2d kept its plugin-built swapchain target; nothing flipped it to ldr.
+    let render2d = info
+        .iter()
+        .find(|feature| feature.id == "acacia::render2d")
+        .expect("render2d present");
+    assert!(
+        render2d
+            .produces
+            .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())),
+        "render2d must still produce the swapchain target, got {:?}",
+        render2d.produces
+    );
+}
+
+#[test]
 fn additive_without_pipeline_resource_is_error() {
     // The FFI path returned an internal error when no world was set; the merge
     // authority's plain-Rust equivalent is a world that carries a registry but no

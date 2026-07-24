@@ -190,6 +190,18 @@ fn validate_rendering_path(
 
 /// One resolved merge step, fully validated before any mutation occurs.
 enum MergeOp {
+    /// Keep the feature already present at `id`. The authored entry has an empty
+    /// settings table, so it asserts participation, enablement, and canonical
+    /// order only -- not configuration. The plugin-built instance (which embodies
+    /// composition knowledge the registry constructor cannot see) is preserved
+    /// and merely repositioned like a replacement, then re-enabled per the
+    /// authored flag. No feature is constructed for this op.
+    Keep {
+        id: String,
+        enabled: bool,
+        rank: Option<u32>,
+        context: RendererContext,
+    },
     /// Replace the feature already present at `id` (authored config wins).
     Replace {
         id: String,
@@ -216,9 +228,16 @@ enum MergeOp {
 /// and corrupt the live pipeline. Author-first additive semantics:
 ///   * Plugin-registered features are preserved untouched -- never removed,
 ///     never reordered relative to each other.
-///   * An authored feature already present: rebuilt from the authored settings
-///     via `build_feature` and reinserted at its canonical position when the
-///     feature has one.
+///   * An authored feature already present with a non-empty settings table:
+///     rebuilt from those settings via `build_feature` and reinserted at its
+///     canonical position when the feature has one.
+///   * An authored feature already present with an empty settings table: the
+///     entry asserts participation, enablement, and canonical order only, so the
+///     plugin-built instance is kept (never reconstructed -- it carries
+///     composition knowledge the registry constructor cannot see) and merely
+///     repositioned, then re-enabled per the authored flag. `build_feature` is
+///     not consulted, so a plugin-only present feature with no registered
+///     constructor still merges.
 ///   * An authored feature absent but known to `build_feature` and with a
 ///     canonical position: constructed and inserted there.
 ///   * An authored feature id `build_feature` rejects, or with no canonical
@@ -245,12 +264,30 @@ where
     let context = renderer_context(config);
     for feature_config in &config.features {
         let id = feature_config.id.as_str();
+        let rank = canonical_feature_rank_in_context(id, context);
+        let present = present_ids.iter().any(|existing| existing == id);
+
+        // A present feature whose authored settings table is empty asserts
+        // participation, enablement, and order only. Keep the plugin-built
+        // instance rather than reconstructing it from defaults: the constructor
+        // cannot see the composition-sensitive choices the plugin baked in (e.g.
+        // a 2D-only render2d targeting the swapchain rather than the ldr
+        // intermediate). `build_feature` is intentionally not consulted here.
+        if present && feature_config.settings.is_empty() {
+            ops.push(MergeOp::Keep {
+                id: id.to_string(),
+                enabled: feature_config.enabled,
+                rank,
+                context,
+            });
+            continue;
+        }
+
         let feature = build_feature(id, &feature_config.settings, context).map_err(|err| {
             format!("authored renderer references {err}; it cannot be merged into the pipeline")
         })?;
-        let rank = canonical_feature_rank_in_context(id, context);
 
-        if present_ids.iter().any(|existing| existing == id) {
+        if present {
             ops.push(MergeOp::Replace {
                 id: id.to_string(),
                 feature,
@@ -283,6 +320,32 @@ where
 fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
     for op in ops {
         match op {
+            MergeOp::Keep {
+                id,
+                enabled,
+                rank,
+                context,
+            } => {
+                let index = pipeline
+                    .feature_info()
+                    .iter()
+                    .position(|f| f.id == id)
+                    .expect("planned Keep target must still be present");
+                // Reuse the plugin-built instance instead of reconstructing it,
+                // but reposition it with the same canonical math a Replace uses.
+                let feature = pipeline
+                    .take_feature(&id)
+                    .expect("planned Keep target must still be present");
+                let index = if let Some(rank) = rank {
+                    let existing_ids: Vec<&str> =
+                        pipeline.feature_info().iter().map(|f| f.id).collect();
+                    canonical_replacement_index_in_context(&existing_ids, index, rank, context)
+                } else {
+                    index.min(pipeline.feature_count())
+                };
+                pipeline.insert_feature(index, feature);
+                pipeline.set_feature_enabled(&id, enabled);
+            }
             MergeOp::Replace {
                 id,
                 feature,
@@ -367,6 +430,145 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_binary::Value;
+    use acacia_ecs::World;
+
+    /// Stub feature whose `name()` reports a caller-set tag, so tests can tell a
+    /// kept plugin-built instance ("baseline") from a reconstructed one
+    /// ("rebuilt") through `feature_info`.
+    struct TaggedFeature {
+        id: &'static str,
+        tag: &'static str,
+    }
+
+    impl RenderFeature for TaggedFeature {
+        fn id(&self) -> &'static str {
+            self.id
+        }
+        fn name(&self) -> &str {
+            self.tag
+        }
+        fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+    }
+
+    fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> PipelineConfig {
+        PipelineConfig {
+            asset_type: Some(asset_type.to_string()),
+            rendering_path: None,
+            render_target: crate::RenderTargetConfig::default(),
+            features: features
+                .into_iter()
+                .map(|(id, enabled, settings)| crate::FeatureConfig {
+                    id: id.to_string(),
+                    enabled,
+                    settings,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn keep_repositions_present_feature_after_composite_without_constructing() {
+        // 2D context: an authored ui_overlay with empty settings is kept, not
+        // rebuilt, and repositioned to its canonical home after composite --
+        // exactly where a Replace would land it. build_feature must never run.
+        let mut pipeline = RenderPipeline::new();
+        for id in ["acacia::render2d", "acacia::ui_overlay", "acacia::composite"] {
+            pipeline.add_feature(Box::new(TaggedFeature {
+                id,
+                tag: "baseline",
+            }));
+        }
+
+        let config = config(
+            "AcaciaRenderer2DAsset",
+            vec![("acacia::ui_overlay", true, Table::new())],
+        );
+
+        merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
+            panic!("Keep must not construct a feature");
+        })
+        .expect("settings-less keep merges");
+
+        let info = pipeline.feature_info();
+        let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
+        assert_eq!(
+            ids,
+            vec!["acacia::render2d", "acacia::composite", "acacia::ui_overlay"]
+        );
+        let overlay = info
+            .iter()
+            .find(|f| f.id == "acacia::ui_overlay")
+            .expect("overlay present");
+        assert_eq!(overlay.name, "baseline", "kept instance must not be rebuilt");
+    }
+
+    #[test]
+    fn non_empty_settings_reconstruct_present_feature() {
+        // A present feature authored with a non-empty settings table keeps
+        // today's behavior: reconstructed via build_feature, replacing the
+        // baseline instance in place.
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(TaggedFeature {
+            id: "acacia::tonemap",
+            tag: "baseline",
+        }));
+
+        let mut settings = Table::new();
+        settings.insert("exposure".to_string(), Value::Integer(1));
+        let config = config(
+            "AcaciaRenderer3DAsset",
+            vec![("acacia::tonemap", true, settings)],
+        );
+
+        merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
+            Ok(Box::new(TaggedFeature {
+                id: "acacia::tonemap",
+                tag: "rebuilt",
+            }))
+        })
+        .expect("non-empty settings merge");
+
+        let info = pipeline.feature_info();
+        let tonemap = info
+            .iter()
+            .find(|f| f.id == "acacia::tonemap")
+            .expect("tonemap present");
+        assert_eq!(
+            tonemap.name, "rebuilt",
+            "non-empty settings must reconstruct the feature"
+        );
+    }
+
+    #[test]
+    fn empty_settings_keep_merges_without_a_registered_constructor() {
+        // A plugin-only present feature with empty authored settings must merge
+        // even when build_feature would reject it: the Keep path never
+        // constructs, which is intentionally more permissive than reconstruct.
+        let mut pipeline = RenderPipeline::new();
+        for id in ["acacia::render2d", "acacia::ui_overlay"] {
+            pipeline.add_feature(Box::new(TaggedFeature {
+                id,
+                tag: "baseline",
+            }));
+        }
+
+        let config = config(
+            "AcaciaRenderer2DAsset",
+            vec![
+                ("acacia::render2d", true, Table::new()),
+                ("acacia::ui_overlay", true, Table::new()),
+            ],
+        );
+
+        merge_pipeline_config_into(&config, &mut pipeline, |id, _settings, _context| {
+            Err(format!("no constructor registered for \"{id}\""))
+        })
+        .expect("empty-settings keep merges without a constructor");
+
+        let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
+        assert_eq!(ids, vec!["acacia::render2d", "acacia::ui_overlay"]);
+    }
 
     #[test]
     fn canonical_insert_index_skips_unknown_anchors() {

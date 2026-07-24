@@ -106,6 +106,15 @@ impl RenderPipeline {
         }
     }
 
+    /// Remove a feature by its stable ID and hand back its boxed instance.
+    /// Unlike [`Self::remove_feature`], this returns the feature so a caller can
+    /// reinsert the exact same instance elsewhere (preserving state the type
+    /// carries) instead of reconstructing it. Returns `None` when absent.
+    pub fn take_feature(&mut self, id: &str) -> Option<Box<dyn RenderFeature>> {
+        let pos = self.features.iter().position(|e| e.feature.id() == id)?;
+        Some(self.features.remove(pos).feature)
+    }
+
     /// Toggle a feature on or off at runtime without removing it.
     /// Returns true when a matching feature was found.
     pub fn set_feature_enabled(&mut self, id: &str, enabled: bool) -> bool {
@@ -368,6 +377,24 @@ mod tests {
         assert!(pipeline.remove_feature("a"));
         assert_eq!(pipeline.feature_count(), 1);
         assert!(!pipeline.remove_feature("a"));
+    }
+
+    #[test]
+    fn take_feature_returns_removed_instance() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(test_feature("a", vec![], vec![]));
+        pipeline.add_feature(test_feature("b", vec![], vec![]));
+
+        let taken = pipeline.take_feature("a").expect("feature a present");
+        assert_eq!(taken.id(), "a");
+        assert_eq!(pipeline.feature_count(), 1);
+        assert!(!pipeline.has_feature("a"));
+        assert!(pipeline.take_feature("a").is_none());
+
+        // The handed-back instance can be reinserted without reconstruction.
+        pipeline.insert_feature(0, taken);
+        assert_eq!(pipeline.feature_count(), 2);
+        assert!(pipeline.has_feature("a"));
     }
 
     #[test]
