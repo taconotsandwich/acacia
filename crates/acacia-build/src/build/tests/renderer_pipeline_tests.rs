@@ -142,7 +142,7 @@ fn renderer_pipeline_rejects_3d_feature_in_2d_build() {
 }
 
 #[test]
-fn renderer_pipeline_requires_scripting_applier_package() {
+fn renderer_pipeline_bakes_without_scripting_package() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_2d_renderer_project(
@@ -152,10 +152,12 @@ fn renderer_pipeline_requires_scripting_applier_package() {
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        err.contains("acacia-script-cs"),
-        "error should name the missing applier package: {err}"
+        manifest.renderer_pipeline.is_some(),
+        "a Rust-script-player shape (render packages, no acacia-script-cs) should bake a renderer payload"
     );
 }
 
