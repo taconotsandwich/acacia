@@ -5,6 +5,7 @@ use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId
 use acacia_loader::BinaryCatalog;
 use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
+use super::authoring_registry::{authoring_components, AuthoringComponents};
 use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
 use super::content_group_format::write_group_file;
 use super::shader_validation::ProjectShaderAssets;
@@ -13,6 +14,11 @@ use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
 
 const CATALOG_STAGING_SCHEMA: u32 = 1;
+
+/// Catalog type name the node importer stamps on imported `.acacia` outputs.
+/// Their staged bytes are canonicalized before grouping; every other type
+/// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
+const NODE_TYPE_NAME: &str = "Node";
 
 pub(super) fn parse_compression(
     group_name: &str,
@@ -89,6 +95,10 @@ pub(super) fn step_pack_content_groups(
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
 
+    // Assembled once: imported node bytes are rewritten from name-form to
+    // descriptor-id component keys as they stage into a group.
+    let components = authoring_components();
+
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
     let mut all_groups: Vec<GroupDescriptor> = Vec::new();
@@ -151,6 +161,7 @@ pub(super) fn step_pack_content_groups(
                 assigned.insert(*asset_id);
                 continue;
             };
+            let data = staged_node_data(&components, ctx, &entry.path, &type_name, data)?;
             assets.push((*asset_id, key.to_string(), type_name, data));
             assigned.insert(*asset_id);
         }
@@ -205,6 +216,7 @@ pub(super) fn step_pack_content_groups(
             let Some(data) = project_shaders.packed_data(entry.id, &type_name, imported)? else {
                 continue;
             };
+            let data = staged_node_data(&components, ctx, &entry.path, &type_name, data)?;
             default_assets.push((entry.id, key.to_string(), type_name, data));
         }
     }
@@ -247,6 +259,46 @@ pub(super) fn step_pack_content_groups(
 
     eprintln!("  content group packing complete");
     Ok(())
+}
+
+/// Canonicalize an imported node's staged bytes before it enters a content
+/// group. Imported `.acacia` outputs ship verbatim, preserving the name-form
+/// component keys the node importer writes, but players decode ids only. The
+/// bytes are rewritten to the stable descriptor-id form here — failing the
+/// build with the asset path on an unknown component or one whose owning
+/// engine package the project disabled — while the import cache is untouched.
+/// Every non-node type, and an already-canonical node, passes through
+/// unchanged. Mirrors `pack_node_file`'s canonicalize-then-validate order.
+fn staged_node_data(
+    components: &AuthoringComponents,
+    ctx: &BuildContext,
+    asset_path: &str,
+    type_name: &str,
+    data: Vec<u8>,
+) -> Result<Vec<u8>, CliError> {
+    if type_name != NODE_TYPE_NAME {
+        return Ok(data);
+    }
+    let node_file = acacia_node::binary::read_binary(&data)
+        .map_err(|e| CliError::Other(format!("failed to read imported node {asset_path}: {e}")))?;
+    let (canonical, issues) =
+        acacia_node::canonicalize_node_components(&node_file, &components.registry);
+    if !issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "failed to canonicalize components in {asset_path}: {}",
+            issues.join("; ")
+        )));
+    }
+    let package_issues = components
+        .validate_enabled_packages(&canonical, |package| ctx.engine_packages.contains(package));
+    if !package_issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "unpackable components in {asset_path}: {}",
+            package_issues.join("; ")
+        )));
+    }
+    acacia_node::binary::write_binary(&canonical)
+        .map_err(|e| CliError::Other(format!("failed to pack imported node {asset_path}: {e}")))
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

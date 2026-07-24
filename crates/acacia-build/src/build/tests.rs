@@ -133,6 +133,7 @@ include!("tests/renderer_pipeline_tests.rs");
 include!("tests/managed_runtime_tests.rs");
 include!("tests/link_bundle_tests.rs");
 include!("tests/content_group_tests.rs");
+include!("tests/content_group_node_tests.rs");
 include!("tests/native_plugin_tests.rs");
 include!("tests/nativeaot_e2e_tests.rs");
 include!("tests/rust_embedded_e2e_tests.rs");
