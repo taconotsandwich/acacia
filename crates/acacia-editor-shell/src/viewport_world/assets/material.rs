@@ -341,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn hydrates_albedo_texture_from_a_raw_png_source() {
+    fn raw_png_texture_artifact_is_rejected() {
         let material_id = AssetId::new();
         let texture_id = AssetId::new();
         let material_bytes = pbr_material_with_albedo(texture_id);
@@ -354,20 +354,12 @@ mod tests {
             |id| (id == texture_id).then(|| png_bytes.clone()),
         );
 
-        assert_eq!(loaded, 1);
+        assert_eq!(loaded, 1, "the material itself should hydrate");
         assert!(
-            base_texture_loaded(&world, material_id),
-            "the albedo handle should carry the decoded PNG image"
+            !base_texture_loaded(&world, material_id),
+            "raw PNG artifacts are not a supported import output; the handle \
+             must stay unloaded so the white fallback renders"
         );
-        let store = world.get_resource::<MaterialStore>().unwrap();
-        let image = store
-            .material(MaterialId(material_id))
-            .unwrap()
-            .base_texture()
-            .unwrap()
-            .get()
-            .unwrap();
-        assert_eq!(image.data, vec![200, 100, 50, 255]);
     }
 
     #[test]

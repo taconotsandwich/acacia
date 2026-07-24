@@ -271,12 +271,17 @@ fn material_artifact(source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value)
 }
 
-fn png_1x1(pixel: [u8; 4]) -> Vec<u8> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(1, 1, image::Rgba(pixel)))
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .unwrap();
-    bytes.into_inner()
+fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"ATEX");
+    bytes.extend_from_slice(&acacia_image::ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    bytes.extend_from_slice(&acacia_image::ImageFormat::Rgba8.stable_id().to_le_bytes());
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    bytes.extend_from_slice(&4u32.to_le_bytes());
+    bytes.extend_from_slice(&pixel);
+    bytes
 }
 
 /// Author a one-node world whose `MeshRenderer3D` references `material_id`.
@@ -414,7 +419,7 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
         )))
     .unwrap();
     let texture_path = cache.join(format!("{texture_id}.texturedata"));
-    std::fs::write(&texture_path, png_1x1([20, 40, 60, 255])).unwrap();
+    std::fs::write(&texture_path, atex_1x1([20, 40, 60, 255])).unwrap();
     record_import_output(dir.path(), material_id, &material_path, "Material");
     record_import_output(dir.path(), texture_id, &texture_path, "Texture");
 
