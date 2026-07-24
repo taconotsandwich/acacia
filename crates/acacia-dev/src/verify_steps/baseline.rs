@@ -46,6 +46,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         Step::command("rustfmt check", "cargo", vec!["fmt", "--check"])
             .with_timeout(Duration::from_secs(120)),
         Step::command(
+            "source line cap check",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "line-cap"],
+        )
+        .with_timeout(Duration::from_secs(120)),
+        Step::command(
             "editor baseline clippy",
             "cargo",
             vec![

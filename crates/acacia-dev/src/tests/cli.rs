@@ -231,6 +231,15 @@ fn editor_build_plan_rejects_unknown_selection() {
 fn fast_tier_is_a_baseline_repository_gate() {
     let steps = fast_steps();
     assert!(steps.iter().any(|step| step.name == "rustfmt check"));
+    let line_cap = steps
+        .iter()
+        .find(|step| step.name == "source line cap check")
+        .expect("fast verification must enforce the source line cap");
+    assert_eq!(line_cap.program, "cargo");
+    assert_eq!(
+        line_cap.args,
+        vec!["run", "-p", "acacia-dev", "--", "line-cap"]
+    );
     assert!(steps
         .iter()
         .any(|step| step.name == "editor baseline clippy"));
