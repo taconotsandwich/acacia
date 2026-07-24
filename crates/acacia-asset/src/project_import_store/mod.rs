@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 
-use crate::{AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget};
+use crate::{
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest,
+};
 
 mod layout;
 mod read;
@@ -19,11 +21,11 @@ pub use transaction::{
 /// One structurally validated immutable project-import generation.
 ///
 /// Registry and target manifests always come from the same generation selected
-/// by HEAD. Missing or content-mismatched regular artifacts remain observable
+/// by HEAD. Missing or content-mismatched regular objects remain observable
 /// as stale records so the import pipeline can rebuild them.
 pub struct ProjectImportStore {
     root: PathBuf,
-    generation_sha256: Option<String>,
+    generation_sha256: Option<Sha256Digest>,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
 }
@@ -42,7 +44,7 @@ impl ProjectImportStore {
 
     pub fn activate_generation(
         project_root: impl AsRef<Path>,
-        generation_sha256: &str,
+        generation_sha256: &Sha256Digest,
     ) -> Result<Self, AssetRegistryError> {
         ProjectImportWrite::begin(project_root.as_ref())?.activate(generation_sha256)
     }
@@ -55,8 +57,8 @@ impl ProjectImportStore {
         self.root.join(layout::HEAD_FILE)
     }
 
-    pub fn generation_sha256(&self) -> Option<&str> {
-        self.generation_sha256.as_deref()
+    pub fn generation_sha256(&self) -> Option<&Sha256Digest> {
+        self.generation_sha256.as_ref()
     }
 
     pub fn registry(&self) -> &AssetRegistry {
@@ -67,7 +69,11 @@ impl ProjectImportStore {
         self.manifests.get(&target.cache_key())
     }
 
-    /// Return a currently validated artifact path.
+    pub fn object_path(&self, object_sha256: &Sha256Digest) -> PathBuf {
+        layout::object_path(&self.root, object_sha256)
+    }
+
+    /// Return a currently validated object path.
     ///
     /// Filesystem state can change after this method returns. Consumers that
     /// need verified bytes should use [`Self::read_output`].
@@ -82,9 +88,7 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::validated_output_path(
-            &self.root, target, output,
-        )?))
+        Ok(Some(read::validated_output_path(&self.root, output)?))
     }
 
     pub fn read_output(
@@ -98,28 +102,19 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::read_output_bytes(&self.root, target, output)?))
+        Ok(Some(read::read_output_bytes(&self.root, output)?))
     }
 
     pub fn record_outputs_are_valid(
         &self,
-        target: &ImportTarget,
         record: &ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        if record.outputs.is_empty() {
-            return Ok(false);
-        }
-        for output in &record.outputs {
-            if !read::output_is_valid(&self.root, target, output)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        read::record_outputs_are_valid(&self.root, record)
     }
 
     pub(crate) fn from_parts(
         root: PathBuf,
-        generation_sha256: Option<String>,
+        generation_sha256: Option<Sha256Digest>,
         registry: AssetRegistry,
         manifests: BTreeMap<String, ImportManifest>,
     ) -> Self {
@@ -132,5 +127,7 @@ impl ProjectImportStore {
     }
 }
 
+#[cfg(test)]
+mod object_tests;
 #[cfg(test)]
 mod tests;

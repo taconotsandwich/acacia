@@ -116,7 +116,7 @@ fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
 }
 
 /// Strict view of the generated import manifest for one exact target.
-/// Artifact locations come only from the import record that produced them;
+/// Object locations come only from the import record that produced them;
 /// cache filenames and other targets are never probed.
 pub(super) struct ImportOutputIndex {
     target: ImportTarget,
@@ -134,18 +134,15 @@ impl ImportOutputIndex {
             ))
         })?;
         for record in manifest.all_records() {
-            if !store
-                .record_outputs_are_valid(target, record)
-                .map_err(|error| {
-                    CliError::Other(format!(
-                        "failed to validate import outputs for '{}' in target '{}': {error}",
-                        record.source_path,
-                        target.cache_key()
-                    ))
-                })?
-            {
+            if !store.record_outputs_are_valid(record).map_err(|error| {
+                CliError::Other(format!(
+                    "failed to validate import outputs for '{}' in target '{}': {error}",
+                    record.source_path,
+                    target.cache_key()
+                ))
+            })? {
                 return Err(CliError::Other(format!(
-                    "import outputs for '{}' in target '{}' failed exact cache validation",
+                    "import outputs for '{}' in target '{}' failed immutable object validation",
                     record.source_path,
                     target.cache_key()
                 )));

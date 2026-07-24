@@ -39,7 +39,7 @@ fn import_modify_reimport_only_changed() {
     let entry_a_first = import_record(&pipeline, "assets/data_a.txt").clone();
     let entry_b_first = import_record(&pipeline, "assets/data_b.txt").clone();
 
-    // Exact artifact paths come from the manifest outputs, not from a filename convention.
+    // Exact object paths are resolved by the project import store from manifest digests.
     let artifact_a = resolved_output_path(&pipeline, id_a);
     let artifact_b = resolved_output_path(&pipeline, id_b);
     assert!(artifact_a.exists(), "artifact for data_a.txt should exist");
@@ -182,7 +182,7 @@ fn import_all_creates_registry_and_manifest() {
         let output_path = resolved_output_path(&pipeline, outcome.asset_id);
         assert!(output_path.is_file());
         assert_eq!(
-            output.output_hash,
+            output.object_sha256,
             hash_bytes(&fs::read(output_path).unwrap())
         );
     }
@@ -312,14 +312,13 @@ fn asset_id_stable_on_reimport_same_content() {
         "input fingerprint must be identical for unchanged content across multiple imports"
     );
 
-    // The output hash is still a raw content hash; assert that it tracks the
-    // source bytes exactly.
+    // The immutable object's digest tracks the source bytes exactly.
     let expected_hash = hash_bytes(content);
     let entry = import_record(&pipeline, "assets/stable.txt");
     let output = primary_output(entry, id);
     assert_eq!(
-        output.output_hash, expected_hash,
-        "output hash must match hash_bytes of the raw source content"
+        output.object_sha256, expected_hash,
+        "object digest must match hash_bytes of the raw source content"
     );
 
     fs::remove_dir_all(&asset_dir).ok();

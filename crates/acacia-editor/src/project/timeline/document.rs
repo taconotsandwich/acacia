@@ -21,7 +21,7 @@ pub(in crate::project) struct TimelineFieldEdit<'a> {
     pub(in crate::project) state: &'a mut EditorState,
     pub(in crate::project) project_dir: PathBuf,
     pub(in crate::project) write: ProjectImportWrite,
-    pub(in crate::project) before_generation_sha256: String,
+    pub(in crate::project) before_generation_sha256: acacia_asset::Sha256Digest,
     pub(in crate::project) id: AssetId,
     pub(in crate::project) asset_id: &'a str,
     pub(in crate::project) source_file: PathBuf,

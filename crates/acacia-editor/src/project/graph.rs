@@ -146,7 +146,7 @@ fn rollback_graph_source(
     project_dir: &std::path::Path,
     source_file: &std::path::Path,
     bytes: &[u8],
-    generation_sha256: &str,
+    generation_sha256: &acacia_asset::Sha256Digest,
 ) -> Result<(), EditorProjectError> {
     write_project_file_atomically(source_file, bytes)?;
     ProjectImportStore::activate_generation(project_dir, generation_sha256)?;

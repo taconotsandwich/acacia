@@ -57,28 +57,26 @@ pub(super) fn publish_node_artifact(
             .unwrap(),
         None => primary_id,
     };
-    let savepoint = write.begin_savepoint(&target).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.node"));
     std::fs::write(&staged, contents).unwrap();
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let prepared_output = prepared.outputs().next().unwrap();
-    let output_path = prepared_output.store_path().to_owned();
-    let output_hash = prepared_output.sha256().to_owned();
+    let object_sha256 = prepared_output.object_sha256().clone();
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
             source_path: source_path.to_string(),
             importer_id: "test-node-artifact".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: "test-fingerprint".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"test-fingerprint"),
             fingerprint_inputs: Vec::new(),
             dependency_snapshots: Vec::new(),
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: subasset.map(str::to_string),
                 type_name: "Node".to_string(),
-                output_path,
-                output_hash,
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })

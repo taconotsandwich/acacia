@@ -45,7 +45,10 @@ fn player_build_args_maps_options_to_cli_flags() {
     );
 }
 
-fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> String {
+fn input_fingerprint_for_source(
+    project_dir: &Path,
+    source_file: &Path,
+) -> acacia_asset::Sha256Digest {
     let target = ImportTarget::default();
     let importers = ImporterRegistry::with_defaults();
     let importer = importers.resolve(source_file).unwrap();
@@ -67,9 +70,7 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
         [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap();
-    let analysis = importer
-        .analyze(&request)
-        .unwrap();
+    let analysis = importer.analyze(&request).unwrap();
     analysis.validate_for(&request).unwrap();
     let identity_salt = compose_importer_fingerprint_salt(
         &importer.metadata(),

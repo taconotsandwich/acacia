@@ -46,8 +46,8 @@ fn import_pipeline_verifies_artifact() {
 
     let expected_hash = hash_bytes(content);
     assert_eq!(
-        output.output_hash, expected_hash,
-        "manifest output_hash must equal hash_bytes of copied content"
+        output.object_sha256, expected_hash,
+        "manifest object digest must equal hash_bytes of copied content"
     );
     assert!(output.dependencies.is_empty());
 
@@ -83,6 +83,16 @@ fn rename_source_tracking_distinct_ids_per_path() {
     assert_ne!(
         id_a, id_b,
         "two distinct paths must produce distinct AssetIds even with identical content"
+    );
+    assert_eq!(
+        primary_output(import_record(&pipeline, "assets/a.txt"), id_a).object_sha256,
+        primary_output(import_record(&pipeline, "assets/b.txt"), id_b).object_sha256,
+        "identical imported bytes must share one object digest"
+    );
+    assert_eq!(
+        resolved_output_path(&pipeline, id_a),
+        resolved_output_path(&pipeline, id_b),
+        "identical imported bytes must resolve to the same immutable object"
     );
 
     assert_eq!(
@@ -148,7 +158,7 @@ fn import_manifest_snapshot() {
     // Redact the composite input fingerprint — it depends on the importer
     // version and the exact target fingerprint, both of which we don't
     // want to bake into the snapshot.
-    let stabilized = redact_output_paths(&redact_fingerprint(&stabilized));
+    let stabilized = redact_fingerprint(&stabilized);
 
     let mut manifest_parts = stabilized.trim().split("[[records]]");
     let header = manifest_parts.next().unwrap_or_default().trim();
@@ -215,8 +225,8 @@ fn large_file_import_succeeds() {
 
     let expected_hash = hash_bytes(&large_content);
     assert_eq!(
-        output.output_hash, expected_hash,
-        "manifest output hash must be correct for large file"
+        output.object_sha256, expected_hash,
+        "manifest object digest must be correct for large file"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -289,8 +299,14 @@ fn delete_source_manifest_cleanup() {
 
     let fresh_manifest =
         ImportManifest::new(ImportTarget::standard("linux", ImportRole::Client).unwrap());
+    let unrelated_fingerprint = hash_bytes(b"unrelated import fingerprint");
     assert!(
-        fresh_manifest.needs_reimport("assets/delete_me.txt", "copy", "v1", "anyhash"),
+        fresh_manifest.needs_reimport(
+            "assets/delete_me.txt",
+            "copy",
+            "v1",
+            &unrelated_fingerprint,
+        ),
         "a fresh manifest must indicate the deleted asset needs reimport"
     );
 
@@ -305,19 +321,6 @@ fn redact_fingerprint(toml: &str) -> String {
     for line in toml.lines() {
         if line.starts_with("input_fingerprint = ") {
             out.push_str("input_fingerprint = \"<redacted>\"");
-        } else {
-            out.push_str(line);
-        }
-        out.push('\n');
-    }
-    out
-}
-
-fn redact_output_paths(toml: &str) -> String {
-    let mut out = String::with_capacity(toml.len());
-    for line in toml.lines() {
-        if line.starts_with("output_path = ") {
-            out.push_str("output_path = \"<artifact-path>\"");
         } else {
             out.push_str(line);
         }

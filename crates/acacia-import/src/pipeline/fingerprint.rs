@@ -2,11 +2,11 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     hash_bytes, hash_file, AssetRegistryError, FingerprintInput, ImportTarget, ImporterMetadata,
-    ImporterSettings,
+    ImporterSettings, Sha256Digest,
 };
 
 pub(super) struct ComputedFingerprint {
-    pub(super) value: String,
+    pub(super) value: Sha256Digest,
     pub(super) inputs: Vec<FingerprintInput>,
 }
 
@@ -32,7 +32,7 @@ pub fn compute_input_fingerprint(
     fingerprint_inputs: &[PathBuf],
     importer_salt: &str,
     target: &ImportTarget,
-) -> Result<String, AssetRegistryError> {
+) -> Result<Sha256Digest, AssetRegistryError> {
     Ok(compute_fingerprint(source_path, fingerprint_inputs, importer_salt, target)?.value)
 }
 
@@ -44,7 +44,7 @@ pub(super) fn compute_fingerprint(
 ) -> Result<ComputedFingerprint, AssetRegistryError> {
     let source_hash = hash_file(source_path)?;
     let mut composite = String::new();
-    composite.push_str(&source_hash);
+    composite.push_str(source_hash.as_str());
     composite.push('|');
     let mut inputs = vec![FingerprintInput {
         path: source_path.to_string_lossy().to_string(),
@@ -58,7 +58,7 @@ pub(super) fn compute_fingerprint(
         composite.push(':');
         let content_hash = match hash_file(path) {
             Ok(hash) => {
-                composite.push_str(&hash);
+                composite.push_str(hash.as_str());
                 Some(hash)
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
@@ -77,7 +77,8 @@ pub(super) fn compute_fingerprint(
     composite.push_str(importer_salt);
     composite.push('|');
     composite.push_str("target:");
-    composite.push_str(&target.fingerprint());
+    let target_fingerprint = target.fingerprint();
+    composite.push_str(target_fingerprint.as_str());
     Ok(ComputedFingerprint {
         value: hash_bytes(composite.as_bytes()),
         inputs,

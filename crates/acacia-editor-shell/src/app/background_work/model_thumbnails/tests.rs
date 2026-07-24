@@ -185,20 +185,19 @@ mod gpu_tests {
     ) {
         let target = ImportTarget::default();
         let mut write = ProjectImportStore::begin_write(project_root).unwrap();
-        let savepoint = write.begin_savepoint(&target).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
         let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
         std::fs::write(&staged, bytes).unwrap();
         let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
         let output = prepared.outputs().next().unwrap();
-        let output_path = output.store_path().to_owned();
-        let output_hash = output.sha256().to_owned();
+        let object_sha256 = output.object_sha256().clone();
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
                 source_path: source_path.to_string(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
-                input_fingerprint: "test-fingerprint".to_string(),
+                input_fingerprint: hash_bytes(b"test-fingerprint"),
                 fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                     path: source_path.to_string(),
                     content_hash: Some(hash_bytes(bytes)),
@@ -208,8 +207,7 @@ mod gpu_tests {
                     asset_id,
                     subasset: subasset.map(str::to_string),
                     type_name: type_name.to_string(),
-                    output_path,
-                    output_hash,
+                    object_sha256,
                     dependencies: Vec::new(),
                 }],
             })

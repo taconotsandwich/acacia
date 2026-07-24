@@ -392,10 +392,7 @@ mod tests {
         );
 
         let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
-        assert_eq!(
-            source_store.generation_sha256(),
-            Some(source_generation.as_str())
-        );
+        assert_eq!(source_store.generation_sha256(), Some(&source_generation));
         assert_eq!(source_store.registry().to_toml().unwrap(), source_registry);
     }
 

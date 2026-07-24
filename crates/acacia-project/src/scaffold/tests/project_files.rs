@@ -75,7 +75,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
         .expect("scaffolded store has an active generation");
     assert!(project_path
         .join(".acacia/imports/generations")
-        .join(generation)
+        .join(generation.as_str())
         .join("registry.toml")
         .is_file());
     assert!(project_path.join(".gitattributes").exists());
@@ -101,7 +101,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     for transient in [
         ".acacia/imports/.writer.lock",
-        ".acacia/imports/artifacts/",
+        ".acacia/imports/objects/",
         ".acacia/imports/staging/",
     ] {
         assert!(

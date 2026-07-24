@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_file, AssetRegistry};
+use acacia_asset::{hash_file, AssetRegistry, Sha256Digest};
 use acacia_core::AssetId;
 
 /// Detects file renames and moves by comparing content hashes.
@@ -17,7 +17,7 @@ use acacia_core::AssetId;
 /// hashes — see [`Self::with_known_hashes`].
 pub struct RenameDetector {
     /// Maps content hash -> (asset_id, old_path) for assets whose files are missing.
-    missing: HashMap<String, (AssetId, String)>,
+    missing: HashMap<Sha256Digest, (AssetId, String)>,
 }
 
 impl RenameDetector {
@@ -27,7 +27,7 @@ impl RenameDetector {
     pub fn with_known_hashes(
         registry: &AssetRegistry,
         asset_dir: &Path,
-        known_hashes: &HashMap<String, String>,
+        known_hashes: &HashMap<String, Sha256Digest>,
     ) -> Self {
         let mut missing = HashMap::new();
         for entry in registry.all_entries() {

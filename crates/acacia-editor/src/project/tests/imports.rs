@@ -45,7 +45,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
             source_path: "assets/custom/multi.txt".to_string(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
-            input_fingerprint: "stale-fingerprint".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"stale-fingerprint"),
             fingerprint_inputs: Vec::new(),
             dependency_snapshots: Vec::new(),
             outputs: [
@@ -57,8 +57,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 asset_id,
                 subasset,
                 type_name: type_name.to_string(),
-                output_path: String::new(),
-                output_hash: String::new(),
+                object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             })
             .collect(),

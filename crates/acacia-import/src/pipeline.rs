@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore,
-    ProjectImportWrite,
+    ProjectImportWrite, Sha256Digest,
 };
 use acacia_core::AssetId;
 
@@ -66,7 +66,7 @@ pub struct ArtifactChange {
     pub subasset: Option<String>,
     pub type_name: String,
     pub output_path: PathBuf,
-    pub output_hash: String,
+    pub object_sha256: Sha256Digest,
     pub dependencies: Vec<AssetId>,
 }
 
@@ -114,7 +114,7 @@ impl ImportPipeline {
             let Some(output) = self.manifest.output(id) else {
                 return Ok(None);
             };
-            return Ok(Some(write.output_path(&output.output_path)?));
+            return Ok(Some(write.object_path(&output.object_sha256)));
         }
         match &self.snapshot {
             Some(snapshot) => snapshot.output_path(&self.target, id),

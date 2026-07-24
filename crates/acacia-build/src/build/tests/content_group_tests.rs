@@ -373,20 +373,16 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let target = test_target();
     let missing = dir.path().join("missing.texture");
     let id = AssetId::new();
-    record_import_output(
-        dir.path(),
-        &target,
-        id,
-        None,
-        "BinaryAsset",
-        &missing,
-    );
+    record_import_output(dir.path(), &target, id, None, "BinaryAsset", &missing);
 
     let error = ImportOutputIndex::load(dir.path(), &target)
         .err()
         .expect("a missing recorded output must fail");
     let message = error.to_string();
-    assert!(message.contains("failed exact cache validation"), "error: {message}");
+    assert!(
+        message.contains("failed immutable object validation"),
+        "error: {message}"
+    );
 }
 
 #[test]
@@ -405,7 +401,9 @@ fn import_output_index_rejects_a_tampered_recorded_output() {
     let error = ImportOutputIndex::load(dir.path(), &test_target())
         .err()
         .expect("a hash-mismatched output must fail");
-    assert!(error.to_string().contains("failed exact cache validation"));
+    assert!(error
+        .to_string()
+        .contains("failed immutable object validation"));
 }
 
 #[test]
@@ -509,17 +507,14 @@ compression = "lz4"
         ),
     )
     .unwrap();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "labeled.asset",
-        b"data",
-    );
+    write_import_output(project_dir, &test_target(), id, "labeled.asset", b"data");
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
-    assert!(err.contains("project import store registry"), "error: {err}");
+    assert!(
+        err.contains("project import store registry"),
+        "error: {err}"
+    );
 }
 
 #[test]

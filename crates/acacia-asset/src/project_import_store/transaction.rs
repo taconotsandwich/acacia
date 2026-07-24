@@ -1,28 +1,31 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
+use sha2::{Digest, Sha256};
 
-use crate::{hash_bytes, AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget};
+use crate::{
+    hash::hash_reader, hash_bytes, AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget,
+    Sha256Digest,
+};
 
 use super::layout::{
-    canonical_relative_path, create_confined_directory, optional_metadata,
-    require_confined_directory, require_directory, require_file, sync_directory, StoreLayout,
-    ARTIFACTS_DIR, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
+    create_confined_directory, optional_metadata, require_confined_directory, require_file,
+    sync_directory, StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
 };
 use super::read::{load_current, load_generation, validated_output_path};
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
-    hash_confined_regular_file, sorted_entries, sync_tree, validate_relative_components,
+    hash_confined_regular_file, open_confined_regular_file, validate_relative_components,
 };
 use super::ProjectImportStore;
 
 pub struct ProjectImportWrite {
     layout: StoreLayout,
     transaction_id: String,
-    base_generation_sha256: Option<String>,
+    base_generation_sha256: Option<Sha256Digest>,
     staging_root: PathBuf,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
@@ -34,24 +37,21 @@ pub struct ProjectImportSavepoint {
     staging_root: PathBuf,
     transaction_id: String,
     id: String,
-    target: ImportTarget,
     root: PathBuf,
     output_dir: PathBuf,
 }
 
 pub struct ProjectImportPreparedSavepoint {
     savepoint: ProjectImportSavepoint,
-    moves: Vec<PreparedArtifact>,
+    objects: Vec<PreparedObject>,
 }
 
 pub struct ProjectImportPreparedOutput {
-    store_path: String,
-    sha256: String,
+    object_sha256: Sha256Digest,
 }
 
-struct PreparedArtifact {
+struct PreparedObject {
     source: PathBuf,
-    destination: PathBuf,
     output: ProjectImportPreparedOutput,
 }
 
@@ -109,8 +109,8 @@ impl ProjectImportWrite {
         &self.transaction_id
     }
 
-    pub fn base_generation_sha256(&self) -> Option<&str> {
-        self.base_generation_sha256.as_deref()
+    pub fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
+        self.base_generation_sha256.as_ref()
     }
 
     pub fn registry(&self) -> &AssetRegistry {
@@ -131,10 +131,7 @@ impl ProjectImportWrite {
             .or_insert_with(|| ImportManifest::new(target.clone()))
     }
 
-    pub fn begin_savepoint(
-        &self,
-        target: &ImportTarget,
-    ) -> Result<ProjectImportSavepoint, AssetRegistryError> {
+    pub fn begin_savepoint(&self) -> Result<ProjectImportSavepoint, AssetRegistryError> {
         let id = AssetId::new().to_string();
         let root = self.staging_root.join("savepoints").join(&id);
         let output_dir = root.join("outputs");
@@ -144,7 +141,6 @@ impl ProjectImportWrite {
             staging_root: self.staging_root.clone(),
             transaction_id: self.transaction_id.clone(),
             id,
-            target: target.clone(),
             root,
             output_dir,
         })
@@ -154,7 +150,7 @@ impl ProjectImportWrite {
         &self,
         prepared: ProjectImportPreparedSavepoint,
     ) -> Result<(), AssetRegistryError> {
-        let ProjectImportPreparedSavepoint { savepoint, moves } = prepared;
+        let ProjectImportPreparedSavepoint { savepoint, objects } = prepared;
         if savepoint.transaction_id != self.transaction_id
             || savepoint.layout.root != self.layout.root
             || savepoint.staging_root != self.staging_root
@@ -163,108 +159,130 @@ impl ProjectImportWrite {
                 "import savepoint belongs to a different transaction".to_owned(),
             ));
         }
-        let artifact_root = self
-            .staging_root
-            .join(ARTIFACTS_DIR)
-            .join(savepoint.target.cache_key())
-            .join(&self.transaction_id)
-            .join(&savepoint.id);
         validate_savepoint_directory_chain(&savepoint)?;
-        for artifact in &moves {
-            let digest = hash_confined_regular_file(
-                &self.layout.project_root,
-                &artifact.source,
-                "importer staged output",
-            )?;
-            if digest != artifact.output.sha256 {
-                return Err(AssetRegistryError::Import(format!(
-                    "importer output {} changed after savepoint preparation",
-                    artifact.source.display()
-                )));
-            }
+        for object in &objects {
+            self.verify_staged_object(object)?;
         }
-
-        let result = (|| {
-            create_confined_directory(&self.layout.project_root, &artifact_root)?;
-            for artifact in &moves {
-                let parent = artifact
-                    .destination
-                    .parent()
-                    .expect("artifact has a parent");
-                create_confined_directory(&self.layout.project_root, parent)?;
-                std::fs::rename(&artifact.source, &artifact.destination)?;
-                let digest = hash_confined_regular_file(
-                    &self.layout.project_root,
-                    &artifact.destination,
-                    "published staged artifact",
-                )?;
-                if digest != artifact.output.sha256 {
-                    return Err(AssetRegistryError::Import(format!(
-                        "published artifact {} changed during savepoint publication",
-                        artifact.destination.display()
-                    )));
-                }
-            }
-            Ok(())
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_dir_all(&artifact_root);
+        for (ordinal, object) in objects.iter().enumerate() {
+            self.publish_object(&savepoint.id, ordinal, object)?;
         }
-        result
+        Ok(())
     }
 
-    pub fn output_path(&self, store_relative: &str) -> Result<PathBuf, AssetRegistryError> {
-        let relative = canonical_relative_path(store_relative)?;
-        if relative
-            .components()
-            .nth(2)
-            .is_some_and(|component| component.as_os_str() == self.transaction_id.as_str())
-            && relative.starts_with(ARTIFACTS_DIR)
-        {
-            return Ok(self.staging_root.join(relative));
-        }
-        Ok(self.layout.root.join(relative))
+    pub fn object_path(&self, object_sha256: &Sha256Digest) -> PathBuf {
+        self.layout.object(object_sha256)
     }
 
     pub fn record_outputs_are_valid(
         &self,
-        target: &ImportTarget,
         record: &crate::ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        if record.outputs.is_empty() {
-            return Ok(false);
+        super::read::record_outputs_are_valid(&self.layout.root, record)
+    }
+
+    fn verify_staged_object(&self, object: &PreparedObject) -> Result<(), AssetRegistryError> {
+        let file = open_confined_regular_file(
+            &self.layout.project_root,
+            &object.source,
+            "importer staged output",
+        )?;
+        let actual = hash_reader(&file)?;
+        if actual != object.output.object_sha256 {
+            return Err(AssetRegistryError::Import(format!(
+                "importer output {} changed after savepoint preparation",
+                object.source.display()
+            )));
         }
-        let transaction_prefix = Path::new(ARTIFACTS_DIR)
-            .join(target.cache_key())
-            .join(&self.transaction_id);
-        for output in &record.outputs {
-            let relative = canonical_relative_path(&output.output_path)?;
-            if relative.starts_with(&transaction_prefix) {
-                let staged = self.staging_root.join(&relative);
-                match std::fs::symlink_metadata(&staged) {
-                    Ok(metadata) if metadata.file_type().is_file() => {}
-                    Ok(_) => {
-                        return Err(AssetRegistryError::Import(format!(
-                            "staged artifact {} is not a regular file",
-                            staged.display()
-                        )))
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-                    Err(error) => return Err(error.into()),
-                }
-                if hash_confined_regular_file(
-                    &self.layout.project_root,
-                    &staged,
-                    "staged artifact",
-                )? != output.output_hash
-                {
-                    return Ok(false);
-                }
-            } else if !super::read::output_is_valid(&self.layout.root, target, output)? {
-                return Ok(false);
+        Ok(())
+    }
+
+    fn publish_object(
+        &self,
+        savepoint_id: &str,
+        ordinal: usize,
+        object: &PreparedObject,
+    ) -> Result<(), AssetRegistryError> {
+        let staged_objects = self.staging_root.join("objects");
+        create_confined_directory(&self.layout.project_root, &staged_objects)?;
+        let staged_copy = staged_objects.join(format!(
+            "{savepoint_id}-{ordinal}-{}",
+            object.output.object_sha256
+        ));
+        let copy_result = self.copy_staged_object(object, &staged_copy);
+        if copy_result.is_err() {
+            let _ = std::fs::remove_file(&staged_copy);
+            let _ = sync_directory(&staged_objects);
+            return copy_result;
+        }
+
+        let destination = self.layout.object(&object.output.object_sha256);
+        let prefix = destination.parent().expect("object path has a prefix");
+        let result = (|| {
+            create_confined_directory(&self.layout.project_root, prefix)?;
+            match std::fs::hard_link(&staged_copy, &destination) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error.into()),
             }
+            let file = open_confined_regular_file(
+                &self.layout.project_root,
+                &destination,
+                "project import object",
+            )?;
+            let actual = hash_reader(&file)?;
+            if actual != object.output.object_sha256 {
+                return Err(AssetRegistryError::Import(format!(
+                    "object destination {} does not match its SHA-256 digest",
+                    destination.display()
+                )));
+            }
+            file.sync_all()?;
+            sync_directory(prefix)?;
+            sync_directory(&self.layout.sha256_objects())?;
+            sync_directory(&self.layout.objects())?;
+            sync_directory(&self.layout.root)?;
+            Ok(())
+        })();
+        let remove_result = std::fs::remove_file(&staged_copy).map_err(AssetRegistryError::from);
+        let sync_result = sync_directory(&staged_objects);
+        result?;
+        remove_result?;
+        sync_result
+    }
+
+    fn copy_staged_object(
+        &self,
+        object: &PreparedObject,
+        staged_copy: &Path,
+    ) -> Result<(), AssetRegistryError> {
+        let mut source = open_confined_regular_file(
+            &self.layout.project_root,
+            &object.source,
+            "importer staged output",
+        )?;
+        let mut copy = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(staged_copy)?;
+        let mut hasher = Sha256::new();
+        let mut chunk = [0u8; 65_536];
+        loop {
+            let count = source.read(&mut chunk)?;
+            if count == 0 {
+                break;
+            }
+            copy.write_all(&chunk[..count])?;
+            hasher.update(&chunk[..count]);
         }
-        Ok(true)
+        copy.sync_all()?;
+        let actual = Sha256Digest::from_bytes(hasher.finalize().into());
+        if actual != object.output.object_sha256 {
+            return Err(AssetRegistryError::Import(format!(
+                "importer output {} changed while being copied for publication",
+                object.source.display()
+            )));
+        }
+        Ok(())
     }
 
     pub fn commit(self) -> Result<ProjectImportStore, AssetRegistryError> {
@@ -298,7 +316,6 @@ impl ProjectImportWrite {
             &manifest_sources,
         )?;
 
-        self.publish_artifacts()?;
         self.publish_generation(&generation_sha256, &staged_generation)?;
         self.write_head(&generation_sha256)?;
         load_generation(&self.layout, &generation_sha256)
@@ -306,7 +323,7 @@ impl ProjectImportWrite {
 
     pub(super) fn activate(
         self,
-        generation_sha256: &str,
+        generation_sha256: &Sha256Digest,
     ) -> Result<ProjectImportStore, AssetRegistryError> {
         load_generation(&self.layout, generation_sha256)?;
         self.write_head(generation_sha256)?;
@@ -317,34 +334,9 @@ impl ProjectImportWrite {
         &self,
         manifest: &ImportManifest,
     ) -> Result<(), AssetRegistryError> {
-        let transaction_prefix = Path::new(ARTIFACTS_DIR)
-            .join(manifest.target().cache_key())
-            .join(&self.transaction_id);
         for record in manifest.all_records() {
             for output in &record.outputs {
-                super::read::validate_output_reference(
-                    &self.layout.root,
-                    manifest.target(),
-                    output,
-                )?;
-                let relative = canonical_relative_path(&output.output_path)?;
-                if relative.starts_with(&transaction_prefix) {
-                    let staged = self.staging_root.join(&relative);
-                    require_file(&staged, "staged project import artifact")?;
-                    if hash_confined_regular_file(
-                        &self.layout.project_root,
-                        &staged,
-                        "staged artifact",
-                    )? != output.output_hash
-                    {
-                        return Err(AssetRegistryError::Import(format!(
-                            "staged artifact {} does not match manifest hash",
-                            staged.display()
-                        )));
-                    }
-                } else {
-                    validated_output_path(&self.layout.root, manifest.target(), output)?;
-                }
+                validated_output_path(&self.layout.root, output)?;
             }
         }
         Ok(())
@@ -352,12 +344,15 @@ impl ProjectImportWrite {
 
     fn stage_generation(
         &self,
-        generation_sha256: &str,
+        generation_sha256: &Sha256Digest,
         descriptor: &GenerationFile,
         registry_source: &str,
         manifests: &[(String, String)],
     ) -> Result<PathBuf, AssetRegistryError> {
-        let generation = self.staging_root.join("generation").join(generation_sha256);
+        let generation = self
+            .staging_root
+            .join("generation")
+            .join(generation_sha256.as_str());
         let manifest_dir = generation.join(MANIFESTS_DIR);
         create_confined_directory(&self.layout.project_root, &manifest_dir)?;
         write_exclusive(
@@ -376,46 +371,9 @@ impl ProjectImportWrite {
         Ok(generation)
     }
 
-    fn publish_artifacts(&self) -> Result<(), AssetRegistryError> {
-        let staged_artifacts = self.staging_root.join(ARTIFACTS_DIR);
-        match optional_metadata(&staged_artifacts)? {
-            None => return Ok(()),
-            Some(metadata) if metadata.file_type().is_dir() => {}
-            Some(_) => {
-                return Err(AssetRegistryError::Import(format!(
-                    "staged project import artifacts {} is not a regular directory",
-                    staged_artifacts.display()
-                )))
-            }
-        }
-        create_confined_directory(&self.layout.project_root, &self.layout.artifacts())?;
-        for target_entry in sorted_entries(&staged_artifacts)? {
-            require_directory(&target_entry, "staged target artifacts")?;
-            let target_name = target_entry
-                .file_name()
-                .expect("target artifact directory has a name");
-            let staged_transaction = target_entry.join(&self.transaction_id);
-            require_directory(&staged_transaction, "staged artifact transaction")?;
-            sync_tree(&staged_transaction)?;
-            let target_root = self.layout.artifacts().join(target_name);
-            create_confined_directory(&self.layout.project_root, &target_root)?;
-            let destination = target_root.join(&self.transaction_id);
-            if optional_metadata(&destination)?.is_some() {
-                return Err(AssetRegistryError::Import(format!(
-                    "artifact transaction destination {} already exists",
-                    destination.display()
-                )));
-            }
-            std::fs::rename(&staged_transaction, &destination)?;
-            sync_directory(&target_root)?;
-        }
-        sync_directory(&self.layout.artifacts())?;
-        Ok(())
-    }
-
     fn publish_generation(
         &self,
-        generation_sha256: &str,
+        generation_sha256: &Sha256Digest,
         staged_generation: &Path,
     ) -> Result<(), AssetRegistryError> {
         create_confined_directory(&self.layout.project_root, &self.layout.generations())?;
@@ -429,8 +387,8 @@ impl ProjectImportWrite {
         Ok(())
     }
 
-    fn write_head(&self, generation_sha256: &str) -> Result<(), AssetRegistryError> {
-        let head = HeadFile::new(generation_sha256.to_owned());
+    fn write_head(&self, generation_sha256: &Sha256Digest) -> Result<(), AssetRegistryError> {
+        let head = HeadFile::new(generation_sha256.clone());
         let staged_head = self.staging_root.join("HEAD");
         write_exclusive(&staged_head, &head.canonical_bytes()?)?;
         let destination = self.layout.head();
@@ -460,12 +418,8 @@ impl ProjectImportSavepoint {
         staged_paths: &[PathBuf],
     ) -> Result<ProjectImportPreparedSavepoint, AssetRegistryError> {
         validate_savepoint_directory_chain(&self)?;
-        let artifact_root = Path::new(ARTIFACTS_DIR)
-            .join(self.target.cache_key())
-            .join(&self.transaction_id)
-            .join(&self.id);
-        let mut destinations = BTreeSet::new();
-        let mut moves = Vec::with_capacity(staged_paths.len());
+        let mut sources = BTreeSet::new();
+        let mut objects = Vec::with_capacity(staged_paths.len());
         for staged_path in staged_paths {
             let relative = staged_path.strip_prefix(&self.output_dir).map_err(|_| {
                 AssetRegistryError::Import(format!(
@@ -480,55 +434,35 @@ impl ProjectImportSavepoint {
                 staged_path,
                 "importer staged output",
             )?;
-            let store_relative_path = artifact_root.join(relative);
-            let store_relative = store_relative_path.to_str().ok_or_else(|| {
-                AssetRegistryError::Import(format!(
-                    "artifact path {} is not UTF-8",
-                    store_relative_path.display()
-                ))
-            })?;
-            if store_relative.contains('\\') {
-                return Err(AssetRegistryError::Import(format!(
-                    "artifact path '{}' contains a non-canonical separator",
-                    store_relative
-                )));
-            }
-            let destination = self.staging_root.join(&store_relative_path);
-            if !destinations.insert(destination.clone()) {
+            if !sources.insert(staged_path.clone()) {
                 return Err(AssetRegistryError::Duplicate(format!(
-                    "staged artifact {}",
-                    destination.display()
+                    "staged importer output {}",
+                    staged_path.display()
                 )));
             }
-            moves.push(PreparedArtifact {
+            objects.push(PreparedObject {
                 source: staged_path.clone(),
-                destination,
                 output: ProjectImportPreparedOutput {
-                    store_path: store_relative.to_owned(),
-                    sha256: digest,
+                    object_sha256: digest,
                 },
             });
         }
         Ok(ProjectImportPreparedSavepoint {
             savepoint: self,
-            moves,
+            objects,
         })
     }
 }
 
 impl ProjectImportPreparedSavepoint {
     pub fn outputs(&self) -> impl ExactSizeIterator<Item = &ProjectImportPreparedOutput> {
-        self.moves.iter().map(|artifact| &artifact.output)
+        self.objects.iter().map(|object| &object.output)
     }
 }
 
 impl ProjectImportPreparedOutput {
-    pub fn store_path(&self) -> &str {
-        &self.store_path
-    }
-
-    pub fn sha256(&self) -> &str {
-        &self.sha256
+    pub fn object_sha256(&self) -> &Sha256Digest {
+        &self.object_sha256
     }
 }
 

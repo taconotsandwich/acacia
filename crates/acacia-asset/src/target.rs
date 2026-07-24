@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{hash_bytes, AssetRegistryError};
+use crate::{hash_bytes, AssetRegistryError, Sha256Digest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -181,7 +181,7 @@ impl ImportTarget {
         )
     }
 
-    pub fn fingerprint(&self) -> String {
+    pub fn fingerprint(&self) -> Sha256Digest {
         hash_bytes(
             format!(
                 "platform={}|architecture={}|role={}|texture_format={}|max_texture_size={}",

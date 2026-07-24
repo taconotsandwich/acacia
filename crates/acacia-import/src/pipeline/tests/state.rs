@@ -118,7 +118,7 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
 }
 
 #[test]
-fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
+fn failed_reimport_keeps_last_published_object_unchanged() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_path = asset_dir.join("hero.shrink");
@@ -129,12 +129,12 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
         .import_file(&source_path)
         .expect("first import")
         .asset_id;
-    let primary_cache = pipeline
+    let primary_object = pipeline
         .output_path(primary_id)
         .expect("resolve primary output")
         .expect("primary output path");
     assert_eq!(
-        fs::read(&primary_cache).expect("read initial cache artifact"),
+        fs::read(&primary_object).expect("read initial object"),
         b"with-child"
     );
 
@@ -142,9 +142,9 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
     assert!(pipeline.import_file(&source_path).is_err());
 
     assert_eq!(
-        fs::read(&primary_cache).expect("read restored cache artifact"),
+        fs::read(&primary_object).expect("read last published object"),
         b"with-child",
-        "failed reimport must leave the last successful cache bytes intact"
+        "failed reimport must leave the last published object intact"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -181,7 +181,7 @@ fn load_save_state_round_trip() {
         .manifest()
         .get("assets/round_trip.txt")
         .expect("manifest record after load");
-    assert!(!manifest_entry.input_fingerprint.is_empty());
+    assert_eq!(manifest_entry.input_fingerprint.as_str().len(), 64);
 
     assert!(
         !pipeline2

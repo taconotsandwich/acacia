@@ -1,13 +1,12 @@
 use super::*;
-use crate::ImportTarget;
+use crate::{hash_bytes, ImportTarget};
 
 fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
     ManifestOutput {
         asset_id,
         subasset: None,
         type_name: "TestAsset".to_string(),
-        output_path: format!("cache/{asset_id}.bin"),
-        output_hash: format!("hash-{asset_id}"),
+        object_sha256: hash_bytes(asset_id.to_string().as_bytes()),
         dependencies,
     }
 }
@@ -17,17 +16,17 @@ fn record(source_path: &str, asset_id: AssetId, dependencies: Vec<AssetId>) -> I
         source_path: source_path.to_string(),
         importer_id: "acacia.test".to_string(),
         algorithm_version: "1".to_string(),
-        input_fingerprint: format!("fingerprint-{source_path}"),
+        input_fingerprint: hash_bytes(format!("fingerprint-{source_path}").as_bytes()),
         fingerprint_inputs: vec![FingerprintInput {
             path: source_path.to_string(),
-            content_hash: Some("source-hash".to_string()),
+            content_hash: Some(hash_bytes(b"source-hash")),
         }],
         dependency_snapshots: dependencies
             .iter()
             .copied()
             .map(|asset_id| DependencySnapshot {
                 asset_id,
-                output_hash: Some(format!("dependency-{asset_id}")),
+                object_sha256: Some(hash_bytes(format!("dependency-{asset_id}").as_bytes())),
             })
             .collect(),
         outputs: vec![output(asset_id, dependencies)],
@@ -65,6 +64,34 @@ fn current_schema_round_trips_complete_source_record() {
         .fingerprint_inputs
         .iter()
         .any(|input| input.content_hash.is_none()));
+}
+
+#[test]
+fn manifest_output_serializes_the_object_digest_reference() {
+    let mut manifest = ImportManifest::new(ImportTarget::default());
+    manifest
+        .upsert(record("asset.test", AssetId::new(), vec![]))
+        .expect("record");
+    let serialized = manifest.to_toml().expect("manifest");
+
+    assert!(serialized.contains("object_sha256 = "));
+    let parsed = ImportManifest::from_toml(&serialized).expect("parse manifest");
+    assert_eq!(
+        parsed
+            .get("asset.test")
+            .expect("record")
+            .outputs
+            .first()
+            .expect("output")
+            .object_sha256,
+        manifest
+            .get("asset.test")
+            .expect("record")
+            .outputs
+            .first()
+            .expect("output")
+            .object_sha256
+    );
 }
 
 #[test]
@@ -116,15 +143,11 @@ fn needs_reimport_checks_importer_version_and_fingerprint() {
         .upsert(record("asset.test", id, vec![]))
         .expect("insert");
 
-    assert!(!manifest.needs_reimport("asset.test", "acacia.test", "1", "fingerprint-asset.test"));
-    assert!(manifest.needs_reimport(
-        "asset.test",
-        "acacia.replacement",
-        "1",
-        "fingerprint-asset.test"
-    ));
-    assert!(manifest.needs_reimport("asset.test", "acacia.test", "2", "fingerprint-asset.test"));
-    assert!(manifest.needs_reimport("asset.test", "acacia.test", "1", "changed"));
+    let fingerprint = hash_bytes(b"fingerprint-asset.test");
+    assert!(!manifest.needs_reimport("asset.test", "acacia.test", "1", &fingerprint));
+    assert!(manifest.needs_reimport("asset.test", "acacia.replacement", "1", &fingerprint));
+    assert!(manifest.needs_reimport("asset.test", "acacia.test", "2", &fingerprint));
+    assert!(manifest.needs_reimport("asset.test", "acacia.test", "1", &hash_bytes(b"changed")));
 }
 
 #[test]
@@ -159,20 +182,17 @@ fn duplicate_output_id_is_rejected() {
 }
 
 #[test]
-fn duplicate_output_path_is_rejected_across_assets() {
-    let mut first = record("first.asset", AssetId::new(), vec![]);
-    first.outputs[0].output_path = "shared/artifact.bin".to_string();
+fn identical_object_digest_is_allowed_across_assets() {
+    let first = record("first.asset", AssetId::new(), vec![]);
     let mut second = record("second.asset", AssetId::new(), vec![]);
-    second.outputs[0].output_path = "shared/./artifact.bin".to_string();
+    second.outputs[0].object_sha256 = first.outputs[0].object_sha256.clone();
 
     let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest.upsert(first).expect("first output owner");
-    let error = manifest
+    manifest
         .upsert(second)
-        .expect_err("one cache path cannot have two owners");
-
-    assert!(matches!(&error, AssetRegistryError::Duplicate(_)));
-    assert!(error.to_string().contains("manifest output path"));
+        .expect("immutable objects may be shared");
+    assert_eq!(manifest.len(), 2);
 }
 
 #[test]
@@ -181,7 +201,7 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
     let mut duplicate_inputs = record("asset.test", id, vec![]);
     duplicate_inputs.fingerprint_inputs.push(FingerprintInput {
         path: "./asset.test".to_string(),
-        content_hash: Some("other-hash".to_string()),
+        content_hash: Some(hash_bytes(b"other-hash")),
     });
     assert!(matches!(
         ImportManifest::new(ImportTarget::default()).upsert(duplicate_inputs),
@@ -195,14 +215,13 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
         Err(AssetRegistryError::Duplicate(_))
     ));
 
-    let mut duplicate_paths = record("asset.test", id, vec![]);
+    let mut shared_object = record("asset.test", id, vec![]);
     let mut second_output = output(AssetId::new(), vec![]);
-    second_output.output_path = duplicate_paths.outputs[0].output_path.clone();
-    duplicate_paths.outputs.push(second_output);
-    assert!(matches!(
-        ImportManifest::new(ImportTarget::default()).upsert(duplicate_paths),
-        Err(AssetRegistryError::Duplicate(_))
-    ));
+    second_output.object_sha256 = shared_object.outputs[0].object_sha256.clone();
+    shared_object.outputs.push(second_output);
+    ImportManifest::new(ImportTarget::default())
+        .upsert(shared_object)
+        .expect("one record may reference one immutable object more than once");
 }
 
 #[test]
@@ -217,7 +236,7 @@ fn dependency_snapshots_must_exactly_cover_output_dependencies() {
     let mut extra = record("extra.asset", AssetId::new(), vec![]);
     extra.dependency_snapshots.push(DependencySnapshot {
         asset_id: dependency,
-        output_hash: None,
+        object_sha256: None,
     });
     assert!(ImportManifest::new(ImportTarget::default())
         .upsert(extra)
@@ -286,7 +305,7 @@ max_texture_size = 4096
 source_path = "asset.test"
 importer_id = "acacia.test"
 algorithm_version = "1"
-input_fingerprint = "one"
+input_fingerprint = "{first_fingerprint}"
 fingerprint_inputs = []
 dependency_snapshots = []
 outputs = []
@@ -295,11 +314,13 @@ outputs = []
 source_path = "./asset.test"
 importer_id = "acacia.test"
 algorithm_version = "1"
-input_fingerprint = "two"
+input_fingerprint = "{second_fingerprint}"
 fingerprint_inputs = []
 dependency_snapshots = []
 outputs = []
-"#
+"#,
+        first_fingerprint = hash_bytes(b"one"),
+        second_fingerprint = hash_bytes(b"two"),
     );
 
     assert!(matches!(

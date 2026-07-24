@@ -270,7 +270,9 @@ impl Importer for FailingAfterWriteImporter {
     }
 }
 
-struct CrossTargetOutputImporter;
+struct CrossTargetOutputImporter {
+    output_path: PathBuf,
+}
 
 impl Importer for CrossTargetOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -280,16 +282,11 @@ impl Importer for CrossTargetOutputImporter {
     empty_settings_schema!();
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let output_path = PathBuf::from(ctx.output_dir())
-            .parent()
-            .expect("staging directory has a parent")
-            .join("other-target/artifact.bin");
-        std::fs::create_dir_all(output_path.parent().unwrap())?;
-        std::fs::write(&output_path, b"wrong target")?;
+        std::fs::write(&self.output_path, b"outside savepoint")?;
         Ok(ImportResult::single(
             ctx.asset_id(),
             "BinaryAsset",
-            output_path.to_string_lossy(),
+            self.output_path.to_string_lossy(),
             Vec::new(),
         ))
     }

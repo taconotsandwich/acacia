@@ -172,7 +172,7 @@ Connections:  {
             .output(asset_id)
             .expect("manifest output should be recorded");
         assert_eq!(
-            manifest_output.output_hash,
+            manifest_output.object_sha256,
             hash_file(&cache_path).expect("hash cached file")
         );
         assert!(manifest_output.dependencies.is_empty());

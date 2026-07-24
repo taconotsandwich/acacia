@@ -125,8 +125,8 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
     assert_eq!(first.artifacts.len(), 1);
     let output_path = first.artifacts[0].output_path.clone();
     assert_eq!(
-        output_path.extension().and_then(|value| value.to_str()),
-        Some("newdata")
+        first.artifacts[0].object_sha256,
+        acacia_asset::hash_bytes(b"compiled content")
     );
     assert_eq!(std::fs::read(&output_path).unwrap(), b"compiled content");
 
@@ -140,6 +140,10 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
         .output_path(restored.asset_id)
         .unwrap()
         .expect("restored output");
-    assert_ne!(restored_path, output_path);
+    assert_eq!(restored_path, output_path);
+    assert_eq!(
+        restored.artifacts[0].object_sha256,
+        first.artifacts[0].object_sha256
+    );
     assert_eq!(std::fs::read(restored_path).unwrap(), b"compiled content");
 }

@@ -292,7 +292,7 @@ fn move_project_asset_journaled_with_write(
     state: &mut EditorState,
     project_dir: &Path,
     mut write: ProjectImportWrite,
-    before_generation_sha256: String,
+    before_generation_sha256: acacia_asset::Sha256Digest,
     id: AssetId,
     target_path: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {

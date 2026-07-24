@@ -262,7 +262,7 @@ fn graph_snapshot_value(
             "sourcePath",
             snapshot.source_path.display().to_string().into(),
         ),
-        ("sourceHash", snapshot.source_hash.into()),
+        ("sourceHash", snapshot.source_hash.to_string().into()),
         ("revision", snapshot.revision.into()),
         ("document", document),
         ("view", graph_view_value(&snapshot.view)),

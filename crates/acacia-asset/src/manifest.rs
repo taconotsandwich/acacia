@@ -1,11 +1,11 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-use crate::{error::AssetRegistryError, ImportTarget};
+use crate::{error::AssetRegistryError, ImportTarget, Sha256Digest};
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 4;
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 5;
 
 /// One file involved in the input fingerprint. A missing `content_hash`
 /// records that the path did not exist when the import completed.
@@ -14,20 +14,20 @@ pub const IMPORT_MANIFEST_SCHEMA: u32 = 4;
 pub struct FingerprintInput {
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content_hash: Option<String>,
+    pub content_hash: Option<Sha256Digest>,
 }
 
 /// The output state of an asset dependency when the source was imported. A
-/// missing `output_hash` records an unresolved or missing dependency.
+/// missing object records an unresolved or missing dependency.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DependencySnapshot {
     pub asset_id: AssetId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_hash: Option<String>,
+    pub object_sha256: Option<Sha256Digest>,
 }
 
-/// One exact cache artifact emitted by an import.
+/// One exact immutable object emitted by an import.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestOutput {
@@ -35,8 +35,7 @@ pub struct ManifestOutput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subasset: Option<String>,
     pub type_name: String,
-    pub output_path: String,
-    pub output_hash: String,
+    pub object_sha256: Sha256Digest,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<AssetId>,
 }
@@ -48,7 +47,7 @@ pub struct ImportRecord {
     pub source_path: String,
     pub importer_id: String,
     pub algorithm_version: String,
-    pub input_fingerprint: String,
+    pub input_fingerprint: Sha256Digest,
     pub fingerprint_inputs: Vec<FingerprintInput>,
     pub dependency_snapshots: Vec<DependencySnapshot>,
     pub outputs: Vec<ManifestOutput>,
@@ -152,12 +151,12 @@ impl ImportManifest {
         source_path: &str,
         importer_id: &str,
         algorithm_version: &str,
-        input_fingerprint: &str,
+        input_fingerprint: &Sha256Digest,
     ) -> bool {
         self.get(source_path).is_none_or(|record| {
             record.importer_id != importer_id
                 || record.algorithm_version != algorithm_version
-                || record.input_fingerprint != input_fingerprint
+                || &record.input_fingerprint != input_fingerprint
         })
     }
 
@@ -258,12 +257,6 @@ impl ImportManifest {
                             output.asset_id
                         )));
                     }
-                    if existing.output_path == output.output_path {
-                        return Err(AssetRegistryError::Duplicate(format!(
-                            "manifest output path {}",
-                            output.output_path
-                        )));
-                    }
                 }
             }
         }
@@ -312,13 +305,9 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
     record.source_path = normalize_manifest_path(&record.source_path)?;
     validate_canonical_value("manifest importer_id", &record.importer_id)?;
     validate_canonical_value("manifest algorithm_version", &record.algorithm_version)?;
-    validate_canonical_value("manifest input_fingerprint", &record.input_fingerprint)?;
 
     for input in &mut record.fingerprint_inputs {
         input.path = normalize_manifest_path(&input.path)?;
-        if let Some(hash) = &input.content_hash {
-            validate_canonical_value("fingerprint input content_hash", hash)?;
-        }
     }
     record
         .fingerprint_inputs
@@ -333,11 +322,6 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
         ));
     }
 
-    for snapshot in &record.dependency_snapshots {
-        if let Some(hash) = &snapshot.output_hash {
-            validate_canonical_value("dependency output_hash", hash)?;
-        }
-    }
     record
         .dependency_snapshots
         .sort_by_key(|snapshot| snapshot.asset_id.to_string());
@@ -354,25 +338,14 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
             validate_canonical_value("manifest output subasset", subasset)?;
         }
         validate_canonical_value("manifest output type_name", &output.type_name)?;
-        output.output_path = normalize_manifest_path(&output.output_path)?;
-        validate_canonical_value("manifest output_hash", &output.output_hash)?;
         normalize_dependencies(&mut output.dependencies);
-    }
-    let mut output_paths = HashSet::with_capacity(record.outputs.len());
-    for output in &record.outputs {
-        if !output_paths.insert(output.output_path.as_str()) {
-            return Err(AssetRegistryError::Duplicate(format!(
-                "manifest output path {}",
-                output.output_path
-            )));
-        }
     }
     record.outputs.sort_by(|a, b| {
         a.asset_id
             .to_string()
             .cmp(&b.asset_id.to_string())
             .then_with(|| a.subasset.cmp(&b.subasset))
-            .then_with(|| a.output_path.cmp(&b.output_path))
+            .then_with(|| a.object_sha256.cmp(&b.object_sha256))
     });
     reject_duplicate_asset_ids(
         record.outputs.iter().map(|output| output.asset_id),

@@ -42,36 +42,38 @@ pub(crate) fn validate_asset_registry_for_project(
     Ok(())
 }
 
-fn ensure_project_import_generation(project_dir: &Path) -> Result<String, EditorProjectError> {
+fn ensure_project_import_generation(
+    project_dir: &Path,
+) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
     let store = ProjectImportStore::open(project_dir)?;
     if let Some(generation) = store.generation_sha256() {
-        return Ok(generation.to_owned());
+        return Ok(generation.clone());
     }
     let store = ProjectImportStore::begin_write(project_dir)?.commit()?;
     store
         .generation_sha256()
-        .map(str::to_owned)
+        .cloned()
         .ok_or_else(|| EditorProjectError::InvalidPath(project_dir.display().to_string()))
 }
 
 pub(crate) fn begin_journaled_asset_write(
     project_dir: &Path,
-) -> Result<(ProjectImportWrite, String), EditorProjectError> {
+) -> Result<(ProjectImportWrite, acacia_asset::Sha256Digest), EditorProjectError> {
     ensure_project_import_generation(project_dir)?;
     let write = ProjectImportStore::begin_write(project_dir)?;
     let generation = write
         .base_generation_sha256()
-        .map(str::to_owned)
+        .cloned()
         .ok_or_else(|| EditorProjectError::InvalidPath(project_dir.display().to_string()))?;
     Ok((write, generation))
 }
 
 pub(crate) fn committed_generation(
     store: &ProjectImportStore,
-) -> Result<String, EditorProjectError> {
+) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
     store
         .generation_sha256()
-        .map(str::to_owned)
+        .cloned()
         .ok_or_else(|| EditorProjectError::InvalidPath(store.root().display().to_string()))
 }
 

@@ -33,20 +33,19 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
-    let savepoint = write.begin_savepoint(&target).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
     std::fs::copy(ui_dir.join("hud.html"), &staged).unwrap();
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
-    let output_path = output.store_path().to_owned();
-    let output_hash = output.sha256().to_owned();
+    let object_sha256 = output.object_sha256().clone();
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/ui/hud.html".to_string(),
             importer_id: "ui-document".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: "test-ui-document".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"test-ui-document"),
             fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                 path: "assets/ui/hud.html".to_string(),
                 content_hash: Some(acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap()),
@@ -56,8 +55,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
                 asset_id,
                 subasset: None,
                 type_name: "UIDocument".to_string(),
-                output_path,
-                output_hash,
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })

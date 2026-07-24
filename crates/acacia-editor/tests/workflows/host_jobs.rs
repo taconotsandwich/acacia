@@ -91,11 +91,11 @@ fn host_route_asset_job_undo_workflow() {
     let mut write = ProjectImportStore::begin_write(&project_dir).unwrap();
     let host_asset_id = asset_id.parse().unwrap();
     let dependency_asset_id = dependency_id.parse().unwrap();
-    let dependency_hash = write
+    let dependency_object_sha256 = write
         .manifest(&target)
         .unwrap()
         .output(dependency_asset_id)
-        .map(|output| output.output_hash.clone());
+        .map(|output| output.object_sha256.clone());
     let mut host_record = write
         .manifest(&target)
         .unwrap()
@@ -104,7 +104,7 @@ fn host_route_asset_job_undo_workflow() {
         .clone();
     host_record.dependency_snapshots = vec![DependencySnapshot {
         asset_id: dependency_asset_id,
-        output_hash: dependency_hash,
+        object_sha256: dependency_object_sha256,
     }];
     host_record
         .outputs

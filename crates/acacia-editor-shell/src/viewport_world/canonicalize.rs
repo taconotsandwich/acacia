@@ -209,20 +209,19 @@ mod tests {
             "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
         ))
         .unwrap();
-        let savepoint = write.begin_savepoint(&target).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
         let staged = savepoint.output_dir().join(format!("{id}.bin"));
         std::fs::write(&staged, bytes).unwrap();
         let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
         let output = prepared.outputs().next().unwrap();
-        let output_path = output.store_path().to_owned();
-        let output_hash = output.sha256().to_owned();
+        let object_sha256 = output.object_sha256().clone();
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
                 source_path: "assets/hero.glb".to_string(),
                 importer_id: "test.model".to_string(),
                 algorithm_version: "1".to_string(),
-                input_fingerprint: "test-fingerprint".to_string(),
+                input_fingerprint: hash_bytes(b"test-fingerprint"),
                 fingerprint_inputs: vec![FingerprintInput {
                     path: "assets/hero.glb".to_string(),
                     content_hash: Some(hash_bytes(b"hero")),
@@ -232,8 +231,7 @@ mod tests {
                     asset_id: id,
                     subasset: Some("node.acacia".to_string()),
                     type_name: "Node".to_string(),
-                    output_path,
-                    output_hash,
+                    object_sha256,
                     dependencies: Vec::new(),
                 }],
             })

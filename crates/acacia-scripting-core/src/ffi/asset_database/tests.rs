@@ -371,7 +371,7 @@ importer_id = "image"
 "#
     ))
     .unwrap();
-    let savepoint = write.begin_savepoint(&target).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
     let material_output = savepoint.output_dir().join("material.data");
     let texture_output = savepoint.output_dir().join("texture.data");
     std::fs::write(&material_output, b"material").unwrap();
@@ -381,30 +381,29 @@ importer_id = "image"
         .unwrap();
     let outputs = prepared
         .outputs()
-        .map(|output| (output.store_path().to_owned(), output.sha256().to_owned()))
+        .map(|output| output.object_sha256().clone())
         .collect::<Vec<_>>();
-    let texture_hash = outputs[1].1.clone();
+    let texture_object_sha256 = outputs[1].clone();
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/materials/hero.mat".to_string(),
             importer_id: "test.material".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: "material".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"material"),
             fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                 path: "assets/materials/hero.mat".to_string(),
                 content_hash: Some(acacia_asset::hash_bytes(b"material source")),
             }],
             dependency_snapshots: vec![acacia_asset::DependencySnapshot {
                 asset_id: texture_asset_id,
-                output_hash: Some(texture_hash.clone()),
+                object_sha256: Some(texture_object_sha256),
             }],
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id: material_asset_id,
                 subasset: None,
                 type_name: "Material".to_string(),
-                output_path: outputs[0].0.clone(),
-                output_hash: outputs[0].1.clone(),
+                object_sha256: outputs[0].clone(),
                 dependencies: vec![texture_asset_id],
             }],
         })
@@ -415,7 +414,7 @@ importer_id = "image"
             source_path: "assets/textures/hero.png".to_string(),
             importer_id: "test.texture".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: "texture".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"texture"),
             fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                 path: "assets/textures/hero.png".to_string(),
                 content_hash: Some(acacia_asset::hash_bytes(b"texture source")),
@@ -425,8 +424,7 @@ importer_id = "image"
                 asset_id: texture_asset_id,
                 subasset: None,
                 type_name: "Texture".to_string(),
-                output_path: outputs[1].0.clone(),
-                output_hash: outputs[1].1.clone(),
+                object_sha256: outputs[1].clone(),
                 dependencies: Vec::new(),
             }],
         })

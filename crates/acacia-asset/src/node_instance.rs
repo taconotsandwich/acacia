@@ -181,13 +181,12 @@ mod tests {
 
         let mut write = ProjectImportStore::begin_write(project_root).unwrap();
         *write.registry_mut() = registry;
-        let savepoint = write.begin_savepoint(&target).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
         let staged = savepoint.output_dir().join("hero-node.bin");
         std::fs::write(&staged, bytes).unwrap();
         let prepared = savepoint.prepare(&[staged]).unwrap();
         let prepared_output = prepared.outputs().next().expect("prepared output");
-        let output_path = prepared_output.store_path().to_owned();
-        let output_hash = prepared_output.sha256().to_owned();
+        let object_sha256 = prepared_output.object_sha256().to_owned();
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
@@ -201,8 +200,7 @@ mod tests {
                     asset_id: node_id,
                     subasset: Some("node.acacia".to_owned()),
                     type_name: type_name.to_owned(),
-                    output_path,
-                    output_hash,
+                    object_sha256,
                     dependencies: Vec::new(),
                 }],
             })

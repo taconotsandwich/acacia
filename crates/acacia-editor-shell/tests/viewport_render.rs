@@ -292,22 +292,21 @@ importer_id = "ui-document"
 "#
     ))
     .expect("parse registry");
-    let savepoint = write.begin_savepoint(&target).expect("begin savepoint");
+    let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
     std::fs::copy(ui_dir.join("hud.html"), &staged).expect("stage UI document");
     let prepared = savepoint
         .prepare(std::slice::from_ref(&staged))
         .expect("prepare UI document");
     let output = prepared.outputs().next().unwrap();
-    let output_path = output.store_path().to_owned();
-    let output_hash = output.sha256().to_owned();
+    let object_sha256 = output.object_sha256().clone();
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
             source_path: "assets/ui/hud.html".to_string(),
             importer_id: "ui-document".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: "viewport-render-ui".to_string(),
+            input_fingerprint: acacia_asset::hash_bytes(b"viewport-render-ui"),
             fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                 path: "assets/ui/hud.html".to_string(),
                 content_hash: Some(acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap()),
@@ -317,8 +316,7 @@ importer_id = "ui-document"
                 asset_id,
                 subasset: None,
                 type_name: "UIDocument".to_string(),
-                output_path,
-                output_hash,
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })

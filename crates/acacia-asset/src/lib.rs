@@ -33,7 +33,7 @@ pub use error::AssetRegistryError;
 pub use group::{encode_asset_group_v1, EncodedAssetGroupV1};
 pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET_GROUP_V1};
 #[cfg(any(feature = "authoring", test))]
-pub use hash::{hash_bytes, hash_file};
+pub use hash::{hash_bytes, hash_file, Sha256Digest, Sha256DigestParseError};
 #[cfg(any(feature = "authoring", test))]
 pub use import_action::{
     invoke_importer, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,

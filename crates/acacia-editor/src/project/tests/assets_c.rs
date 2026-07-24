@@ -352,14 +352,13 @@ fn project_assets_report_import_lifecycle_state() {
                 asset_id,
                 subasset: None,
                 type_name: "TextAsset".to_string(),
-                output_path: String::new(),
-                output_hash: String::new(),
+                object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             }],
         },
         &[("player.asset", b"node_asset-v1")],
     );
-    let output_path = store
+    let object_path = store
         .output_path(&target, asset_id)
         .unwrap()
         .expect("published output");
@@ -370,7 +369,7 @@ fn project_assets_report_import_lifecycle_state() {
         .unwrap();
     assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
 
-    std::fs::write(&output_path, "tampered-cache").unwrap();
+    std::fs::write(&object_path, "tampered-cache").unwrap();
     refresh_project_assets(&mut state).unwrap();
     let tampered = state
         .snapshot()
@@ -378,11 +377,8 @@ fn project_assets_report_import_lifecycle_state() {
         .into_iter()
         .find(|asset| asset.path == "assets/custom/player.txt")
         .unwrap();
-    assert_eq!(
-        tampered.lifecycle_state,
-        AssetLifecycleState::ImportStale
-    );
-    std::fs::write(&output_path, "node_asset-v1").unwrap();
+    assert_eq!(tampered.lifecycle_state, AssetLifecycleState::ImportStale);
+    std::fs::write(&object_path, "node_asset-v1").unwrap();
     refresh_project_assets(&mut state).unwrap();
     let repaired = state
         .snapshot()

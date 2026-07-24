@@ -385,14 +385,17 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
     let added_subasset = AssetId::new();
     let removed_subasset = AssetId::new();
     let unchanged_subasset = AssetId::new();
-    let artifact = |kind, asset_id, subasset: Option<&str>| ArtifactChange {
-        kind,
-        asset_id,
-        subasset: subasset.map(str::to_string),
-        type_name: "TestAsset".to_string(),
-        output_path: PathBuf::from(format!("/cache/{asset_id}.asset")),
-        output_hash: "hash".to_string(),
-        dependencies: Vec::new(),
+    let artifact = |kind, asset_id: AssetId, subasset: Option<&str>| {
+        let object_sha256 = acacia_asset::hash_bytes(asset_id.to_string().as_bytes());
+        ArtifactChange {
+            kind,
+            asset_id,
+            subasset: subasset.map(str::to_string),
+            type_name: "TestAsset".to_string(),
+            output_path: PathBuf::from("/opaque/test-output"),
+            object_sha256,
+            dependencies: Vec::new(),
+        }
     };
     let outcomes = vec![ImportOutcome {
         asset_id: primary,

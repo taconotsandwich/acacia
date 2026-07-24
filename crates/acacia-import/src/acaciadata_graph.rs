@@ -153,7 +153,7 @@ fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
     };
     graph_target.properties.insert(
         "profile_fingerprint".to_owned(),
-        toml::Value::String(target.fingerprint()),
+        toml::Value::String(target.fingerprint().to_string()),
     );
     graph_target.properties.insert(
         "max_texture_size".to_owned(),

@@ -508,7 +508,7 @@ mod tests {
         GraphEditorSnapshot {
             asset_id: AssetId::from_stable_name("test://graph"),
             source_path: PathBuf::from("assets/graphs/example.acaciadata"),
-            source_hash: "hash".to_string(),
+            source_hash: acacia_asset::hash_bytes(b"hash"),
             revision: 7,
             document,
             view: Default::default(),

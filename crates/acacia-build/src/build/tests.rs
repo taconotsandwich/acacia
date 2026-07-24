@@ -82,7 +82,7 @@ fn publish_import_output(
     contents: &[u8],
 ) -> PathBuf {
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
-    let savepoint = write.begin_savepoint(target).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(file_name);
     if let Some(parent) = staged.parent() {
         std::fs::create_dir_all(parent).unwrap();
@@ -90,21 +90,21 @@ fn publish_import_output(
     std::fs::write(&staged, contents).unwrap();
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let prepared_output = prepared.outputs().next().expect("prepared import output");
-    let output_path = prepared_output.store_path().to_owned();
-    let output_hash = prepared_output.sha256().to_owned();
+    let object_sha256 = prepared_output.object_sha256().clone();
     let record = acacia_asset::ImportRecord {
         source_path: format!("assets/test-{asset_id}.asset"),
         importer_id: "test.importer".to_string(),
         algorithm_version: "1".to_string(),
-        input_fingerprint: format!("test-{asset_id}-{}", target.cache_key()),
+        input_fingerprint: acacia_asset::hash_bytes(
+            format!("test-{asset_id}-{}", target.cache_key()).as_bytes(),
+        ),
         fingerprint_inputs: Vec::new(),
         dependency_snapshots: Vec::new(),
         outputs: vec![acacia_asset::ManifestOutput {
             asset_id,
             subasset: subasset.map(str::to_string),
             type_name: type_name.to_string(),
-            output_path: output_path.clone(),
-            output_hash,
+            object_sha256,
             dependencies: Vec::new(),
         }],
     };

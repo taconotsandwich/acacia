@@ -479,7 +479,7 @@ fn asset_entry_from_registry_entry_with_context(
     let lifecycle_state = asset_lifecycle_state(project_dir, store, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
         .record_for_output(entry.id())
-        .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
+        .map(|manifest_entry| manifest_entry.input_fingerprint.to_string())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
     // ScriptableObject-style identity; surface it in the read-only Kind row so the
@@ -597,10 +597,10 @@ fn asset_lifecycle_state(
     let dependencies_match = import_record.dependency_snapshots.iter().all(|snapshot| {
         import_manifest
             .output(snapshot.asset_id)
-            .map(|output| output.output_hash.as_str())
-            == snapshot.output_hash.as_deref()
+            .map(|output| &output.object_sha256)
+            == snapshot.object_sha256.as_ref()
     });
-    if !dependencies_match || !store.record_outputs_are_valid(&target, import_record)? {
+    if !dependencies_match || !store.record_outputs_are_valid(import_record)? {
         return Ok(AssetLifecycleState::ImportStale);
     }
 

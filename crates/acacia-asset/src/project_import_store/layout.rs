@@ -1,12 +1,13 @@
 use std::path::{Component, Path, PathBuf};
 
-use crate::AssetRegistryError;
+use crate::{AssetRegistryError, Sha256Digest};
 
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";
 pub(super) const GENERATIONS_DIR: &str = "generations";
 pub(super) const MANIFESTS_DIR: &str = "manifests";
-pub(super) const ARTIFACTS_DIR: &str = "artifacts";
+pub(super) const OBJECTS_DIR: &str = "objects";
+pub(super) const SHA256_DIR: &str = "sha256";
 pub(super) const STAGING_DIR: &str = "staging";
 pub(super) const GENERATION_FILE: &str = "generation.toml";
 pub(super) const REGISTRY_FILE: &str = "registry.toml";
@@ -61,17 +62,32 @@ impl StoreLayout {
         self.root.join(GENERATIONS_DIR)
     }
 
-    pub(super) fn generation(&self, sha256: &str) -> PathBuf {
-        self.generations().join(sha256)
+    pub(super) fn generation(&self, sha256: &Sha256Digest) -> PathBuf {
+        self.generations().join(sha256.as_str())
     }
 
-    pub(super) fn artifacts(&self) -> PathBuf {
-        self.root.join(ARTIFACTS_DIR)
+    pub(super) fn objects(&self) -> PathBuf {
+        self.root.join(OBJECTS_DIR)
+    }
+
+    pub(super) fn sha256_objects(&self) -> PathBuf {
+        self.objects().join(SHA256_DIR)
+    }
+
+    pub(super) fn object(&self, sha256: &Sha256Digest) -> PathBuf {
+        object_path(&self.root, sha256)
     }
 
     pub(super) fn staging(&self) -> PathBuf {
         self.root.join(STAGING_DIR)
     }
+}
+
+pub(super) fn object_path(root: &Path, sha256: &Sha256Digest) -> PathBuf {
+    root.join(OBJECTS_DIR)
+        .join(SHA256_DIR)
+        .join(&sha256.as_str()[..2])
+        .join(sha256.as_str())
 }
 
 pub(super) fn validate_optional_directory(
@@ -154,7 +170,19 @@ pub(super) fn create_confined_directory(
                 )))
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::create_dir(&current)?;
+                match std::fs::create_dir(&current) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                        let metadata = std::fs::symlink_metadata(&current)?;
+                        if !metadata.file_type().is_dir() {
+                            return Err(AssetRegistryError::Import(format!(
+                                "directory {} is not a regular directory",
+                                current.display()
+                            )));
+                        }
+                    }
+                    Err(error) => return Err(error.into()),
+                }
             }
             Err(error) => return Err(error.into()),
         }
@@ -189,22 +217,6 @@ pub(super) fn require_confined_directory(
         require_directory(&current, "confined directory")?;
     }
     Ok(())
-}
-
-pub(super) fn canonical_relative_path(path: &str) -> Result<PathBuf, AssetRegistryError> {
-    let candidate = Path::new(path);
-    if path.is_empty()
-        || path.contains('\\')
-        || candidate.is_absolute()
-        || candidate
-            .components()
-            .any(|component| !matches!(component, Component::Normal(_)))
-    {
-        return Err(AssetRegistryError::Import(format!(
-            "store-relative path '{path}' is not canonical"
-        )));
-    }
-    Ok(candidate.to_path_buf())
 }
 
 #[cfg(not(windows))]

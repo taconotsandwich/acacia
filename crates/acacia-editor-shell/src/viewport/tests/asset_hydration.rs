@@ -13,20 +13,19 @@ fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) 
 fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_name: &str) {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
-    let savepoint = write.begin_savepoint(&target).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{id}.bin"));
     std::fs::write(&staged, bytes).unwrap();
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
-    let output_path = output.store_path().to_owned();
-    let output_hash = output.sha256().to_owned();
+    let object_sha256 = output.object_sha256().clone();
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
             source_path: format!("assets/{id}.source"),
             importer_id: "test.viewport".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: format!("input-{id}"),
+            input_fingerprint: acacia_asset::hash_bytes(format!("input-{id}").as_bytes()),
             fingerprint_inputs: vec![acacia_asset::FingerprintInput {
                 path: format!("assets/{id}.source"),
                 content_hash: Some(acacia_asset::hash_bytes(bytes)),
@@ -36,8 +35,7 @@ fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_nam
                 asset_id: id,
                 subasset: None,
                 type_name: type_name.to_string(),
-                output_path,
-                output_hash,
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })

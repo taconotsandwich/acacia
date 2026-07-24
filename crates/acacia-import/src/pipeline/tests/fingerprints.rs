@@ -51,7 +51,7 @@ fn reimport_triggered_when_sidecar_changes() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 #[test]
-fn two_targets_produce_distinct_cache_files() {
+fn two_targets_reuse_the_same_object_for_identical_output() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
     fs::create_dir_all(&asset_dir).expect("create asset directory");
@@ -100,7 +100,10 @@ fn two_targets_produce_distinct_cache_files() {
         "Android cache must exist at {}",
         android_cache.display()
     );
-    assert_ne!(editor_cache, android_cache);
+    assert_eq!(
+        editor_cache, android_cache,
+        "target manifests with identical output bytes must reference one immutable object"
+    );
     let store = acacia_asset::ProjectImportStore::open(&project_dir).expect("open store");
     let editor_manifest = store.manifest(editor.target()).expect("editor manifest");
     let android_manifest = store
@@ -142,10 +145,10 @@ fn malformed_current_schema_manifest_is_rejected() {
     let manifest_path = store
         .root()
         .join("generations")
-        .join(generation)
+        .join(generation.as_str())
         .join("manifests")
         .join(format!("{}.toml", pipeline.target().cache_key()));
-    fs::write(manifest_path, b"schema = 4\nrecords = [").expect("corrupt manifest");
+    fs::write(manifest_path, b"schema = 5\nrecords = [").expect("corrupt manifest");
     let mut reloaded = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
     assert!(reloaded.load_state().is_err());
 
@@ -253,6 +256,27 @@ fn dependency_output_changes_propagate_transitively_and_unchanged_output_stops()
     let (importer, executions) = DependencyChainImporter::new();
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, importer);
     pipeline.import_all().expect("initial chain import");
+
+    let leaf_id = pipeline
+        .registry()
+        .lookup_by_path("assets/c-leaf.chain")
+        .expect("leaf registry entry")
+        .id();
+    let leaf_digest = pipeline
+        .manifest()
+        .output(leaf_id)
+        .expect("leaf manifest output")
+        .object_sha256
+        .clone();
+    let middle_snapshot = pipeline
+        .manifest()
+        .get("assets/b-middle.chain")
+        .expect("middle import record")
+        .dependency_snapshots
+        .first()
+        .expect("middle dependency snapshot");
+    assert_eq!(middle_snapshot.asset_id, leaf_id);
+    assert_eq!(middle_snapshot.object_sha256.as_ref(), Some(&leaf_digest));
 
     let root_before = execution_count(&executions, "a-root.chain");
     let middle_before = execution_count(&executions, "b-middle.chain");

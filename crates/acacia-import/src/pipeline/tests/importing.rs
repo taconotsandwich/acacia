@@ -85,13 +85,20 @@ fn copy_importer_copies_to_cache() {
 }
 
 #[test]
-fn import_rejects_an_output_outside_the_active_target() {
+fn import_rejects_an_output_outside_its_savepoint() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_path = asset_dir.join("asset.crosstarget");
     fs::write(&source_path, b"source").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CrossTargetOutputImporter);
+    let outside_output = cache_dir.join("outside-savepoint.bin");
+    let mut pipeline = pipeline_with_importer(
+        &asset_dir,
+        &cache_dir,
+        CrossTargetOutputImporter {
+            output_path: outside_output,
+        },
+    );
     let error = pipeline
         .import_file(&source_path)
         .expect_err("cross-target output must fail");
@@ -99,7 +106,10 @@ fn import_rejects_an_output_outside_the_active_target() {
     assert!(error.to_string().contains("savepoint"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
-    assert!(!cache_dir.join("other-target/artifact.bin").exists());
+    assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
+        .expect("open store after rejected output")
+        .generation_sha256()
+        .is_none());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -467,7 +477,7 @@ fn reimport_triggered_when_source_changed() {
 }
 
 #[test]
-fn missing_and_tampered_recorded_outputs_force_rebuild() {
+fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_path = asset_dir.join("guarded.txt");
@@ -493,9 +503,20 @@ fn missing_and_tampered_recorded_outputs_force_rebuild() {
     );
 
     fs::write(&rebuilt_path, b"tampered").expect("tamper output");
+    let tamper_error = pipeline
+        .import_file(&source_path)
+        .expect_err("tampered immutable object must be rejected");
+    assert!(tamper_error.to_string().contains("does not match its SHA-256 digest"));
+    assert_eq!(
+        fs::read(&rebuilt_path).expect("read rejected tampered object"),
+        b"tampered",
+        "import must not overwrite an object that violates its digest"
+    );
+
+    fs::remove_file(&rebuilt_path).expect("remove tampered object");
     let rebuilt_tampered = pipeline
         .import_file(&source_path)
-        .expect("rebuild tampered output");
+        .expect("rebuild after removing tampered object");
     assert!(!rebuilt_tampered.is_skipped());
     let repaired_path = resolved_output_path(&pipeline, first.asset_id);
     assert_eq!(
@@ -508,7 +529,7 @@ fn missing_and_tampered_recorded_outputs_force_rebuild() {
 }
 
 #[test]
-fn changing_output_path_for_same_asset_keeps_immutable_old_artifact() {
+fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_path = asset_dir.join("asset.switch");
@@ -521,8 +542,14 @@ fn changing_output_path_for_same_asset_keeps_immutable_old_artifact() {
         .output_path(first.asset_id)
         .expect("resolve old output")
         .expect("old output path");
-    assert_eq!(old_path.extension().and_then(|value| value.to_str()), Some("bin"));
     assert!(old_path.exists());
+    assert_eq!(fs::read(&old_path).expect("read old object"), b"artifact:bin");
+    let old_digest = pipeline
+        .manifest()
+        .output(first.asset_id)
+        .expect("first manifest output")
+        .object_sha256
+        .clone();
 
     fs::write(&source_path, "tex").expect("write second mode");
     let second = pipeline.import_file(&source_path).expect("second import");
@@ -532,11 +559,22 @@ fn changing_output_path_for_same_asset_keeps_immutable_old_artifact() {
         .expect("new output path");
 
     assert_eq!(second.asset_id, first.asset_id);
-    assert_eq!(new_path.extension().and_then(|value| value.to_str()), Some("tex"));
     assert!(new_path.exists());
-    assert!(old_path.exists(), "the prior artifact remains immutable");
+    assert_eq!(fs::read(&new_path).expect("read new object"), b"artifact:tex");
+    let new_digest = pipeline
+        .manifest()
+        .output(second.asset_id)
+        .expect("second manifest output")
+        .object_sha256
+        .clone();
+    assert_ne!(new_digest, old_digest);
+    assert_ne!(new_path, old_path);
+    assert!(old_path.exists(), "the prior object remains immutable");
     assert!(second.artifacts.iter().any(|artifact| {
-        artifact.asset_id == first.asset_id && artifact.kind == ArtifactChangeKind::Updated
+        artifact.asset_id == first.asset_id
+            && artifact.kind == ArtifactChangeKind::Updated
+            && artifact.object_sha256 == new_digest
+            && artifact.output_path == new_path
     }));
 
     fs::remove_dir_all(&asset_dir).ok();

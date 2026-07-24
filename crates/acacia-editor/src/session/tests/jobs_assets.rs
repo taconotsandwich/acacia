@@ -104,12 +104,13 @@ fn session_imports_and_reimports_assets() {
         .unwrap()
         .output(asset_id)
         .expect("import records the exact output");
-    assert!(!output.output_path.is_empty());
-    assert!(store
+    let expected_object_path = store.object_path(&output.object_sha256);
+    let object_path = store
         .output_path(&target, asset_id)
         .unwrap()
-        .expect("validated output")
-        .is_file());
+        .expect("validated output");
+    assert_eq!(object_path, expected_object_path);
+    assert!(object_path.is_file());
 
     std::fs::write(&asset_path, "changed").unwrap();
     session.refresh_assets();

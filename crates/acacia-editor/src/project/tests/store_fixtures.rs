@@ -18,12 +18,12 @@ fn publish_test_import_record(
     project_dir: &std::path::Path,
     target: &acacia_asset::ImportTarget,
     mut record: acacia_asset::ImportRecord,
-    artifacts: &[(&str, &[u8])],
+    outputs: &[(&str, &[u8])],
 ) -> acacia_asset::ProjectImportStore {
-    assert_eq!(record.outputs.len(), artifacts.len());
+    assert_eq!(record.outputs.len(), outputs.len());
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
-    let savepoint = write.begin_savepoint(target).unwrap();
-    let staged = artifacts
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = outputs
         .iter()
         .map(|(name, contents)| {
             let path = savepoint.output_dir().join(name);
@@ -36,8 +36,7 @@ fn publish_test_import_record(
         .collect::<Vec<_>>();
     let prepared = savepoint.prepare(&staged).unwrap();
     for (output, prepared_output) in record.outputs.iter_mut().zip(prepared.outputs()) {
-        output.output_path = prepared_output.store_path().to_owned();
-        output.output_hash = prepared_output.sha256().to_owned();
+        output.object_sha256 = prepared_output.object_sha256().clone();
     }
     write.manifest_mut(target).upsert(record).unwrap();
     write.publish_savepoint(prepared).unwrap();

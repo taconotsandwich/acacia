@@ -95,6 +95,7 @@ fn apply_import_outcome(server: &AssetServer, outcome: ImportOutcome) {
 mod tests {
     use std::path::PathBuf;
 
+    use acacia_asset::hash_bytes;
     use acacia_core::AssetId;
     use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader};
 
@@ -163,7 +164,7 @@ mod tests {
             subasset: None,
             type_name: "TextAsset".to_string(),
             output_path,
-            output_hash: "hash".to_string(),
+            object_sha256: hash_bytes(b"test artifact"),
             dependencies: Vec::new(),
         }
     }
