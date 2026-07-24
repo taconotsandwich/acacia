@@ -355,16 +355,16 @@ mod tests {
 
     #[test]
     fn extract_refs_from_components() {
-        let mut components = toml::Table::new();
-        let mut mesh_renderer = toml::Table::new();
+        let mut components = acacia_binary::Table::new();
+        let mut mesh_renderer = acacia_binary::Table::new();
         mesh_renderer.insert(
             "mesh".to_string(),
-            toml::Value::String("meshes/hero.glb".to_string()),
+            acacia_binary::Value::String("meshes/hero.glb".to_string()),
         );
-        mesh_renderer.insert("enabled".to_string(), toml::Value::Boolean(true));
+        mesh_renderer.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
         components.insert(
             "MeshRenderer3D".to_string(),
-            toml::Value::Table(mesh_renderer),
+            acacia_binary::Value::Table(mesh_renderer),
         );
 
         let refs = extract_asset_refs_from_node("player", &components);

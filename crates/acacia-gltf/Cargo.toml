@@ -26,6 +26,7 @@ toml = { workspace = true }
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary" }
 acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }

@@ -87,8 +87,8 @@ fn by_subasset<'a>(result: &'a ImportResult, label: &str) -> &'a ImportOutput {
 }
 
 fn node_file(output: &ImportOutput) -> NodeFile {
-    let text = fs::read_to_string(&output.output_path).unwrap();
-    let file = acacia_node::parse_node_file(&text).unwrap();
+    let bytes = fs::read(&output.output_path).unwrap();
+    let file = acacia_node::binary::read_binary(&bytes).unwrap();
     // The strict v1 validation node-instance expansion applies to every
     // resolved source; a lenient parse here once masked emitted nodes with no
     // `dimension` key.
@@ -104,11 +104,15 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
 }
 
 #[cfg(feature = "animation")]
-fn contains_float(value: &toml::Value, expected: f64) -> bool {
+fn contains_float(value: &acacia_binary::Value, expected: f64) -> bool {
     match value {
-        toml::Value::Float(value) => (*value - expected).abs() < 1e-6,
-        toml::Value::Array(values) => values.iter().any(|value| contains_float(value, expected)),
-        toml::Value::Table(table) => table.values().any(|value| contains_float(value, expected)),
+        acacia_binary::Value::Float(value) => (*value - expected).abs() < 1e-6,
+        acacia_binary::Value::Array(values) => {
+            values.iter().any(|value| contains_float(value, expected))
+        }
+        acacia_binary::Value::Table(table) => {
+            table.values().any(|value| contains_float(value, expected))
+        }
         _ => false,
     }
 }

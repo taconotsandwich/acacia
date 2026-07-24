@@ -722,6 +722,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-loader",
  "acacia-mesh",
