@@ -197,7 +197,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-render3d", "acacia-physics3d"]
 "#,
     )
     .unwrap();
@@ -219,8 +219,9 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.Health]
-max_hp = 100
+[node.components.PointLight3D]
+intensity = 1.0
+range = 10.0
 "#;
     std::fs::write(
         project_dir.join("assets/node-assets/enemy_grunt.acacia"),
@@ -260,12 +261,13 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
 [node.components.MeshRenderer3D]
-mesh = "assets://meshes/character.glb"
-material = "assets://materials/default.material"
+Material = "assets://materials/default.material"
+Enabled = true
+CastsShadows = true
 
 [node.components.Rigidbody3D]
-mass = 80.0
-use_gravity = true
+gravity_scale = 1.0
+mass_override = 80.0
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000030"
@@ -282,8 +284,8 @@ scale = [1.0, 1.0, 1.0]
 [node.overrides]
 schema = 1
 
-[node.overrides.components.Health]
-max_hp = 50
+[node.overrides.components.PointLight3D]
+intensity = 50.0
 "#;
     std::fs::write(project_dir.join("assets/worlds/complex.acacia"), tree_toml).unwrap();
 
@@ -302,14 +304,32 @@ max_hp = 50
     assert_eq!(roundtrip.nodes[0].name, "environment");
     assert!(roundtrip.nodes[0].parent.is_none());
 
+    // Packing rewrites authored component names to descriptor-id keys, so the
+    // round-trip carries the stable ids the players decode, not the names.
+    let registry = super::authoring_registry::authoring_component_registry();
+    let mesh_renderer = registry.get_by_name("MeshRenderer3D").unwrap();
+    let rigidbody = registry.get_by_name("Rigidbody3D").unwrap();
+    let point_light = registry.get_by_name("PointLight3D").unwrap();
+    let mesh_key = acacia_node::file::component_storage_key(mesh_renderer.descriptor.id);
+    let rigidbody_key = acacia_node::file::component_storage_key(rigidbody.descriptor.id);
+    let light_key = acacia_node::file::component_storage_key(point_light.descriptor.id);
+
     assert_eq!(roundtrip.nodes[1].name, "player");
     assert!(roundtrip.nodes[1].parent.is_some());
-    assert!(roundtrip.nodes[1].components.contains_key("MeshRenderer3D"));
-    assert!(roundtrip.nodes[1].components.contains_key("Rigidbody3D"));
+    assert!(roundtrip.nodes[1].components.contains_key(mesh_key.as_str()));
+    assert!(roundtrip.nodes[1].components.contains_key(rigidbody_key.as_str()));
 
     assert_eq!(roundtrip.nodes[2].name, "enemy-instance");
     assert!(roundtrip.nodes[2].instance.is_none());
     assert!(roundtrip.nodes[2].overrides.is_none());
-    let health = roundtrip.nodes[2].components["Health"].as_table().unwrap();
-    assert_eq!(health["max_hp"].as_integer(), Some(50));
+    let light_payload = &roundtrip.nodes[2].components[light_key.as_str()];
+    let decoded = acacia_node::file::try_decode_component_payload(&light_key, light_payload)
+        .expect("packed component payloads follow the stable fields schema");
+    let fields =
+        acacia_node::file::decode_component_fields(&point_light.component_descriptor, &decoded.fields)
+            .unwrap();
+    assert_eq!(
+        fields.get("intensity"),
+        Some(&acacia_binary::Value::Float(50.0))
+    );
 }
