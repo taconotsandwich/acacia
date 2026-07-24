@@ -346,6 +346,33 @@ fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
     );
 }
 
+/// INVARIANT: the grid-view hover bubbles must anchor to their OWN tile
+/// (`parent`), not to the AssetGridView root. Anchoring `y` against `root`
+/// dropped every tooltip below the whole pane instead of under the hovered
+/// tile; each bubble now hangs off `parent.height` and clamps its `x` inside
+/// the grid canvas using the tile's own `x`.
+#[test]
+fn grid_tooltips_anchor_to_their_tile_not_the_view_root() {
+    let grid_src = include_str!("../../../ui/panels/asset_grid.slint");
+
+    assert!(
+        !grid_src.contains("y: root.height + 3px"),
+        "grid tile tooltips must not anchor y to the view root (drops below the whole pane)"
+    );
+    assert_eq!(
+        grid_src.matches("y: parent.height + 3px").count(),
+        2,
+        "both grid tooltips (folder tile and asset tile) must anchor y to their own tile"
+    );
+    assert_eq!(
+        grid_src
+            .matches("x: Math.min(6px, grid-canvas.width - parent.x - self.width - 6px)")
+            .count(),
+        2,
+        "both grid tooltips must clamp x inside the grid canvas using the tile's own x"
+    );
+}
+
 /// INVARIANT (Unity Project-window density control): the thumbnail-zoom footer
 /// slider is the ONLY grid/list control. The two header view-toggle FlatButtons
 /// are gone, so both slider handlers (`moved`/`edited`) must set BOTH
