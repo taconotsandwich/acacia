@@ -83,6 +83,21 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     pipeline
 }
 
+/// Build a combined 2D+3D viewport pipeline the way the editor Game View hosts
+/// authored renderers: a 3D chain (opaque -> tonemap into the ldr intermediate),
+/// a real `render2d` targeting that same ldr intermediate, and a `composite`
+/// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
+/// player shape.
+fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
+    let mut pipeline = RenderPipeline::new();
+    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+        pipeline.add_feature(construct(registry, id));
+    }
+    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    pipeline
+}
+
 fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
     registry
         .construct(id, &Table::new(), RendererContext::Standard)
@@ -483,6 +498,130 @@ enabled = true
         "render2d must still produce the swapchain target, got {:?}",
         render2d.produces
     );
+}
+
+#[test]
+fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
+    // Regression for the live editor Game View catch: a combined 2D+3D viewport
+    // pipeline (3D chain + a real ldr-targeting render2d + composite last) hosts
+    // an authored 2D-only renderer shaped like the real project (render2d and
+    // ui_overlay, both with empty settings). The merge must accept the combined
+    // host, keep render2d on the ldr intermediate, construct ui_overlay as the
+    // mid-chain (ldr) variant rather than the swapchain variant, preserve the 3D
+    // features, and leave the pipeline valid.
+    let registry = full_registry();
+    let mut world = World::new();
+    world.insert_resource(baseline_combined_pipeline(&registry));
+    world.insert_resource(full_registry());
+
+    let config = config_from_toml(
+        r#"type = "AcaciaRenderer2DAsset"
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::ui_overlay"
+enabled = true
+"#,
+    );
+    apply_authored_pipeline(&mut world, &config)
+        .expect("2D config merges onto a combined viewport pipeline");
+
+    let info = world
+        .get_resource::<RenderPipeline>()
+        .expect("pipeline present")
+        .feature_info();
+    let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
+    assert!(
+        ids.contains(&"acacia::opaque_unlit"),
+        "3D opaque pass dropped: {ids:?}"
+    );
+    assert!(
+        ids.contains(&"acacia::tonemap"),
+        "3D tonemap pass dropped: {ids:?}"
+    );
+    assert!(
+        ids.contains(&"acacia::ui_overlay"),
+        "ui_overlay not merged: {ids:?}"
+    );
+
+    // render2d kept its plugin-built ldr target -- nothing flipped it to the
+    // swapchain-targeting variant a config-derived 2D context would have built.
+    let render2d = info
+        .iter()
+        .find(|feature| feature.id == "acacia::render2d")
+        .expect("render2d present");
+    assert!(
+        render2d.produces.contains(&PipelineSlot::Color("ldr".into())),
+        "render2d must still target the ldr intermediate, got {:?}",
+        render2d.produces
+    );
+
+    // ui_overlay is the mid-chain (ldr) variant, not the swapchain variant, so it
+    // validates before the final composite instead of demanding an unproduced
+    // swapchain slot mid-chain.
+    let overlay = info
+        .iter()
+        .find(|feature| feature.id == "acacia::ui_overlay")
+        .expect("overlay present");
+    assert!(
+        overlay.requires.contains(&PipelineSlot::Color("ldr".into())),
+        "ui_overlay must require the ldr intermediate on a combined pipeline, got {:?}",
+        overlay.requires
+    );
+    assert!(
+        !overlay
+            .requires
+            .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())),
+        "ui_overlay must not require the swapchain on a combined pipeline, got {:?}",
+        overlay.requires
+    );
+
+    world
+        .get_resource::<RenderPipeline>()
+        .expect("pipeline present")
+        .validate()
+        .expect("merged combined pipeline validates");
+}
+
+#[test]
+fn additive_2d_config_without_render2d_baseline_is_loud_error() {
+    // Boundary: the same authored 2D config against a baseline that does NOT host
+    // acacia::render2d is still a loud mismatch. Planning fails before any
+    // mutation, and the error names the missing host feature.
+    let registry = full_registry();
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+        pipeline.add_feature(construct(&registry, id));
+    }
+    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    let before: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
+    world.insert_resource(pipeline);
+    world.insert_resource(full_registry());
+
+    let config = config_from_toml(
+        r#"type = "AcaciaRenderer2DAsset"
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::ui_overlay"
+enabled = true
+"#,
+    );
+    let err = apply_authored_pipeline(&mut world, &config)
+        .expect_err("2D config against a render2d-less baseline must be a loud error");
+    assert!(
+        err.contains("does not host"),
+        "error must name the missing render2d host, got: {err}"
+    );
+    // Baseline untouched (planning failed before mutation).
+    assert_eq!(pipeline_ids(&world), before);
 }
 
 #[test]

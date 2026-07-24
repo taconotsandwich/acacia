@@ -2,7 +2,7 @@ use acacia_gpu::TextureFormat;
 
 use crate::RenderTargetSettings;
 
-use super::{PipelineConfig, RenderTargetConfig, RendererContext};
+use super::{PipelineConfig, RenderTargetConfig};
 
 const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
 const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
@@ -33,14 +33,6 @@ pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), Strin
 #[must_use]
 pub fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
     config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
-}
-
-pub(crate) fn renderer_context(config: &PipelineConfig) -> RendererContext {
-    if is_2d_renderer_config(config) {
-        RendererContext::Renderer2D
-    } else {
-        RendererContext::Standard
-    }
 }
 
 pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), String> {

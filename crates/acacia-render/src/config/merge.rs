@@ -1,8 +1,9 @@
 use acacia_binary::Table;
 
+use crate::feature::FeatureInfo;
 use crate::{RenderFeature, RenderPipeline};
 
-use super::validation::{is_2d_renderer_config, renderer_context, validate_renderer_asset_type};
+use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
 use super::{PipelineConfig, RendererContext};
 
 /// Authored 3D rendering paths that the additive merge understands. Mirrors the
@@ -117,27 +118,42 @@ fn canonical_replacement_index_in_context(
     start + canonical_insert_index_in_context(&existing_ids[start..end], new_rank, context)
 }
 
+/// True when the live pipeline is a *pure* 2D player shape: it hosts
+/// `acacia::render2d` and neither of the 3D `acacia::opaque_unlit` /
+/// `acacia::gbuffer` passes. This is a player-boot property, not a merge
+/// precondition -- the editor's combined 2D+3D viewport hosts a 2D renderer
+/// alongside the 3D chain without being pure 2D. The additive merge derives its
+/// construction context from this predicate (a pure-2D baseline builds
+/// swapchain-targeting variants; any other baseline builds the mid-chain "ldr"
+/// variants), and the 3D arm of [`validate_rendering_path`] uses it only to
+/// label a mismatch.
+fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
+    info.iter().any(|f| f.id == "acacia::render2d")
+        && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
+        && !info.iter().any(|f| f.id == "acacia::gbuffer")
+}
+
 /// Validate the authored `rendering_path` against the plugin-assembled baseline.
 ///
-/// The runtime pipeline is always the deferred(+unlit) shape the plugins build;
-/// `rendering_path` selection is not yet wired to actually reshape it. So any
-/// authored path other than Deferred is a loud, visible mismatch rather than a
-/// silent ignore.
+/// For a 2D renderer config the only invariant the additive merge requires is
+/// that the live pipeline hosts `acacia::render2d`: the baseline need not be a
+/// pure 2D player shape, because a combined editor viewport pipeline is a
+/// legitimate host. For a 3D renderer config the runtime pipeline is always the
+/// deferred(+unlit) shape the plugins build and `rendering_path` selection is not
+/// yet wired to actually reshape it, so any authored path other than the
+/// baseline's is a loud, visible mismatch rather than a silent ignore.
 fn validate_rendering_path(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
 ) -> Result<(), String> {
+    let info = pipeline.feature_info();
     if is_2d_renderer_config(config) {
-        let info = pipeline.feature_info();
-        let baseline_is_2d = info.iter().any(|f| f.id == "acacia::render2d")
-            && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
-            && !info.iter().any(|f| f.id == "acacia::gbuffer");
-        return if baseline_is_2d {
+        return if info.iter().any(|f| f.id == "acacia::render2d") {
             Ok(())
         } else {
             Err(
                 "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
-                 the live pipeline is not a 2D renderer"
+                 the live pipeline does not host acacia::render2d"
                     .to_string(),
             )
         };
@@ -148,12 +164,9 @@ fn validate_rendering_path(
         return Ok(());
     };
 
-    let info = pipeline.feature_info();
     let baseline_is_deferred = info.iter().any(|f| f.id == "acacia::gbuffer")
         && info.iter().any(|f| f.id == "acacia::deferred_lighting");
-    let baseline_is_2d = info.iter().any(|f| f.id == "acacia::render2d")
-        && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
-        && !baseline_is_deferred;
+    let baseline_is_2d = baseline_is_pure_2d(&info);
     let baseline_label = if baseline_is_deferred {
         "deferred"
     } else if baseline_is_2d {
@@ -261,7 +274,19 @@ where
         .collect();
 
     let mut ops = Vec::with_capacity(config.features.len());
-    let context = renderer_context(config);
+    // Derive the construction context from the LIVE pipeline's shape, not the
+    // authored asset's dimension. A context-sensitive constructor (e.g.
+    // `acacia::ui_overlay`) must target the chain the pipeline actually runs: a
+    // pure-2D baseline builds swapchain-targeting variants, while any other
+    // baseline -- including the editor's combined 2D+3D viewport, where composite
+    // runs last -- builds the mid-chain "ldr" variants that validate before it.
+    // In real players the config dimension and pipeline shape always coincide, so
+    // this matches `renderer_context(config)` there.
+    let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
+        RendererContext::Renderer2D
+    } else {
+        RendererContext::Standard
+    };
     for feature_config in &config.features {
         let id = feature_config.id.as_str();
         let rank = canonical_feature_rank_in_context(id, context);
