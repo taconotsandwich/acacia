@@ -146,6 +146,12 @@ fn project_with_source(
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     create_project_into_state(&mut state, &project_dir, None).unwrap();
+    // The default scaffold enables only `acacia-render3d`; a wav source needs
+    // the audio package so the strict importer catalog owns the extension and
+    // the edit path can reimport it.
+    if rel.ends_with(".wav") {
+        enable_test_engine_package(&project_dir, "acacia-audio");
+    }
     let abs = project_dir.join("assets").join(rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
     let source_bytes = match bytes {
@@ -310,7 +316,7 @@ fn edit_sprite_field_updates_existing_sidecar_preserving_other_keys() {
     let sidecar = source_file.with_file_name("hero.png.spriteimport");
     std::fs::write(
         &sidecar,
-        "[texture]\ncompression = \"bc7\"\n\n[sprite]\nmode = \"grid\"\n",
+        "[texture]\ncompression = \"bc7\"\n\n[sprite]\nmode = \"single\"\n",
     )
     .unwrap();
 
@@ -320,7 +326,7 @@ fn edit_sprite_field_updates_existing_sidecar_preserving_other_keys() {
     // The new key lands in [texture]; pre-existing keys survive.
     assert!(written.contains("max_size = 512"));
     assert!(written.contains("compression = \"bc7\""));
-    assert!(written.contains("mode = \"grid\""));
+    assert!(written.contains("mode = \"single\""));
 }
 
 #[test]
