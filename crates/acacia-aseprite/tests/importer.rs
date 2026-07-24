@@ -3,8 +3,8 @@ use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    target_cache_dir, ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget,
-    Importer, ImporterSettingValue, ImporterSettings, TextureFormatOverride,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
+    ImporterSettingValue, ImporterSettings, TextureFormatOverride,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -29,10 +29,9 @@ use fixtures::{sparse_tilemap_fixture, tilemap_fixture, two_frame_fixture};
 fn importer_emits_one_primary_node_and_stable_native_subassets() {
     let fixture = two_frame_fixture();
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, fixture).unwrap();
-    let context = context(&source, project.path(), cache.path());
+    let (_output, context) = context(&source, project.path());
     let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
@@ -51,9 +50,10 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .outputs
         .iter()
         .all(|output| output.type_name != "BinaryAsset"));
-    assert!(result.outputs.iter().all(|output| {
-        Path::new(&output.output_path).starts_with(target_cache_dir(cache.path(), context.target()))
-    }));
+    assert!(result
+        .outputs
+        .iter()
+        .all(|output| Path::new(&output.output_path).starts_with(context.output_dir())));
 
     let fragments = result
         .outputs
@@ -118,13 +118,11 @@ fn analyzer_accepts_complete_settings() {
 fn execution_applies_complete_sprite_settings() {
     let fixture = two_frame_fixture();
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, fixture).unwrap();
-    let context = context_with_target_and_settings(
+    let (_output, context) = context_with_target_and_settings(
         &source,
         project.path(),
-        cache.path(),
         ImportTarget::default(),
         aseprite_settings(48.0, 3, "linear", "repeat", false, false, "linear"),
     );
@@ -170,7 +168,6 @@ fn execution_applies_complete_sprite_settings() {
 #[test]
 fn profile_limit_produces_deterministic_multiple_pages() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, two_frame_fixture()).unwrap();
     let target = ImportTarget::new(
@@ -181,7 +178,7 @@ fn profile_limit_produces_deterministic_multiple_pages() {
         6,
     )
     .unwrap();
-    let context = context_with_target(&source, project.path(), cache.path(), target);
+    let (_output, context) = context_with_target(&source, project.path(), target);
     let first = AsepriteImporter.execute(&context).unwrap();
     let page_fragments = first
         .outputs
@@ -218,13 +215,11 @@ fn profile_limit_produces_deterministic_multiple_pages() {
 #[test]
 fn importer_emits_native_tilemap_frames_and_animation() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("map.aseprite");
     fs::write(&source, tilemap_fixture()).unwrap();
-    let context = context_with_target_and_settings(
+    let (_output, context) = context_with_target_and_settings(
         &source,
         project.path(),
-        cache.path(),
         ImportTarget::default(),
         aseprite_settings(100.0, 1, "nearest", "clamp", false, false, "linear"),
     );
@@ -371,10 +366,9 @@ fn importer_emits_native_tilemap_frames_and_animation() {
 #[test]
 fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("sparse-map.aseprite");
     fs::write(&source, sparse_tilemap_fixture()).unwrap();
-    let context = context(&source, project.path(), cache.path());
+    let (_output, context) = context(&source, project.path());
     let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
@@ -467,11 +461,10 @@ fn integer_field(fields: &Table, descriptor_key: &str, field: &str) -> i64 {
         .unwrap()
 }
 
-fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportExecuteRequest {
+fn context(source: &Path, asset_dir: &Path) -> (TempDir, ImportExecuteRequest) {
     context_with_target_and_settings(
         source,
         asset_dir,
-        cache,
         ImportTarget::default(),
         AsepriteImporter.settings_schema().defaults(),
     )
@@ -480,13 +473,11 @@ fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportExecuteReques
 fn context_with_target(
     source: &Path,
     asset_dir: &Path,
-    cache: &Path,
     target: ImportTarget,
-) -> ImportExecuteRequest {
+) -> (TempDir, ImportExecuteRequest) {
     context_with_target_and_settings(
         source,
         asset_dir,
-        cache,
         target,
         AsepriteImporter.settings_schema().defaults(),
     )
@@ -495,18 +486,22 @@ fn context_with_target(
 fn context_with_target_and_settings(
     source: &Path,
     asset_dir: &Path,
-    cache: &Path,
     target: ImportTarget,
     settings: ImporterSettings,
-) -> ImportExecuteRequest {
+) -> (TempDir, ImportExecuteRequest) {
     let request = analyze_request(source, asset_dir, target.clone(), settings);
     let analysis = AsepriteImporter.analyze(&request).unwrap();
-    ImportExecuteRequest::from_analysis(
+    let output = TempDir::new().unwrap();
+    let execute = ImportExecuteRequest::from_analysis(
         &request,
         &analysis,
-        cache.join(target.cache_key()).to_string_lossy(),
+        output
+            .path()
+            .to_str()
+            .expect("temporary output path is UTF-8"),
     )
-    .unwrap()
+    .unwrap();
+    (output, execute)
 }
 
 fn analyze_request(
@@ -521,8 +516,8 @@ fn analyze_request(
     ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
-        source.to_string_lossy(),
-        asset_dir.to_string_lossy(),
+        source.to_str().expect("temporary source path is UTF-8"),
+        asset_dir.to_str().expect("temporary asset path is UTF-8"),
         settings,
         target,
         [(source_key, asset_id)].into_iter().collect(),

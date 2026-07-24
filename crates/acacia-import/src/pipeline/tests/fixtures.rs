@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::{
-    project_import_cache_dir, AssetRegistryError, ImportAnalysis,
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -16,10 +15,6 @@ fn make_temp_dir() -> PathBuf {
         .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
     dir
-}
-
-fn default_target_cache_key() -> String {
-    acacia_asset::ImportTarget::default().cache_key()
 }
 
 macro_rules! empty_settings_schema {

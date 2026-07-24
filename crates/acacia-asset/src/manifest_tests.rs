@@ -1,5 +1,5 @@
 use super::*;
-use crate::{target_cache_dir, target_import_manifest_path, ImportRole, ImportTarget};
+use crate::ImportTarget;
 
 fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
     ManifestOutput {
@@ -49,7 +49,7 @@ fn current_schema_round_trips_complete_source_record() {
         content_hash: None,
     });
 
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest.upsert(source_record).expect("insert record");
     let serialized = manifest.to_toml().expect("serialize manifest");
     let reparsed = ImportManifest::from_toml(&serialized).expect("parse manifest");
@@ -87,7 +87,7 @@ fn source_paths_normalize_without_changing_case() {
 fn upsert_uses_normalized_source_as_identity() {
     let first_id = AssetId::new();
     let second_id = AssetId::new();
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest
         .upsert(record("sprites/./hero.png", first_id, vec![]))
         .expect("first insert");
@@ -111,7 +111,7 @@ fn upsert_uses_normalized_source_as_identity() {
 #[test]
 fn needs_reimport_checks_importer_version_and_fingerprint() {
     let id = AssetId::new();
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest
         .upsert(record("asset.test", id, vec![]))
         .expect("insert");
@@ -131,7 +131,7 @@ fn needs_reimport_checks_importer_version_and_fingerprint() {
 fn output_and_reverse_dependency_queries_are_manifest_scoped() {
     let dependency = AssetId::new();
     let dependent = AssetId::new();
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest
         .upsert(record("dependent.asset", dependent, vec![dependency]))
         .expect("dependent record");
@@ -147,7 +147,7 @@ fn output_and_reverse_dependency_queries_are_manifest_scoped() {
 #[test]
 fn duplicate_output_id_is_rejected() {
     let shared_id = AssetId::new();
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest
         .upsert(record("first.asset", shared_id, vec![]))
         .expect("first record");
@@ -165,7 +165,7 @@ fn duplicate_output_path_is_rejected_across_assets() {
     let mut second = record("second.asset", AssetId::new(), vec![]);
     second.outputs[0].output_path = "shared/./artifact.bin".to_string();
 
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest.upsert(first).expect("first output owner");
     let error = manifest
         .upsert(second)
@@ -184,14 +184,14 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
         content_hash: Some("other-hash".to_string()),
     });
     assert!(matches!(
-        ImportManifest::new().upsert(duplicate_inputs),
+        ImportManifest::new(ImportTarget::default()).upsert(duplicate_inputs),
         Err(AssetRegistryError::Duplicate(_))
     ));
 
     let mut duplicate_outputs = record("asset.test", id, vec![]);
     duplicate_outputs.outputs.push(output(id, vec![]));
     assert!(matches!(
-        ImportManifest::new().upsert(duplicate_outputs),
+        ImportManifest::new(ImportTarget::default()).upsert(duplicate_outputs),
         Err(AssetRegistryError::Duplicate(_))
     ));
 
@@ -200,7 +200,7 @@ fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
     second_output.output_path = duplicate_paths.outputs[0].output_path.clone();
     duplicate_paths.outputs.push(second_output);
     assert!(matches!(
-        ImportManifest::new().upsert(duplicate_paths),
+        ImportManifest::new(ImportTarget::default()).upsert(duplicate_paths),
         Err(AssetRegistryError::Duplicate(_))
     ));
 }
@@ -210,21 +210,25 @@ fn dependency_snapshots_must_exactly_cover_output_dependencies() {
     let dependency = AssetId::new();
     let mut missing = record("missing.asset", AssetId::new(), vec![dependency]);
     missing.dependency_snapshots.clear();
-    assert!(ImportManifest::new().upsert(missing).is_err());
+    assert!(ImportManifest::new(ImportTarget::default())
+        .upsert(missing)
+        .is_err());
 
     let mut extra = record("extra.asset", AssetId::new(), vec![]);
     extra.dependency_snapshots.push(DependencySnapshot {
         asset_id: dependency,
         output_hash: None,
     });
-    assert!(ImportManifest::new().upsert(extra).is_err());
+    assert!(ImportManifest::new(ImportTarget::default())
+        .upsert(extra)
+        .is_err());
 }
 
 #[test]
 fn remove_source_returns_the_target_record() {
     let id = AssetId::new();
     let retained_id = AssetId::new();
-    let mut manifest = ImportManifest::new();
+    let mut manifest = ImportManifest::new(ImportTarget::default());
     manifest
         .upsert(record("asset.test", id, vec![]))
         .expect("target record");
@@ -243,7 +247,7 @@ fn remove_source_returns_the_target_record() {
 fn serialization_is_deterministic() {
     let first_id = AssetId::new();
     let second_id = AssetId::new();
-    let mut first = ImportManifest::new();
+    let mut first = ImportManifest::new(ImportTarget::default());
     first
         .upsert(record("b.asset", second_id, vec![]))
         .expect("b");
@@ -251,7 +255,7 @@ fn serialization_is_deterministic() {
         .upsert(record("a.asset", first_id, vec![]))
         .expect("a");
 
-    let mut second = ImportManifest::new();
+    let mut second = ImportManifest::new(ImportTarget::default());
     second
         .upsert(record("a.asset", first_id, vec![]))
         .expect("a");
@@ -270,6 +274,13 @@ fn duplicate_source_in_file_is_rejected() {
     let source = format!(
         r#"
 schema = {IMPORT_MANIFEST_SCHEMA}
+
+[target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
 
 [[records]]
 source_path = "asset.test"
@@ -299,7 +310,7 @@ outputs = []
 
 #[test]
 fn unknown_current_schema_fields_are_rejected() {
-    let manifest = ImportManifest::new();
+    let manifest = ImportManifest::new(ImportTarget::default());
     let serialized = manifest.to_toml().expect("serialize");
     let with_unknown = serialized.replace(
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}"),
@@ -311,138 +322,9 @@ fn unknown_current_schema_fields_are_rejected() {
 
 #[test]
 fn empty_manifest_round_trips() {
-    let serialized = ImportManifest::new().to_toml().expect("serialize");
+    let serialized = ImportManifest::new(ImportTarget::default())
+        .to_toml()
+        .expect("serialize");
     let parsed = ImportManifest::from_toml(&serialized).expect("parse");
     assert!(parsed.is_empty());
-}
-
-#[cfg(unix)]
-#[test]
-fn target_manifest_reader_rejects_a_symlinked_target_directory() {
-    let cache = tempfile::tempdir().unwrap();
-    let outside = tempfile::tempdir().unwrap();
-    let target = ImportTarget::default();
-    std::fs::write(
-        outside.path().join("import.manifest"),
-        ImportManifest::new().to_toml().unwrap(),
-    )
-    .unwrap();
-    std::os::unix::fs::symlink(outside.path(), target_cache_dir(cache.path(), &target)).unwrap();
-
-    assert!(read_target_import_manifest(cache.path(), &target).is_err());
-}
-
-#[cfg(unix)]
-#[test]
-fn target_manifest_reader_rejects_a_symlinked_manifest_file() {
-    let cache = tempfile::tempdir().unwrap();
-    let outside = tempfile::NamedTempFile::new().unwrap();
-    let target = ImportTarget::default();
-    std::fs::create_dir_all(target_cache_dir(cache.path(), &target)).unwrap();
-    std::fs::write(outside.path(), ImportManifest::new().to_toml().unwrap()).unwrap();
-    std::os::unix::fs::symlink(
-        outside.path(),
-        target_import_manifest_path(cache.path(), &target),
-    )
-    .unwrap();
-
-    assert!(read_target_import_manifest(cache.path(), &target).is_err());
-}
-
-#[test]
-fn read_import_output_uses_exact_recorded_path_and_verifies_hash() {
-    let cache = tempfile::tempdir().unwrap();
-    let target = ImportTarget::default();
-    let target_dir = target_cache_dir(cache.path(), &target);
-    std::fs::create_dir_all(&target_dir).unwrap();
-    let asset_id = AssetId::new();
-    let output_path = target_dir.join("artifact.with-new-extension");
-    std::fs::write(&output_path, b"recorded bytes").unwrap();
-
-    let mut source_record = record("assets/source.newtype", asset_id, Vec::new());
-    source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
-    source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
-    let mut manifest = ImportManifest::new();
-    manifest.upsert(source_record).unwrap();
-    std::fs::write(
-        target_import_manifest_path(cache.path(), &target),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-
-    assert_eq!(
-        read_import_output(cache.path(), &target, asset_id)
-            .unwrap()
-            .unwrap(),
-        b"recorded bytes"
-    );
-
-    std::fs::write(&output_path, b"tampered bytes").unwrap();
-    assert!(read_import_output(cache.path(), &target, asset_id).is_err());
-}
-
-#[test]
-fn read_import_output_rejects_recorded_paths_outside_cache() {
-    let cache = tempfile::tempdir().unwrap();
-    let outside = tempfile::tempdir().unwrap();
-    let asset_id = AssetId::new();
-    let output_path = outside.path().join("artifact.data");
-    std::fs::write(&output_path, b"outside").unwrap();
-
-    let target = ImportTarget::default();
-    let mut source_record = record("assets/source.newtype", asset_id, Vec::new());
-    source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
-    source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
-    let mut manifest = ImportManifest::new();
-    manifest.upsert(source_record).unwrap();
-    std::fs::create_dir_all(target_cache_dir(cache.path(), &target)).unwrap();
-    std::fs::write(
-        target_import_manifest_path(cache.path(), &target),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-
-    assert!(read_import_output(cache.path(), &target, asset_id).is_err());
-}
-
-#[test]
-fn exact_output_validation_rejects_another_target_directory() {
-    let cache = tempfile::tempdir().unwrap();
-    let active = ImportTarget::default();
-    let other = ImportTarget::standard("android", ImportRole::Client).unwrap();
-    std::fs::create_dir_all(target_cache_dir(cache.path(), &active)).unwrap();
-    let other_dir = target_cache_dir(cache.path(), &other);
-    std::fs::create_dir_all(&other_dir).unwrap();
-    let asset_id = AssetId::new();
-    let output_path = other_dir.join("active-record.bin");
-    std::fs::write(&output_path, b"wrong target").unwrap();
-
-    let mut source_record = record("assets/source.test", asset_id, Vec::new());
-    source_record.outputs[0].output_path = output_path.to_string_lossy().to_string();
-    source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
-    assert!(!import_record_outputs_are_valid(cache.path(), &active, &source_record).unwrap());
-}
-
-#[cfg(unix)]
-#[test]
-fn exact_output_validation_accepts_a_canonical_equivalent_cache_path() {
-    let temp = tempfile::tempdir().unwrap();
-    let cache = temp.path().join("cache");
-    let target = ImportTarget::default();
-    let target_dir = target_cache_dir(&cache, &target);
-    std::fs::create_dir_all(&target_dir).unwrap();
-    let cache_alias = temp.path().join("cache-alias");
-    std::os::unix::fs::symlink(&cache, &cache_alias).unwrap();
-    let asset_id = AssetId::new();
-    let output_path = target_dir.join("artifact.bin");
-    std::fs::write(&output_path, b"artifact").unwrap();
-
-    let mut source_record = record("assets/source.test", asset_id, Vec::new());
-    source_record.outputs[0].output_path = target_cache_dir(&cache_alias, &target)
-        .join("artifact.bin")
-        .to_string_lossy()
-        .to_string();
-    source_record.outputs[0].output_hash = crate::hash_file(&output_path).unwrap();
-
-    assert!(import_record_outputs_are_valid(&cache, &target, &source_record).unwrap());
 }

@@ -440,8 +440,9 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
     let target = ctx.target.import_target(ctx.role);
-    let manifest = acacia_asset::read_target_import_manifest(&ctx.cache_dir, &target)
-        .unwrap()
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let manifest = store
+        .manifest(&target)
         .expect("the selected target manifest must exist");
     assert!(manifest.is_empty());
 }

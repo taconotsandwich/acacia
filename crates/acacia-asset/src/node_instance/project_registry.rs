@@ -1,76 +1,52 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use crate::{AssetRegistry, ImportTarget};
+use crate::{ImportTarget, ProjectImportStore};
 
-use super::{resolve_node_instance_source, NodeInstanceAsset, ResolvedNodeInstanceSource};
+use super::{resolve_node_instance_source, ResolvedNodeInstanceSource};
 
+/// Node-instance resolver pinned to one immutable project-import generation.
 pub struct ProjectNodeInstanceSourceResolver {
     project_root: PathBuf,
-    cache_dir: PathBuf,
     target: ImportTarget,
-    registry: AssetRegistry,
+    store: ProjectImportStore,
 }
 
 impl ProjectNodeInstanceSourceResolver {
-    pub fn new(
+    pub fn open(project_root: impl Into<PathBuf>, target: ImportTarget) -> Result<Self, io::Error> {
+        let project_root = project_root.into();
+        let store = ProjectImportStore::open(&project_root).map_err(store_error)?;
+        Ok(Self {
+            project_root,
+            target,
+            store,
+        })
+    }
+
+    pub fn from_store(
         project_root: impl Into<PathBuf>,
-        cache_dir: impl Into<PathBuf>,
         target: ImportTarget,
-        registry: AssetRegistry,
+        store: ProjectImportStore,
     ) -> Self {
         Self {
             project_root: project_root.into(),
-            cache_dir: cache_dir.into(),
             target,
-            registry,
+            store,
         }
     }
 
-    pub fn resolve(&mut self, source_path: &str) -> Result<ResolvedNodeInstanceSource, io::Error> {
-        let entries = self
-            .registry
-            .all_entries()
-            .iter()
-            .map(|entry| NodeInstanceAsset {
-                id: entry.id,
-                path: entry.path.as_str(),
-            })
-            .collect::<Vec<_>>();
-        resolve_node_instance_source(
-            &self.project_root,
-            &self.cache_dir,
-            &self.target,
-            &entries,
-            source_path,
-        )
+    pub fn resolve(&self, source_path: &str) -> Result<ResolvedNodeInstanceSource, io::Error> {
+        resolve_node_instance_source(&self.project_root, &self.store, &self.target, source_path)
+    }
+
+    pub fn store(&self) -> &ProjectImportStore {
+        &self.store
     }
 }
 
-pub fn load_project_asset_registry(project_root: &Path) -> Result<AssetRegistry, io::Error> {
-    let registry_path = project_root.join("assets.registry");
-    let source = match std::fs::read_to_string(&registry_path) {
-        Ok(source) => source,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(AssetRegistry::new());
-        }
-        Err(error) => {
-            return Err(io::Error::new(
-                error.kind(),
-                format!(
-                    "cannot read asset registry at {}: {error}",
-                    registry_path.display()
-                ),
-            ));
-        }
-    };
-    AssetRegistry::from_toml(&source).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!(
-                "cannot parse asset registry at {}: {error}",
-                registry_path.display()
-            ),
-        )
-    })
+fn store_error(error: crate::AssetRegistryError) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("cannot open project import store: {error}"),
+    )
 }

@@ -8,7 +8,6 @@ use acacia_project::manifest::ProjectManifest;
 fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     let project = tempfile::tempdir().unwrap();
     let asset_dir = project.path().join("assets");
-    let cache_dir = project.path().join(".acacia-cache").join("imports");
     std::fs::create_dir_all(&asset_dir).unwrap();
 
     let source = asset_dir.join("sample.nwf");
@@ -32,7 +31,7 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
             .unwrap();
     assert_native_workflow_is_the_extension_owner(&registry, &source);
 
-    let mut pipeline = registry.into_pipeline_with_target(&asset_dir, &cache_dir, target.clone());
+    let mut pipeline = registry.into_pipeline_with_target(project.path(), target.clone());
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.native-workflow");

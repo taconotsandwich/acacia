@@ -19,7 +19,7 @@ pub fn poll_watcher_system(
         .iter()
         .any(|event| matches!(event, WatchEvent::Modified(_) | WatchEvent::Created(_)));
     if attempted_import {
-        if let Err(error) = pipeline.ensure_writer_lease() {
+        if let Err(error) = pipeline.load_state() {
             tracing::error!(%error, "asset watcher could not begin import batch");
             return;
         }

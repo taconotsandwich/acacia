@@ -145,10 +145,19 @@ fn configure_project_assets_for_renderer(
     let Some(open_project_root) = loaded_project_root(session) else {
         return;
     };
-    renderer.set_import_cache(
-        acacia_asset::project_import_cache_dir(&open_project_root),
+    if let Err(err) = renderer.set_project_import_store(
+        open_project_root.clone(),
         acacia_asset::ImportTarget::default(),
-    );
+    ) {
+        push_missing_runtime_data_notice(
+            window,
+            session,
+            floating_windows,
+            err.to_string(),
+            source,
+        );
+        return;
+    }
     renderer.set_project_root(open_project_root.clone());
     if let Err(err) = configure_viewport_project_assets(renderer, &open_project_root) {
         push_missing_runtime_data_notice(window, session, floating_windows, err, source);

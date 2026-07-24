@@ -18,13 +18,18 @@ fn make_temp_dir(label: &str) -> PathBuf {
     dir
 }
 
-fn test_pipeline(asset_dir: &Path, cache_dir: &Path) -> ImportPipeline {
+fn test_pipeline(asset_dir: &Path) -> ImportPipeline {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
     let mut registry = ImporterRegistry::new();
     registry
         .register(CopyImporter)
         .expect("register copy importer");
-    registry.into_pipeline_with_target(asset_dir, cache_dir, target)
+    registry.into_pipeline_with_target(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
+        target,
+    )
 }
 
 fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {
@@ -40,6 +45,13 @@ fn primary_output(record: &ImportRecord, asset_id: AssetId) -> &ManifestOutput {
         .iter()
         .find(|output| output.asset_id == asset_id && output.subasset.is_none())
         .unwrap_or_else(|| panic!("primary manifest output for {asset_id}"))
+}
+
+fn resolved_output_path(pipeline: &ImportPipeline, asset_id: AssetId) -> PathBuf {
+    pipeline
+        .output_path(asset_id)
+        .expect("resolve import output")
+        .expect("import output exists")
 }
 
 include!("integration/importing.rs");

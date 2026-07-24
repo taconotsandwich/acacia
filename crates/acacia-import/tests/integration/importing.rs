@@ -1,4 +1,4 @@
-/// Phase gate verification: place files, import, verify cache outputs and manifest;
+/// Phase gate verification: place files, import, verify outputs and manifest;
 /// modify one file, re-import, verify only the changed file's manifest hash updated.
 ///
 /// `import_all` returns an outcome for every source it processed. Staleness
@@ -7,7 +7,6 @@
 #[test]
 fn import_modify_reimport_only_changed() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     // Write two source files.
     let path_a = asset_dir.join("data_a.txt");
@@ -15,7 +14,7 @@ fn import_modify_reimport_only_changed() {
     fs::write(&path_a, b"content of A").expect("write data_a.txt");
     fs::write(&path_b, b"content of B").expect("write data_b.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir);
     // --- First import ---
     let first_outcomes = pipeline.import_all().expect("first import_all");
     assert_eq!(
@@ -40,13 +39,19 @@ fn import_modify_reimport_only_changed() {
     let entry_a_first = import_record(&pipeline, "assets/data_a.txt").clone();
     let entry_b_first = import_record(&pipeline, "assets/data_b.txt").clone();
 
-    // Exact cache paths come from the manifest outputs, not from a filename convention.
-    let cache_a = PathBuf::from(&primary_output(&entry_a_first, id_a).output_path);
-    let cache_b = PathBuf::from(&primary_output(&entry_b_first, id_b).output_path);
-    assert!(cache_a.exists(), "cache file for data_a.txt should exist");
-    assert!(cache_b.exists(), "cache file for data_b.txt should exist");
-    assert_eq!(primary_output(&entry_a_first, id_a).dependencies, Vec::new());
-    assert_eq!(primary_output(&entry_b_first, id_b).dependencies, Vec::new());
+    // Exact artifact paths come from the manifest outputs, not from a filename convention.
+    let artifact_a = resolved_output_path(&pipeline, id_a);
+    let artifact_b = resolved_output_path(&pipeline, id_b);
+    assert!(artifact_a.exists(), "artifact for data_a.txt should exist");
+    assert!(artifact_b.exists(), "artifact for data_b.txt should exist");
+    assert_eq!(
+        primary_output(&entry_a_first, id_a).dependencies,
+        Vec::new()
+    );
+    assert_eq!(
+        primary_output(&entry_b_first, id_b).dependencies,
+        Vec::new()
+    );
 
     // --- Second import with no changes ---
     // stale_assets() should report nothing stale.
@@ -56,7 +61,7 @@ fn import_modify_reimport_only_changed() {
         "no assets should be stale immediately after a fresh import"
     );
 
-    // import_all still returns every source, while outcomes identify cache hits.
+    // import_all still returns every source, while outcomes identify skipped imports.
     let second_outcomes = pipeline.import_all().expect("second import_all");
     assert_eq!(
         second_outcomes.len(),
@@ -128,23 +133,22 @@ fn import_modify_reimport_only_changed() {
         "data_b fingerprint must change after the source file was modified"
     );
 
-    // The cache file for data_b must now contain the new content.
-    let cached_b = fs::read(&cache_b).expect("read data_b cache file");
+    // The artifact for data_b must now contain the new content.
+    let imported_b = fs::read(resolved_output_path(&pipeline, id_b)).expect("read data_b artifact");
     assert_eq!(
-        cached_b, b"MODIFIED content of B",
-        "cache file for data_b must reflect the new content"
+        imported_b, b"MODIFIED content of B",
+        "artifact for data_b must reflect the new content"
     );
 
-    // The cache file for data_a must still contain the original content.
-    let cached_a = fs::read(&cache_a).expect("read data_a cache file");
+    // The artifact for data_a must still contain the original content.
+    let imported_a = fs::read(&artifact_a).expect("read data_a artifact");
     assert_eq!(
-        cached_a, b"content of A",
-        "cache file for data_a must be unchanged"
+        imported_a, b"content of A",
+        "artifact for data_a must be unchanged"
     );
 
     // Cleanup.
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 /// Verify that importing 3 files produces a populated registry and manifest,
@@ -152,14 +156,13 @@ fn import_modify_reimport_only_changed() {
 #[test]
 fn import_all_creates_registry_and_manifest() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     // Write three files with distinct extensions supported by CopyImporter.
     fs::write(asset_dir.join("alpha.txt"), b"alpha").expect("write alpha.txt");
     fs::write(asset_dir.join("beta.json"), b"{\"key\":\"value\"}").expect("write beta.json");
     fs::write(asset_dir.join("gamma.toml"), b"key = \"value\"").expect("write gamma.toml");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir);
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 3, "all three files should be imported");
 
@@ -176,8 +179,12 @@ fn import_all_creates_registry_and_manifest() {
         let record = import_record(&pipeline, &source_path);
         let output = primary_output(record, outcome.asset_id);
         assert_eq!(record.importer_id, outcome.importer_id);
-        assert!(PathBuf::from(&output.output_path).is_file());
-        assert_eq!(output.output_hash, hash_bytes(&fs::read(&output.output_path).unwrap()));
+        let output_path = resolved_output_path(&pipeline, outcome.asset_id);
+        assert!(output_path.is_file());
+        assert_eq!(
+            output.output_hash,
+            hash_bytes(&fs::read(output_path).unwrap())
+        );
     }
 
     // --- Serialise registry to TOML and round-trip ---
@@ -226,13 +233,11 @@ fn import_all_creates_registry_and_manifest() {
 
     // Cleanup.
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
 fn copy_importer_imports_font_and_cursor_binary_assets() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     let files = [
         ("empty.cur", b"cursor-bytes".as_slice()),
@@ -248,7 +253,7 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         fs::write(asset_dir.join(name), bytes).expect("write binary source");
     }
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir);
     let imported = pipeline.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
 
@@ -264,14 +269,13 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         assert_eq!(output.type_name, "BinaryAsset");
         assert!(output.dependencies.is_empty());
         assert_eq!(
-            fs::read(&output.output_path)
+            fs::read(resolved_output_path(&pipeline, entry.id()))
                 .unwrap_or_else(|_| panic!("read recorded output for {name}")),
             bytes
         );
     }
 
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 /// Test 1: Re-importing the same content produces the same source hash (content-addressed
@@ -280,12 +284,11 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
 #[test]
 fn asset_id_stable_on_reimport_same_content() {
     let asset_dir = make_temp_dir("stable-id");
-    let cache_dir = make_temp_dir("stable-cache");
 
     let content = b"deterministic content for hash stability test";
     fs::write(asset_dir.join("stable.txt"), content).expect("write stable.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = test_pipeline(&asset_dir);
     pipeline.import_all().expect("first import");
 
     let id = pipeline
@@ -320,5 +323,4 @@ fn asset_id_stable_on_reimport_same_content() {
     );
 
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }

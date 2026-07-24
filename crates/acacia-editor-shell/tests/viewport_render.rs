@@ -251,7 +251,7 @@ fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
     latest
 }
 
-fn write_ui_fixture(project: &std::path::Path) -> std::path::PathBuf {
+fn write_ui_fixture(project: &std::path::Path) {
     let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
     let hud_html = r##"
@@ -272,10 +272,12 @@ fn write_ui_fixture(project: &std::path::Path) -> std::path::PathBuf {
         </html>
         "##;
     std::fs::write(ui_dir.join("hud.html"), hud_html).expect("write UI document");
-    std::fs::write(
-        project.join("assets.registry"),
-        format!(
-            r#"schema = 2
+    let asset_id = UI_DOCUMENT_ID.parse().expect("valid UI document id");
+    let target = acacia_asset::ImportTarget::default();
+    let mut write =
+        acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"schema = 2
 
 [[assets]]
 id = "{UI_DOCUMENT_ID}"
@@ -288,52 +290,43 @@ importer_id = "ui-document"
 
 [assets.importer.settings]
 "#
-        ),
-    )
-    .expect("write registry");
-    // The viewport hydrates UI documents from the project import cache (not the
-    // raw source), so author the imported artifact the renderer reads back and
-    // return the project import cache root the test points the viewport at.
-    author_ui_import_cache(project, UI_DOCUMENT_ID, hud_html)
-}
-
-// Author the imported UI-document artifact the viewport reads from the project
-// import cache: the exact output bytes and manifest under the default target.
-// Returns the project import cache root for `set_import_cache`.
-fn author_ui_import_cache(
-    project_root: &std::path::Path,
-    asset_id: &str,
-    html: &str,
-) -> std::path::PathBuf {
-    use acacia_asset::{ImportManifest, ImportRecord, ImportTarget, ManifestOutput};
-    let cache_root = acacia_asset::project_import_cache_dir(project_root);
-    let target = ImportTarget::default();
-    let target_dir = acacia_asset::target_cache_dir(&cache_root, &target);
-    std::fs::create_dir_all(&target_dir).expect("create import target dir");
-    let output_path = target_dir.join(format!("{asset_id}.uidoc"));
-    std::fs::write(&output_path, html.as_bytes()).expect("write imported UI document");
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(ImportRecord {
+    ))
+    .expect("parse registry");
+    let savepoint = write.begin_savepoint(&target).expect("begin savepoint");
+    let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
+    std::fs::copy(ui_dir.join("hud.html"), &staged).expect("stage UI document");
+    let prepared = savepoint
+        .prepare(std::slice::from_ref(&staged))
+        .expect("prepare UI document");
+    let output = prepared.outputs().next().unwrap();
+    let output_path = output.store_path().to_owned();
+    let output_hash = output.sha256().to_owned();
+    write
+        .manifest_mut(&target)
+        .upsert(acacia_asset::ImportRecord {
             source_path: "assets/ui/hud.html".to_string(),
-            importer_id: "test.viewport_render".to_string(),
+            importer_id: "ui-document".to_string(),
             algorithm_version: "1".to_string(),
-            input_fingerprint: format!("input-{asset_id}"),
-            fingerprint_inputs: Vec::new(),
+            input_fingerprint: "viewport-render-ui".to_string(),
+            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
+                path: "assets/ui/hud.html".to_string(),
+                content_hash: Some(acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap()),
+            }],
             dependency_snapshots: Vec::new(),
-            outputs: vec![ManifestOutput {
-                asset_id: asset_id.parse().expect("valid asset id"),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id,
                 subasset: None,
                 type_name: "UIDocument".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&output_path).expect("hash output"),
+                output_path,
+                output_hash,
                 dependencies: Vec::new(),
             }],
         })
-        .expect("record import output");
-    acacia_asset::write_target_import_manifest(&cache_root, &target, &manifest)
-        .expect("write import manifest");
-    cache_root
+        .expect("record UI import");
+    write
+        .publish_savepoint(prepared)
+        .expect("publish UI document");
+    write.commit().expect("commit project import generation");
 }
 
 #[test]
@@ -345,10 +338,15 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_root = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_import_cache(cache_root, acacia_asset::ImportTarget::default());
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer.set_world(&ui_world()).expect("load UI world");
 
     let bytes = render_ready(&mut renderer);
@@ -369,10 +367,15 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_root = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_import_cache(cache_root, acacia_asset::ImportTarget::default());
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer
         .set_world(&camera_ui_world())
         .expect("load screen-space camera UI world");
@@ -395,10 +398,15 @@ fn editor_viewport_renders_world_space_ui_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_root = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_import_cache(cache_root, acacia_asset::ImportTarget::default());
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer
         .set_world(&world_ui_world())
         .expect("load world-space UI world");

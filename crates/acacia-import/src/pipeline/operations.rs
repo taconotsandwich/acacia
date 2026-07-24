@@ -2,20 +2,18 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, import_record_outputs_are_valid, target_cache_dir, AssetKey, AssetRegistryError,
-    DependencySnapshot, ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
-    ImportValidateSettingsRequest, ManifestOutput,
+    AssetKey, AssetRegistryError, DependencySnapshot, ImportExecuteRequest, ImportManifest,
+    ImportRecord, ImportResult, ImportValidateSettingsRequest, ManifestOutput,
 };
 use acacia_core::AssetId;
 
-use super::cache_rollback::CacheWriteTransaction;
 use super::fingerprint::{compose_importer_fingerprint_salt, compute_fingerprint};
 use super::paths::source_path_from_registry_path;
 use super::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline};
 
 impl ImportPipeline {
     pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, AssetRegistryError> {
-        self.ensure_writer_lease()?;
+        self.ensure_write()?;
         let importable_files = self.discover_importable_files()?;
 
         for file_path in &importable_files {
@@ -72,7 +70,7 @@ impl ImportPipeline {
         path: &Path,
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
-        self.ensure_writer_lease()?;
+        self.ensure_write()?;
         let relative_path = self.relative_asset_path(path)?;
         let registry_path = self.registry_asset_path(path)?;
         let before_registry = self.registry.clone();
@@ -161,29 +159,39 @@ impl ImportPipeline {
             && previous_outputs_valid
         {
             let record = previous_record.expect("skip requires an existing import record");
+            let mut artifacts = record
+                .outputs
+                .iter()
+                .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output))
+                .collect::<Vec<_>>();
+            self.resolve_artifact_paths(&mut artifacts)?;
             return Ok(ImportOutcome {
                 asset_id,
                 importer_id,
                 source_path: relative_path,
                 executed: false,
-                artifacts: record
-                    .outputs
-                    .iter()
-                    .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output))
-                    .collect(),
+                artifacts,
             });
         }
 
         let result = (|| {
-            let cache_transaction = CacheWriteTransaction::new(&self.cache_dir, &self.target)?;
-            let target_cache_dir = target_cache_dir(cache_transaction.output_root(), &self.target);
-            std::fs::create_dir_all(&target_cache_dir)?;
+            let savepoint = self
+                .write
+                .as_ref()
+                .expect("ensure_write installed a project import transaction")
+                .begin_savepoint(&self.target)?;
+            let savepoint_output_dir = savepoint.output_dir().to_str().ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "import savepoint path {} is not UTF-8",
+                    savepoint.output_dir().display()
+                ))
+            })?;
 
             let analyze_request = self.analyze_request(asset_id, &registry_path, path, settings)?;
             let ctx = ImportExecuteRequest::from_analysis(
                 &analyze_request,
                 &analysis,
-                target_cache_dir.to_string_lossy(),
+                savepoint_output_dir,
             )?;
 
             let import_result: ImportResult = self.importer_by_id(&importer_id)?.execute(&ctx)?;
@@ -211,7 +219,6 @@ impl ImportPipeline {
                 .collect();
 
             let mut emitted_ids = HashSet::new();
-            let mut final_output_paths = HashSet::new();
             let mut staged_outputs = Vec::new();
             let mut outputs = Vec::new();
             let mut primary_count = 0usize;
@@ -224,7 +231,7 @@ impl ImportPipeline {
                     )));
                 }
 
-                let output_registry_path = match &output.subasset {
+                match &output.subasset {
                     None => {
                         primary_count += 1;
                         if output.asset_id != asset_id {
@@ -235,7 +242,6 @@ impl ImportPipeline {
                         }
                         self.registry
                             .set_output_type(asset_id, output.type_name.clone())?;
-                        registry_path.clone()
                     }
                     Some(fragment) => {
                         let expected_id = AssetId::subasset(asset_id, fragment);
@@ -245,43 +251,29 @@ impl ImportPipeline {
                                 output.asset_id, expected_id
                             )));
                         }
-                        let registered = self.registry.register_generated_subasset(
+                        self.registry.register_generated_subasset(
                             asset_id,
                             fragment,
                             output.type_name.clone(),
                         )?;
-                        self.registry
-                            .lookup(registered)
-                            .expect("the generated subasset was registered")
-                            .path()
-                            .to_owned()
                     }
-                };
+                }
 
                 let staged_path = PathBuf::from(&output.output_path);
-                if !staged_path.is_file() {
-                    return Err(AssetRegistryError::Import(format!(
-                        "importer output for {output_registry_path} did not write {}",
-                        staged_path.display()
-                    )));
-                }
-                let final_path = cache_transaction.final_path(&staged_path)?;
-                let actual_hash = hash_file(&staged_path)?;
-                if !final_output_paths.insert(final_path.clone()) {
-                    return Err(AssetRegistryError::Import(format!(
-                        "importer produced duplicate cache output {}",
-                        final_path.display()
-                    )));
-                }
-                staged_outputs.push((staged_path, final_path.clone()));
+                staged_outputs.push(staged_path);
                 outputs.push(ManifestOutput {
                     asset_id: output.asset_id,
                     subasset: output.subasset,
                     type_name: output.type_name,
-                    output_path: final_path.to_string_lossy().to_string(),
-                    output_hash: actual_hash,
+                    output_path: String::new(),
+                    output_hash: String::new(),
                     dependencies: output.dependencies,
                 });
+            }
+            let prepared = savepoint.prepare(&staged_outputs)?;
+            for (output, prepared_output) in outputs.iter_mut().zip(prepared.outputs()) {
+                output.output_path = prepared_output.store_path().to_owned();
+                output.output_hash = prepared_output.sha256().to_owned();
             }
 
             if primary_count != 1 {
@@ -312,21 +304,12 @@ impl ImportPipeline {
                 .get(&registry_path)
                 .expect("the candidate import record was inserted")
                 .clone();
-            let artifacts = compare_artifacts(previous_record.as_ref(), &stored_record.outputs);
-            let next_output_paths: HashSet<PathBuf> = stored_record
-                .outputs
-                .iter()
-                .map(|output| PathBuf::from(&output.output_path))
-                .collect();
-            let stale_output_paths: Vec<PathBuf> = previous_record
+            let mut artifacts = compare_artifacts(previous_record.as_ref(), &stored_record.outputs);
+            self.resolve_artifact_paths(&mut artifacts)?;
+            self.write
                 .as_ref()
-                .into_iter()
-                .flat_map(|previous| previous.outputs.iter())
-                .map(|output| PathBuf::from(&output.output_path))
-                .filter(|output_path| !next_output_paths.contains(output_path))
-                .collect();
-
-            cache_transaction.commit(&staged_outputs, &stale_output_paths)?;
+                .expect("ensure_write installed a project import transaction")
+                .publish_savepoint(prepared)?;
             self.manifest = next_manifest;
 
             Ok(ImportOutcome {
@@ -369,7 +352,30 @@ impl ImportPipeline {
         &self,
         record: &ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
-        import_record_outputs_are_valid(&self.cache_dir, &self.target, record)
+        self.write
+            .as_ref()
+            .expect("import state is loaded before output validation")
+            .record_outputs_are_valid(&self.target, record)
+    }
+
+    fn resolve_artifact_paths(
+        &self,
+        artifacts: &mut [ArtifactChange],
+    ) -> Result<(), AssetRegistryError> {
+        let write = self
+            .write
+            .as_ref()
+            .expect("import state is loaded before artifact resolution");
+        for artifact in artifacts {
+            let stored_path = artifact.output_path.to_str().ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "artifact path {} is not UTF-8",
+                    artifact.output_path.display()
+                ))
+            })?;
+            artifact.output_path = write.output_path(stored_path)?;
+        }
+        Ok(())
     }
 
     fn dependency_snapshots_for(&self, outputs: &[ManifestOutput]) -> Vec<DependencySnapshot> {
@@ -491,7 +497,9 @@ fn compare_artifacts(
         .map(|output| {
             let kind = match previous_by_id.get(&output.asset_id) {
                 None => ArtifactChangeKind::Added,
-                Some(previous) if *previous == output => ArtifactChangeKind::Unchanged,
+                Some(previous) if artifact_contents_equal(previous, output) => {
+                    ArtifactChangeKind::Unchanged
+                }
                 Some(_) => ArtifactChangeKind::Updated,
             };
             artifact_change(kind, output)
@@ -511,6 +519,14 @@ fn compare_artifacts(
             .then_with(|| a.kind.cmp(&b.kind))
     });
     changes
+}
+
+fn artifact_contents_equal(previous: &ManifestOutput, current: &ManifestOutput) -> bool {
+    previous.asset_id == current.asset_id
+        && previous.subasset == current.subasset
+        && previous.type_name == current.type_name
+        && previous.output_hash == current.output_hash
+        && previous.dependencies == current.dependencies
 }
 
 fn artifact_change(kind: ArtifactChangeKind, output: &ManifestOutput) -> ArtifactChange {

@@ -75,17 +75,9 @@ pub(super) fn step_pack_content_groups(
     let content_groups = &ctx.manifest.assets.content_groups;
     let label_map = &ctx.manifest.assets.labels;
 
-    let registry_path = ctx.project_dir.join("assets.registry");
-    let registry = if registry_path.exists() {
-        let contents = std::fs::read_to_string(&registry_path)?;
-        acacia_asset::AssetRegistry::from_toml(&contents)
-            .map_err(|e| CliError::Other(format!("failed to load asset registry: {e}")))?
-    } else {
-        acacia_asset::AssetRegistry::new()
-    };
-
     let import_target = ctx.target.import_target(ctx.role);
-    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &import_target)?;
+    let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
+    let registry = output_index.registry().clone();
 
     // Graph authoring node-views (and the stylesheets they link) are editor-only
     // source presentation, never runtime UI. Exclude them from every group,
@@ -136,7 +128,7 @@ pub(super) fn step_pack_content_groups(
                 assigned.insert(*asset_id);
                 continue;
             }
-            let Some(cache_file) = output_index.lookup(*asset_id)? else {
+            let Some(imported) = output_index.read(*asset_id)? else {
                 return Err(CliError::Other(format!(
                     "content group '{group_name}' references asset {asset_id} but the import manifest has no output for target '{}'",
                     import_target.cache_key()
@@ -144,10 +136,9 @@ pub(super) fn step_pack_content_groups(
             };
             let entry = registry.lookup(*asset_id).ok_or_else(|| {
                 CliError::Other(format!(
-                    "content group '{group_name}' references asset {asset_id} but assets.registry has no matching entry"
+                    "content group '{group_name}' references asset {asset_id} but the project import store registry has no matching entry"
                 ))
             })?;
-            let imported = std::fs::read(&cache_file)?;
             let type_name = entry.type_name().to_owned();
             let key = entry.key();
             let Some(data) = project_shaders.packed_data(*asset_id, &type_name, imported)? else {
@@ -195,8 +186,7 @@ pub(super) fn step_pack_content_groups(
         if assigned.contains(&entry.id()) || editor_only_graph_views.contains(&entry.id()) {
             continue;
         }
-        if let Some(cache_file) = output_index.lookup(entry.id())? {
-            let imported = std::fs::read(&cache_file)?;
+        if let Some(imported) = output_index.read(entry.id())? {
             let type_name = entry.type_name().to_owned();
             let key = entry.key();
             let Some(data) = project_shaders.packed_data(entry.id(), &type_name, imported)? else {

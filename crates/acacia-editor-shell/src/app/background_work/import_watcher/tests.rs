@@ -341,15 +341,15 @@ fn removed_primary_source_is_not_queued_for_import() {
 }
 
 #[test]
-fn classify_ignores_cache_registry_temp_and_hidden() {
+fn classify_ignores_hidden_and_editor_scratch_paths() {
     let importable = exts(&["fbx", "png"]);
     for ignored in [
-        "assets/.acacia-cache/imports/desktop/x.bin", // hidden cache dir
-        "assets/hero.fbx.tmp",                        // editor temp
-        "assets/hero.fbx~",                           // scratch
-        "assets/.hidden.fbx",                         // dotfile
-        "assets.registry",                            // registry artifact
-        "assets/.DS_Store",                           // hidden OS file
+        "assets/.editor/imports/x.bin", // hidden directory
+        "assets/hero.fbx.tmp",          // editor temp
+        "assets/hero.fbx~",             // scratch
+        "assets/.hidden.fbx",           // dotfile
+        "assets/import-state.registry", // generated registry extension
+        "assets/.DS_Store",             // hidden OS file
     ] {
         assert_eq!(
             classify_event(ignored, &importable),

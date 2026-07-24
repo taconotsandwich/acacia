@@ -76,13 +76,14 @@ impl AssetRegistry {
     pub fn replace_labels(
         &mut self,
         id: AssetId,
-        labels: Vec<String>,
+        mut labels: Vec<String>,
     ) -> Result<(), AssetRegistryError> {
         let index = self
             .by_id
             .get(&id)
             .copied()
             .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
+        super::canonicalize_labels(&mut labels);
         self.entries[index].labels = labels;
         Ok(())
     }

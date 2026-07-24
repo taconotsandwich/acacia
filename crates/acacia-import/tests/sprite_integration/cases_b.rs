@@ -146,7 +146,6 @@ path = "ui/*.png"
 #[test]
 fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     let project = temp_dir("anim-project");
-    let cache = temp_dir("anim-cache");
     let asset_dir = project.join("assets");
     fs::create_dir_all(asset_dir.join("textures")).expect("textures dir");
     fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
@@ -174,7 +173,7 @@ duration = 0.25
     .expect("anim file");
 
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    let mut pipeline = registry.into_pipeline(&project);
     pipeline
         .configure_importer_settings(
             &sheet,
@@ -211,13 +210,17 @@ duration = 0.25
         .id();
     let manifest_output = pipeline
         .manifest()
-        .output_for_profile(anim_id, &pipeline.target().cache_key())
+        .output(anim_id)
         .expect("animation manifest output");
     assert!(manifest_output.dependencies.contains(&idle0_id));
     assert!(manifest_output.dependencies.contains(&idle1_id));
 
     // Cache file content must list the same frame ids.
-    let anim_bytes = fs::read(&manifest_output.output_path).expect("read anim cache");
+    let anim_path = pipeline
+        .output_path(anim_id)
+        .expect("resolve animation output")
+        .expect("animation output path");
+    let anim_bytes = fs::read(anim_path).expect("read anim cache");
     let stored: StoredAnimationClip2D = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&anim_bytes).expect("decode anim AVAL"),
     )
@@ -231,7 +234,6 @@ duration = 0.25
     );
 
     fs::remove_dir_all(&project).ok();
-    fs::remove_dir_all(&cache).ok();
 }
 
 /// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
@@ -306,7 +308,11 @@ value = 1.0
     .expect("anim3d file");
 
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    let mut pipeline = registry.into_pipeline(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
+    );
     pipeline.import_all().expect("pipeline import");
 
     let animation_id = pipeline
@@ -315,10 +321,10 @@ value = 1.0
         .expect("3D animation entry")
         .id();
     let animation_output = pipeline
-        .manifest()
-        .output(animation_id)
+        .output_path(animation_id)
+        .expect("resolve 3D animation output")
         .expect("3D animation manifest output");
-    let bytes = fs::read(&animation_output.output_path).expect("read animclip");
+    let bytes = fs::read(animation_output).expect("read animclip");
     let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
 
     assert_eq!(clip.duration, 1.0);

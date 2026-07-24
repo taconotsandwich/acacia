@@ -147,18 +147,21 @@ Connections:  {
 
     #[test]
     fn import_pipeline_imports_fbx_to_canonical_mesh_cache() {
-        let asset_dir = make_temp_dir("assets");
         let cache_dir = make_temp_dir("cache");
+        let asset_dir = cache_dir.join("assets");
         let models_dir = asset_dir.join("models");
         fs::create_dir_all(&models_dir).expect("create models dir");
         let source = models_dir.join("triangle.fbx");
         fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
         let registry = ImporterRegistry::with_defaults();
-        let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+        let mut pipeline = registry.into_pipeline(&cache_dir);
         let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
 
-        let cache_path = acacia_asset::target_cache_path(&cache_dir, pipeline.target(), asset_id);
+        let cache_path = pipeline
+            .output_path(asset_id)
+            .expect("resolve output")
+            .expect("FBX output");
         assert!(
             cache_path.exists(),
             "FBX import must write canonical cache file at {}",
@@ -192,7 +195,6 @@ Connections:  {
         let loaded_mesh = handle.get().expect("runtime mesh should be loaded");
         assert_eq!(loaded_mesh.vertex_count(), 3);
 
-        fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
     }
 

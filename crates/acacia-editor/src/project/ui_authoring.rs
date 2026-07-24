@@ -1,14 +1,15 @@
 use crate::state::EditorState;
 use crate::ui_document::html_spans::InsertPosition;
+use acacia_asset::ProjectImportStore;
 
 use super::paths::{
     is_ui_document_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
     source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, import_project_file, load_asset_registry, normalize_asset_stem,
-    read_asset_registry, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, load_asset_registry, normalize_asset_stem, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
 
 #[path = "ui_authoring/styles.rs"]
@@ -61,9 +62,10 @@ pub fn edit_ui_document_element_field_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -83,26 +85,28 @@ pub fn edit_ui_document_element_field_journaled(
         crate::ui_document::edit_ui_element_field(&markup, element_id, field, value)?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Edit UI document {asset_id}.{element_id}.{field}");
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI element {element_id}.{field}."), "ui");
 
@@ -110,8 +114,8 @@ pub fn edit_ui_document_element_field_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
@@ -134,9 +138,10 @@ pub fn insert_ui_document_element_template_journaled(
     template_key: &str,
 ) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -156,7 +161,6 @@ pub fn insert_ui_document_element_template_journaled(
         crate::ui_document::insert_ui_element_template(&markup, parent_element_id, template_key)?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Insert UI document {asset_id}.{inserted_id}");
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok((
@@ -164,8 +168,8 @@ pub fn insert_ui_document_element_template_journaled(
                 transaction_id: crate::EditorTransactionId::new(),
                 label,
                 project_dir,
-                before_registry_toml: registry_toml.clone(),
-                after_registry_toml: registry_toml,
+                before_generation_sha256: before_generation_sha256.clone(),
+                after_generation_sha256: before_generation_sha256,
                 moves: Vec::new(),
                 rewrites: Vec::new(),
             },
@@ -174,11 +178,14 @@ pub fn insert_ui_document_element_template_journaled(
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Inserted UI element {inserted_id}."), "ui");
 
@@ -187,8 +194,8 @@ pub fn insert_ui_document_element_template_journaled(
             transaction_id,
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256,
+            after_generation_sha256,
             moves: Vec::new(),
             rewrites: vec![AssetFileRewrite {
                 file: source_file.clone(),
@@ -290,9 +297,10 @@ fn rewrite_ui_document_element_journaled(
     edit: impl FnOnce(&str) -> Result<String, EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -309,26 +317,28 @@ fn rewrite_ui_document_element_journaled(
     let markup = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
     let after_bytes = edit(&markup)?.into_bytes();
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(report, "ui");
 
@@ -336,8 +346,8 @@ fn rewrite_ui_document_element_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
@@ -358,9 +368,10 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     asset_id: &str,
 ) -> Result<(AssetFilesystemOperation, usize), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -379,7 +390,6 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     let (after_markup, inserted_count) = crate::ui_document::add_missing_authoring_ids(&markup)?;
     let after_bytes = after_markup.into_bytes();
     let label = format!("Prepare UI document {asset_id} authoring ids");
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok((
@@ -387,8 +397,8 @@ pub fn prepare_ui_document_authoring_ids_journaled(
                 transaction_id: crate::EditorTransactionId::new(),
                 label,
                 project_dir,
-                before_registry_toml: registry_toml.clone(),
-                after_registry_toml: registry_toml,
+                before_generation_sha256: before_generation_sha256.clone(),
+                after_generation_sha256: before_generation_sha256,
                 moves: Vec::new(),
                 rewrites: Vec::new(),
             },
@@ -397,11 +407,14 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Added {inserted_count} UI authoring ids."), "ui");
 
@@ -410,8 +423,8 @@ pub fn prepare_ui_document_authoring_ids_journaled(
             transaction_id,
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256,
+            after_generation_sha256,
             moves: Vec::new(),
             rewrites: vec![AssetFileRewrite {
                 file: source_file.clone(),

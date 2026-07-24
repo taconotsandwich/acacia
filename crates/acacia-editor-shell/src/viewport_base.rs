@@ -46,7 +46,13 @@ impl ViewportRenderer {
         }
     }
 
-    pub fn set_import_cache(&mut self, _root: PathBuf, _target: ImportTarget) {}
+    pub fn set_project_import_store(
+        &mut self,
+        project_root: PathBuf,
+        _target: ImportTarget,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        acacia_asset::ProjectImportStore::open(project_root).map(|_| ())
+    }
 
     pub fn set_project_root(&mut self, _dir: PathBuf) {}
 

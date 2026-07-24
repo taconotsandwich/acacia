@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
 use acacia_core::Entity;
@@ -17,14 +18,23 @@ use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_fi
 use super::assets::{viewport_asset_status, ViewportAssetStatus};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
-use super::{ViewportImportCache, ViewportRenderer};
+use super::{ViewportImportStore, ViewportRenderer};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
-    /// Point the viewport at one exact project import target. Takes effect on
-    /// the next `set_world`/`reload_world`.
-    pub fn set_import_cache(&mut self, root: PathBuf, target: ImportTarget) {
-        self.import_cache = Some(ViewportImportCache { root, target });
+    /// Point the viewport at one exact project-import target.
+    pub fn set_project_import_store(
+        &mut self,
+        project_root: PathBuf,
+        target: ImportTarget,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        let store = Arc::new(acacia_asset::ProjectImportStore::open(&project_root)?);
+        self.import_store = Some(ViewportImportStore {
+            project_root,
+            store,
+            target,
+        });
+        Ok(())
     }
 
     /// Point the viewport at the project root for resolving project-authored

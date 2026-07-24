@@ -19,7 +19,6 @@ impl EditorState {
         let expansion_result = build_expansion(
             &authored,
             &project_path,
-            &self.assets,
             &mut sources,
             self.component_manifest.as_ref(),
         );
@@ -155,7 +154,6 @@ impl EditorState {
         let node_file = resolve_node_asset(
             &self.project_path,
             &mut self.node_asset_sources,
-            &self.assets,
             node_asset_path,
         )
         .ok()?;

@@ -541,7 +541,7 @@ fn source_reconciliation_preserves_acaciadata_v1_type() {
     .unwrap();
 
     load_asset_registry(dir.path()).unwrap();
-    let registry = read_asset_registry(&dir.path().join("assets.registry")).unwrap();
+    let registry = read_test_registry(dir.path());
     assert_eq!(
         registry
             .lookup_by_path("assets/data/typed.acaciadata")
@@ -562,7 +562,11 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
 
     assert!(error.contains("assets/data/untyped.acaciadata"));
     assert!(error.contains("missing its v1 type header"));
-    assert!(!dir.path().join("assets.registry").exists());
+    assert!(acacia_asset::ProjectImportStore::open(dir.path())
+        .unwrap()
+        .registry()
+        .all_entries()
+        .is_empty());
 }
 
 #[test]

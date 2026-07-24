@@ -1,15 +1,11 @@
 use std::collections::{HashMap, HashSet};
-#[cfg(any(feature = "authoring", test))]
-use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-use crate::error::AssetRegistryError;
-#[cfg(any(feature = "authoring", test))]
-use crate::{read_target_import_manifest, target_cache_dir, ImportTarget};
+use crate::{error::AssetRegistryError, ImportTarget};
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 3;
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 4;
 
 /// One file involved in the input fingerprint. A missing `content_hash`
 /// records that the path did not exist when the import completed.
@@ -69,19 +65,26 @@ struct ManifestSchema {
 #[serde(deny_unknown_fields)]
 struct ManifestFile {
     schema: u32,
+    target: ImportTarget,
     records: Vec<ImportRecord>,
 }
 
 #[derive(Debug, Clone)]
 pub struct ImportManifest {
+    target: ImportTarget,
     records: HashMap<String, ImportRecord>,
 }
 
 impl ImportManifest {
-    pub fn new() -> Self {
+    pub fn new(target: ImportTarget) -> Self {
         Self {
+            target,
             records: HashMap::new(),
         }
+    }
+
+    pub fn target(&self) -> &ImportTarget {
+        &self.target
     }
 
     /// Parse only the current generated-manifest schema. The preliminary
@@ -99,7 +102,7 @@ impl ImportManifest {
         }
 
         let file: ManifestFile = toml::from_str(source)?;
-        let mut manifest = Self::new();
+        let mut manifest = Self::new(file.target);
         for record in file.records {
             manifest.insert_new(record)?;
         }
@@ -117,6 +120,7 @@ impl ImportManifest {
         records.sort_by(|a, b| a.source_path.cmp(&b.source_path));
         Ok(toml::to_string(&ManifestFile {
             schema: IMPORT_MANIFEST_SCHEMA,
+            target: self.target.clone(),
             records,
         })?)
     }
@@ -265,98 +269,6 @@ impl ImportManifest {
         }
         Ok(())
     }
-}
-
-impl Default for ImportManifest {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[cfg(any(feature = "authoring", test))]
-pub fn read_import_output(
-    cache_root: &Path,
-    target: &ImportTarget,
-    asset_id: AssetId,
-) -> Result<Option<Vec<u8>>, AssetRegistryError> {
-    let Some(manifest) = read_target_import_manifest(cache_root, target)? else {
-        return Ok(None);
-    };
-    let Some(record) = manifest.record_for_output(asset_id) else {
-        return Ok(None);
-    };
-    if !import_record_outputs_are_valid(cache_root, target, record)? {
-        return Err(AssetRegistryError::Import(format!(
-            "import output {} for target '{}' failed exact cache validation under {}",
-            asset_id,
-            target.cache_key(),
-            cache_root.display()
-        )));
-    }
-    let output = record
-        .outputs
-        .iter()
-        .find(|output| output.asset_id == asset_id)
-        .expect("record_for_output returned the owning record");
-    Ok(Some(std::fs::read(std::fs::canonicalize(
-        &output.output_path,
-    )?)?))
-}
-
-#[cfg(any(feature = "authoring", test))]
-pub fn import_record_outputs_are_valid(
-    cache_root: &Path,
-    target: &ImportTarget,
-    record: &ImportRecord,
-) -> Result<bool, AssetRegistryError> {
-    if record.outputs.is_empty() {
-        return Ok(false);
-    }
-
-    let resolved_cache_root = match std::fs::canonicalize(cache_root) {
-        Ok(path) => path,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error.into()),
-    };
-    let target_dir = target_cache_dir(cache_root, target);
-    let target_metadata = match std::fs::symlink_metadata(&target_dir) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error.into()),
-    };
-    if !target_metadata.file_type().is_dir() {
-        return Ok(false);
-    }
-    let target_root = std::fs::canonicalize(&target_dir)?;
-    if !target_root.starts_with(&resolved_cache_root) {
-        return Ok(false);
-    }
-
-    for output in &record.outputs {
-        let recorded_path = PathBuf::from(&output.output_path);
-        let metadata = match std::fs::symlink_metadata(&recorded_path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error.into()),
-        };
-        if !metadata.file_type().is_file() {
-            return Ok(false);
-        }
-        let resolved = std::fs::canonicalize(&recorded_path)?;
-        let Ok(relative) = resolved.strip_prefix(&target_root) else {
-            return Ok(false);
-        };
-        if relative.as_os_str().is_empty()
-            || relative.starts_with("import.manifest")
-            || relative
-                .components()
-                .any(|component| !matches!(component, std::path::Component::Normal(_)))
-            || crate::hash_file(&resolved)? != output.output_hash
-        {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 pub fn normalize_manifest_path(path: &str) -> Result<String, AssetRegistryError> {

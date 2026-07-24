@@ -2,9 +2,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    import_record_outputs_are_valid, project_import_cache_dir, read_target_import_manifest,
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImportTarget, ImportValidateSettingsRequest,
+    ImportManifest, ImportTarget, ImportValidateSettingsRequest, ProjectImportStore,
 };
 use acacia_import::{
     compose_importer_fingerprint_salt, compute_input_fingerprint, ImportOptions, ImportOutcome,
@@ -31,8 +30,9 @@ use super::EditorProjectError;
 #[path = "asset_lifecycle/registry_io.rs"]
 mod registry_io;
 pub(crate) use registry_io::{
-    importer_registry_for_project, read_asset_registry, register_project_source_asset,
-    validate_asset_registry_for_project, write_asset_registry,
+    begin_journaled_asset_write, commit_project_asset_write, committed_generation,
+    importer_registry_for_project, register_project_source_asset,
+    validate_asset_registry_for_project,
 };
 #[path = "asset_lifecycle/import_analysis.rs"]
 mod import_analysis;
@@ -48,21 +48,21 @@ pub(crate) fn load_asset_registry_with_scan(
     project_dir: &Path,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    let registry_path = project_dir.join("assets.registry");
-    let mut registry = read_asset_registry(&registry_path)?;
+    let mut write = ProjectImportStore::begin_write(project_dir)?;
     let importers = importer_registry_for_project(project_dir)?;
-    let mut changed = false;
-    if reconcile_source_assets(project_dir, &mut registry, &importers)? {
-        changed = true;
-    }
-    if changed {
-        write_asset_registry(&registry_path, &registry)?;
-    }
+    let changed = reconcile_source_assets(project_dir, write.registry_mut(), &importers)?;
+    let store = if changed {
+        commit_project_asset_write(project_dir, write)?
+    } else {
+        let store = ProjectImportStore::open(project_dir)?;
+        drop(write);
+        store
+    };
     let scan_context = match scan {
         AssetLifecycleScan::Fast => AssetLifecycleScanContext::Fast,
         AssetLifecycleScan::Full => AssetLifecycleScanContext::Full(&importers),
     };
-    asset_entries_from_registry_with_context(project_dir, &registry, scan_context)
+    asset_entries_from_store_with_context(project_dir, &store, scan_context)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -220,14 +220,9 @@ pub(crate) fn import_project_file(
     source_file: &Path,
     options: ProjectImportOptions,
 ) -> Result<ImportOutcome, EditorProjectError> {
-    let cache_dir = project_import_cache_dir(project_dir);
-    let assets_dir = project_dir.join("assets");
     let target = ImportTarget::default();
-    let mut pipeline = importer_registry_for_project(project_dir)?.into_pipeline_with_target(
-        &assets_dir,
-        &cache_dir,
-        target,
-    );
+    let mut pipeline =
+        importer_registry_for_project(project_dir)?.into_pipeline_with_target(project_dir, target);
     pipeline.load_state()?;
     let outcome = pipeline.import_file_with_options(
         source_file,
@@ -279,12 +274,8 @@ fn import_dependency_index_for_registry(
     let mut sources = Vec::new();
     collect_importable_files(&assets_dir, &mut sources)?;
     sources.sort();
-    let registry_path = project_dir.join("assets.registry");
-    let asset_registry = if registry_path.exists() {
-        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?
-    } else {
-        AssetRegistry::new()
-    };
+    let store = ProjectImportStore::open(project_dir)?;
+    let asset_registry = store.registry();
     registry.validate_registry(&asset_registry)?;
 
     let mut owners_by_input = HashMap::<String, Vec<String>>::new();
@@ -375,37 +366,39 @@ fn project_relative_import_path(project_dir: &Path, path: &Path) -> Option<Strin
     normalize_asset_path(&relative.to_string_lossy()).ok()
 }
 
-pub(crate) fn asset_entries_from_registry(
+pub(crate) fn asset_entries_from_store(
     project_dir: &Path,
-    registry: &AssetRegistry,
+    store: &ProjectImportStore,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let importers = importer_registry_for_project(project_dir)?;
-    importers.validate_registry(registry)?;
+    importers.validate_registry(store.registry())?;
     match scan {
-        AssetLifecycleScan::Fast => asset_entries_from_registry_with_context(
+        AssetLifecycleScan::Fast => asset_entries_from_store_with_context(
             project_dir,
-            registry,
+            store,
             AssetLifecycleScanContext::Fast,
         ),
-        AssetLifecycleScan::Full => asset_entries_from_registry_with_context(
+        AssetLifecycleScan::Full => asset_entries_from_store_with_context(
             project_dir,
-            registry,
+            store,
             AssetLifecycleScanContext::Full(&importers),
         ),
     }
 }
 
-fn asset_entries_from_registry_with_context(
+fn asset_entries_from_store_with_context(
     project_dir: &Path,
-    registry: &AssetRegistry,
+    store: &ProjectImportStore,
     scan: AssetLifecycleScanContext<'_>,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    let import_manifest = read_import_manifest(project_dir)?;
-    // The harvested data-asset schema is read once per registry rebuild (mirroring
-    // the import manifest) and reused for every entry. A missing/invalid manifest
-    // degrades to an empty schema, so data assets still render - just with the
-    // "run Build Scripts" hint instead of editable rows.
+    let registry = store.registry();
+    let empty_manifest = ImportManifest::new(ImportTarget::default());
+    let import_manifest = store
+        .manifest(&ImportTarget::default())
+        .unwrap_or(&empty_manifest);
+    // The harvested data-asset schema is read once per registry rebuild and
+    // reused for every entry.
     let data_manifest = load_data_asset_manifest(project_dir);
     registry
         .all_entries()
@@ -413,9 +406,9 @@ fn asset_entries_from_registry_with_context(
         .map(|entry| {
             asset_entry_from_registry_entry_with_context(
                 project_dir,
-                registry,
+                store,
                 entry,
-                &import_manifest,
+                import_manifest,
                 &data_manifest,
                 scan,
             )
@@ -441,18 +434,21 @@ pub(crate) fn refresh_data_asset_type_names(state: &mut EditorState, project_dir
 
 pub(crate) fn asset_entry_from_registry_entry(
     project_dir: &Path,
-    registry: &AssetRegistry,
+    store: &ProjectImportStore,
     entry: &RegistryEntry,
-    import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
     let importers = importer_registry_for_project(project_dir)?;
-    importers.validate_registry(registry)?;
+    importers.validate_registry(store.registry())?;
+    let empty_manifest = ImportManifest::new(ImportTarget::default());
+    let import_manifest = store
+        .manifest(&ImportTarget::default())
+        .unwrap_or(&empty_manifest);
     match scan {
         AssetLifecycleScan::Fast => asset_entry_from_registry_entry_with_context(
             project_dir,
-            registry,
+            store,
             entry,
             import_manifest,
             data_manifest,
@@ -460,7 +456,7 @@ pub(crate) fn asset_entry_from_registry_entry(
         ),
         AssetLifecycleScan::Full => asset_entry_from_registry_entry_with_context(
             project_dir,
-            registry,
+            store,
             entry,
             import_manifest,
             data_manifest,
@@ -471,7 +467,7 @@ pub(crate) fn asset_entry_from_registry_entry(
 
 fn asset_entry_from_registry_entry_with_context(
     project_dir: &Path,
-    registry: &AssetRegistry,
+    store: &ProjectImportStore,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
@@ -480,8 +476,7 @@ fn asset_entry_from_registry_entry_with_context(
     let path = entry.path().to_owned();
     let kind = entry.type_name().to_owned();
     let key = entry.key().to_string();
-    let lifecycle_state =
-        asset_lifecycle_state(project_dir, registry, entry, import_manifest, scan)?;
+    let lifecycle_state = asset_lifecycle_state(project_dir, store, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
         .record_for_output(entry.id())
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
@@ -531,7 +526,7 @@ fn asset_entry_from_registry_entry_with_context(
 
 fn asset_lifecycle_state(
     project_dir: &Path,
-    registry: &AssetRegistry,
+    store: &ProjectImportStore,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     scan: AssetLifecycleScanContext<'_>,
@@ -550,7 +545,8 @@ fn asset_lifecycle_state(
         AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
         AssetLifecycleScanContext::Full(importers) => importers,
     };
-    let source_entry = registry
+    let source_entry = store
+        .registry()
         .lookup_by_path(&source_path)
         .ok_or_else(|| acacia_asset::AssetRegistryError::NotFound(source_path.clone()))?;
     importers.validate_registry_entry(source_entry)?;
@@ -576,7 +572,7 @@ fn asset_lifecycle_state(
     })?;
     let request = project_analyze_request(
         project_dir,
-        registry,
+        store.registry(),
         &source_path,
         &source_file,
         binding.settings().clone(),
@@ -604,27 +600,11 @@ fn asset_lifecycle_state(
             .map(|output| output.output_hash.as_str())
             == snapshot.output_hash.as_deref()
     });
-    if !dependencies_match
-        || !import_record_outputs_are_valid(
-            &project_import_cache_dir(project_dir),
-            &target,
-            import_record,
-        )?
-    {
+    if !dependencies_match || !store.record_outputs_are_valid(&target, import_record)? {
         return Ok(AssetLifecycleState::ImportStale);
     }
 
     Ok(AssetLifecycleState::Imported)
-}
-
-pub(crate) fn read_import_manifest(
-    project_dir: &Path,
-) -> Result<ImportManifest, EditorProjectError> {
-    let target = ImportTarget::default();
-    Ok(
-        read_target_import_manifest(&project_import_cache_dir(project_dir), &target)?
-            .unwrap_or_default(),
-    )
 }
 
 #[cfg(test)]

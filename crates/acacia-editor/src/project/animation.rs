@@ -1,4 +1,5 @@
 use crate::state::EditorState;
+use acacia_asset::ProjectImportStore;
 
 use super::asset_field_edit::read_data_type_header;
 use super::paths::{
@@ -6,10 +7,10 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, import_project_file, load_asset_registry, normalize_asset_stem,
-    read_asset_registry, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE,
-    ANIMATION_CLIP_3D_DATA_TYPE,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, load_asset_registry, normalize_asset_stem, resolve_asset_source_file,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE,
 };
 
 #[path = "animation/view.rs"]
@@ -92,9 +93,10 @@ fn edit_animation_clip_document_journaled(
     mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -127,20 +129,20 @@ fn edit_animation_clip_document_journaled(
     mutate(&mut document)?;
 
     let after_bytes = document.to_string().into_bytes();
-    let registry_toml = registry.to_toml()?;
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     if validate_reimport {
         if let Err(err) =
             import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))
@@ -153,9 +155,11 @@ fn edit_animation_clip_document_journaled(
     } else {
         let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
     }
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "animation");
 
@@ -163,8 +167,8 @@ fn edit_animation_clip_document_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),

@@ -112,14 +112,13 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
 fn public_pipeline_reimports_when_an_exact_output_disappears() {
     let project = tempfile::tempdir().unwrap();
     let assets = project.path().join("assets");
-    let cache = project.path().join(".acacia-cache/imports");
     std::fs::create_dir_all(&assets).unwrap();
     let source = assets.join("example.NEWFMT");
     std::fs::write(&source, b"compiled content").unwrap();
 
     let mut importer_registry = ImporterRegistry::new();
     importer_registry.register(NewFormatImporter).unwrap();
-    let mut pipeline = importer_registry.into_pipeline(&assets, &cache);
+    let mut pipeline = importer_registry.into_pipeline(project.path());
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.new-format");
@@ -137,5 +136,10 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
     std::fs::remove_file(&output_path).unwrap();
     let restored = pipeline.import_file(&source).unwrap();
     assert!(restored.executed);
-    assert_eq!(std::fs::read(output_path).unwrap(), b"compiled content");
+    let restored_path = pipeline
+        .output_path(restored.asset_id)
+        .unwrap()
+        .expect("restored output");
+    assert_ne!(restored_path, output_path);
+    assert_eq!(std::fs::read(restored_path).unwrap(), b"compiled content");
 }

@@ -14,7 +14,8 @@ use super::paths::{
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::{set_project_timeline_field_journaled, TimelineFieldEdit};
 use super::{
-    load_data_asset_manifest, read_asset_registry, AssetFilesystemOperation, EditorProjectError,
+    begin_journaled_asset_write, load_data_asset_manifest, AssetFilesystemOperation,
+    EditorProjectError,
 };
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
@@ -30,9 +31,10 @@ pub fn set_project_asset_field_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -57,7 +59,8 @@ pub fn set_project_asset_field_journaled(
                 return set_project_timeline_field_journaled(TimelineFieldEdit {
                     state,
                     project_dir,
-                    registry,
+                    write,
+                    before_generation_sha256,
                     id,
                     asset_id,
                     source_file,
@@ -75,7 +78,8 @@ pub fn set_project_asset_field_journaled(
                     return set_project_data_field_journaled(
                         state,
                         project_dir,
-                        registry,
+                        write,
+                        before_generation_sha256,
                         id,
                         asset_id,
                         source_file,
@@ -97,7 +101,8 @@ pub fn set_project_asset_field_journaled(
     set_project_material_field_journaled(
         state,
         project_dir,
-        registry,
+        write,
+        before_generation_sha256,
         id,
         asset_id,
         source_file,

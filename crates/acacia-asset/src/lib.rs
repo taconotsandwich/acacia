@@ -14,9 +14,9 @@ pub mod importer_settings;
 pub mod kind;
 #[cfg(any(feature = "authoring", test))]
 pub mod manifest;
-#[cfg(any(feature = "authoring", test))]
-mod manifest_storage;
 pub mod node_instance;
+#[cfg(any(feature = "authoring", test))]
+pub mod project_import_store;
 #[cfg(any(feature = "authoring", test))]
 pub mod registry;
 #[cfg(any(feature = "authoring", test))]
@@ -42,8 +42,7 @@ pub use import_action::{
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    normalize_importer_extension, project_import_cache_dir, target_cache_dir, target_cache_path,
-    target_import_manifest_path, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
+    normalize_importer_extension, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
     ImporterCatalogError, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", test))]
@@ -54,20 +53,20 @@ pub use importer_settings::{
 #[cfg(any(feature = "authoring", test))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", test))]
-pub use manifest::{import_record_outputs_are_valid, read_import_output};
-#[cfg(any(feature = "authoring", test))]
 pub use manifest::{
     normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
     ManifestOutput, IMPORT_MANIFEST_SCHEMA,
 };
 #[cfg(any(feature = "authoring", test))]
-pub use manifest_storage::{read_target_import_manifest, write_target_import_manifest};
-#[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", test))]
-pub use node_instance::{
-    load_project_asset_registry, NodeInstanceAsset, ProjectNodeInstanceSourceResolver,
-    ResolvedNodeInstanceSource,
+pub use node_instance::ProjectNodeInstanceSourceResolver;
+#[cfg(any(feature = "authoring", test))]
+pub use node_instance::ResolvedNodeInstanceSource;
+#[cfg(any(feature = "authoring", test))]
+pub use project_import_store::{
+    ProjectImportPreparedOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint,
+    ProjectImportStore, ProjectImportWrite,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};

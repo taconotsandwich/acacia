@@ -16,15 +16,12 @@
 //!   map and are picked up once the slot frees — they queue, they never spawn a
 //!   second concurrent worker.
 //! - **Import lock.** The worker holds [`EditorSession::import_lock`] around each
-//!   file's registry read-modify-write, the same lock the UI-thread manual
-//!   imports take, so the two paths serialize (closing a latent last-writer-wins
-//!   race on `assets.registry`).
+//!   import request, matching UI-thread manual imports. Publication itself is
+//!   serialized by the project import store's process-wide writer lock.
 //! - **Filtering.** Registered source files and importer-declared inputs route
 //!   to the source assets that own them;
-//!   hidden files, editor temp/atomic-rename scratch, the registry file, and the
-//!   `.acacia-cache` import cache are ignored. The cache lives at
-//!   `<project>/.acacia-cache`, a sibling of `assets`, so it is outside the watch
-//!   root by construction.
+//!   hidden files and editor temp/atomic-rename scratch are ignored. The project
+//!   import store is outside the watched `assets` root by construction.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};

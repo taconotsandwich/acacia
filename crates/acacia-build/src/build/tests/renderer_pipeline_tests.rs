@@ -12,7 +12,12 @@ const COMPOSITE_FEATURE_ID: &str = "83e9e13d-6e88-48ab-b164-c6d928ff0dc9";
 /// asset registry mapping every feature id, the three feature `.acaciadata`
 /// files (render2d, ui_overlay, composite), and a renderer that references the
 /// given `feature_ids`, selected as the project's default 2D renderer.
-fn write_2d_renderer_project(project_dir: &std::path::Path, packages: &str, feature_ids: &[&str]) {
+fn write_2d_renderer_project(
+    project_dir: &std::path::Path,
+    packages: &str,
+    feature_ids: &[&str],
+    target: &acacia_asset::ImportTarget,
+) {
     std::fs::write(
         project_dir.join("acacia.toml"),
         format!(
@@ -31,11 +36,11 @@ enabled = [{packages}]
 
     let asset_entry = |id: &str, path: &str, type_name: &str| {
         format!(
-            "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n"
+            "\n[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
         )
     };
     let registry = format!(
-        "schema = 1\n{}{}{}{}",
+        "schema = 2\n{}{}{}{}",
         asset_entry(
             RENDERER_ASSET_ID,
             "rendering/default_renderer.acaciadata",
@@ -57,21 +62,25 @@ enabled = [{packages}]
             "AcaciaCompositeFeature"
         ),
     );
-    std::fs::write(project_dir.join("assets.registry"), registry).unwrap();
+    let registry = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
+    *write.registry_mut() = registry;
+    write.manifest_mut(target);
+    write.commit().unwrap();
 
     write_settings_file(
         project_dir,
-        "rendering/feature_render2d.acaciadata",
+        "assets/rendering/feature_render2d.acaciadata",
         "type = \"AcaciaRender2DFeature\"\norder = 10\n",
     );
     write_settings_file(
         project_dir,
-        "rendering/feature_composite.acaciadata",
+        "assets/rendering/feature_composite.acaciadata",
         "type = \"AcaciaCompositeFeature\"\norder = 20\n",
     );
     write_settings_file(
         project_dir,
-        "rendering/feature_ui_overlay.acaciadata",
+        "assets/rendering/feature_ui_overlay.acaciadata",
         "type = \"AcaciaUiOverlayFeature\"\norder = 30\n",
     );
 
@@ -82,7 +91,7 @@ enabled = [{packages}]
         .join(", ");
     write_settings_file(
         project_dir,
-        "rendering/default_renderer.acaciadata",
+        "assets/rendering/default_renderer.acaciadata",
         &format!("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [{refs}]\n"),
     );
 
@@ -103,6 +112,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
         project_dir,
         "\"acacia-render2d\", \"acacia-ui\", \"acacia-script-cs\"",
         &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &test_target(),
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -127,6 +137,7 @@ fn renderer_pipeline_rejects_3d_feature_in_2d_build() {
             UI_OVERLAY_FEATURE_ID,
             COMPOSITE_FEATURE_ID,
         ],
+        &test_target(),
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -149,6 +160,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
         project_dir,
         "\"acacia-render2d\", \"acacia-ui\"",
         &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &test_target(),
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -159,6 +171,24 @@ fn renderer_pipeline_bakes_without_scripting_package() {
         manifest.renderer_pipeline.is_some(),
         "a Rust-script-player shape (render packages, no acacia-script-cs) should bake a renderer payload"
     );
+}
+
+#[test]
+fn renderer_pipeline_requires_the_exact_import_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
+    write_2d_renderer_project(
+        project_dir,
+        "\"acacia-render2d\", \"acacia-ui\"",
+        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &web_target,
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
+    assert!(error.contains("has no manifest for target"), "{error}");
+    assert!(error.contains(&test_target().cache_key()), "{error}");
 }
 
 #[test]

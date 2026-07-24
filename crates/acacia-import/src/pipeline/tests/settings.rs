@@ -90,9 +90,7 @@ fn complete_importer_settings_reach_analysis_and_execution() {
     let outcome = pipeline
         .import_file(&source_path)
         .expect("import with complete settings");
-    let output_path = cache_dir
-        .join(default_target_cache_key())
-        .join(format!("{}.bin", outcome.asset_id));
+    let output_path = resolved_output_path(&pipeline, outcome.asset_id);
 
     assert_eq!(
         fs::read(output_path).expect("read settings probe output"),
@@ -136,9 +134,7 @@ fn stored_custom_settings_reach_analysis_and_execution_unchanged() {
         .unwrap();
 
     let outcome = pipeline.import_file(&source_path).expect("import custom settings");
-    let output_path = cache_dir
-        .join(default_target_cache_key())
-        .join(format!("{}.bin", outcome.asset_id));
+    let output_path = resolved_output_path(&pipeline, outcome.asset_id);
     let custom_bytes = custom.canonical_bytes();
 
     assert_eq!(fs::read(output_path).unwrap(), custom_bytes);

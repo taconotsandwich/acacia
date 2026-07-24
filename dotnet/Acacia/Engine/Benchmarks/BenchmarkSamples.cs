@@ -90,9 +90,8 @@ internal static class BenchmarkSamples
                 $"Benchmark sample '{id}' does not match directory {root}.");
 
         string manifestPath = Path.Combine(root, "acacia.toml");
-        string registryPath = Path.Combine(root, "assets.registry");
         string manifest = ReadNonempty(manifestPath, "project manifest");
-        string registry = ReadNonempty(registryPath, "asset registry");
+        string registry = ReadActiveRegistry(root);
         string startup = ReadStartupWorld(manifest, manifestPath);
         if (Path.IsPathFullyQualified(startup))
             throw new InvalidOperationException("Startup world path must be project-relative.");
@@ -104,6 +103,52 @@ internal static class BenchmarkSamples
         string startupWorld = ReadNonempty(startupPath, "startup world");
         RequireStartupWorldV1(startupWorld, startupPath);
         return new SampleText(manifest, registry, startupWorld);
+    }
+
+    private static string ReadActiveRegistry(string root)
+    {
+        string headPath = Path.Combine(root, ".acacia", "imports", "assets.registry");
+        string head = ReadNonempty(headPath, "project import HEAD");
+        const string prefix = "schema = 1\ngeneration_sha256 = \"";
+        const string suffix = "\"\n";
+        if (!head.StartsWith(prefix, StringComparison.Ordinal)
+            || !head.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Project import HEAD is not canonical: {headPath}");
+        }
+
+        string generation = head[prefix.Length..^suffix.Length];
+        if (!IsCanonicalSha256(generation)
+            || !string.Equals(
+                head,
+                $"{prefix}{generation}{suffix}",
+                StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Project import HEAD has an invalid generation digest: {headPath}");
+        }
+
+        string registryPath = Path.Combine(
+            root,
+            ".acacia",
+            "imports",
+            "generations",
+            generation,
+            "registry.toml");
+        return ReadNonempty(registryPath, "asset registry");
+    }
+
+    private static bool IsCanonicalSha256(string value)
+    {
+        if (value.Length != 64)
+            return false;
+        foreach (char character in value)
+        {
+            if (!char.IsAsciiDigit(character) && (character < 'a' || character > 'f'))
+                return false;
+        }
+        return true;
     }
 
     private static ulong Hash(ulong seed, string value)

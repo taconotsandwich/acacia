@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use acacia_asset::{project_import_cache_dir, ImportRole, ImportTarget};
+use acacia_asset::{ImportRole, ImportTarget};
 use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_project::manifest::ProjectManifest;
 
@@ -20,9 +20,6 @@ pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError>
             project.display()
         )));
     }
-    let cache_dir = project_import_cache_dir(project);
-    std::fs::create_dir_all(&cache_dir)?;
-
     let target = ImportTarget::standard(target_platform, ImportRole::Client)
         .map_err(|error| CliError::Other(error.to_string()))?;
     let manifest = ProjectManifest::load(project)?;
@@ -33,7 +30,7 @@ pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError>
             engine_packages.contains(package)
         })
         .map_err(|error| CliError::Other(error.to_string()))?
-        .into_pipeline_with_target(&asset_dir, &cache_dir, target);
+        .into_pipeline_with_target(project, target);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

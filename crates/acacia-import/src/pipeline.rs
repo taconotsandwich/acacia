@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
-use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget};
+use acacia_asset::{
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore,
+    ProjectImportWrite,
+};
 use acacia_core::AssetId;
 
 use crate::registry::ImporterRegistry;
 
-#[path = "pipeline/cache_rollback.rs"]
-mod cache_rollback;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
 #[path = "pipeline/fingerprint.rs"]
@@ -21,20 +22,17 @@ mod paths;
 mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
-#[path = "pipeline/writer_lease.rs"]
-mod writer_lease;
-
 pub use fingerprint::{compose_importer_fingerprint_salt, compute_input_fingerprint};
-pub use state::write_empty_import_manifest;
 
 pub struct ImportPipeline {
     registry: AssetRegistry,
     manifest: ImportManifest,
     importer_registry: ImporterRegistry,
-    cache_dir: PathBuf,
+    project_root: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
-    writer_lease: Option<writer_lease::ProjectImportWriterLease>,
+    write: Option<ProjectImportWrite>,
+    snapshot: Option<ProjectImportStore>,
 }
 
 impl acacia_ecs::Resource for ImportPipeline {}
@@ -86,19 +84,20 @@ impl ImportOutcome {
 
 impl ImportPipeline {
     pub(crate) fn with_importer_registry(
-        asset_dir: impl Into<PathBuf>,
-        cache_dir: impl Into<PathBuf>,
+        project_root: impl Into<PathBuf>,
         target: ImportTarget,
         importer_registry: ImporterRegistry,
     ) -> Self {
+        let project_root = project_root.into();
         Self {
             registry: AssetRegistry::new(),
-            manifest: ImportManifest::new(),
+            manifest: ImportManifest::new(target.clone()),
             importer_registry,
-            cache_dir: cache_dir.into(),
-            asset_dir: asset_dir.into(),
+            asset_dir: project_root.join("assets"),
+            project_root,
             target,
-            writer_lease: None,
+            write: None,
+            snapshot: None,
         }
     }
 
@@ -110,10 +109,17 @@ impl ImportPipeline {
         &self.target
     }
 
-    pub fn output_path(&self, id: AssetId) -> Option<PathBuf> {
-        self.manifest
-            .output(id)
-            .map(|output| PathBuf::from(&output.output_path))
+    pub fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
+        if let Some(write) = &self.write {
+            let Some(output) = self.manifest.output(id) else {
+                return Ok(None);
+            };
+            return Ok(Some(write.output_path(&output.output_path)?));
+        }
+        match &self.snapshot {
+            Some(snapshot) => snapshot.output_path(&self.target, id),
+            None => Ok(None),
+        }
     }
 
     pub fn registry(&self) -> &AssetRegistry {
@@ -122,6 +128,22 @@ impl ImportPipeline {
 
     pub fn manifest(&self) -> &ImportManifest {
         &self.manifest
+    }
+
+    fn ensure_write(&mut self) -> Result<(), AssetRegistryError> {
+        if self.write.is_some() {
+            return Ok(());
+        }
+        let write = ProjectImportStore::begin_write(&self.project_root)?;
+        self.registry = write.registry().clone();
+        self.manifest = write
+            .manifest(&self.target)
+            .cloned()
+            .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
+        self.importer_registry.validate_registry(&self.registry)?;
+        self.snapshot = None;
+        self.write = Some(write);
+        Ok(())
     }
 }
 

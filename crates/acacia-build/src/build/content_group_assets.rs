@@ -1,10 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{
-    import_record_outputs_are_valid, read_target_import_manifest, target_cache_dir, AssetRegistry,
-    ImportManifest, ImportTarget, ManifestOutput,
-};
+use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 
 use crate::error::BuildError as CliError;
@@ -28,14 +25,19 @@ pub(super) fn editor_only_graph_view_asset_ids(
         }
         excluded.insert(entry.id());
 
-        let cache_file = output_index.lookup(entry.id())?.ok_or_else(|| {
+        let markup = output_index.read(entry.id())?.ok_or_else(|| {
             CliError::Other(format!(
                 "Graph view '{}' has no recorded import output for target '{}'",
                 entry.path(),
                 output_index.target.cache_key()
             ))
         })?;
-        let markup = std::fs::read_to_string(cache_file)?;
+        let markup = String::from_utf8(markup).map_err(|error| {
+            CliError::Other(format!(
+                "Graph view '{}' is not valid UTF-8: {error}",
+                entry.path()
+            ))
+        })?;
         let source_path = entry
             .path()
             .split_once('#')
@@ -117,43 +119,31 @@ fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
 /// Artifact locations come only from the import record that produced them;
 /// cache filenames and other targets are never probed.
 pub(super) struct ImportOutputIndex {
-    target_cache_dir: PathBuf,
-    cache_root: PathBuf,
     target: ImportTarget,
-    manifest: ImportManifest,
+    store: ProjectImportStore,
 }
 
 impl ImportOutputIndex {
-    pub(super) fn load(cache_dir: &Path, target: &ImportTarget) -> Result<Self, CliError> {
-        let manifest = read_target_import_manifest(cache_dir, target)
-            .map_err(|error| CliError::Other(format!("failed to load import manifest: {error}")))?
-            .ok_or_else(|| {
-                CliError::Other("failed to read import manifest: missing".to_string())
-            })?;
-        let cache_root = std::fs::canonicalize(cache_dir).map_err(|error| {
+    pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, CliError> {
+        let store = ProjectImportStore::open(project_root)
+            .map_err(|error| CliError::Other(format!("failed to load import store: {error}")))?;
+        let manifest = store.manifest(target).ok_or_else(|| {
             CliError::Other(format!(
-                "failed to resolve import cache root '{}': {error}",
-                cache_dir.display()
+                "failed to load import target '{}': missing",
+                target.cache_key()
             ))
         })?;
-        let target_cache_dir = target_cache_dir(&cache_root, target);
-        let index = Self {
-            target_cache_dir,
-            cache_root,
-            target: target.clone(),
-            manifest,
-        };
-        for record in index.manifest.all_records() {
-            for output in &record.outputs {
-                index.resolve_output(output)?;
-            }
-            if !import_record_outputs_are_valid(cache_dir, target, record).map_err(|error| {
-                CliError::Other(format!(
-                    "failed to validate import outputs for '{}' in target '{}': {error}",
-                    record.source_path,
-                    target.cache_key()
-                ))
-            })? {
+        for record in manifest.all_records() {
+            if !store
+                .record_outputs_are_valid(target, record)
+                .map_err(|error| {
+                    CliError::Other(format!(
+                        "failed to validate import outputs for '{}' in target '{}': {error}",
+                        record.source_path,
+                        target.cache_key()
+                    ))
+                })?
+            {
                 return Err(CliError::Other(format!(
                     "import outputs for '{}' in target '{}' failed exact cache validation",
                     record.source_path,
@@ -161,67 +151,19 @@ impl ImportOutputIndex {
                 )));
             }
         }
-        Ok(index)
+        Ok(Self {
+            target: target.clone(),
+            store,
+        })
     }
 
-    pub(super) fn lookup(&self, asset_id: AssetId) -> Result<Option<PathBuf>, CliError> {
-        self.manifest
-            .output(asset_id)
-            .map(|output| self.resolve_output(output))
-            .transpose()
+    pub(super) fn registry(&self) -> &AssetRegistry {
+        self.store.registry()
     }
 
-    fn resolve_output(&self, output: &ManifestOutput) -> Result<PathBuf, CliError> {
-        let recorded = PathBuf::from(&output.output_path);
-        let resolved = std::fs::canonicalize(&recorded).map_err(|error| {
-            CliError::Other(format!(
-                "import manifest output {} for target '{}' is missing at '{}': {error}",
-                output.asset_id,
-                self.target.cache_key(),
-                recorded.display()
-            ))
-        })?;
-        if !resolved.is_file() {
-            return Err(CliError::Other(format!(
-                "import manifest output {} for target '{}' is not a file: '{}'",
-                output.asset_id,
-                self.target.cache_key(),
-                resolved.display()
-            )));
-        }
-        if !resolved.starts_with(&self.cache_root) {
-            return Err(CliError::Other(format!(
-                "import manifest output {} for target '{}' escapes cache root '{}': '{}'",
-                output.asset_id,
-                self.target.cache_key(),
-                self.cache_root.display(),
-                resolved.display()
-            )));
-        }
-        let relative = resolved
-            .strip_prefix(&self.target_cache_dir)
-            .map_err(|_| {
-                CliError::Other(format!(
-                    "import manifest output {} for target '{}' is outside active target directory '{}': '{}'",
-                    output.asset_id,
-                    self.target.cache_key(),
-                    self.target_cache_dir.display(),
-                    recorded.display()
-                ))
-            })?;
-        if relative.as_os_str().is_empty()
-            || relative
-                .components()
-                .any(|component| !matches!(component, Component::Normal(_)))
-        {
-            return Err(CliError::Other(format!(
-                "import manifest output {} for target '{}' is not an artifact path under '{}': '{}'",
-                output.asset_id,
-                self.target.cache_key(),
-                self.target_cache_dir.display(),
-                recorded.display()
-            )));
-        }
-        Ok(resolved)
+    pub(super) fn read(&self, asset_id: AssetId) -> Result<Option<Vec<u8>>, CliError> {
+        self.store
+            .read_output(&self.target, asset_id)
+            .map_err(|error| CliError::Other(format!("failed to read import output: {error}")))
     }
 }

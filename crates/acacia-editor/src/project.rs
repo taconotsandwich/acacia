@@ -1,5 +1,5 @@
 #[cfg(test)]
-use acacia_asset::{registry::AssetRegistry, ImportManifest, ImportTarget};
+use acacia_asset::{registry::AssetRegistry, ImportTarget};
 #[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
@@ -93,11 +93,11 @@ pub use asset_import::{
     ProjectImportOptions,
 };
 pub(super) use asset_lifecycle::{
-    asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
-    load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
-    read_asset_registry, read_import_manifest, refresh_data_asset_type_names,
+    asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write,
+    commit_project_asset_write, committed_generation, import_project_file, load_asset_registry,
+    load_asset_registry_with_scan, load_data_asset_manifest, refresh_data_asset_type_names,
     register_project_source_asset, stale_source_paths_from_assets,
-    validate_asset_registry_for_project, write_asset_registry, AssetLifecycleScan,
+    validate_asset_registry_for_project, AssetLifecycleScan,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{

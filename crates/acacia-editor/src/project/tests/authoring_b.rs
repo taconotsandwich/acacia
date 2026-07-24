@@ -86,7 +86,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&project_dir).unwrap());
     state.select_asset(&asset_id);
 
@@ -158,7 +158,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
         .unwrap()
         .to_string();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&project_dir).unwrap());
 
     let err = animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").unwrap_err();
@@ -199,7 +199,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&project_dir).unwrap());
     state.select_asset(&asset_id);
 
@@ -241,7 +241,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&project_dir).unwrap());
 
     let fps_err = animation_clip2d_set_sample_rate(&mut state, &asset_id, "0").unwrap_err();

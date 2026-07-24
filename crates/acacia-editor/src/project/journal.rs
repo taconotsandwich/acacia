@@ -1,25 +1,27 @@
 use std::path::PathBuf;
 
+use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
 use super::paths::{apply_asset_file_moves, write_project_file_atomically};
-use super::{import_project_file, EditorProjectError, ProjectImportOptions};
+use super::EditorProjectError;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {
     pub transaction_id: EditorTransactionId,
     pub label: String,
     pub(super) project_dir: PathBuf,
-    pub(super) before_registry_toml: String,
-    pub(super) after_registry_toml: String,
+    pub(super) before_generation_sha256: String,
+    pub(super) after_generation_sha256: String,
     pub(super) moves: Vec<AssetFileMove>,
     /// In-place file rewrites snapshotted with their before/after bytes. Used by
     /// `set_asset_field` to journal a material source edit; empty for the
     /// move/rename/delete operations, which mutate the registry and file paths
     /// instead. On undo the `before` bytes are restored; on redo the `after`
-    /// bytes are reapplied. Each rewritten asset is reimported afterwards.
+    /// bytes are reapplied while the matching immutable import generation is
+    /// activated.
     pub(super) rewrites: Vec<AssetFileRewrite>,
 }
 
@@ -29,7 +31,7 @@ pub struct AssetFilesystemOperation {
 pub(super) struct AssetFileRewrite {
     /// Absolute path to the rewritten file.
     pub(super) file: PathBuf,
-    /// Absolute path whose importer must run after the rewrite.
+    /// Absolute source path associated with the restored import generation.
     pub(super) reimport_file: PathBuf,
     /// The asset id whose source this file is, so undo/redo can reimport it.
     pub(super) asset_id: AssetId,
@@ -39,7 +41,7 @@ pub(super) struct AssetFileRewrite {
 
 impl AssetFilesystemOperation {
     pub fn has_effect(&self) -> bool {
-        self.before_registry_toml != self.after_registry_toml
+        self.before_generation_sha256 != self.after_generation_sha256
             || !self.moves.is_empty()
             || self
                 .rewrites
@@ -55,35 +57,33 @@ impl AssetFilesystemOperation {
                 .cloned()
                 .map(AssetFileMove::reversed),
         )?;
-        std::fs::write(
-            self.project_dir.join("assets.registry"),
-            &self.before_registry_toml,
-        )?;
         for rewrite in &self.rewrites {
             let file = self.rewrite_undo_path(&rewrite.file);
             write_project_file_atomically(&file, &rewrite.before_bytes)?;
-            self.reimport_rewritten(&self.rewrite_undo_path(&rewrite.reimport_file))?;
         }
-        Ok(self.replay_metadata(true))
+        let store = ProjectImportStore::activate_generation(
+            &self.project_dir,
+            &self.before_generation_sha256,
+        )?;
+        Ok(self.replay_metadata(true, store.head_path()))
     }
 
     pub fn redo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
         apply_asset_file_moves(self.moves.iter().cloned())?;
-        std::fs::write(
-            self.project_dir.join("assets.registry"),
-            &self.after_registry_toml,
-        )?;
         for rewrite in &self.rewrites {
             write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
-            self.reimport_rewritten(&rewrite.reimport_file)?;
         }
-        Ok(self.replay_metadata(false))
+        let store = ProjectImportStore::activate_generation(
+            &self.project_dir,
+            &self.after_generation_sha256,
+        )?;
+        Ok(self.replay_metadata(false, store.head_path()))
     }
 
-    fn replay_metadata(&self, undo: bool) -> EditorHistoryReplay {
+    fn replay_metadata(&self, undo: bool, head_path: PathBuf) -> EditorHistoryReplay {
         let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());
-        if self.before_registry_toml != self.after_registry_toml {
-            replay.add_path(self.project_dir.join("assets.registry"));
+        if self.before_generation_sha256 != self.after_generation_sha256 {
+            replay.add_path(head_path);
         }
         for file_move in &self.moves {
             // Both names are useful to open sessions: one disappeared and the
@@ -115,21 +115,6 @@ impl AssetFilesystemOperation {
             .find(|file_move| file_move.to == path)
             .map(|file_move| file_move.from.clone())
             .unwrap_or_else(|| path.to_path_buf())
-    }
-
-    /// Reimport the source asset behind a rewritten file so a running viewport
-    /// observes the restored/reapplied bytes. Best-effort: an import failure
-    /// (for example, when the asset has no importer) is not fatal to undo/redo.
-    fn reimport_rewritten(
-        &self,
-        reimport_file: &std::path::Path,
-    ) -> Result<(), EditorProjectError> {
-        let _ = import_project_file(
-            &self.project_dir,
-            reimport_file,
-            ProjectImportOptions::new(true),
-        );
-        Ok(())
     }
 }
 

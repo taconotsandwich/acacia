@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_import::ImportOutcome;
 
@@ -13,7 +14,7 @@ use super::paths::{
     normalize_asset_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
     source_path_from_registry_path,
 };
-use super::{read_asset_registry, EditorProjectError};
+use super::EditorProjectError;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectImportOptions {
@@ -58,12 +59,12 @@ pub fn import_project_asset_with_options(
 }
 
 /// Run a single-file import off the UI thread, with no [`EditorState`]: the
-/// entry point the editor shell's background auto-import worker calls. Writes
-/// `assets.registry` + `import.manifest` exactly like the manual path
+/// entry point the editor shell's background auto-import worker calls. Publishes
+/// one project-import generation exactly like the manual path
 /// ([`import_project_asset_with_options`]); the shell then folds the outcome
 /// back on the UI thread via [`apply_background_import_outcome`]. The caller
-/// holds the import lock around this so the registry cycle serializes against
-/// the session's manual imports.
+/// holds the import gate around this so the import cycle serializes against the
+/// session's manual imports.
 pub fn import_project_file_headless(
     project_dir: &Path,
     source_file: &Path,
@@ -77,14 +78,16 @@ pub fn reimport_project_asset(
     asset_id: &str,
 ) -> Result<AssetId, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let write = ProjectImportStore::begin_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
     let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
+    drop(write);
 
     let outcome = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))?;
     state.set_assets(load_asset_registry(&project_dir)?);
@@ -100,19 +103,19 @@ pub fn reimport_project_asset(
 
 /// Apply a completed background import to editor state — the entry point the
 /// auto-import watcher (Workstream C, C1+C2) calls from the shell tick once its
-/// worker has run the import(s) and rewritten `assets.registry` off-thread.
+/// worker has published the import generation off-thread.
 ///
 /// Mirrors the manual-import completion tail ([`import_project_asset_with_options`]
-/// / [`reimport_project_asset`]): reload the registry, refresh the editor's
+/// / [`reimport_project_asset`]): reload the project import store, refresh the editor's
 /// in-memory asset list, and log to the console — but applies the new list
 /// through [`EditorState::set_assets_preserving_history`] instead of
 /// [`EditorState::set_assets`], so the user's undo stack survives. Manual,
 /// user-invoked imports keep clearing history (today's accepted behavior); only
 /// this background path preserves it.
 ///
-/// The registry reload happens here on the main thread with a `Fast` scan,
-/// exactly like the manual path — the worker already wrote the registry, so this
-/// only refreshes the editor's view of it. `outcomes` is the batch the debounced
+/// The store reload happens here on the main thread with a `Fast` scan,
+/// exactly like the manual path — the worker already published the generation,
+/// so this only refreshes the editor's view of it. `outcomes` is the batch the debounced
 /// worker reimported in one cycle; it is used only to phrase the console line.
 pub fn apply_background_import_outcome(
     state: &mut EditorState,

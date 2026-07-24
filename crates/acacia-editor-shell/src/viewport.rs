@@ -6,12 +6,13 @@
 //! Live frames are imported into Slint from the shared wgpu device. CPU readback
 //! remains available only for explicit captures, smoke tests, and thumbnails.
 //!
-//! Geometry is loaded only from real node data and the project's import cache.
+//! Geometry is loaded only from real node data and the project's import store.
 //! Missing meshes stay missing; the viewport reports that state instead of
 //! drawing stand-ins that could be mistaken for authored content.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[path = "viewport/assets.rs"]
 mod assets;
@@ -149,14 +150,11 @@ pub struct ViewportRenderer {
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     entity_to_node: HashMap<Entity, String>,
-    /// The project's import cache root and exact target, set by the shell once
-    /// the project is known. When absent, imported asset references remain
-    /// unresolved.
-    import_cache: Option<ViewportImportCache>,
-    /// The project root directory, set by the shell alongside `import_cache`.
-    /// Used to resolve material source bytes from `assets.registry` when a
-    /// referenced material is absent from the import cache. When absent,
-    /// materials only resolve through the cache.
+    /// One immutable project-import generation and its exact target. The
+    /// snapshot is refreshed at the start of each hydration operation and
+    /// shared by every callback in that operation.
+    import_store: Option<ViewportImportStore>,
+    /// The project root directory used to resolve authored node instances.
     project_root: Option<PathBuf>,
     /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
     /// `new` and kept out of `world_entities` so they survive `reload_world` like
@@ -219,8 +217,9 @@ impl ViewportRenderer {
 }
 
 #[derive(Clone)]
-struct ViewportImportCache {
-    root: PathBuf,
+struct ViewportImportStore {
+    project_root: PathBuf,
+    store: Arc<acacia_asset::ProjectImportStore>,
     target: ImportTarget,
 }
 

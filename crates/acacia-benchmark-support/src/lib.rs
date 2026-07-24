@@ -4,6 +4,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+use acacia_asset::ProjectImportStore;
+
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
 const SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
 const NODE_FILE_FORMAT: i64 = 1;
@@ -139,10 +141,18 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
         .and_then(toml::Value::as_str)
         .ok_or_else(|| format!("{} has no build.startup_world", manifest_path.display()))?;
     let startup_path = safe_project_path(&root, startup)?;
-    let registry_path = root.join("assets.registry");
-    let registry_text = read_text(&registry_path, "asset registry")?;
-    toml::from_str::<toml::Value>(&registry_text)
-        .map_err(|err| format!("parse {}: {err}", registry_path.display()))?;
+    let import_store = ProjectImportStore::open(&root)
+        .map_err(|err| format!("open project import store {}: {err}", root.display()))?;
+    let generation = import_store.generation_sha256().ok_or_else(|| {
+        format!(
+            "project import store has no active generation: {}",
+            root.display()
+        )
+    })?;
+    let registry_text = import_store
+        .registry()
+        .to_toml()
+        .map_err(|err| format!("serialize asset registry for generation {generation}: {err}"))?;
     let world_text = read_text(&startup_path, "startup world")?;
     let world = toml::from_str::<toml::Value>(&world_text)
         .map_err(|err| format!("parse {}: {err}", startup_path.display()))?;

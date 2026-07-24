@@ -106,8 +106,8 @@ labels = []
 "#
         ))
         .unwrap();
-        let mut pipeline =
-            crate::ImporterRegistry::new().into_pipeline("/project/assets", "/tmp/cache");
+        let mut pipeline = crate::ImporterRegistry::new().into_pipeline("/project");
+        pipeline.asset_dir = std::path::PathBuf::from("/project/assets");
         pipeline.registry = registry;
 
         let paths = pipeline.asset_ids_by_key();
@@ -120,8 +120,7 @@ labels = []
 
     #[test]
     fn strict_import_input_paths_reject_source_outside_asset_root() {
-        let pipeline =
-            crate::ImporterRegistry::new().into_pipeline("/project/assets", "/tmp/cache");
+        let pipeline = crate::ImporterRegistry::new().into_pipeline("/project");
 
         for path in [
             Path::new("/project/external.bin"),

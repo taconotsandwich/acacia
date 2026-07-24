@@ -54,7 +54,6 @@ fn reimport_triggered_when_sidecar_changes() {
 fn two_targets_produce_distinct_cache_files() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join("cache");
     fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_path = asset_dir.join("shared.txt");
@@ -62,7 +61,7 @@ fn two_targets_produce_distinct_cache_files() {
 
     // First pipeline writes to the editor target cache and persists the
     // registry so the second pipeline can rehydrate the same asset id.
-    let mut editor = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut editor = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
     let id = editor
         .import_file(&source_path)
         .expect("editor import")
@@ -73,7 +72,7 @@ fn two_targets_produce_distinct_cache_files() {
         acacia_asset::ImportTarget::standard("android", acacia_asset::ImportRole::Client).unwrap();
     let mut android = pipeline_with_importer_and_target(
         &asset_dir,
-        &cache_dir,
+        &project_dir,
         android_target.clone(),
         crate::CopyImporter,
     );
@@ -89,8 +88,8 @@ fn two_targets_produce_distinct_cache_files() {
     android.save_state().expect("save Android state");
 
     assert_eq!(id, id_android, "asset id should match across targets");
-    let editor_cache = acacia_asset::target_cache_path(&cache_dir, editor.target(), id);
-    let android_cache = acacia_asset::target_cache_path(&cache_dir, android.target(), id);
+    let editor_cache = resolved_output_path(&editor, id);
+    let android_cache = resolved_output_path(&android, id);
     assert!(
         editor_cache.exists(),
         "editor cache must exist at {}",
@@ -102,19 +101,11 @@ fn two_targets_produce_distinct_cache_files() {
         android_cache.display()
     );
     assert_ne!(editor_cache, android_cache);
-    let editor_manifest_path =
-        acacia_asset::target_import_manifest_path(&cache_dir, editor.target());
-    let android_manifest_path =
-        acacia_asset::target_import_manifest_path(&cache_dir, &android_target);
-    assert_ne!(editor_manifest_path, android_manifest_path);
-    let editor_manifest = acacia_asset::ImportManifest::from_toml(
-        &fs::read_to_string(&editor_manifest_path).expect("read editor manifest"),
-    )
-    .expect("parse editor manifest");
-    let android_manifest = acacia_asset::ImportManifest::from_toml(
-        &fs::read_to_string(&android_manifest_path).expect("read Android manifest"),
-    )
-    .expect("parse Android manifest");
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).expect("open store");
+    let editor_manifest = store.manifest(editor.target()).expect("editor manifest");
+    let android_manifest = store
+        .manifest(&android_target)
+        .expect("Android manifest");
     assert_eq!(
         editor_manifest
             .get("assets/shared.txt")
@@ -144,19 +135,19 @@ fn malformed_current_schema_manifest_is_rejected() {
     fs::write(&source_path, b"source content").expect("write source");
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
-    let manifest_path =
-        acacia_asset::target_import_manifest_path(&cache_dir, pipeline.target());
-    fs::create_dir_all(manifest_path.parent().expect("manifest parent"))
-        .expect("create target cache");
-    fs::write(
-        manifest_path,
-        format!(
-            "schema = {}\nrecords = [",
-            acacia_asset::IMPORT_MANIFEST_SCHEMA
-        ),
-    )
-    .expect("write malformed current manifest");
-    assert!(pipeline.load_state().is_err());
+    pipeline.load_state().expect("load fresh state");
+    pipeline.save_state().expect("commit target manifest");
+    let store = acacia_asset::ProjectImportStore::open(&cache_dir).expect("open store");
+    let generation = store.generation_sha256().expect("generation");
+    let manifest_path = store
+        .root()
+        .join("generations")
+        .join(generation)
+        .join("manifests")
+        .join(format!("{}.toml", pipeline.target().cache_key()));
+    fs::write(manifest_path, b"schema = 4\nrecords = [").expect("corrupt manifest");
+    let mut reloaded = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    assert!(reloaded.load_state().is_err());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -193,14 +184,13 @@ fn stale_assets_returns_changed_files() {
 fn importer_analysis_identity_change_reimports_with_same_binding() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join("cache");
     fs::create_dir_all(&asset_dir).expect("create assets");
     let source_path = asset_dir.join("asset.handover");
     fs::write(&source_path, b"unchanged source").expect("write source");
 
     let mut first_pipeline = pipeline_with_importer(
         &asset_dir,
-        &cache_dir,
+        &project_dir,
         HandoverImporter {
             id: "handover",
             identity_salt: "first-identity",
@@ -214,7 +204,7 @@ fn importer_analysis_identity_change_reimports_with_same_binding() {
 
     let mut second_pipeline = pipeline_with_importer(
         &asset_dir,
-        &cache_dir,
+        &project_dir,
         HandoverImporter {
             id: "handover",
             identity_salt: "second-identity",
@@ -231,6 +221,7 @@ fn importer_analysis_identity_change_reimports_with_same_binding() {
     assert_eq!(second.importer_id, "handover");
     let output_path = second_pipeline
         .output_path(second.asset_id)
+        .expect("resolve handover output")
         .expect("handover output path");
     assert_eq!(
         fs::read(output_path).expect("read handover output"),
@@ -345,6 +336,7 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
         .id();
     let downstream_output = pipeline
         .output_path(downstream_id)
+        .expect("resolve downstream output")
         .expect("downstream output path");
     assert_eq!(
         fs::read(downstream_output).expect("read downstream output"),

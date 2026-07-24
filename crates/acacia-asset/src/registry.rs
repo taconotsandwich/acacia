@@ -124,6 +124,7 @@ impl AssetRegistry {
         }
         let mut registry = AssetRegistry::new();
         for mut entry in file.assets {
+            canonicalize_labels(&mut entry.labels);
             validate_type_name(&entry)?;
             validate_entry_path(&entry)?;
             validate_entry_importer(&entry)?;
@@ -154,9 +155,19 @@ impl AssetRegistry {
         }
         self.validate_generated_subassets()?;
         self.validate_package_identities()?;
+        let mut assets = self.entries.clone();
+        for entry in &mut assets {
+            canonicalize_labels(&mut entry.labels);
+        }
+        assets.sort_by(|left, right| {
+            left.key
+                .as_str()
+                .cmp(right.key.as_str())
+                .then_with(|| left.id.to_string().cmp(&right.id.to_string()))
+        });
         let file = RegistryFile {
             schema: REGISTRY_SCHEMA,
-            assets: self.entries.clone(),
+            assets,
         };
         Ok(toml::to_string(&file)?)
     }
@@ -456,6 +467,11 @@ impl AssetRegistry {
         }
         Ok(())
     }
+}
+
+pub(crate) fn canonicalize_labels(labels: &mut Vec<String>) {
+    labels.sort();
+    labels.dedup();
 }
 
 enum RegistrationKind {

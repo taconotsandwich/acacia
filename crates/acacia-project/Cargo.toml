@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }

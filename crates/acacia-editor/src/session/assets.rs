@@ -152,11 +152,12 @@ impl EditorSession {
     }
 
     /// Fold a completed background auto-import into editor state on the UI
-    /// thread. The shell's worker has already run the import(s) and rewritten
-    /// `assets.registry` off-thread; this reloads the registry (history-
-    /// preservingly) and phrases the console line. No import lock is taken —
-    /// this path only reads the registry the worker already wrote. `outcomes`
-    /// is the debounced batch the worker reimported in one cycle.
+    /// thread. The shell's worker has already run the import(s) and published a
+    /// project-import generation off-thread; this reloads one immutable store
+    /// snapshot while preserving history and phrases the console line. No
+    /// writer lock is taken because this path only reads the published
+    /// generation. `outcomes` is the debounced batch the worker reimported in
+    /// one cycle.
     pub fn apply_background_import(
         &mut self,
         outcomes: &[acacia_import::ImportOutcome],

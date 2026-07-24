@@ -240,11 +240,7 @@ enabled = ["acacia-import-gltf"]
     let subasset_id = asset_registry
         .register_generated_subasset(source_id, "node.acacia", "Node")
         .unwrap();
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        asset_registry.to_toml().unwrap(),
-    )
-    .unwrap();
+    write_project_registry(project_dir, &asset_registry.to_toml().unwrap());
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
@@ -290,7 +286,7 @@ scale = [1.0, 1.0, 1.0]
     .unwrap();
     let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();
     write_node_import_output(
-        &project_dir.join(".acacia-cache"),
+        project_dir,
         &test_target(),
         subasset_id,
         "hero-node.bin",

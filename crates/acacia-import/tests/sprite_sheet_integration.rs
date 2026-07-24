@@ -256,7 +256,11 @@ metadata = "sheet.json"
     .expect("descriptor");
 
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = registry.into_pipeline(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
+    );
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(

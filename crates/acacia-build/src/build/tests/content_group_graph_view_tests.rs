@@ -44,7 +44,6 @@ compression = "none"
     std::fs::write(graph_ui.join("default.html"), default_markup).unwrap();
     std::fs::write(graph_ui.join("default.css"), ".node { color: blue; }").unwrap();
 
-    let cache_dir = project_dir.join(".acacia-cache");
     for (id, bytes) in [
         (assigned_runtime, b"assigned-runtime".as_slice()),
         (assigned_view, assigned_markup.as_bytes()),
@@ -54,7 +53,7 @@ compression = "none"
         (default_css, b"default-editor-css".as_slice()),
     ] {
         write_import_output(
-            &cache_dir,
+            project_dir,
             &test_target(),
             id,
             &format!("graph-{id}.artifact"),
@@ -63,9 +62,9 @@ compression = "none"
     }
     std::fs::remove_file(graph_ui.join("default.html")).unwrap();
 
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        format!(
+    write_project_registry(
+        project_dir,
+        &format!(
             r#"
 schema = 2
 
@@ -128,8 +127,7 @@ key = "project://assets/ui/graph/default.css"
 type_name = "TextAsset"
 "#,
         ),
-    )
-    .unwrap();
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
@@ -157,7 +155,6 @@ type_name = "TextAsset"
 fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let cache_dir = project_dir.join(".acacia-cache");
     let view_id = AssetId::new();
     let recorded_css_id = AssetId::new();
     let source_css_id = AssetId::new();
@@ -171,7 +168,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
     std::fs::write(source_dir.join("recorded.css"), "recorded").unwrap();
     std::fs::write(source_dir.join("source.css"), "source").unwrap();
     write_import_output(
-        &cache_dir,
+        project_dir,
         &test_target(),
         view_id,
         "view.generated",
@@ -208,7 +205,7 @@ type_name = "TextAsset"
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, &test_target()).unwrap();
+    let output_index = ImportOutputIndex::load(project_dir, &test_target()).unwrap();
 
     let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,
@@ -224,7 +221,6 @@ type_name = "TextAsset"
 fn graph_view_source_file_does_not_replace_missing_manifest_output() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let cache_dir = project_dir.join(".acacia-cache");
     let view_id = AssetId::new();
     std::fs::create_dir_all(project_dir.join("assets/ui")).unwrap();
     std::fs::write(
@@ -233,12 +229,7 @@ fn graph_view_source_file_does_not_replace_missing_manifest_output() {
     )
     .unwrap();
     let target = test_target();
-    std::fs::create_dir_all(acacia_asset::target_cache_dir(&cache_dir, &target)).unwrap();
-    std::fs::write(
-        acacia_asset::target_import_manifest_path(&cache_dir, &target),
-        acacia_asset::ImportManifest::new().to_toml().unwrap(),
-    )
-    .unwrap();
+    ensure_import_target(project_dir, &target);
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
@@ -258,7 +249,7 @@ importer_id = "ui-document"
 "#,
     ))
     .unwrap();
-    let output_index = ImportOutputIndex::load(&cache_dir, &target).unwrap();
+    let output_index = ImportOutputIndex::load(project_dir, &target).unwrap();
 
     let error = super::content_group_assets::editor_only_graph_view_asset_ids(
         &registry,

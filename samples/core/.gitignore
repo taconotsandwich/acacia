@@ -1,2 +1,5 @@
 /.acacia-cache/
+/.acacia/imports/.writer.lock
+/.acacia/imports/artifacts/
+/.acacia/imports/staging/
 /target/

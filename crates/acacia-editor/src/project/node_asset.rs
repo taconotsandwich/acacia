@@ -1,3 +1,4 @@
+use acacia_asset::ProjectImportStore;
 use acacia_node::{to_toml_string, write_node_file, NodeFile};
 
 use crate::state::{EditorState, Node};
@@ -8,10 +9,10 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, canonicalize_node_file_script_fields, import_project_file,
-    normalize_asset_stem, read_asset_registry, register_project_source_asset, write_asset_registry,
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
+    commit_project_asset_write, committed_generation, import_project_file, normalize_asset_stem,
+    register_project_source_asset, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions,
 };
 
 /// Edit one authoring field on a local node inside a Node asset source file.
@@ -25,9 +26,10 @@ pub fn edit_node_asset_node_field_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
@@ -94,26 +96,28 @@ pub fn edit_node_asset_node_field_journaled(
 
     let after_bytes = to_toml_string(&node_file)?.into_bytes();
     let label = format!("Edit node asset {asset_id}.{node_id}.{field}");
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(
         format!("Edited Node asset node {node_id}.{field}."),
@@ -124,8 +128,8 @@ pub fn edit_node_asset_node_field_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
@@ -148,6 +152,7 @@ pub fn write_node_asset(
     node_asset: &NodeFile,
 ) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
+    let mut write = ProjectImportStore::begin_write(&project_dir)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/node-assets/{stem}.acacia");
     let node_asset_path = project_dir.join(&relative_path);
@@ -162,13 +167,11 @@ pub fn write_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    let registry_path = project_dir.join("assets.registry");
-    let mut registry = read_asset_registry(&registry_path)?;
-    register_project_source_asset(&project_dir, &mut registry, &relative_path, "Node")?;
-    write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(
+    register_project_source_asset(&project_dir, write.registry_mut(), &relative_path, "Node")?;
+    let store = commit_project_asset_write(&project_dir, write)?;
+    state.set_assets(asset_entries_from_store(
         &project_dir,
-        &registry,
+        &store,
         AssetLifecycleScan::Fast,
     )?);
     state.report_info(format!("Created node asset {stem}."), "assets");
@@ -181,6 +184,7 @@ pub fn write_existing_node_asset(
     node_asset: &NodeFile,
 ) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
+    let mut write = ProjectImportStore::begin_write(&project_dir)?;
     let stripped = relative_path
         .split_once("://")
         .map(|(_, rest)| rest)
@@ -190,13 +194,11 @@ pub fn write_existing_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    let registry_path = project_dir.join("assets.registry");
-    let mut registry = read_asset_registry(&registry_path)?;
-    register_project_source_asset(&project_dir, &mut registry, &normalized, "Node")?;
-    write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(
+    register_project_source_asset(&project_dir, write.registry_mut(), &normalized, "Node")?;
+    let store = commit_project_asset_write(&project_dir, write)?;
+    state.set_assets(asset_entries_from_store(
         &project_dir,
-        &registry,
+        &store,
         AssetLifecycleScan::Fast,
     )?);
     state.report_info(format!("Updated node asset {normalized}."), "assets");

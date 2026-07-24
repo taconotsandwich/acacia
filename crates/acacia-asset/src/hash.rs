@@ -8,11 +8,15 @@ pub fn hash_bytes(data: &[u8]) -> String {
 }
 
 pub fn hash_file(path: &Path) -> Result<String, std::io::Error> {
-    let mut file = std::fs::File::open(path)?;
+    let file = std::fs::File::open(path)?;
+    hash_reader(file)
+}
+
+pub(crate) fn hash_reader(mut reader: impl Read) -> Result<String, std::io::Error> {
     let mut hasher = Sha256::new();
     let mut chunk = [0u8; 65536];
     loop {
-        let n = file.read(&mut chunk)?;
+        let n = reader.read(&mut chunk)?;
         if n == 0 {
             break;
         }

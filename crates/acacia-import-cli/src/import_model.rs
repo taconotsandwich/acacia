@@ -8,8 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
-    project_import_cache_dir, AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue,
-    ImporterSettings,
+    AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings,
 };
 use acacia_core::AssetId;
 use acacia_import::{project_importer_registry, HostPluginRole};
@@ -114,8 +113,6 @@ pub fn cmd_import_model(
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(project_dir);
-    std::fs::create_dir_all(&cache_dir)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?;
 
@@ -149,8 +146,7 @@ pub fn cmd_import_model(
         texture_references.insert(dependency.reference.clone());
     }
     let staged_model_key = staged_asset_key(&asset_dir, &staged.staged_path)?;
-    let mut pipeline =
-        registry.into_pipeline_with_target(&asset_dir, &cache_dir, ImportTarget::default());
+    let mut pipeline = registry.into_pipeline_with_target(project_dir, ImportTarget::default());
     pipeline.load_state()?;
     let base_settings = pipeline
         .registry()

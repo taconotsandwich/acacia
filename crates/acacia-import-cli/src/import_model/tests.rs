@@ -30,9 +30,8 @@ mod tests {
             &source_dir.join("textures/albedo.png"),
         )];
 
-        let staged =
-            stage_external_model_with_dependencies(project.path(), &source, &dependencies)
-                .expect("stage model");
+        let staged = stage_external_model_with_dependencies(project.path(), &source, &dependencies)
+            .expect("stage model");
 
         assert!(staged.staged_path.exists());
         assert!(staged
@@ -74,18 +73,12 @@ mod tests {
             "missing.png",
             &external.path().join("missing.png"),
         )];
-        assert!(
-            stage_external_model_with_dependencies(project.path(), &source, &missing).is_err()
-        );
+        assert!(stage_external_model_with_dependencies(project.path(), &source, &missing).is_err());
 
         let unsafe_reference = vec![model_dependency("../first.png", &first)];
         assert!(
-            stage_external_model_with_dependencies(
-                project.path(),
-                &source,
-                &unsafe_reference
-            )
-            .is_err()
+            stage_external_model_with_dependencies(project.path(), &source, &unsafe_reference)
+                .is_err()
         );
 
         let collision = vec![
@@ -102,7 +95,9 @@ mod tests {
         let source_dir = tempfile::tempdir().expect("source tempdir");
         let outside = tempfile::tempdir().expect("outside tempdir");
 
-        assert!(source_relative_path(source_dir.path(), &outside.path().join("image.png")).is_err());
+        assert!(
+            source_relative_path(source_dir.path(), &outside.path().join("image.png")).is_err()
+        );
     }
 
     #[test]
@@ -200,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn import_model_writes_fragments_to_the_editor_import_cache() {
+    fn import_model_publishes_fragments_to_the_project_import_store() {
         let external = tempfile::tempdir().expect("external tempdir");
         let project = tempfile::tempdir().expect("project tempdir");
         std::fs::write(
@@ -214,11 +209,10 @@ mod tests {
         let report = cmd_import_model(project.path(), &source).expect("import triangle glb");
         assert!(report.staged_path.exists());
 
-        let registry_text = std::fs::read_to_string(project.path().join("assets.registry"))
-            .expect("registry persisted");
-        let registry =
-            acacia_asset::AssetRegistry::from_toml(&registry_text).expect("registry parses");
-        let node_entry = registry
+        let store = acacia_asset::ProjectImportStore::open(project.path())
+            .expect("project import store opens");
+        let node_entry = store
+            .registry()
             .all_entries()
             .iter()
             .find(|entry| entry.path().ends_with("#node.acacia"))
@@ -226,27 +220,18 @@ mod tests {
             .clone();
 
         let target = acacia_asset::ImportTarget::default();
-        let expected = acacia_asset::target_cache_path(
-            &project_import_cache_dir(project.path()),
-            &target,
-            node_entry.id(),
-        );
+        let expected = store
+            .output_path(&target, node_entry.id())
+            .expect("node output resolves")
+            .expect("node output exists in the active generation");
         assert!(
             expected.exists(),
-            "the node fragment must land in the editor import cache at {}",
+            "the node fragment must land in the project import store at {}",
             expected.display()
         );
         assert!(
-            acacia_asset::target_import_manifest_path(
-                &project_import_cache_dir(project.path()),
-                &target,
-            )
-            .exists(),
-            "the import manifest must land in the editor import cache"
-        );
-        assert!(
-            !acacia_asset::target_cache_dir(&project.path().join(".acacia-cache"), &target).exists(),
-            "import-model must not write into the build cache layout"
+            store.manifest(&target).is_some(),
+            "the active generation must contain the target manifest"
         );
     }
 
@@ -260,17 +245,11 @@ mod tests {
             cmd_import_model(project.path(), Path::new(&source)).expect("import external fbx");
 
         assert!(report.staged_path.exists());
-        assert!(
-            project.path().join("assets.registry").exists(),
-            "external import should persist the asset registry"
-        );
-        assert!(
-            acacia_asset::target_import_manifest_path(
-                &project_import_cache_dir(project.path()),
-                &acacia_asset::ImportTarget::default(),
-            )
-            .exists(),
-            "external import should persist the import manifest"
-        );
+        let store = acacia_asset::ProjectImportStore::open(project.path())
+            .expect("external import should publish the project store");
+        assert!(store.generation_sha256().is_some());
+        assert!(store
+            .manifest(&acacia_asset::ImportTarget::default())
+            .is_some());
     }
 }

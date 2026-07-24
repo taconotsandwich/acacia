@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_graph::{GraphDocument, GraphSourceDocument, TransactionId};
 
@@ -12,8 +13,9 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, import_project_file, read_asset_registry, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions,
 };
 #[cfg(feature = "editor-package-acacia-render")]
 use super::{import_project_asset, normalize_asset_stem};
@@ -58,9 +60,9 @@ pub(crate) fn commit_graph_edit_journaled(
     candidate: &GraphDocument,
 ) -> Result<GraphEditCommit, GraphAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry_path = project_dir.join("assets.registry");
-    let registry_before = read_asset_registry(&registry_path)?;
-    let entry = registry_before
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
+    let entry = write
+        .registry()
         .lookup(asset_id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
     let source_path = source_path_from_registry_path(entry.path());
@@ -81,39 +83,37 @@ pub(crate) fn commit_graph_edit_journaled(
     let current_source = GraphSourceDocument::parse(&current_bytes)?;
     let updated_source = current_source.apply_document_change(candidate)?;
     let after_bytes = updated_source.source_bytes().to_vec();
-    let registry_before_toml = registry_before
-        .to_toml()
-        .map_err(EditorProjectError::from)?;
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
     let import_state =
         match import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true)) {
             Ok(_) => GraphImportState::Imported,
             Err(error) => GraphImportState::Failed(error.to_string()),
         };
 
-    let registry_after = match read_asset_registry(&registry_path) {
-        Ok(registry) => registry,
+    let store = match ProjectImportStore::open(&project_dir) {
+        Ok(store) => store,
         Err(error) => {
-            rollback_graph_source(&project_dir, &source_file, &current_bytes);
-            return Err(error.into());
-        }
-    };
-    let registry_after_toml = match registry_after.to_toml() {
-        Ok(toml) => toml,
-        Err(error) => {
-            rollback_graph_source(&project_dir, &source_file, &current_bytes);
+            rollback_graph_source(
+                &project_dir,
+                &source_file,
+                &current_bytes,
+                &before_generation_sha256,
+            )?;
             return Err(EditorProjectError::from(error).into());
         }
     };
-    let assets = match asset_entries_from_registry(
-        &project_dir,
-        &registry_after,
-        AssetLifecycleScan::Fast,
-    ) {
+    let after_generation_sha256 = committed_generation(&store)?;
+    let assets = match asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast) {
         Ok(assets) => assets,
         Err(error) => {
-            rollback_graph_source(&project_dir, &source_file, &current_bytes);
+            rollback_graph_source(
+                &project_dir,
+                &source_file,
+                &current_bytes,
+                &before_generation_sha256,
+            )?;
             return Err(error.into());
         }
     };
@@ -126,8 +126,8 @@ pub(crate) fn commit_graph_edit_journaled(
             transaction_id: editor_transaction,
             label,
             project_dir,
-            before_registry_toml: registry_before_toml,
-            after_registry_toml: registry_after_toml,
+            before_generation_sha256,
+            after_generation_sha256,
             moves: Vec::new(),
             rewrites: vec![AssetFileRewrite {
                 file: source_file.clone(),
@@ -146,9 +146,11 @@ fn rollback_graph_source(
     project_dir: &std::path::Path,
     source_file: &std::path::Path,
     bytes: &[u8],
-) {
-    let _ = write_project_file_atomically(source_file, bytes);
-    let _ = import_project_file(project_dir, source_file, ProjectImportOptions::new(true));
+    generation_sha256: &str,
+) -> Result<(), EditorProjectError> {
+    write_project_file_atomically(source_file, bytes)?;
+    ProjectImportStore::activate_generation(project_dir, generation_sha256)?;
+    Ok(())
 }
 
 #[cfg(feature = "editor-package-acacia-render")]

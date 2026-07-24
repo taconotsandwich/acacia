@@ -329,30 +329,25 @@ fn get_dependents_returns_empty() {
     assert_eq!(json, "[]");
 }
 
+#[cfg(feature = "authoring")]
 #[test]
-fn dependency_queries_use_manifest_and_registry_files() {
+fn dependency_queries_use_project_import_store_generation() {
     let _guard = TEST_LOCK.lock().unwrap();
     update_asset_database(vec![]);
 
     let project_dir = std::env::temp_dir().join("acacia_test_asset_db_deps");
     let assets_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join(".acacia-cache/imports");
     let _ = std::fs::remove_dir_all(&project_dir);
     std::fs::create_dir_all(&assets_dir).unwrap();
     let target = acacia_asset::ImportTarget::default();
-    let target_dir = acacia_asset::target_cache_dir(&cache_dir, &target);
-    std::fs::create_dir_all(&target_dir).unwrap();
-    let material_output = target_dir.join("material.data");
-    let texture_output = target_dir.join("texture.data");
-    std::fs::write(&material_output, b"material").unwrap();
-    std::fs::write(&texture_output, b"texture").unwrap();
 
     let material_id = "550e8400-e29b-41d4-a716-446655440001";
     let texture_id = "550e8400-e29b-41d4-a716-446655440002";
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        format!(
-            r#"
+    let material_asset_id = material_id.parse().unwrap();
+    let texture_asset_id = texture_id.parse().unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(&project_dir).unwrap();
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
 schema = 2
 
 [[assets]]
@@ -374,55 +369,70 @@ importer_id = "image"
 
 [assets.importer.settings]
 "#
-        ),
-    )
+    ))
     .unwrap();
-    std::fs::write(
-        acacia_asset::target_import_manifest_path(&cache_dir, &target),
-        format!(
-            r#"
-schema = 3
-
-[[records]]
-source_path = "assets/materials/hero.mat"
-importer_id = "test.material"
-algorithm_version = "1"
-input_fingerprint = "material"
-fingerprint_inputs = []
-
-[[records.dependency_snapshots]]
-asset_id = "{texture_id}"
-output_hash = "{texture_hash}"
-
-[[records.outputs]]
-asset_id = "{material_id}"
-type_name = "Material"
-output_path = "{material_output}"
-output_hash = "{material_hash}"
-dependencies = ["{texture_id}"]
-
-[[records]]
-source_path = "assets/textures/hero.png"
-importer_id = "test.texture"
-algorithm_version = "1"
-input_fingerprint = "texture"
-fingerprint_inputs = []
-dependency_snapshots = []
-
-[[records.outputs]]
-asset_id = "{texture_id}"
-type_name = "Texture"
-output_path = "{texture_output}"
-output_hash = "{texture_hash}"
-dependencies = []
-"#,
-            material_output = material_output.display(),
-            material_hash = acacia_asset::hash_file(&material_output).unwrap(),
-            texture_output = texture_output.display(),
-            texture_hash = acacia_asset::hash_file(&texture_output).unwrap(),
-        ),
-    )
-    .unwrap();
+    let savepoint = write.begin_savepoint(&target).unwrap();
+    let material_output = savepoint.output_dir().join("material.data");
+    let texture_output = savepoint.output_dir().join("texture.data");
+    std::fs::write(&material_output, b"material").unwrap();
+    std::fs::write(&texture_output, b"texture").unwrap();
+    let prepared = savepoint
+        .prepare(&[material_output.clone(), texture_output.clone()])
+        .unwrap();
+    let outputs = prepared
+        .outputs()
+        .map(|output| (output.store_path().to_owned(), output.sha256().to_owned()))
+        .collect::<Vec<_>>();
+    let texture_hash = outputs[1].1.clone();
+    write
+        .manifest_mut(&target)
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/materials/hero.mat".to_string(),
+            importer_id: "test.material".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "material".to_string(),
+            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
+                path: "assets/materials/hero.mat".to_string(),
+                content_hash: Some(acacia_asset::hash_bytes(b"material source")),
+            }],
+            dependency_snapshots: vec![acacia_asset::DependencySnapshot {
+                asset_id: texture_asset_id,
+                output_hash: Some(texture_hash.clone()),
+            }],
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id: material_asset_id,
+                subasset: None,
+                type_name: "Material".to_string(),
+                output_path: outputs[0].0.clone(),
+                output_hash: outputs[0].1.clone(),
+                dependencies: vec![texture_asset_id],
+            }],
+        })
+        .unwrap();
+    write
+        .manifest_mut(&target)
+        .upsert(acacia_asset::ImportRecord {
+            source_path: "assets/textures/hero.png".to_string(),
+            importer_id: "test.texture".to_string(),
+            algorithm_version: "1".to_string(),
+            input_fingerprint: "texture".to_string(),
+            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
+                path: "assets/textures/hero.png".to_string(),
+                content_hash: Some(acacia_asset::hash_bytes(b"texture source")),
+            }],
+            dependency_snapshots: Vec::new(),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id: texture_asset_id,
+                subasset: None,
+                type_name: "Texture".to_string(),
+                output_path: outputs[1].0.clone(),
+                output_hash: outputs[1].1.clone(),
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 
     set_project_assets_path(assets_dir);
 

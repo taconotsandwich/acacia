@@ -1,3 +1,4 @@
+include!("tests/store_fixtures.rs");
 include!("tests/setup.rs");
 include!("tests/assets_a.rs");
 include!("tests/assets_b.rs");

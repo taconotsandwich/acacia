@@ -49,7 +49,7 @@ fn delete_project_asset_removes_same_source_subassets() {
     registry
         .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
         .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     refresh_project_assets(&mut state).unwrap();
 
     let operation = delete_project_asset_journaled(&mut state, &primary_id.to_string()).unwrap();
@@ -67,7 +67,7 @@ fn delete_project_asset_removes_same_source_subassets() {
         .any(|asset| asset.path == "assets/custom/multi.txt#child"));
 
     operation.undo().unwrap();
-    let reopened_registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let reopened_registry = read_test_registry(&project_dir);
     let paths = reopened_registry
         .all_entries()
         .iter()

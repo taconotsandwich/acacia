@@ -139,7 +139,11 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // Drive the public surface: registry -> pipeline -> import_file.
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = registry.into_pipeline(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
+    );
     let asset_id = pipeline
         .import_file(&map_path)
         .expect("Tiled map import succeeds end-to-end")
@@ -158,6 +162,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     let node_path = pipeline
         .output_path(asset_id)
+        .expect("resolve primary node output")
         .expect("manifest records the primary node output");
     assert!(
         node_path.exists(),
@@ -260,8 +265,10 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // The .bin tile-data cache file should exist on disk under the same
     // target directory so the runtime loader can read it.
-    let tile_data_path =
-        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), tile_data_id);
+    let tile_data_path = pipeline
+        .output_path(tile_data_id)
+        .expect("resolve tile data output")
+        .expect("manifest records tile data output");
     assert!(
         tile_data_path.exists(),
         "tile data .bin should exist at {}",

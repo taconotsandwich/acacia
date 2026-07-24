@@ -44,9 +44,9 @@ fn import_lock_serializes_concurrent_registry_writes() {
     // Import every worker file concurrently through the worker's exact critical
     // section (headless import bracketed by the shared lock), while the main
     // thread simultaneously imports its own file through the session (which takes
-    // the same lock internally). Each import is a read-modify-write of the single
-    // `assets.registry`; without the shared lock these would clobber one another
-    // (last-writer-wins) and lose entries. Serialized, every write must land.
+    // the same lock internally). Each import publishes a generation from one
+    // lock-owned store snapshot; without the shared editor gate these jobs would
+    // contend for the project writer lease. Serialized, every write must land.
     //
     // Note (honest): a single passing run demonstrates the locked path preserves
     // all writes; it cannot by itself prove the unlocked path would fail (that is

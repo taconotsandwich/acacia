@@ -49,24 +49,22 @@ use acacia_import::ImportOptions;
 use acacia_import::ObjImporter;
 use acacia_import::{ImportPipeline, ImporterRegistry};
 
-fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir()
-        .join(format!("acacia-model-dirty-{label}-{}", AssetId::new()))
-        .join("assets");
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+fn make_temp_project(label: &str) -> PathBuf {
+    let project_root =
+        std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
+    fs::create_dir_all(project_root.join("assets")).expect("create temp project");
+    project_root
 }
 
 fn pipeline_with_importer(
-    asset_dir: impl Into<PathBuf>,
-    cache_dir: impl Into<PathBuf>,
+    project_root: impl Into<PathBuf>,
     importer: impl Importer,
 ) -> ImportPipeline {
     let mut registry = ImporterRegistry::new();
     registry
         .register(importer)
         .expect("register model importer");
-    registry.into_pipeline(asset_dir, cache_dir)
+    registry.into_pipeline(project_root)
 }
 
 // A minimal single-triangle OBJ that names its material library, plus a
@@ -76,19 +74,19 @@ const CUBE_OBJ: &str = "mtllib tri.mtl\no Tri\nusemtl Mat\nv 0 0 0\nv 1 0 0\nv 0
 #[cfg(feature = "acacia-import-obj")]
 const CUBE_MTL: &str = "newmtl Mat\nKd 0.8 0.1 0.1\n";
 
-/// Editing the `.mtl` an OBJ reads invalidates the cached import: the pipeline
+/// Editing the `.mtl` an OBJ reads invalidates the stored import: the pipeline
 /// reports the asset stale and a re-import produces a fresh input fingerprint.
 #[test]
 #[cfg(feature = "acacia-import-obj")]
 fn obj_mtl_edits_trigger_reimport() {
-    let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
+    let project_root = make_temp_project("obj");
+    let asset_dir = project_root.join("assets");
     let obj = asset_dir.join("tri.obj");
     let mtl = asset_dir.join("tri.mtl");
     fs::write(&obj, CUBE_OBJ).expect("write obj");
     fs::write(&mtl, CUBE_MTL).expect("write mtl");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ObjImporter);
+    let mut pipeline = pipeline_with_importer(&project_root, ObjImporter);
 
     pipeline.import_all().expect("first import");
     let id = pipeline
@@ -130,8 +128,7 @@ fn obj_mtl_edits_trigger_reimport() {
         "the input fingerprint must change when the .mtl changes"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }
 
 /// V1 importer modes participate in the composite input fingerprint.
@@ -141,7 +138,7 @@ fn obj_mtl_edits_trigger_reimport() {
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-fn importer_v1_fingerprints_participate_in_cache_identity() {
+fn importer_v1_fingerprints_participate_in_import_identity() {
     let expected_v1_fingerprint = if cfg!(feature = "acacia-animation") {
         "v1-animation"
     } else {
@@ -163,9 +160,9 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
         "OBJ must expose its V1 asset shape"
     );
 
-    // Two V1 modes over the same source must not share cached output.
-    let dir = make_temp_dir("version");
-    let source = dir.join("tri.obj");
+    // Two V1 modes over the same source must not share an import result.
+    let project_root = make_temp_project("version");
+    let source = project_root.join("assets/tri.obj");
     fs::write(&source, CUBE_OBJ).expect("write obj");
     let profile = ImportTarget::default();
     let inputs: Vec<PathBuf> = Vec::new();
@@ -178,16 +175,14 @@ fn importer_v1_fingerprints_participate_in_cache_identity() {
         "V1 importer modes must have distinct fingerprints"
     );
 
-    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
-    let project_dir = make_temp_dir("animation-toggle-project");
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join(".acacia-cache/test");
-    fs::create_dir_all(&asset_dir).expect("create asset directory");
+    let project_root = make_temp_project("animation-toggle");
+    let asset_dir = project_root.join("assets");
     let source = asset_dir.join("skinned.gltf");
     fs::copy(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -203,8 +198,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         "MorphTargetData",
     ];
 
-    let mut static_pipeline =
-        pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(false));
+    let mut static_pipeline = pipeline_with_importer(&project_root, GltfImporter::new(false));
     static_pipeline.import_file(&source).expect("static import");
     assert!(static_pipeline
         .registry()
@@ -213,8 +207,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| !animation_types.contains(&entry.type_name())));
     static_pipeline.save_state().expect("save static state");
 
-    let mut animated_pipeline =
-        pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(true));
+    let mut animated_pipeline = pipeline_with_importer(&project_root, GltfImporter::new(true));
     animated_pipeline.load_state().expect("load static state");
     let animated = animated_pipeline
         .import_file_with_options(&source, ImportOptions::default())
@@ -227,7 +220,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| !animation_types.contains(&entry.type_name())));
     animated_pipeline.save_state().expect("save animated state");
 
-    let mut static_again = pipeline_with_importer(&asset_dir, &cache_dir, GltfImporter::new(false));
+    let mut static_again = pipeline_with_importer(&project_root, GltfImporter::new(false));
     static_again.load_state().expect("load animated state");
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())
@@ -240,5 +233,5 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| { !animation_types.contains(&entry.type_name()) }));
 
     drop(static_again);
-    fs::remove_dir_all(&project_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }

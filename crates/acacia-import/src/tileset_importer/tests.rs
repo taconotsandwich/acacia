@@ -348,8 +348,9 @@ tileset.source = "inactive.tsj"
 
 #[test]
 fn missing_mode_returns_required_error() {
-    let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
+    let dir = cache_dir.join("assets");
+    fs::create_dir_all(&dir).expect("create asset directory");
 
     // Sibling PNG must exist so the importer doesn't bail on source lookup
     // before it parses the descriptor — we want the mode-missing error, not
@@ -362,7 +363,7 @@ fn missing_mode_returns_required_error() {
     .expect("write descriptor");
 
     let registry = crate::ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&dir, &cache_dir);
+    let mut pipeline = registry.into_pipeline(&cache_dir);
     let err = pipeline
         .import_file(&dir.join("terrain.tilesetimport"))
         .expect_err("expected mode-required error");

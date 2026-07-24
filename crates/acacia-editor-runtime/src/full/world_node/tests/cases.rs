@@ -1,6 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_file, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord, ManifestOutput,
+    hash_bytes, AssetRegistry, DependencySnapshot, FingerprintInput, ImportRecord, ManifestOutput,
+    ProjectImportStore,
 };
 
 #[test]
@@ -8,46 +9,47 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let project = tempfile::tempdir().unwrap();
     let source_id = AssetId::new();
     let subasset_id = AssetId::subasset(source_id, "node.acacia");
-    let cache_dir = project_import_cache_dir(project.path());
     let target = ImportTarget::default();
-    let cache_path = target_cache_path(&cache_dir, &target, subasset_id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+    ))
+    .unwrap();
+    let savepoint = write.begin_savepoint(&target).unwrap();
+    let staged = savepoint.output_dir().join(format!("{subasset_id}.bin"));
     std::fs::write(
-        &cache_path,
+        &staged,
         acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
-    let mut manifest = ImportManifest::new();
-    manifest
+    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+    let output = prepared.outputs().next().unwrap();
+    let output_path = output.store_path().to_owned();
+    let output_hash = output.sha256().to_owned();
+    write
+        .manifest_mut(&target)
         .upsert(ImportRecord {
             source_path: "assets/hero.glb".to_string(),
             importer_id: "test.model".to_string(),
             algorithm_version: "1".to_string(),
             input_fingerprint: "test-fingerprint".to_string(),
-            fingerprint_inputs: Vec::<FingerprintInput>::new(),
+            fingerprint_inputs: vec![FingerprintInput {
+                path: "assets/hero.glb".to_string(),
+                content_hash: Some(hash_bytes(b"hero")),
+            }],
             dependency_snapshots: Vec::<DependencySnapshot>::new(),
             outputs: vec![ManifestOutput {
                 asset_id: subasset_id,
                 subasset: Some("node.acacia".to_string()),
                 type_name: "Node".to_string(),
-                output_path: cache_path.to_string_lossy().to_string(),
-                output_hash: hash_file(&cache_path).unwrap(),
+                output_path,
+                output_hash,
                 dependencies: Vec::new(),
             }],
         })
         .unwrap();
-    std::fs::write(
-        acacia_asset::target_import_manifest_path(&cache_dir, &target),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 
     let mut world = single_root_node_file("PlacedHero");
     world.header.name = "World".to_string();

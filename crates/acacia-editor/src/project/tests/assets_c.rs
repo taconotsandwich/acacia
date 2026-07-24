@@ -137,7 +137,7 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
 
     refresh_project_assets(&mut state).unwrap();
 
-    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let registry = read_test_registry(&project_dir);
     let entry = registry
         .lookup_by_path("assets/node-assets/card.acacia")
         .expect("Node asset is registered");
@@ -336,16 +336,12 @@ fn project_assets_report_import_lifecycle_state() {
         field.group == "Import" && field.name == "State" && field.value == "Registered"
     }));
 
-    let mut manifest = ImportManifest::new();
     let asset_id = registered.id.parse().unwrap();
     let target = acacia_asset::ImportTarget::default();
-    let cache_root = acacia_asset::project_import_cache_dir(&project_dir);
-    let output_path = acacia_asset::target_cache_dir(&cache_root, &target)
-        .join(format!("{asset_id}.asset"));
-    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
-    std::fs::write(&output_path, "node_asset-v1").unwrap();
-    manifest
-        .upsert(ImportRecord {
+    let store = publish_test_import_record(
+        &project_dir,
+        &target,
+        ImportRecord {
             source_path: "assets/custom/player.txt".to_string(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
@@ -356,18 +352,17 @@ fn project_assets_report_import_lifecycle_state() {
                 asset_id,
                 subasset: None,
                 type_name: "TextAsset".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&output_path).unwrap(),
+                output_path: String::new(),
+                output_hash: String::new(),
                 dependencies: Vec::new(),
             }],
-        })
-        .unwrap();
-    let manifest_path = acacia_asset::target_import_manifest_path(&cache_root, &target);
-    std::fs::write(
-        manifest_path,
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
+        },
+        &[("player.asset", b"node_asset-v1")],
+    );
+    let output_path = store
+        .output_path(&target, asset_id)
+        .unwrap()
+        .expect("published output");
 
     refresh_project_assets(&mut state).unwrap();
     let imported = get_project_asset_by_path(&state, "assets/custom/player.txt")

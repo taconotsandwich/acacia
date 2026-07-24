@@ -1,9 +1,16 @@
 ---
 source: crates/acacia-import/tests/integration/lifecycle.rs
-assertion_line: 179
+assertion_line: 171
 expression: sorted_manifest
 ---
-schema = 3
+schema = 4
+
+[target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
 
 [[records]]
 source_path = "assets/mesh.txt"
@@ -19,7 +26,7 @@ content_hash = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34
 [[records.outputs]]
 asset_id = "00000000-0000-0000-0000-000000000001"
 type_name = "TextAsset"
-output_path = "<cache-dir>/p5_linux-a6_x86_64-rclient-fbc-m4096/00000000-0000-0000-0000-000000000001.bin"
+output_path = "<artifact-path>"
 output_hash = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34"
 [[records]]
 source_path = "assets/texture.json"
@@ -35,5 +42,5 @@ content_hash = "12112f7cf5b5cf27465e125997cd884bef9e2ffc5d8e8eca0749a15d306aa89c
 [[records.outputs]]
 asset_id = "00000000-0000-0000-0000-000000000002"
 type_name = "TextAsset"
-output_path = "<cache-dir>/p5_linux-a6_x86_64-rclient-fbc-m4096/00000000-0000-0000-0000-000000000002.bin"
+output_path = "<artifact-path>"
 output_hash = "12112f7cf5b5cf27465e125997cd884bef9e2ffc5d8e8eca0749a15d306aa89c"

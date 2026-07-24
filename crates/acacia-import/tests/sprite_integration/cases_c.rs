@@ -66,7 +66,10 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
 #[test]
 fn spriteatlas_no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("atlas-noop");
-    let cache_dir = temp_dir("atlas-noop-cache");
+    let project_root = asset_dir
+        .parent()
+        .expect("asset directory has project root")
+        .to_path_buf();
     let buttons_dir = asset_dir.join("ui/buttons");
     fs::create_dir_all(&buttons_dir).expect("buttons dir");
     write_solid_png(&buttons_dir.join("a.png"), 8, 8, [255, 0, 0, 255]);
@@ -86,7 +89,8 @@ path = "ui/buttons/*.png"
     )
     .expect("descriptor");
 
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&project_root);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(
@@ -94,18 +98,20 @@ path = "ui/buttons/*.png"
         ".spriteatlas should not be stale after a no-op reimport: {stale:?}"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
 fn no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("noop");
-    let cache_dir = temp_dir("noop-cache");
+    let project_root = asset_dir
+        .parent()
+        .expect("asset directory has project root")
+        .to_path_buf();
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = registry.into_pipeline(&project_root);
     pipeline
         .configure_importer_settings(&source, sprite_settings("single", |_| {}))
         .expect("configure sprite settings");
@@ -113,26 +119,27 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(stale.is_empty(), "no assets should be stale: {stale:?}");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
 fn editing_registry_settings_triggers_reimport() {
     let asset_dir = temp_dir("settings-edit");
-    let cache_dir = temp_dir("settings-edit-cache");
+    let project_root = asset_dir
+        .parent()
+        .expect("asset directory has project root")
+        .to_path_buf();
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
 
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&project_root);
     pipeline
         .configure_importer_settings(&source, sprite_settings("single", |_| {}))
         .expect("configure single sprite settings");
     pipeline.import_all().expect("first run");
-    let target_key = pipeline.target().cache_key();
     let fp_before = pipeline
         .manifest()
-        .get_for_profile("assets/plain.png", &target_key)
+        .get("assets/plain.png")
         .expect("manifest entry")
         .input_fingerprint
         .clone();
@@ -152,14 +159,13 @@ fn editing_registry_settings_triggers_reimport() {
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()
-        .get_for_profile("assets/plain.png", &target_key)
+        .get("assets/plain.png")
         .expect("manifest entry")
         .input_fingerprint
         .clone();
     assert_ne!(fp_before, fp_after);
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -183,12 +189,14 @@ fn registry_routes_spriteatlas_to_atlas_importer() {
 #[test]
 fn import_pipeline_from_registry_runs_full_set() {
     let asset_dir = temp_dir("pipe");
-    let cache_dir = temp_dir("pipe-cache");
+    let project_root = asset_dir
+        .parent()
+        .expect("asset directory has project root")
+        .to_path_buf();
     write_solid_png(&asset_dir.join("plain.png"), 4, 4, [255, 0, 0, 255]);
     let registry = ImporterRegistry::with_defaults();
-    let mut pipeline: ImportPipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline: ImportPipeline = registry.into_pipeline(&project_root);
     pipeline.import_all().expect("pipeline runs");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    fs::remove_dir_all(&project_root).ok();
 }

@@ -189,14 +189,19 @@ fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectErr
             source_dir.display()
         )));
     }
-    for required in ["acacia.toml", "assets.registry"] {
-        let path = source_dir.join(required);
-        if !path.is_file() {
-            return Err(ProjectError::Other(format!(
-                "sample '{id}' is missing {}",
-                path.display()
-            )));
-        }
+    let manifest_path = source_dir.join("acacia.toml");
+    if !manifest_path.is_file() {
+        return Err(ProjectError::Other(format!(
+            "sample '{id}' is missing {}",
+            manifest_path.display()
+        )));
+    }
+    let store = acacia_asset::ProjectImportStore::open(source_dir)
+        .map_err(|error| ProjectError::Other(format!("sample '{id}' import store: {error}")))?;
+    if store.generation_sha256().is_none() {
+        return Err(ProjectError::Other(format!(
+            "sample '{id}' has no active project import generation"
+        )));
     }
 
     let manifest = crate::manifest::ProjectManifest::load(source_dir)

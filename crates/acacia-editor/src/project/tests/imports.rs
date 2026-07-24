@@ -36,12 +36,12 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let subasset_id = registry
         .register_generated_subasset(primary_id, "child", "SubAsset")
         .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     let target = acacia_asset::ImportTarget::default();
-    let cache_root = acacia_asset::project_import_cache_dir(&project_dir);
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(ImportRecord {
+    publish_test_import_record(
+        &project_dir,
+        &target,
+        ImportRecord {
             source_path: "assets/custom/multi.txt".to_string(),
             importer_id: "copy".to_string(),
             algorithm_version: "v1".to_string(),
@@ -57,18 +57,14 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 asset_id,
                 subasset,
                 type_name: type_name.to_string(),
-                output_path: acacia_asset::target_cache_path(&cache_root, &target, asset_id)
-                    .to_string_lossy()
-                    .to_string(),
-                output_hash: "old-output".to_string(),
+                output_path: String::new(),
+                output_hash: String::new(),
                 dependencies: Vec::new(),
             })
             .collect(),
-        })
-        .unwrap();
-    let manifest_path = acacia_asset::target_import_manifest_path(&cache_root, &target);
-    std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
-    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+        },
+        &[("primary.bin", b"old-primary"), ("child.bin", b"old-child")],
+    );
     refresh_project_assets(&mut state).unwrap();
 
     let imported = reimport_stale_project_assets(&mut state).unwrap();
@@ -199,7 +195,7 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
             acacia_asset::AssetRegistryError::Import(_)
         ))
     ));
-    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let registry = read_test_registry(&project_dir);
     assert!(registry
         .lookup_by_path("assets/custom/unsupported.binpack")
         .is_none());
@@ -268,7 +264,7 @@ fn move_project_asset_updates_same_source_subassets() {
     registry
         .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
         .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
     refresh_project_assets(&mut state).unwrap();
 
     move_project_asset_journaled(

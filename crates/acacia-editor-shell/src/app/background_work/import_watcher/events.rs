@@ -319,12 +319,11 @@ pub(super) fn extension_of(rel_path: &str) -> Option<String> {
     Some(ext.to_lowercase())
 }
 
-/// Registry/output artifacts, hidden files, and editor temp / atomic-rename
-/// scratch files that must never trigger an import.
+/// Hidden files and editor temp / atomic-rename scratch files that must never
+/// trigger an import.
 pub(super) fn is_ignored_path(rel_path: &str) -> bool {
     let name = rel_path.rsplit('/').next().unwrap_or(rel_path);
-    // Hidden files and any hidden directory in the path (covers `.acacia-cache`
-    // defensively, though it is outside the watch root).
+    // Hidden files and any hidden directory in the watched asset tree.
     if rel_path
         .split('/')
         .any(|component| component.starts_with('.'))
@@ -333,10 +332,6 @@ pub(super) fn is_ignored_path(rel_path: &str) -> bool {
     }
     // Editor scratch: `hero.fbx~`, vim swap files.
     if name.ends_with('~') {
-        return true;
-    }
-    // The registry file itself (defensive: it lives outside the watch root).
-    if name.eq_ignore_ascii_case("assets.registry") {
         return true;
     }
     matches!(

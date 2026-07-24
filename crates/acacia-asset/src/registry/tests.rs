@@ -111,6 +111,57 @@ fn empty_registry_round_trip() {
 }
 
 #[test]
+fn canonical_serialization_ignores_entry_and_label_insertion_order() {
+    let first = AssetRegistry::from_toml(
+        r#"
+schema = 2
+
+[[assets]]
+id = "550e8400-e29b-41d4-a716-446655440001"
+path = "assets/z.bin"
+key = "project://assets/z.bin"
+type_name = "Binary"
+labels = ["beta", "alpha", "alpha"]
+
+[[assets]]
+id = "550e8400-e29b-41d4-a716-446655440000"
+path = "assets/a.bin"
+key = "project://assets/a.bin"
+type_name = "Binary"
+labels = ["stable"]
+"#,
+    )
+    .expect("first registry");
+    let second = AssetRegistry::from_toml(
+        r#"
+schema = 2
+
+[[assets]]
+id = "550e8400-e29b-41d4-a716-446655440000"
+path = "assets/a.bin"
+key = "project://assets/a.bin"
+type_name = "Binary"
+labels = ["stable"]
+
+[[assets]]
+id = "550e8400-e29b-41d4-a716-446655440001"
+path = "assets/z.bin"
+key = "project://assets/z.bin"
+type_name = "Binary"
+labels = ["alpha", "beta"]
+"#,
+    )
+    .expect("second registry");
+    let first = first.to_toml().expect("first canonical registry");
+    let second = second.to_toml().expect("second canonical registry");
+    assert_eq!(first, second);
+    assert_eq!(
+        crate::hash_bytes(first.as_bytes()),
+        crate::hash_bytes(second.as_bytes())
+    );
+}
+
+#[test]
 fn imported_source_reregistration_updates_type_and_preserves_custom_settings() {
     let schema = ImporterSettingsSchema::new([(
         "srgb",

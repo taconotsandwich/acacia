@@ -428,6 +428,7 @@ fn dependency_paths_for(
     };
 
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(feature = "authoring")]
     state.refresh_from_project_files()?;
     let Some(entry) = state.entry_by_path(&path) else {
         return Ok("[]".to_string());

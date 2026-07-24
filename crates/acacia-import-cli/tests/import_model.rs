@@ -40,13 +40,21 @@ fn obj_fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-obj/tests/fixtures")
 }
 
+fn registry(project: &Path) -> acacia_asset::AssetRegistry {
+    acacia_asset::ProjectImportStore::open(project)
+        .expect("project import store must open")
+        .registry()
+        .clone()
+}
+
 fn registry_text(project: &Path) -> String {
-    fs::read_to_string(project.join("assets.registry")).expect("assets.registry must exist")
+    registry(project)
+        .to_toml()
+        .expect("active registry must serialize")
 }
 
 fn model_settings(project: &Path, registry_path: &str) -> acacia_asset::ImporterSettings {
-    let registry =
-        acacia_asset::AssetRegistry::from_toml(&registry_text(project)).expect("registry parses");
+    let registry = registry(project);
     registry
         .lookup_by_path(registry_path)
         .unwrap_or_else(|| panic!("model source must be registered at {registry_path}"))
@@ -93,10 +101,7 @@ fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str
             packages.contains(package)
         })
         .expect("build importer registry");
-    let mut pipeline = registry.into_pipeline(
-        project.join("assets"),
-        acacia_asset::project_import_cache_dir(project),
-    );
+    let mut pipeline = registry.into_pipeline(project);
     pipeline.load_state().expect("load import state");
     pipeline
         .configure_importer_settings(staged_path, settings)
@@ -229,12 +234,11 @@ fn imports_gltf_with_external_buffer_and_image() {
     );
 
     let texture_id = report.imported_texture_ids[0];
-    let manifest = acacia_asset::read_target_import_manifest(
-        &acacia_asset::project_import_cache_dir(project.path()),
-        &acacia_asset::ImportTarget::default(),
-    )
-    .expect("read import manifest")
-    .expect("target import manifest exists");
+    let store =
+        acacia_asset::ProjectImportStore::open(project.path()).expect("project store opens");
+    let manifest = store
+        .manifest(&acacia_asset::ImportTarget::default())
+        .expect("target import manifest exists");
     assert!(
         !manifest.dependents_of(texture_id).is_empty(),
         "a model output must declare the preimported texture as an exact dependency"

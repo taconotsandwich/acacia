@@ -1,11 +1,10 @@
 use std::path::Path;
 
-use acacia_asset::AssetRegistry;
+use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
 use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
 use acacia_project::manifest::ProjectManifest;
 
-use super::super::paths::write_project_file_atomically;
 use super::super::EditorProjectError;
 
 pub(crate) fn importer_registry_for_project(
@@ -43,32 +42,43 @@ pub(crate) fn validate_asset_registry_for_project(
     Ok(())
 }
 
-pub(crate) fn read_asset_registry(
-    registry_path: &Path,
-) -> Result<AssetRegistry, EditorProjectError> {
-    let project_dir = project_dir_for_registry_path(registry_path)?;
-    let registry = if registry_path.exists() {
-        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?
-    } else {
-        AssetRegistry::new()
-    };
-    validate_asset_registry_for_project(project_dir, &registry)?;
-    Ok(registry)
+fn ensure_project_import_generation(project_dir: &Path) -> Result<String, EditorProjectError> {
+    let store = ProjectImportStore::open(project_dir)?;
+    if let Some(generation) = store.generation_sha256() {
+        return Ok(generation.to_owned());
+    }
+    let store = ProjectImportStore::begin_write(project_dir)?.commit()?;
+    store
+        .generation_sha256()
+        .map(str::to_owned)
+        .ok_or_else(|| EditorProjectError::InvalidPath(project_dir.display().to_string()))
 }
 
-pub(crate) fn write_asset_registry(
-    registry_path: &Path,
-    registry: &AssetRegistry,
-) -> Result<(), EditorProjectError> {
-    let project_dir = project_dir_for_registry_path(registry_path)?;
-    validate_asset_registry_for_project(project_dir, registry)?;
-    write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
-    Ok(())
+pub(crate) fn begin_journaled_asset_write(
+    project_dir: &Path,
+) -> Result<(ProjectImportWrite, String), EditorProjectError> {
+    ensure_project_import_generation(project_dir)?;
+    let write = ProjectImportStore::begin_write(project_dir)?;
+    let generation = write
+        .base_generation_sha256()
+        .map(str::to_owned)
+        .ok_or_else(|| EditorProjectError::InvalidPath(project_dir.display().to_string()))?;
+    Ok((write, generation))
 }
 
-fn project_dir_for_registry_path(registry_path: &Path) -> Result<&Path, EditorProjectError> {
-    registry_path
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .ok_or_else(|| EditorProjectError::InvalidPath(registry_path.to_string_lossy().to_string()))
+pub(crate) fn committed_generation(
+    store: &ProjectImportStore,
+) -> Result<String, EditorProjectError> {
+    store
+        .generation_sha256()
+        .map(str::to_owned)
+        .ok_or_else(|| EditorProjectError::InvalidPath(store.root().display().to_string()))
+}
+
+pub(crate) fn commit_project_asset_write(
+    project_dir: &Path,
+    write: ProjectImportWrite,
+) -> Result<ProjectImportStore, EditorProjectError> {
+    validate_asset_registry_for_project(project_dir, write.registry())?;
+    Ok(write.commit()?)
 }

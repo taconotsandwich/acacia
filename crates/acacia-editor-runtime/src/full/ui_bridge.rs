@@ -95,10 +95,10 @@ pub(super) fn hydrate_documents_from_project(
 
     let loader = acacia_ui::UIDocumentLoader;
     let mut loaded = 0;
-    let cache_dir = acacia_asset::project_import_cache_dir(project_root);
     let target = acacia_asset::ImportTarget::default();
+    let store = acacia_asset::ProjectImportStore::open(project_root)?;
     for asset_id in pending {
-        let Some(bytes) = acacia_asset::read_import_output(&cache_dir, &target, asset_id)? else {
+        let Some(bytes) = store.read_output(&target, asset_id)? else {
             continue;
         };
         let mut ctx = LoadContext::new(asset_id);

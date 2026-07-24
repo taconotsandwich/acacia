@@ -38,8 +38,8 @@ duration = 1.0
     .expect("animation source");
     fs::write(&texture_path, b"texture").expect("image source");
 
-    let mut pipeline =
-        crate::ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = crate::ImporterRegistry::with_defaults().into_pipeline(&cache_dir);
+    pipeline.asset_dir = asset_dir.clone();
     let discovered = pipeline
         .discover_importable_files()
         .expect("discover importable files");
@@ -74,8 +74,7 @@ fn copy_importer_copies_to_cache() {
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let expected_cache_file =
-        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), id);
+    let expected_cache_file = resolved_output_path(&pipeline, id);
     assert!(expected_cache_file.exists(), "cache file should exist");
 
     let cached_content = fs::read(&expected_cache_file).expect("read cache");
@@ -97,7 +96,7 @@ fn import_rejects_an_output_outside_the_active_target() {
         .import_file(&source_path)
         .expect_err("cross-target output must fail");
 
-    assert!(error.to_string().contains("outside active target"));
+    assert!(error.to_string().contains("savepoint"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
     assert!(!cache_dir.join("other-target/artifact.bin").exists());
@@ -159,15 +158,8 @@ fn import_file_records_typed_subasset_outputs() {
         .expect("material subasset registry entry");
     assert_eq!(material_entry.type_name(), "Material");
 
-    assert!(
-        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), primary_id).exists()
-    );
-    assert!(acacia_asset::target_cache_path(
-        &cache_dir,
-        pipeline.target(),
-        material_entry.id()
-    )
-    .exists());
+    assert!(resolved_output_path(&pipeline, primary_id).exists());
+    assert!(resolved_output_path(&pipeline, material_entry.id()).exists());
     assert!(pipeline
         .manifest()
         .output(primary_id)
@@ -239,17 +231,13 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .lookup_by_path(child_path)
         .expect("child registry entry")
         .id();
-    let child_cache =
-        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), child_id)
-            .with_extension("tex");
+    let child_cache = resolved_output_path(&pipeline, child_id);
     let unrelated_child_id = pipeline
         .registry()
         .lookup_by_path("assets/other.shrink#child/0.tex")
         .expect("unrelated child")
         .id();
-    let unrelated_cache =
-        acacia_asset::target_cache_path(&cache_dir, pipeline.target(), unrelated_child_id)
-            .with_extension("tex");
+    let unrelated_cache = resolved_output_path(&pipeline, unrelated_child_id);
     assert!(child_cache.exists());
     assert!(unrelated_cache.exists());
 
@@ -275,7 +263,10 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .manifest()
         .output(child_id)
         .is_none());
-    assert!(!child_cache.exists(), "non-bin target artifact is removed");
+    assert!(
+        child_cache.exists(),
+        "immutable prior-generation artifact is retained"
+    );
 
     assert!(pipeline.registry().lookup(unrelated_child_id).is_some());
     assert!(pipeline
@@ -292,7 +283,6 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
 fn import_file_derives_subasset_identity_from_source_and_fragment() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join(".acacia-cache/test");
     fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_id = acacia_core::AssetId::new();
@@ -325,10 +315,13 @@ type_name = "Material"
 labels = []
 "#
     );
-    let registry_path = project_dir.join("assets.registry");
-    fs::write(&registry_path, registry_toml).expect("write registry");
+    let mut store_write =
+        acacia_asset::ProjectImportStore::begin_write(&project_dir).expect("begin store write");
+    *store_write.registry_mut() =
+        acacia_asset::AssetRegistry::from_toml(&registry_toml).expect("parse registry");
+    store_write.commit().expect("commit registry");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, MultiOutputImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_dir, MultiOutputImporter);
     pipeline.load_state().expect("load registry state");
 
     let imported_id = pipeline
@@ -342,7 +335,7 @@ labels = []
         .lookup_by_path("assets/hero.multi#material/0.acaciadata")
         .expect("material subasset registry entry");
     assert_eq!(material_entry.id(), subasset_id);
-    assert!(acacia_asset::target_cache_path(&cache_dir, pipeline.target(), subasset_id).exists());
+    assert!(resolved_output_path(&pipeline, subasset_id).exists());
 
     drop(pipeline);
     fs::remove_dir_all(&project_dir).ok();
@@ -364,7 +357,8 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
     importer_registry
         .register(StubTextureImporter)
         .expect("register texture importer");
-    let mut pipeline = importer_registry.into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = importer_registry.into_pipeline(&cache_dir);
+    pipeline.asset_dir = asset_dir.clone();
 
     pipeline.import_all().expect("import_all");
 
@@ -465,12 +459,7 @@ fn reimport_triggered_when_source_changed() {
         "fingerprint should change after source modification"
     );
 
-    let cached = fs::read(acacia_asset::target_cache_path(
-        &cache_dir,
-        pipeline.target(),
-        id,
-    ))
-    .expect("read cache");
+    let cached = fs::read(resolved_output_path(&pipeline, id)).expect("read cache");
     assert_eq!(cached, b"modified content");
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -489,6 +478,7 @@ fn missing_and_tampered_recorded_outputs_force_rebuild() {
     let first = pipeline.import_file(&source_path).expect("first import");
     let output_path = pipeline
         .output_path(first.asset_id)
+        .expect("resolve recorded output")
         .expect("recorded output path");
 
     fs::remove_file(&output_path).expect("remove recorded output");
@@ -496,21 +486,29 @@ fn missing_and_tampered_recorded_outputs_force_rebuild() {
         .import_file(&source_path)
         .expect("rebuild missing output");
     assert!(!rebuilt_missing.is_skipped());
-    assert_eq!(fs::read(&output_path).expect("read rebuilt output"), b"trusted output");
+    let rebuilt_path = resolved_output_path(&pipeline, first.asset_id);
+    assert_eq!(
+        fs::read(&rebuilt_path).expect("read rebuilt output"),
+        b"trusted output"
+    );
 
-    fs::write(&output_path, b"tampered").expect("tamper output");
+    fs::write(&rebuilt_path, b"tampered").expect("tamper output");
     let rebuilt_tampered = pipeline
         .import_file(&source_path)
         .expect("rebuild tampered output");
     assert!(!rebuilt_tampered.is_skipped());
-    assert_eq!(fs::read(&output_path).expect("read repaired output"), b"trusted output");
+    let repaired_path = resolved_output_path(&pipeline, first.asset_id);
+    assert_eq!(
+        fs::read(&repaired_path).expect("read repaired output"),
+        b"trusted output"
+    );
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
-fn changing_output_path_for_same_asset_removes_old_artifact() {
+fn changing_output_path_for_same_asset_keeps_immutable_old_artifact() {
     let asset_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_path = asset_dir.join("asset.switch");
@@ -521,6 +519,7 @@ fn changing_output_path_for_same_asset_removes_old_artifact() {
     let first = pipeline.import_file(&source_path).expect("first import");
     let old_path = pipeline
         .output_path(first.asset_id)
+        .expect("resolve old output")
         .expect("old output path");
     assert_eq!(old_path.extension().and_then(|value| value.to_str()), Some("bin"));
     assert!(old_path.exists());
@@ -529,12 +528,13 @@ fn changing_output_path_for_same_asset_removes_old_artifact() {
     let second = pipeline.import_file(&source_path).expect("second import");
     let new_path = pipeline
         .output_path(second.asset_id)
+        .expect("resolve new output")
         .expect("new output path");
 
     assert_eq!(second.asset_id, first.asset_id);
     assert_eq!(new_path.extension().and_then(|value| value.to_str()), Some("tex"));
     assert!(new_path.exists());
-    assert!(!old_path.exists(), "the prior artifact path must be deleted");
+    assert!(old_path.exists(), "the prior artifact remains immutable");
     assert!(second.artifacts.iter().any(|artifact| {
         artifact.asset_id == first.asset_id && artifact.kind == ArtifactChangeKind::Updated
     }));

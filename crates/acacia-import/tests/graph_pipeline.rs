@@ -89,7 +89,6 @@ fn shader_graph_source() -> GraphSourceDocument {
 fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
     let project = tempfile::tempdir().unwrap();
     let asset_dir = project.path().join("assets");
-    let cache_dir = project.path().join(".acacia-cache/imports");
     std::fs::create_dir_all(&asset_dir).unwrap();
     let source_path = asset_dir.join("lit.acaciadata");
     let source = shader_graph_source();
@@ -102,7 +101,7 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
         .collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(project.path());
     let asset_id = pipeline
         .import_file(&source_path)
         .expect("Graph imports")
@@ -114,6 +113,7 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
     let wgsl = std::fs::read_to_string(
         pipeline
             .output_path(asset_id)
+            .expect("resolve runtime artifact path")
             .expect("recorded runtime artifact path"),
     )
     .expect("runtime artifact");
@@ -130,6 +130,7 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
     let view_bytes = std::fs::read(
         pipeline
             .output_path(view_entry.id())
+            .expect("resolve GraphView artifact path")
             .expect("recorded GraphView artifact path"),
     )
     .expect("GraphView bytes");
@@ -150,13 +151,12 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
 fn graph_route_remains_reserved_when_graph_package_is_disabled() {
     let project = tempfile::tempdir().unwrap();
     let asset_dir = project.path().join("assets");
-    let cache_dir = project.path().join(".acacia-cache/imports");
     std::fs::create_dir_all(&asset_dir).unwrap();
     let source_path = asset_dir.join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
     let mut pipeline = ImporterRegistry::with_package_filter(|package| package != "acacia-graph")
-        .into_pipeline(&asset_dir, &cache_dir);
+        .into_pipeline(project.path());
     let error = pipeline
         .import_file(&source_path)
         .expect_err("missing package compiler must be explicit");
@@ -171,13 +171,12 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
 fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
     let project = tempfile::tempdir().unwrap();
     let asset_dir = project.path().join("assets");
-    let cache_dir = project.path().join(".acacia-cache/imports");
     std::fs::create_dir_all(&asset_dir).unwrap();
     let source_path = asset_dir.join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
     let mut pipeline = ImporterRegistry::with_package_filter(|package| package != "acacia-render")
-        .into_pipeline(&asset_dir, &cache_dir);
+        .into_pipeline(project.path());
     let error = pipeline
         .import_file(&source_path)
         .expect_err("missing domain runtime compiler must be explicit");

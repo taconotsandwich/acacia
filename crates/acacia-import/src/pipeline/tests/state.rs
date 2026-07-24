@@ -108,14 +108,10 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
     assert!(result.is_err());
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
-    assert!(
-        !cache_dir.exists()
-            || fs::read_dir(&cache_dir)
-                .expect("cache dir read")
-                .next()
-                .is_none(),
-        "failed import should remove files created in the cache dir"
-    );
+    assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
+        .expect("open store after failure")
+        .generation_sha256()
+        .is_none());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -135,6 +131,7 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
         .asset_id;
     let primary_cache = pipeline
         .output_path(primary_id)
+        .expect("resolve primary output")
         .expect("primary output path");
     assert_eq!(
         fs::read(&primary_cache).expect("read initial cache artifact"),
@@ -158,14 +155,12 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
 fn load_save_state_round_trip() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
     fs::create_dir_all(&asset_dir).expect("create asset dir");
-    fs::create_dir_all(&cache_dir).expect("create cache dir");
 
     let source_path = asset_dir.join("round_trip.txt");
     fs::write(&source_path, b"round trip data").expect("write source");
 
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);
@@ -173,7 +168,7 @@ fn load_save_state_round_trip() {
 
     pipeline.save_state().expect("save_state");
 
-    let mut pipeline2 = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
+    let mut pipeline2 = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
     pipeline2.load_state().expect("load_state");
 
     let entry = pipeline2
@@ -199,55 +194,6 @@ fn load_save_state_round_trip() {
             ),
         "should not need reimport after loading persisted state"
     );
-
-    fs::remove_dir_all(&project_dir).ok();
-}
-
-#[test]
-fn load_state_missing_files() {
-    let project_dir = make_temp_dir();
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
-    fs::create_dir_all(&asset_dir).expect("create asset dir");
-
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
-    let source = asset_dir.join("fresh.txt");
-    fs::write(&source, b"fresh").expect("write source");
-    pipeline.import_file(&source).expect("seed in-memory state");
-    assert!(!pipeline.registry().all_entries().is_empty());
-    assert!(!pipeline.manifest().is_empty());
-
-    pipeline
-        .load_state()
-        .expect("load_state should succeed with missing files");
-    assert!(pipeline.registry().all_entries().is_empty());
-    assert!(pipeline.manifest().is_empty());
-
-    fs::remove_dir_all(&project_dir).ok();
-}
-
-#[test]
-fn load_state_rejects_malformed_current_manifest() {
-    let project_dir = make_temp_dir();
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
-    fs::create_dir_all(&asset_dir).expect("create asset dir");
-
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
-    let manifest_path =
-        acacia_asset::target_import_manifest_path(&cache_dir, pipeline.target());
-    fs::create_dir_all(manifest_path.parent().expect("manifest parent"))
-        .expect("create target cache dir");
-    fs::write(
-        manifest_path,
-        format!(
-            "schema = {}\nrecords = [",
-            acacia_asset::IMPORT_MANIFEST_SCHEMA
-        ),
-    )
-    .expect("write malformed manifest");
-
-    assert!(pipeline.load_state().is_err());
 
     fs::remove_dir_all(&project_dir).ok();
 }
@@ -281,7 +227,7 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let cache_file = acacia_asset::target_cache_path(&cache_dir, pipeline.target(), id);
+    let cache_file = resolved_output_path(&pipeline, id);
     assert!(cache_file.exists(), "material cache file should exist");
 
     let cached = fs::read(&cache_file).expect("read cache");

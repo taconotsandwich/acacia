@@ -95,15 +95,16 @@ mod tests {
     use crate::pipeline::ImportPipeline;
     use crate::watcher::AssetWatcher;
 
-    fn copy_pipeline(
-        asset_dir: impl Into<std::path::PathBuf>,
-        cache_dir: impl Into<std::path::PathBuf>,
-    ) -> ImportPipeline {
+    fn copy_pipeline(asset_dir: impl Into<std::path::PathBuf>) -> ImportPipeline {
+        let asset_dir = asset_dir.into();
+        let project_root = asset_dir
+            .parent()
+            .expect("asset directory has project root");
         let mut registry = crate::ImporterRegistry::new();
         registry
             .register(CopyImporter)
             .expect("register copy importer");
-        registry.into_pipeline(asset_dir, cache_dir)
+        registry.into_pipeline(project_root)
     }
 
     /// Create a canonicalized temp directory. Canonicalizing resolves macOS
@@ -157,10 +158,9 @@ mod tests {
     #[test]
     fn no_op_without_asset_server() {
         let asset_dir = canonical_temp_dir("no-server");
-        let cache_dir = canonical_temp_dir("no-server-cache");
 
         let mut app = App::new();
-        let pipeline = copy_pipeline(&asset_dir, &cache_dir);
+        let pipeline = copy_pipeline(&asset_dir);
         app.add_resource(pipeline);
         // No AssetLoaderPlugin -> no AssetServer.
         app.add_plugin(AssetWatcherPlugin);
@@ -171,17 +171,15 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&asset_dir).ok();
-        std::fs::remove_dir_all(&cache_dir).ok();
     }
 
     #[test]
     fn starts_watcher_and_ticks_when_prerequisites_present() {
         let asset_dir = canonical_temp_dir("ready");
-        let cache_dir = canonical_temp_dir("ready-cache");
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        let pipeline = copy_pipeline(&asset_dir, &cache_dir);
+        let pipeline = copy_pipeline(&asset_dir);
         app.add_resource(pipeline);
         app.add_plugin(AssetWatcherPlugin);
 
@@ -195,22 +193,20 @@ mod tests {
         app.update();
 
         std::fs::remove_dir_all(&asset_dir).ok();
-        std::fs::remove_dir_all(&cache_dir).ok();
     }
 
     #[test]
     fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
         let asset_dir = canonical_temp_dir("e2e");
-        let cache_dir = canonical_temp_dir("e2e-cache");
 
-        // A `.txt` source is copied verbatim to the cache by `CopyImporter` and
+        // A `.txt` source is copied verbatim by `CopyImporter` and
         // typed `TextAsset`, which `AssetLoaderPlugin` already knows how to load
-        // and reload. This exercises the real import -> cache -> load -> reload
+        // and reload. This exercises the real import -> store -> load -> reload
         // path with no bespoke test importer or loader.
         let source = asset_dir.join("doc.txt");
         std::fs::write(&source, b"one").expect("write source");
 
-        let mut pipeline = copy_pipeline(&asset_dir, &cache_dir);
+        let mut pipeline = copy_pipeline(&asset_dir);
         let outcome = pipeline.import_file(&source).expect("import doc.txt");
         let id = outcome.asset_id;
         let output_path = outcome
@@ -218,8 +214,8 @@ mod tests {
             .iter()
             .find(|artifact| artifact.asset_id == id)
             .map(|artifact| artifact.output_path.as_path())
-            .expect("primary cache artifact");
-        let initial_bytes = std::fs::read(output_path).expect("read cache artifact");
+            .expect("primary import artifact");
+        let initial_bytes = std::fs::read(output_path).expect("read import artifact");
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
@@ -272,6 +268,5 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&asset_dir).ok();
-        std::fs::remove_dir_all(&cache_dir).ok();
     }
 }

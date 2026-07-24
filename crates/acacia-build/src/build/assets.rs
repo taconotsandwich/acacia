@@ -2,12 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    load_project_asset_registry, AssetRegistry, ImportTarget, ProjectNodeInstanceSourceResolver,
-    ResolvedNodeInstanceSource,
+    ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
-use acacia_import::{
-    project_importer_registry, write_empty_import_manifest, HostPluginRole, ImporterRegistry,
-};
+use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
 use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::{
@@ -49,17 +46,18 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     let import_target = ctx.target.import_target(ctx.role);
     let importer_registry = importer_registry_for_build(ctx)?;
 
+    let mut pipeline = importer_registry.into_pipeline_with_target(&ctx.project_dir, import_target);
+    pipeline.load_state()?;
+    let imported = if ctx.asset_dir.exists() {
+        pipeline.import_all()?
+    } else {
+        Vec::new()
+    };
+    pipeline.save_state()?;
     if !ctx.asset_dir.exists() {
-        write_empty_import_manifest(&ctx.project_dir, &ctx.cache_dir, &import_target)?;
-        eprintln!("  no assets/ directory, wrote an empty import manifest");
+        eprintln!("  no assets/ directory, committed an empty target manifest");
         return Ok(());
     }
-
-    let mut pipeline =
-        importer_registry.into_pipeline_with_target(&ctx.asset_dir, &ctx.cache_dir, import_target);
-    pipeline.load_state()?;
-    let imported = pipeline.import_all()?;
-    pipeline.save_state()?;
     eprintln!("  imported {} assets", imported.len());
     Ok(())
 }
@@ -73,14 +71,9 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
     }
 
     // Load the project's asset registry.
-    let registry_path = ctx.project_dir.join("assets.registry");
-    let mut project_registry = if registry_path.exists() {
-        let contents = std::fs::read_to_string(&registry_path)?;
-        acacia_asset::AssetRegistry::from_toml(&contents)
-            .map_err(|e| CliError::Other(format!("failed to load asset registry: {e}")))?
-    } else {
-        acacia_asset::AssetRegistry::new()
-    };
+    let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?
+        .registry()
+        .clone();
     importer_registry_for_build(ctx)?.validate_registry(&project_registry)?;
 
     let mut total_merged = 0;
@@ -178,14 +171,10 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
         )?;
     }
     let authoring = super::authoring_registry::authoring_components();
-    let asset_registry = load_project_asset_registry(&ctx.project_dir)?;
-    importer_registry_for_build(ctx)?.validate_registry(&asset_registry)?;
-    let mut resolver = ProjectRegistryResolver::new(
-        &ctx.project_dir,
-        ctx.cache_dir.clone(),
-        ctx.target.import_target(ctx.role),
-        asset_registry,
-    );
+    let mut resolver =
+        ProjectRegistryResolver::new(&ctx.project_dir, ctx.target.import_target(ctx.role))?;
+    importer_registry_for_build(ctx)?
+        .validate_registry(resolver.source_resolver.store().registry())?;
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -350,11 +339,11 @@ fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf
         })
 }
 
-/// Resolves node `instance` source paths against the project's on-disk
-/// `assets.registry`, so registered imported Node assets expand from their exact
-/// packed manifest output while authored `.acacia` paths parse project TOML. The
-/// All resolution and security semantics live in
-/// [`ProjectNodeInstanceSourceResolver`]; this is thin per-crate glue for the
+/// Resolves node `instance` source paths against one project-import snapshot,
+/// so registered imported Node assets expand from their exact packed output
+/// while authored `.acacia` paths parse project TOML. All resolution and
+/// security semantics live in [`ProjectNodeInstanceSourceResolver`]; this is
+/// thin per-crate glue for the
 /// acacia-node [`NodeInstanceResolver`] trait.
 struct ProjectRegistryResolver {
     source_resolver: ProjectNodeInstanceSourceResolver,
@@ -362,21 +351,11 @@ struct ProjectRegistryResolver {
 }
 
 impl ProjectRegistryResolver {
-    fn new(
-        project_root: &Path,
-        cache_dir: PathBuf,
-        target: ImportTarget,
-        registry: AssetRegistry,
-    ) -> Self {
-        Self {
-            source_resolver: ProjectNodeInstanceSourceResolver::new(
-                project_root,
-                cache_dir,
-                target,
-                registry,
-            ),
+    fn new(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
+        Ok(Self {
+            source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
             cache: HashMap::new(),
-        }
+        })
     }
 }
 

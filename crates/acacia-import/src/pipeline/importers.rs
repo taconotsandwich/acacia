@@ -11,6 +11,7 @@ impl ImportPipeline {
         path: &Path,
         settings: ImporterSettings,
     ) -> Result<AssetId, AssetRegistryError> {
+        self.load_state()?;
         let before_registry = self.registry.clone();
         let result = (|| {
             let registry_path = self.registry_asset_path(path)?;

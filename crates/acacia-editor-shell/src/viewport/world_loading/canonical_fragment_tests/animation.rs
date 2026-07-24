@@ -4,7 +4,7 @@ use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
 use acacia_animation::skeleton::{BoneTransform, Skeleton};
 use acacia_animation::skinning::{Skin, SkinInfluence};
-use acacia_asset::{project_import_cache_dir, target_cache_dir, target_cache_path, ImportTarget};
+use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_node::{remap_descendant_id, NodeFile, NodeHeader, NodeSettings};
 use glam::Mat4;
@@ -94,9 +94,6 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     const MESH_SOURCE_ID: u128 = 0x902;
 
     let project = tempfile::tempdir().unwrap();
-    let cache_root = project_import_cache_dir(project.path());
-    let cache_dir = target_cache_dir(&cache_root, &ImportTarget::default());
-    std::fs::create_dir_all(&cache_dir).unwrap();
 
     let skeleton_id = AssetId::new();
     let skin_id = AssetId::new();
@@ -145,15 +142,13 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             "AnimationGraph",
         ),
     ] {
-        let output_path = cache_dir.join(format!("{id}.animationdata"));
-        std::fs::write(&output_path, bytes).unwrap();
         write_manifest_output(
-            &cache_root,
+            project.path(),
             &format!("assets/{id}.source"),
             id,
             None,
             type_name,
-            &output_path,
+            &bytes,
         );
     }
 
@@ -187,27 +182,20 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     };
     let source_asset_id = AssetId::new();
     let fragment_asset_id = AssetId::subasset(source_asset_id, "node.acacia");
-    let fragment_output =
-        target_cache_path(&cache_root, &ImportTarget::default(), fragment_asset_id);
-    std::fs::write(
-        &fragment_output,
-        acacia_node::binary::write_binary(&fragment).unwrap(),
-    )
-    .unwrap();
+    let fragment_bytes = acacia_node::binary::write_binary(&fragment).unwrap();
     let fragment_path = "assets/animated.glb#node.acacia";
     write_fragment_manifest(
-        &cache_root,
+        project.path(),
         "assets/animated.glb",
         fragment_asset_id,
-        &fragment_output,
+        &fragment_bytes,
     );
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
             "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/animated.glb\"\nkey = \"project://assets/animated.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment_path}\"\nkey = \"project://{fragment_path}\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
+        ))
+        .unwrap();
+    write.commit().unwrap();
 
     let instance_root = Uuid::from_u128(0xF10);
     let mut instance = node_3d(0xF10, "animated", Some(0x1), acacia_binary::Table::new());
@@ -227,7 +215,9 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
 
     let mut renderer = ViewportRenderer::new(64, 64);
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_import_cache(cache_root.clone(), ImportTarget::default());
+    renderer
+        .set_project_import_store(project.path().to_path_buf(), ImportTarget::default())
+        .unwrap();
     renderer.reload_world(&world).unwrap();
 
     let entity_for = |renderer: &ViewportRenderer, source_id: u128| {
@@ -285,25 +275,21 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         vec![Mat4::IDENTITY; 2],
     );
     let replacement_clip = AnimationClip3D::new(skeleton_id, 2.0, 30.0);
-    let skeleton_path = cache_dir.join(format!("{skeleton_id}.animationdata"));
-    let clip_path = cache_dir.join(format!("{clip_id}.animationdata"));
-    std::fs::write(&skeleton_path, bincode::serialize(&replacement).unwrap()).unwrap();
-    std::fs::write(&clip_path, bincode::serialize(&replacement_clip).unwrap()).unwrap();
     write_manifest_output(
-        &cache_root,
+        project.path(),
         &format!("assets/{skeleton_id}.source"),
         skeleton_id,
         None,
         "Skeleton",
-        &skeleton_path,
+        &bincode::serialize(&replacement).unwrap(),
     );
     write_manifest_output(
-        &cache_root,
+        project.path(),
         &format!("assets/{clip_id}.source"),
         clip_id,
         None,
         "AnimationClip3D",
-        &clip_path,
+        &bincode::serialize(&replacement_clip).unwrap(),
     );
     renderer
         .refresh_imported_assets(&[skeleton_id, clip_id], &[])

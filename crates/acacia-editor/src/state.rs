@@ -105,6 +105,9 @@ mod selection;
 mod settings_inspector_state;
 #[path = "state/snapshot.rs"]
 mod snapshot;
+#[cfg(test)]
+#[path = "state/test_project_import.rs"]
+mod test_project_import;
 #[path = "state/tool.rs"]
 mod tool;
 #[path = "state/value_format.rs"]

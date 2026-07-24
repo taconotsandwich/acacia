@@ -6,7 +6,7 @@ use acacia_loader::HandleState;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use std::collections::HashSet;
 
-use super::ViewportImportCache;
+use super::ViewportImportStore;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ViewportAssetStatus {
@@ -19,17 +19,11 @@ pub(super) struct ViewportAssetStatus {
     pub missing: usize,
 }
 
-pub(super) fn validate_import_cache(
-    cache: &ViewportImportCache,
-) -> Result<(), acacia_asset::AssetRegistryError> {
-    acacia_asset::read_target_import_manifest(&cache.root, &cache.target).map(|_| ())
-}
-
 pub(super) fn read_imported_output(
-    cache: &ViewportImportCache,
+    store: &ViewportImportStore,
     id: AssetId,
 ) -> Result<Option<Vec<u8>>, acacia_asset::AssetRegistryError> {
-    acacia_asset::read_import_output(&cache.root, &cache.target, id)
+    store.store.read_output(&store.target, id)
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {

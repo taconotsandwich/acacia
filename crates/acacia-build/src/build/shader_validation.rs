@@ -16,7 +16,6 @@ use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutput
 use super::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
-use acacia_asset::AssetRegistry;
 use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
@@ -159,15 +158,9 @@ struct ProjectShaderInputs {
 }
 
 fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
-    let registry_path = ctx.project_dir.join("assets.registry");
-    let registry = if registry_path.exists() {
-        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)
-            .map_err(|error| CliError::Other(format!("failed to load asset registry: {error}")))?
-    } else {
-        AssetRegistry::new()
-    };
     let target = ctx.target.import_target(ctx.role);
-    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &target)?;
+    let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
+    let registry = output_index.registry();
     let excluded = editor_only_graph_view_asset_ids(&registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
@@ -176,7 +169,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         if excluded.contains(&entry.id()) {
             continue;
         }
-        let Some(cache_file) = output_index.lookup(entry.id())? else {
+        let Some(source) = output_index.read(entry.id())? else {
             continue;
         };
         let type_name = entry.type_name();
@@ -184,7 +177,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
             continue;
         }
         let key = entry.key();
-        let source = std::fs::read_to_string(&cache_file).map_err(|error| {
+        let source = String::from_utf8(source).map_err(|error| {
             CliError::Other(format!(
                 "shader-relevant asset '{}' ({}) is not valid UTF-8: {error}",
                 key,

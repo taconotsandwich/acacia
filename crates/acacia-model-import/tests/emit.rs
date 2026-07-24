@@ -2,6 +2,9 @@
 //! and morph output and so run under the `mesh` feature.
 #![cfg(all(feature = "mesh", feature = "animation"))]
 
+#[path = "emit/mesh_fixtures.rs"]
+mod mesh_fixtures;
+
 use std::collections::HashMap;
 
 use acacia_animation::Skin;
@@ -22,6 +25,7 @@ use acacia_node::{
     NodeHeader, NodeInstanceResolver, NodeSettings, Transform3DData,
 };
 use glam::{Mat4, Quat, Vec3};
+use mesh_fixtures::grid;
 use uuid::Uuid;
 
 fn triangle_positions() -> Vec<[f32; 3]> {
@@ -164,16 +168,15 @@ fn no_lod_settings() -> ModelImportSettings {
 }
 
 struct Emitted {
+    _output: tempfile::TempDir,
     asset_id: AssetId,
-    cache_dir: std::path::PathBuf,
+    output_dir: std::path::PathBuf,
     result: ImportResult,
 }
 
-fn execute_request(asset_id: AssetId, cache_dir: &std::path::Path) -> ImportExecuteRequest {
+fn execute_request(asset_id: AssetId, output_dir: &std::path::Path) -> ImportExecuteRequest {
     let source_key = acacia_asset::AssetKey::project("assets/models/Hero.fbx").unwrap();
     let target = acacia_asset::ImportTarget::default();
-    let output_dir = cache_dir.join(target.cache_key());
-    std::fs::create_dir_all(&output_dir).unwrap();
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
@@ -185,21 +188,24 @@ fn execute_request(asset_id: AssetId, cache_dir: &std::path::Path) -> ImportExec
     )
     .unwrap();
     let analysis = ImportAnalysis::new("test").unwrap();
-    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
-        .unwrap()
+    ImportExecuteRequest::from_analysis(
+        &analyze_request,
+        &analysis,
+        output_dir.to_str().expect("temporary output path is UTF-8"),
+    )
+    .unwrap()
 }
 
 fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {
-    let cache = tempfile::tempdir().unwrap();
-    let cache_dir = cache.path().to_path_buf();
+    let output = tempfile::tempdir().unwrap();
+    let output_dir = output.path().to_path_buf();
     let asset_id = AssetId::new();
-    let ctx = execute_request(asset_id, &cache_dir);
+    let ctx = execute_request(asset_id, &output_dir);
     let result = emit_model(&ctx, doc, settings, &PassthroughEncoder).unwrap();
-    // Keep the cache dir alive for the duration of the assertions.
-    std::mem::forget(cache);
     Emitted {
+        _output: output,
         asset_id,
-        cache_dir,
+        output_dir,
         result,
     }
 }
@@ -231,7 +237,9 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         }],
         ..ModelDocument::default()
     };
-    let Emitted { result, .. } = emit(&doc, &no_lod_settings());
+    let Emitted {
+        _output, result, ..
+    } = emit(&doc, &no_lod_settings());
     let node_output = result
         .outputs
         .iter()
@@ -274,7 +282,10 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
 fn fragment_strings_and_ids_and_primary_rule() {
     let doc = rigged_document();
     let Emitted {
-        asset_id, result, ..
+        _output,
+        asset_id,
+        result,
+        ..
     } = emit(&doc, &no_lod_settings());
 
     // Primary: mesh 0 owns the base asset id with no subasset label.
@@ -369,7 +380,10 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
 
     // LOD generation on by default.
     let Emitted {
-        asset_id, result, ..
+        _output,
+        asset_id,
+        result,
+        ..
     } = emit(&doc, &ModelImportSettings::default());
 
     let lod_outputs: Vec<&ImportOutput> = result
@@ -422,7 +436,9 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
         }],
     }];
 
-    let Emitted { result, .. } = emit(&doc, &no_lod_settings());
+    let Emitted {
+        _output, result, ..
+    } = emit(&doc, &no_lod_settings());
     let skin_output = result
         .outputs
         .iter()
@@ -448,8 +464,9 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
 fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let doc = rigged_document();
     let Emitted {
+        _output,
         asset_id,
-        cache_dir,
+        output_dir,
         result,
     } = emit(&doc, &no_lod_settings());
 
@@ -459,20 +476,14 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
         .find(|output| output.subasset.as_deref() == Some("node.acacia"))
         .expect("node output");
 
-    // Location contract with the editor's node-instance resolver: the emitter
-    // must land the node bytes exactly where `target_cache_path` (the canonical
-    // `{cache_dir}/{profile}/{asset_id}.bin` join, which the resolver reads for
-    // `#node.acacia` fragment paths) says they live.
+    // Importers write each output directly beneath the output directory supplied
+    // by the execution protocol.
     let node_id = AssetId::subasset(asset_id, "node.acacia");
     assert_eq!(node_output.asset_id, node_id);
     assert_eq!(
         std::path::Path::new(&node_output.output_path),
-        acacia_asset::target_cache_path(
-            &cache_dir,
-            &acacia_asset::ImportTarget::default(),
-            node_id
-        ),
-        "node.acacia bytes must be written at the canonical per-profile cache path"
+        output_dir.join(format!("{node_id}.bin")),
+        "node.acacia bytes must be written beneath the request output directory"
     );
 
     // Format contract: importer output is the exact packed representation that
@@ -553,12 +564,11 @@ impl NodeInstanceResolver for FragmentResolver {
 /// `#node.acacia` output, and expand a world's instance node.
 #[test]
 fn emitted_node_fragment_expands_through_instance_expansion() {
-    let cache = tempfile::tempdir().unwrap();
-    let cache_dir = cache.path().to_path_buf();
+    let output = tempfile::tempdir().unwrap();
     let asset_id = AssetId::new();
-    let mut ctx = execute_request(asset_id, &cache_dir);
+    let ctx = execute_request(asset_id, output.path());
     let doc = rigged_document();
-    let result = emit_model(&mut ctx, &doc, &no_lod_settings(), &PassthroughEncoder).unwrap();
+    let result = emit_model(&ctx, &doc, &no_lod_settings(), &PassthroughEncoder).unwrap();
     let node_output = result
         .outputs
         .iter()
@@ -613,27 +623,4 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         .collect();
     assert!(names.contains(&"MeshA"));
     assert!(names.contains(&"MeshB"));
-}
-
-/// An `n` by `n` cell grid in the XY plane, tessellated into two triangles per
-/// cell. Big enough for meshopt to produce LOD levels.
-fn grid(n: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
-    let mut positions = Vec::new();
-    for y in 0..=n {
-        for x in 0..=n {
-            positions.push([x as f32, y as f32, 0.0]);
-        }
-    }
-    let stride = (n + 1) as u32;
-    let mut indices = Vec::new();
-    for y in 0..n as u32 {
-        for x in 0..n as u32 {
-            let tl = y * stride + x;
-            let tr = tl + 1;
-            let bl = tl + stride;
-            let br = bl + 1;
-            indices.extend_from_slice(&[tl, bl, tr, tr, bl, br]);
-        }
-    }
-    (positions, indices)
 }

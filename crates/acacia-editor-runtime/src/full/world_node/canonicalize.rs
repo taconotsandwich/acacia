@@ -1,11 +1,8 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_asset::{
-    load_project_asset_registry, project_import_cache_dir, AssetRegistry, ImportTarget,
-    ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
-};
+use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
@@ -37,14 +34,10 @@ pub(in crate::full) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let asset_registry = load_project_asset_registry(project_root)
-        .map_err(|error| PlayError::backend(format!("asset registry load failed: {error}")))?;
-    let mut resolver = ProjectRegistryResolver::new(
-        project_root,
-        project_import_cache_dir(project_root),
-        ImportTarget::default(),
-        asset_registry,
-    );
+    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
+        .map_err(|error| {
+            PlayError::backend(format!("project import store load failed: {error}"))
+        })?;
     let expansion = match field_map {
         Some(field_map) => {
             expand_all_instances_with_field_map(node_file.clone(), &mut resolver, field_map)
@@ -112,34 +105,20 @@ pub(in crate::full) fn canonicalize_file(
     Ok((out, logs))
 }
 
-/// Resolves node `instance` source paths against the project's on-disk
-/// `assets.registry`, so registered imported Node assets expand from their exact
-/// packed manifest output while authored `.acacia` paths parse project TOML. The
-/// registry is loaded lazily on the first lookup (worlds with no instances never
-/// touch it). All resolution and security semantics live in
-/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
-/// acacia-node [`NodeInstanceResolver`] trait.
+/// Resolves node `instance` source paths against one immutable project-import
+/// generation, so imported Node assets and their registry entries cannot drift
+/// while authored `.acacia` paths continue to parse project TOML.
 struct ProjectRegistryResolver {
     source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(
-        project_root: &Path,
-        cache_dir: PathBuf,
-        target: ImportTarget,
-        registry: AssetRegistry,
-    ) -> Self {
-        Self {
-            source_resolver: ProjectNodeInstanceSourceResolver::new(
-                project_root,
-                cache_dir,
-                target,
-                registry,
-            ),
+    fn open(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
+        Ok(Self {
+            source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
             cache: HashMap::new(),
-        }
+        })
     }
 }
 

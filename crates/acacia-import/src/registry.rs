@@ -190,20 +190,18 @@ impl ImporterRegistry {
     /// importers into the pipeline. Uses the default editor target.
     pub fn into_pipeline(
         self,
-        asset_dir: impl Into<std::path::PathBuf>,
-        cache_dir: impl Into<std::path::PathBuf>,
+        project_root: impl Into<std::path::PathBuf>,
     ) -> crate::pipeline::ImportPipeline {
-        self.into_pipeline_with_target(asset_dir, cache_dir, ImportTarget::default())
+        self.into_pipeline_with_target(project_root, ImportTarget::default())
     }
 
     /// Build an `ImportPipeline` for an exact import target.
     pub fn into_pipeline_with_target(
         self,
-        asset_dir: impl Into<std::path::PathBuf>,
-        cache_dir: impl Into<std::path::PathBuf>,
+        project_root: impl Into<std::path::PathBuf>,
         target: ImportTarget,
     ) -> crate::pipeline::ImportPipeline {
-        crate::pipeline::ImportPipeline::with_importer_registry(asset_dir, cache_dir, target, self)
+        crate::pipeline::ImportPipeline::with_importer_registry(project_root, target, self)
     }
 }
 
@@ -517,20 +515,19 @@ mod tests {
     #[test]
     fn into_pipeline_creates_working_pipeline() {
         let id = acacia_core::AssetId::new();
-        let asset_dir = std::env::temp_dir().join(format!("acacia-reg-test-a-{}", id));
         let cache_dir = std::env::temp_dir().join(format!("acacia-reg-test-c-{}", id));
-        std::fs::create_dir_all(&asset_dir).expect("create asset dir");
+        let asset_dir = cache_dir.join("assets");
         std::fs::create_dir_all(&cache_dir).expect("create cache dir");
+        std::fs::create_dir_all(&asset_dir).expect("create asset dir");
 
         let source = asset_dir.join("data.txt");
         std::fs::write(&source, b"some text data").expect("write source");
 
         let registry = ImporterRegistry::with_defaults();
-        let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
+        let mut pipeline = registry.into_pipeline(&cache_dir);
         let result = pipeline.import_file(&source);
         assert!(result.is_ok(), "pipeline from registry should import txt");
 
-        std::fs::remove_dir_all(&asset_dir).ok();
         std::fs::remove_dir_all(&cache_dir).ok();
     }
 

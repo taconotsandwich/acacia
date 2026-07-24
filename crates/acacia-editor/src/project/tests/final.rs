@@ -99,7 +99,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     let asset_id = ImporterRegistry::with_defaults()
         .register_imported_source(&mut registry, relative_path, "UIDocument")
         .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
 
     let result = edit_node_asset_node_field_journaled(
         &mut state,

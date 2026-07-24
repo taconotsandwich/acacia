@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    ImportResult, ImportStage, Importer, ImporterMetadata, ProjectImportStore,
 };
 use acacia_import::CopyImporter;
 use std::sync::{
@@ -22,11 +22,9 @@ fn write_bound_sources(project_dir: &Path, importers: &ImporterRegistry, sources
             )
             .expect("register imported source");
     }
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        assets.to_toml().expect("serialize asset registry"),
-    )
-    .expect("write asset registry");
+    let mut write = ProjectImportStore::begin_write(project_dir).expect("begin project import");
+    *write.registry_mut() = assets;
+    write.commit().expect("publish asset registry");
 }
 
 impl Importer for DependencyImporter {
@@ -128,8 +126,8 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     std::fs::write(assets_dir.join("ignored.unknown"), []).expect("write unknown source");
 
     load_asset_registry(project_dir.path()).expect("reconcile sources");
-    let registry =
-        read_asset_registry(&project_dir.path().join("assets.registry")).expect("read registry");
+    let store = ProjectImportStore::open(project_dir.path()).expect("open project import store");
+    let registry = store.registry();
 
     assert_eq!(
         registry
@@ -227,8 +225,7 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
             analyses: Arc::new(AtomicUsize::new(0)),
         })
         .expect("register lifecycle importer");
-    let cache_dir = project_import_cache_dir(project_dir.path());
-    let mut pipeline = import_registry.into_pipeline(&assets_dir, &cache_dir);
+    let mut pipeline = import_registry.into_pipeline(project_dir.path());
     for source in &sources {
         pipeline
             .import_file(source)
@@ -236,11 +233,7 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
     }
     pipeline.save_state().expect("save imported state");
 
-    let registry = AssetRegistry::from_toml(
-        &std::fs::read_to_string(project_dir.path().join("assets.registry"))
-            .expect("read imported registry"),
-    )
-    .expect("parse imported registry");
+    let store = ProjectImportStore::open(project_dir.path()).expect("open imported state");
     let analyses = Arc::new(AtomicUsize::new(0));
     let mut scan_registry = ImporterRegistry::new();
     scan_registry
@@ -249,9 +242,9 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
         })
         .expect("register scan importer");
 
-    let entries = asset_entries_from_registry_with_context(
+    let entries = asset_entries_from_store_with_context(
         project_dir.path(),
-        &registry,
+        &store,
         AssetLifecycleScanContext::Full(&scan_registry),
     )
     .expect("run full lifecycle scan");

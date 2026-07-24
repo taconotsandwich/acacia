@@ -219,11 +219,11 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     assert!(!world.contains("[node.components.Camera"));
     assert!(!world.contains("[node.components.DirectionalLight3D]"));
 
-    let registry_toml = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+    let registry_toml = project_registry_toml(&project_path);
     let registry: toml::Table = toml::from_str(&registry_toml).unwrap();
     assert_eq!(
         registry.get("schema").and_then(toml::Value::as_integer),
-        Some(1)
+        Some(i64::from(acacia_asset::REGISTRY_SCHEMA))
     );
     let assets = registry["assets"].as_array().unwrap();
     assert_eq!(assets.len(), 1);

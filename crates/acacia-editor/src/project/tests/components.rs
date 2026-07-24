@@ -189,7 +189,7 @@ fn valid_test_wav_bytes() -> Vec<u8> {
 }
 
 fn assert_catalog_default_binding(project_dir: &Path, asset_id: &str, source_file: &Path) {
-    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let registry = read_test_registry(project_dir);
     let entry = registry
         .lookup(asset_id.parse::<AssetId>().unwrap())
         .unwrap();
