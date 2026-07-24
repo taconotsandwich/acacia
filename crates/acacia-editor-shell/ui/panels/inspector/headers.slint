@@ -307,12 +307,12 @@ export component SectionHeader inherits Rectangle {
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
     property <bool> can-toggle-enabled: root.node-target && root.item.script;
-    // ONE shared text column: the section title and the field-row labels beneath
-    // it both start at Theme.text-column, constant regardless of whether the
-    // section has an enable checkbox. The fold chevron sits in the leading gutter
-    // to the column's left; the optional enable checkbox moves to the trailing
-    // edge (just left of the component-actions button) so it never pushes the
-    // title off the shared column.
+    // Section titles own the outer text column at Theme.text-column, constant
+    // regardless of whether the section has an enable checkbox; the field-row
+    // labels beneath nest one Theme.indent-step deeper. The fold chevron sits in
+    // the leading gutter to the column's left; the optional enable checkbox moves
+    // to the trailing edge (just left of the component-actions button) so it
+    // never pushes the title off its column.
     property <length> chevron-x: Theme.content-inset;
     property <length> title-x: Theme.text-column;
     property <length> enable-check-width: root.can-toggle-enabled ? 18px : 0px;
