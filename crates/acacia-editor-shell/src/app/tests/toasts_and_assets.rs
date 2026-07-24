@@ -415,3 +415,31 @@ fn zoom_slider_is_the_single_grid_list_control() {
         "the Dense List menu item must snap the zoom to the 0.7 slider minimum"
     );
 }
+
+/// INVARIANT (Unity Project-window footer path): the useless header breadcrumb is
+/// gone and the location/selection text lives in the footer strip instead. The
+/// footer caption shows the live `selected-asset-path` when one is selected and
+/// otherwise falls back to the current folder scope as `Assets/<folder>` -- with
+/// NO spaces around the slash (the old spaced " / " concatenation is retired).
+#[test]
+fn footer_path_caption_shows_selection_then_folder_fallback() {
+    let assets_src = super::assets_ui_source();
+
+    // The header breadcrumb (and its spaced " / " concatenation) is removed.
+    assert!(
+        !assets_src.contains("\"Assets / \""),
+        "the spaced header breadcrumb concatenation must be gone"
+    );
+
+    // The footer caption prefers the live selection path from the status sink.
+    assert!(
+        assets_src.contains("EditorBridge.selected-asset-path != \"\""),
+        "the footer caption must show selected-asset-path when one is selected"
+    );
+    // Its fallback is the current folder scope with a spaceless slash.
+    assert!(
+        assets_src.contains("\"Assets/\" + EditorBridge.asset-browser-folder"),
+        "the footer caption must fall back to Assets/<folder> with no spaces around \
+         the slash"
+    );
+}

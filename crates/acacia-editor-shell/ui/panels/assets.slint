@@ -9,7 +9,8 @@ import { AssetContent } from "asset_content.slint";
 
 // Asset browser panel: a two-pane browser under one full-width header. The header
 // strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
-// carries the folder breadcrumb and a search field.
+// carries the full-width search field (the folder/selection path lives in the
+// footer strip now, Unity-style).
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
 // grid); a draggable splitter sets its width. The RIGHT side is a pure content
 // pane -- the wrapping thumbnail grid or dense list for assets directly in that
@@ -84,7 +85,8 @@ export component AssetsPanel inherits Rectangle {
     }
 
     // Full-width header strip: spans the WHOLE panel (over the folder pane too),
-    // matching Unity's Project window. The breadcrumb, then the search field.
+    // matching Unity's Project window. Search only -- the folder/selection path
+    // moved to the footer strip, so the search field spans the whole strip.
     Rectangle {
         x: 0px;
         y: 0px;
@@ -101,20 +103,12 @@ export component AssetsPanel inherits Rectangle {
             padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
-            // Breadcrumb: the current folder scope, the only textual indicator of
-            // which folder the grid/list is showing.
-            AlignedText {
-                text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-body;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
             // Search box: substring match on the asset name, scoped to the
             // current folder subtree. Empty shows the folder-scoped grid. The
             // glyph and field are direct layout children (no centering wrapper):
             // the strip padding centers the field box, mirroring the hierarchy
-            // filter.
+            // filter. With the breadcrumb gone, the field stretches to fill the
+            // whole strip; the glyph stays fixed at its left.
             Rectangle {
                 width: 14px;
                 Icon {
@@ -127,7 +121,7 @@ export component AssetsPanel inherits Rectangle {
                 }
             }
             Rectangle {
-                width: Math.min(320px, Math.max(168px, root.width / 4));
+                horizontal-stretch: 1;
                 height: Theme.field-height;
                 border-radius: Theme.control-radius;
                 border-width: 1px;
@@ -193,11 +187,14 @@ export component AssetsPanel inherits Rectangle {
         height: Math.max(0px, root.height - root.body-top - root.footer-height);
     }
 
-    // View-density footer: a status-strip band docked at the content region's
-    // bottom edge (Unity Project-window style), present in BOTH grid and list mode.
-    // Its right-aligned slider is now the single grid/list control -- it scales the
-    // thumbnail grid and, at its minimum, flips the browser into the dense list --
-    // streaming live during the drag (moved) and committing on release (edited).
+    // Footer strip: a status-strip band docked at the content region's bottom edge
+    // (Unity Project-window style), present in BOTH grid and list mode. On the LEFT,
+    // a dim path caption -- the selected asset's project path, or the current folder
+    // scope when nothing is selected. On the RIGHT, the density slider is the single
+    // grid/list control -- it scales the thumbnail grid and, at its minimum, flips
+    // the browser into the dense list -- streaming live during the drag (moved) and
+    // committing on release (edited). The caption is width-capped short of the slider
+    // so it never pushes into it.
     Rectangle {
         x: root.folder-pane-width;
         y: root.height - Theme.status-height;
@@ -210,7 +207,28 @@ export component AssetsPanel inherits Rectangle {
             height: 1px;
             background: Theme.border;
         }
-        FlatSlider {
+        // Path caption: the live selection path from the status sink
+        // (e.g. "assets/models/King.glb"), falling back to the current folder
+        // scope ("Assets" at root, else "Assets/<folder>" -- no spaces). Dim and
+        // small like the workspace status strip; elided and stopped short of the
+        // slider's left edge so it never overlaps it.
+        Text {
+            x: Theme.status-pad-h;
+            y: 0;
+            height: 100%;
+            width: Math.max(0px, zoom-slider.x - Theme.status-pad-h - Theme.spacing-norm);
+            text: EditorBridge.selected-asset-path != ""
+                ? EditorBridge.selected-asset-path
+                : (EditorBridge.asset-browser-folder == ""
+                    ? "Assets"
+                    : "Assets/" + EditorBridge.asset-browser-folder);
+            color: Theme.dim-text;
+            font-size: Theme.font-caption;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        zoom-slider := FlatSlider {
             x: parent.width - self.width - Theme.status-pad-h;
             y: (parent.height - self.height) / 2;
             width: 120px;
