@@ -497,10 +497,10 @@ export global Theme {
 
     // Inspector section-title column: section-header titles begin here, one step
     // right of the leading content inset so the fold chevron sits in the gutter
-    // to its left. The field-row labels beneath a section nest one indent step
-    // deeper (text-column + indent-step, see field_editor.slint) INSIDE their
-    // label column so they read as children of the section title while the value
-    // boxes stay put. One constant so section titles stay on the same x
+    // to its left. Section titles own this column; the field-row labels beneath
+    // a section do NOT nest under it — they hug the row's leading edge at a small
+    // 6px inset symmetric with the value area's 6px trailing inset (see
+    // field_editor.slint). One constant so section titles stay on the same x
     // regardless of whether the section carries an enable checkbox.
     out property <length> text-column: content-inset + 10px;
 

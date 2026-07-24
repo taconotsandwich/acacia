@@ -409,13 +409,14 @@ fn all_panel_insets_use_content_inset() {
         );
     }
 
-    // The inspector's field-row labels nest one indent step deeper than the
-    // shared section-title text column (Theme.text-column), so a section title
-    // reads as the parent of the fields beneath it. Pinning the exact expression
-    // guards against a regression back to a flat (or outdented-title) hierarchy.
+    // The inspector's field-row labels hug the row's leading edge at a 6px inset
+    // that mirrors the value area's 6px trailing inset, framing the row
+    // symmetrically; they are deliberately NOT nested under the section-title
+    // text column. Pinning the exact literal guards against a regression back to
+    // a nested (text-column + indent-step) label column.
     assert!(
-        inspector_src.contains("property <length> label-x: Theme.text-column + Theme.indent-step;"),
-        "inspector.slint must nest field labels one indent step inside the label column"
+        inspector_src.contains("property <length> label-x: 6px;"),
+        "inspector.slint must left-align field labels to a 6px inset symmetric with the value area's 6px trailing inset"
     );
 
     // No normalized header/row leading inset still uses the legacy per-strip
