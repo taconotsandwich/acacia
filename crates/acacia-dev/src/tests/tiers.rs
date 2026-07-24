@@ -440,6 +440,16 @@ fn release_tier_covers_build_contracts_before_release_builds() {
 }
 
 #[test]
+fn quality_tier_gates_architecture_and_supply_chain() {
+    let steps = quality_steps();
+    assert_eq!(steps.len(), 1);
+    assert!(steps
+        .iter()
+        .any(|step| step.args.contains(&"dependency_contract")));
+    assert_eq!(VerifyTier::Quality.steps(), quality_steps());
+}
+
+#[test]
 fn build_matrix_tier_has_no_sample_backed_player_targets() {
     let steps = build_matrix_steps();
     assert!(steps.is_empty());

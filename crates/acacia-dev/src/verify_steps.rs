@@ -6,3 +6,4 @@ include!("verify_steps/baseline.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/isolation.rs");
 include!("verify_steps/release.rs");
+include!("verify_steps/quality.rs");

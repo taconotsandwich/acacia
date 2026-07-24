@@ -11,8 +11,8 @@ use super::{
         all_steps, android_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
         editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
         gpu_shell_steps, gpu_steps, input_steps, linux_steps, mac_steps, physics_steps,
-        release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps, ui_mac_steps,
-        viewport_steps,
+        quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps,
+        ui_mac_steps, viewport_steps,
     },
 };
 
@@ -37,6 +37,7 @@ pub(crate) enum VerifyTier {
     DogfoodRuntime,
     FeatureIsolation,
     Release,
+    Quality,
     Mac,
     Linux,
     Android,
@@ -65,6 +66,7 @@ impl VerifyTier {
         Self::DogfoodRuntime,
         Self::FeatureIsolation,
         Self::Release,
+        Self::Quality,
         Self::Mac,
         Self::Linux,
         Self::Android,
@@ -93,13 +95,14 @@ impl VerifyTier {
             "dogfood-runtime" => Ok(Self::DogfoodRuntime),
             "feature-isolation" => Ok(Self::FeatureIsolation),
             "release" => Ok(Self::Release),
+            "quality" => Ok(Self::Quality),
             "mac" => Ok(Self::Mac),
             "linux" => Ok(Self::Linux),
             "android" => Ok(Self::Android),
             "all" => Ok(Self::AllAvailable),
             "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, mac, linux, android, all, or all-strict)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, android, all, or all-strict)"
             )),
         }
     }
@@ -125,6 +128,7 @@ impl VerifyTier {
             Self::DogfoodRuntime => "dogfood-runtime",
             Self::FeatureIsolation => "feature-isolation",
             Self::Release => "release",
+            Self::Quality => "quality",
             Self::Mac => "mac",
             Self::Linux => "linux",
             Self::Android => "android",
@@ -154,6 +158,7 @@ impl VerifyTier {
             Self::DogfoodRuntime => "Managed dogfood runtime checks",
             Self::FeatureIsolation => "Single-feature build isolation checks",
             Self::Release => "Release build and bundle contract checks",
+            Self::Quality => "Dependency-boundary, warnings, and supply-chain gates",
             Self::Mac => "macOS aggregate, allowing unavailable host requirements",
             Self::Linux => "Linux aggregate, allowing unavailable host requirements",
             Self::Android => "Android aggregate, allowing unavailable host requirements",
@@ -183,6 +188,7 @@ impl VerifyTier {
             Self::DogfoodRuntime => dogfood_runtime_steps(),
             Self::FeatureIsolation => feature_isolation_steps(),
             Self::Release => release_steps(),
+            Self::Quality => quality_steps(),
             Self::Mac => mac_steps(),
             Self::Linux => linux_steps(),
             Self::Android => android_steps(),

@@ -23,6 +23,7 @@ libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor" }
+cargo_metadata = { workspace = true }
 
 [[bin]]
 name = "acacia-dev"

@@ -20,6 +20,7 @@ fn parses_verify_tiers() {
         ("dogfood-runtime", VerifyTier::DogfoodRuntime),
         ("feature-isolation", VerifyTier::FeatureIsolation),
         ("release", VerifyTier::Release),
+        ("quality", VerifyTier::Quality),
         ("mac", VerifyTier::Mac),
         ("linux", VerifyTier::Linux),
         ("android", VerifyTier::Android),
