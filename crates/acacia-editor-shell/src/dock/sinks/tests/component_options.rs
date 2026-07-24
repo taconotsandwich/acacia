@@ -196,8 +196,7 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
 #[test]
 fn component_options_for_general_node_offer_only_any_and_general() {
     use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-        DescriptorKey,
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
     };
     use acacia_api_manifest::DescriptorManifest;
     use acacia_editor::state::{NodeDimension, ScriptDimension};

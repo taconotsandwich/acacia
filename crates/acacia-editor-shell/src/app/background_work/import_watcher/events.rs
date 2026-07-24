@@ -9,10 +9,13 @@ use acacia_import::{ArtifactChangeKind, ImportOutcome};
 
 pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
 
+/// New manifest bytes plus the importable extensions they declare.
+pub(super) type ManifestChange = (Vec<u8>, HashSet<String>);
+
 pub(super) fn importable_extensions_if_packages_changed(
     project_dir: &Path,
     previous_manifest_bytes: &[u8],
-) -> Result<Option<(Vec<u8>, HashSet<String>)>, String> {
+) -> Result<Option<ManifestChange>, String> {
     let manifest_bytes =
         std::fs::read(project_dir.join("acacia.toml")).map_err(|error| error.to_string())?;
     if manifest_bytes == previous_manifest_bytes {

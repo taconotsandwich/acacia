@@ -45,7 +45,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 #[cfg(test)]
-use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
+use acacia_api_desc::ComponentCategory;
 #[cfg(test)]
 use acacia_editor::asset_tree::FolderNode;
 use acacia_editor::session::EditorRefreshHint;
