@@ -439,7 +439,15 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
         Step::command(
             "tilemap shader parse tests",
             "cargo",
-            vec!["test", "-p", "acacia-tilemap", "--test", "shader_parse"],
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "shader_parse",
+                "--features",
+                "shader-authoring",
+            ],
         )
         .with_timeout(Duration::from_secs(180)),
     ]
