@@ -197,7 +197,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             },
         )?;
     }
-    let registry = super::authoring_registry::authoring_component_registry();
+    let authoring = super::authoring_registry::authoring_components();
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -205,8 +205,13 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path =
-                    pack_node_file(ctx, &entry, field_map.as_ref(), &script_references, &registry)?;
+                let out_path = pack_node_file(
+                    ctx,
+                    &entry,
+                    field_map.as_ref(),
+                    &script_references,
+                    &authoring,
+                )?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -223,7 +228,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             &startup_path,
             field_map.as_ref(),
             &script_references,
-            &registry,
+            &authoring,
         )?;
         if packed_outputs.insert(out_path) {
             count += 1;
@@ -239,7 +244,7 @@ fn pack_node_file(
     source_path: &Path,
     field_map: Option<&FieldMapResource>,
     script_references: &ScriptReferenceFieldRegistry,
-    registry: &acacia_node::NodeComponentRegistry,
+    authoring: &super::authoring_registry::AuthoringComponents,
 ) -> Result<PathBuf, CliError> {
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
@@ -268,12 +273,25 @@ fn pack_node_file(
         })?;
     // Players decode only descriptor-id component keys, so authored names
     // must leave the build in canonical form or fail here, not at boot.
-    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, registry);
+    let (tree_file, issues) =
+        acacia_node::canonicalize_node_components(&tree_file, &authoring.registry);
     if !issues.is_empty() {
         return Err(CliError::Other(format!(
             "failed to canonicalize components in {}: {}",
             source_path.display(),
             issues.join("; ")
+        )));
+    }
+    // The authoring registry is a superset of every engine package, so a
+    // component from a package this game disables canonicalizes fine but no
+    // player could decode it. Fail the build here, naming the fix.
+    let package_issues = authoring
+        .validate_enabled_packages(&tree_file, |package| ctx.engine_packages.contains(package));
+    if !package_issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "unpackable components in {}: {}",
+            source_path.display(),
+            package_issues.join("; ")
         )));
     }
     let mut out_path = ctx

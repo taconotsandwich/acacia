@@ -224,6 +224,7 @@ name = "acacia-build"
 version = "0.1.0"
 dependencies = [
  "acacia-animation",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
