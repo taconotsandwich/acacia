@@ -6,6 +6,10 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use super::access::{invalid_handle, owner, validate_live_owner, with_bound_world_mut};
 use super::input::graph_from_raw;
 
+/// # Safety
+///
+/// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
+/// `out_handle` must point to a writable `u64`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_behavior_create(
     entity: FfiEntity,

@@ -98,6 +98,10 @@ pub extern "C" fn acacia_windows_count() -> i32 {
     })
 }
 
+/// # Safety
+///
+/// When non-null, `out_ids` must point to at least `out_len` writable `u64`
+/// values.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
     if out_len < 0 {
@@ -126,6 +130,11 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
     required
 }
 
+/// # Safety
+///
+/// `descriptor` must point to a readable `FfiWindowDescriptor` whose `title_ptr`
+/// spans `title_len` readable UTF-8 bytes. `out_window_id` must point to a
+/// writable `u64`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_window_create(
     descriptor: *const FfiWindowDescriptor,

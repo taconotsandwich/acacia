@@ -41,6 +41,10 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
 /// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
 /// is zero, no bytes are written. Returns 0 when the handle has no error and
 /// -1 when the handle is invalid.
+///
+/// # Safety
+///
+/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
     if out_len < 0 {

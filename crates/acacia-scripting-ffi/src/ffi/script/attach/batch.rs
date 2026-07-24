@@ -26,6 +26,10 @@ pub(super) enum AttachPanicCleanup {
     ReleaseManaged,
 }
 
+/// # Safety
+///
+/// `world` must be null or a valid, exclusively-borrowable pointer to a live
+/// `World` for the duration of the call.
 pub unsafe fn acacia_script_attach_batch_to_world(
     world: *mut acacia_ecs::World,
     requests: &[(FfiEntity, FfiScriptTypeId, FfiGCHandle)],

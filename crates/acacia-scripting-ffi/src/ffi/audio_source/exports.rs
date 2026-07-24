@@ -19,6 +19,10 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
     audio_source_add::<AudioSource3DDomain>(entity)
 }
 
+/// # Safety
+///
+/// `options` must be null or point to a readable `FfiAudioPlayOptions`.
+/// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source3d_play(
@@ -67,6 +71,9 @@ pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusC
     })
 }
 
+/// # Safety
+///
+/// `out` must point to a writable `FfiAudioSource`.
 #[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source3d_get(
@@ -76,6 +83,9 @@ pub unsafe extern "C" fn acacia_audio_source3d_get(
     audio_source_get::<AudioSource3DDomain>(entity, out)
 }
 
+/// # Safety
+///
+/// `data` must point to a readable `FfiAudioSource`.
 #[cfg(feature = "internal-core3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source3d_set(
@@ -97,6 +107,10 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
     audio_source_add::<AudioSource2DDomain>(entity)
 }
 
+/// # Safety
+///
+/// `options` must be null or point to a readable `FfiAudioPlayOptions`.
+/// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source2d_play(
@@ -145,6 +159,9 @@ pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusC
     })
 }
 
+/// # Safety
+///
+/// `out` must point to a writable `FfiAudioSource`.
 #[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source2d_get(
@@ -154,6 +171,9 @@ pub unsafe extern "C" fn acacia_audio_source2d_get(
     audio_source_get::<AudioSource2DDomain>(entity, out)
 }
 
+/// # Safety
+///
+/// `data` must point to a readable `FfiAudioSource`.
 #[cfg(feature = "internal-core2d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_audio_source2d_set(

@@ -5,6 +5,10 @@ use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_data, write_output};
 
+/// # Safety
+///
+/// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
+/// point to at least `buf_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_options_load(
     type_id: u32,
@@ -37,6 +41,10 @@ pub unsafe extern "C" fn acacia_options_load(
     })
 }
 
+/// # Safety
+///
+/// `data` must point to `data_len` readable bytes, or be null when `data_len`
+/// is zero.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_options_save(
     type_id: u32,
@@ -68,6 +76,9 @@ pub unsafe extern "C" fn acacia_options_save(
     })
 }
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
     with_world_mut(|world| {

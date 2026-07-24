@@ -21,6 +21,8 @@ fn event_type(kind: &VideoEventKind) -> u8 {
 
 /// Drain queued video lifecycle events.
 ///
+/// # Safety
+///
 /// `out_events` must point to `out_capacity` writable events when capacity is
 /// greater than zero. The function drains the events it copies.
 #[no_mangle]

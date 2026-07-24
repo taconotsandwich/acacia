@@ -34,9 +34,9 @@ fn read_current_value(
             #[cfg(feature = "internal-core3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                return Some(TweenValue {
+                Some(TweenValue {
                     vec3_val: lt.position,
-                });
+                })
             }
             #[cfg(not(feature = "internal-core3d"))]
             {
@@ -47,9 +47,9 @@ fn read_current_value(
             #[cfg(feature = "internal-core3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                return Some(TweenValue {
+                Some(TweenValue {
                     quat_val: lt.rotation,
-                });
+                })
             }
             #[cfg(not(feature = "internal-core3d"))]
             {
@@ -68,7 +68,7 @@ fn read_current_value(
             #[cfg(feature = "internal-core3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                return Some(TweenValue { vec3_val: lt.scale });
+                Some(TweenValue { vec3_val: lt.scale })
             }
             #[cfg(not(feature = "internal-core3d"))]
             {
@@ -87,9 +87,9 @@ fn read_current_value(
             #[cfg(feature = "internal-core3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                return Some(TweenValue {
+                Some(TweenValue {
                     f32_val: lt.scale.x,
-                });
+                })
             }
             #[cfg(not(feature = "internal-core3d"))]
             {

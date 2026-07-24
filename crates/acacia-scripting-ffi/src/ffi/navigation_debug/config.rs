@@ -43,6 +43,9 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
     }
 }
 
+/// # Safety
+///
+/// `out_flags` must point to a writable `u32`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_debug_get_flags(out_flags: *mut u32) -> StatusCode {
     if out_flags.is_null() {
@@ -91,6 +94,9 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
     }
 }
 
+/// # Safety
+///
+/// `out_alpha` must point to a writable `f32`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: *mut f32) -> StatusCode {
     if out_alpha.is_null() {

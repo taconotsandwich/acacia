@@ -5,6 +5,9 @@ use acacia_scripting_core::StatusCode;
 
 use super::helpers::material_id_from_halves;
 
+/// # Safety
+///
+/// World pointer must be set.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_material_create_unlit(
     id_lo: u64,

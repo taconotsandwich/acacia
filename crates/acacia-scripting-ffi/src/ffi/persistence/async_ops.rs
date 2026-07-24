@@ -62,6 +62,11 @@ fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) 
     handle
 }
 
+/// # Safety
+///
+/// `data` must point to `data_len` readable bytes, or be null when `data_len`
+/// is zero. `metadata_keys` and `metadata_values` must each point to
+/// `metadata_count` NUL-terminated UTF-8 string pointers, or be null when zero.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_write_async(
     slot_index: u32,
@@ -192,6 +197,11 @@ pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
     }
 }
 
+/// # Safety
+///
+/// `out_written`, `out_schema_version`, and `out_bool` must each point to a
+/// writable value of their type. When non-null, `out_buf` must point to at
+/// least `buf_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_async_take(
     handle: u64,

@@ -135,6 +135,9 @@ fn apply_component(vp: &mut VideoPlayer, write: VideoTransportWrite) {
     vp.desired_state = write.desired_state;
 }
 
+/// # Safety
+///
+/// `out` must point to a writable `FfiVideoPlayer`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_get(
     entity: FfiEntity,
@@ -181,6 +184,9 @@ pub unsafe extern "C" fn acacia_video_player_get(
     }
 }
 
+/// # Safety
+///
+/// `data` must point to a readable `FfiVideoPlayer`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_set(
     entity: FfiEntity,

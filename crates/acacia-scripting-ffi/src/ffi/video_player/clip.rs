@@ -7,6 +7,9 @@ use crate::ffi::asset::typed_asset_handle;
 
 use super::COMPONENT_NAME;
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_set_clip(
     entity: FfiEntity,
@@ -41,6 +44,9 @@ pub unsafe extern "C" fn acacia_video_player_set_clip(
     }
 }
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_clear_clip(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {

@@ -5,6 +5,11 @@ use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_data, read_metadata, write_output};
 
+/// # Safety
+///
+/// `data` must point to `data_len` readable bytes, or be null when `data_len`
+/// is zero. `metadata_keys` and `metadata_values` must each point to
+/// `metadata_count` NUL-terminated UTF-8 string pointers, or be null when zero.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_write(
     slot_index: u32,
@@ -43,6 +48,10 @@ pub unsafe extern "C" fn acacia_save_write(
     })
 }
 
+/// # Safety
+///
+/// `out_written` and `out_schema_version` must each point to a writable `u32`.
+/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_read(
     slot_index: u32,
@@ -85,6 +94,10 @@ pub unsafe extern "C" fn acacia_save_read(
     })
 }
 
+/// # Safety
+///
+/// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
+/// point to at least `buf_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_list_slots(
     out_buf: *mut u8,
@@ -115,6 +128,9 @@ pub unsafe extern "C" fn acacia_save_list_slots(
     })
 }
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     with_world_mut(|world| {
@@ -133,6 +149,9 @@ pub unsafe extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     })
 }
 
+/// # Safety
+///
+/// `out_exists` must point to a writable `u8`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_exists(slot_index: u32, out_exists: *mut u8) -> StatusCode {
     if out_exists.is_null() {

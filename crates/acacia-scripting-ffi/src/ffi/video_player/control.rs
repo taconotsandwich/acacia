@@ -5,6 +5,9 @@ use acacia_video::VideoPlayer;
 
 use super::COMPONENT_NAME;
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_seek(entity: FfiEntity, seconds: f64) -> StatusCode {
     match with_world_mut(|world| {
@@ -32,6 +35,9 @@ pub unsafe extern "C" fn acacia_video_player_seek(entity: FfiEntity, seconds: f6
     }
 }
 
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_seek_frame(
     entity: FfiEntity,

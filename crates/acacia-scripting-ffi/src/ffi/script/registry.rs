@@ -63,6 +63,11 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
     }
 }
 
+/// # Safety
+///
+/// `read_keys` and `write_keys` must each point to `read_key_count * 2` and
+/// `write_key_count * 2` readable `u64` values respectively, or be null when
+/// the paired count is zero.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
     type_id: FfiScriptTypeId,

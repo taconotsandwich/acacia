@@ -153,6 +153,10 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 
 /// Clear (empty) the polygon of a `ShadowCaster2D` component without removing
 /// the component from the entity. An empty shape disables shadow casting.
+///
+/// # Safety
+///
+/// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {

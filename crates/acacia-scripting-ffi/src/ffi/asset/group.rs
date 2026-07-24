@@ -183,6 +183,10 @@ pub unsafe extern "C" fn acacia_group_error_id(
 /// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
 /// is zero, no bytes are written. Returns -1 when the handle or index is
 /// invalid.
+///
+/// # Safety
+///
+/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_group_error_message(
     handle: u64,

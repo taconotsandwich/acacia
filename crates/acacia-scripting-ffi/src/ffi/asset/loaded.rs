@@ -62,6 +62,10 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
 }
 
 /// Copy loaded `TextAsset` UTF-8 text.
+///
+/// # Safety
+///
+/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_text_asset_text(
     handle: u64,

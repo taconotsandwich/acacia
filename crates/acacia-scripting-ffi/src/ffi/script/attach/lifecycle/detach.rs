@@ -45,6 +45,10 @@ pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptType
     detach_from_bound_world(entity, type_id, true)
 }
 
+/// # Safety
+///
+/// `world` must be null or a valid, exclusively-borrowable pointer to a live
+/// `World` for the duration of the call.
 pub unsafe fn acacia_script_detach_for_reload_from_world(
     world: *mut World,
     entity: FfiEntity,
@@ -57,6 +61,10 @@ pub unsafe fn acacia_script_detach_for_reload_from_world(
     detach_from_world(unsafe { &mut *world }, entity, type_id, false)
 }
 
+/// # Safety
+///
+/// `world` must be null or a valid, exclusively-borrowable pointer to a live
+/// `World` for the duration of the call.
 pub unsafe fn acacia_script_detach_from_world(
     world: *mut World,
     entity: FfiEntity,

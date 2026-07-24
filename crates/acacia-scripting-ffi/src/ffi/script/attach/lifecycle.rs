@@ -29,6 +29,10 @@ struct EnabledDispatch {
     wave: ManagedLifecycleEventWave,
 }
 
+/// # Safety
+///
+/// `world` must be null or a valid, exclusively-borrowable pointer to a live
+/// `World` for the duration of the call.
 pub unsafe fn acacia_script_remove_placeholder_from_world(
     world: *mut acacia_ecs::World,
     entity: FfiEntity,

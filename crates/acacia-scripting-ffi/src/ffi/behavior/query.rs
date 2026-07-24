@@ -4,6 +4,9 @@ use acacia_scripting_core::{FfiBehaviorState, FfiEntity, StatusCode};
 use super::access::{owner, with_instance};
 use super::wire::encode_state;
 
+/// # Safety
+///
+/// `out_state` must point to a writable `FfiBehaviorState`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_behavior_get_state(
     entity: FfiEntity,

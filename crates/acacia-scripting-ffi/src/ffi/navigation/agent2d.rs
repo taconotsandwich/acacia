@@ -150,6 +150,10 @@ pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) 
 }
 
 /// Read the current velocity of the entity's NavMeshAgent2D.
+///
+/// # Safety
+///
+/// `out` must point to a writable `FfiVec2`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
     entity: FfiEntity,
@@ -181,6 +185,10 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
 }
 
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D.
+///
+/// # Safety
+///
+/// `out` must point to a writable `FfiVec2`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
     entity: FfiEntity,
@@ -277,6 +285,10 @@ pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
 }
 
 /// Read the destination of the entity's NavMeshAgent2D.
+///
+/// # Safety
+///
+/// `out` must point to a writable `FfiVec2`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
     entity: FfiEntity,
@@ -336,6 +348,12 @@ pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f3
 }
 
 /// Copy the entity's NavMeshAgent2D path into the caller buffer.
+///
+/// # Safety
+///
+/// When non-null, `out_waypoints` must point to at least `out_capacity`
+/// writable `FfiVec2` slots, and each of `out_count`, `out_is_complete`, and
+/// `out_total_length` must point to a writable value of its type.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
     entity: FfiEntity,
