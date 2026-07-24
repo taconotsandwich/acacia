@@ -400,7 +400,7 @@ fn all_panel_insets_use_content_inset() {
     // so every indent level shifts together; deeper columns add their delta.
     for needle in [
         "property <length> checkbox-x: Theme.content-inset;",
-        "property <length> chevron-x: Theme.content-inset;",
+        "property <length> chevron-x: Theme.content-inset / 2;",
         "property <length> leading-padding: Theme.content-inset;",
     ] {
         assert!(

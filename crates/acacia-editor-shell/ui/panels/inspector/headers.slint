@@ -307,14 +307,16 @@ export component SectionHeader inherits Rectangle {
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
     property <bool> can-toggle-enabled: root.node-target && root.item.script;
-    // Section titles own the outer text column at Theme.text-column, constant
-    // regardless of whether the section has an enable checkbox; the field-row
-    // labels beneath nest one Theme.indent-step deeper. The fold chevron sits in
-    // the leading gutter to the column's left; the optional enable checkbox moves
+    // Section titles outdent to the leading content inset (Theme.content-inset),
+    // constant regardless of whether the section has an enable checkbox, so a
+    // title reads as the parent of the field rows below it WITHOUT spending any
+    // field-row width -- the field labels keep the shared text column one step to
+    // the title's right. The fold chevron shrinks into the narrow gutter left of
+    // the title (centered at half the inset); the optional enable checkbox moves
     // to the trailing edge (just left of the component-actions button) so it
     // never pushes the title off its column.
-    property <length> chevron-x: Theme.content-inset;
-    property <length> title-x: Theme.text-column;
+    property <length> chevron-x: Theme.content-inset / 2;
+    property <length> title-x: Theme.content-inset;
     property <length> enable-check-width: root.can-toggle-enabled ? 18px : 0px;
     property <length> enable-check-gap: root.can-toggle-enabled ? Theme.spacing-norm : 0px;
     property <length> check-x: root.width - root.action-right - root.action-button-width - root.enable-check-width;
@@ -344,12 +346,14 @@ export component SectionHeader inherits Rectangle {
     }
 
     DisclosureChevron {
-        // Fold chevron in the leading gutter: its glyph is centered on the shared
-        // content inset, so it sits to the LEFT of the title's text column.
+        // Fold chevron tucked into the narrow gutter left of the outdented title:
+        // a compact glyph centered on chevron-x and sized to fill the leading
+        // content inset, so it sits to the LEFT of the title without crowding it.
         x: root.chevron-x - self.width / 2;
         y: 0;
-        width: Theme.icon-size-sm + Theme.spacing-tight;
+        width: Theme.content-inset;
         height: 100%;
+        icon-size: Theme.content-inset;
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
         toggled => {
