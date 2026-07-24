@@ -495,11 +495,12 @@ export global Theme {
     // their delta on top, so relative offsets between levels are preserved.
     out property <length> content-inset: 8px;
 
-    // Shared inspector text column: section-header titles and the field-row
-    // labels beneath them both begin here, one step right of the leading content
-    // inset so the fold chevron sits in the gutter to its left. One constant so a
-    // section title and the labels under it stay on the same x regardless of
-    // whether the section carries an enable checkbox.
+    // Inspector section-title column: section-header titles begin here, one step
+    // right of the leading content inset so the fold chevron sits in the gutter
+    // to its left. The field-row labels beneath a section nest one indent step
+    // deeper (text-column + indent-step, see field_editor.slint) so they read as
+    // children of the section title. One constant so section titles stay on the
+    // same x regardless of whether the section carries an enable checkbox.
     out property <length> text-column: content-inset + 10px;
 
     // Header/toolbar strip insets (the dense action strips atop each panel).
