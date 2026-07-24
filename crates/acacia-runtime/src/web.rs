@@ -17,7 +17,7 @@ use crate::{
     logging::init_logging,
     plugins,
     project_time::configure_fixed_timestep,
-    world_boot::load_startup_node_bytes,
+    world_boot::{apply_project_renderer_merge, load_startup_node_bytes},
     RuntimeConfig, RuntimeError,
 };
 #[cfg(feature = "scripting")]
@@ -166,6 +166,13 @@ async fn build_web_app(
                     .map_err(RuntimeError::Web)?;
             }
         }
+        // Merge the project's build-compiled camera renderer onto the
+        // plugin-assembled pipeline before loading the startup node, the same
+        // additive merge the native players run. Previously the web boot decoded
+        // the baked payload and dropped it; the wasm player now honors it. The
+        // web module only compiles with `acacia-render`, so the merge fn is
+        // always present here.
+        apply_project_renderer_merge(&mut app.world, &config).map_err(RuntimeError::Web)?;
         if let Some((path, bytes)) = startup_node {
             load_startup_node_bytes(app, &path, &bytes)?;
             tracing::info!("loaded startup node {path}");

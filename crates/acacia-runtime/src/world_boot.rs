@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "acacia-render"))]
 use crate::RuntimeConfig;
 use crate::RuntimeError;
 
@@ -251,79 +251,31 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 /// pipeline. The producer (`acacia-build`) resolves the project's selected
 /// camera renderer asset (2D or 3D) plus its feature assets and bakes the
 /// compiled `PipelineConfig` into the runtime manifest; this decodes that
-/// payload and layers its features onto the live `RenderPipeline` through the
-/// render crate's composition authority. There is no C#-at-boot renderer
-/// resolution -- the managed roundtrip this replaced is gone.
+/// payload and merges its features onto the live `RenderPipeline` through the
+/// render crate's constructor registry, which each render package populated
+/// during its plugin build. There is no C#-at-boot renderer resolution -- the
+/// managed roundtrip this replaced is gone.
 ///
-/// Called once during boot (see `boot_project`), before the startup node and
-/// first frame, and only when the `acacia-render` feature is compiled in: a
-/// renderer-less binary has no pipeline to merge onto. A clean no-op when the
-/// project baked no renderer payload (the plugin default stands). A malformed
-/// payload, an unknown feature id, or a renderer/dimension mismatch is a hard
-/// startup failure.
-#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
+/// Called once during boot on every player -- native C#-script, native
+/// Rust-script, and wasm -- before the startup node and first frame, and only
+/// when the `acacia-render` feature is compiled in: a renderer-less binary has
+/// no pipeline to merge onto. A clean no-op when the project baked no renderer
+/// payload (the plugin default stands). A malformed payload, an unknown feature
+/// id, or a missing registry/pipeline is a hard failure. The error type is the
+/// portable `String` because `RuntimeError::Startup` is absent on wasm.
+#[cfg(feature = "acacia-render")]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
-) -> Result<(), RuntimeError> {
+) -> Result<(), String> {
     let Some(payload) = config.renderer_pipeline.as_deref() else {
         return Ok(());
     };
-    let pipeline = acacia_render::PipelineConfig::from_binary(payload).map_err(|error| {
-        RuntimeError::Startup(format!(
-            "baked renderer pipeline payload is malformed: {error}"
-        ))
-    })?;
-    apply_compiled_renderer(world, &pipeline)
-}
-
-/// Merge a decoded renderer pipeline onto the live pipeline through the render
-/// crate's composition authority (reached via the scripting-FFI feature
-/// builder, the single crate that constructs the concrete downstream features).
-///
-/// Available whenever the build carries scripting plus at least one renderer
-/// package: the feature builder constructs 2D features (render2d, ui overlays)
-/// under `acacia-render2d` and the full 3D stack under `acacia-render3d`, so a
-/// 2D-only player can honor an authored 2D camera renderer.
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    feature = "acacia-render",
-    feature = "scripting",
-    any(feature = "acacia-render2d", feature = "acacia-render3d")
-))]
-fn apply_compiled_renderer(
-    world: &mut acacia_ecs::World,
-    pipeline: &acacia_render::PipelineConfig,
-) -> Result<(), RuntimeError> {
-    acacia_script_cs::ffi::render_pipeline::apply_project_pipeline(world, pipeline)
-        .map_err(RuntimeError::Startup)?;
+    let pipeline = acacia_render::PipelineConfig::from_binary(payload)
+        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))?;
+    acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
-}
-
-/// Fallback for render-capable builds without the concrete feature builder. The
-/// builder lives in the scripting-FFI crate and needs both `scripting` and a
-/// renderer package (`acacia-render2d` or `acacia-render3d`) to construct any
-/// authored feature; a render-core-only or scripting-less build has neither. A
-/// baked payload cannot be honored here, so surface it as a hard failure rather
-/// than silently dropping the authored renderer.
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    feature = "acacia-render",
-    not(all(
-        feature = "scripting",
-        any(feature = "acacia-render2d", feature = "acacia-render3d")
-    ))
-))]
-fn apply_compiled_renderer(
-    _world: &mut acacia_ecs::World,
-    _pipeline: &acacia_render::PipelineConfig,
-) -> Result<(), RuntimeError> {
-    Err(RuntimeError::Startup(
-        "project baked a renderer pipeline, but this build lacks the render feature builder \
-         (requires scripting plus a renderer package: acacia-render2d or acacia-render3d)"
-            .to_string(),
-    ))
 }
 
 #[cfg(all(test, feature = "server"))]

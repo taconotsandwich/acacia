@@ -148,8 +148,6 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     // Cache C#-consumed project settings into the managed DataBridge under their
     // `settings://<stem>` stable ids. Native providers were already applied as
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
-    // Must run before the renderer merge below, which resolves the project's
-    // configured renderer through that managed lookup.
     #[cfg(feature = "scripting")]
     if let Err(error) =
         acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir)
@@ -159,9 +157,11 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     }
     // Additive startup merge: layer the project's authored camera renderer --
     // compiled to a binary payload at build time and carried in the runtime
-    // config -- onto the plugin-assembled pipeline, before the startup node and
-    // first frame. A clean no-op when the build baked no renderer for the active
-    // camera source; a loud, fatal-looking error on mismatch/unknown feature.
+    // config -- onto the plugin-assembled pipeline through the render crate's
+    // constructor registry, before the startup node and first frame. A clean
+    // no-op when the build baked no renderer for the active camera source; a
+    // loud failure on a malformed payload, an unknown feature, or a build whose
+    // packages registered no constructors.
     //
     // Only invoked when this binary has a renderer at all. Headless/server
     // builds compile the render feature out of the host entirely, so there is no
@@ -169,7 +169,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     // promises for renderer-less runs.
     #[cfg(feature = "acacia-render")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
-        StartupFailure::record(app, error.to_string());
+        StartupFailure::record(app, error);
         return;
     }
     if let Err(err) = load_startup_node(app, data_dir, &config) {
