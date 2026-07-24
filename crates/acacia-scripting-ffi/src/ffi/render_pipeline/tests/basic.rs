@@ -245,6 +245,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         false,
     );
     world.insert_resource(pipeline);
+    world.insert_resource(populated_registry());
     set_world_ptr(&mut world as *mut World);
 
     let config = br#"type = "AcaciaRenderer3DAsset"

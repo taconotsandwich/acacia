@@ -1,6 +1,5 @@
 use acacia_material::SkyboxCubemapConfig;
-#[cfg(all(feature = "acacia-render2d", feature = "acacia-ui"))]
-use acacia_render::feature::PipelineSlot;
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::shadow::{ShadowConfig, ShadowQuality};
 use acacia_render::RenderTargetSettings;
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
@@ -24,10 +23,24 @@ impl RenderFeature for TestFeature {
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }
 
+/// Populate a constructor registry from the render packages compiled into this
+/// build, matching the boot path: the full-replace FFI can only construct
+/// features whose package plugin registered a constructor.
+fn populated_registry() -> RenderFeatureConstructorRegistry {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    acacia_material::register_authored_feature_constructors(&mut registry);
+    #[cfg(feature = "acacia-ui")]
+    acacia_ui_paint::register_authored_feature_constructors(&mut registry);
+    #[cfg(feature = "acacia-render2d")]
+    acacia_render2d::render_plugin::register_authored_feature_constructors(&mut registry);
+    registry
+}
+
 fn setup_empty() -> World {
     clear_world_ptr();
     let mut world = World::new();
     world.insert_resource(RenderPipeline::new());
+    world.insert_resource(populated_registry());
     world
 }
 
@@ -44,6 +57,7 @@ fn setup_populated() -> World {
         display_name: "Tonemapping",
     }));
     world.insert_resource(pipeline);
+    world.insert_resource(populated_registry());
     world
 }
 
@@ -69,27 +83,5 @@ unsafe fn acacia_render_pipeline_apply_config(
     unsafe { super::acacia_render_pipeline_apply_config(payload.as_ptr(), payload.len() as i32) }
 }
 
-/// Bake a readable authoring fixture and apply it additively through the render
-/// crate's merge authority -- the exact path the boot consumer takes -- mapping
-/// the outcome to the same status codes so the fixtures below can assert them.
-unsafe fn apply_render_config_additive(source_ptr: *const u8, source_len: i32) -> StatusCode {
-    use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-
-    let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
-    let source = std::str::from_utf8(source).expect("test config must be UTF-8");
-    let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
-    let payload = acacia_binary::binary_value::encode(&value);
-    let config = match acacia_render::PipelineConfig::from_binary(&payload) {
-        Ok(config) => config,
-        Err(_) => return StatusCode::InvalidArgument,
-    };
-    with_world_mut(|world| match apply_project_pipeline(world, &config) {
-        Ok(()) => StatusCode::Ok,
-        Err(_) => StatusCode::InvalidArgument,
-    })
-    .unwrap_or(StatusCode::InternalError)
-}
-
 include!("tests/basic.rs");
 include!("tests/configuration.rs");
-include!("tests/additive.rs");

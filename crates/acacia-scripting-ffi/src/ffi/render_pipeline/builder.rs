@@ -8,14 +8,15 @@ use acacia_render::config::{
 use acacia_render::shadow::{ShadowConfig, ShadowQuality};
 #[cfg(feature = "acacia-render3d")]
 use acacia_render::IndirectDrawConfig;
-use acacia_render::{PipelineConfig, RenderPipeline, RenderTargetSettings};
+use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline, RenderTargetSettings};
 
-use super::builtin::builtin_feature_with_context;
 // The full-replace builder configures shadows, indirect draw, and the skybox
 // cubemap through these helpers; every one of those subjects is a 3D-only
-// concrete feature, so the helpers are unused in a render2d-only build.
+// concrete feature, so the helpers are unused in a render2d-only build. They
+// live with the render packages now, so this crate reads authored settings the
+// same way every player does.
 #[cfg(feature = "acacia-render3d")]
-use super::settings::{
+use acacia_render::config::settings::{
     indirect_draw_config_from_settings, setting_f32_in_range, setting_non_negative_f32,
     setting_positive_f32, setting_string, setting_u32, setting_u32_at_least, setting_u32_in_range,
 };
@@ -163,7 +164,20 @@ fn shadow_quality_defaults(quality: ShadowQuality) -> ShadowConfig {
     config
 }
 
-pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<BuiltPipeline, String> {
+/// Build the wholesale-replacement pipeline from a compiled `PipelineConfig`.
+///
+/// `build_feature` constructs the concrete `RenderFeature` for an authored id;
+/// the caller injects a registry-backed closure so a script can only construct
+/// features whose package plugin is actually in the composition -- the concrete
+/// feature types live downstream of this crate.
+pub(super) fn build_pipeline_from_config(
+    config: &PipelineConfig,
+    mut build_feature: impl FnMut(
+        &str,
+        &acacia_binary::Table,
+        RendererContext,
+    ) -> Result<Box<dyn RenderFeature>, String>,
+) -> Result<BuiltPipeline, String> {
     let mut pipeline = RenderPipeline::new();
     #[cfg(feature = "acacia-render3d")]
     let mut shadow_config = None;
@@ -214,11 +228,7 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
             skybox_config = skybox_config_from_settings(&feature_config.settings)?;
         }
 
-        let feature = builtin_feature_with_context(
-            &feature_config.id,
-            &feature_config.settings,
-            builtin_context,
-        )?;
+        let feature = build_feature(&feature_config.id, &feature_config.settings, builtin_context)?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
     }
     if let Err(errors) = pipeline.validate() {

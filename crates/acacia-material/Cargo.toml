@@ -36,6 +36,11 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The authored-merge test drives apply_authored_pipeline through a registry
+# populated by every render package that owns catalog features, so it needs the
+# UI and 2D packages' concrete features and register fns.
+acacia-render2d = { path = "../acacia-render2d" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
 toml = { workspace = true, features = ["parse", "display"] }
 half.workspace = true
 insta.workspace = true
