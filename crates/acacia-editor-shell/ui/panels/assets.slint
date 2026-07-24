@@ -13,9 +13,11 @@ import { AssetContent } from "asset_content.slint";
 // footer strip now, Unity-style).
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
 // grid); a draggable splitter sets its width. The RIGHT side is a pure content
-// pane -- the wrapping thumbnail grid or dense list for assets directly in that
-// folder (asset rename, labels, and state live in the Inspector header now, so
-// the content pane reads like an OS file explorer). Creation, import, and refresh
+// pane -- the wrapping thumbnail grid or dense list listing every asset under the
+// current folder scope RECURSIVELY (so the root scope reads as the whole project),
+// while folder tiles stay direct children for navigation (asset rename, labels, and
+// state live in the Inspector header now, so the content pane reads like an OS file
+// explorer). Creation, import, and refresh
 // live in the browser right-click context menu; grid/list density is driven by the
 // footer zoom slider (leftmost = dense list, Unity-style), with an explicit View
 // menu in that same right-click menu. Content only; the titled frame / tab header is
@@ -104,7 +106,7 @@ export component AssetsPanel inherits Rectangle {
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
             // Search box: substring match on the asset name, scoped to the
-            // current folder subtree. Empty shows the folder-scoped grid. The
+            // current folder subtree. Empty lists that whole subtree recursively. The
             // glyph and field are direct layout children (no centering wrapper):
             // the strip padding centers the field box, mirroring the hierarchy
             // filter. With the breadcrumb gone, the field stretches to fill the
