@@ -8,6 +8,7 @@ use super::{
     options::{
         default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
     },
+    prewarm::{prewarm_commands, run_prewarm},
     report::{print_step_report, print_summary, StepOutcome, StepReport, VerifySummary},
     step::{Step, StepRunConfig},
 };
@@ -66,6 +67,19 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     } else {
         working_tree_fingerprint(&root).map(|fingerprint| StepCache::load(&root, fingerprint))
     };
+
+    // Compile the tier's binaries untimed up front so each step's timeout only
+    // ever measures execution, never a cold-cache compile.
+    if !options.no_prewarm {
+        let commands = prewarm_commands(&steps, |step| {
+            let already_passed =
+                !step.no_cache && cache.as_ref().is_some_and(|seen| seen.contains(step.name));
+            already_passed || step.unavailable_reason().is_some()
+        });
+        if !commands.is_empty() {
+            run_prewarm(&commands, &root, &log_dir, options.json);
+        }
+    }
 
     let started = Instant::now();
     let mut reports = Vec::new();
@@ -173,7 +187,7 @@ pub(crate) fn format_tier_catalog() -> String {
 
 pub(crate) fn format_check_help() -> String {
     let mut output = String::from(
-        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --no-cache         Ignore the same-tree resume cache\n  --log-dir <path>   Store logs in a custom directory\n\n",
+        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n\n",
     );
     output.push_str(&format_tier_catalog());
     output

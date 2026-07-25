@@ -11,6 +11,14 @@ pub(super) fn step_log_paths(log_dir: &Path, index: usize, name: &str) -> (PathB
     )
 }
 
+pub(super) fn prewarm_log_paths(log_dir: &Path, index: usize, label: &str) -> (PathBuf, PathBuf) {
+    let slug = step_slug(label);
+    (
+        log_dir.join(format!("prewarm-{:02}-{slug}.stdout.log", index + 1)),
+        log_dir.join(format!("prewarm-{:02}-{slug}.stderr.log", index + 1)),
+    )
+}
+
 fn step_slug(name: &str) -> String {
     let mut slug = String::new();
     for ch in name.chars() {

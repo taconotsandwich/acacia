@@ -129,18 +129,21 @@ impl Step {
         }
     }
 
+    pub(crate) fn unavailable_reason(&self) -> Option<String> {
+        match self.kind {
+            StepKind::Command => None,
+            StepKind::HostRequired(platform) => host_unavailable(platform),
+            StepKind::UiSessionRequired(platform) => ui_session_unavailable(platform),
+        }
+    }
+
     pub(crate) fn run(
         &self,
         root: &Path,
         config: &StepRunConfig<'_>,
     ) -> Result<StepReport, String> {
         let started = Instant::now();
-        let unavailable = match self.kind {
-            StepKind::Command => None,
-            StepKind::HostRequired(platform) => host_unavailable(platform),
-            StepKind::UiSessionRequired(platform) => ui_session_unavailable(platform),
-        };
-        if let Some(message) = unavailable {
+        if let Some(message) = self.unavailable_reason() {
             return Ok(StepReport {
                 name: self.name.to_string(),
                 command: self.command_words(),
@@ -212,7 +215,7 @@ impl Step {
     }
 }
 
-fn isolate_process_group(command: &mut Command) {
+pub(super) fn isolate_process_group(command: &mut Command) {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -224,7 +227,7 @@ fn isolate_process_group(command: &mut Command) {
     }
 }
 
-fn terminate_process_group(child: &mut std::process::Child) {
+pub(super) fn terminate_process_group(child: &mut std::process::Child) {
     #[cfg(unix)]
     {
         let process_group = -(child.id() as i32);

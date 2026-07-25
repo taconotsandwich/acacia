@@ -1,0 +1,172 @@
+fn derive_all(steps: Vec<Step>) -> Vec<PrewarmCommand> {
+    prewarm_commands(&steps, |_| false)
+}
+
+fn args_of(command: &PrewarmCommand) -> Vec<&str> {
+    command.args.iter().map(String::as_str).collect()
+}
+
+#[test]
+fn prewarm_test_step_strips_positional_filter_and_appends_no_run() {
+    let commands = derive_all(vec![Step::command(
+        "tilemap visible range tests",
+        "cargo",
+        vec!["test", "-p", "acacia-tilemap", "visible_range"],
+    )]);
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        args_of(&commands[0]),
+        ["test", "-p", "acacia-tilemap", "--no-run"]
+    );
+}
+
+#[test]
+fn prewarm_test_step_keeps_value_taking_flags() {
+    let commands = derive_all(vec![Step::command(
+        "tilemap end-to-end viewport tests",
+        "cargo",
+        vec!["test", "-p", "acacia-tilemap", "--test", "end_to_end"],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        ["test", "-p", "acacia-tilemap", "--test", "end_to_end", "--no-run"]
+    );
+}
+
+#[test]
+fn prewarm_test_step_drops_the_tail_after_the_separator() {
+    let commands = derive_all(vec![Step::command(
+        "acceptance scenarios",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "acceptance",
+            "--",
+            "--tags",
+            "@deterministic and not @gpu and not @wallclock",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        ["test", "-p", "acacia-acceptance", "--test", "acceptance", "--no-run"]
+    );
+}
+
+#[test]
+fn prewarm_test_step_does_not_duplicate_existing_no_run() {
+    let commands = derive_all(vec![Step::command(
+        "CoreCLR scripted play compile",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-runtime",
+            "--test",
+            "scripted_play",
+            "--no-run",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "test",
+            "-p",
+            "acacia-editor-runtime",
+            "--test",
+            "scripted_play",
+            "--no-run"
+        ]
+    );
+}
+
+#[test]
+fn prewarm_run_step_becomes_a_package_build() {
+    let commands = derive_all(vec![Step::command(
+        "source line cap check",
+        "cargo",
+        vec!["run", "-q", "-p", "acacia-dev", "--", "line-cap"],
+    )]);
+
+    assert_eq!(args_of(&commands[0]), ["build", "-p", "acacia-dev"]);
+}
+
+#[test]
+fn prewarm_build_and_check_steps_pass_through_unchanged() {
+    let commands = derive_all(vec![
+        Step::command(
+            "a build",
+            "cargo",
+            vec!["build", "-p", "acacia-dev", "--locked"],
+        ),
+        Step::command(
+            "a check",
+            "cargo",
+            vec!["check", "-p", "acacia-dev", "--all-targets"],
+        ),
+    ]);
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(args_of(&commands[0]), ["build", "-p", "acacia-dev", "--locked"]);
+    assert_eq!(
+        args_of(&commands[1]),
+        ["check", "-p", "acacia-dev", "--all-targets"]
+    );
+}
+
+#[test]
+fn prewarm_ignores_steps_with_nothing_to_compile() {
+    let commands = derive_all(vec![
+        Step::command(
+            "editor baseline clippy",
+            "cargo",
+            vec!["clippy", "-p", "acacia-editor"],
+        ),
+        Step::command("rustfmt check", "cargo", vec!["fmt", "--all", "--check"]),
+        Step::command("C# Engine tests", "dotnet", vec!["test", "dotnet/Acacia"]),
+        Step::command("scratch cleanup", "rm", vec!["-rf", "target/tmp"]),
+    ]);
+
+    assert!(commands.is_empty());
+}
+
+#[test]
+fn prewarm_deduplicates_commands_that_collapse_to_the_same_compile() {
+    let commands = derive_all(vec![
+        Step::command(
+            "tilemap visible range tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "visible_range"],
+        ),
+        Step::command(
+            "tilemap frame prep tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "frame_prep"],
+        ),
+    ]);
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        args_of(&commands[0]),
+        ["test", "-p", "acacia-tilemap", "--no-run"]
+    );
+}
+
+#[test]
+fn prewarm_honors_the_skip_closure() {
+    let steps = vec![
+        Step::command("keep me", "cargo", vec!["test", "-p", "acacia-dev"]),
+        Step::command("drop me", "cargo", vec!["test", "-p", "acacia-editor"]),
+    ];
+
+    let commands = prewarm_commands(&steps, |step| step.name == "drop me");
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(args_of(&commands[0]), ["test", "-p", "acacia-dev", "--no-run"]);
+}

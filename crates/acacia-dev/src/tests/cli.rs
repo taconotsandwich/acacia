@@ -54,6 +54,7 @@ fn parses_verify_runner_options() {
         "editor".into(),
         "--json".into(),
         "--keep-going".into(),
+        "--no-prewarm".into(),
         "--only".into(),
         "snapshot".into(),
         "--skip=slow".into(),
@@ -66,6 +67,7 @@ fn parses_verify_runner_options() {
     assert_eq!(options.tier, VerifyTier::Editor);
     assert!(options.json);
     assert!(options.keep_going);
+    assert!(options.no_prewarm);
     assert_eq!(options.only, vec!["snapshot"]);
     assert_eq!(options.skip, vec!["slow"]);
     assert_eq!(options.timeout_override, Some(Duration::from_secs(7)));

@@ -1,5 +1,6 @@
 mod cache;
 mod options;
+mod prewarm;
 mod report;
 mod runner;
 mod step;
@@ -19,6 +20,7 @@ pub(super) use self::{
 #[cfg(test)]
 pub(super) use self::{
     cache::{working_tree_fingerprint, StepCache},
+    prewarm::{prewarm_commands, PrewarmCommand},
     report::{format_step_report, format_summary},
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,

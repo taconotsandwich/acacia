@@ -24,6 +24,7 @@ fn rejects_command_alias_flags() {
 fn plan_rejects_check_only_options() {
     assert!(VerifyOptions::parse_plan(vec!["--keep-going".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--no-cache".into()]).is_err());
+    assert!(VerifyOptions::parse_plan(vec!["--no-prewarm".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--log-dir=target/logs".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--only=rustfmt".into()]).is_ok());
 }
@@ -71,10 +72,12 @@ fn compact_command_help_matches_each_parser() {
     assert!(check_help.contains("just check [tier]"));
     assert!(check_help.contains("--keep-going"));
     assert!(check_help.contains("--no-cache"));
+    assert!(check_help.contains("--no-prewarm"));
     assert!(check_help.contains("--log-dir"));
     assert!(plan_help.contains("just plan [tier]"));
     assert!(!plan_help.contains("--keep-going"));
     assert!(!plan_help.contains("--no-cache"));
+    assert!(!plan_help.contains("--no-prewarm"));
     assert!(!plan_help.contains("--log-dir"));
     assert!(check_help.contains("Default tier: fast"));
     assert!(plan_help.contains("Default tier: fast"));
